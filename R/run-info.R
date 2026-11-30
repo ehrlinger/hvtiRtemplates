@@ -62,6 +62,30 @@
   if (is.null(input)) NULL else sub("[.][^.]+$", ".qmd", basename(input))
 }
 
+# The installed version of each package the job's own setup chunk attaches, checks
+# for or sets a floor on, read as .template_packages() reads a template. The setup
+# chunk is the job's statement of what it needs, so the record names exactly that
+# and needs no second list. A package not installed says so, and a job with no setup
+# chunk, or a file that cannot be read, records nothing. hvtiRtemplates is reported
+# in the Job group already. A loaded package reports the version the session loaded,
+# not the one on disk: a package installed again after it was loaded keeps running
+# the old code until the session restarts.
+.run_packages <- function(input) {
+  if (is.null(input) || !file.exists(input)) return(NULL)
+  pk <- tryCatch(.template_packages(input)$package, error = function(e) NULL)
+  pk <- setdiff(pk, "hvtiRtemplates")
+  if (!length(pk)) return(NULL)
+  versions <- lapply(pk, function(p) {
+    v <- if (isNamespaceLoaded(p)) {
+      unname(getNamespaceVersion(p))
+    } else {
+      tryCatch(as.character(utils::packageVersion(p)), error = function(e) NULL)
+    }
+    if (is.null(v)) "not installed" else v
+  })
+  stats::setNames(versions, pk)
+}
+
 # The run record .job_setup() starts: what is known at the top of the render.
 # A job is a draft while an EDIT: marker, a skipped chunk or a stop_here() is
 # open; the guards have just counted them.
@@ -70,7 +94,7 @@
   who <- .run_identity()
   list(
     started = started, file = .job_file_name(input), subject = subject, type = type,
-    user = who$user, user_name = .person_name(who$user), host = who$host,
+    user = who$user, user_name = .person_name(who$user), host = who$host, packages = .run_packages(input),
     markers = as.integer(markers), skipped = sum(kinds == "skip"), stopped = any(kinds == "stop"),
     state = if (markers > 0L || length(kinds) > 0L) "draft" else "final"
   )
@@ -360,9 +384,10 @@
   out
 }
 
-# The seed when the job sets SEED; renv active or not, and the lockfile's hash.
-# renv is active when its project is the session's, or its library is on the path.
-.facts_reproducibility <- function(cfg, envir) {
+# The seed when the job sets SEED; renv active or not, and the lockfile's hash;
+# the version of each package the job's setup chunk names. renv is active when its
+# project is the session's, or its library is on the path.
+.facts_reproducibility <- function(cfg, envir, packages = NULL) {
   seed <- get0("SEED", envir = envir, inherits = FALSE)
   seed <- if (length(seed) == 1L && !is.na(seed) && (is.numeric(seed) || is.character(seed))) {
     if (is.numeric(seed)) format(seed, scientific = FALSE, trim = TRUE) else seed
@@ -374,7 +399,8 @@
     renv = Filter(Negate(is.null), list(
       active = active,
       lock_sha256 = if (file.exists(lock)) substr(digest::digest(lock, algo = "sha256", file = TRUE), 1L, 12L)
-    ))
+    )),
+    packages = packages
   ))
 }
 
@@ -388,7 +414,7 @@
     job = job,
     datasets = .facts_datasets(data, cfg),
     upstream = .facts_upstream(artifacts),
-    reproducibility = .facts_reproducibility(cfg, envir),
+    reproducibility = .facts_reproducibility(cfg, envir, run$packages),
     # The family's seven-field record, beside the fields above rather than in place of them, so the table and the ar
     # readers keep reading what they read.
     provenance = .run_provenance(run, job$template, envir)
@@ -475,7 +501,11 @@
     group_rows("Reproducibility", list(
       c("Seed", facts$reproducibility$seed),
       c("renv", if (isTRUE(facts$reproducibility$renv$active)) "active" else "not active"),
-      c("renv.lock sha256", facts$reproducibility$renv$lock_sha256)
+      c("renv.lock sha256", facts$reproducibility$renv$lock_sha256),
+      c("Packages", if (length(facts$reproducibility$packages)) {
+        pk <- facts$reproducibility$packages
+        paste(names(pk), unlist(pk), collapse = ", ")
+      })
     ))
   )
   cell <- function(x) gsub("|", "\\|", if (is.null(x) || is.na(x)) "" else x, fixed = TRUE)

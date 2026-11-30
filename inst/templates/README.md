@@ -668,8 +668,10 @@ Every report says four things about the run that made it.
   source file, rows and patients kept, `WHERE`, the first 12 characters of the
   sha256, and whether a newer source file is waiting), each upstream handoff
   (the set it was saved in, its role, when it was saved and the dataset version
-  it was built from), the seed when the job sets `SEED`, and whether renv is
-  active with the first 12 characters of `renv.lock`'s sha256. It holds names,
+  it was built from), the seed when the job sets `SEED`, whether renv is
+  active with the first 12 characters of `renv.lock`'s sha256, and the version
+  of each package the job's `setup` chunk attaches, checks for or sets a floor
+  on (a package a later chunk calls with `::` is not listed). It holds names,
   dates, counts and hashes, never a patient identifier or a data value.
 - **The same facts in the provenance JSON,** under `run`. A dataset's version
   date is saved there as `registered`, the key it has carried since 1.3.1, so
