@@ -302,3 +302,15 @@ test_that("hz refuses a translated fit with no phases", {
   expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
   expect_true(any(grepl("do not map one each", hz_report_section(out$report, "Unresolved"))))
 })
+
+test_that("hz withholds DATALINES records from the report and marks the job for review", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c("data extra; input id x; datalines;", "PATIENT_SENTINEL 43", ";", three_phase))
+  expect_false(any(grepl("PATIENT_SENTINEL", out$report, fixed = TRUE)))
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
+  expect_identical(names(hz_choices(out$job)$phases), c("early", "constant", "late"))
+  # A refused job still carries the marker, in a region of its own.
+  out <- hz_migrate(c("data extra; input id x; datalines;", "PATIENT_SENTINEL 43", ";", "proc means data=built; run;"))
+  expect_false(any(grepl("PATIENT_SENTINEL", out$report, fixed = TRUE)))
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
+})

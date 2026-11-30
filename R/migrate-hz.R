@@ -33,7 +33,10 @@
 .migrate_hz <- function(evidence, template) {
   none <- data.frame(line = integer(), text = character(), reason = character())
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
-  source <- evidence$source
+  # DATALINES records are not code, and the report masks code: they are
+  # blanked before anything reads the source, and listed as withheld.
+  inline <- .sas_inline_data(evidence$source)
+  source <- inline$source
   # Comments are blanked first, across lines, so a block comment's later lines
   # are neither read as code nor quoted in the report, which masks one line at
   # a time and cannot tell such a line is inside a comment.
@@ -42,7 +45,8 @@
   # Line roles: the PROC HAZARD statements, comments and the %hazard( ) wrapper.
   # A block may open on the %hazard( line itself.
   starts <- grep("^\\s*(%hazard\\s*\\(\\s*)?proc\\s+hazard\\b", code)
-  comment <- nzchar(trimws(source$text)) & !nzchar(trimws(code))
+  withheld <- seq_along(code) %in% inline$withheld$line
+  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(code)) & !withheld
   blank <- !nzchar(trimws(code))
   text[comment] <- "[comment]"
   wrapper <- grepl("^\\s*(%hazard\\s*\\(|\\)\\s*;|run\\s*;)\\s*$", code)
@@ -57,20 +61,26 @@
     row(which(comment & !in_block), text[comment & !in_block], "Comment."),
     row(which(wrapper & !in_block), text[wrapper & !in_block], "PROC HAZARD wrapper; the template's fit replaces it.")
   )
-  outside <- which(!in_block & !blank & !comment & !wrapper)
+  outside <- which(!in_block & !blank & !comment & !wrapper & !withheld)
   unresolved <- row(outside, text[outside],
                     paste("Outside the PROC HAZARD block and not translated. A DATA step that derives the time,",
                           "the event or a filter must be ported by hand."))
   block <- which(in_block & !blank)
-  result <- function(regions = character(), translated = none) {
-    list(regions = regions, translated = translated, unresolved = unresolved[order(unresolved$line), ],
-         ignored = ignored[order(ignored$line), ])
-  }
   # The template's own text of a region, to keep around notes added to it.
   original <- function(name) {
     begin <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(template))
     end <- match(paste0("# MIGRATE-END: ", name), trimws(template))
     template[seq.int(begin + 1L, end - 1L)]
+  }
+  # Every return goes through here: withheld source is listed and marked, and
+  # the marker needs a region to sit in.
+  done <- function(out) {
+    if (!length(out$regions)) out$regions <- c("hz-data" = paste(original("hz-data"), collapse = "\n"))
+    .sas_inline_result(out, inline)
+  }
+  result <- function(regions = character(), translated = none) {
+    done(list(regions = regions, translated = translated, unresolved = unresolved[order(unresolved$line), ],
+              ignored = ignored[order(ignored$line), ]))
   }
   notes <- character()
   # A refused job keeps its block in the report, as evidence for the hand port,
@@ -84,8 +94,8 @@
     } else {
       character()
     }
-    list(regions = regions, translated = none, unresolved = unresolved[order(unresolved$line), ],
-         ignored = ignored[order(ignored$line), ])
+    done(list(regions = regions, translated = none, unresolved = unresolved[order(unresolved$line), ],
+              ignored = ignored[order(ignored$line), ]))
   }
 
   translate <- .hz_translator()
