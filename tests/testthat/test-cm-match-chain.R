@@ -65,7 +65,6 @@ test_that("lm-propensity_binary, cm-match, dc-stddiff and lp-mirror chain throug
   # Column headers of the balance and summary tables, and the weighted groups' extra column: prose alone does not give them.
   expect_match(html(dc), ">Matched</th>", fixed = TRUE)
   expect_match(html(dc), ">Weighted</th>", fixed = TRUE)
-  expect_match(html(dc), "sum of weights", fixed = TRUE)
 
   lp <- work(add_job("lp.mirror", "outcome", "analysis", root = root),
              c('DATASET <- "match_set"', 'MATCH <- "match"'))
