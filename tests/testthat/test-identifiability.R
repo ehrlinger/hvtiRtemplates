@@ -200,8 +200,13 @@ test_that("hz counts events and the longest follow-up, over the rows fitted", {
 
 test_that("hp counts the longest follow-up alone, over the rows fitted", {
   d <- data.frame(t = c(rep(100, 15L), rep(101, 15L), 0.001, 500, 900), e = c(rep(1L, 32L), NA))
-  f <- identifiability_chunk(template_path("hp"), list(d = d, TIME = "t", EVENT = "e", fitted_rows = !is.na(d$e)))
+  f <- identifiability_chunk(template_path("hp"), list(d = d, TIME = "t", EVENT = "e", fitted_rows = !is.na(d$e),
+                                                       horizons = data.frame(n_at_risk = c(0L, 12L))))
   expect_equal(f, c("extreme t" = 1L))
+  # A longest horizon a few patients reach is a count of them, and flagged; none is no patient.
+  f <- identifiability_chunk(template_path("hp"), list(d = d, TIME = "t", EVENT = "e", fitted_rows = !is.na(d$e),
+                                                       horizons = data.frame(n_at_risk = c(3L, 0L))))
+  expect_equal(f, c("extreme t" = 1L, "at_risk the longest horizons" = 1L))
 })
 
 test_that("ac counts small numbers at risk at the horizons and the figure's times, overall and by stratum", {
