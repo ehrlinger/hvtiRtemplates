@@ -68,6 +68,11 @@ suppressPackageStartupMessages({
   library(TemporalHazard)
   library(hvtiRutilities)
 })
+# The survival and hazard figures draw with hvtiPlotR, which carries the dashed
+# limits, the bars at chosen times and the axes crossing at the origin.
+if (!requireNamespace("hvtiPlotR", quietly = TRUE) || utils::packageVersion("hvtiPlotR") < "2.8.25") {
+  stop("This job needs hvtiPlotR >= 2.8.25 for hv_hazard(bars =) and hv_axes_origin().", call. = FALSE)
+}
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
 # render_job(), at any depth, with no path in this document to edit.
@@ -117,6 +122,44 @@ KM_NAME <- "overall"
 years <- c(30 / 365.2425, 3 / 12, 6 / 12, 1:10)   # reporting: the table
 
 t_max <- 3                                        # plotting: the curves
+
+# The survival and hazard figures, drawn for a manuscript and an ar report: the
+# parametric curve solid, its CLEVEL limits dashed, the axes crossing at (0, 0).
+#
+# EDIT: the unit TIME is recorded in, and the unit the figures show, each "day",
+# "month" or "year". The time axis and the hazard's denominator follow
+# PLOT_UNIT, e.g. "Death (%/month)". A wrong DATA_UNIT does not error: it
+# rescales every curve by the factor between the two units.
+DATA_UNIT <- "year"
+PLOT_UNIT <- "year"
+
+# EDIT: the time axis, in PLOT_UNIT: where it ends and its ticks, e.g.
+# X_MAX <- 5 and X_BREAKS <- 0:5. NULL ends it at t_max and lets R choose the
+# ticks. A curve or point past the end is left off rather than drawn outside.
+X_MAX <- NULL
+X_BREAKS <- NULL
+
+# EDIT: the top of the hazard axis, in percent per PLOT_UNIT. NULL takes the
+# largest estimate after the first 5% of the axis: a hazard falling from time
+# zero is unbounded there, and an axis scaled to it flattens the rest.
+HAZ_Y_MAX <- NULL
+
+# EDIT: the event, as the axis titles name it: "Survival (%)" and
+# "Death (%/year)". For reoperation, say, "Freedom from reoperation" and
+# "Reoperation".
+SURV_LABEL <- "Survival"
+HAZ_LABEL <- "Death"
+
+# How the survival figure shows the Kaplan-Meier estimate from ac. FALSE draws
+# an open circle at each event; TRUE draws the step function.
+STEPS <- FALSE
+
+# EDIT: the times, in DATA_UNIT, at which the Kaplan-Meier estimate carries an
+# error bar across its CLEVEL limits, as the SAS figures locate the confidence
+# bands, e.g. c(0.25, 0.33, 0.9, 4.7). Each bar spans the limits ac's horizon
+# tables report at that time. NULL draws none; a time past the end of follow-up
+# has no estimate and draws no bar.
+CI_TIMES <- NULL
 
 # The data, rows, identifier, time and event of the hz fit this job plots.
 # NULL takes the value hz used; set it only to confirm it. A value set here
@@ -278,6 +321,11 @@ horizons <- data.frame(
   max_horizon      = c(max(years), t_max),
   end_of_follow_up = maxfup
 )
+# How many patients the estimate at each longest horizon rests on: those still
+# followed past it, counted as ac's horizon tables count them. A curve drawn to a
+# horizon two patients reach is read as though it were as sure as the rest.
+horizons$n_at_risk <- hvtiRtemplates::life_table_at(d[fitted_rows, , drop = FALSE], TIME, EVENT,
+                                                    times = horizons$max_horizon)$n_risk
 horizons$extrapolating <- horizons$max_horizon > maxfup
 knitr::kable(horizons)
 
@@ -296,11 +344,13 @@ for (i in which(horizons$extrapolating)) {
 #| label: identifiability
 #| results: asis
 # Flags what a reader could learn about one patient, by column and count. It changes no number.
-# The table above prints the longest follow-up, over the rows fitted, and the actuarial step line
-# ends there. The nomogram and the curves are model estimates at chosen times, and no count is shown.
-cat(hvtiRtemplates:::.identifiability_notice(
-  hvtiRtemplates:::.identifiability_check(d[fitted_rows, , drop = FALSE], extremes = TIME, upper_only = TRUE)
-))
+# The table above prints the longest follow-up, over the rows fitted, and the patients still
+# followed at each longest horizon; the Kaplan-Meier estimate is drawn to the end of follow-up.
+# The nomogram and the curves are model estimates at chosen times.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_check(d[fitted_rows, , drop = FALSE], extremes = TIME, upper_only = TRUE),
+  hvtiRtemplates:::.identifiability_counts(horizons$n_at_risk, "the longest horizons", check = "at_risk")
+)))
 ```
 
 ## Predictions
@@ -397,52 +447,105 @@ these numbers are used.
 
 ## Figures
 
-<!-- EDIT: the display units and the axis scales.
+The survival and hazard figures are drawn for a manuscript and for an `ar`
+report, which shows them by their labels, `fig-survival` and `fig-hazard`. Both
+draw the parametric estimate solid and its `CLEVEL` limits dashed: ±1 standard
+error, as the SAS figures draw them, not 95%. Their units, axes and labels are
+study choices, above.
 
-     SAS reports survival as a PERCENT and hazard as PERCENT PER MONTH
-     (_hazard*100/12) with the x axis in months. Plot in those UNITS so the
-     figures are comparable to the originals rather than merely correct.
+```{r}
+#| label: figure-setup
+# Years per unit. The time axis is TIME times .scale, and a rate per DATA_UNIT
+# divided by .scale is a rate per PLOT_UNIT.
+.per <- c(day = 365.2425, month = 12, year = 1)
+for (.u in c(DATA_UNIT = DATA_UNIT, PLOT_UNIT = PLOT_UNIT)) {
+  if (!.u %in% names(.per)) stop("DATA_UNIT and PLOT_UNIT are each \"day\", \"month\" or \"year\"; got \"", .u, "\".",
+                                 call. = FALSE)
+}
+.scale <- .per[[PLOT_UNIT]] / .per[[DATA_UNIT]]
+.time_title <- c(day = "Days", month = "Months", year = "Years")[[PLOT_UNIT]]
+x_max <- if (is.null(X_MAX)) t_max * .scale else X_MAX
+.x_scale <- ggplot2::scale_x_continuous(breaks = if (is.null(X_BREAKS)) ggplot2::waiver() else X_BREAKS)
 
-     The SCALE is a separate decision from the units, and departing from the
-     original is legitimate when the original hides the feature: a linear
-     hazard axis can flatten an early trough out of sight where a log axis
-     keeps it legible. Say which you chose, and why. -->
+# The estimate and its limits over the plotting grid, in percent, on the figures' time axis.
+# Rows past the axis are dropped: the axes are not clipped, so they would draw beyond it.
+.curve <- function(type, ...) {
+  pr <- predict(fit, newdata = data.frame(time = t_plot), type = type, se.fit = TRUE, level = CLEVEL, ...)
+  out <- data.frame(time = t_plot * .scale, estimate = 100 * pr$fit, lower = 100 * pr$lower, upper = 100 * pr$upper)
+  out[out$time <= x_max, , drop = FALSE]
+}
+```
 
 ```{r}
 #| label: fig-survival
-#| fig-cap: "Actuarial and parametric survival after the operation. The solid black line is the parametric (hz) estimate
-#|   and the dashed black step line the actuarial (ac) estimate."
-s_pct  <- 100 * unname(predict(fit, newdata = data.frame(time = t_plot),
-                               type = "survival"))
-x_plot <- t_plot * 12
-
-draw <- function() {
-  plot(NA, xlim = range(x_plot), ylim = c(0, 100),
-       xlab = "Months after operation", ylab = "Survival (%)",
-       main = "Actuarial and parametric survival")
-  lines(x_plot, s_pct, lty = 1)
-  # The actuarial estimate is a STEP function; type = "s" rather than a line
-  # through the knots, which would draw an estimate nobody computed.
-  lines(km$time * 12, 100 * km$survival, lty = 2, type = "s")
-  legend("bottomleft", c("parametric (hz)", "actuarial (ac)"),
-         lty = c(1, 2), bty = "n")
+#| fig-cap: "Parametric survival after the operation. The solid line is the parametric (hz) estimate and the dashed lines
+#|   its 68% confidence limits; the circles, or the steps, are the Kaplan-Meier (ac) estimate at each event, with error
+#|   bars at the times chosen in CI_TIMES."
+surv_curve <- .curve("survival", conf.type = "logit")
+# The Kaplan-Meier estimate at each event. Drawn as steps, it starts at 100% at
+# time zero and runs flat to the end of follow-up.
+# Its limits ride along, because hv_hazard() reads the bars' columns from it;
+# with bars given, they draw only at CI_TIMES.
+km_points <- data.frame(time = km$time * .scale, estimate = 100 * km$survival,
+                        lower = 100 * km$cl_lower, upper = 100 * km$cl_upper)
+if (isTRUE(STEPS)) {
+  km_points <- rbind(data.frame(time = 0, estimate = 100, lower = 100, upper = 100), km_points,
+                     transform(utils::tail(km_points, 1L), time = min(maxfup * .scale, x_max)))
 }
-knitr::include_graphics(save_figure(draw, "hp-survival", linked = TRUE))
+km_points <- km_points[km_points$time <= x_max, , drop = FALSE]
+# The error bars: ac's limits at each time in CI_TIMES, as its horizon tables report them.
+km_bars <- NULL
+if (length(CI_TIMES)) {
+  .at <- hvtiRtemplates::life_table_at(d[fitted_rows, , drop = FALSE], TIME, EVENT, times = CI_TIMES, conf_level = CLEVEL)
+  # Before the first event, and past the end of follow-up, there are no limits and no bar.
+  .at <- .at[.at$time <= maxfup & .at$time * .scale <= x_max & !is.na(.at$cl_lower) & !is.na(.at$cl_upper), ]
+  km_bars <- data.frame(time = .at$time * .scale, lower = 100 * .at$cl_lower, upper = 100 * .at$cl_upper)
+  if (!nrow(km_bars)) km_bars <- NULL
+}
+p <- plot(hvtiPlotR::hv_hazard(surv_curve, estimate_col = "estimate", lower_col = "lower", upper_col = "upper",
+                               empirical = km_points, emp_geom = if (isTRUE(STEPS)) "step" else "point",
+                               emp_lower_col = if (!is.null(km_bars)) "lower",
+                               emp_upper_col = if (!is.null(km_bars)) "upper",
+                               bars = km_bars),
+          ci_geom = "line") +
+  .x_scale +
+  ggplot2::scale_y_continuous(breaks = seq(0, 100, 20)) +
+  ggplot2::labs(x = .time_title, y = paste0(SURV_LABEL, " (%)")) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+fig_survival <- hvtiPlotR::hv_axes_origin(p, x_max = x_max, y_max = 100)
+.png <- save_figure(fig_survival, "hp-survival", linked = TRUE)
+hvtiRtemplates:::.record_exhibit(.png, "figure")
+knitr::include_graphics(.png)
 ```
 
 ```{r}
 #| label: fig-hazard
-#| fig-cap: "Hazard of the parametric model after the operation. The solid black line is the parametric hazard, in percent
-#|   per month on a logarithmic axis."
-h_pcpm <- 100 / 12 * unname(predict(fit, newdata = data.frame(time = t_plot),
-                                    type = "hazard"))
-
-draw <- function() {
-  plot(x_plot, h_pcpm, type = "l", log = "y",
-       xlab = "Months after operation", ylab = "Hazard (% per month)",
-       main = "Hazard function")
+#| fig-cap: "Hazard of the parametric model after the operation. The solid line is the parametric hazard, in percent per
+#|   unit of time, and the dashed lines its 68% confidence limits."
+haz_curve <- .curve("hazard")
+haz_curve[c("estimate", "lower", "upper")] <- haz_curve[c("estimate", "lower", "upper")] / .scale
+# A hazard falling from time zero is unbounded there, so the top of the axis is
+# read past the first 5% of it, unless HAZ_Y_MAX sets it.
+haz_y_max <- if (is.null(HAZ_Y_MAX)) {
+  .late <- haz_curve$estimate[haz_curve$time >= 0.05 * x_max]
+  .top <- if (any(.late > 0, na.rm = TRUE)) max(.late, na.rm = TRUE) else max(haz_curve$estimate, na.rm = TRUE)
+  if (!is.finite(.top) || .top <= 0) stop("The hazard has no positive estimate on the axis; set HAZ_Y_MAX.", call. = FALSE)
+  max(pretty(c(0, .top)))
+} else {
+  HAZ_Y_MAX
 }
-knitr::include_graphics(save_figure(draw, "hp-hazard", linked = TRUE))
+p <- plot(hvtiPlotR::hv_hazard(haz_curve, estimate_col = "estimate", lower_col = "lower", upper_col = "upper"),
+          ci_geom = "line") +
+  .x_scale +
+  ggplot2::labs(x = .time_title, y = paste0(HAZ_LABEL, " (%/", PLOT_UNIT, ")")) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+fig_hazard <- hvtiPlotR::hv_axes_origin(p, x_max = x_max, y_max = haz_y_max)
+# The curve and its limits run above the axis near time zero; clipped at the
+# panel, they stop at its top edge rather than run over the title.
+fig_hazard$coordinates$clip <- "on"
+.png <- save_figure(fig_hazard, "hp-hazard", linked = TRUE)
+hvtiRtemplates:::.record_exhibit(.png, "figure")
+knitr::include_graphics(.png)
 ```
 
 ### Phase decomposition
