@@ -306,7 +306,7 @@ cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
 #| results: asis
 # A study author can switch a check chunk off, which leaves .checks_ran undefined. Read it tolerantly, so the
 # gate refuses by naming the check that did not run instead of failing on a missing object.
-.checks_required <- c("check-match")
+.checks_required <- c("check-match")  # must list every check chunk that sets .checks_ran
 .checks_ran <- if (exists(".checks_ran", inherits = FALSE)) .checks_ran else character()
 .register_step <- "Matched set written: nothing registered"
 if (REGISTER) {

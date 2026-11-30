@@ -130,10 +130,12 @@ test_that("the counts table holds counts only, and the file is written with its 
   expect_false(any(as.character(lp_data()$ccfid) %in% unlist(env$match_counts)))
 })
 
-test_that("REGISTER = TRUE outside a render registers nothing", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+test_that("REGISTER = TRUE with no draft report beside the job registers nothing", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cm_fixture("REGISTER <- TRUE")
-  expect_error(lm_eval_job(s$job), "^register: this is not a Quarto render")
+  # lm_eval_job() mocks knitr::current_input(), so .in is set and the not-a-render stop (covered in
+  # test-register-reviewed.R) cannot fire here; the next gate is the missing draft report.
+  expect_error(lm_eval_job(s$job), "^register: no draft report was found")
 })
 
 test_that("the register chunk names a disabled check chunk rather than failing on a missing object", {
