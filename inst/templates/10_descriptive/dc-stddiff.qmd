@@ -152,10 +152,13 @@ CATEGORICAL <- character()
 
 # EDIT: NULL, or a 0/1 column marking the propensity-matched rows (the SAS
 # job's SUBSET=match). Adds the matched comparison.
+# A cm-match job registers the match as the dataset "match_set": DATASET <- "match_set", MATCH <- "match".
 MATCH <- NULL
 
 # EDIT: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
+# A cm-match job's match_set carries its inverse-probability weights as
+# WEIGHT <- "weight", for the ESTIMAND that job chose.
 WEIGHT <- NULL
 
 # EDIT: the absolute difference above which a variable is called imbalanced.

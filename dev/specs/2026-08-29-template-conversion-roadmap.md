@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**77 templates in scope**, of which 52 exist on disk.
+**78 templates in scope**, of which 53 exist on disk.
 
 ## By family
 
@@ -135,7 +135,8 @@ row has no template on disk.
 
 | template | status | breadth | jobs | R exemplars | blocked on |
 |---|---|---|---|---|---|
-| `cm` | queued | 35 | 35 | 2 | — |
+| `cm-cox` | queued | 35 | 35 | 2 | — |
+| `cm-match` | *in flight* | 35 | 35 | 2 | — |
 | `gm` | queued | 77 | 73 | 0 | — |
 | `lm-balancing_count` | shipped | — | 549 | 0 | — |
 | `lm-binary` | shipped | — | 1172 | 1 | — |
@@ -185,11 +186,11 @@ Members: `ac`, `hm`, `hp`, `hs-concordance`, `hs-score`, `hs-setup`, `hz`
 
 **Complete.**
 
-### propensity-matching — 11/13
+### propensity-matching — 12/14
 
-Members: `bd`, `bl`, `cm`, `dc-stddiff`, `hp`, `lm-balancing_count`, `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`, `lp-mirror`, `rm-balancing_continuous`, `rm-linear`, `rp`
+Members: `bd`, `bl`, `cm-cox`, `cm-match`, `dc-stddiff`, `hp`, `lm-balancing_count`, `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`, `lp-mirror`, `rm-balancing_continuous`, `rm-linear`, `rp`
 
-Outstanding: `cm`, `rp`.
+Outstanding: `cm-cox`, `rp`.
 
 <!-- END GENERATED -->
 
