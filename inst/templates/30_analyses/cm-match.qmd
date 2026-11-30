@@ -20,7 +20,10 @@ format:
 
 Matches each treated patient to one control on the propensity score an
 `lm-propensity_binary` job saved, adds inverse-probability weights, and writes
-the cohort with three new columns: `match`, `pair_id` and `weight`.
+the cohort with five new columns: `ps` and `ps_logit` (the score the match used),
+`match`, `pair_id` and `weight`. Patients the propensity model could not score (a
+missing predictor or treatment) can be neither matched nor weighted, so they are
+left out of the written set, and the report counts them.
 
 The match is a job of its own because the balance table (`dc-stddiff`) and the
 mirrored histogram (`lp-mirror`) need the matched set before any outcome model
@@ -79,7 +82,8 @@ set_path <- .job$set_path
 # own set, where the score is when SUBJECT and TYPE match the
 # lm-propensity_binary job's. Matching needs two groups, so only a binary
 # propensity score is accepted; for an ordered or nominal treatment there is no
-# pair to make, and a balancing-score job is the route.
+# pair to make, and ps_weight() is binary too, so weighting is no route either:
+# a balancing-score job is.
 MODEL_FILE <- "lm-propensity_binary.rds"
 MODEL_SET <- NULL
 
@@ -101,14 +105,15 @@ SEED <- 20261130L
 # EDIT: the question the weights answer. A 1:1 match estimates the effect on
 # the treated, so "ATT" keeps the weighted and the matched analyses answering
 # the same question. "ATE" asks what the effect would be had every patient
-# been treated (its weights are stabilised); choose it only when that is the
+# been treated (its weights are stabilized); choose it only when that is the
 # question the study asks.
 ESTIMAND <- "ATT"
 
-# EDIT: NULL, or a number below 0.5, such as 0.01. Trimming drops the patients
-# with the most extreme scores from the weights, which changes the population
-# the weighted estimate describes, so it is a reviewed choice. The report
-# counts the weights trimmed.
+# EDIT: NULL, or a number below 0.5, such as 0.01. Trimming caps the most
+# extreme weights at the TRIM and 1 - TRIM quantiles (for ATT, the controls'
+# weights only). No patient is dropped, but capping changes what the weighted
+# estimate describes, so it is a reviewed choice. The report counts the
+# weights capped.
 TRIM <- NULL
 
 # FALSE writes the matched set and registers nothing. Render with FALSE first and
@@ -197,17 +202,16 @@ d$ps <- bundle$data[[.meta$score_col]][.at]
 # ps_match measures distances and the caliper on the scale of its score column,
 # so a logit caliper needs the logit, not the probability.
 d$ps_logit <- stats::qlogis(d$ps)
-# Only the logit scale needs a finite logit. A score of exactly 0 or 1 has an
-# infinite logit, and ps_match() needs finite values on that scale. Counting,
-# not naming, keeps patient identifiers out of the error.
-if (.scale == "logit") {
-  .n_inf_logit <- sum(is.infinite(d$ps_logit))
-  if (.n_inf_logit > 0) {
-    stop(.n_inf_logit, ngettext(.n_inf_logit, " patient has", " patients have"),
-         " a propensity score of exactly 0 or 1, whose logit is infinite, ",
-         "so they cannot be matched on the logit scale. The propensity model separates them completely: ",
-         "review it in the lm-propensity_binary job.", call. = FALSE)
-  }
+# A score of exactly 0 or 1 stops the job on either scale: its logit is infinite,
+# which ps_match() cannot use on the logit scale, and ps_weight() gives it a zero
+# or infinite weight and, if it stops, lists patient identifiers in its error.
+# Counting, not naming, keeps identifiers out of the message.
+.n_extreme <- sum(d$ps %in% c(0, 1))
+if (.n_extreme > 0) {
+  stop(.n_extreme, ngettext(.n_extreme, " patient has", " patients have"),
+       " a propensity score of exactly 0 or 1, whose logit is infinite, ",
+       "so they cannot be matched or weighted. The propensity model separates them completely: ",
+       "review it in the lm-propensity_binary job.", call. = FALSE)
 }
 # The predictors are the terms of the propensity formula, the columns the match
 # is checked for balance on.
@@ -238,6 +242,13 @@ w <- hvtiRpropensity::ps_weight(
 )
 matched_set <- w$data
 matched_set$match <- as.integer(matched_set$match)
+# A patient the propensity fit dropped (a missing predictor or treatment) has no
+# score, so ps_weight() leaves the weight missing. Such a patient can be neither
+# matched nor weighted, and a missing weight would make dc-stddiff refuse the
+# whole column, so the written set holds only patients with a weight. The report
+# counts the rest.
+.n_left_out <- sum(is.na(matched_set$weight))
+matched_set <- matched_set[!is.na(matched_set$weight), , drop = FALSE]
 ```
 
 ```{r}
@@ -272,9 +283,9 @@ if (m$meta$n_unmatched > .n_treated / 2) {
   sum(w$data$weight != .untrimmed$data$weight, na.rm = TRUE)
 }
 match_counts <- data.frame(
-  item = c("Treated patients matched", "Treated patients unmatched", "Patients left out (no score or treatment)",
+  item = c("Treated patients matched", "Treated patients unmatched", "Patients left out (no score, so no match or weight)",
            "Caliper", "Scale", "Seed", "Weights", "Weights trimmed"),
-  value = c(m$meta$n_matched, m$meta$n_unmatched, m$meta$n_excluded, signif(m$meta$caliper, 3), .scale, SEED,
+  value = c(m$meta$n_matched, m$meta$n_unmatched, as.integer(.n_left_out), signif(m$meta$caliper, 3), .scale, SEED,
             ESTIMAND, if (is.null(TRIM)) "none" else paste0(.n_trimmed, " (trim ", TRIM, ")"))
 )
 knitr::kable(match_counts, col.names = c("", ""))
@@ -298,7 +309,20 @@ knitr::kable(.bal, digits = 3, col.names = c("Variable", "Before", "Matched"))
 .out <- file.path(hvtiRutilities::study_dir("datasets", .root), "match_set.rds")
 saveRDS(matched_set, .out)
 .out_sha256 <- digest::digest(.out, algo = "sha256", file = TRUE)
-cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
+# Only a full render whose required checks all ran can serve as the review, as in
+# bd: a partial draft shows no balance table, and a hash printed there could be
+# registered as a match nobody read.
+.partial <- !is.null(.in) && length(hvtiRtemplates:::.partial_state$points) > 0L
+.checks_required <- c("check-match")
+.checks_missing <- setdiff(.checks_required, if (exists(".checks_ran", inherits = FALSE)) .checks_ran else character())
+.unreviewable <- .partial || (!is.null(.in) && length(.checks_missing) > 0L)
+if (.unreviewable) {
+  cat("The matched set was written, but this draft cannot serve as the review: ",
+      if (.partial) "it is a partial render" else paste0("these checks did not run (", toString(.checks_missing), ")"),
+      ". Render every chunk to get a review hash.\n", sep = "")
+} else {
+  cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
+}
 ```
 
 ```{r}

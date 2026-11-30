@@ -8,7 +8,7 @@ in the order the sections appear. Nothing is built yet.
 (the two jobs that read what this writes), the `propensity-matching` workflow in
 `2026-08-29-template-conversion-roadmap.md`, and issue #555 (`survdiff.matched`, a later reader).
 **Packages:** `hvtiRtemplates` (one template, the catalog, tests, two comment edits);
-`hvtiRpropensity` 0.2.4 unchanged (`ps_match()`, `ps_weight()`).
+`hvtiRpropensity` 0.2.3 unchanged (the floor in DESCRIPTION Suggests) (`ps_match()`, `ps_weight()`).
 
 This note is self-contained. It assumes no memory of the session that produced it.
 
@@ -79,7 +79,7 @@ that `cm-match` calls. `bd` keeps its own copy; moving `bd` onto the function is
 ### 2.4 Weights: one column, `ESTIMAND` an `EDIT:` choice, ATT by default (decided)
 
 Greedy 1:1 matching estimates the effect on the treated. Weighting for ATT by default keeps
-the matched and the weighted analyses answering the same question. ATE (stabilised) answers a
+the matched and the weighted analyses answering the same question. ATE (stabilized) answers a
 different one, the effect had everyone been treated, and the comment says so. ATC is allowed
 and not advertised.
 
@@ -97,8 +97,8 @@ carries 2.1 and 2.3. Required in the template text:
 - why ATT is the default and when ATE is the right question (2.4);
 - why `pair_id` is written (the outcome model must account for the pairing, by stratifying
   on the pair or with a robust variance);
-- why a non-binary score is refused, and that weighting (`ps_weight()` is binary too) or a
-  balancing-score job is the route for an ordinal or nominal treatment.
+- why a non-binary score is refused, and that `ps_weight()` is binary too, so weighting is no route
+  within this job for an ordinal or nominal treatment; a balancing-score job is.
 
 ## 3. The job
 

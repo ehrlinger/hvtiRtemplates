@@ -1,10 +1,12 @@
-test_that("cm-match is an analyses template that add_job() scaffolds by its full name", {
+test_that("cm-match is an analyses template that add_job() scaffolds with a qualifier or by its full name", {
   expect_true(file.exists(template_path("cm", "match")))
   root <- tempfile("cm-")
   withr::defer(unlink(root, recursive = TRUE))
   suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, renv = FALSE))
   job <- add_job("cm", "treatment", "propensity", root = root, qualifier = "match")
   expect_match(basename(job), "^cm[.]match[.]treatment[.]propensity[.]qmd$")
+  job2 <- add_job("cm.match", "treatment", "other", root = root)
+  expect_match(basename(job2), "^cm[.]match[.]treatment[.]other[.]qmd$")
 })
 
 test_that("the caliper takes its scale from the one choice set, and refuses both or neither", {
@@ -29,7 +31,7 @@ test_that("the caliper takes its scale from the one choice set, and refuses both
 test_that("the template explains each decision it carries (spec 2.5)", {
   txt <- paste(readLines(template_path("cm", "match"), warn = FALSE), collapse = "\n")
   for (why in c("before any outcome model", "registered", "same question", "pair_id", "two groups",
-                "Austin", "0.1", "probability scale")) {
+                "Austin", "0.1", "probability scale", "ps_weight() is binary too", "left out of the written set")) {
     expect_match(txt, why, fixed = TRUE, info = why)
   }
 })
@@ -69,29 +71,46 @@ test_that("ESTIMAND = ATE changes the weights; the default is ATT", {
   expect_false(isTRUE(all.equal(att$matched_set$weight, ate$matched_set$weight)))
 })
 
-test_that("a score of exactly 0 or 1 stops before matching on the logit scale", {
+test_that("a score of exactly 0 or 1 stops with a count, on either scale, naming no patient", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
-  s <- cm_fixture()
-  b <- readRDS(s$bundle)
-  b$data[[b$meta$score_col]][1] <- 1
-  saveRDS(b, s$bundle)
-  expect_error(lm_eval_job(s$job), "1 patient has a propensity score of exactly 0 or 1")
+  for (lines in list(character(), c("CALIPER_SD <- NULL", "CALIPER <- 0.1"))) {
+    s <- cm_fixture(lines)
+    b <- readRDS(s$bundle)
+    b$data[[b$meta$score_col]][1] <- 1
+    saveRDS(b, s$bundle)
+    msg <- expect_error(lm_eval_job(s$job), "^1 patient has a propensity score of exactly 0 or 1")
+    expect_false(grepl(as.character(lp_data()$ccfid[1]), conditionMessage(msg), fixed = TRUE))
+  }
 })
 
-test_that("on the probability scale a score of exactly 1 is not an error", {
+test_that("patients the propensity fit dropped are left out of the written set, and counted", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
-  s <- cm_fixture(c("CALIPER_SD <- NULL", "CALIPER <- 0.1"))
-  b <- readRDS(s$bundle)
-  b$data[[b$meta$score_col]][1] <- 1
-  saveRDS(b, s$bundle)
-  msg <- tryCatch(
-    {
-      lm_eval_job(s$job)
-      ""
-    },
-    error = function(e) conditionMessage(e)
-  )
-  expect_false(grepl("logit is infinite", msg, fixed = TRUE))
+  d <- lp_data()
+  d$age[1:3] <- NA
+  s <- cm_fixture(data = d)
+  # ps_match() and ps_weight() each warn about the rows they exclude; the report counts them.
+  env <- suppressWarnings(lm_eval_job(s$job))
+  out <- readRDS(env$.out)
+  expect_false(anyNA(out$weight))
+  expect_false(anyNA(out$match))
+  expect_true(all(is.finite(out$weight) & out$weight > 0))     # what dc-stddiff's weight check needs
+  expect_identical(nrow(out), 120L - 3L)
+  mc <- env$match_counts
+  expect_identical(mc$value[grepl("^Patients left out", mc$item)], "3")
+})
+
+test_that("only a full render whose checks ran prints the review hash", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  attached <- search()
+  withr::defer(for (pkg in rev(setdiff(search(), attached))) detach(pkg, character.only = TRUE))
+  hash <- "SHA-256 [0-9a-f]{64}"
+  expect_match(cm_write_output(cm_fixture()$job), hash)
+  partial <- cm_write_output(cm_fixture()$job, partial = TRUE)
+  expect_no_match(partial, hash)
+  expect_match(partial, "cannot serve as the review")
+  missing <- cm_write_output(cm_fixture()$job, skip = "check-match")
+  expect_no_match(missing, hash)
+  expect_match(missing, "check-match")
 })
 
 test_that("a dataset that is not the scored cohort stops naming DATASET and ID", {

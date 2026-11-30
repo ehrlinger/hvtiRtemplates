@@ -157,7 +157,8 @@ MATCH <- NULL
 
 # EDIT: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
-# and WEIGHT <- "weight", the weights it chose (ESTIMAND in that job).
+# A cm-match job's match_set carries its inverse-probability weights as
+# WEIGHT <- "weight", for the ESTIMAND that job chose.
 WEIGHT <- NULL
 
 # EDIT: the absolute difference above which a variable is called imbalanced.

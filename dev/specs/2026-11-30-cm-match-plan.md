@@ -26,7 +26,7 @@ read the result unchanged.
 - No `set.seed()` in the template: `ps_match(seed = SEED)` sets and restores the stream.
 - Caliper: `CALIPER_SD <- 0.2` (logit) default; `CALIPER <- 0.1` with `CALIPER_SD <- NULL` reproduces the legacy
   probability-scale match. Both set or neither set stops. Cite Austin PC, *Pharm Stat* 2011;10(2):150–161, doi:10.1002/pst.433.
-- `ESTIMAND <- "ATT"` default; `"ATE"` (stabilised) and `"ATC"` accepted.
+- `ESTIMAND <- "ATT"` default; `"ATE"` (stabilized) and `"ATC"` accepted.
 - Output columns: `match` (0/1), `pair_id` (`NA` when unmatched), `weight`, `ps` (the joined score).
 - Registered name `match_set`; file `match_set.rds` in `hvtiRutilities::study_dir("datasets", root)`.
 - Tables and figures show counts only, never identifiers.
@@ -334,7 +334,7 @@ SEED <- 20261130L
 # EDIT: the question the weights answer. A 1:1 match estimates the effect on
 # the treated, so "ATT" keeps the weighted and the matched analyses answering
 # the same question. "ATE" asks what the effect would be had every patient
-# been treated (its weights are stabilised); choose it only when that is the
+# been treated (its weights are stabilized); choose it only when that is the
 # question the study asks.
 ESTIMAND <- "ATT"
 
