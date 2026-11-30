@@ -1,6 +1,16 @@
 # Plan: `migrate_job()` converters for the hazard chain, then the rest
 
-2026-11-30. Status: **plan, awaiting approval**. No code is written yet.
+2026-11-30. Status: **approved 2026-11-30; `hz` built on `feat/migrate-hz`.**
+
+As built, against the decisions at the end: the branch is cut from `origin/main` and
+rebases after `fix/hz-fixed-from-phases`; `ICENSOR` responses are left Unresolved until
+Shape B fits with `objective = "sas"` in a PR of its own; `hz` ships alone in its PR.
+`bd`'s place in the order is still open. Two changes from the plan below: the regions
+also take the `EDIT:` comment above each value, so a translated value leaves no marker
+behind, and two regions sit inside the HTML comments above `edit-start` and
+`edit-response`, whose "choose ONE shape" instruction the SAS does answer. `theta0` keeps
+one marker, since `PARMS` holds starting values and the converged estimates are in the
+listing.
 
 ## The problem
 

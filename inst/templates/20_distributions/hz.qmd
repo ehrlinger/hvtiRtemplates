@@ -113,9 +113,11 @@ Edit these values for this study before rendering.
 
 ```{r}
 #| label: edit-study-choices
+# MIGRATE-BEGIN: hz-data
 # EDIT: the registered dataset this job reads ("built" is the study dataset).
 # A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
 DATASET <- "built"
+# MIGRATE-END: hz-data
 
 # EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
 ANALYSIS_SET <- NULL
@@ -153,6 +155,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: hz-model
 # Model phases and fixed parameters.
 # EDIT: phases and the fixed set on each.
 phases <- list(
@@ -165,12 +168,14 @@ phases <- list(
 # EDIT: starting values from the SAS estimates.
 theta0 <- c(log(1), log(1), 1, 1,
             log(1), log(1), 1, 1, 1)
+# MIGRATE-END: hz-model
 
-# EDIT: time, event, and counts from the SAS reference for the rows this job
-# analyses. Leave the NA counts in EXPECTED until the job is reconciled: they stop an unedited job.
+# MIGRATE-BEGIN: hz-response
+# EDIT: time and event from the SAS job's TIME and EVENT statements.
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
+# MIGRATE-END: hz-response
 
 # Optional: NULL for one row per patient. For SAS `lcensor <start>; time <stop>;`,
 # the time-varying covariate layout, name the start here and the stop as TIME:
@@ -179,8 +184,12 @@ EVENT  <- "dead"
 # rows (segments), as SAS counts observations. hm, hp and hs take START from
 # this job. Pointing TIME at the stop and leaving START NULL fits every
 # segment from time zero: a different model, which converges without complaint.
+# MIGRATE-BEGIN: hz-start
 START  <- NULL
+# MIGRATE-END: hz-start
 
+# EDIT: counts from the SAS reference for the rows this job analyses. Leave the
+# NA counts in EXPECTED until the job is reconciled: they stop an unedited job.
 EXPECTED <- list(n = NA_integer_, n_events = NA_integer_, n_censored = NA_integer_)
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
@@ -330,7 +339,10 @@ produces a fit, not an error.
 
 ## Starting values
 
-<!-- EDIT: this chunk, choosing ONE of the two shapes below.
+<!--
+# MIGRATE-BEGIN: hz-seed-note
+     EDIT: this chunk, choosing ONE of the two shapes below.
+# MIGRATE-END: hz-seed-note
 
      The distinction is whether this job replaces an existing SAS job, and it
      is not cosmetic.
@@ -351,6 +363,7 @@ produces a fit, not an error.
 # your SAS estimates, on their NATURAL scale, wrapped per `theta_names`
 # above -- log() for the log-scale positions, bare for the rest.
 
+# MIGRATE-BEGIN: hz-seed-b
 # ---- Shape B: neutral shapes, data-derived time scale -----------------------
 # EDIT: delete Shape A above and uncomment this.
 #
@@ -361,6 +374,7 @@ produces a fit, not an error.
 # knitr::kable(data.frame(
 #   n_events_used = length(ev_times), t_half_start = t_half_0,
 #   note = "derived from the data; shapes start neutral at 1"))
+# MIGRATE-END: hz-seed-b
 
 if (length(theta0) != length(theta_names)) {
   stop("theta0 has ", length(theta0), " values but the phase specification ",
@@ -371,8 +385,12 @@ if (length(theta0) != length(theta_names)) {
 
 ## Response
 
-<!-- EDIT: this chunk, choosing ONE of the two shapes below, from what the SAS
-     job's `time` / `event` / `icensor` statements actually say. -->
+<!--
+# MIGRATE-BEGIN: hz-response-note
+     EDIT: this chunk, choosing ONE of the two shapes below, from what the SAS
+     job's `time` / `event` / `icensor` statements actually say.
+# MIGRATE-END: hz-response-note
+-->
 
 ```{r}
 #| label: edit-response
@@ -380,7 +398,9 @@ if (length(theta0) != length(theta_names)) {
 # ---- Shape A: no interval censoring -----------------------------------------
 # SAS `time <t>; event <e>;` maps straight onto Surv(time, status). Nothing
 # below needs the interval machinery and `objective = "sas"` does not apply.
+# MIGRATE-BEGIN: hz-response-a
 # EDIT: your time and status variables.
+# MIGRATE-END: hz-response-a
 resp <- data.frame(time   = as.numeric(d[[TIME]]),
                    status = as.numeric(d[[EVENT]]))
 stopifnot(all(resp$status %in% c(0, 1)), !anyNA(resp$time))
@@ -394,6 +414,7 @@ if (!is.null(START)) {
   hvtiRtemplates:::.check_start_stop(resp$start, resp$time, START, TIME)
 }
 
+# MIGRATE-BEGIN: hz-response-b
 # ---- Shape B: interval-censored ---------------------------------------------
 # EDIT: delete Shape A above and uncomment this, from SAS's
 #   time <upper>; icensor <flag>=<lower>;
@@ -410,6 +431,7 @@ if (!is.null(START)) {
 # hi   <- ifelse(status_sas == 0, NA,        d$<upper>)
 # resp <- data.frame(lo = lo, hi = hi)
 # knitr::kable(as.data.frame(table(`SAS status` = status_sas)))
+# MIGRATE-END: hz-response-b
 
 # ONE source of truth for the response formula. Every hazard() call below uses
 # it, so the Shape A / Shape B choice above is made once and only once. Three

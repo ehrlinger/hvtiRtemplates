@@ -1,0 +1,191 @@
+# The hz converter reads a PROC HAZARD job through TemporalHazard's own SAS
+# translator. Every SAS job here is synthetic and written by the test.
+
+hz_migrate <- function(sas, name = "hz.dead.sas", .local_envir = parent.frame()) {
+  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+  path <- file.path(root, "distributions", name)
+  writeLines(sas, path)
+  job <- suppressMessages(migrate_job(path, "dead", "hz", prefix = "hz", root = root))
+  list(
+    root = root,
+    job = readLines(job, warn = FALSE),
+    report = readLines(sub("[.]qmd$", "-migration.md", job), warn = FALSE)
+  )
+}
+
+hz_region <- function(lines, name) {
+  first <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(lines))
+  last <- match(paste0("# MIGRATE-END: ", name), trimws(lines))
+  lines[seq.int(first + 1L, last - 1L)]
+}
+
+# The study choices a converter writes, evaluated where hzr_phase() resolves.
+hz_choices <- function(lines) {
+  env <- new.env(parent = asNamespace("TemporalHazard"))
+  for (name in c("hz-data", "hz-model", "hz-response", "hz-start")) {
+    eval(parse(text = hz_region(lines, name)), env)
+  }
+  env
+}
+
+hz_report_section <- function(report, title) {
+  at <- match(paste0("## ", title), report)
+  end <- at + match(TRUE, startsWith(report[-seq_len(at)], "## "))
+  report[seq.int(at + 1L, end - 1L)]
+}
+
+three_phase <- c(
+  "* A synthetic three-phase job;",
+  "%hazard(",
+  "proc hazard data=built outhaz=out.hzdead conserve quasi condition=14;",
+  "     time iv_dead; event dead; lcensor iv_start;",
+  "     parms mue=0.05 thalf=0.25 nu=1.2 m=0 fixm",
+  "           muc=0.002",
+  "           mul=0.0001 tau=1 fixtau gamma=1 fixgamma alpha=1 fixalpha eta=2.5;",
+  ");"
+)
+
+test_that("hz migrates phases, fixed sets and log-scale starting values from PROC HAZARD", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(three_phase)
+  env <- hz_choices(out$job)
+  expect_identical(names(env$phases), c("early", "constant", "late"))
+  expect_identical(env$phases$early$type, "cdf")
+  expect_identical(env$phases$late$type, "g3")
+  expect_identical(env$phases$early$fixed, "m")
+  expect_identical(env$phases$late$fixed, c("tau", "gamma", "alpha"))
+  expect_equal(env$phases$early$m, 0)
+  expect_equal(env$phases$late$eta, 2.5)
+  # log() on exactly the log_mu, log_t_half and log_tau positions.
+  expect_equal(env$theta0, c(log(0.05), log(0.25), 1.2, 0, log(0.002), log(1e-4), log(1), 1, 1, 2.5))
+  expect_identical(length(env$theta0), length(TemporalHazard::hzr_theta_names(env$phases)))
+  expect_identical(env$DATASET, "built")
+  expect_identical(env$TIME, "iv_dead")
+  expect_identical(env$EVENT, "dead")
+  expect_identical(env$START, "iv_start")
+  # A held value reads as held, not as a starting value that happens to be 1.
+  expect_true("  log(1),  # late.log_tau, fixed" %in% out$job)
+  expect_true("  1.2,  # early.nu" %in% out$job)
+})
+
+test_that("hz leaves EDIT markers only for what the SAS cannot say", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(three_phase)
+  edits <- grep("EDIT:", out$job, value = TRUE)
+  expect_false(any(grepl("phases and the fixed set", edits)))
+  expect_false(any(grepl("time and event from the SAS", edits)))
+  expect_false(any(grepl("registered dataset this job reads", edits)))
+  expect_false(any(grepl("delete Shape A above", edits)))
+  expect_false(any(grepl("choosing ONE of the two shapes", edits)))
+  expect_false(any(grepl("your time and status variables", edits)))
+  # PARMS gives PROC HAZARD's starting values; whether they are the converged
+  # estimates is in the listing, not the program.
+  expect_true(any(grepl("converged estimates in the SAS listing", edits)))
+  expect_true(any(grepl("counts from the SAS reference", edits)))
+  expect_true(any(grepl("name the SAS job this replaces", out$job)))
+  # Every R chunk in the migrated job still parses.
+  starts <- grep("^```\\{r", out$job)
+  for (s in starts) {
+    end <- s + match("```", out$job[-seq_len(s)])
+    expect_no_error(parse(text = out$job[seq.int(s + 1L, end - 1L)]))
+  }
+})
+
+test_that("hz reports PROC HAZARD lines as translated and optimizer options as ignored", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(three_phase)
+  translated <- hz_report_section(out$report, "Translated")
+  ignored <- hz_report_section(out$report, "Ignored")
+  expect_true(any(grepl("^- line=3;", translated)))
+  expect_true(any(grepl("^- line=7;", translated)))
+  expect_true(any(grepl("QUASINEWTON", ignored)))
+  expect_true(any(grepl("CONDITION", ignored)))
+  expect_true(any(grepl("^- line=1;", ignored)))
+  expect_identical(hz_report_section(out$report, "Unresolved"), c("", "None recorded.", ""))
+})
+
+test_that("hz carries a fixed eta into phases when alpha is fixed at 1", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c(
+    "proc hazard data=built;",
+    "     time iv_dead; event dead;",
+    "     parms mue=0.05 thalf=0.25 nu=1 fixnu m=1",
+    "           mul=0.0001 tau=1 fixtau gamma=1.5 alpha=1 fixalpha eta=1.24 fixeta;",
+    "run;"
+  ))
+  env <- hz_choices(out$job)
+  expect_identical(names(env$phases), c("early", "late"))
+  expect_identical(env$phases$early$fixed, "nu")
+  expect_identical(env$phases$late$fixed, c("tau", "alpha", "eta"))
+  expect_equal(env$phases$late$eta, 1.24)
+  expect_equal(env$theta0, c(log(0.05), log(0.25), 1, 1, log(1e-4), log(1), 1.5, 1, 1.24))
+  expect_null(env$START)
+})
+
+test_that("hz migrates a single constant phase", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c("proc hazard data=built;", " time iv_dead; event dead;", " parms muc=0.002;", "run;"))
+  env <- hz_choices(out$job)
+  expect_identical(names(env$phases), "constant")
+  expect_equal(env$theta0, log(0.002))
+})
+
+test_that("hz refuses the response of an ICENSOR job and still migrates its model", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c(
+    "proc hazard data=built;",
+    "     time iv_rep; event reop; icensor icflag=ivlo;",
+    "     parms mue=0.05 thalf=0.25 nu=1 fixnu m=1",
+    "           mul=0.0001 tau=1 fixtau gamma=1 fixgamma alpha=1 fixalpha eta=1.24;",
+    "run;"
+  ))
+  expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job)
+  expect_true(any(grepl("EDIT: delete Shape A above", out$job)))
+  expect_true(any(grepl("^START  <- NULL$", out$job)))
+  expect_identical(names(hz_choices(out$job)$phases), c("early", "late"))
+  expect_true(any(grepl("ICENSOR", hz_report_section(out$report, "Unresolved"))))
+})
+
+test_that("hz refuses jobs that are not a single covariate-free PROC HAZARD fit", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  jobs <- list(
+    covariates = c("proc hazard data=built;", " time iv_dead; event dead;",
+                   " parms mue=0.05 thalf=0.25 nu=1 m=1 muc=0.002;", " early age female;", "run;"),
+    selection = c("proc hazard data=built;", " time iv_dead; event dead;",
+                  " parms mue=0.05 thalf=0.25 nu=1 m=1;", " selection sle=0.1 sls=0.05;", " early age female;", "run;"),
+    two_blocks = c("proc hazard data=built;", " time iv_dead; event dead;", " parms muc=0.002;", "run;",
+                   "proc hazard data=built;", " time iv_dead; event dead;", " parms muc=0.003;", "run;")
+  )
+  for (case in names(jobs)) {
+    out <- hz_migrate(jobs[[case]], name = paste0("hz.", case, ".sas"))
+    expect_true("# EDIT: phases and the fixed set on each." %in% out$job, info = case)
+    expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job, info = case)
+    expect_true(any(grepl("not migrated", hz_report_section(out$report, "Unresolved"))), info = case)
+  }
+})
+
+test_that("hz leaves DATASET for review when DATA= names no registered dataset", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c("proc hazard data=work.avcs;", " time iv_dead; event dead;", " parms muc=0.002;", "run;"))
+  expect_true(any(grepl("EDIT: the registered dataset this job reads", out$job)))
+  expect_identical(names(hz_choices(out$job)$phases), "constant")
+})
+
+test_that("hz marks the model for review when the translator could not carry a construct", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # gamma fixed at 1 with alpha at 1: the translator notes that PROC HAZARD
+  # starts its search elsewhere, which a reader of the job should see.
+  out <- hz_migrate(c(
+    "proc hazard data=built;", " time iv_dead; event dead;",
+    " parms mul=0.0001 tau=1 fixtau gamma=1 fixgamma alpha=1 fixalpha eta=1.24;", "run;"
+  ))
+  expect_true(any(grepl("EDIT: review the SAS constructs", out$job)))
+  expect_true(any(grepl("gamma\\*eta", hz_report_section(out$report, "Unresolved"))))
+})
+
+test_that("hz falls back to the scaffold when TemporalHazard cannot translate", {
+  local_mocked_bindings(.hz_translator = function() NULL)
+  out <- hz_migrate(three_phase)
+  expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
+  expect_true(any(grepl("TemporalHazard 1.3.1", hz_report_section(out$report, "Unresolved"))))
+})

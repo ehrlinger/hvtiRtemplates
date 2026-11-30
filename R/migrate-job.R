@@ -7,8 +7,15 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, and `dc-eda`, each interpreting its own source
+#' `dc-trends`, `dc-eda` and `hz`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
+#' The `hz` converter reads PROC HAZARD through
+#' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
+#' fills the phases, their fixed sets, `theta0`, `TIME`, `EVENT` and an
+#' `LCENSOR` start. It leaves the response of an `ICENSOR` job, and the whole
+#' model of a job with covariates, `SELECTION` or more than one PROC HAZARD
+#' block, for review. `PARMS` holds PROC HAZARD's starting values, so
+#' `theta0` keeps an `EDIT:` marker to be checked against the listing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -352,7 +359,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rtables" = ".migrate_dc_tables",
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
-    "dc\reda" = ".migrate_dc_eda"
+    "dc\reda" = ".migrate_dc_eda",
+    "hz\r" = ".migrate_hz"
   )
 }
 
