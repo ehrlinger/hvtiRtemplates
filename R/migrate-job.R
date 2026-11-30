@@ -7,8 +7,13 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda` and `hz`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac` and `hz`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
+#' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
+#' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
+#' `EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
+#' `REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
+#' The DATA steps themselves are left for review.
 #' The `hz` converter reads PROC HAZARD through
 #' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
 #' fills the phases, their fixed sets, `theta0`, `TIME`, `EVENT` and an
@@ -363,6 +368,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
+    "ac\r" = ".migrate_ac",
     "hz\r" = ".migrate_hz"
   )
 }

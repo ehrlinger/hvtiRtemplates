@@ -408,8 +408,8 @@ test_that("a downstream job that rebuilds its upstream rows records the joined d
     expect_true(grepl("job_data <- .up$job_data", text, fixed = TRUE), info = basename(f))
     expect_true(grepl("list(job_data$provenance_join)", text, fixed = TRUE), info = basename(f))
   }
-  # hm, hp, hs-setup, hs-score, lp-mirror, sid-clusters and sid-stability.
-  expect_identical(rebuilders, 7L)
+  # cm-match, hm, hp, hs-setup, hs-score, lp-mirror, sid-clusters and sid-stability.
+  expect_identical(rebuilders, 8L)
 })
 
 test_that("nb-boostmtree_fit takes a long join whose visit time is only in the joined dataset", without_unjoined_warning({
