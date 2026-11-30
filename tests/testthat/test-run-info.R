@@ -649,6 +649,10 @@ test_that("a rendered report carries the date, the box under the title, and the 
   expect_identical(payload$run$job$subject, "outcome")
   expect_length(payload$run$datasets, 1L)
   expect_identical(payload$run$datasets[[1L]]$source_file, "built.csv")
+  # The packages the job's setup chunk names, with the versions this render used.
+  expect_identical(payload$run$reproducibility$packages$hvtiRutilities, as.character(utils::packageVersion("hvtiRutilities")))
+  expect_true(grepl(paste0("hvtiRutilities ", utils::packageVersion("hvtiRutilities")), sub(".*About this run", "", html),
+                    fixed = TRUE))
   expect_false(grepl("/private/", sub(".*About this run", "", html)))
 
   # A marker left in the job makes it a draft, and the box and the table say so.
@@ -695,4 +699,43 @@ test_that("the run record carries the family's seven provenance fields, each typ
   expect_s3_class(p$time, "POSIXct")
   rm("SEED", envir = rf$env)
   expect_identical(run_facts(rf)$provenance$seed, NA_integer_)
+})
+
+test_that("the run records the installed version of each package the job's setup chunk names", {
+  fence <- strrep("`", 3)
+  rf <- run_fixture(c(
+    paste0(fence, "{r}"), "#| label: setup",
+    "suppressPackageStartupMessages(library(digest))",
+    "if (!requireNamespace(\"yaml\", quietly = TRUE)) stop(\"no yaml\")",
+    "if (utils::packageVersion(\"withr\") < \"2.0.0\") stop(\"old withr\")",
+    "if (!requireNamespace(\"notAnInstalledPackage\", quietly = TRUE)) stop(\"missing\")",
+    fence
+  ))
+  facts <- run_facts(rf)
+  expect_identical(facts$reproducibility$packages, list(
+    digest = as.character(utils::packageVersion("digest")),
+    yaml = as.character(utils::packageVersion("yaml")),
+    notAnInstalledPackage = "not installed",
+    withr = as.character(utils::packageVersion("withr"))
+  ))
+  table <- paste(hvtiRtemplates:::.run_table(facts), collapse = "\n")
+  expect_match(table, paste0("| Packages | digest ", utils::packageVersion("digest"), ", yaml "), fixed = TRUE)
+  expect_match(table, "notAnInstalledPackage not installed", fixed = TRUE)
+})
+
+test_that("a job with no setup chunk records no packages and shows no Packages row", {
+  rf <- run_fixture()
+  facts <- run_facts(rf)
+  expect_null(facts$reproducibility$packages)
+  expect_false(grepl("Packages", paste(hvtiRtemplates:::.run_table(facts), collapse = "\n"), fixed = TRUE))
+})
+
+test_that("a loaded package reports the version the session loaded, not the one on disk", {
+  # digest is loaded (this package imports it); the disk is made to say otherwise.
+  real <- utils::packageVersion
+  local_mocked_bindings(packageVersion = function(pkg, ...) if (identical(pkg, "digest")) package_version("0.0.1") else real(pkg, ...),
+                        .package = "utils")
+  fence <- strrep("`", 3)
+  rf <- run_fixture(c(paste0(fence, "{r}"), "#| label: setup", "library(digest)", fence))
+  expect_identical(run_facts(rf)$reproducibility$packages$digest, unname(getNamespaceVersion("digest")))
 })
