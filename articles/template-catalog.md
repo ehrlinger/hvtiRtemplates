@@ -29,7 +29,7 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (29): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (30): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
 - 🔴 **Not yet on the way** (10): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
@@ -75,6 +75,7 @@ places each one; you do not choose the folder.
 | 🟢 Shipped | `bh` | Bootstrap variable-selection screen for a hazard model: how often each candidate survives, and which to carry into hm. It screens; it does not fit the final model. | `add_job("bh", subject, type)` |
 | 🟢 Shipped | `bl` | Bootstrap variable-selection screen over a logistic model. | `add_job("bl", subject, type)` |
 | 🟢 Shipped | `br` | Bootstrap variable-selection screen over a linear model. | `add_job("br", subject, type)` |
+| 🟡 In progress | `cm-match` | The 1:1 propensity match and its weights, registered as the dataset match_set that the balance and outcome jobs read. | `add_job("cm", subject, type, qualifier = "match")` |
 | 🟢 Shipped | `hm` | Multivariable risk-factor model built on the shape parameters the hz job fitted. | `add_job("hm", subject, type)` |
 | 🟢 Shipped | `lm-balancing_count` | Poisson or negative-binomial balancing score for a count exposure, with the distribution as a reviewed study choice. | `add_job("lm", subject, type, qualifier = "balancing_count")` |
 | 🟢 Shipped | `lm-binary` | Binary outcome logistic model, saving the fitted model, predictions and pooled inference across imputations. | `add_job("lm", subject, type, qualifier = "binary")` |
@@ -145,7 +146,7 @@ as zero.
 | 🟡 In progress | `rg` | Regression trends | 45 |  |
 | 🟡 In progress | `mp` | Mixed model plot | 41 |  |
 | 🟡 In progress | `dp-spaghetti` | Descriptive plot: spaghetti | 40 |  |
-| 🟡 In progress | `cm` | Cox matching | 35 |  |
+| 🟡 In progress | `cm-cox` | Cox matching: the outcome model | 35 |  |
 | 🟡 In progress | `dp-procs` | Descriptive plot: procedures over time | 35 |  |
 | 🟡 In progress | `ls` | Life table / STS | 32 |  |
 | 🟡 In progress | `si` | Single imputation | 1 |  |

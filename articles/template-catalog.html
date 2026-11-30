@@ -86,7 +86,7 @@
 <p>Each template carries a light.</p>
 <ul>
 <li>🟢 <strong>Shipped</strong> (38): on disk and supported. Scaffold it and use it.</li>
-<li>🟡 <strong>In progress</strong> (29): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
+<li>🟡 <strong>In progress</strong> (30): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
 <li>🔴 <strong>Not yet on the way</strong> (10): waiting on a function in another package, or not yet scheduled. The job type is known and counted; for now, write it by hand.</li>
 </ul></section><section class="level2"><h2 id="available-now">Available now<a class="anchor" aria-label="anchor" href="#available-now"></a>
 </h2>
@@ -241,192 +241,198 @@
 <td style="text-align: left;"><code>add_job("br", subject, type)</code></td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">🟡 In progress</td>
+<td style="text-align: left;"><code>cm-match</code></td>
+<td style="text-align: left;">The 1:1 propensity match and its weights, registered as the dataset match_set that the balance and outcome jobs read.</td>
+<td style="text-align: left;"><code>add_job("cm", subject, type, qualifier = "match")</code></td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>hm</code></td>
 <td style="text-align: left;">Multivariable risk-factor model built on the shape parameters the hz job fitted.</td>
 <td style="text-align: left;"><code>add_job("hm", subject, type)</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-balancing_count</code></td>
 <td style="text-align: left;">Poisson or negative-binomial balancing score for a count exposure, with the distribution as a reviewed study choice.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "balancing_count")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-binary</code></td>
 <td style="text-align: left;">Binary outcome logistic model, saving the fitted model, predictions and pooled inference across imputations.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "binary")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-checkpred</code></td>
 <td style="text-align: left;">Applies a saved lm-binary model to a validation cohort. It never refits the source model.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "checkpred")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-nominal</code></td>
 <td style="text-align: left;">Generalized-logit model for a nominal outcome with a declared level set and reference.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "nominal")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-ordinal</code></td>
 <td style="text-align: left;">Proportional-odds model for an ordered outcome whose full order is declared, not inferred.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "ordinal")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-propensity_binary</code></td>
 <td style="text-align: left;">Propensity model for a binary treatment, scoring the columns that matching and weighting jobs use.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "propensity_binary")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-propensity_nominal</code></td>
 <td style="text-align: left;">Generalized-logit propensity model for a nominal treatment with an explicit reference level.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "propensity_nominal")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>lm-propensity_ordinal</code></td>
 <td style="text-align: left;">Proportional-odds propensity model for an ordered treatment.</td>
 <td style="text-align: left;"><code>add_job("lm", subject, type, qualifier = "propensity_ordinal")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>mm</code></td>
 <td style="text-align: left;">Linear mixed model of a repeated continuous response, with the population-average course over time.</td>
 <td style="text-align: left;"><code>add_job("mm", subject, type)</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>nb-boostmtree_explain</code></td>
 <td style="text-align: left;">Explains a saved boostmtree fit: importance pooled over repeated runs against shadow covariates, partial effects over time and patient trajectories. It never fits.</td>
 <td style="text-align: left;"><code>add_job("nb", subject, type, qualifier = "boostmtree_explain")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>nb-boostmtree_fit</code></td>
 <td style="text-align: left;">Fits boosted multivariate trees, with shadow covariates and optional refits, to a response measured repeatedly over follow-up, and reports its error path and plateau, fit over time and package versions.</td>
 <td style="text-align: left;"><code>add_job("nb", subject, type, qualifier = "boostmtree_fit")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>nb-boostmtree</code></td>
 <td style="text-align: left;">Fits boosted multivariate trees to a response measured repeatedly over follow-up, and reports its error path, fit over time, importance, partial effects and patient trajectories.</td>
 <td style="text-align: left;"><code>add_job("nb", subject, type, qualifier = "boostmtree")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfc-explain</code></td>
 <td style="text-align: left;">Explains a saved classification forest: variable importance and dependence plots.</td>
 <td style="text-align: left;"><code>add_job("rfc", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfc-fit</code></td>
 <td style="text-align: left;">Grows a classification forest and checks it: out-of-bag error and the ROC curve with its AUC.</td>
 <td style="text-align: left;"><code>add_job("rfc", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfr-explain</code></td>
 <td style="text-align: left;">Explains a saved regression forest: variable importance and dependence plots.</td>
 <td style="text-align: left;"><code>add_job("rfr", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfr-fit</code></td>
 <td style="text-align: left;">Grows a regression forest and checks it: out-of-bag error and predicted against observed.</td>
 <td style="text-align: left;"><code>add_job("rfr", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfs-explain</code></td>
 <td style="text-align: left;">Explains a saved survival forest: variable importance and dependence plots. It never grows a forest.</td>
 <td style="text-align: left;"><code>add_job("rfs", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rfs-fit</code></td>
 <td style="text-align: left;">Grows a random survival forest and checks it learned something: out-of-bag error, predicted survival and the Brier score.</td>
 <td style="text-align: left;"><code>add_job("rfs", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>rhf-explain</code></td>
 <td style="text-align: left;">Explains a saved hazard forest: AUC over follow-up, predicted hazard curves and VarPro importance over time. It never grows a forest.</td>
 <td style="text-align: left;"><code>add_job("rhf", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>rhf-fit</code></td>
 <td style="text-align: left;">Grows a random hazard forest on counting-process rows with time-varying predictors: checks the rows, tunes the tree size and saves the forest.</td>
 <td style="text-align: left;"><code>add_job("rhf", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rm-balancing_continuous</code></td>
 <td style="text-align: left;">Least-squares balancing score for a continuous exposure: the averaged fitted value and its strata.</td>
 <td style="text-align: left;"><code>add_job("rm", subject, type, qualifier = "balancing_continuous")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>rm-linear</code></td>
 <td style="text-align: left;">Ordinary least-squares outcome model with Rubin-pooled inference.</td>
 <td style="text-align: left;"><code>add_job("rm", subject, type, qualifier = "linear")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>sid-clusters</code></td>
 <td style="text-align: left;">PAM on a sid-fit dissimilarity over a range of K: metrics for choosing K, letters stable across K, a Sankey, and the assignments registered for later jobs to join.</td>
 <td style="text-align: left;"><code>add_job("sid", subject, type, qualifier = "clusters")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>sid-fit</code></td>
 <td style="text-align: left;">An unsupervised sidClustering forest on the clustering variables, after mice or forest imputation pooled over M, saving a digest-keyed SID dissimilarity for sid-clusters and vt.</td>
 <td style="text-align: left;"><code>add_job("sid", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>sid-stability</code></td>
 <td style="text-align: left;">Refits the SID forest over many seeds on sid-fit’s patients and imputed values, runs PAM as sid-clusters does, and reports agreement with the reported groups, how often each is found, where an unfound group’s patients go, co-association and PAC, an optional tracked share, and an optional refit without named variables.</td>
 <td style="text-align: left;"><code>add_job("sid", subject, type, qualifier = "stability")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vp-dependence</code></td>
 <td style="text-align: left;">Unsupervised VarPro: how the variables depend on each other, as a graph whose edges must beat permuted noise, checked across subsamples.</td>
 <td style="text-align: left;"><code>add_job("vp", subject, type, qualifier = "dependence")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vp-explain</code></td>
 <td style="text-align: left;">VarPro partial dependence for the variables a vp-fit screen selected. It never fits varPro.</td>
 <td style="text-align: left;"><code>add_job("vp", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vp-fit</code></td>
 <td style="text-align: left;">A VarPro variable screen that says which variables were tested, judges selection against permuted noise of the same kind, and checks the selection across subsamples.</td>
 <td style="text-align: left;"><code>add_job("vp", subject, type, qualifier = "fit")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vp-individual</code></td>
 <td style="text-align: left;">Individual VarPro: each patient’s local gradient for each predictor, from the fit a vp-fit screen saved. It never fits varPro.</td>
 <td style="text-align: left;"><code>add_job("vp", subject, type, qualifier = "individual")</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vt-explain</code></td>
 <td style="text-align: left;">The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.</td>
 <td style="text-align: left;"><code>add_job("vt", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vt-fit</code></td>
 <td style="text-align: left;">Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, with eligibility judged by a choice of methods.</td>
@@ -601,8 +607,8 @@
 </tr>
 <tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
-<td style="text-align: left;"><code>cm</code></td>
-<td style="text-align: left;">Cox matching</td>
+<td style="text-align: left;"><code>cm-cox</code></td>
+<td style="text-align: left;">Cox matching: the outcome model</td>
 <td style="text-align: left;">35</td>
 <td style="text-align: left;"></td>
 </tr>
