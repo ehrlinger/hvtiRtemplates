@@ -223,8 +223,8 @@ test_that("CI_TIMES draws confidence bars at those times, with the tables' limit
   layer <- curve$layers[[match("GeomErrorbar", geoms(curve))]]
   expect_s3_class(layer$position, "PositionDodge")
   expect_false(isTRUE(layer$show.legend))
-  env$CI_TIMES <- c(1, NA)
-  expect_error(env$km_figure("grp"), "CI_TIMES must be NULL or nonnegative times")
+  # Checked when the figures chunk runs, before the reading page reads CI_TIMES too.
+  expect_error(ac_run(ac_data(), list(STRATA = "grp", CI_TIMES = c(1, NA))), "CI_TIMES must be NULL or nonnegative times")
   env$CI_TIMES <- c(1, 3, 50)
   # The overall figure gets them too.
   expect_true("GeomErrorbar" %in% geoms(env$km_figure()[[1]]))
@@ -580,7 +580,8 @@ test_that('START = "flat" holds 100% until the first event and drops there', {
   expect_lt(line$y[[3]], 100)
   # The default joins time zero straight to the first event.
   env$START <- "line"
-  line <- layer_data(env$km_figure()[[1]], 3)
+  curve <- env$km_figure()[[1]]
+  line <- layer_data(curve, layers_of(curve, "GeomLine")[[1]])
   expect_equal(line$x[1:2], c(0, first))
   expect_lt(line$y[[2]], 100)
 })

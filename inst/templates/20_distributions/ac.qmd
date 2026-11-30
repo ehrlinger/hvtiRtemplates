@@ -230,15 +230,17 @@ STEPS <- FALSE
 # Where the survival curves carry a point. "events" puts one at each event, so a
 # reader sees where the estimate moves and how often. "ci" puts one only where a
 # CI_TIMES bar stands, a lighter figure for a cohort with many events; "none"
-# draws no points. The reading page's cumulative-hazard views keep theirs.
+# draws no points. On the reading page, which has no bars, a "ci" point marks the
+# last event at or before each CI_TIMES time; its cumulative-hazard views keep theirs.
 POINTS <- "events"
 
 # How the manuscript figure's curve begins and ends. START <- "line" joins time
 # zero straight to the first event, as the SAS figures do; "flat" holds 100%
 # until the first event and drops there. Under STEPS it is flat either way.
 # EXTEND <- TRUE ends the solid curve at the last event and carries the last
-# estimate on, thinner and faded, to the figure's last time (PLOT_MAX, or the end
-# of follow-up), so a stretch with no event does not read as one estimated
+# estimate on, thinner and faded, to the figure's last time (PLOT_MAX, or the
+# longest follow-up of any stratum, which may lie past a stratum's own), so a
+# stretch with no event does not read as one estimated
 # throughout. Both change only the drawing: no time or estimate in the data, the
 # tables or the saved life table moves.
 START <- "line"
@@ -295,7 +297,7 @@ d <- job_data$data
 if (!is.numeric(TIME_SCALE) || length(TIME_SCALE) != 1L || !is.finite(TIME_SCALE) || TIME_SCALE <= 0) {
   stop("TIME_SCALE must be one positive number, e.g. 1, 12 or 365.2425.", call. = FALSE)
 }
-.d_read <- d
+.d_read <- if (TIME_SCALE == 1) NULL else d
 d[[TIME]] <- as.numeric(d[[TIME]]) * TIME_SCALE
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
@@ -652,6 +654,9 @@ if (!(is.character(START) && length(START) == 1L && START %in% c("line", "flat")
   stop('START must be "line" or "flat".', call. = FALSE)
 }
 if (!(isTRUE(EXTEND) || isFALSE(EXTEND))) stop("EXTEND must be TRUE or FALSE.", call. = FALSE)
+if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
+  stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
+}
 # The reading page's survival rows that carry a point under POINTS: each event,
 # none, or under "ci" the last event at or before each CI_TIMES time in each
 # stratum, where the manuscript figure's bar stands under straight lines. The
@@ -853,9 +858,6 @@ km_figure <- function(strata = NULL) {
   }
   # Bars at the chosen times, from the same life table as the horizon tables, so a
   # bar and the table row for its time give the same limits.
-  if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
-    stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
-  }
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
     ci <- hvtiRtemplates::life_table_at(d, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
