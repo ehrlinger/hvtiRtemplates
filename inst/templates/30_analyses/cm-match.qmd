@@ -302,6 +302,23 @@ cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
 ```
 
 ```{r}
+#| label: register
+#| results: asis
+# A study author can switch a check chunk off, which leaves .checks_ran undefined. Read it tolerantly, so the
+# gate refuses by naming the check that did not run instead of failing on a missing object.
+.checks_required <- c("check-match")
+.checks_ran <- if (exists(".checks_ran", inherits = FALSE)) .checks_ran else character()
+.register_step <- "Matched set written: nothing registered"
+if (REGISTER) {
+  .register_step <- hvtiRtemplates:::.register_reviewed(
+    .out, "match_set", in_path = .in, partial = length(hvtiRtemplates:::.partial_state$points) > 0L,
+    checks_missing = setdiff(.checks_required, .checks_ran), sha256 = .out_sha256, root = .root, parents = "study"
+  )
+}
+cat("Registration: ", .register_step, ".\n", sep = "")
+```
+
+```{r}
 #| label: provenance
 #| echo: false
 #| results: asis
@@ -315,7 +332,7 @@ cat(hvtiRtemplates:::.embed_provenance(
     analysis = .model_read$lineage$analysis,
     cohort = .model_read$lineage$cohort,
     match = list(
-      model_file = MODEL_FILE, caliper = if (is.null(CALIPER)) CALIPER_SD else CALIPER, scale = .scale,
+      register = .register_step, model_file = MODEL_FILE, caliper = if (is.null(CALIPER)) CALIPER_SD else CALIPER, scale = .scale,
       seed = SEED, estimand = ESTIMAND, trim = TRIM
     )
   )

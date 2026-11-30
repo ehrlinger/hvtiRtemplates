@@ -129,3 +129,21 @@ test_that("the counts table holds counts only, and the file is written with its 
   expect_identical(env$.out_sha256, digest::digest(env$.out, algo = "sha256", file = TRUE))
   expect_false(any(as.character(lp_data()$ccfid) %in% unlist(env$match_counts)))
 })
+
+test_that("REGISTER = TRUE outside a render registers nothing", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+  s <- cm_fixture("REGISTER <- TRUE")
+  expect_error(lm_eval_job(s$job), "^register: this is not a Quarto render")
+})
+
+test_that("the register chunk names a disabled check chunk rather than failing on a missing object", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  env <- new.env()
+  env$REGISTER <- TRUE
+  env$.in <- "job.qmd"          # a render's input, so the not-a-render stop does not fire first
+  env$.out <- "match_set.rds"
+  env$.out_sha256 <- "x"
+  env$.root <- tempdir()
+  # .partial_state comes from the package namespace, so the stop under test is the check gate.
+  expect_error(eval(parse(text = lm_chunk(src, "register")), envir = env), "these check chunks did not run: check-match")
+})
