@@ -266,7 +266,8 @@ if (m$meta$n_unmatched > .n_treated / 2) {
 } else {
   .untrimmed <- hvtiRpropensity::ps_weight(
     m$data, treatment_col = .meta$treatment_col, score_col = "ps", estimand = ESTIMAND,
-    trim = NULL, weight_col = "weight", treated_level = .meta$treated_level, id_col = .id
+    trim = NULL, weight_col = "weight", treated_level = .meta$treated_level, id_col = .id,
+    covariate_cols = .predictors
   )
   sum(w$data$weight != .untrimmed$data$weight, na.rm = TRUE)
 }

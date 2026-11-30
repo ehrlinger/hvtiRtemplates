@@ -111,6 +111,15 @@ test_that("no matched patient stops; more than half the treated unmatched warns 
   expect_warning(lm_eval_job(cm_fixture("CALIPER_SD <- 0.005")$job), "caliper")
 })
 
+test_that("the counts table reports the trimmed weights, and reads none when nothing is trimmed", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  trimmed <- lm_eval_job(cm_fixture(c("ESTIMAND <- \"ATE\"", "TRIM <- 0.05"))$job)
+  expect_match(trimmed$match_counts$value[trimmed$match_counts$item == "Weights trimmed"],
+               "^[1-9][0-9]* \\(trim 0.05\\)$")
+  untrimmed <- lm_eval_job(cm_fixture()$job)
+  expect_identical(untrimmed$match_counts$value[untrimmed$match_counts$item == "Weights trimmed"], "none")
+})
+
 test_that("the counts table holds counts only, and the file is written with its SHA-256 printed", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cm_fixture()
