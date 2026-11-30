@@ -14,7 +14,8 @@
 #' fills the phases, their fixed sets, `theta0`, `TIME`, `EVENT` and an
 #' `LCENSOR` start. It leaves the response of an `ICENSOR` job, and the whole
 #' model of a job with covariates, `SELECTION`, `%repeat` or more than one
-#' PROC HAZARD block, for review. The translator's reasons for what it could
+#' PROC HAZARD block, for review, and flags a `NOCONSERVE` fit and an
+#' `EVENT` count above 1 in the data. The translator's reasons for what it could
 #' not carry can quote the source, so they are written into the job, not
 #' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.

@@ -10,3 +10,7 @@
   review and named in the report. What the translator could not carry is
   listed in the report, with its reasons written into the job, since they can
   quote the SAS source.
+  A `NOCONSERVE` fit, which the template's deterministic fit does not
+  reproduce, and an `EVENT` count above 1 in the data, which PROC HAZARD
+  weights by and the template's 0/1 response does not, each leave an `EDIT:`
+  marker and a row in the report.

@@ -80,7 +80,8 @@ The \code{hz} converter reads PROC HAZARD through
 fills the phases, their fixed sets, \code{theta0}, \code{TIME}, \code{EVENT} and an
 \code{LCENSOR} start. It leaves the response of an \code{ICENSOR} job, and the whole
 model of a job with covariates, \code{SELECTION}, \verb{\%repeat} or more than one
-PROC HAZARD block, for review. The translator's reasons for what it could
+PROC HAZARD block, for review, and flags a \code{NOCONSERVE} fit and an
+\code{EVENT} count above 1 in the data. The translator's reasons for what it could
 not carry can quote the source, so they are written into the job, not
 the report. \code{PARMS} holds PROC HAZARD's starting values, so
 \code{theta0} keeps an \verb{EDIT:} marker to be checked against the listing.

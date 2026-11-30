@@ -1,8 +1,8 @@
 # The hz converter reads a PROC HAZARD job through TemporalHazard's own SAS
 # translator. Every SAS job here is synthetic and written by the test.
 
-hz_migrate <- function(sas, name = "hz.dead.sas", .local_envir = parent.frame()) {
-  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+hz_migrate <- function(sas, name = "hz.dead.sas", .local_envir = parent.frame(), edit_built = identity) {
+  root <- migration_study_fixture(.local_envir = .local_envir, edit_built = edit_built)  # nolint: object_usage_linter.
   path <- file.path(root, "distributions", name)
   writeLines(sas, path)
   job <- suppressMessages(migrate_job(path, "dead", "hz", prefix = "hz", root = root))
@@ -212,6 +212,9 @@ test_that("hz refuses a %repeat job and keeps the translator's quoted step out o
   expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
   unresolved <- hz_report_section(out$report, "Unresolved")
   expect_true(any(grepl("repeated", unresolved)))
+  # The translator's reason is kept in the job, above the template's own model.
+  expect_true(any(grepl("changed after %repeat", out$job, fixed = TRUE)))
+  expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
   # A refused job keeps its block lines as evidence.
   expect_true(any(grepl("^- line=4;", unresolved)))
   expect_false(any(grepl("SENTINEL", out$report)))
@@ -241,4 +244,45 @@ test_that("hz falls back to the scaffold when TemporalHazard cannot translate", 
   out <- hz_migrate(three_phase)
   expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
   expect_true(any(grepl("TemporalHazard 1.3.1", hz_report_section(out$report, "Unresolved"))))
+})
+
+test_that("hz flags a NOCONSERVE fit, which the template's deterministic fit does not reproduce", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c("proc hazard data=built noconserve;", " time iv_dead; event dead;", " parms muc=0.002;", "run;"))
+  expect_true(any(grepl("EDIT: the SAS job fits with list(conserve = FALSE)", out$job, fixed = TRUE)))
+  expect_true(any(grepl("NOCONSERVE", hz_report_section(out$report, "Unresolved"))))
+  # CONSERVE, the template's own choice, raises nothing.
+  out <- hz_migrate(three_phase, name = "hz.conserve.sas")
+  expect_false(any(grepl("NOCONSERVE", out$job)))
+})
+
+test_that("hz checks EVENT against the data for counts PROC HAZARD would weight by", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  sas <- c("proc hazard data=built;", " time iv_dead; event dead;", " parms muc=0.002;", "run;")
+  out <- hz_migrate(sas, edit_built = function(d) {
+    d$dead[1] <- 2L
+    d
+  })
+  expect_true(any(grepl("EDIT: EVENT counts more than one event", out$job)))
+  expect_true(any(grepl("EVENT counts more than one", hz_report_section(out$report, "Unresolved"))))
+  # 0/1 in the data: nothing to flag.
+  out <- hz_migrate(sas, name = "hz.binary.sas")
+  expect_false(any(grepl("EVENT counts|confirm EVENT", out$job)))
+  # Data not read: say it was not checked.
+  out <- hz_migrate(sub("built", "work.avcs", sas), name = "hz.unread.sas")
+  expect_true(any(grepl("EDIT: confirm EVENT is 0/1", out$job)))
+})
+
+test_that("hz refuses a translated fit with no phases", {
+  fake <- function(path) {
+    list(calls = list(data = quote(x), status = quote(x),
+                      fit = quote(fit <- hazard(data = BUILT, time = IV_DEAD, status = .hzr_status, fit = TRUE,
+                                                dist = "multiphase", phases = list(), theta = c(1),
+                                                weights = ifelse(DEAD > 0, DEAD, 1)))),
+         untranslated = data.frame(line = integer(), construct = character(), reason = character()))
+  }
+  local_mocked_bindings(.hz_translator = function() fake)
+  out <- hz_migrate(c("proc hazard data=built;", " time iv_dead; event dead;", "run;"))
+  expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
+  expect_true(any(grepl("do not map one each", hz_report_section(out$report, "Unresolved"))))
 })

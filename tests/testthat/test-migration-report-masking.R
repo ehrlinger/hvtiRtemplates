@@ -93,7 +93,7 @@ test_that("reports carry no planted value from the hz converter", {
   root <- migration_study_fixture()
   source <- file.path(root, "distributions", "hz.dead.sas")
   writeLines(c(sas_planted_lines, "proc hazard data=built;", " time iv_dead; event dead;",
-               " parms muc=0.002; /* SENTINEL_MULTI", " */", "run;"), source)
+               " parms muc=0.002; /* SENTINEL_MULTI", " */", "title \"Cohort", "SENTINEL_TITLE", "\";", "run;"), source)
   job <- migrate_job(source, "dead", "hz", root = root)
   expect_no_sentinel(masked_report(job), sas_sentinels, info = "hz")
   expect_true("constant = hzr_phase(\"constant\")" %in% trimws(readLines(job)))

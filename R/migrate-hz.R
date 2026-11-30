@@ -37,7 +37,7 @@
   # Comments are blanked first, across lines, so a block comment's later lines
   # are neither read as code nor quoted in the report, which masks one line at
   # a time and cannot tell such a line is inside a comment.
-  text <- sub("\\s+$", "", .sas_mask_comments(source$text))
+  text <- sub("\\s+$", "", .sas_mask_literals(.sas_mask_comments(source$text)))
   code <- tolower(text)
   # Line roles: the PROC HAZARD statements, comments and the %hazard( ) wrapper.
   # A block may open on the %hazard( line itself.
@@ -66,11 +66,25 @@
     list(regions = regions, translated = translated, unresolved = unresolved[order(unresolved$line), ],
          ignored = ignored[order(ignored$line), ])
   }
-  # A refused job keeps its block in the report, as evidence for the hand port.
+  # The template's own text of a region, to keep around notes added to it.
+  original <- function(name) {
+    begin <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(template))
+    end <- match(paste0("# MIGRATE-END: ", name), trimws(template))
+    template[seq.int(begin + 1L, end - 1L)]
+  }
+  notes <- character()
+  # A refused job keeps its block in the report, as evidence for the hand port,
+  # and the translator's reasons in the job, above the template's own model.
   refuse <- function(reason) {
     unresolved <- rbind(unresolved, row(block, text[block], "In the PROC HAZARD block; not migrated, see below."),
                         row(NA_integer_, "PROC HAZARD", reason))
-    list(regions = character(), translated = none, unresolved = unresolved[order(unresolved$line), ],
+    regions <- if (length(notes)) {
+      c("hz-model" = paste(c("# The SAS constructs the translator did not carry, which the migration report lists:",
+                             notes, "", original("hz-model")), collapse = "\n"))
+    } else {
+      character()
+    }
+    list(regions = regions, translated = none, unresolved = unresolved[order(unresolved$line), ],
          ignored = ignored[order(ignored$line), ])
   }
 
@@ -92,7 +106,6 @@
   # the job, which stays with the study, and the report gets a fixed sentence.
   withheld <- paste("Not carried by TemporalHazard::hzr_translate_sas(). Its reason can quote the source, so it is",
                     "written into the job beside the model, not here.")
-  notes <- character()
   for (i in seq_len(nrow(job$untranslated))) {
     construct <- job$untranslated$construct[[i]]
     if (construct %in% .hz_ignored_constructs) {
@@ -132,7 +145,7 @@
   # The model: named phases, then theta0 one value per line beside its name.
   phase_calls <- as.list(args$phases)[-1L]
   types <- vapply(phase_calls, function(p) as.character(p[[2L]]), character(1L))
-  if (!all(types %in% names(.hz_phase_names)) || anyDuplicated(types)) {
+  if (!length(types) || !all(types %in% names(.hz_phase_names)) || anyDuplicated(types)) {
     return(refuse(paste0("The phases (", paste(types, collapse = ", "), ") do not map one each onto the ",
                          "template's early, constant and late, so the model was not migrated.")))
   }
@@ -150,6 +163,16 @@
                          length(theta_names), ", so the model was not migrated.")))
   }
   one_line <- function(x) paste(deparse(x, width.cutoff = 500L), collapse = " ")
+  # The template's deterministic fit uses conserve = TRUE and reports it. A
+  # SAS job fitted otherwise (NOCONSERVE) is a different fit, so it is flagged.
+  control <- args$control
+  conserve <- if (is.null(control)) character() else setdiff(one_line(control), "list(conserve = TRUE)")
+  if (length(conserve)) {
+    unresolved <- rbind(unresolved, row(NA_integer_, "NOCONSERVE", paste(
+      "The SAS job fits with optimizer options the template's deterministic fit does not use (NOCONSERVE, the",
+      "translator's conserve = FALSE): the reported fit uses conserve = TRUE. Change that fit, or say why not."
+    )))
+  }
   values <- vapply(theta, one_line, character(1L))
   held <- vapply(strsplit(theta_names, ".", fixed = TRUE), function(x) {
     sub("^log_", "", x[[2L]]) %in% phases[[x[[1L]]]]$fixed
@@ -157,6 +180,8 @@
   model <- c(
     "# Model phases and fixed parameters, migrated from the SAS PARMS statement.",
     if (carried) c("# EDIT: review these SAS constructs, which the translator did not carry, before fitting:", notes),
+    if (length(conserve)) c(paste0("# EDIT: the SAS job fits with ", conserve, " (NOCONSERVE), and the deterministic"),
+                            "# fit below uses conserve = TRUE. Change that fit to match, or say why it differs."),
     "phases <- list(",
     paste0("  ", names(phase_calls), " = ", vapply(phase_calls, one_line, character(1L)),
            c(rep(",", length(phase_calls) - 1L), "")),
@@ -185,6 +210,7 @@
   while (is.call(data)) data <- data[[2L]]
   data_name <- if (is.name(data)) tolower(sub("^.*[.]", "", as.character(data))) else ""
   selection <- .dc_tables_dataset(evidence$root, data_name)
+  data <- selection$data
   if (is.na(selection$dataset)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "DATA=", selection$reason))
   } else {
@@ -207,7 +233,26 @@
                                         "The time or event variable could not be read, so the response was not migrated."))
   } else {
     quote_r <- function(x) encodeString(tolower(x), quote = '"')
-    regions[["hz-response"]] <- c("# Migrated from the SAS job's TIME and EVENT statements.",
+    # PROC HAZARD weights an event by its EVENT count, and the template's
+    # response is 0/1. Read from the data when it resolved; otherwise unknown.
+    counts <- if (!is.null(data) && tolower(event) %in% tolower(names(data))) {
+      values <- data[[match(tolower(event), tolower(names(data)))]]
+      any(suppressWarnings(as.numeric(values)) > 1, na.rm = TRUE)
+    } else {
+      NA
+    }
+    weighting <- if (isTRUE(counts)) {
+      unresolved <- rbind(unresolved, row(NA_integer_, "EVENT", paste(
+        "EVENT counts more than one event on some rows, which PROC HAZARD weights by and the template's 0/1",
+        "response does not; port the weighting by hand."
+      )))
+      c("# EDIT: EVENT counts more than one event on some rows. PROC HAZARD weights each row by",
+        "# that count; this template's response is 0/1 and stops on it. Port the weighting by hand.")
+    } else if (is.na(counts)) {
+      c("# EDIT: confirm EVENT is 0/1. PROC HAZARD weights a row by an EVENT count above 1, which",
+        "# this template's response does not; the data was not read, so this was not checked.")
+    }
+    regions[["hz-response"]] <- c("# Migrated from the SAS job's TIME and EVENT statements.", weighting,
                                   paste0("TIME   <- ", quote_r(as.character(args$time))),
                                   "",
                                   paste0("EVENT  <- ", quote_r(event)))
