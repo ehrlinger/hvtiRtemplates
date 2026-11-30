@@ -143,8 +143,13 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, and <code>dc-eda</code>, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code> and <code>ac</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
+The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
+<code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
+<code>EVENT_ONLY</code> (<code>PEVENT=</code>), the reporting times when the calls report at
+<code>REPINTS=</code>, and <code>DATASET</code> from <code>IN=</code> or the DATA step's one plain <code>SET</code>.
+The DATA steps themselves are left for review.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
