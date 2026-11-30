@@ -98,6 +98,8 @@ GROUP_LABELS <- NULL
 # match for example, names that column, and DATASET and ID say where to read
 # it. The flag is joined onto the bundle's patients by a study-keyed digest of
 # ID, so no identifier is kept or printed.
+# A cm-match job registers its match as "match_set": DATASET <- "match_set", MATCH <- "match". The weighted
+# figure still draws the matching weights from the score bundle, not cm-match's weight column.
 MATCH <- NULL
 # A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
 DATASET <- "built"
