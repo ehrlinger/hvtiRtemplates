@@ -176,7 +176,15 @@ DERIVED <- NULL
 # NULL reports the counts the job finds and checks them against nothing.
 EXPECTED <- NULL
 
-# Reporting horizons, in the unit of TIME (years here), and their labels.
+# The unit the report shows time in, as a multiple of TIME's own: 1 keeps it,
+# 12 shows a TIME in years as months and 365.2425 as days. Every table and
+# figure below is then in that unit, and so are grid, PLOT_MAX, RISK_TIMES and
+# CI_TIMES; set X_LABEL to match. The life table saved for hp (estimates/ac.rds)
+# stays in TIME's own unit, so the jobs downstream read the same times whatever
+# this report shows.
+TIME_SCALE <- 1
+
+# Reporting horizons, in the report's unit (years here), and their labels.
 # NULL labels each horizon with its value; labs <- c("30 days", "6 months",
 # "1 year", paste(2:10, "years")) names them. Another grid: c(1, seq(2, 20, by = 2)).
 grid <- c(30 / 365.2425, 0.5, 1:10)
@@ -214,10 +222,27 @@ RISK_TIMES <- NULL
 CI_BAND <- TRUE
 CI_TIMES <- NULL
 
-# How the figures join one event to the next. Each event is drawn as a point;
-# FALSE joins the points with straight lines, as the SAS %KAPLAN figures do;
-# TRUE draws the Kaplan-Meier steps, flat between events and dropping at each one.
+# How the figures join one event to the next. FALSE joins the events with
+# straight lines, as the SAS %KAPLAN figures do; TRUE draws the Kaplan-Meier
+# steps, flat between events and dropping at each one.
 STEPS <- FALSE
+
+# Where the survival curves carry a point. "events" puts one at each event, so a
+# reader sees where the estimate moves and how often. "ci" puts one only where a
+# CI_TIMES bar stands, a lighter figure for a cohort with many events; "none"
+# draws no points. The reading page's cumulative-hazard views keep theirs.
+POINTS <- "events"
+
+# How the manuscript figure's curve begins and ends. START <- "line" joins time
+# zero straight to the first event, as the SAS figures do; "flat" holds 100%
+# until the first event and drops there. Under STEPS it is flat either way.
+# EXTEND <- TRUE ends the solid curve at the last event and carries the last
+# estimate on, thinner and faded, to the figure's last time (PLOT_MAX, or the end
+# of follow-up), so a stretch with no event does not read as one estimated
+# throughout. Both change only the drawing: no time or estimate in the data, the
+# tables or the saved life table moves.
+START <- "line"
+EXTEND <- FALSE
 
 # What the manuscript figure's curve shows. FALSE draws survival, falling from
 # 100%. TRUE draws its complement, 1 minus Kaplan-Meier, rising from 0; its
@@ -236,6 +261,10 @@ COMPLEMENT <- FALSE
 # under COMPLEMENT <- "both"; name the event for a reader,
 # e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death.
 Y_LABEL <- NULL
+
+# The figures' x-axis title, naming the unit TIME_SCALE shows time in,
+# e.g. X_LABEL <- "Months" with TIME_SCALE <- 12.
+X_LABEL <- "Years"
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -261,6 +290,13 @@ job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set 
 d <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
+# From here on TIME is in the report's unit. hp's life table is fitted on the
+# rows as read, .d_read, so it stays in TIME's own unit.
+if (!is.numeric(TIME_SCALE) || length(TIME_SCALE) != 1L || !is.finite(TIME_SCALE) || TIME_SCALE <= 0) {
+  stop("TIME_SCALE must be one positive number, e.g. 1, 12 or 365.2425.", call. = FALSE)
+}
+.d_read <- d
+d[[TIME]] <- as.numeric(d[[TIME]]) * TIME_SCALE
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
@@ -333,7 +369,7 @@ A row whose event is missing is counted here but is not part of that check.
 
 ```{r}
 #| label: tbl-followup
-#| tbl-cap: "Follow-up, in the unit of TIME: all patients, and those censored (event-free)"
+#| tbl-cap: !expr paste0("Follow-up in ", X_LABEL, ", of all patients and of those censored (event-free)")
 # Percentiles are SAS's PROC UNIVARIATE default definition (PCTLDEF=5), which is
 # R's quantile type 2, so the median follow-up quoted in a manuscript matches.
 fu_row <- function(who, t) {
@@ -503,8 +539,10 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
 #| label: tbl-km-overall
 #| tbl-cap: "Overall life table"
 km <- hvtiRtemplates::life_table(d, TIME, EVENT, conf_level = CLEVEL)
+# hp reads the life table in TIME's own unit, whatever TIME_SCALE shows here.
+.km_read <- if (TIME_SCALE == 1) km else hvtiRtemplates::life_table(.d_read, TIME, EVENT, conf_level = CLEVEL)
 ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
-  list(overall = km),
+  list(overall = .km_read),
   data = .provenance_data,
   analysis = list(
     time = list(variable = TIME),
@@ -606,6 +644,30 @@ if (!(isFALSE(COMPLEMENT) || isTRUE(COMPLEMENT) || identical(COMPLEMENT, "both")
   stop('COMPLEMENT must be FALSE, TRUE or "both".', call. = FALSE)
 }
 .both <- identical(COMPLEMENT, "both")
+if (!(is.character(POINTS) && length(POINTS) == 1L && POINTS %in% c("events", "ci", "none"))) {
+  stop('POINTS must be "events", "ci" or "none".', call. = FALSE)
+}
+if (identical(POINTS, "ci") && is.null(CI_TIMES)) message('POINTS is "ci" and CI_TIMES is NULL, so the curves carry no points.')
+if (!(is.character(START) && length(START) == 1L && START %in% c("line", "flat"))) {
+  stop('START must be "line" or "flat".', call. = FALSE)
+}
+if (!(isTRUE(EXTEND) || isFALSE(EXTEND))) stop("EXTEND must be TRUE or FALSE.", call. = FALSE)
+# The reading page's survival rows that carry a point under POINTS: each event,
+# none, or under "ci" the last event at or before each CI_TIMES time in each
+# stratum, where the manuscript figure's bar stands under straight lines. The
+# manuscript figure takes its "ci" points from its bars.
+.point_rows <- function(time, stratum, event) {
+  if (identical(POINTS, "events")) return(event)
+  keep <- rep(FALSE, length(time))
+  if (identical(POINTS, "none")) return(keep)
+  for (t in CI_TIMES[CI_TIMES <= plot_max]) {
+    for (s in unique(as.character(stratum))) {
+      i <- which(event & as.character(stratum) == s & time <= t)
+      if (length(i)) keep[i[which.max(time[i])]] <- TRUE
+    }
+  }
+  keep
+}
 .curve_name <- if (.both) "survival and 1 - Kaplan-Meier" else if (isTRUE(COMPLEMENT)) "1 - Kaplan-Meier" else "survival"
 .cap_km_survival <- paste0("Overall ", .curve_name, ", with patients at risk")
 .cap_km_survival_by <- function(v) {
@@ -639,9 +701,11 @@ km_views <- function(fit) {
                 data.frame(fit[, c("stratum", "time", "survival")], event = rep(TRUE, nrow(fit))),
                 data.frame(stratum = counts$stratum, time = pmin(counts$max_fup, plot_max), survival = last, event = FALSE))
   surv$stratum <- factor(surv$stratum, levels = counts$stratum)
+  surv$point <- .point_rows(surv$time, surv$stratum, surv$event)
   # The cumulative hazard is infinite once survival reaches zero; it is left off a figure.
   haz <- fit[is.finite(fit$cumhaz) & fit$cumhaz > 0, , drop = FALSE]
   haz$event <- rep(TRUE, nrow(haz))
+  haz$point <- haz$event
   haz$stratum <- factor(haz$stratum, levels = counts$stratum)
   # One curve is black; two to five strata take red, blue, teal, magenta and cyan, in level
   # order, and six or seven all take Paul Tol's muted colors.
@@ -655,12 +719,12 @@ km_views <- function(fit) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
                                        linetype = .data$stratum, shape = .data$stratum)) +
       (if (isTRUE(STEPS)) ggplot2::geom_step() else ggplot2::geom_line()) +
-      ggplot2::geom_point(data = data[data$event, , drop = FALSE], size = 1.2) +
+      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
       ggplot2::scale_linetype_manual(values = ltys, limits = names(ltys)) +
       ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +
-      ggplot2::labs(x = "Years", y = ylab, color = NULL, linetype = NULL, shape = NULL) +
+      ggplot2::labs(x = X_LABEL, y = ylab, color = NULL, linetype = NULL, shape = NULL) +
       hvtiPlotR::theme_hv_manuscript(base_size = 12)
   }
   log_x <- ggplot2::scale_x_log10()
@@ -668,9 +732,9 @@ km_views <- function(fit) {
   patchwork::wrap_plots(
     view(surv, "survival", "Survival (%)") + ggplot2::scale_y_continuous(labels = function(p) 100 * p),
     view(haz, "cumhaz", "Cumulative hazard"),
-    view(haz, "cumhaz", "Cumulative hazard") + log_x + ggplot2::labs(x = "Years (log scale)"),
+    view(haz, "cumhaz", "Cumulative hazard") + log_x + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
     view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_y,
-    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_x + log_y + ggplot2::labs(x = "Years (log scale)"),
+    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_x + log_y + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
     ncol = 2, guides = "collect"
   ) & ggplot2::theme(legend.position = "bottom")
 }
@@ -707,6 +771,33 @@ km_figure <- function(strata = NULL) {
   # sort as text ("1", "10", "2"). The curve, band, bars and at-risk rows all use the
   # tables' order instead, so each stratum keeps one color throughout.
   if (!is.null(strata)) hv$data$strata <- factor(as.character(hv$data$strata), levels = levels(dd[[strata]]))
+  # START = "flat": a row at the first event repeating time zero's, so the line
+  # holds level until the first event and drops there. Steps are flat already.
+  if (identical(START, "flat") && !isTRUE(STEPS)) {
+    hv$data <- do.call(rbind, lapply(split(hv$data, hv$data$strata, drop = TRUE), function(x) {
+      ev <- which(x$n.event > 0)
+      if (!length(ev)) return(x)
+      hold <- x[x$time == 0, , drop = FALSE][1, , drop = FALSE]
+      hold$time <- x$time[ev[[1]]]
+      rbind(x[seq_len(ev[[1]] - 1L), , drop = FALSE], hold, x[ev[[1]]:nrow(x), , drop = FALSE])
+    }))
+  }
+  # EXTEND: each stratum's curve stops at its last event, and `tail` carries that
+  # estimate on to the figure's last time. A stratum with no event carries 100% from zero.
+  tail <- NULL
+  if (isTRUE(EXTEND)) {
+    .ends <- lapply(split(hv$data, hv$data$strata, drop = TRUE), function(x) {
+      ev <- which(x$n.event > 0)
+      x[seq_len(if (length(ev)) max(ev) else 1L), , drop = FALSE]
+    })
+    hv$data <- do.call(rbind, .ends)
+    tail <- do.call(rbind, lapply(.ends, function(x) {
+      x <- x[c(nrow(x), nrow(x)), c("time", "surv", "strata"), drop = FALSE]
+      x$time[[2]] <- max(plot_max, x$time[[1]])
+      x
+    }))
+  }
+  rownames(hv$data) <- NULL
   # Under "both", the complement is drawn from its own copy, in layers of its own.
   comp <- if (.both) .flip_km(hv$data)
   # The same colors as the page above: black for one curve, red and blue for the first two strata.
@@ -730,14 +821,26 @@ km_figure <- function(strata = NULL) {
     # follow-up, and only the clip stops it there, at the cost of halving a point
     # that sits on an axis.
     ggplot2::coord_cartesian(xlim = c(0, plot_max), ylim = c(0, 100), expand = FALSE) +
-    ggplot2::labs(x = "Years", y = Y_LABEL %||% paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " (%)")) +
+    ggplot2::labs(x = X_LABEL, y = Y_LABEL %||% paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " (%)")) +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # hv_survival()'s plot draws steps; its curve is redrawn as a line. A layer is
   # changed in place, and an hvtiPlotR that draws no step layer is left as it draws.
   if (!isTRUE(STEPS)) for (.l in curve$layers) if (inherits(.l$geom, "GeomStep")) .l$geom <- ggplot2::GeomLine
-  # A point at each event, so a reader sees where the estimate moves and how often.
-  curve <- curve + ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = hv$data[hv$data$n.event > 0, , drop = FALSE],
-                                       size = 1.2)
+  # A point at each event under POINTS = "events", so a reader sees where the
+  # estimate moves and how often. The "ci" points are drawn with the bars below.
+  .pts <- function(x) {
+    if (identical(POINTS, "events")) {
+      ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = x[x$n.event > 0, , drop = FALSE], size = 1.2)
+    }
+  }
+  curve <- curve + .pts(hv$data)
+  # The carried-on estimate, in each stratum's own color and line type, thinner and faded.
+  .tail_layer <- function(x) {
+    ggplot2::geom_line(data = x, ggplot2::aes(x = .data$time, y = 100 * .data$surv, color = .data$strata,
+                                              linetype = .data$strata, group = .data$strata),
+                       alpha = 0.4, linewidth = 0.3, inherit.aes = FALSE, show.legend = FALSE)
+  }
+  if (!is.null(tail)) curve <- curve + .tail_layer(tail)
   # The complement's band, curve and event points, drawn as the survival's are. A
   # layer of its own keeps the two curves from being joined into one path.
   if (.both) {
@@ -745,13 +848,13 @@ km_figure <- function(strata = NULL) {
       curve <- curve + ggplot2::geom_ribbon(data = comp, ggplot2::aes(ymin = .data$lower * 100, ymax = .data$upper * 100),
                                             alpha = 0.2, color = NA)
     }
-    curve <- curve + (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(data = comp, alpha = 0.8) +
-      ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = comp[comp$n.event > 0, , drop = FALSE], size = 1.2)
+    curve <- curve + (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(data = comp, alpha = 0.8) + .pts(comp)
+    if (!is.null(tail)) curve <- curve + .tail_layer(transform(tail, surv = 1 - surv))
   }
   # Bars at the chosen times, from the same life table as the horizon tables, so a
   # bar and the table row for its time give the same limits.
   if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
-    stop("CI_TIMES must be NULL or nonnegative times, in the unit of TIME.", call. = FALSE)
+    stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
   }
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
@@ -777,10 +880,12 @@ km_figure <- function(strata = NULL) {
     # each time carries a bar on each curve.
     ci$bar_lower <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_upper else ci$cl_lower
     ci$bar_upper <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_lower else ci$cl_upper
+    ci$bar_estimate <- if (isTRUE(COMPLEMENT)) 1 - ci$survival else ci$survival
     if (.both) {
       .flipped <- ci
       .flipped$bar_lower <- 1 - ci$cl_upper
       .flipped$bar_upper <- 1 - ci$cl_lower
+      .flipped$bar_estimate <- 1 - ci$survival
       ci <- rbind(ci, .flipped)
     }
     # The strata's bars at one time are dodged apart, across a width that must stay
@@ -796,11 +901,21 @@ km_figure <- function(strata = NULL) {
       width = span, position = if (isTRUE(STEPS)) ggplot2::position_dodge(width = span) else "identity",
       inherit.aes = FALSE, show.legend = FALSE
     )
+    # POINTS = "ci": a point on the curve at each bar, the estimate the bar brackets.
+    if (identical(POINTS, "ci")) {
+      curve <- curve + ggplot2::geom_point(
+        data = ci, ggplot2::aes(x = .data$time, y = 100 * .data$bar_estimate, color = .data$strata, shape = .data$strata),
+        size = 1.2, position = if (isTRUE(STEPS)) ggplot2::position_dodge(width = span) else "identity",
+        inherit.aes = FALSE
+      )
+    }
   }
   # The house theme drops the legend; a stratified figure needs it to tell the curves apart.
+  # A shape title with no point layer to carry it would draw nothing and only be warned about.
+  .has_points <- any(vapply(curve$layers, function(l) "shape" %in% names(l$mapping), logical(1)))
   if (!is.null(strata)) {
     curve <- curve + ggplot2::theme(legend.position = "top") +
-      ggplot2::labs(color = strata, fill = strata, linetype = strata, shape = strata)
+      ggplot2::labs(color = strata, fill = strata, linetype = strata, shape = if (.has_points) strata)
   }
   out <- hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(risk))
   # The row ends exactly at 0 and PLOT_MAX, like the curve, so the counts there
