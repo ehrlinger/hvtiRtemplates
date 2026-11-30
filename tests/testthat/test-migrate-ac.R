@@ -23,6 +23,10 @@ ac_choices <- function(lines) {
   env
 }
 
+# Whether the converter wrote a region: iv_dead and NULL are also the
+# template's own values, so a value alone cannot tell.
+ac_migrated <- function(lines, name) startsWith(ac_region(lines, name)[[1L]], "# Migrated from")
+
 ac_section <- function(report, title) {
   at <- match(paste0("## ", title), report)
   end <- at + match(TRUE, startsWith(report[-seq_len(at)], "## "))
@@ -139,4 +143,81 @@ test_that("ac reports carry no planted value", {
                       "/* first line", "   SENTINEL_MULTI */",
                       "%kaplan(in=ac, interval=iv_dead, event=dead, elabel=\"SENTINEL_LBL\");"))
   for (sentinel in sentinels) expect_false(any(grepl(sentinel, out$report, fixed = TRUE)), info = sentinel)
+})
+
+test_that("ac does not read a call whose quote never closes, and keeps the lines after it", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, elabel=Patient's death);",
+                      "data ac; set built; where op = 1; run;"))
+  expect_true("# EDIT: time and event variables." %in% out$job)
+  unresolved <- ac_section(out$report, "Unresolved")
+  expect_true(any(grepl("never close", unresolved)))
+  expect_true(any(startsWith(unresolved, "- line=2;")))
+})
+
+test_that("ac reads a macro-quoted quote inside a call as text", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, elabel=%str(Patient%'s death));"))
+  expect_true(ac_migrated(out$job, "ac-response"))
+  expect_identical(ac_choices(out$job)$TIME, "iv_dead")
+})
+
+test_that("ac does not read a call that may never run", {
+  jobs <- list(
+    macro = c("%macro old; %kaplan(in=built, interval=iv_x, event=x); %mend;",
+              "%kaplan(in=built, interval=iv_dead, event=dead);"),
+    do = c("%kaplan(in=built, interval=iv_dead, event=dead);",
+           "%if &sens %then %do; %kaplan(in=built, interval=iv_dead, event=dead, stratify=redo); %end;"),
+    then = c("%kaplan(in=built, interval=iv_dead, event=dead);",
+             "%if &sens %then %kaplan(in=built, interval=iv_dead, event=dead, stratify=redo);")
+  )
+  for (case in names(jobs)) {
+    out <- ac_migrate(jobs[[case]], name = paste0("ac.", case, ".sas"))
+    env <- ac_choices(out$job)
+    expect_identical(env$TIME, "iv_dead", info = case)
+    expect_true(ac_migrated(out$job, "ac-response"), info = case)
+    expect_true(ac_migrated(out$job, "ac-strata"), info = case)
+    expect_null(env$STRATA, info = case)
+    expect_true(any(grepl("may never run", ac_section(out$report, "Unresolved"))), info = case)
+  }
+})
+
+test_that("ac lists code that shares a line with a call as not translated", {
+  out <- ac_migrate(c("data ac; set built; where op = 1; run; %kaplan(in=ac, interval=iv_dead, event=dead);"))
+  expect_true(ac_migrated(out$job, "ac-response"))
+  expect_true(any(startsWith(ac_section(out$report, "Unresolved"), "- line=1;")))
+  expect_false(any(startsWith(ac_section(out$report, "Translated"), "- line=1;")))
+})
+
+test_that("ac reads upper case, a bare %kaplan; and two calls on one line", {
+  out <- ac_migrate(paste("%KAPLAN (IN=BUILT, INTERVAL=IV_DEAD, EVENT=DEAD);",
+                          "%kaplan(in=built, interval=iv_dead, event=dead, stratify=female);"))
+  env <- ac_choices(out$job)
+  expect_identical(env$TIME, "iv_dead")
+  expect_identical(env$STRATA, "female")
+  out <- ac_migrate(c("data event; set built; run;", "%kaplan;"), name = "ac.bare.sas")
+  expect_identical(ac_choices(out$job)$TIME, "interval")
+})
+
+test_that("ac treats only a quoted ALL as the whole cohort, and refuses other quoted strata", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, stratify=\"all\");"))
+  expect_true(ac_migrated(out$job, "ac-strata"))
+  expect_null(ac_choices(out$job)$STRATA)
+  # Unquoted, %KAPLAN's _CATG=all names a variable.
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, stratify=all);"), name = "ac.var.sas")
+  expect_identical(ac_choices(out$job)$STRATA, "all")
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, stratify='Overall');"), name = "ac.quoted.sas")
+  expect_true(any(grepl("EDIT: the stratification variables", out$job)))
+})
+
+test_that("ac compares reporting times only across the calls that report", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, repint=1, repints=(1,2));",
+                      "%kaplan(in=built, interval=iv_dead, event=dead, stratify=female);"))
+  expect_equal(ac_choices(out$job)$grid, c(1, 2))
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, repint=&r);"), name = "ac.macro.sas")
+  expect_true(any(grepl("REPINT", ac_section(out$report, "Unresolved"))))
+})
+
+test_that("ac does not read an IN= that carries dataset options", {
+  out <- ac_migrate(c("%kaplan(in=built(where=(op=1)), interval=iv_dead, event=dead);"))
+  expect_true(any(grepl("EDIT: the registered dataset", out$job)))
+  expect_true(any(grepl("dataset options", ac_section(out$report, "Unresolved"))))
 })

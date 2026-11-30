@@ -11,20 +11,30 @@
 .ac_kaplan_display <- c("out", "id", "othsums", "hlabel", "elabel", "oevent", "plots", "plotc", "ploth",
                         "plotl", "noprint", "nolist")
 
-# The %kaplan( calls in `text`, one string, as list(start, end, args): the
-# character offsets of the call and its arguments as a named character vector.
+# The %kaplan calls in `text`, one string, as list(start, end, args, complete):
+# the character offsets of the call, its arguments as a named character
+# vector, and whether its parentheses closed. `%kaplan;` takes every default.
+# A macro-quoted character, %' %" %( %) or %%, is read as text.
 .ac_kaplan_calls <- function(text) {
-  opens <- gregexpr("(?i)%kaplan\\s*\\(", text, perl = TRUE)[[1L]]
+  opens <- gregexpr("(?i)%kaplan(?![a-z0-9_])\\s*[(;]", text, perl = TRUE)[[1L]]
   if (opens[[1L]] < 0L) return(list())
   chars <- strsplit(text, "", fixed = TRUE)[[1L]]
   lapply(seq_along(opens), function(k) {
     i <- opens[[k]] + attr(opens, "match.length")[[k]]
+    if (chars[[i - 1L]] == ";") {
+      return(list(start = opens[[k]], end = i - 1L, args = stats::setNames(character(), character()), complete = TRUE))
+    }
     depth <- 1L
     quote <- ""
     pieces <- character()
     piece <- character()
     while (i <= length(chars) && depth > 0L) {
       ch <- chars[[i]]
+      if (!nzchar(quote) && ch == "%" && i < length(chars) && chars[[i + 1L]] %in% c("'", "\"", "(", ")", "%")) {
+        piece <- c(piece, ch, chars[[i + 1L]])
+        i <- i + 2L
+        next
+      }
       if (nzchar(quote)) {
         if (ch == quote) quote <- ""
       } else if (ch %in% c("'", "\"")) {
@@ -46,8 +56,17 @@
     pieces <- pieces[nzchar(pieces)]
     keys <- tolower(trimws(sub("=.*$", "", pieces)))
     values <- ifelse(grepl("=", pieces, fixed = TRUE), trimws(sub("^[^=]*=", "", pieces)), NA_character_)
-    list(start = opens[[k]], end = i - 1L, args = stats::setNames(values, keys))
+    list(start = opens[[k]], end = i - 1L, args = stats::setNames(values, keys), complete = depth == 0L)
   })
+}
+
+# Whether a call at `start` may not run: inside a %MACRO definition (which the
+# job may never invoke), a %DO block, or after %THEN or %ELSE.
+.ac_conditional <- function(text, start) {
+  before <- tolower(substr(text, 1L, start - 1L))
+  count <- function(pattern) lengths(regmatches(before, gregexpr(pattern, before, perl = TRUE)))
+  count("%macro\\b") > count("%mend\\b") || count("%do\\b") > count("%end\\b") ||
+    grepl("%(then|else)\\b[^;]*$", before, perl = TRUE)
 }
 
 .migrate_ac <- function(evidence, template) {
@@ -61,25 +80,50 @@
   code <- ifelse(comment, "", text)
   joined <- paste(code, collapse = "\n")
   line_at <- function(offset) 1L + lengths(regmatches(substr(joined, 1L, offset), gregexpr("\n", substr(joined, 1L, offset))))
-  calls <- .ac_kaplan_calls(joined)
+  found <- .ac_kaplan_calls(joined)
+  complete <- vapply(found, `[[`, logical(1L), "complete")
+  conditional <- vapply(found, function(call) .ac_conditional(joined, call$start), logical(1L))
+  calls <- found[complete & !conditional]
+  # Lines a read call covers, and those of them that also hold other code: a
+  # filter written beside a call is not translated and must not hide.
+  chars <- strsplit(joined, "", fixed = TRUE)[[1L]]
+  covered <- logical(length(chars))
+  for (call in calls) covered[seq.int(call$start, call$end)] <- TRUE
+  line_of <- 1L + c(0L, cumsum(chars == "\n")[-length(chars)])
+  keep <- !covered & chars != "\n"
+  residual <- vapply(seq_along(code), function(l) paste(chars[keep & line_of == l], collapse = ""), character(1L))
   in_call <- logical(length(code))
-  for (call in calls) in_call[seq.int(line_at(call$start), line_at(call$end))] <- TRUE
+  in_call[unique(line_of[covered])] <- TRUE
+  mixed <- in_call & nzchar(gsub("[[:space:];]", "", residual))
 
   blank <- !nzchar(trimws(code))
   boundary <- grepl("(?i)^\\s*run\\s*;\\s*$", code, perl = TRUE)
-  outside <- which(!in_call & !blank & !boundary)
+  outside <- which((!in_call | mixed) & !blank & !boundary)
   ignored <- rbind(row(which(comment), text[comment], "Comment."),
                    row(which(boundary), text[boundary], "Step boundary."))
   state <- new.env(parent = emptyenv())
   state$unresolved <- row(outside, text[outside], paste(
-    "Outside the %KAPLAN calls and not translated. A DATA step that derives a stratum, the time or the event,",
-    "or filters the cohort, must be ported by hand into \"Derived strata\" or WHERE."
+    "Outside the %KAPLAN calls, or beside one on its line, and not translated. A DATA step that derives a",
+    "stratum, the time or the event, or filters the cohort, must be ported by hand into \"Derived strata\" or WHERE."
   ))
   note <- function(line, what, reason) state$unresolved <- rbind(state$unresolved, row(line, what, reason))
   finish <- function(regions = character()) {
-    translated <- row(which(in_call), text[in_call], "A %KAPLAN call, read for the choices below.")
+    read <- in_call & !mixed
+    translated <- row(which(read), text[read], "A %KAPLAN call, read for the choices below.")
     list(regions = regions, translated = translated, unresolved = state$unresolved[order(state$unresolved$line), ],
          ignored = ignored[order(ignored$line), ])
+  }
+  for (call in found[!complete]) {
+    note(line_at(call$start), "%KAPLAN", paste(
+      "A %KAPLAN call whose parentheses or quotes never close, so it was not read. Check the source; the lines",
+      "after it are listed as not translated."
+    ))
+  }
+  for (call in found[complete & conditional]) {
+    note(line_at(call$start), "%KAPLAN", paste(
+      "A %KAPLAN call inside a %MACRO definition, a %DO block or after %THEN or %ELSE, which may never run,",
+      "so it was not read."
+    ))
   }
   if (!length(calls)) {
     note(NA_integer_, "%KAPLAN", "No %KAPLAN call was found, so nothing was migrated and every EDIT: marker remains.")
@@ -108,10 +152,10 @@
     }, character(1L))
   }
   # The calls' one shared value for `key`, or NULL with the reason noted.
-  agreed <- function(key) {
-    values <- value(key)
+  agreed <- function(key, which = rep(TRUE, length(calls))) {
+    values <- value(key)[which]
     if (any(grepl("&", values, fixed = TRUE))) {
-      note(first_line[grepl("&", values, fixed = TRUE)][[1L]], toupper(key),
+      note(first_line[which][grepl("&", values, fixed = TRUE)][[1L]], toupper(key),
            paste0(toupper(key), "= uses a macro variable, whose value is not in the source; set it by hand."))
       return(NULL)
     }
@@ -130,7 +174,9 @@
   time <- agreed("interval")
   event <- agreed("event")
   rcensor <- value("rcensor")
-  if (any(rcensor != "0")) {
+  if (any(grepl("&", rcensor, fixed = TRUE))) {
+    note(first_line[[1L]], "RCENSOR", "RCENSOR= uses a macro variable, whose value is not in the source; set it by hand.")
+  } else if (any(rcensor != "0")) {
     note(first_line[rcensor != "0"][[1L]], "RCENSOR", paste(
       "RCENSOR= counts censored cases on a row, which the template has no place for, so the time and event",
       "were not migrated."
@@ -151,9 +197,12 @@
   if (any(grepl("&", stratify, fixed = TRUE))) {
     note(first_line[[1L]], "STRATIFY", "STRATIFY= uses a macro variable, whose value is not in the source; set it by hand.")
   } else {
-    strata <- unique(tolower(stratify[toupper(gsub("['\"]", "", stratify)) != "ALL"]))
+    # Only the quoted 'ALL' is the whole cohort: %KAPLAN sets _CATG=&STRATIFY,
+    # so an unquoted all names a variable.
+    overall <- toupper(stratify) %in% c("'ALL'", "\"ALL\"")
+    strata <- unique(tolower(stratify[!overall]))
     if (!all(grepl(plain, strata))) strata <- character()
-    if (length(strata) || all(toupper(gsub("['\"]", "", stratify)) == "ALL")) {
+    if (length(strata) || all(overall)) {
       regions[["ac-strata"]] <- c(
         "# Migrated from the %KAPLAN calls' STRATIFY=. Each is analyzed on its own, not as a",
         "# cross-tab; a grouping the dataset lacks is made in \"Derived strata\" below.",
@@ -185,8 +234,10 @@
 
   # kaplan.int's reporting times, when the calls report at them.
   report_at <- value("repint") == "1" | value("repinto") == "1"
-  if (any(report_at)) {
-    repints <- agreed("repints")
+  if (any(grepl("&", c(value("repint"), value("repinto")), fixed = TRUE))) {
+    note(first_line[[1L]], "REPINT", "REPINT= or REPINTO= uses a macro variable, so the reporting times were not migrated.")
+  } else if (any(report_at)) {
+    repints <- agreed("repints", report_at)
     times <- if (is.null(repints)) NA else suppressWarnings(as.numeric(strsplit(gsub("[()[:space:]]", "", repints), ",")[[1L]]))
     if (!anyNA(times) && length(times)) {
       regions[["ac-grid"]] <- c("# Migrated from the %KAPLAN calls' REPINTS=, the times they report at.",
@@ -196,13 +247,25 @@
     }
   }
 
-  # The dataset: IN=, or the one plain SET of the job's DATA steps.
-  inputs <- unique(tolower(sub("^.*[.]", "", stats::na.omit(vapply(calls, function(call) unname(call$args["in"]), character(1L))))))
-  sets <- unlist(regmatches(tolower(code), gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", tolower(code), perl = TRUE)))
-  sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
+  # The dataset: IN=, or the one plain SET of the job's DATA steps. IN= with
+  # dataset options may carry a WHERE= filter, so it is not read at all.
+  inputs <- unique(tolower(stats::na.omit(vapply(calls, function(call) unname(call$args["in"]), character(1L)))))
+  candidates <- character()
+  if (any(grepl("(", inputs, fixed = TRUE))) {
+    note(first_line[[1L]], "IN=", paste(
+      "IN= carries dataset options, a WHERE= filter among them perhaps, which the template's WHERE must take;",
+      "port them by hand. DATASET was not migrated."
+    ))
+  } else {
+    lower <- tolower(code)
+    sets <- unlist(regmatches(lower, gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", lower, perl = TRUE)))
+    sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
+    inputs <- sub("^.*[.]", "", inputs)
+    candidates <- unique(c(if (length(inputs) == 1L) inputs, if (length(sets) == 1L) sets))
+  }
   dataset <- NULL
   data <- NULL
-  for (candidate in unique(c(if (length(inputs) == 1L) inputs, if (length(sets) == 1L) sets))) {
+  for (candidate in candidates) {
     if (!grepl(plain, candidate)) next
     selection <- .dc_tables_dataset(evidence$root, candidate)
     if (!is.na(selection$dataset)) {

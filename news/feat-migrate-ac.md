@@ -6,4 +6,5 @@
   `SET`, with the macro's defaults where a call gives none. The DATA steps are
   left for review, and the report names any stratum they make that the dataset
   has no column for. Calls that disagree, a macro variable, a `STRATIFY=`
-  expression and `RCENSOR=` leave their choice for review.
+  expression and `RCENSOR=` leave their choice for review, and a call
+  inside a `%MACRO` definition, a `%DO` block or after `%THEN` is not read.
