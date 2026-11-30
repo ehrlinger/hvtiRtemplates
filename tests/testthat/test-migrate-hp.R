@@ -179,3 +179,56 @@ test_that("hp calls only an evenly log-spaced grid of 100 points or more a plott
   expect_false(.hp_log_spaced(exp(seq(-8, log(5), length.out = 99))))
   expect_false(.hp_log_spaced(seq(0.01, 10, length.out = 1000)))
 })
+
+# Review findings: values in the fit's units, and each line reported once, where it belongs.
+hp_lines <- function(section) as.integer(sub("^- line=([0-9]+);.*$", "\\1", grep("^- line=[0-9]+;", section, value = TRUE)))
+
+test_that("hp does not take t_max from a grid whose times are rescaled", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  months <- sub("years=exp\\(ln_t\\);", "months=exp(ln_t)*12;", plotting_grid)
+  out <- hp_migrate(c(months, c("proc hazpred data=plot inhaz=est.hzdead out=curves;", "  time months;", "run;")))
+  expect_identical(hp_horizons(out$job)$t_max, 3)
+  expect_true(any(grepl("not exp\\(\\) of the sequence", hp_section(out$report, "Unresolved"))))
+})
+
+test_that("hp ends a step at run; or quit; on any line, and claims no comment or blank line", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  sas <- c("data predict; do years=1 to 10 by 1; output; end; run;", "%let maxyr=5;", "options nocenter;",
+           "proc hazpred data=predict inhaz=est.hzdead out=p;", "  /* in the step */", "  time years;", "run; quit;", "",
+           "/* the figure */", "symbol1 c=red;", "axis1 order=(0 to 1);")
+  out <- hp_migrate(sas)
+  translated <- hp_lines(hp_section(out$report, "Translated"))
+  unresolved <- hp_lines(hp_section(out$report, "Unresolved"))
+  ignored <- hp_lines(hp_section(out$report, "Ignored"))
+  expect_setequal(translated, c(1L, 4L, 6L, 7L))
+  expect_true(all(c(2L, 3L, 10L, 11L) %in% unresolved))
+  expect_true(all(c(5L, 9L) %in% ignored))
+  expect_length(intersect(translated, c(unresolved, ignored)), 0L)
+  expect_length(intersect(unresolved, ignored), 0L)
+})
+
+test_that("hp claims only the grid step PROC HAZPRED read, and writes values a SET-built grid cannot name", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  sas <- c("data predict; do years=99; output; end; run;", "data base; do years=1,2,5; output; end; run;",
+           "data predict; set base; run;", "proc hazpred data=predict inhaz=est.hzdead out=p;", "  time years;", "run;")
+  out <- hp_migrate(sas)
+  expect_equal(hp_horizons(out$job)$years, c(1, 2, 5))
+  expect_false(any(grepl("with(", hp_region(out$job, "hp-horizons"), fixed = TRUE)))
+  translated <- hp_lines(hp_section(out$report, "Translated"))
+  expect_true(3L %in% translated)
+  expect_false(1L %in% translated)
+  # A bound set earlier in the step reads as with(PREDICT[1L, ], ...), which
+  # names the translator's grid; the job gets the values.
+  out <- hp_migrate(c("data predict; hi=4; do years=1 to hi; output; end; run;",
+                      "proc hazpred data=predict inhaz=est.hzdead out=p;", "  time years;", "run;"))
+  expect_equal(hp_horizons(out$job)$years, 1:4)
+  expect_false(any(grepl("with(", hp_region(out$job, "hp-horizons"), fixed = TRUE)))
+})
+
+test_that("hp withholds DATALINES records from the report and marks the job for review", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c("data extra; input id x; datalines;", "PATIENT_SENTINEL 43", ";", two_grids))
+  expect_false(any(grepl("PATIENT_SENTINEL", out$report, fixed = TRUE)))
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
+  expect_identical(hp_horizons(out$job)$t_max, 5)
+})

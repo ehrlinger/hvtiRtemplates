@@ -71,7 +71,11 @@
   if (!length(time) || anyNA(time)) return(NULL)
   v <- tryCatch(eval(found$values, env), error = function(e) NULL)
   list(name = tolower(as.character(call[[2L]])), time = time,
-       expression = if (is.numeric(v) && isTRUE(all.equal(as.numeric(v), time))) found$values else NULL,
+       # Kept only when it names no column: a grid built over a SET reads
+       # with(<grid>[1L, ], ...), and the job has no such grid.
+       expression = if (is.numeric(v) && isTRUE(all.equal(as.numeric(v), time)) && !length(all.vars(found$values))) {
+         found$values
+       },
        bounds = found$bounds)
 }
 
@@ -87,24 +91,31 @@
 .migrate_hp <- function(evidence, template) {
   none <- data.frame(line = integer(), text = character(), reason = character())
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
-  source <- evidence$source
+  # DATALINES records are not code, and the report masks code: they are
+  # blanked before anything reads the source, and listed as withheld.
+  inline <- .sas_inline_data(evidence$source)
+  source <- inline$source
   # Comments and string literals are masked across lines first, so neither a
   # block comment's later lines nor a literal's are quoted in the report.
   text <- sub("\\s+$", "", .sas_mask_literals(.sas_mask_comments(source$text)))
   code <- tolower(text)
-  comment <- nzchar(trimws(source$text)) & !nzchar(trimws(code))
+  withheld <- seq_along(code) %in% inline$withheld$line
+  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(code)) & !withheld
   blank <- !nzchar(trimws(code))
   text[comment] <- "[comment]"
   step_start <- grepl("^\\s*(proc|data)\\s+[a-z_&%]", code)
-  ends_step <- grepl("^\\s*(run|quit)\\s*;\\s*$", code)
+  # A line of nothing but run; and quit; statements, and any line holding one.
+  ends_step <- grepl("^\\s*((run|quit)\\s*;\\s*)+$", code)
+  has_end <- grepl("(^|;)\\s*(run|quit)\\s*;", code)
   libname <- grepl("^\\s*libname\\b", code)
-  # A step runs from its first line to its run;, or to the line before the next step.
+  # A step runs from its first line to the first line holding its run; or
+  # quit;, which may be the first line itself, or to the line before the next
+  # step. Comment and blank lines inside it are not claimed by it.
   step_lines <- function(s) {
-    later <- seq_along(code) > s
-    stop_at <- which(later & (step_start | ends_step))
-    if (!length(stop_at)) return(seq.int(s, length(code)))
-    end <- stop_at[[1L]]
-    seq.int(s, if (ends_step[[end]]) end else end - 1L)
+    stop_at <- which(seq_along(code) >= s & (has_end | (step_start & seq_along(code) > s)))
+    last <- if (!length(stop_at)) length(code) else if (has_end[[stop_at[[1L]]]]) stop_at[[1L]] else stop_at[[1L]] - 1L
+    lines <- seq.int(s, last)
+    lines[!comment[lines] & !blank[lines]]
   }
   hazpred <- integer()
   for (s in grep("^\\s*proc\\s+hazpred\\b", code)) hazpred <- c(hazpred, step_lines(s))
@@ -129,10 +140,13 @@
     # A run; that ends a grid step or a PROC HAZPRED block is listed with it.
     ends <- setdiff(which(ends_step), translated$line)
     ignored <- rbind(skipped, row(ends, text[ends], "Ends a SAS step."))
-    rest <- which(!claimed)
+    rest <- which(!claimed & !withheld)
     unresolved <- rbind(unresolved, row(rest, text[rest], outside))
-    list(regions = regions, translated = translated[order(translated$line), ],
-         unresolved = unresolved[order(unresolved$line), ], ignored = ignored[order(ignored$line), ])
+    # The withheld-source marker needs a region to sit in.
+    if (!length(regions)) regions <- c("hp-upstream" = paste(original("hp-upstream"), collapse = "\n"))
+    .sas_inline_result(list(regions = regions, translated = translated[order(translated$line), ],
+                            unresolved = unresolved[order(unresolved$line), ],
+                            ignored = ignored[order(ignored$line), ]), inline)
   }
   refuse <- function(reason) {
     finish(extra = flag("PROC HAZPRED", reason))
@@ -185,11 +199,14 @@
   grid_lines <- function(gs) {
     names <- unique(vapply(gs, `[[`, character(1L), "name"))
     out <- integer()
+    # The last DATA step of that name before the PROC HAZPRED that reads it.
     for (n in names) {
-      pattern <- paste0("^\\s*data\\s+(work\\.)?", n, "\\b")
-      for (s in grep(pattern, code)) out <- c(out, step_lines(s))
+      reads <- grep(paste0("^\\s*proc\\s+hazpred\\b.*\\bdata\\s*=\\s*(work\\.)?", n, "\\b"), code)
+      steps <- grep(paste0("^\\s*data\\s+(work\\.)?", n, "\\b"), code)
+      if (length(reads)) steps <- steps[steps < reads[[1L]]]
+      if (length(steps)) out <- c(out, step_lines(steps[[length(steps)]]))
     }
-    setdiff(out, which(comment | blank))
+    out
   }
 
   years <- NULL
@@ -212,7 +229,14 @@
   if (length(plotting_grids) == 1L) {
     g <- plotting_grids[[1L]]
     lines <- grid_lines(plotting_grids)
-    if (is.numeric(g$bounds) && length(g$bounds) == 2L && all(is.finite(g$bounds))) {
+    # The seq() bound is the horizon only when the grid's times are exp() of
+    # that sequence: within one step of the last point, never past it. A grid
+    # whose times are rescaled, months = exp(ln_t) * 12, fails this.
+    step <- mean(diff(log(g$time)))
+    on_scale <- is.numeric(g$bounds) && length(g$bounds) == 2L && all(is.finite(g$bounds)) &&
+      g$bounds[["to"]] >= log(max(g$time)) - 1e-8 && g$bounds[["to"]] - log(max(g$time)) <= step * (1 + 1e-6) &&
+      abs(g$bounds[["from"]] - log(min(g$time))) < 1e-8
+    if (on_scale) {
       t_max <- .hp_number(exp(g$bounds[["to"]]))
       why <- "Builds the plotting grid; its upper bound is migrated to `t_max`."
       translated <- rbind(translated, row(lines, text[lines], why))
@@ -223,7 +247,8 @@
         unresolved <- rbind(unresolved, flag("plotting grid", why))
       }
     } else {
-      why <- "The plotting grid's upper bound was not read from its seq(), so `t_max` was not migrated."
+      why <- paste("The plotting grid's times are not exp() of the sequence it steps through, so its upper bound",
+                   "is not its horizon in the fit's units, and `t_max` was not migrated.")
       unresolved <- rbind(unresolved, flag("plotting grid", why))
     }
   } else if (length(plotting_grids) > 1L) {

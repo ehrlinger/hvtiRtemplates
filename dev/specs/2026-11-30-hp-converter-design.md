@@ -38,7 +38,9 @@ grid that needs anything else fails to evaluate and is left Unresolved rather th
 A grid is the **plotting** grid when it has at least 100 points evenly spaced in log time;
 any other grid is a **reporting** grid. The plotting horizon is read from the upper bound
 of the grid's `seq()`, not from its largest time: SAS steps by `(max-min)/999.9`, so the
-last point falls short of `max`. A lower bound other than -8 is noted, since the template's
+last point falls short of `max`. That bound is the horizon only when the grid's times are
+`exp()` of the sequence; a grid that rescales them, `months = exp(ln_t) * 12`, leaves `t_max`
+for review rather than write it in the wrong units. A lower bound other than -8 is noted, since the template's
 plotting grid starts at `exp(-8)`.
 
 The DESCRIPTION floor on TemporalHazard moves to 1.3.1, as in #668, so the family-floors

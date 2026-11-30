@@ -7,6 +7,8 @@
   the base functions they use. `FIT_NAME` keeps its `EDIT:` marker, with the
   `INHAZ=` member the SAS read written beside it; grids that disagree, a grid
   the translator cannot build, `CLEVEL=` and a job reading more than one
-  fitted model are left for review.
+  fitted model are left for review, as is a plotting grid whose times are not
+  `exp()` of the sequence it steps through, whose bound would be in other
+  units. `DATALINES` records are withheld from the report.
 - `TemporalHazard` in Suggests moves to 1.3.1, the version whose
   `hzr_translate_sas()` the `hp` converter reads.
