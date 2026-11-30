@@ -109,6 +109,30 @@ test_that("the counts helper counts what is shown, and a zero is no patient", {
   expect_match(hvtiRtemplates:::.identifiability_sentence("at_risk", "all patients", 2L, 5L), "2 of the numbers at risk", fixed = TRUE)
 })
 
+test_that("the callout says what it looks for before what it found", {
+  f <- data.frame(check = "extreme", column = "follow_up", count = 2L)
+  old <- hvtiRtemplates:::.run_state$identifiability
+  withr::defer(assign("identifiability", old, envir = hvtiRtemplates:::.run_state))
+  out <- hvtiRtemplates:::.identifiability_notice(f)
+  # The lead names the risk and the reader's choices, ahead of the findings.
+  lead <- regexpr("can point to one patient", out, fixed = TRUE)
+  first <- regexpr("- This report shows", out, fixed = TRUE)
+  expect_gt(lead, 0L)
+  expect_gt(first, lead)
+  expect_match(out, "Nothing has been changed", fixed = TRUE)
+})
+
+test_that("each finding says why the number could point to a patient", {
+  why <- c(small = "find that patient", at_risk = "can be recognized", position = "operation date and follow-up",
+           group = "matched to the patients", age = "identifier under HIPAA", date = "identifier under HIPAA",
+           extreme = "likely one patient's own")
+  for (check in names(why)) {
+    expect_match(hvtiRtemplates:::.identifiability_sentence(check, "x", 2L, 5L), why[[check]], fixed = TRUE, info = check)
+  }
+  expect_match(hvtiRtemplates:::.identifiability_sentence("at_risk", "all patients", 1L, 5L),
+               "1 of the numbers at risk shown for `all patients` is under", fixed = TRUE)
+})
+
 test_that("extremes can be read within groups, and in the upper tail alone", {
   # 80 is inside the fence of both arms pooled and far beyond its own arm's.
   d <- data.frame(t = c(rep(10, 9L), 80, seq(1, 200, length.out = 20L)), arm = rep(c("x", "y"), c(10L, 20L)))

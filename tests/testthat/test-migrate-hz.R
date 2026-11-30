@@ -68,12 +68,26 @@ test_that("hz migrates phases, fixed sets and log-scale starting values from PRO
   expect_true("  1.2,  # early.nu" %in% out$job)
 })
 
+test_that("hz writes theta0 that the template's fill_fixed() leaves unchanged", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(three_phase)
+  env <- hz_choices(out$job)
+  # The job refills theta0's fixed positions from phases (#666), so the two
+  # must already agree, or the held value the job reports is not the SAS one.
+  first <- grep("^fill_fixed <- function", out$job)
+  last <- grep("^[.]filled <- fill_fixed", out$job) - 1L
+  eval(parse(text = out$job[seq.int(first, last)]), env)
+  filled <- env$fill_fixed(env$theta0, env$phases)
+  expect_equal(filled$theta, env$theta0)
+  expect_equal(filled$held$held_at, filled$held$theta0_had)
+})
+
 test_that("hz leaves EDIT markers only for what the SAS cannot say", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(three_phase)
   edits <- grep("EDIT:", out$job, value = TRUE)
   expect_false(any(grepl("phases and the fixed set", edits)))
-  expect_false(any(grepl("time and event from the SAS", edits)))
+  expect_false(any(grepl("time and event for the rows", edits)))
   expect_false(any(grepl("registered dataset this job reads", edits)))
   expect_false(any(grepl("delete Shape A above", edits)))
   expect_false(any(grepl("choosing ONE of the two shapes", edits)))
@@ -81,7 +95,9 @@ test_that("hz leaves EDIT markers only for what the SAS cannot say", {
   # PARMS gives PROC HAZARD's starting values; whether they are the converged
   # estimates is in the listing, not the program.
   expect_true(any(grepl("converged estimates in the SAS listing", edits)))
-  expect_true(any(grepl("counts from the SAS reference", edits)))
+  # EXPECTED is optional since #666, and the converter leaves it NULL rather
+  # than reconcile counts on the author's behalf.
+  expect_true("EXPECTED <- NULL" %in% out$job)
   expect_true(any(grepl("name the SAS job this replaces", out$job)))
   # Every R chunk in the migrated job still parses.
   starts <- grep("^```\\{r", out$job)
@@ -139,7 +155,7 @@ test_that("hz refuses the response of an ICENSOR job and still migrates its mode
     "           mul=0.0001 tau=1 fixtau gamma=1 fixgamma alpha=1 fixalpha eta=1.24;",
     "run;"
   ))
-  expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job)
+  expect_true("# EDIT: time and event for the rows this job analyses." %in% out$job)
   expect_true(any(grepl("EDIT: delete Shape A above", out$job)))
   expect_true(any(grepl("^START  <- NULL$", out$job)))
   expect_identical(names(hz_choices(out$job)$phases), c("early", "late"))
@@ -159,7 +175,7 @@ test_that("hz refuses jobs that are not a single covariate-free PROC HAZARD fit"
   for (case in names(jobs)) {
     out <- hz_migrate(jobs[[case]], name = paste0("hz.", case, ".sas"))
     expect_true("# EDIT: phases and the fixed set on each." %in% out$job, info = case)
-    expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job, info = case)
+    expect_true("# EDIT: time and event for the rows this job analyses." %in% out$job, info = case)
     expect_true(any(grepl("not migrated", hz_report_section(out$report, "Unresolved"))), info = case)
   }
 })
@@ -225,7 +241,7 @@ test_that("hz refuses WEIGHT and RCENSOR, which the template's response cannot c
   for (stmt in c("weight w;", "rcensor rc;")) {
     out <- hz_migrate(c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;"),
                       name = paste0("hz.", sub(" .*", "", stmt), ".sas"))
-    expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job, info = stmt)
+    expect_true("# EDIT: time and event for the rows this job analyses." %in% out$job, info = stmt)
   }
 })
 
