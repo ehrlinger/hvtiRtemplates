@@ -9,7 +9,7 @@ test_that("lm-propensity_binary, cm-match, dc-stddiff and lp-mirror chain throug
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
 
-  fit <- lm_render_fixture("propensity_binary", data = lp_data(), render = FALSE)
+  fit <- lm_render_fixture("propensity_binary", data = within(lp_data(), rm(match)), render = FALSE)
   root <- fit$root
   work <- function(job, lines = character()) {
     src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)

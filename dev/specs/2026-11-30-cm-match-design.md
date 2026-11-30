@@ -58,8 +58,9 @@ cohorts, not analysis steps).
 Output is the cohort with `match`, `pair_id` and `weight` appended, written as
 `match_set.rds` in the study's datasets folder (registration converts it to a dated parquet, as `bd`'s file is). `REGISTER <- FALSE` (a draft) writes the file
 and registers nothing; `REGISTER <- TRUE` registers it as the named dataset `match_set`
-(`register_data(role = "named", dataset = "match_set", parents = "study")` the first time,
-`update_manifest(dataset = "match_set")` after), under the same review gate as `bd`: only from a
+(`register_data(role = "named", dataset = "match_set", parents = ...)` the first time, the parents being the
+dataset the job read plus any joined one,
+`update_manifest(dataset = "match_set")` after, refused if the registered source file or parents differ from this job's), under the same review gate as `bd`: only from a
 full Quarto render, never a partial one, and only bytes a draft report beside the job names by
 SHA-256. `dc-stddiff` and `lp-mirror` then read it with no code change:
 `DATASET <- "match_set"`, `MATCH <- "match"`, `WEIGHT <- "weight"`.
@@ -145,7 +146,9 @@ points to it rather than repeating it. Counts only: no identifiers in tables or 
 - bundle and dataset IDs do not line up (stop, as `lp-mirror` does);
 - no treated patient is matched (stop);
 - more than half the treated are unmatched (warning naming the caliper as the likely cause);
-- a non-binary bundle (stop, 2.5).
+- a non-binary bundle (stop, 2.5);
+- a repeated patient ID in the cohort (stop, count only);
+- a cohort that already has `ps`, `ps_logit`, `match`, `pair_id` or `weight` (stop, naming the columns).
 
 ## 4. Catalog and neighbors
 

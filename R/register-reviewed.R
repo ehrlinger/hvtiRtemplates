@@ -43,13 +43,27 @@
              "different R versions always differ, since saveRDS records the version). Render with REGISTER <- FALSE, ",
              "read the report, then render again with REGISTER <- TRUE.")
   }
-  registered <- names(hvtiRutilities::study_config(root, require_data = FALSE)$additional_datasets)
-  if (!dataset %in% registered) {
+  extra <- hvtiRutilities::study_config(root, require_data = FALSE)$additional_datasets
+  if (!dataset %in% names(extra)) {
     # register_data() records parents only for kind = "combined", so a dataset with parents is registered as one.
     kind <- if (length(parents)) "combined"
     hvtiRutilities::register_data(file = basename(file), dataset = dataset, role = "named", kind = kind, parents = parents,
                                   root = root)
     return(paste("Registered as the named dataset", dataset))
+  }
+  # update_manifest() reads the source the study registered under this name, not the file this render wrote, so a
+  # different registered source would report success while readers still got the other file. Parents are fixed at
+  # first registration, so a changed data selection must not slip in under the old record.
+  entry <- extra[[dataset]]
+  if (!identical(entry$built, basename(file))) {
+    stop_reg(dataset, " is registered from ", entry$built, ", and this job wrote ", basename(file), ", so nothing was ",
+             "registered. Remove the dataset from _study.yml deliberately, or write the registered file name.")
+  }
+  canon <- function(x) sort(unique(ifelse(x == "built", "study", x)))
+  if (!is.null(parents) && !identical(canon(as.character(entry$parents)), canon(parents))) {
+    stop_reg(dataset, " was registered from ", toString(canon(as.character(entry$parents))), ", and this job's data selection is ",
+             toString(canon(parents)), ", so nothing was registered. Change the parents of ", dataset,
+             " in _study.yml deliberately, or restore the selection.")
   }
   owd <- setwd(root)
   on.exit(setwd(owd), add = TRUE)

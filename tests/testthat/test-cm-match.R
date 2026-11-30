@@ -85,7 +85,7 @@ test_that("a score of exactly 0 or 1 stops with a count, on either scale, naming
 
 test_that("patients the propensity fit dropped are left out of the written set, and counted", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
-  d <- lp_data()
+  d <- within(lp_data(), rm(match))
   d$age[1:3] <- NA
   s <- cm_fixture(data = d)
   # ps_match() and ps_weight() each warn about the rows they exclude; the report counts them.
@@ -165,6 +165,59 @@ test_that("the register chunk names a disabled check chunk rather than failing o
   env$.out <- "match_set.rds"
   env$.out_sha256 <- "x"
   env$.root <- tempdir()
+  env$job_data <- list(record = structure(data.frame(), selection = list(dataset = "study")))
   # .partial_state comes from the package namespace, so the stop under test is the check gate.
   expect_error(eval(parse(text = lm_chunk(src, "register")), envir = env), "these check chunks did not run: check-match")
+})
+
+test_that("a cohort with repeated patients stops with a count, naming no patient", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  s <- cm_fixture()
+  real <- hvtiRtemplates:::.read_upstream_job_data
+  testthat::local_mocked_bindings(
+    .read_upstream_job_data = function(...) {
+      out <- real(...)
+      out$job_data$data <- rbind(out$job_data$data, out$job_data$data[1:2, ])
+      out
+    }, .package = "hvtiRtemplates"
+  )
+  msg <- expect_error(lm_eval_job(s$job), "^2 rows repeat a patient already on an earlier row")
+  expect_match(conditionMessage(msg), "one row per patient")
+  expect_false(grepl(as.character(lp_data()$ccfid[1]), conditionMessage(msg), fixed = TRUE))
+})
+
+test_that("a cohort that already has a column the job adds stops, naming the columns", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  d <- within(lp_data(), rm(match))
+  d$weight <- 1
+  d$pair_id <- 0L
+  expect_error(lm_eval_job(cm_fixture(data = d)$job), "already has columns named pair_id, weight, which this job adds")
+})
+
+test_that("the registration parents come from the data selection the job read", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  parents_of <- function(sel = NULL) {
+    s <- cm_fixture("REGISTER <- TRUE")
+    got <- list()
+    real <- hvtiRtemplates:::.read_upstream_job_data
+    testthat::local_mocked_bindings(
+      .register_reviewed = function(..., parents = NULL) {
+        got$parents <<- parents
+        "mocked"
+      },
+      .read_upstream_job_data = function(...) {
+        out <- real(...)
+        if (!is.null(sel)) {
+          a <- attr(out$job_data$record, "selection")
+          a[names(sel)] <- sel
+          attr(out$job_data$record, "selection") <- a
+        }
+        out
+      }, .package = "hvtiRtemplates"
+    )
+    lm_eval_job(s$job)
+    got$parents
+  }
+  expect_identical(parents_of(), "study")
+  expect_identical(parents_of(list(dataset = "cohort2", join = "echo")), c("cohort2", "echo"))
 })

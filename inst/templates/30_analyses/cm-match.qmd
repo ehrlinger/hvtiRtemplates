@@ -192,6 +192,23 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 # cohort keeps its identifiers: the matched set is a study dataset.
 .id <- attr(job_data$record, "selection")$id
 d <- job_data$data
+# Matching pairs rows, so a patient on several rows (stacked imputations, say) could be paired with
+# themselves or twice. The count only: no identifier reaches the report.
+.n_repeated <- sum(duplicated(d[[.id]]))
+if (.n_repeated > 0) {
+  stop(.n_repeated, ngettext(.n_repeated, " row repeats", " rows repeat"), " a patient already on an earlier row. ",
+       "Matching needs one row per patient: render the lm-propensity_binary job on a patient-level input, ",
+       "such as one imputation or a reduced join, then this one.", call. = FALSE)
+}
+# The match adds these five columns; one already in the cohort would be overwritten, and a predictor among
+# them would have the balance table read the generated column instead of the study's.
+.added <- c("ps", "ps_logit", "match", "pair_id", "weight")
+.clash <- intersect(.added, names(d))
+if (length(.clash)) {
+  stop("The cohort already has ", ngettext(length(.clash), "a column", "columns"), " named ", toString(.clash),
+       ", which this job adds. Rename ", ngettext(length(.clash), "it", "them"), " in the dataset build so the match ",
+       "does not overwrite ", ngettext(length(.clash), "it", "them"), ".", call. = FALSE)
+}
 .at <- match(hvtiRtemplates:::.bundle_ids(bundle, d[[.id]], .root), bundle$data[[.meta$id_col]], incomparables = NA)
 if (sum(!is.na(.at)) < nrow(bundle$data) / 2) {
   stop("Only ", sum(!is.na(.at)), " of the ", nrow(bundle$data), " scored patients are in the data read: it is not ",
@@ -334,9 +351,13 @@ if (.unreviewable) {
 .checks_ran <- if (exists(".checks_ran", inherits = FALSE)) .checks_ran else character()
 .register_step <- "Matched set written: nothing registered"
 if (REGISTER) {
+  # The datasets this one derives from are the ones the job actually read: the cohort's dataset and any joined
+  # one. A fixed "study" would record the wrong lineage for a named DATASET or a JOIN.
+  .sel <- attr(job_data$record, "selection")
   .register_step <- hvtiRtemplates:::.register_reviewed(
     .out, "match_set", in_path = .in, partial = length(hvtiRtemplates:::.partial_state$points) > 0L,
-    checks_missing = setdiff(.checks_required, .checks_ran), sha256 = .out_sha256, root = .root, parents = "study"
+    checks_missing = setdiff(.checks_required, .checks_ran), sha256 = .out_sha256, root = .root,
+    parents = unique(c(.sel$dataset, .sel$join))
   )
 }
 cat("Registration: ", .register_step, ".\n", sep = "")

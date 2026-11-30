@@ -75,3 +75,24 @@ test_that("a draft report in the project's output-dir is read too", {
   withr::local_envvar(QUARTO_PROJECT_DIR = s$root)
   expect_identical(suppressMessages(reg_call(s)), "Registered as the named dataset match_set")
 })
+
+test_that("a dataset registered from another file is not updated from this one", {
+  s <- reg_study()
+  # match_set is already registered from a CSV; the reviewed file is the .rds this render wrote.
+  csv <- file.path(dirname(s$file), "match_set.csv")
+  utils::write.csv(data.frame(ccfid = 1:4, match = c(0L, 0L, 1L, 1L)), csv, row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(root = s$root, file = "match_set.csv", dataset = "match_set", role = "named"))
+  writeLines(s$sha, sub("[.]qmd$", ".html", s$job))
+  expect_error(reg_call(s), "^register: match_set is registered from match_set.csv, and this job wrote match_set.rds")
+  expect_identical(hvtiRutilities::study_config(s$root, require_data = FALSE)$additional_datasets$match_set$built, "match_set.csv")
+})
+
+test_that("a registered dataset's parents must match this job's data selection", {
+  s <- reg_study()
+  writeLines(s$sha, sub("[.]qmd$", ".html", s$job))
+  suppressMessages(reg_call(s))
+  expect_error(reg_call(s, parents = c("study", "echo")),
+               "^register: match_set was registered from study, and this job's data selection is echo, study")
+  # "built" is a second name for "study", so the same selection spelled either way matches.
+  expect_identical(suppressMessages(reg_call(s, parents = "built")), "Unchanged since the version registered: nothing to do")
+})
