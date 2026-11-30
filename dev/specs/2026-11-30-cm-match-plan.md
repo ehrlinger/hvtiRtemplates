@@ -35,6 +35,7 @@ read the result unchanged.
 - Template renders that touch Quarto use a private library: `R CMD INSTALL -l <lib> .` then `R_LIBS=<lib>`.
 - News: one fragment `news/feat-cm-match.md`. No `Version:` or `NEWS.md` edit.
 - Work in the worktree `../hvtiRtemplates-cm-match`, branch `feat/cm-match` cut from `docs/cm-match-design`.
+- Superseded during execution: the hvtiRpropensity floor is 0.2.3, as DESCRIPTION has it; 0.2.4 added nothing this job calls.
 
 ---
 
