@@ -678,7 +678,10 @@ if (length(failed)) {
 # better removed.
 # Optional, and needs no edit: the share below which a phase is reported as unused.
 SHARE_MIN <- 0.01
+# A fit that could not compute the shares, or one from a TemporalHazard that did
+# not report them, has none; the table then says so rather than stopping.
 phase_share <- fit_det$fit$phase_share
+if (is.null(phase_share)) phase_share <- data.frame(phase = names(phases), share = NA_real_)
 knitr::kable(phase_share[c("phase", "share")], digits = 4, row.names = FALSE)
 ```
 
@@ -699,6 +702,9 @@ if (length(unused)) {
           "sits on a boundary, `rcond` above drops, and the standard errors of the other phases are no longer",
           "reliable.")
   ))
+} else if (!any(is.finite(phase_share$share))) {
+  callout("caution", "The fit reported no phase shares",
+          "Whether every phase is used cannot be told from this fit; read the figure under *Fit against the data*.")
 } else {
   callout("tip", "Every phase carries part of the hazard",
           sprintf("Each phase carries at least %g of the cumulative hazard at some observed time.", SHARE_MIN))
@@ -743,7 +749,11 @@ if (!is.null(ALT_PHASES)) {
                     phases = ALT_PHASES, theta = ALT_THETA, fit = TRUE,
                     control = list(conserve = TRUE, n_starts = 1, maxit = 2000))
   check_fit(fit_alt, "alternative")
-  n_free <- function(f) sum(!f$fit$fixed_mask)
+  # fixed_mask is reported from TemporalHazard 1.2.13 on; without it the count would be 0.
+  n_free <- function(f) {
+    if (is.null(f$fit$fixed_mask)) stop("The alternative-model check needs TemporalHazard 1.2.13 or later.", call. = FALSE)
+    sum(!f$fit$fixed_mask)
+  }
   alt <- data.frame(
     model  = c("reported", "alternative"),
     phases = c(length(phases), length(ALT_PHASES)),

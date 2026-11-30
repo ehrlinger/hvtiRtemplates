@@ -524,3 +524,17 @@ test_that("hz's expected counts are optional, as ac's are, and still stop an unr
   bad <- list(n = 1L, n_events = 1L, n_censored = 0L)
   expect_error(hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = bad)), "cohort gate")
 })
+
+test_that("hz's phase-share table says so rather than stopping when the fit reports no shares", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "fit-deterministic")
+  env$fit_det$fit$phase_share <- NULL
+  out <- paste(utils::capture.output(hazard_run("hz", c("tbl-phase-share", "phase-verdict"), env)), collapse = "\n")
+  expect_identical(env$phase_share$phase, names(env$phases))
+  expect_match(out, "The fit reported no phase shares", fixed = TRUE)
+  expect_false(grepl("Every phase carries", out, fixed = TRUE))
+})
