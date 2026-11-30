@@ -83,20 +83,29 @@
 .identifiability_sentence <- function(check, column, count, small) {
   col <- paste0("`", column, "`")
   switch(check,
-         small = paste0(.n_of(count, "cell"), " of ", col, " hold fewer than ", small, " patients. Combine levels, or ",
-                        "decide that the count can be shown."),
-         at_risk = paste0(count, " of the numbers at risk shown for ", col, " are under ", small, " patients. End the table ",
-                          "or figure sooner, or decide that the count can be shown."),
+         small = paste0(.n_of(count, "cell"), " of ", col, if (count == 1L) " holds" else " hold", " fewer than ", small,
+                        " patients. A count that small lets a reader who knows one patient's details find that patient ",
+                        "in the table. Combine levels so each cell holds ", small, " or more, or decide that the count ",
+                        "can be shown."),
+         at_risk = paste0(count, " of the numbers at risk shown for ", col, if (count == 1L) " is" else " are", " under ",
+                          small, " patients. The last few patients followed can be recognized by anyone who knows how ",
+                          "long they have been followed. End the table or figure where ", small, " or more remain, or ",
+                          "decide that the count can be shown."),
          position = paste0(.n_of(count, "patient"), " in ", col, " had their operation in a calendar year of fewer than ",
                            small, " patients, so the follow-up figure's point can be read as that patient's operation ",
                            "date and follow-up. Leave those years off the published figure, or decide that it can be shown."),
-         group = paste0(col, " has ", .n_of(count, "group"), " of fewer than ", small, " patients. Combine groups, or ",
+         group = paste0(col, " has ", .n_of(count, "group"), " of fewer than ", small, " patients. A group's size is ",
+                        "shown with it, and a group that small can be matched to the patients in it. Combine groups, or ",
                         "decide that the count can be shown."),
-         age = paste0(.n_of(count, "patient"), " in ", col, " are older than 89. Wherever age is shown, report ages 90 ",
-                      "and older as one group."),
-         date = paste0(col, " holds an exact date for ", .n_of(count, "patient"), ". Show the year only."),
-         extreme = paste0(col, "'s minimum or maximum is shown, and ", .n_of(count, "patient"), " lie far beyond the ",
-                          "rest. Check that the shown value does not point to one patient."))
+         age = paste0(.n_of(count, "patient"), " in ", col, if (count == 1L) " is" else " are", " older than 89, and an ",
+                      "age over 89 is an identifier under HIPAA. Wherever age is shown, report ages 90 and older as one ",
+                      "group."),
+         date = paste0(col, " holds an exact date for ", .n_of(count, "patient"), ", and a date finer than the year is ",
+                       "an identifier under HIPAA. Show the year only."),
+         extreme = paste0("This report shows the smallest or largest value of ", col, ", and ", .n_of(count, "patient"),
+                          if (count == 1L) " lies" else " lie", " far beyond the rest (more than 3 interquartile ranges ",
+                          "past the quartiles), so the value shown is likely one patient's own. Round it, or report it as ",
+                          "a bound such as \"more than\", before it is published."))
 }
 
 # The callout above a manuscript table or figure, and the same counts in the run record.
@@ -106,5 +115,9 @@
   .run_state$identifiability <- rbind(.run_state$identifiability, findings)
   lines <- paste0("- ", mapply(.identifiability_sentence, findings$check, findings$column, findings$count,
                                MoreArgs = list(small = small), USE.NAMES = FALSE))
-  paste0("\n::: {.callout-warning title=\"Before this goes in a manuscript\"}\n", paste(lines, collapse = "\n"), "\n:::\n\n")
+  lead <- paste("A number published from this report can point to one patient: a count of 3, an age of 94, the one",
+                "longest follow-up. The checks below found such numbers here. Nothing has been changed. For each, decide",
+                "whether to publish it as it is, round or group it, or leave it out.")
+  paste0("\n::: {.callout-warning title=\"Before this goes in a manuscript\"}\n", lead, "\n\n", paste(lines, collapse = "\n"),
+         "\n:::\n\n")
 }
