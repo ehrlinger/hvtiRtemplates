@@ -75,7 +75,23 @@ test_that("a score of exactly 0 or 1 stops before matching on the logit scale", 
   b <- readRDS(s$bundle)
   b$data[[b$meta$score_col]][1] <- 1
   saveRDS(b, s$bundle)
-  expect_error(lm_eval_job(s$job), "logit is infinite")
+  expect_error(lm_eval_job(s$job), "1 patient has a propensity score of exactly 0 or 1")
+})
+
+test_that("on the probability scale a score of exactly 1 is not an error", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  s <- cm_fixture(c("CALIPER_SD <- NULL", "CALIPER <- 0.1"))
+  b <- readRDS(s$bundle)
+  b$data[[b$meta$score_col]][1] <- 1
+  saveRDS(b, s$bundle)
+  msg <- tryCatch(
+    {
+      lm_eval_job(s$job)
+      ""
+    },
+    error = function(e) conditionMessage(e)
+  )
+  expect_false(grepl("logit is infinite", msg, fixed = TRUE))
 })
 
 test_that("a dataset that is not the scored cohort stops naming DATASET and ID", {

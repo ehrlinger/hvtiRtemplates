@@ -197,13 +197,17 @@ d$ps <- bundle$data[[.meta$score_col]][.at]
 # ps_match measures distances and the caliper on the scale of its score column,
 # so a logit caliper needs the logit, not the probability.
 d$ps_logit <- stats::qlogis(d$ps)
-# A score of exactly 0 or 1 has an infinite logit, and ps_match() needs finite
-# values. Counting, not naming, keeps patient identifiers out of the error.
-.n_inf_logit <- sum(is.infinite(d$ps_logit))
-if (.n_inf_logit > 0) {
-  stop(.n_inf_logit, " patients have a propensity score of exactly 0 or 1, whose logit is infinite, ",
-       "so they cannot be matched on the logit scale. The propensity model separates them completely: ",
-       "review it in the lm-propensity_binary job.", call. = FALSE)
+# Only the logit scale needs a finite logit. A score of exactly 0 or 1 has an
+# infinite logit, and ps_match() needs finite values on that scale. Counting,
+# not naming, keeps patient identifiers out of the error.
+if (.scale == "logit") {
+  .n_inf_logit <- sum(is.infinite(d$ps_logit))
+  if (.n_inf_logit > 0) {
+    stop(.n_inf_logit, ngettext(.n_inf_logit, " patient has", " patients have"),
+         " a propensity score of exactly 0 or 1, whose logit is infinite, ",
+         "so they cannot be matched on the logit scale. The propensity model separates them completely: ",
+         "review it in the lm-propensity_binary job.", call. = FALSE)
+  }
 }
 # The predictors are the terms of the propensity formula, the columns the match
 # is checked for balance on.
