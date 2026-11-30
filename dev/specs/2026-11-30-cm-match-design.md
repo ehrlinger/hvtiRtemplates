@@ -1,0 +1,160 @@
+# cm-match: the propensity match as its own job
+
+**Date:** 2026-11-30
+**Status:** design. Every decision here was made by John Ehrlinger on 2026-11-30,
+in the order the sections appear. Nothing is built yet.
+**Reads with:** `2026-09-21-lm-template-family-design.md` (the score this reads),
+`2026-10-11-lp-mirror-template-plan.md` and `2026-09-16-standardized-difference-design.md`
+(the two jobs that read what this writes), the `propensity-matching` workflow in
+`2026-08-29-template-conversion-roadmap.md`, and issue #555 (`survdiff.matched`, a later reader).
+**Packages:** `hvtiRtemplates` (one template, the catalog, tests, two comment edits);
+`hvtiRpropensity` 0.2.4 unchanged (`ps_match()`, `ps_weight()`).
+
+This note is self-contained. It assumes no memory of the session that produced it.
+
+⚠️ No study, variable or patient identifier appears here. Column names such as
+`ccfid`, `match` and `weight` are names, not values.
+
+## 1. What was asked, and why now
+
+"Is it time to build the propensity matching template(s)?" Measured on `origin/main`
+(c7db251) the same day:
+
+- The `propensity-matching` workflow stood at **11/13**. Shipped: the three
+  `lm-propensity_*` scores, `lm-balancing_count`, `rm-balancing_continuous`,
+  `dc-stddiff`, `lp-mirror`. Outstanding: `cm` (queued, batch 6, 35 SAS jobs,
+  2 R exemplars, no blocker, no spec) and `rp` (queued, batch 3, thin over
+  `hvtiPlotR::hv_balance`).
+- **No template calls `ps_match()` or `ps_weight()`.** `dc-stddiff` and `lp-mirror` both read
+  a match flag (and `dc-stddiff` a weight) that the study must already hold in a dataset.
+  The matched set is made by hand, outside the templates.
+- `hvti_taxonomy()` defines `cm` as "Cox PH with propensity matching / IPTW": the match and
+  the outcome model under one prefix.
+
+The two-studies gate is met: `cm` has 2 R exemplars and 35 SAS jobs.
+
+## 2. Decisions
+
+### 2.1 The match is a job of its own (decided)
+
+The balance table and the mirror plot need the matched set **before** any outcome model
+runs. A match made inside the outcome job would make every balance check wait on, or
+duplicate, the outcome model. The match runs once, is saved, and every reader reads the same one.
+
+### 2.2 It is `cm-match`, and `cm` becomes qualified (decided)
+
+`cm`'s taxonomy row already names matching and IPTW, so no taxonomy change is needed. The
+prefix splits like `rfs-fit` / `rfs-explain`: `cm-match` now, the Cox model on the matched
+set as `cm-cox` later, with its own spec. `cm` is queued and unqualified, so nothing
+shipped is renamed. **Both ledger rows land in the same pull request**: `check-roadmap-counts.py`
+refuses a prefix that is half qualified.
+
+Rejected: `lm-match` (a match is not a logistic model), a new prefix (an `hvtiRutilities`
+taxonomy PR for a name with no corpus jobs), a `00_datasets` job (that folder builds
+cohorts, not analysis steps).
+
+### 2.3 It writes a draft dataset file (decided)
+
+Output is one unregistered file in the study's datasets folder, `match_set.rds` by default:
+the cohort with `match`, `pair_id` and `weight` appended. `dc-stddiff` and `lp-mirror` read it
+**today**, unchanged: `DATASET <- "match_set.rds"`, `MATCH <- "match"`, `WEIGHT <- "weight"`.
+`lm-propensity_binary` already names `"match_set.rds"` as the example draft file.
+
+A matched set is an analysis step, not a version of the study dataset, so it is not
+registered. Rejected: a registered version (mixes analysis into the dataset registry), a
+bundle in `estimates/` (each reader would need a new reader), both (two outputs to keep in step).
+
+### 2.4 Weights: one column, `ESTIMAND` an `EDIT:` choice, ATT by default (decided)
+
+Greedy 1:1 matching estimates the effect on the treated. Weighting for ATT by default keeps
+the matched and the weighted analyses answering the same question. ATE (stabilised) answers a
+different one, the effect had everyone been treated, and the comment says so. ATC is allowed
+and not advertised.
+
+`lp-mirror`'s "weighted" figure draws matching weights it computes from the score bundle,
+not this column. That is unchanged here; the template comment says which weight each job shows.
+
+### 2.5 The template documents these decisions (decided)
+
+Each decision above is explained **in the template**, to the study author adapting it, not
+only here. The comment beside each `EDIT:` says why the choice matters. The opening prose
+carries 2.1 and 2.3. Required in the template text:
+
+- why the match is its own job (2.1);
+- why a draft file and not a registered dataset (2.3);
+- why ATT is the default and when ATE is the right question (2.4);
+- why `pair_id` is written (the outcome model must account for the pairing, by stratifying
+  on the pair or with a robust variance);
+- why a non-binary score is refused, and that weighting (`ps_weight()` is binary too) or a
+  balancing-score job is the route for an ordinal or nominal treatment.
+
+## 3. The job
+
+### 3.1 Data flow
+
+```
+lm-propensity_binary ──► estimates/lm-propensity_binary.rds   (shipped)
+                              │
+             DATASET ─────────┤  joined by patient ID
+                              ▼
+                    30_analyses/cm-match.qmd
+                              │  ps_match()   1:1, caliper on the logit
+                              │  ps_weight()  ESTIMAND
+                              ▼
+               datasets/match_set.rds   (draft, unregistered)
+                     │            │              │
+                dc-stddiff    lp-mirror      cm-cox (later), #555
+```
+
+The bundle is read as `lp-mirror` reads it, without refitting. A bundle whose treatment is
+not binary is refused with a message naming the reason and the alternative.
+
+### 3.2 Study choices
+
+| Name | Default | Why it needs a decision |
+|---|---|---|
+| `DATASET` / `ANALYSIS_SET` / `FILTER` / `.id` | as in `lm-propensity_binary` | must be the cohort the score was fit on, or the ID join stops |
+| `SCORE_BUNDLE` | `"lm-propensity_binary.rds"` | a study with two propensity models names which |
+| `CALIPER_SD` | `0.2`, logit scale | Austin (2011); wider matches more and balances less |
+| `SEED` | one whole number | the greedy match depends on treated order; `ps_match()` sets and restores the stream itself, so no `set.seed()` in the template |
+| `ESTIMAND` | `"ATT"` | 2.4 |
+| `TRIM` | `NULL` | trimming changes the population; the report counts what was cut |
+| `OUTPUT` | `"match_set.rds"` | the name the readers point at |
+
+### 3.3 The report
+
+Match counts, treated patients left unmatched, the caliper applied, the seed, and
+`ps_match()`'s `smd_before` / `smd_after`. The full balance table is `dc-stddiff`'s; the report
+points to it rather than repeating it. Counts only: no identifiers in tables or figures.
+
+### 3.4 Fails loudly
+
+- bundle and dataset IDs do not line up (stop, as `lp-mirror` does);
+- no treated patient is matched (stop);
+- more than half the treated are unmatched (warning naming the caliper as the likely cause);
+- a non-binary bundle (stop, 2.5).
+
+## 4. Catalog and neighbors
+
+- `inst/extdata/templates.json`: `cm` → rows `(cm, match)` in-flight and `(cm, cox)` queued,
+  both in `propensity-matching`. Regenerate the roadmap so the workflow count reads true.
+- `.lintr`: a file key for `inst/templates/30_analyses/cm-match.qmd`.
+- `inst/templates/README.md`: the row for `cm-match`.
+- `dc-stddiff` and `lp-mirror`: one comment line each beside `MATCH` / `WEIGHT` pointing at
+  `cm-match`'s output. No code change.
+
+## 5. Tests
+
+- Chunks run against `hvtiRpropensity::sample_ps_data()` through a saved score bundle: the
+  output carries `match` (0/1), `pair_id` (`NA` when unmatched) and `weight`.
+- The same `SEED` reproduces the match; the session's stream is unchanged afterwards
+  (`test-seed-hygiene` stays green).
+- A non-binary bundle is refused; an ID mismatch stops.
+- End to end, in one study: `lm-propensity_binary` → `cm-match` → `dc-stddiff` and `lp-mirror`
+  read `match_set.rds` with no edit but the three names. A Quarto render, so `skip_on_cran()`.
+- Mutation check: drop the `pair_id` write, or flip the default estimand, and a test goes red.
+
+## 6. Out of scope
+
+`cm-cox` (its own spec), `rp`, ratios other than 1:1 (`ps_match()` supports only 1:1), and
+matching for ordinal or nominal treatments.
