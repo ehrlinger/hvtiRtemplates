@@ -56,7 +56,9 @@ the report says why.
 
 Every reason is the converter's own sentence. Source text reaches the report only through
 the `text` column, which the report masks, and comments are blanked across lines first,
-the leak `hz`'s review found.
+the leak `hz`'s review found. String literals are masked across lines too
+(`.sas_mask_literals()`), for the report only: the calls are read from the comment-masked
+text, since a masked `'ALL'` would no longer say `ALL`.
 
 ## Tests
 

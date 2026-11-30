@@ -138,10 +138,11 @@ test_that("ac falls back to the scaffold when the job calls no %KAPLAN", {
 })
 
 test_that("ac reports carry no planted value", {
-  sentinels <- c("SENTINEL_DQ", "SENTINEL_MULTI", "SENTINEL_LBL", "7654321")
+  sentinels <- c("SENTINEL_DQ", "SENTINEL_MULTI", "SENTINEL_LBL", "SENTINEL_TITLE", "7654321")
   out <- ac_migrate(c("data ac; set built; if mrn = \"SENTINEL_DQ\" then delete; if ccfid = 7654321 then delete; run;",
                       "/* first line", "   SENTINEL_MULTI */",
-                      "%kaplan(in=ac, interval=iv_dead, event=dead, elabel=\"SENTINEL_LBL\");"))
+                      "%kaplan(in=ac, interval=iv_dead, event=dead, elabel=\"SENTINEL_LBL\");",
+                      "title \"Cohort", "SENTINEL_TITLE", "\";"))
   for (sentinel in sentinels) expect_false(any(grepl(sentinel, out$report, fixed = TRUE)), info = sentinel)
 })
 

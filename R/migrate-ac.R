@@ -74,10 +74,13 @@
   source <- evidence$source
   # Comments are blanked across lines first: a commented-out call is not read,
   # and a block comment's later lines are never quoted in the report.
-  text <- sub("\\s+$", "", .sas_mask_comments(source$text))
-  comment <- nzchar(trimws(source$text)) & !nzchar(trimws(text))
+  # The calls are read from that text; the report quotes it with string
+  # literals masked across lines too, which reading must not see, since a
+  # masked 'ALL' would no longer say ALL.
+  code <- sub("\\s+$", "", .sas_mask_comments(source$text))
+  comment <- nzchar(trimws(source$text)) & !nzchar(trimws(code))
+  text <- sub("\\s+$", "", .sas_mask_literals(code))
   text[comment] <- "[comment]"
-  code <- ifelse(comment, "", text)
   joined <- paste(code, collapse = "\n")
   line_at <- function(offset) 1L + lengths(regmatches(substr(joined, 1L, offset), gregexpr("\n", substr(joined, 1L, offset))))
   found <- .ac_kaplan_calls(joined)
