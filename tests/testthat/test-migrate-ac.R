@@ -151,8 +151,11 @@ test_that("ac does not read a call whose quote never closes, and keeps the lines
                       "data ac; set built; where op = 1; run;"))
   expect_true("# EDIT: time and event variables." %in% out$job)
   unresolved <- ac_section(out$report, "Unresolved")
-  expect_true(any(grepl("never close", unresolved)))
+  # Whatever follows an unclosed quote is not tokenized with confidence, so it
+  # is withheld from the report, and the job carries a marker to review it.
+  expect_true(any(grepl("^- line=1; .*withheld", unresolved)))
   expect_true(any(startsWith(unresolved, "- line=2;")))
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
 })
 
 test_that("ac reads a macro-quoted quote inside a call as text", {
@@ -221,4 +224,66 @@ test_that("ac does not read an IN= that carries dataset options", {
   out <- ac_migrate(c("%kaplan(in=built(where=(op=1)), interval=iv_dead, event=dead);"))
   expect_true(any(grepl("EDIT: the registered dataset", out$job)))
   expect_true(any(grepl("dataset options", ac_section(out$report, "Unresolved"))))
+})
+
+# Review findings on #669: a converter must not choose where the SAS does not.
+ac_data_migrated <- function(lines) startsWith(ac_region(lines, "ac-data")[[1L]], "# The registered dataset the %KAPLAN")
+
+test_that("ac leaves DATASET for review when the calls read different inputs", {
+  call <- function(input) paste0("%kaplan(", input, "interval=iv_dead, event=dead);")
+  jobs <- list(
+    differ = c("data a; set built; run;", call("in=a, "), call("in=b, ")),
+    macro = c("data a; set built; run;", call("in=&cohort, ")),
+    mixed = c("data a; set built; run;", call("in=a, "), call(""))
+  )
+  for (case in names(jobs)) {
+    out <- ac_migrate(jobs[[case]])
+    expect_false(ac_data_migrated(out$job), info = case)
+    expect_true(any(grepl("EDIT: the registered dataset", ac_region(out$job, "ac-data"))), info = case)
+    expect_true(any(grepl("text=IN=; reason=", ac_section(out$report, "Unresolved"), fixed = TRUE)), info = case)
+  }
+  # One input, unregistered, still falls back to the SET that made it.
+  out <- ac_migrate(c("data a; set built; run;", call("in=a, "), call("in=a, stratify=female, ")))
+  expect_true(ac_data_migrated(out$job))
+})
+
+test_that("ac reads no call or control word written inside quotes", {
+  out <- ac_migrate("title '%kaplan(in=built, interval=iv_x, event=x)';")
+  expect_false(ac_migrated(out$job, "ac-response"))
+  out <- ac_migrate(c("title '%kaplan(in=built, interval=iv_x, event=x)';", "title2 \"%do loop\";",
+                      "%kaplan(in=built, interval=iv_dead, event=dead);"))
+  # iv_dead is also the template's own TIME, so the region must say it was migrated.
+  expect_true(ac_migrated(out$job, "ac-response"))
+  expect_identical(ac_choices(out$job)$TIME, "iv_dead")
+  out <- ac_migrate(c("%let x = %nrstr(%kaplan(in=built, interval=iv_x, event=x));",
+                      "%kaplan(in=built, interval=iv_dead, event=dead);"))
+  expect_true(ac_migrated(out$job, "ac-response"))
+  expect_false(any(grepl("disagree", out$report)))
+})
+
+test_that("ac withholds DATALINES records from the report and marks the job for review", {
+  out <- ac_migrate(c("data extra; input id x; datalines;", "PATIENT_SENTINEL 43", ";",
+                      "%kaplan(in=built, interval=iv_dead, event=dead);"))
+  expect_false(any(grepl("PATIENT_SENTINEL", out$report, fixed = TRUE)))
+  expect_identical(ac_choices(out$job)$TIME, "iv_dead")
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
+  # The marker has a region to sit in when nothing else was migrated.
+  out <- ac_migrate(c("data extra; input id x; datalines;", "PATIENT_SENTINEL 43", ";"))
+  expect_false(any(grepl("PATIENT_SENTINEL", out$report, fixed = TRUE)))
+  expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
+})
+
+test_that("ac marks a choice the calls make but that was not migrated", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, clevel=0.95, pevent=2);",
+                      "%kaplan(in=built, interval=iv_dead, event=dead, clevel=0.68, pevent=2, repint=1, repints=&times);"))
+  expect_true(any(grepl("^# EDIT: CLEVEL=", ac_region(out$job, "ac-clevel"))))
+  expect_true(any(grepl("^# EDIT: PEVENT=", ac_region(out$job, "ac-event-only"))))
+  expect_true(any(grepl("^# EDIT: REPINTS=", ac_region(out$job, "ac-grid"))))
+  # The template's values stay beneath the marker, and still parse.
+  expect_equal(ac_choices(out$job)$CLEVEL, 0.68268948)
+  # A choice the calls never make takes the default with no marker.
+  out <- ac_migrate("%kaplan(in=built, interval=iv_dead, event=dead);")
+  for (name in c("ac-clevel", "ac-event-only", "ac-grid")) {
+    expect_false(any(grepl("EDIT:", ac_region(out$job, name))), info = name)
+  }
 })

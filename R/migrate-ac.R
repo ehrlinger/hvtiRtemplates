@@ -14,9 +14,11 @@
 # The %kaplan calls in `text`, one string, as list(start, end, args, complete):
 # the character offsets of the call, its arguments as a named character
 # vector, and whether its parentheses closed. `%kaplan;` takes every default.
-# A macro-quoted character, %' %" %( %) or %%, is read as text.
-.ac_kaplan_calls <- function(text) {
-  opens <- gregexpr("(?i)%kaplan(?![a-z0-9_])\\s*[(;]", text, perl = TRUE)[[1L]]
+# A macro-quoted character, %' %" %( %) or %%, is read as text. Calls are
+# found in `scan`, the same text with quoted material blanked, so a call
+# written inside a TITLE string is not read; their arguments come from `text`.
+.ac_kaplan_calls <- function(text, scan = .ac_scan_text(text)) {
+  opens <- gregexpr("(?i)%kaplan(?![a-z0-9_])\\s*[(;]", scan, perl = TRUE)[[1L]]
   if (opens[[1L]] < 0L) return(list())
   chars <- strsplit(text, "", fixed = TRUE)[[1L]]
   lapply(seq_along(opens), function(k) {
@@ -60,6 +62,25 @@
   })
 }
 
+# `text` with quoted material blanked, offsets kept: string literal contents,
+# the bodies of %NRSTR() and %SUPERQ(), which stop macro calls resolving, and
+# the escaped characters %' %" %( %) %%, so none of them reads as a call or a
+# control word and an escaped quote opens no literal.
+.ac_scan_text <- function(text) {
+  blank <- function(m) gsub("[^\n]", " ", m)
+  text <- gsub("%(['\"()%])", "%_", text, perl = TRUE)
+  hits <- gregexpr("(?i)%(?:nrstr|superq)\\s*\\((?:[^()]|\\([^()]*\\))*\\)", text, perl = TRUE)
+  regmatches(text, hits) <- lapply(regmatches(text, hits), function(m) {
+    open <- regexpr("(", m, fixed = TRUE)
+    paste0(substr(m, 1L, open), blank(substr(m, open + 1L, nchar(m) - 1L)), ")")
+  })
+  hits <- gregexpr("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", text, perl = TRUE)
+  regmatches(text, hits) <- lapply(regmatches(text, hits), function(m) {
+    paste0(substr(m, 1L, 1L), blank(substr(m, 2L, nchar(m) - 1L)), substr(m, nchar(m), nchar(m)))
+  })
+  text
+}
+
 # Whether a call at `start` may not run: inside a %MACRO definition (which the
 # job may never invoke), a %DO block, or after %THEN or %ELSE.
 .ac_conditional <- function(text, start) {
@@ -71,21 +92,42 @@
 
 .migrate_ac <- function(evidence, template) {
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
+  # DATALINES records are not code, and the report masks code: they are
+  # blanked before anything reads the source, and listed as withheld.
+  # %' and %" are macro-quoted characters, not quotes: they are neutralized
+  # for that pass, and only its blanking is applied to the source.
+  neutral <- evidence$source
+  neutral$text <- gsub("%(['\"])", "%_", neutral$text, perl = TRUE)
+  inline <- .sas_inline_data(neutral)
   source <- evidence$source
+  source$text <- vapply(seq_along(source$text), function(i) {
+    o <- strsplit(source$text[[i]], "", fixed = TRUE)[[1L]]
+    n <- strsplit(neutral$text[[i]], "", fixed = TRUE)[[1L]]
+    b <- strsplit(inline$source$text[[i]], "", fixed = TRUE)[[1L]]
+    o[b == " " & n != " "] <- " "
+    paste(o, collapse = "")
+  }, character(1L))
+  original <- function(name) {
+    begin <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(template))
+    end <- match(paste0("# MIGRATE-END: ", name), trimws(template))
+    template[seq.int(begin + 1L, end - 1L)]
+  }
   # Comments are blanked across lines first: a commented-out call is not read,
   # and a block comment's later lines are never quoted in the report.
   # The calls are read from that text; the report quotes it with string
   # literals masked across lines too, which reading must not see, since a
   # masked 'ALL' would no longer say ALL.
   code <- sub("\\s+$", "", .sas_mask_comments(source$text))
-  comment <- nzchar(trimws(source$text)) & !nzchar(trimws(code))
+  withheld <- seq_along(code) %in% inline$withheld$line
+  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(code)) & !withheld
   text <- sub("\\s+$", "", .sas_mask_literals(code))
   text[comment] <- "[comment]"
   joined <- paste(code, collapse = "\n")
   line_at <- function(offset) 1L + lengths(regmatches(substr(joined, 1L, offset), gregexpr("\n", substr(joined, 1L, offset))))
-  found <- .ac_kaplan_calls(joined)
+  scan <- .ac_scan_text(joined)
+  found <- .ac_kaplan_calls(joined, scan)
   complete <- vapply(found, `[[`, logical(1L), "complete")
-  conditional <- vapply(found, function(call) .ac_conditional(joined, call$start), logical(1L))
+  conditional <- vapply(found, function(call) .ac_conditional(scan, call$start), logical(1L))
   calls <- found[complete & !conditional]
   # Lines a read call covers, and those of them that also hold other code: a
   # filter written beside a call is not translated and must not hide.
@@ -113,8 +155,11 @@
   finish <- function(regions = character()) {
     read <- in_call & !mixed
     translated <- row(which(read), text[read], "A %KAPLAN call, read for the choices below.")
-    list(regions = regions, translated = translated, unresolved = state$unresolved[order(state$unresolved$line), ],
-         ignored = ignored[order(ignored$line), ])
+    # The withheld-source marker needs a region to sit in.
+    if (!length(regions)) regions <- c("ac-data" = paste(original("ac-data"), collapse = "\n"))
+    .sas_inline_result(list(regions = regions, translated = translated,
+                            unresolved = state$unresolved[order(state$unresolved$line), ],
+                            ignored = ignored[order(ignored$line), ]), inline)
   }
   for (call in found[!complete]) {
     note(line_at(call$start), "%KAPLAN", paste(
@@ -172,6 +217,12 @@
   plain <- "^[A-Za-z_][A-Za-z0-9_]*$"
   quote_r <- function(x) encodeString(x, quote = '"')
   regions <- list()
+  # A choice the calls make but that was not migrated keeps the template's
+  # value under a marker, so the job cannot render on a default nobody chose.
+  # One the calls never make takes the template's default and no marker.
+  refused <- function(name, what) {
+    c(paste0("# EDIT: ", what, " was not migrated from the %KAPLAN calls; the migration report says why."), original(name))
+  }
 
   # The response, refused whole when RCENSOR counts censored cases.
   time <- agreed("interval")
@@ -223,38 +274,55 @@
   number <- suppressWarnings(as.numeric(clevel))
   if (!is.null(clevel) && !is.na(number) && number > 0 && number < 1) {
     regions[["ac-clevel"]] <- c("# Migrated from the %KAPLAN calls' CLEVEL=.", paste0("CLEVEL <- ", format(number, digits = 15L)))
-  } else if (!is.null(clevel)) {
-    note(first_line[[1L]], "CLEVEL", "CLEVEL= is not a number between 0 and 1, so it was not migrated.")
+  } else {
+    if (!is.null(clevel)) note(first_line[[1L]], "CLEVEL", "CLEVEL= is not a number between 0 and 1, so it was not migrated.")
+    regions[["ac-clevel"]] <- refused("ac-clevel", "CLEVEL=")
   }
 
   pevent <- agreed("pevent")
   if (!is.null(pevent) && pevent %in% c("0", "1")) {
     regions[["ac-event-only"]] <- c("# Migrated from the %KAPLAN calls' PEVENT=.",
                                     paste0("EVENT_ONLY <- ", if (pevent == "1") "TRUE" else "FALSE"))
-  } else if (!is.null(pevent)) {
-    note(first_line[[1L]], "PEVENT", "PEVENT= is neither 0 nor 1, so it was not migrated.")
+  } else {
+    if (!is.null(pevent)) note(first_line[[1L]], "PEVENT", "PEVENT= is neither 0 nor 1, so it was not migrated.")
+    regions[["ac-event-only"]] <- refused("ac-event-only", "PEVENT=")
   }
 
   # kaplan.int's reporting times, when the calls report at them.
   report_at <- value("repint") == "1" | value("repinto") == "1"
   if (any(grepl("&", c(value("repint"), value("repinto")), fixed = TRUE))) {
     note(first_line[[1L]], "REPINT", "REPINT= or REPINTO= uses a macro variable, so the reporting times were not migrated.")
+    regions[["ac-grid"]] <- refused("ac-grid", "REPINTS=")
   } else if (any(report_at)) {
     repints <- agreed("repints", report_at)
     times <- if (is.null(repints)) NA else suppressWarnings(as.numeric(strsplit(gsub("[()[:space:]]", "", repints), ",")[[1L]]))
     if (!anyNA(times) && length(times)) {
       regions[["ac-grid"]] <- c("# Migrated from the %KAPLAN calls' REPINTS=, the times they report at.",
                                 paste0("grid <- c(", paste(format(times, trim = TRUE), collapse = ", "), ")"))
-    } else if (!is.null(repints)) {
-      note(first_line[[1L]], "REPINTS", "REPINTS= is not a list of numbers, so the reporting times were not migrated.")
+    } else {
+      if (!is.null(repints)) {
+        note(first_line[[1L]], "REPINTS", "REPINTS= is not a list of numbers, so the reporting times were not migrated.")
+      }
+      regions[["ac-grid"]] <- refused("ac-grid", "REPINTS=")
     }
   }
 
   # The dataset: IN=, or the one plain SET of the job's DATA steps. IN= with
   # dataset options may carry a WHERE= filter, so it is not read at all.
-  inputs <- unique(tolower(stats::na.omit(vapply(calls, function(call) unname(call$args["in"]), character(1L)))))
+  # Calls over different inputs cannot share one DATASET, and a call with no
+  # IN= reads whatever dataset SAS made last, so neither falls back to SET.
+  inputs <- tolower(vapply(calls, function(call) unname(call$args["in"]), character(1L)))
   candidates <- character()
-  if (any(grepl("(", inputs, fixed = TRUE))) {
+  refused_in <- TRUE
+  if (any(grepl("&", inputs, fixed = TRUE))) {
+    note(first_line[grepl("&", inputs, fixed = TRUE)][[1L]], "IN=",
+         "IN= uses a macro variable, whose value is not in the source, so DATASET was not migrated.")
+  } else if (length(unique(inputs)) > 1L) {
+    note(first_line[[1L]], "IN=", paste(
+      "The %KAPLAN calls read different datasets, or some name IN= and some do not, and one job reads one",
+      "DATASET, so it was not migrated."
+    ))
+  } else if (any(grepl("(", inputs, fixed = TRUE))) {
     note(first_line[[1L]], "IN=", paste(
       "IN= carries dataset options, a WHERE= filter among them perhaps, which the template's WHERE must take;",
       "port them by hand. DATASET was not migrated."
@@ -263,7 +331,8 @@
     lower <- tolower(code)
     sets <- unlist(regmatches(lower, gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", lower, perl = TRUE)))
     sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
-    inputs <- sub("^.*[.]", "", inputs)
+    refused_in <- FALSE
+    inputs <- sub("^.*[.]", "", unique(stats::na.omit(inputs)))
     candidates <- unique(c(if (length(inputs) == 1L) inputs, if (length(sets) == 1L) sets))
   }
   dataset <- NULL
@@ -277,9 +346,9 @@
       break
     }
   }
-  if (is.null(dataset)) {
+  if (is.null(dataset) && !refused_in) {
     note(NA_integer_, "IN=", "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
-  } else {
+  } else if (!is.null(dataset)) {
     # A stratum the dataset lacks was made in the job's DATA steps.
     absent <- setdiff(strata, tolower(names(data)))
     if (length(absent)) {
