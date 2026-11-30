@@ -14,3 +14,5 @@
   reproduce, and an `EVENT` count above 1 in the data, which PROC HAZARD
   weights by and the template's 0/1 response does not, each leave an `EDIT:`
   marker and a row in the report.
+- `TemporalHazard` in Suggests moves to 1.3.1, the version whose
+  `hzr_translate_sas()` the `hz` converter reads.
