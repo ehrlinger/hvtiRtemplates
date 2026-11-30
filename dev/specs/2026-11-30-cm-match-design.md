@@ -53,16 +53,28 @@ Rejected: `lm-match` (a match is not a logistic model), a new prefix (an `hvtiRu
 taxonomy PR for a name with no corpus jobs), a `00_datasets` job (that folder builds
 cohorts, not analysis steps).
 
-### 2.3 It writes a draft dataset file (decided)
+### 2.3 It writes the matched set and registers it on a final render (decided, revised)
 
-Output is one unregistered file in the study's datasets folder, `match_set.rds` by default:
-the cohort with `match`, `pair_id` and `weight` appended. `dc-stddiff` and `lp-mirror` read it
-**today**, unchanged: `DATASET <- "match_set.rds"`, `MATCH <- "match"`, `WEIGHT <- "weight"`.
-`lm-propensity_binary` already names `"match_set.rds"` as the example draft file.
+Output is the cohort with `match`, `pair_id` and `weight` appended, written as
+`match_set.rds` in the study's datasets folder (registration converts it to a dated parquet, as `bd`'s file is). `REGISTER <- FALSE` (a draft) writes the file
+and registers nothing; `REGISTER <- TRUE` registers it as the named dataset `match_set`
+(`register_data(role = "named", dataset = "match_set", parents = "study")` the first time,
+`update_manifest(dataset = "match_set")` after), under the same review gate as `bd`: only from a
+full Quarto render, never a partial one, and only bytes a draft report beside the job names by
+SHA-256. `dc-stddiff` and `lp-mirror` then read it with no code change:
+`DATASET <- "match_set"`, `MATCH <- "match"`, `WEIGHT <- "weight"`.
 
-A matched set is an analysis step, not a version of the study dataset, so it is not
-registered. Rejected: a registered version (mixes analysis into the dataset registry), a
-bundle in `estimates/` (each reader would need a new reader), both (two outputs to keep in step).
+**Revised the same day.** 2.3 first read "a draft file, unregistered". Planning found that
+`read_job_data()` reads an unregistered file as a draft, warns, and makes a final render
+downstream refuse a hand-off saved from it, so `dc-stddiff` and `lp-mirror` could never render
+final from the match. Registering is what `bd` does with the study dataset, for the same reason.
+Rejected: the author registering by hand (a manual step every rematch, and every reader a draft
+until it is run), and a hand-off bundle in `estimates/` (two shipped templates change). An
+analysis set cannot carry it: `write_analysis_set()` only cuts rows and columns from the built
+dataset.
+
+The review gate is written once, as an internal function (`.register_reviewed()`, section 4)
+that `cm-match` calls. `bd` keeps its own copy; moving `bd` onto the function is a separate change.
 
 ### 2.4 Weights: one column, `ESTIMAND` an `EDIT:` choice, ATT by default (decided)
 
@@ -81,7 +93,7 @@ only here. The comment beside each `EDIT:` says why the choice matters. The open
 carries 2.1 and 2.3. Required in the template text:
 
 - why the match is its own job (2.1);
-- why a draft file and not a registered dataset (2.3);
+- why the match is registered, and why only after a draft has been read (2.3);
 - why ATT is the default and when ATE is the right question (2.4);
 - why `pair_id` is written (the outcome model must account for the pairing, by stratifying
   on the pair or with a robust variance);
@@ -101,7 +113,7 @@ lm-propensity_binary ──► estimates/lm-propensity_binary.rds   (shipped)
                               │  ps_match()   1:1, caliper on the logit
                               │  ps_weight()  ESTIMAND
                               ▼
-               datasets/match_set.rds   (draft, unregistered)
+               datasets/match_set.rds  → registered "match_set" (REGISTER <- TRUE)
                      │            │              │
                 dc-stddiff    lp-mirror      cm-cox (later), #555
 ```
@@ -115,11 +127,12 @@ not binary is refused with a message naming the reason and the alternative.
 |---|---|---|
 | `DATASET` / `ANALYSIS_SET` / `FILTER` / `.id` | as in `lm-propensity_binary` | must be the cohort the score was fit on, or the ID join stops |
 | `SCORE_BUNDLE` | `"lm-propensity_binary.rds"` | a study with two propensity models names which |
-| `CALIPER_SD` | `0.2`, logit scale | Austin (2011); wider matches more and balances less |
+| `CALIPER_SD` | `0.2`, logit scale | 0.2 × SD of the logit of the propensity score, the group's usual caliper (Austin PC, *Pharm Stat* 2011;10(2):150–161, doi:10.1002/pst.433; published online 2010). Wider matches more and balances less |
+| `CALIPER` | `NULL` | the group's older practice: 0.1, absolute, on the probability scale. Set `CALIPER <- 0.1` and `CALIPER_SD <- NULL` to reproduce a legacy SAS match. The job takes the scale from which one is set (`CALIPER_SD` → logit, `CALIPER` → probability), stops if both or neither are set, and the report names the caliper and scale applied |
 | `SEED` | one whole number | the greedy match depends on treated order; `ps_match()` sets and restores the stream itself, so no `set.seed()` in the template |
 | `ESTIMAND` | `"ATT"` | 2.4 |
 | `TRIM` | `NULL` | trimming changes the population; the report counts what was cut |
-| `OUTPUT` | `"match_set.rds"` | the name the readers point at |
+| `REGISTER` | `FALSE` | draft first, read the report, then `TRUE` registers the bytes the draft named |
 
 ### 3.3 The report
 
@@ -136,6 +149,8 @@ points to it rather than repeating it. Counts only: no identifiers in tables or 
 
 ## 4. Catalog and neighbors
 
+- `R/register-reviewed.R`: `.register_reviewed()`, the draft-report review gate and the
+  `register_data()` / `update_manifest()` call, with its own tests.
 - `inst/extdata/templates.json`: `cm` → rows `(cm, match)` in-flight and `(cm, cox)` queued,
   both in `propensity-matching`. Regenerate the roadmap so the workflow count reads true.
 - `.lintr`: a file key for `inst/templates/30_analyses/cm-match.qmd`.
@@ -151,7 +166,7 @@ points to it rather than repeating it. Counts only: no identifiers in tables or 
   (`test-seed-hygiene` stays green).
 - A non-binary bundle is refused; an ID mismatch stops.
 - End to end, in one study: `lm-propensity_binary` → `cm-match` → `dc-stddiff` and `lp-mirror`
-  read `match_set.rds` with no edit but the three names. A Quarto render, so `skip_on_cran()`.
+  read the registered `match_set` with no edit but the three names. A Quarto render, so `skip_on_cran()`.
 - Mutation check: drop the `pair_id` write, or flip the default estimand, and a test goes red.
 
 ## 6. Out of scope
