@@ -73,8 +73,13 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, and \code{dc-eda}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda} and \code{ac}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
+The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
+\code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
+\code{EVENT_ONLY} (\verb{PEVENT=}), the reporting times when the calls report at
+\verb{REPINTS=}, and \code{DATASET} from \verb{IN=} or the DATA step's one plain \code{SET}.
+The DATA steps themselves are left for review.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

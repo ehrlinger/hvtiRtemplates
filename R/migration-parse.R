@@ -414,3 +414,22 @@
     stringsAsFactors = FALSE
   )
 }
+
+# The report masks source one line at a time, so a string literal spanning
+# lines would leave its middle lines unmasked. This masks each literal's
+# contents across lines first, keeping the line count and both quotes: a
+# later per-line pass then sees, at worst, a quote that does not close.
+.sas_mask_literals <- function(lines) {
+  if (!length(lines)) return(lines)
+  joined <- paste(lines, collapse = "\n")
+  hits <- gregexpr("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", joined, perl = TRUE)
+  regmatches(joined, hits) <- lapply(regmatches(joined, hits), function(m) {
+    quote <- substr(m, 1L, 1L)
+    breaks <- lengths(regmatches(m, gregexpr("\n", m, fixed = TRUE)))
+    paste0(quote, "[string]", strrep("\n", breaks), quote)
+  })
+  out <- strsplit(joined, "\n", fixed = TRUE)[[1L]]
+  length(out) <- length(lines)
+  out[is.na(out)] <- ""
+  out
+}

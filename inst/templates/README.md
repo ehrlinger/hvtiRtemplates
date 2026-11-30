@@ -17,6 +17,7 @@ refuses to overwrite an existing job.
 | `40_graphs/hs-concordance.qmd` | every patient through every treatment group's model, observed against expected deaths with a test, and an optional best-treatment table | `40_graphs/` or `graphs/` |
 | `40_graphs/hs-score.qmd` | each start/stop segment scored at its own start with a time-varying model | `40_graphs/` or `graphs/` |
 | `40_graphs/lp-mirror.qmd` | mirrored histogram of a saved propensity score: all patients, under the matching weights, and matched | `40_graphs/` or `graphs/` |
+| `30_analyses/cm-match.qmd` | the 1:1 propensity match and its weights, registered as the dataset `match_set` | `30_analyses/` or `analyses/` |
 | `10_descriptive/dc-tables.qmd` | CORR Word tables and optional correlations: the statistician's formatted table, not the data check (that is `dc-eda`) | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-gfup.qmd` | follow-up interval checks, potential follow-up and the goodness-of-follow-up figure, optionally summarized and drawn by a `GROUP` column | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-general.qmd` | general descriptive checks (base procedures) | `10_descriptive/` or `descriptive/` |
@@ -446,8 +447,9 @@ standards still to be settled.
 
 ## Editing a scaffolded job
 
-`migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, and
-`dc-eda` from their supported legacy source shapes. It writes a report
+`migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`
+and `ac` from their supported legacy source shapes. `ac` reads the job's
+`%KAPLAN` calls. It writes a report
 beside the job with evidence checksums, source lines, translated values, and
 unresolved choices. The existing source and evidence files remain in place.
 Only deterministic extraction can remove a marker. Review inferred values,

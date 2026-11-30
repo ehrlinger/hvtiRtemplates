@@ -149,7 +149,7 @@ test_that("the hand-off graph on the shipped templates", {
   # Which consumers take their producers from the catalog, because the
   # template does not name the file. A new one is a decision, not an accident.
   expect_setequal(unique(g$consumer[g$route == "catalog"]),
-                  c("hs-concordance", "lm-checkpred", "lp-mirror", "vt-fit", "vt-explain"))
+                  c("cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "vt-fit", "vt-explain"))
   # The one literal read no template writes: a companion runner does.
   expect_identical(g$consumer[g$route == "none"], "hm")
   expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")

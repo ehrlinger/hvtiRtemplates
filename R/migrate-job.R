@@ -7,8 +7,13 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, and `dc-eda`, each interpreting its own source
+#' `dc-trends`, `dc-eda` and `ac`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
+#' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
+#' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
+#' `EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
+#' `REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
+#' The DATA steps themselves are left for review.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -352,7 +357,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rtables" = ".migrate_dc_tables",
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
-    "dc\reda" = ".migrate_dc_eda"
+    "dc\reda" = ".migrate_dc_eda",
+    "ac\r" = ".migrate_ac"
   )
 }
 

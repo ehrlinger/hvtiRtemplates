@@ -113,11 +113,13 @@ each one does.
 
 ```{r}
 #| label: edit-study-choices
+# MIGRATE-BEGIN: ac-data
 # EDIT: the dataset this job reads, by the name _study.yml registers it under.
 # "built" is the study's built dataset, whatever its file is called. A file name
 # with its extension, such as "match_set.rds", reads an unregistered file from
 # the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
+# MIGRATE-END: ac-data
 
 # EDIT: a named subset of the study dataset, such as the CABG patients alone,
 # saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
@@ -167,18 +169,22 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: ac-response
 # EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX,
 # RISK_TIMES and CI_TIMES below are all in TIME's units: years for iv_dead.
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
+# MIGRATE-END: ac-response
 
+# MIGRATE-BEGIN: ac-strata
 # EDIT: the stratification variables, or NULL for the whole cohort only. Each
 # is analyzed on its own: c("female", "tr_strat") gives a table, tests and
 # figures by sex, then another set by treatment, not a cross-tab of the two.
 # The whole cohort is always reported first. A grouping the dataset lacks is
 # made in "Derived strata" below.
 STRATA <- NULL
+# MIGRATE-END: ac-strata
 
 # Optional, and only for a grouping made in "Derived strata" below. DERIVED does
 # not make the grouping and does not stratify by it: name it in STRATA for that.
@@ -195,17 +201,23 @@ EXPECTED <- NULL
 # Reporting horizons, in the unit of TIME (years here), and their labels.
 # NULL labels each horizon with its value; labs <- c("30 days", "6 months",
 # "1 year", paste(2:10, "years")) names them. Another grid: c(1, seq(2, 20, by = 2)).
+# MIGRATE-BEGIN: ac-grid
 grid <- c(30 / 365.2425, 0.5, 1:10)
+# MIGRATE-END: ac-grid
 labs <- NULL
 
 # The life table's rows: TRUE prints a row for each death (SAS PEVENT=1);
 # FALSE adds a row for each censored patient as well (PEVENT=0).
+# MIGRATE-BEGIN: ac-event-only
 EVENT_ONLY <- TRUE
+# MIGRATE-END: ac-event-only
 
 # %KAPLAN's CLEVEL default: one standard error, NOT 95%. This is a SAS
 # convention rather than a study choice; change it only if your SAS job
 # overrides CLEVEL, and say so in the report if you do.
+# MIGRATE-BEGIN: ac-clevel
 CLEVEL <- 0.68268948
+# MIGRATE-END: ac-clevel
 
 # The figures' last time. NULL draws to the end of follow-up; a manuscript
 # figure usually stops where enough patients remain at risk, e.g. PLOT_MAX <- 15.
