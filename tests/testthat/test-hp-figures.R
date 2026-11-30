@@ -69,7 +69,11 @@ test_that("STEPS draws the Kaplan-Meier steps from 100% at time zero instead of 
   expect_null(layer_of(env$fig_survival, "GeomPoint"))
   # On an axis that ends before follow-up does, the steps run flat to its end.
   env <- hp_figures(list(STEPS = TRUE, X_MAX = 2))
-  expect_equal(max(layer_of(env$fig_survival, "GeomStep")[[1]]$x), 2)
+  steps <- layer_of(env$fig_survival, "GeomStep")[[1]]
+  expect_equal(max(steps$x), 2)
+  # ... at the estimate in force at 2, not one from an event past the axis.
+  fitted <- env$d[!is.na(env$d$iv_dead) & !is.na(env$d$dead), ]
+  expect_equal(steps$y[which.max(steps$x)], 100 * life_table_at(fitted, "iv_dead", "dead", times = 2)$survival)
 })
 
 test_that("CI_TIMES puts an error bar at each time, spanning ac's limits there, and none past follow-up", {

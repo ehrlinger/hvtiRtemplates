@@ -489,8 +489,10 @@ surv_curve <- .curve("survival", conf.type = "logit")
 km_points <- data.frame(time = km$time * .scale, estimate = 100 * km$survival,
                         lower = 100 * km$cl_lower, upper = 100 * km$cl_upper)
 if (isTRUE(STEPS)) {
-  km_points <- rbind(data.frame(time = 0, estimate = 100, lower = 100, upper = 100), km_points,
-                     transform(utils::tail(km_points, 1L), time = min(maxfup * .scale, x_max)))
+  km_points <- rbind(data.frame(time = 0, estimate = 100, lower = 100, upper = 100), km_points)
+  # The last step carries the estimate in force at the end, not a later event's, when the axis ends first.
+  .end <- min(maxfup * .scale, x_max)
+  km_points <- rbind(km_points, transform(utils::tail(km_points[km_points$time <= .end, ], 1L), time = .end))
 }
 km_points <- km_points[km_points$time <= x_max, , drop = FALSE]
 # The error bars: ac's limits at each time in CI_TIMES, as its horizon tables report them.
