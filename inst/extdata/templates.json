@@ -278,7 +278,9 @@
       "sas_breadth": 35,
       "r_exemplars": 2,
       "r_jobs": 2,
-      "upstream": [],
+      "upstream": [
+        "lm-propensity_binary"
+      ],
       "downstream": [],
       "workflows": [
         "propensity-matching"
