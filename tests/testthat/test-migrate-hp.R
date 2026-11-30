@@ -56,6 +56,8 @@ test_that("hp migrates the reporting grid and the plotting horizon from PROC HAZ
   expect_true(any(grepl("EDIT: the display units", out$job)))
   expect_true(any(grepl("EDIT: name the SAS job", out$job)))
   expect_identical(hp_section(out$report, "Unresolved"), c("", "None recorded.", ""))
+  # No CLEVEL= in the SAS: the template's +/-1 SD stands, unmarked.
+  expect_identical(hp_region(out$job, "hp-clevel"), hp_template_region("hp-clevel"))
   translated <- hp_section(out$report, "Translated")
   expect_true(any(grepl("^- line=2; .*migrated to `years`", translated)))
   expect_true(any(grepl("^- line=8; .*migrated to `t_max`", translated)))
@@ -111,6 +113,10 @@ test_that("hp keeps the translator's reasons in the job and its own sentence in 
   unresolved <- hp_section(out$report, "Unresolved")
   expect_true(any(grepl("text=DATA=PLOT; reason=Not carried by TemporalHazard", unresolved, fixed = TRUE)))
   expect_true(any(grepl("HAZPRED's CLEVEL= is not migrated", unresolved, fixed = TRUE)))
+  # The job carries a marker at the level itself, or it renders +/-1 SD unreviewed.
+  clevel <- hp_region(out$job, "hp-clevel")
+  expect_true(any(grepl("^# EDIT: the SAS job's PROC HAZPRED set CLEVEL=", clevel)))
+  expect_true(any(startsWith(clevel, "CLEVEL <- 0.68268948")))
   # The translator's reason quotes the source; the report does not.
   expect_false(any(grepl("MAX` is not a constant", out$report, fixed = TRUE)))
 })

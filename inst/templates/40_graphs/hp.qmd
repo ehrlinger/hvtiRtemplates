@@ -339,7 +339,9 @@ right and unlabeled is one citation away from being wrong.
 
 ```{r}
 #| label: predict
+# MIGRATE-BEGIN: hp-clevel
 CLEVEL <- 0.68268948   # SAS convention, not a study choice. ±1 SD, NOT 95%.
+# MIGRATE-END: hp-clevel
 newd   <- data.frame(time = years)
 
 pred_surv <- predict(fit, newdata = newd, type = "survival",

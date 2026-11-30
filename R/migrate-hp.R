@@ -272,6 +272,15 @@
     unresolved <- rbind(unresolved, flag("INHAZ", why))
   }
 
+  # A PROC HAZPRED that sets CLEVEL= asked for bands other than the template's
+  # +/-1 SD. The level is not migrated, since hp draws its bands beside ac's,
+  # but the job must not render on 0.68268948 until someone has chosen it.
+  if (any(grepl("\\bclevel\\s*=", code[hazpred]))) {
+    marker <- c("# EDIT: the SAS job's PROC HAZPRED set CLEVEL=. Set CLEVEL to match it, or keep +/-1 SD on purpose;",
+                "# the migration report has the row.")
+    regions[["hp-clevel"]] <- paste(c(marker, original("hp-clevel")), collapse = "\n")
+  }
+
   horizons <- original("hp-horizons")
   if (!is.null(years) || !is.null(t_max) || length(notes)) {
     body <- horizons
