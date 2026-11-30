@@ -374,22 +374,31 @@ if (length(theta0) != length(theta_names)) {
 # (TemporalHazard#743), so a value edited in `phases` alone changed nothing.
 # Each fixed position of theta0 is therefore filled from its phase here, and
 # theta0 supplies only mu and the starting values of the free parameters.
-# The table below shows what is held, and what theta0 had said.
-.held_rows <- list()
-for (.nm in names(phases)) {
-  for (.p in phases[[.nm]]$fixed) {
-    .log <- paste0(.nm, ".log_", .p) %in% theta_names
-    .at <- match(paste0(.nm, if (.log) ".log_" else ".", .p), theta_names)
-    if (is.na(.at)) next
-    .value <- phases[[.nm]][[.p]]
-    .held_rows[[length(.held_rows) + 1L]] <- data.frame(
-      parameter = theta_names[.at], held_at = .value,
-      theta0_had = if (.log) exp(theta0[[.at]]) else theta0[[.at]]
-    )
-    theta0[.at] <- if (.log) log(.value) else .value
+# The table below shows what is held, and what theta0 had said. The
+# alternative-model check below fills its own theta the same way.
+fill_fixed <- function(theta, phases) {
+  names_ <- hzr_theta_names(phases)
+  if (length(theta) != length(names_)) {
+    stop("theta has ", length(theta), " values but its phases need ", length(names_), ": ",
+         paste(names_, collapse = ", "), call. = FALSE)
   }
+  rows <- list()
+  for (nm in names(phases)) {
+    for (p in phases[[nm]]$fixed) {
+      is_log <- paste0(nm, ".log_", p) %in% names_
+      at <- match(paste0(nm, if (is_log) ".log_" else ".", p), names_)
+      if (is.na(at)) next
+      value <- phases[[nm]][[p]]
+      rows[[length(rows) + 1L]] <- data.frame(parameter = names_[at], held_at = value,
+                                              theta0_had = if (is_log) exp(theta[[at]]) else theta[[at]])
+      theta[at] <- if (is_log) log(value) else value
+    }
+  }
+  list(theta = theta, held = do.call(rbind, rows))
 }
-held_values <- do.call(rbind, .held_rows)
+.filled <- fill_fixed(theta0, phases)
+theta0 <- .filled$theta
+held_values <- .filled$held
 ```
 
 ```{r}
@@ -623,37 +632,58 @@ knitr::kable(probe_table, digits = 6)
 # second basin is far larger.
 tol <- 1e-3
 gap <- probe_table$vs_reported
-better <- which(!is.na(gap) & gap > tol)
-worse <- which(!is.na(gap) & gap < -tol)
-failed <- which(is.na(gap))
+fitted <- !is.na(gap)
+conv <- fitted & probe_table$converged %in% TRUE
+reported_conv <- isTRUE(fit_det$fit$converged)
+# A probe that beat the reported fit is a restart to try whether or not it
+# converged. A lower or tying probe says something only if it converged: one
+# that stopped early has established no optimum.
+better <- which(fitted & gap > tol)
+worse <- which(conv & gap < -tol)
+unconv <- which(fitted & !conv & !(gap > tol))
+failed <- which(!fitted)
 if (length(better)) {
   best <- better[which.max(gap[better])]
   new_theta <- coef(probe_fits[[best]])
+  values <- format(unname(new_theta), digits = 8)
+  commas <- c(rep(",", length(values) - 1L), " ")
   callout("warning", "The reported fit is not the best optimum found", c(
     sprintf(paste("Probe %d reached a log-likelihood %.4g higher than the reported fit, so the reported fit sits",
                   "in a lower basin and nothing below should be read yet."), best, gap[best]),
+    if (!conv[[best]]) {
+      paste("That probe did not converge either, so its estimates are a better place to start, not an optimum:",
+            "the re-seeded fit is what settles it.")
+    },
     paste("**Re-seed `theta0` from that probe** in the study choices, and render again. Its estimates, in",
           "`theta0`'s order and on its scales:"),
-    paste0("```r\ntheta0 <- c(\n",
-           paste0("  ", format(unname(new_theta), digits = 8), ",  # ", names(new_theta), collapse = "\n"),
-           "\n)\n```"),
+    paste0("```r\ntheta0 <- c(\n", paste0("  ", values, commas, "  # ", names(new_theta), collapse = "\n"), "\n)\n```"),
     paste("Once the reported fit ties every probe, the start no longer matters. If a re-seeded fit is beaten",
           "again, the surface has several optima: try more probes in `edit-multistart`, and say in the Model",
           "section which one is reported and why.")
   ))
 } else if (length(worse)) {
   callout("note", "The reported fit is the best optimum found, and it is not the only one", c(
-    sprintf("Probe%s %s stopped at a lower log-likelihood (by up to %.4g).",
+    sprintf("Probe%s %s converged at a lower log-likelihood (by up to %.4g).",
             if (length(worse) > 1L) "s" else "", paste(worse, collapse = ", "), -min(gap[worse])),
-    paste("Nothing needs to change: the reported fit beats them. A probe that did not converge (see the table)",
-          "stopped early rather than finding a second optimum. One that converged did find one: record in",
-          "the Model section that the likelihood has more than one optimum, and that the reported fit is the",
-          "highest of those found.")
+    paste("Nothing needs to change: the reported fit beats them. Record in the Model section that the likelihood",
+          "has more than one optimum, and that the reported fit is the highest of those found.")
   ))
-} else if (length(failed) < nrow(probe_table)) {
+} else if (any(conv) && !length(unconv) && reported_conv) {
   callout("tip", "The starting values did not matter",
-          sprintf(paste("Every probe that fitted reached the reported log-likelihood to within %g, so the result",
+          sprintf(paste("Every probe that fitted converged to the reported log-likelihood within %g, so the result",
                         "does not depend on where the search began."), tol))
+}
+if (!reported_conv) {
+  callout("caution", "The reported fit did not converge",
+          paste("Its log-likelihood is where the optimizer stopped, not an optimum, so no probe can be compared",
+                "with it. Raise `maxit` in `fit-deterministic`, or re-seed `theta0`, and render again."))
+}
+if (length(unconv)) {
+  callout("caution", sprintf("%d of %d probes did not converge", length(unconv), nrow(probe_table)),
+          paste(sprintf("Probe%s %s stopped without converging, so %s nothing about the starting values.",
+                        if (length(unconv) > 1L) "s" else "", paste(unconv, collapse = ", "),
+                        if (length(unconv) > 1L) "they establish" else "it establishes"),
+                "Raise `maxit` in `tbl-multistart`, or narrow the step in `edit-multistart`."))
 }
 if (length(failed)) {
   callout("caution", sprintf("%d of %d probes did not fit", length(failed), nrow(probe_table)), c(
@@ -745,8 +775,11 @@ ALT_THETA  <- NULL
 #| results: asis
 # unnumbered: its child chunk carries its own label and caption
 if (!is.null(ALT_PHASES)) {
+  # Held at the values ALT_PHASES declares, as theta0 is at those of `phases`, so
+  # the model compared here is the one that adopting it would fit.
+  alt_theta <- if (is.null(ALT_THETA)) NULL else fill_fixed(ALT_THETA, ALT_PHASES)$theta
   fit_alt <- hazard(surv_formula, data = resp, dist = "multiphase",
-                    phases = ALT_PHASES, theta = ALT_THETA, fit = TRUE,
+                    phases = ALT_PHASES, theta = alt_theta, fit = TRUE,
                     control = list(conserve = TRUE, n_starts = 1, maxit = 2000))
   check_fit(fit_alt, "alternative")
   # fixed_mask is reported from TemporalHazard 1.2.13 on; without it the count would be 0.
@@ -758,7 +791,8 @@ if (!is.null(ALT_PHASES)) {
     model  = c("reported", "alternative"),
     phases = c(length(phases), length(ALT_PHASES)),
     free   = c(n_free(fit_det), n_free(fit_alt)),
-    logLik = c(fit_det$fit$objective, fit_alt$fit$objective)
+    logLik = c(fit_det$fit$objective, fit_alt$fit$objective),
+    converged = c(isTRUE(fit_det$fit$converged), isTRUE(fit_alt$fit$converged))
   )
   alt$AIC <- -2 * alt$logLik + 2 * alt$free
   .fence <- strrep("`", 3)
@@ -773,17 +807,36 @@ if (!is.null(ALT_PHASES)) {
 #| label: alt-verdict
 #| results: asis
 # unnumbered: a callout, not a table
-if (!is.null(ALT_PHASES)) {
+# The two models are nested by one mu only when the larger is the smaller plus
+# one constant phase, and every phase they share has the same type, fixed set
+# and fixed values. Only then is the smaller the larger with that mu at zero.
+same_phase <- function(a, b) {
+  identical(a$type, b$type) && setequal(a$fixed, b$fixed) &&
+    all(vapply(a$fixed, function(p) isTRUE(all.equal(a[[p]], b[[p]])), logical(1)))
+}
+nested_by_mu <- function(big, small) {
+  extra <- setdiff(names(big), names(small))
+  length(extra) == 1L && all(names(small) %in% names(big)) && identical(big[[extra]]$type, "constant") &&
+    all(vapply(names(small), function(nm) same_phase(big[[nm]], small[[nm]]), logical(1)))
+}
+if (!is.null(ALT_PHASES) && !all(alt$converged)) {
+  callout("caution", "The comparison is inconclusive", paste(
+    "The", paste(alt$model[!alt$converged], collapse = " and "), "fit did not converge, so its log-likelihood",
+    "is where the optimizer stopped and no model can be chosen from it. Raise `maxit`, or start the alternative",
+    "nearer its optimum with `ALT_THETA`, and render again."
+  ))
+} else if (!is.null(ALT_PHASES)) {
   big <- which.max(alt$free)
   small <- 3L - big
+  model_phases <- list(phases, ALT_PHASES)
   df <- alt$free[big] - alt$free[small]
   lr <- 2 * (alt$logLik[big] - alt$logLik[small])
-  # The smaller model is the larger with a mu at zero, the boundary of its
-  # range, so the usual chi-square is wrong there. With one parameter between
-  # them, a constant phase, the reference is a 50:50 mixture of chi-square on 0
-  # and on 1 df: half the usual p. With more, the shapes of the extra phase are
-  # not defined when its mu is zero and no chi-square applies: compare AIC.
-  p <- if (df == 1L) stats::pchisq(lr, 1, lower.tail = FALSE) / 2
+  # Nested by one mu, the smaller model holds it at zero, the boundary of its
+  # range, so the reference is a 50:50 mixture of chi-square on 0 and on 1 df:
+  # half the usual p. Otherwise no chi-square applies, and AIC decides.
+  p <- if (df == 1L && nested_by_mu(model_phases[[big]], model_phases[[small]])) {
+    stats::pchisq(lr, 1, lower.tail = FALSE) / 2
+  }
   keep <- if (!is.null(p)) {
     if (p < 0.05) alt$model[big] else alt$model[small]
   } else {
@@ -792,11 +845,11 @@ if (!is.null(ALT_PHASES)) {
   callout("note", sprintf("The %s model is preferred", keep), c(
     sprintf("Likelihood ratio %.4g on %d free parameter%s between them.", lr, df, if (df == 1L) "" else "s"),
     if (!is.null(p)) {
-      sprintf(paste("p = %.4g, half the chi-square p on 1 df, because the smaller model holds the extra phase's",
-                    "mu at zero, the boundary of its range."), p)
+      sprintf(paste("p = %.4g, half the chi-square p on 1 df, because the smaller model holds the extra constant",
+                    "phase's mu at zero, the boundary of its range."), p)
     } else {
-      paste("With more than one parameter between them, the extra phase's shapes are undefined when its mu is",
-            "zero, so no chi-square applies; the choice is by AIC.")
+      paste("The two are not the same model but for one constant phase's mu, with every shared phase held alike,",
+            "so no chi-square applies; the choice is by AIC.")
     },
     if (keep == "alternative") {
       paste("**Make it the reported model**: copy `ALT_PHASES` and `ALT_THETA` into `phases` and `theta0` in the",

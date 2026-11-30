@@ -10,14 +10,17 @@
 - `hz`'s "Did the starting point matter?" section now says what its probes found and what to do. When a probe beats
   the reported fit, it gives that probe's estimates as a `theta0` to paste into the study choices. When probes stop
   lower, it says the reported fit is the best of several optima and what to record. When probes fail to fit, it says
-  to narrow the step, and that a check where no probe fitted has tested nothing. The probe table gains a `converged`
+  to narrow the step, and that a check where no probe fitted has tested nothing. Only probes that converged can
+  clear the starting values, and a reported fit or a probe that stopped without converging is named as such. The probe table gains a `converged`
   column, and the probe fits are kept as `probe_fits`.
 - `hz` reports whether each phase is used: a table of the largest share of the cumulative hazard each phase carries
   at any observed time, a callout naming any phase under `SHARE_MIN` (0.01) with the advice to refit without it,
   and the fit's own record of what it held or rewrote (`fit$fit$held`), such as the `alpha = 1` rewrite of a g3
   phase. A new optional check, `ALT_PHASES` and `ALT_THETA`, fits a model with a phase added or removed and says
-  which to keep: by half the chi-square p when one parameter separates them, since the smaller model holds a mu at
-  its boundary, and by AIC otherwise.
+  which to keep: by half the chi-square p when the larger is the smaller plus one constant phase with every shared
+  phase held alike, since the smaller model then holds that phase's mu at its boundary, and by AIC otherwise. Its
+  fixed values are filled from `ALT_PHASES` as `theta0`'s are from `phases`, and a fit that did not converge makes
+  the comparison inconclusive rather than deciding it.
 - `hz`'s `EXPECTED` is optional, as `ac`'s has been since the biostats team's review: `NULL`, now the default, reports
   the counts the job finds and checks them against nothing, and a list of counts still stops the job when the rows
   it reads differ. Until now `hz` shipped `NA` counts that stopped every job without a SAS reference to copy from.

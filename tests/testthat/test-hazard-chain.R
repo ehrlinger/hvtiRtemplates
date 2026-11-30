@@ -439,20 +439,42 @@ test_that("hz says what to do about its starting-value probes, from their result
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run(last = "tbl-multistart")
   expect_true(all(vapply(env$probe_fits, Negate(is.null), logical(1))))
-  verdict <- function(gap) {
+  verdict <- function(gap, converged = !is.na(gap)) {
     env$probe_table$vs_reported <- gap
+    env$probe_table$converged <- converged
     paste(utils::capture.output(hazard_run("hz", "multistart-verdict", env)), collapse = "\n")
   }
   out <- verdict(c(0, 0.5, 0))
   expect_match(out, "not the best optimum found", fixed = TRUE)
   expect_match(out, "Probe 2 reached", fixed = TRUE)
-  # The re-seed is probe 2's own estimates, in theta0's order.
-  expect_match(out, paste0("# ", names(coef(env$probe_fits[[2L]]))[1L]), fixed = TRUE)
-  expect_match(out, "theta0 <- c(", fixed = TRUE)
+  # The re-seed is probe 2's own estimates, in theta0's order, as R that runs.
+  code <- regmatches(out, regexpr("theta0 <- c\\([^`]*\\)", out))
+  pasted <- new.env()
+  eval(parse(text = code), envir = pasted)
+  expect_equal(pasted$theta0, unname(coef(env$probe_fits[[2L]])), tolerance = 1e-6)
+  expect_false(grepl("did not converge either", out, fixed = TRUE))
+  # A better probe that did not converge is still a restart to try, and says it is not an optimum.
+  expect_match(verdict(c(0, 0.5, 0), c(TRUE, FALSE, TRUE)), "did not converge either", fixed = TRUE)
 
   out <- verdict(c(0, -0.5, 0))
   expect_match(out, "is not the only one", fixed = TRUE)
   expect_false(grepl("theta0 <- c(", out, fixed = TRUE))
+  # A lower probe that stopped early found no optimum, and the starting values are not cleared either.
+  out <- verdict(c(0, -0.5, 0), c(TRUE, FALSE, TRUE))
+  expect_false(grepl("is not the only one", out, fixed = TRUE))
+  expect_false(grepl("did not matter", out, fixed = TRUE))
+  expect_match(out, "1 of 3 probes did not converge", fixed = TRUE)
+
+  # Probes that tie without converging clear nothing.
+  out <- verdict(c(0, 1e-5, -1e-5), c(FALSE, FALSE, FALSE))
+  expect_false(grepl("did not matter", out, fixed = TRUE))
+  expect_match(out, "3 of 3 probes did not converge", fixed = TRUE)
+  converged <- env$fit_det$fit$converged
+  env$fit_det$fit$converged <- FALSE
+  out <- verdict(c(0, 1e-5, -1e-5))
+  expect_match(out, "The reported fit did not converge", fixed = TRUE)
+  expect_false(grepl("did not matter", out, fixed = TRUE))
+  env$fit_det$fit$converged <- converged
 
   out <- verdict(c(0, 1e-5, -1e-5))
   expect_match(out, "did not matter", fixed = TRUE)
@@ -512,6 +534,26 @@ test_that("hz compares the reported model with an alternative, by half the chi-s
   expect_match(out, sprintf("p = %.4g, half the chi-square p", stats::pchisq(lr, 1, lower.tail = FALSE) / 2),
                fixed = TRUE)
   expect_match(out, "model is preferred", fixed = TRUE)
+
+  # Not nested by one mu: a constant phase added AND a shared phase's fixed value changed. One parameter still
+  # separates them, but no chi-square applies.
+  late <- env$phases$late
+  late$gamma <- 2
+  env$ALT_PHASES <- c(list(early = env$phases$early, late = late), list(constant = hzr_phase("constant")))
+  out <- paste(suppressWarnings(utils::capture.output(hazard_run("hz", c("alt-model", "alt-verdict"), env))),
+               collapse = "\n")
+  expect_identical(env$alt$free[2L] - env$alt$free[1L], 1L)
+  expect_match(out, "no chi-square applies; the choice is by AIC", fixed = TRUE)
+  # The alternative is held at ALT_PHASES' fixed value, not at ALT_THETA's, which still says gamma = 1.
+  expect_equal(env$alt_theta[[match("late.gamma", hzr_theta_names(env$ALT_PHASES))]], 2)
+
+  # A fit that did not converge gives no verdict.
+  env$fit_det$fit$converged <- FALSE
+  env$ALT_PHASES <- c(env$phases, list(constant = hzr_phase("constant")))
+  out <- paste(suppressWarnings(utils::capture.output(hazard_run("hz", c("alt-model", "alt-verdict"), env))),
+               collapse = "\n")
+  expect_match(out, "The comparison is inconclusive", fixed = TRUE)
+  expect_false(grepl("preferred", out, fixed = TRUE))
 })
 
 test_that("hz's expected counts are optional, as ac's are, and still stop an unreconciled cohort when given", {
