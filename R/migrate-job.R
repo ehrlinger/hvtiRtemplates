@@ -7,7 +7,7 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda` and `hz`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `hz` and `hm`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `hz` converter reads PROC HAZARD through
 #' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
@@ -19,6 +19,12 @@
 #' not carry can quote the source, so they are written into the job, not
 #' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.
+#' The `hm` converter finds the one PROC HAZARD `SELECTION` screen through the
+#' same translator, passing over a `maxsteps=0` refit and a macro the file
+#' never calls, and fills `SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry
+#' and stay levels, the step limit and `DECILE_TIME` from `%deciles`. The
+#' template reads the candidate lists from the SAS itself, so the covariates'
+#' marker goes only when the screen offers them in `early` and `late` blocks.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -363,7 +369,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
-    "hz\r" = ".migrate_hz"
+    "hz\r" = ".migrate_hz",
+    "hm\r" = ".migrate_hm"
   )
 }
 
