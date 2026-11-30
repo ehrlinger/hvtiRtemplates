@@ -358,7 +358,7 @@ test_that("hp saves each figure as a PNG and a PDF, and FIGURES keeps only the p
   }
   figures <- c("hp-survival", "hp-hazard", "hp-phases")
   expect_setequal(run_figures(list()), c(paste0(figures, ".png"), paste0(figures, ".pdf")))
-  # The report embeds every PNG, so each is written; only the named figure gets its PDF and TIFF.
+  # The report embeds every PNG, so each is written; only the named figure gets its PDF.
   expect_setequal(run_figures(list(FIGURES = "hp-survival")), c(paste0(figures, ".png"), "hp-survival.pdf"))
   expect_setequal(run_figures(list(SAVE_FIGURES = FALSE)), paste0(figures, ".png"))
   expect_identical(grDevices::dev.cur(), c("null device" = 1L))

@@ -142,7 +142,7 @@ test_that("the logit link calibrates a binary event with no follow-up, and FIGUR
   d <- lg_small()
   expect_equal(env$calibration$age$table, hvtiRtemplates:::.lg_table(d$age, d$hdead, groups = 5L, link = "logit"))
   graphs <- file.path(hvtiRutilities::study_dir("graphs", s$root), "dead-calibration")
-  # The PNG a report shows is always written; the PDF and TIFF only for a figure FIGURES keeps.
+  # The PNG a report shows is always written; the PDF only for a figure FIGURES keeps.
   expect_setequal(list.files(graphs), c("lg-age.png", "lg-age.pdf", "lg-nyha.png"))
 })
 
