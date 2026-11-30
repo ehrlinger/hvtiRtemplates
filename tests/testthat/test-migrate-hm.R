@@ -50,14 +50,17 @@ test_that("hm migrates the screen's file, macro, settings, shapes and calibratio
   out <- hm_migrate(model_job)
   env <- hm_choices(out$job)
   expect_identical(env$SAS_JOB, c("analyses", "hm.dead.sas"))
-  expect_identical(env$SAS_MACRO, "^\\s*%macro\\s+model\\s*;")
+  expect_identical(env$SAS_MACRO, "^\\s*%macro\\s+model([^A-Za-z0-9_]|$)")
   expect_equal(env$SLENTRY, 0.1)
   expect_equal(env$SLSTAY, 0.07)
   expect_identical(env$MAX_STEPS, 40L)
   expect_identical(env$DECILE_TIME, 5)
   expect_identical(env$SHAPE_PARAMS, c("early.log_mu", "early.log_t_half", "early.nu", "early.m",
                                        "late.log_mu", "late.log_tau", "late.gamma", "late.alpha", "late.eta"))
-  for (name in c("hm-sas", "hm-shape", "hm-selection", "hm-deciles", "hm-covariates-note")) {
+  # The translator's notes keep a marker in hm-sas, as in hz; the values beside them are migrated.
+  expect_true(any(grepl("^# EDIT: review these SAS constructs", hm_region(out$job, "hm-sas"))))
+  expect_false(any(grepl("EDIT: the macro holding", hm_region(out$job, "hm-sas"))))
+  for (name in c("hm-shape", "hm-selection", "hm-deciles", "hm-covariates-note")) {
     expect_false(any(grepl("EDIT:", hm_region(out$job, name))), info = name)
   }
   expect_true(any(grepl("ran with CONSERVE", hm_region(out$job, "hm-selection"))))
@@ -100,7 +103,7 @@ test_that("hm passes over a %check refit and keeps the macro's own case", {
   check <- screen("check", "selection forward maxsteps=0;")
   out <- hm_migrate(c(sub("%macro model;", "%MACRO MODEL;", sub("^%model;$", "%MODEL;", screen())), check))
   env <- hm_choices(out$job)
-  expect_identical(env$SAS_MACRO, "^\\s*%MACRO\\s+MODEL\\s*;")
+  expect_identical(env$SAS_MACRO, "^\\s*%MACRO\\s+MODEL([^A-Za-z0-9_]|$)")
   expect_identical(env$MAX_STEPS, 40L)
   expect_true(any(grepl("^- line=20; .*Outside the SELECTION screen", hm_section(out$report, "Unresolved"))))
 })
@@ -164,6 +167,7 @@ test_that("hm notes a NOCONSERVE screen", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hm_migrate(screen(options = " noconserve"))
   expect_true(any(grepl("ran with NOCONSERVE", hm_region(out$job, "hm-selection"))))
+  expect_equal(hm_choices(out$job)$SLENTRY, 0.1)
 })
 
 test_that("hm withholds DATALINES records from the report and marks the job for review", {
@@ -198,4 +202,51 @@ test_that("hm leaves the selection settings for review when one is not a number"
   out <- hm_migrate(screen(selection = "selection sle=&sle sls=0.07 maxsteps=40;"))
   expect_identical(hm_region(out$job, "hm-selection"), hm_template_region("hm-selection"))
   expect_true(any(grepl("text=SELECTION; reason=", hm_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
+test_that("hm migrates only the selection settings the SAS states, for a screen that runs both ways", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  for (selection in c("selection sls=0.07 maxsteps=40;", "selection backward sle=0.1 sls=0.07 maxsteps=40;",
+                      "selection nostepwise sle=0.1 sls=0.07 maxsteps=40;")) {
+    out <- hm_migrate(screen(selection = selection))
+    expect_identical(hm_region(out$job, "hm-selection"), hm_template_region("hm-selection"), info = selection)
+  }
+  # The translator's own aliases count as stated.
+  out <- hm_migrate(screen(selection = "selection slentry=0.2 slstay=0.1 maxs=12;"))
+  env <- hm_choices(out$job)
+  expect_equal(c(env$SLENTRY, env$SLSTAY), c(0.2, 0.1))
+  expect_identical(env$MAX_STEPS, 12L)
+})
+
+test_that("a migrated SAS_MACRO finds a macro with parameters, as the template reads it", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  skip_if_not_installed("hvtiRutilities")
+  sas <- sub("^%model;$", "%model(t=5);", sub("^%macro model;$", "%macro model(t=5);", screen()))
+  out <- hm_migrate(sas)
+  env <- hm_choices(out$job)
+  lines <- readLines(file.path(out$root, "analyses", "hm.dead.sas"))
+  expect_identical(hvtiRutilities::sas_variable_block(lines, "^\\s*late\\s*$", after = env$SAS_MACRO), c("age", "creat_pr"))
+  # A longer name that starts with the macro's is not the macro.
+  expect_false(grepl(env$SAS_MACRO, "%macro models;"))
+})
+
+test_that("hm keeps the covariates marker when the screen's macro opens with another PROC HAZARD", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  inner <- screen(macro = NULL)
+  earlier <- c("proc hazard data=built;", "  time iv_dead; event dead;", "  parms mue=0.05 thalf=0.25 nu=1.2 m=0 fixm;",
+               "  early", "    prev_avr", "  ;", "run;")
+  out <- hm_migrate(c("%macro model;", earlier, inner, "%mend;", "%model;"))
+  expect_identical(hm_choices(out$job)$MAX_STEPS, 40L)
+  expect_identical(hm_region(out$job, "hm-covariates-note"), hm_template_region("hm-covariates-note"))
+})
+
+test_that("hm pairs %MEND with the innermost macro, on its own line or after run;", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # %model holds a nested %helper, then the screen, and closes on the run; line; the job calls %model.
+  body <- screen(macro = NULL)
+  nested <- c("%macro model;", "%macro helper;", "%put x;", "%mend;", head(body, -1L), "run; %mend;", "%model;")
+  out <- hm_migrate(nested)
+  env <- hm_choices(out$job)
+  expect_identical(env$SAS_MACRO, "^\\s*%macro\\s+model([^A-Za-z0-9_]|$)")
+  expect_identical(env$MAX_STEPS, 40L)
 })

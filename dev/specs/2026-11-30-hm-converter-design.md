@@ -27,16 +27,22 @@ tells the job which file and which macro to read.
 | `SAS_JOB` | the migrated source's study path, folder by its taxonomy name | always, once a screen is found |
 | `SAS_MACRO` | the macro holding the screen | exactly one screen, inside a macro the file calls |
 | `SHAPE_PARAMS` | `hzr_theta_names()` of the screen's base phases, named as `hz` names them | the phases map one each onto `early`, `constant`, `late` |
-| `SLENTRY`, `SLSTAY`, `MAX_STEPS` | the screen's `hzr_stepwise()` call | each is a number in the call |
+| `SLENTRY`, `SLSTAY`, `MAX_STEPS` | the screen's `hzr_stepwise()` call | each is stated in the SAS as a number, and the screen runs both ways, as the template's does |
 | `DECILE_TIME` | `%deciles(time=)` | one `%deciles` call, or all agree, and it is a number |
-| the covariates' `EDIT:` | removed | the screen's phases are only `early` and `late`, the blocks the template reads |
+| the covariates' `EDIT:` | removed | the screen's phases are only `early` and `late`, the blocks the template reads, and the screen is the first PROC HAZARD in its macro |
 
 **The screen** is the PROC HAZARD block whose translation is an `hzr_stepwise()` call with
 `max_steps` other than 0; a `maxsteps=0` refit is a `%check`, not the screen. It is found
 through `TemporalHazard::hzr_translate_sas()`, whose calls follow the file's PROC HAZARD
 blocks in order, `fit`, `fit_2`, ...; the converter checks that the counts agree before
 pairing them, and refuses otherwise. A screen inside a macro the translator reports as never
-called is not the screen.
+called is not the screen. `%MEND` closes the innermost open macro, so a nested definition
+does not end its parent early.
+
+`SAS_MACRO` keeps the macro line's case and ends at the name, so `%macro model(t=5);`
+matches and `%macro models;` does not. A setting the SAS leaves out takes the translator's
+default in the call (`slentry = 0.3`), and a value it cannot read (`sle=&sle`) does too, so
+only a setting the SELECTION statement states as a number migrates.
 
 ## What it leaves
 
@@ -54,7 +60,8 @@ screen, or translated fits that do not pair with the file's PROC HAZARD blocks.
 
 ## Report privacy
 
-As in `hz`: reasons are fixed sentences, the translator's own reasons go into the job,
+As in `hz`: reasons are fixed sentences, the translator's own reasons go into the job under an
+`EDIT:` marker,
 comments and literals are masked across lines, and `DATALINES` records are withheld.
 
 ## Tests

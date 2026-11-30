@@ -30,11 +30,16 @@
   # Macros: each definition's span, and whether the file calls it outside it.
   defs <- grep("^\\s*%macro\\s+[a-z_][a-z0-9_]*", code)
   macro_name <- sub("^\\s*%macro\\s+([a-z_][a-z0-9_]*).*$", "\\1", code[defs])
-  macro_end <- vapply(defs, function(d) {
-    ends <- grep("^\\s*%mend\\b", code)
-    ends <- ends[ends > d]
-    if (length(ends)) ends[[1L]] else length(code)
-  }, integer(1L))
+  # Each %MEND closes the innermost open definition, as SAS pairs them.
+  macro_end <- rep(length(code), length(defs))
+  stack <- integer()
+  for (i in seq_along(code)) {
+    if (i %in% defs) stack <- c(stack, match(i, defs))
+    if (length(stack) && grepl("(^|;)\\s*%mend\\b", code[[i]])) {
+      macro_end[[stack[[length(stack)]]]] <- i
+      stack <- stack[-length(stack)]
+    }
+  }
   called <- vapply(seq_along(defs), function(i) {
     hits <- grep(paste0("%", macro_name[[i]], "(?![a-z0-9_])"), code, perl = TRUE)
     any(!(hits %in% seq.int(defs[[i]], macro_end[[i]])))
@@ -47,7 +52,7 @@
   # PROC HAZARD blocks, in file order, as the translator numbers its fits.
   starts <- grep("^\\s*(%hazard\\s*\\(\\s*)?proc\\s+hazard\\b", code)
   block_lines <- lapply(starts, function(s) {
-    ends <- which(seq_along(code) > s & grepl("^\\s*(proc|data)\\s+[a-z_&%]|^\\s*%mend\\b|(^|;)\\s*run\\s*;", code))
+    ends <- which(seq_along(code) > s & grepl("^\\s*(proc|data)\\s+[a-z_&%]|(^|;)\\s*%mend\\b|(^|;)\\s*run\\s*;", code))
     last <- if (!length(ends)) length(code) else if (grepl("run\\s*;", code[[ends[[1L]]]])) ends[[1L]] else ends[[1L]] - 1L
     lines <- seq.int(s, last)
     lines[!comment[lines] & !blank[lines]]
@@ -139,7 +144,7 @@
   if (!is.na(m)) {
     # The macro line's own case: the template's grep() is case-sensitive.
     words <- regmatches(masked[[defs[[m]]]], regexec("^\\s*(%[A-Za-z]+)\\s+([A-Za-z_][A-Za-z0-9_]*)", masked[[defs[[m]]]]))[[1L]]
-    sas_macro <- paste0("^\\\\s*", words[[2L]], "\\\\s+", words[[3L]], "\\\\s*;")
+    sas_macro <- paste0("^\\\\s*", words[[2L]], "\\\\s+", words[[3L]], "([^A-Za-z0-9_]|$)")
     def_lines <- c(defs[[m]], macro_end[[m]])
     translated <- rbind(translated, row(def_lines, text[def_lines], "Defines the macro holding the screen; SAS_MACRO names it."))
     claimed[def_lines] <- TRUE
@@ -153,7 +158,7 @@
               paste0("SAS_MACRO <- \"", sas_macro, "\""))
   if (is.null(sas_macro)) body <- c("# EDIT: the macro holding the SAS job's SELECTION screen.", body)
   if (length(notes)) {
-    body <- c("# The SAS constructs the translator did not carry, which the migration report lists:", notes, "", body)
+    body <- c("# EDIT: review these SAS constructs, which the translator did not carry, before fitting:", notes, "", body)
   }
   regions[["hm-sas"]] <- paste(body, collapse = "\n")
 
@@ -164,6 +169,16 @@
   # the call and is reported without a line, so it voids that setting anywhere.
   unread <- sub("^non-numeric value for ", "", job$untranslated$reason[grepl("^non-numeric value for ", job$untranslated$reason)])
   numeric_setting[c(SLENTRY = "SLENTRY", SLSTAY = "SLSTAY", MAX_STEPS = "MAXSTEPS") %in% unread] <- FALSE
+  # A setting the SAS leaves out takes the translator's default, which is not
+  # the SAS's to have said, so only a stated one migrates.
+  statement <- regmatches(paste(code[lines], collapse = " "),
+                          regexpr("\\b(selection|select|stepwise)\\b[^;]*;", paste(code[lines], collapse = " ")))
+  stated <- vapply(c(SLENTRY = "sle|slentry", SLSTAY = "sls|slstay", MAX_STEPS = "maxs|maxsteps"),
+                   function(k) any(grepl(paste0("\\b(", k, ")\\s*="), statement)), logical(1L))
+  numeric_setting <- numeric_setting & stated
+  # The template's screen runs both ways; a one-way or backward SAS screen does not migrate.
+  direction <- arg(screen, "direction")
+  if (!is.null(direction) && !identical(direction, "both")) numeric_setting[] <- FALSE
   conserve <- arg(arg(screen, "control"), "conserve")
   conserve_note <- if (is.logical(conserve) && length(conserve) == 1L && !is.na(conserve)) {
     c(paste0("# The SAS screen ran with ", if (conserve) "CONSERVE" else "NOCONSERVE", "; edit-fit sets conserve in ctl1 and ctl2."))
@@ -175,7 +190,8 @@
                    paste0("MAX_STEPS <- ", format(as.integer(settings$MAX_STEPS)), "L   # SAS maxsteps="))
     regions[["hm-selection"]] <- paste(selection, collapse = "\n")
   } else {
-    why <- "A SELECTION setting is not a number in the translated screen, so SLENTRY, SLSTAY and MAX_STEPS were not migrated."
+    why <- paste("A SELECTION setting is not stated as a number, or the screen does not run both ways as the",
+                 "template's does, so SLENTRY, SLSTAY and MAX_STEPS were not migrated.")
     unresolved <- rbind(unresolved, flag("SELECTION", why))
   }
 
@@ -210,7 +226,8 @@
   offered <- phase_names[as.integer(sub("^phase_", "", offered))]
   marked <- all(c("early", "late") %in% offered) && all(offered %in% c("early", "late")) &&
     all(vapply(c("early", "late"), function(p) any(grepl(paste0("^\\s*", p, "\\s*$"), source$text[lines])), logical(1L)))
-  if (marked && !is.null(sas_macro)) {
+  first <- !is.na(m) && !any(starts > defs[[m]] & starts < starts[[k]])
+  if (marked && first && !is.null(sas_macro)) {
     regions[["hm-covariates-note"]] <- "# Where the lists come from: SAS_JOB and SAS_MACRO, migrated. They are read from that"
   } else {
     why <- paste("The screen does not offer candidates in exactly the early and late blocks, each on a bare lowercase",
