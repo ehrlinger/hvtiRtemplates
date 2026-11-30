@@ -7,8 +7,15 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, and `dc-eda`, each interpreting its own source
+#' `dc-trends`, `dc-eda` and `hp`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
+#' The `hp` converter reads PROC HAZPRED's prediction grids through
+#' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
+#' fills the reporting grid `years` and the plotting horizon `t_max`, in the
+#' fit's time units. It leaves `FIT_NAME` for review, since `INHAZ=` names a
+#' SAS dataset rather than an `hz` fit, and writes the member it read into the
+#' job. Grids that disagree, a grid the translator cannot build, `CLEVEL=` and
+#' a job reading more than one fitted model are left for review.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -352,7 +359,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rtables" = ".migrate_dc_tables",
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
-    "dc\reda" = ".migrate_dc_eda"
+    "dc\reda" = ".migrate_dc_eda",
+    "hp\r" = ".migrate_hp"
   )
 }
 

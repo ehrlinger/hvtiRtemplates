@@ -1,0 +1,181 @@
+# The hp converter reads a PROC HAZPRED job's prediction grids through
+# TemporalHazard's own SAS translator. Every SAS job here is synthetic and
+# written by the test.
+
+hp_migrate <- function(sas, .local_envir = parent.frame()) {
+  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+  path <- file.path(root, "graphs", "hp.dead.sas")
+  writeLines(sas, path)
+  job <- suppressMessages(migrate_job(path, "dead", "hz", prefix = "hp", root = root))
+  list(job = readLines(job, warn = FALSE), report = readLines(sub("[.]qmd$", "-migration.md", job), warn = FALSE))
+}
+
+hp_region <- function(lines, name) {
+  first <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(lines))
+  last <- match(paste0("# MIGRATE-END: ", name), trimws(lines))
+  lines[seq.int(first + 1L, last - 1L)]
+}
+
+hp_horizons <- function(lines) {
+  env <- new.env(parent = baseenv())
+  eval(parse(text = hp_region(lines, "hp-horizons")), env)
+  env
+}
+
+hp_section <- function(report, title) {
+  at <- match(paste0("## ", title), report)
+  end <- at + match(TRUE, startsWith(report[-seq_len(at)], "## "))
+  report[seq.int(at + 1L, end - 1L)]
+}
+
+hp_template_region <- function(name) hp_region(readLines(template_path("hp"), warn = FALSE), name)
+
+# The two grids the template's own comment describes.
+reporting_grid <- c("data predict;", "  do years=30/365.2425,3/12,6/12,1 to 10 by 1;", "    output;", "  end;", "run;")
+plotting_grid <- c("data plot;", "  max=log(5); min=-8; inc=(max-min)/999.9;", "  do ln_t=min to max by inc;",
+                   "    years=exp(ln_t);", "    output;", "  end;", "run;")
+hazpred <- function(grid, inhaz = "est.hzdead", options = "") {
+  c(paste0("proc hazpred data=", grid, " inhaz=", inhaz, " out=p_", grid, options, ";"), "  time years;", "run;")
+}
+two_grids <- c("libname est '../estimates';", reporting_grid, plotting_grid, hazpred("predict"), hazpred("plot"))
+
+test_that("hp migrates the reporting grid and the plotting horizon from PROC HAZPRED's grids", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(two_grids)
+  env <- hp_horizons(out$job)
+  expect_equal(env$years, c(30 / 365.2425, 3 / 12, 6 / 12, 1:10))
+  # The SAS expression is kept, so the table's horizons read as the SAS wrote them.
+  expect_true(any(grepl("^years <- c\\(30/365.2425, 3/12, 6/12, seq\\(1, 10, by = 1\\)\\)", out$job)))
+  # From seq()'s upper bound: SAS steps by (max - min) / 999.9, and the last point is short of 5.
+  expect_identical(env$t_max, 5)
+  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-horizons"))))
+  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-grid-note"))))
+  expect_true(any(grepl("INHAZ=est.hzdead", hp_region(out$job, "hp-upstream"), fixed = TRUE)))
+  # What the SAS cannot say keeps its marker: which hz fit, and the figure units.
+  expect_true(any(grepl("EDIT: upstream fit", out$job)))
+  expect_true(any(grepl("EDIT: the display units", out$job)))
+  expect_true(any(grepl("EDIT: name the SAS job", out$job)))
+  expect_identical(hp_section(out$report, "Unresolved"), c("", "None recorded.", ""))
+  translated <- hp_section(out$report, "Translated")
+  expect_true(any(grepl("^- line=2; .*migrated to `years`", translated)))
+  expect_true(any(grepl("^- line=8; .*migrated to `t_max`", translated)))
+  expect_true(any(grepl("^- line=14; .*PROC HAZPRED", translated)))
+  ignored <- hp_section(out$report, "Ignored")
+  expect_true(any(grepl("^- line=1; .*Names a SAS library", ignored)))
+  # A grid step's run; is reported with its step, once.
+  expect_false(any(grepl("^- line=6;", ignored)))
+})
+
+test_that("hp writes a grid's values when its times are derived from the list", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  months <- c("data predict;", "  do months=1,3,6,12,60;", "    years=months/12;", "    output;", "  end;", "run;")
+  out <- hp_migrate(c(months, hazpred("predict")))
+  expect_equal(hp_horizons(out$job)$years, c(1, 3, 6, 12, 60) / 12)
+  # Only one grid was migrated, so the horizons and the grid note keep their markers.
+  expect_true(any(grepl("EDIT: reporting and plotting horizons", hp_region(out$job, "hp-horizons"))))
+  expect_identical(hp_region(out$job, "hp-grid-note"), hp_template_region("hp-grid-note"))
+  expect_identical(hp_horizons(out$job)$t_max, 3)
+})
+
+test_that("hp reads one grid that two PROC HAZPRED blocks share once", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(reporting_grid, hazpred("predict"), hazpred("predict", options = " nocl")))
+  expect_equal(hp_horizons(out$job)$years, c(30 / 365.2425, 3 / 12, 6 / 12, 1:10))
+  expect_false(any(grepl("disagree", out$report)))
+})
+
+test_that("hp leaves grids that disagree for review", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  other <- c("data predict2;", "  do years=1 to 5 by 1;", "    output;", "  end;", "run;")
+  plot2 <- sub("log\\(5\\)", "log(15)", sub("data plot;", "data plot2;", plotting_grid))
+  out <- hp_migrate(c(reporting_grid, other, plotting_grid, plot2,
+                      hazpred("predict"), hazpred("predict2"), hazpred("plot"), hazpred("plot2")))
+  expect_identical(hp_region(out$job, "hp-horizons")[-1L], hp_template_region("hp-horizons")[-1L])
+  unresolved <- hp_section(out$report, "Unresolved")
+  expect_true(any(grepl("more than one reporting grid, and they disagree", unresolved)))
+  expect_true(any(grepl("more than one plotting grid, and they disagree", unresolved)))
+  # Their DATA steps are not claimed as translated.
+  expect_true(any(grepl("^- line=2; .*Outside the prediction grids", unresolved)))
+})
+
+test_that("hp keeps the translator's reasons in the job and its own sentence in the report", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  macro <- sub("log\\(5\\)", "log(&maxyr)", plotting_grid)
+  out <- hp_migrate(c(reporting_grid, macro, hazpred("predict", options = " clevel=0.95"), hazpred("plot")))
+  env <- hp_horizons(out$job)
+  expect_equal(env$years, c(30 / 365.2425, 3 / 12, 6 / 12, 1:10))
+  expect_identical(env$t_max, 3)
+  horizons <- hp_region(out$job, "hp-horizons")
+  expect_true(any(grepl("^#   DATA=PLOT: prediction grid not translated", horizons)))
+  expect_true(any(grepl("^#   CLEVEL:", horizons)))
+  unresolved <- hp_section(out$report, "Unresolved")
+  expect_true(any(grepl("text=DATA=PLOT; reason=Not carried by TemporalHazard", unresolved, fixed = TRUE)))
+  expect_true(any(grepl("HAZPRED's CLEVEL= is not migrated", unresolved, fixed = TRUE)))
+  # The translator's reason quotes the source; the report does not.
+  expect_false(any(grepl("MAX` is not a constant", out$report, fixed = TRUE)))
+})
+
+test_that("hp reads a grid built from a dataset the job does not build as unmigrated", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c("data plot; set built; keep iv_dead; run;", hazpred("plot")))
+  expect_identical(hp_region(out$job, "hp-grid-note"), hp_template_region("hp-grid-note"))
+  expect_true(any(grepl("text=DATA=PLOT", hp_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
+test_that("hp notes a plotting grid that does not start at log time -8", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(sub("min=-8", "min=-6", plotting_grid), hazpred("plot")))
+  expect_identical(hp_horizons(out$job)$t_max, 5)
+  expect_true(any(grepl("does not start at log time -8", hp_section(out$report, "Unresolved"))))
+})
+
+test_that("hp reports a job that reads more than one fitted model", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(reporting_grid, hazpred("predict", "est.hzmale"), hazpred("predict", "est.hzfemale")))
+  expect_true(any(grepl("INHAZ=est.hzmale, est.hzfemale; FIT_NAME names the hz fit that replaces them.",
+                        hp_region(out$job, "hp-upstream"), fixed = TRUE)))
+  expect_true(any(grepl("reads more than one fitted model", hp_section(out$report, "Unresolved"))))
+})
+
+test_that("hp leaves figure code for review", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, "proc gplot data=p_plot;", "  plot surv*years;", "run; quit;"))
+  unresolved <- hp_section(out$report, "Unresolved")
+  expect_true(any(grepl("^- line=20; .*Outside the prediction grids and PROC HAZPRED", unresolved)))
+})
+
+test_that("hp refuses a job with no PROC HAZPRED block, keeping every marker", {
+  out <- hp_migrate(reporting_grid)
+  for (name in c("hp-upstream", "hp-horizons", "hp-grid-note")) {
+    expect_identical(hp_region(out$job, name), hp_template_region(name))
+  }
+  expect_true(any(grepl("no PROC HAZPRED block", hp_section(out$report, "Unresolved"))))
+})
+
+test_that("hp migrates nothing without TemporalHazard 1.3.1", {
+  local_mocked_bindings(.hp_translator = function() NULL)
+  out <- hp_migrate(two_grids)
+  expect_identical(hp_region(out$job, "hp-horizons"), hp_template_region("hp-horizons"))
+  expect_true(any(grepl("needs TemporalHazard 1.3.1", hp_section(out$report, "Unresolved"))))
+  expect_true(any(grepl("^- line=2; .*Outside the prediction grids", hp_section(out$report, "Unresolved"))))
+})
+
+test_that("hp evaluates a grid with nothing but the grid functions in reach", {
+  grid <- function(body) str2lang(paste0("G <- local({ G <- data.frame(row.names = 1L); ", body, "; G })"))
+  expect_equal(.hp_eval_grid(grid("G$time <- exp(log(2))"))$time, 2)
+  marker <- withr::local_tempfile()
+  writeLines("kept", marker)
+  expect_null(.hp_eval_grid(grid(sprintf("file.remove('%s'); G$time <- 1", marker))))
+  expect_true(file.exists(marker))
+  expect_null(.hp_eval_grid(grid("G$time <- Sys.getenv('HOME')")))
+  expect_null(.hp_eval_grid(grid("G$time <- base::exp(1)")))
+  # A warning fails the grid, even one whose result still reads as numbers.
+  expect_null(.hp_eval_grid(grid("G <- data.frame(time = c(1, 2, 3) + c(1, 2))")))
+  expect_null(.hp_eval_grid(grid("G$time <- log(-1)")))
+})
+
+test_that("hp calls only an evenly log-spaced grid of 100 points or more a plotting grid", {
+  expect_true(.hp_log_spaced(exp(seq(-8, log(5), length.out = 1000))))
+  expect_false(.hp_log_spaced(exp(seq(-8, log(5), length.out = 99))))
+  expect_false(.hp_log_spaced(seq(0.01, 10, length.out = 1000)))
+})

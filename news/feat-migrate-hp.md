@@ -1,0 +1,12 @@
+- `migrate_job()` has a converter for `hp`. A legacy PROC HAZPRED job now
+  migrates with its two prediction grids filled in: `years`, the reporting
+  grid, keeping the SAS expression where the grid's times are that list, and
+  `t_max`, the plotting horizon, read from the log-spaced grid's upper bound
+  rather than its last point. The converter reads the grids through
+  TemporalHazard's `hzr_translate_sas()` and evaluates them with nothing but
+  the base functions they use. `FIT_NAME` keeps its `EDIT:` marker, with the
+  `INHAZ=` member the SAS read written beside it; grids that disagree, a grid
+  the translator cannot build, `CLEVEL=` and a job reading more than one
+  fitted model are left for review.
+- `TemporalHazard` in Suggests moves to 1.3.1, the version whose
+  `hzr_translate_sas()` the `hp` converter reads.
