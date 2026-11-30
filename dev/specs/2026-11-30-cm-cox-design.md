@@ -2,7 +2,8 @@
 
 **Date:** 2026-11-30
 **Status:** design. Every decision here was made by John Ehrlinger on 2026-11-30,
-in the order the sections appear. Nothing is built yet, and the build waits on
+in the order the sections appear, and revised after review the same day (2.2, 2.3.1). Nothing
+is built yet, and the build waits on #675, a `cm-match` change (2.3.1), and
 [hvtiPlotR#272](https://github.com/ehrlinger/hvtiPlotR/issues/272) (section 3.4).
 **Reads with:** `2026-11-30-cm-match-design.md` (the job that writes what this reads; its 2.2
 names `cm-cox`, its 2.5 and 3.x describe `match_set`), `2026-09-16-standardized-difference-design.md`
@@ -78,12 +79,25 @@ marginal one.
 | **Matched** (primary) | `match == 1` | `~ treatment` | robust, clustered on `pair_id` |
 | Weighted | every scored patient with a weight | `~ treatment`, `weights = weight` | robust |
 
-The crude row is there for contrast, to show what the match and the weights changed. Under
-`cm-match`'s default `ESTIMAND <- "ATT"` the matched and weighted rows answer the same
-question, so their agreement is a check the reader gets for free; a study that set ATE in
-`cm-match` sees the weighted row answer a different one, and the report says which estimand the
-weights carry. Not behind a switch: a report that sometimes omits the weighted row cannot be
-compared across studies.
+The crude row is there for contrast, to show what the match and the weights changed. Not
+behind a switch: a report that sometimes omits the weighted row cannot be compared across
+studies.
+
+**The matched and weighted rows need not describe the same patients.** Under `cm-match`'s
+default `ESTIMAND <- "ATT"` the weighted row targets every scored treated patient. The matched
+row targets only the treated patients the caliper kept: a treated patient with no control
+within the caliper is in the weighted row and not in the matched one. The two describe the same
+population only when every treated patient was matched, so the design does not promise that
+they agree, and the report does not present their agreement as a check. Beside the table it
+states how many treated patients the match left out (from `match_set`: treated with
+`match == 0`) and, when any were, that the matched row describes the retained treated patients
+and a difference between the rows may reflect that, not bias. A study that set ATE in
+`cm-match` sees the weighted row target the whole scored cohort, and the caption names the
+estimand the weights carry.
+
+(Revised 2026-11-30 after review: this paragraph first read that under ATT the two rows
+"answer the same question, so their agreement is a check". That holds only when no treated
+patient goes unmatched.)
 
 Ties are Efron's, `coxph()`'s default. SAS PHREG defaults to Breslow, so a comparison against a
 legacy SAS fit may differ in the third digit; the template comment says so rather than
@@ -97,11 +111,35 @@ job: `SUBJECT` names it (`add_job("cm.cox", "death", "matched")`), and a second 
 second job.
 
 The treatment column, its treated level and the patient ID column are read from the
-`lm-propensity_binary` score bundle, so they cannot drift from the ones the match used. Because
-this job's `SUBJECT` names the outcome and not the score, it finds the bundle the way
-`cm-match` does, through `MODEL_FILE` / `MODEL_SET <- "treatment-propensity"` and
-`.handoff_path()`, not through its own subject and type. The hazard ratio is treated versus
-control.
+`lm-propensity_binary` score bundle. Because this job's `SUBJECT` names the outcome and not the
+score, it finds the bundle the way `cm-match` does, through `MODEL_FILE` /
+`MODEL_SET <- "treatment-propensity"` and `.handoff_path()`, not through its own subject and
+type. The hazard ratio is treated versus control.
+
+### 2.3.1 The bundle must be the one that made the match: a `cm-match` change first (decided after review)
+
+Reading the treatment from the bundle is only safe if the bundle is the one `cm-match` used.
+Patient IDs cannot show that: two propensity models can score the same patients with different
+treatments or specifications, their IDs line up, and an ID check would accept the wrong bundle
+and read its treatment and treated level. Today `match_set` cannot show it either. `cm-match`
+records the bundle in its own report's provenance, and `.register_reviewed()` registers
+`match_set` with dataset parents only, so nothing a reader of `match_set` can see names the
+bundle.
+
+**A `cm-match` change lands first, in its own pull request, before `cm-cox` is built.**
+`cm-match` records, with the registered `match_set`, the bundle's file name and its SHA-256,
+in a form that survives registration's conversion to parquet and holds no patient-level value
+(a dataset-level record, not a column per patient). How it is stored is that pull request's
+decision. A `match_set` registered before the change carries no reference, and `cm-cox` stops
+on it with the instruction to render `cm-match` again.
+
+`cm-cox` then hashes the bundle `MODEL_FILE` / `MODEL_SET` resolves to and **stops if the
+digest differs** from the one `match_set` records, naming both file names. As a second check,
+it compares the bundle's score with `match_set$ps` for every patient (joined as `cm-match`
+joins, by the patient-ID digest) and stops if any differ: a refit of the same model that
+reproduces the score is harmless, and anything else is not the model that made the match.
+
+The change is tracked in #675, and `cm-cox`'s catalog row names it as a blocker (section 4).
 
 ### 2.4 The report (decided)
 
@@ -144,7 +182,9 @@ adapting it. Required in the template text:
 - why the outcome model is a job of its own, after the match (`cm-match`'s 2.1);
 - why the pairing is a robust variance and not strata, and that the two estimate different
   hazard ratios (2.1);
-- why three rows, and that under ATT the matched and weighted rows should agree (2.2);
+- why three rows, and that the matched row describes only the treated patients the caliper
+  kept, so it need not agree with the weighted row (2.2);
+- why the job checks the bundle's digest and scores against `match_set` (2.3.1);
 - that Efron ties may differ slightly from a legacy SAS fit (2.2), and that a legacy fit which
   ignored the pairing gives the same HR with a narrower interval (1.1);
 - where the balance check is (2.4).
@@ -174,7 +214,7 @@ refuses it, as every reader of a draft does.
 | Name | Default | Why it needs a decision |
 |---|---|---|
 | `DATASET` | `"match_set"` | a study with two matches names which |
-| `MODEL_FILE` / `MODEL_SET` | as `cm-match` sets them, `MODEL_SET <- "treatment-propensity"` | must be the bundle the match was made on, or the ID check stops |
+| `MODEL_FILE` / `MODEL_SET` | as `cm-match` sets them, `MODEL_SET <- "treatment-propensity"` | must be the bundle the match was made on, or the digest check stops (2.3.1) |
 | `TIME` | `"iv_dead"` | the follow-up interval of this job's outcome |
 | `EVENT` | `"dead"` | 1 for the event, 0 censored |
 | `TIME_UNIT` | `"years"` | axis and table labels only |
@@ -186,6 +226,8 @@ refuses it, as every reader of a draft does.
   that writes them);
 - the bundle is not a binary propensity model, or its IDs do not line up with the data (stop,
   as `cm-match` does);
+- `match_set` records no bundle digest, or one that differs from the bundle read, or the
+  bundle's score differs from `match_set$ps` for any patient (stop, 2.3.1);
 - a `pair_id` does not hold exactly one treated and one control patient (stop, count only);
 - a group has no events in the matched set (stop);
 - rows with a missing `TIME` or `EVENT` are dropped and counted, with the number of pairs that
@@ -208,9 +250,12 @@ version floor moves to that release in this package's bump.
 In the spec pull request:
 
 - `inst/extdata/templates.json`, row `(cm, cox)`: `spec` set to this file, `blocked_on`
-  `"hvtiPlotR#272"`, `uses` `survival::coxph`, `survival::cox.zph`, `hvtiPlotR::hv_survival`
+  `"hvtiRtemplates#675, hvtiPlotR#272"`, `uses` `survival::coxph`, `survival::cox.zph`, `hvtiPlotR::hv_survival`
   and `hvtiPlotR::hv_atrisk`, and a `description`. The
   status stays `queued`. The roadmap is regenerated so `spec-counts` agrees.
+
+Before the build, in its own pull request: #675, `cm-match` records the bundle's file name and
+SHA-256 with `match_set` (2.3.1).
 
 In the build pull request:
 
@@ -226,6 +271,9 @@ In the build pull request:
 - Chunks run against `hvtiRpropensity::sample_ps_data()` with a synthetic time and event,
   through the `cm-match` chain helper in `helper-lm.R`: the table has three rows, the matched
   fit uses only `match == 1`, and its variance is the robust one clustered on `pair_id`.
+- A bundle whose digest differs from the one `match_set` records stops, as does one whose
+  score differs from `match_set$ps`, and a `match_set` with no recorded digest; a refit that
+  reproduces the score passes the score check.
 - A pair holding two treated patients stops; a data set with no `pair_id` stops and names
   `cm-match`; missing weights are dropped and counted.
 - **Restore the ambiguity test** dropped from the `cm-match` plan while `cm` had one template on
