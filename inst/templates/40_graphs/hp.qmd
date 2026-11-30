@@ -472,7 +472,16 @@ x_max <- if (is.null(X_MAX)) t_max * .scale else X_MAX
 .curve <- function(type, ...) {
   pr <- predict(fit, newdata = data.frame(time = t_plot), type = type, se.fit = TRUE, level = CLEVEL, ...)
   out <- data.frame(time = t_plot * .scale, estimate = 100 * pr$fit, lower = 100 * pr$lower, upper = 100 * pr$upper)
-  out[out$time <= x_max, , drop = FALSE]
+  out <- out[out$time <= x_max, , drop = FALSE]
+  # A fit whose covariance is unusable gives estimates with no limits, and the figure would draw
+  # the curve alone under a caption promising dashed limits. A missing limit here and there, where
+  # survival is 0 or 1, is expected; none at all is not.
+  if (!any(is.finite(out$lower) & is.finite(out$upper))) {
+    stop("The ", type, " curve has no finite confidence limits on the figure's axis, so its dashed limits cannot be ",
+         "drawn. The hz fit's covariance is unusable: check vcov(fit) and the Hessian's rcond in the hz report ",
+         "before publishing this figure.", call. = FALSE)
+  }
+  out
 }
 ```
 

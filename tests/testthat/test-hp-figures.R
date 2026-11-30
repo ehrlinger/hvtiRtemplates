@@ -139,3 +139,12 @@ test_that("both figures are recorded as exhibits an ar report can show", {
   expect_identical(rec[["fig-hazard"]]$kind, "figure")
   expect_match(rec[["fig-survival"]]$file, "hp-survival[.]png$")
 })
+
+test_that("a fit with no usable limits stops the figures, which promise dashed limits", {
+  hp_skip()
+  env <- hp_figures()
+  env$fit$fit$vcov[] <- NA_real_
+  # TemporalHazard warns that the limits will be NA; the figure must then refuse to draw.
+  expect_error(expect_warning(evalq(.curve("survival", conf.type = "logit"), env), "no variance"), "no finite confidence limits")
+  expect_error(expect_warning(evalq(.curve("hazard"), env), "no variance"), "no finite confidence limits")
+})
