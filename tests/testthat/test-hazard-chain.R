@@ -398,3 +398,129 @@ test_that("hs-setup derives the life-table indicators from a female column and a
   expect_identical(strata$value, c("Asian", "Black", "White"))
   expect_identical(strata$counted_as, c("non-white", "non-white", "white"))
 })
+
+test_that("hz holds a fixed parameter at its phase's value, not theta0's (TemporalHazard#743)", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  phases <- list(
+    early = TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1),
+    late  = TemporalHazard::hzr_phase("g3", tau = 2, gamma = 1, alpha = 1, eta = 1.3,
+                                      fixed = c("tau", "gamma", "alpha", "eta"))
+  )
+  # theta0 disagrees with the phases on two fixed values: tau (log scale) and eta (natural).
+  theta0 <- c(log(1), log(1), 1, 1, log(1), log(1), 1, 1, 1)
+  env <- hz_fit_run(last = "fit-deterministic", choices = list(phases = phases, theta0 = theta0))
+  at <- match(c("late.log_tau", "late.eta"), env$theta_names)
+  expect_equal(unname(env$theta0[at]), c(log(2), 1.3))
+  # With alpha held at 1, TemporalHazard refits the g3 phase in an equivalent form: tau goes into mu and
+  # gamma * eta into gamma. The product is what the phase's eta fixes, and the unfilled theta0 gives 1.
+  cf <- coef(env$fit_det)
+  expect_equal(unname(cf[["late.gamma"]] * cf[["late.eta"]]), 1.3)
+  # The estimates table reports ETA as that product, not as late.eta, which the refit set to 1.
+  expect_equal(unname(cf[["late.eta"]]), 1)
+  hazard_run("hz", "edit-estimates", env)
+  expect_equal(env$est$estimate[env$est$parameter == "ETA"], 1.3)
+  held <- env$held_values
+  expect_identical(held$parameter, c("late.log_tau", "late.gamma", "late.alpha", "late.eta"))
+  expect_equal(held$held_at, c(2, 1, 1, 1.3))
+  expect_equal(held$theta0_had, c(1, 1, 1, 1))
+  # A free parameter keeps theta0's value as its start.
+  expect_equal(unname(env$theta0[match("early.nu", env$theta_names)]), 1)
+})
+
+test_that("hz says what to do about its starting-value probes, from their results", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "tbl-multistart")
+  expect_true(all(vapply(env$probe_fits, Negate(is.null), logical(1))))
+  verdict <- function(gap) {
+    env$probe_table$vs_reported <- gap
+    paste(utils::capture.output(hazard_run("hz", "multistart-verdict", env)), collapse = "\n")
+  }
+  out <- verdict(c(0, 0.5, 0))
+  expect_match(out, "not the best optimum found", fixed = TRUE)
+  expect_match(out, "Probe 2 reached", fixed = TRUE)
+  # The re-seed is probe 2's own estimates, in theta0's order.
+  expect_match(out, paste0("# ", names(coef(env$probe_fits[[2L]]))[1L]), fixed = TRUE)
+  expect_match(out, "theta0 <- c(", fixed = TRUE)
+
+  out <- verdict(c(0, -0.5, 0))
+  expect_match(out, "is not the only one", fixed = TRUE)
+  expect_false(grepl("theta0 <- c(", out, fixed = TRUE))
+
+  out <- verdict(c(0, 1e-5, -1e-5))
+  expect_match(out, "did not matter", fixed = TRUE)
+
+  out <- verdict(c(0, NA, 0))
+  expect_match(out, "did not matter", fixed = TRUE)
+  expect_match(out, "1 of 3 probes did not fit", fixed = TRUE)
+  out <- verdict(c(NA, NA, NA))
+  expect_match(out, "has tested nothing", fixed = TRUE)
+  expect_false(grepl("did not matter", out, fixed = TRUE))
+})
+
+test_that("hz reports each phase's share of the hazard, flags an unused one, and shows what the fit held", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "fit-deterministic")
+  run <- function() {
+    paste(utils::capture.output(hazard_run("hz", c("tbl-phase-share", "phase-verdict"), env)), collapse = "\n")
+  }
+  out <- run()
+  expect_match(out, "Every phase carries part of the hazard", fixed = TRUE)
+  expect_false(grepl("What the fit held", out, fixed = TRUE))
+
+  env$fit_det$fit$phase_share$share[env$fit_det$fit$phase_share$phase == "late"] <- 0.001
+  env$fit_det$fit$held <- list(list(mechanism = "g3_alpha_one", detail = "tau is held at 1"))
+  out <- run()
+  expect_match(out, "Phase `late` carries almost none of the hazard", fixed = TRUE)
+  expect_match(out, "Refit without it", fixed = TRUE)
+  expect_match(out, "**g3_alpha_one**: tau is held at 1", fixed = TRUE)
+  expect_false(grepl("Every phase carries", out, fixed = TRUE))
+})
+
+test_that("hz compares the reported model with an alternative, by half the chi-square p for one added phase", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "fit-deterministic")
+  # The table is a knit_child(), which outside a render opens a device and a figure folder of its own.
+  local_child_chunks()
+  # Off by default: nothing is fitted and nothing is printed.
+  out <- utils::capture.output(hazard_run("hz", c("alt-model-choices", "alt-model", "alt-verdict"), env))
+  expect_false(any(nzchar(out)))
+  expect_false(exists("fit_alt", envir = env, inherits = FALSE))
+
+  hazard_run("hz", "alt-model-choices", env)
+  env$ALT_PHASES <- c(env$phases, list(constant = hzr_phase("constant")))
+  env$ALT_THETA <- c(env$theta0, log(0.01))
+  out <- paste(suppressWarnings(utils::capture.output(hazard_run("hz", c("alt-model", "alt-verdict"), env))),
+               collapse = "\n")
+  expect_identical(env$alt$free[2L] - env$alt$free[1L], 1L)
+  lr <- 2 * (env$alt$logLik[2L] - env$alt$logLik[1L])
+  expect_match(out, sprintf("p = %.4g, half the chi-square p", stats::pchisq(lr, 1, lower.tail = FALSE) / 2),
+               fixed = TRUE)
+  expect_match(out, "model is preferred", fixed = TRUE)
+})
+
+test_that("hz's expected counts are optional, as ac's are, and still stop an unreconciled cohort when given", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = NULL))
+  expect_null(env$EXPECTED)
+  expect_identical(env$cc$n, nrow(hazard_data()))
+  bad <- list(n = 1L, n_events = 1L, n_censored = 0L)
+  expect_error(hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = bad)), "cohort gate")
+})
