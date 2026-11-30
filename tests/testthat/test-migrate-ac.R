@@ -1,0 +1,142 @@
+# The ac converter reads %KAPLAN calls. Every SAS job here is synthetic and
+# written by the test.
+
+ac_migrate <- function(sas, name = "ac.dead.sas", .local_envir = parent.frame()) {
+  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+  path <- file.path(root, "distributions", name)
+  writeLines(sas, path)
+  job <- suppressMessages(migrate_job(path, "dead", "km", prefix = "ac", root = root))
+  list(job = readLines(job, warn = FALSE), report = readLines(sub("[.]qmd$", "-migration.md", job), warn = FALSE))
+}
+
+ac_region <- function(lines, name) {
+  first <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(lines))
+  last <- match(paste0("# MIGRATE-END: ", name), trimws(lines))
+  lines[seq.int(first + 1L, last - 1L)]
+}
+
+ac_choices <- function(lines) {
+  env <- new.env(parent = baseenv())
+  for (name in c("ac-data", "ac-response", "ac-strata", "ac-grid", "ac-event-only", "ac-clevel")) {
+    eval(parse(text = ac_region(lines, name)), env)
+  }
+  env
+}
+
+ac_section <- function(report, title) {
+  at <- match(paste0("## ", title), report)
+  end <- at + match(TRUE, startsWith(report[-seq_len(at)], "## "))
+  report[seq.int(at + 1L, end - 1L)]
+}
+
+three_calls <- c(
+  "* A synthetic life table job;",
+  "data ac; set built;",
+  "  if age > 60 then old = 1; else old = 0;",
+  "run;",
+  "%kaplan(in=ac, interval=iv_dead, event=dead, clevel=0.95, pevent=0,",
+  "        hlabel=Years after operation, elabel=Death);",
+  "%kaplan(in=ac, interval=iv_dead, event=dead, clevel=0.95, pevent=0, stratify=female);",
+  "%kaplan(in=ac, interval=iv_dead, event=dead, clevel=0.95, pevent=0, stratify=old, plots=0);"
+)
+
+test_that("ac migrates time, event, strata, CLEVEL and PEVENT from %KAPLAN", {
+  out <- ac_migrate(three_calls)
+  env <- ac_choices(out$job)
+  expect_identical(env$TIME, "iv_dead")
+  expect_identical(env$EVENT, "dead")
+  expect_identical(env$STRATA, c("female", "old"))
+  expect_identical(env$CLEVEL, 0.95)
+  expect_false(env$EVENT_ONLY)
+  # IN= names a work dataset; its one plain SET names the registered one.
+  expect_identical(env$DATASET, "built")
+  # No REPINTS: the template's grid stays.
+  expect_equal(env$grid, c(30 / 365.2425, 0.5, 1:10))
+})
+
+test_that("ac leaves EDIT markers only for what the SAS cannot say", {
+  out <- ac_migrate(three_calls)
+  edits <- grep("EDIT:", out$job, value = TRUE)
+  expect_false(any(grepl("time and event variables", edits)))
+  expect_false(any(grepl("stratification variables", edits)))
+  expect_false(any(grepl("registered dataset this job reads", edits)))
+  expect_true(any(grepl("name the SAS job this replaces", out$job)))
+  starts <- grep("^```\\{r", out$job)
+  for (s in starts) {
+    end <- s + match("```", out$job[-seq_len(s)])
+    expect_no_error(parse(text = out$job[seq.int(s + 1L, end - 1L)]))
+  }
+})
+
+test_that("ac reports the calls as translated, the DATA step as unresolved and display options as ignored", {
+  out <- ac_migrate(three_calls)
+  translated <- ac_section(out$report, "Translated")
+  unresolved <- ac_section(out$report, "Unresolved")
+  ignored <- ac_section(out$report, "Ignored")
+  # old is made in the DATA step; female is a column of the registered data.
+  expect_true(any(grepl("OLD; reason=A stratum the registered dataset has no column", unresolved)))
+  expect_false(any(grepl("FEMALE; reason=A stratum", unresolved)))
+  for (line in c(5L, 6L, 7L, 8L)) expect_true(any(startsWith(translated, paste0("- line=", line, ";"))), info = line)
+  expect_true(any(startsWith(unresolved, "- line=3;")))
+  expect_true(any(grepl("HLABEL", ignored)))
+  expect_true(any(grepl("PLOTS", ignored)))
+  expect_true(any(startsWith(ignored, "- line=1;")))
+})
+
+test_that("ac applies the macro's defaults when an argument is absent", {
+  out <- ac_migrate(c("%kaplan(in=built);"))
+  env <- ac_choices(out$job)
+  expect_identical(env$TIME, "interval")
+  expect_identical(env$EVENT, "event")
+  expect_null(env$STRATA)
+  expect_identical(env$CLEVEL, 0.68268948)
+  expect_true(env$EVENT_ONLY)
+})
+
+test_that("ac reads kaplan.int's reporting times when they are reported", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, repint=1, repints=(1,5,10));"))
+  expect_equal(ac_choices(out$job)$grid, c(1, 5, 10))
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, repints=(1,5,10));"), name = "ac.noreport.sas")
+  expect_equal(ac_choices(out$job)$grid, c(30 / 365.2425, 0.5, 1:10))
+})
+
+test_that("ac leaves a choice for review when the calls disagree on it", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead);",
+                      "%kaplan(in=built, interval=iv_reop, event=reop);"))
+  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true(any(grepl("disagree", ac_section(out$report, "Unresolved"))))
+  # The calls agree on the rest, so it is still filled.
+  expect_identical(ac_choices(out$job)$CLEVEL, 0.68268948)
+})
+
+test_that("ac refuses macro variables, STRATIFY expressions and RCENSOR", {
+  out <- ac_migrate(c("%kaplan(in=built, interval=&time, event=dead, stratify=age>70, rcensor=nc);"))
+  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true(any(grepl("EDIT: the stratification variables", out$job)))
+  unresolved <- ac_section(out$report, "Unresolved")
+  expect_true(any(grepl("macro variable", unresolved)))
+  expect_true(any(grepl("plain variable name", unresolved)))
+  expect_true(any(grepl("RCENSOR", unresolved)))
+})
+
+test_that("ac ignores a commented-out call and does not read a %KAPLAN variant", {
+  out <- ac_migrate(c("/* %kaplan(in=built, interval=iv_x, event=x); */",
+                      "%kaplan(in=built, interval=iv_dead, event=dead);",
+                      "%kaplan_tvc(in=built, interval=iv_dead, event=dead);"))
+  expect_identical(ac_choices(out$job)$TIME, "iv_dead")
+  expect_true(any(startsWith(ac_section(out$report, "Unresolved"), "- line=3;")))
+})
+
+test_that("ac falls back to the scaffold when the job calls no %KAPLAN", {
+  out <- ac_migrate(c("proc lifetest data=built; time iv_dead*dead(0); run;"))
+  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true(any(grepl("No %KAPLAN call", ac_section(out$report, "Unresolved"))))
+})
+
+test_that("ac reports carry no planted value", {
+  sentinels <- c("SENTINEL_DQ", "SENTINEL_MULTI", "SENTINEL_LBL", "7654321")
+  out <- ac_migrate(c("data ac; set built; if mrn = \"SENTINEL_DQ\" then delete; if ccfid = 7654321 then delete; run;",
+                      "/* first line", "   SENTINEL_MULTI */",
+                      "%kaplan(in=ac, interval=iv_dead, event=dead, elabel=\"SENTINEL_LBL\");"))
+  for (sentinel in sentinels) expect_false(any(grepl(sentinel, out$report, fixed = TRUE)), info = sentinel)
+})
