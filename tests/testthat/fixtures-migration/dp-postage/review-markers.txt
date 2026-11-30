@@ -1,7 +1,7 @@
 <!-- EDIT: name the EDA report this replaces, or delete this line for a new study. -->
-# EDIT: the registered dataset this job reads ("built" is the study dataset).
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row:
-# EDIT: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# EDIT: what makes a row unique; one row per patient unless repeated measures
+# EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# EDIT: the column or columns that make each row unique, checked as the data are read.
 # EDIT: review unresolved EDA source choices in the migration report.

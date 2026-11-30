@@ -157,7 +157,7 @@ Edit these values for this study before rendering.
 # one. Without it a render against a run that stopped early produces a report
 # that is wrong in no visible way: every health check passes, every frequency
 # is honestly computed, and only the denominator is not the intended one.
-EXPECT_BOOT <- 1000L   # EDIT: %bootreg(resampl=) -- valid models wanted
+EXPECT_BOOT <- 1000    # EDIT: %bootreg(resampl=) -- valid models wanted
 
 # EDIT: the file-name prefix your runner wrote its screen under. This report
 # reads <BOOT_PREFIX>.rds in this set's estimates directory, the name bh reads

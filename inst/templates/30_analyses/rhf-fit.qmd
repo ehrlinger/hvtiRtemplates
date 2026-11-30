@@ -120,9 +120,12 @@ Edit these values for this study before rendering.
 # A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
 DATASET <- "built"
 
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset. WHERE
-# below is checked to keep a patient whole; an analysis set is not, so one that
-# selects intervals rather than patients would shorten follow-up unchecked.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further, and is
+# checked to keep a patient whole; an analysis set is not, so one that selects
+# intervals rather than patients would shorten follow-up unchecked.
 ANALYSIS_SET <- NULL
 
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row. A

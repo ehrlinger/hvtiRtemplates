@@ -113,25 +113,37 @@ each one does.
 
 ```{r}
 #| label: edit-study-choices
-# EDIT: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# EDIT: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column if the study uses one, such as "ccfidu" where a patient
-# enters the study once for each operation.
+# EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "ccfid"
 
-# EDIT: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# EDIT: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -155,7 +167,8 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# EDIT: time and event variables.
+# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX,
+# RISK_TIMES and CI_TIMES below are all in TIME's units: years for iv_dead.
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
@@ -167,12 +180,15 @@ EVENT  <- "dead"
 # made in "Derived strata" below.
 STRATA <- NULL
 
-# Optional: each grouping made in "Derived strata" below, named by its source,
-# e.g. DERIVED <- c(lvef_grp = "lvef"), so the job can read one against the other.
+# Optional, and only for a grouping made in "Derived strata" below. DERIVED does
+# not make the grouping and does not stratify by it: name it in STRATA for that.
+# DERIVED names each derived column with the column it was cut from, e.g.
+# DERIVED <- c(lvef_grp = "lvef"), and the job then prints the source's range
+# within each group, so cutpoints applied in the wrong order show before any estimate.
 DERIVED <- NULL
 
 # Optional: the counts of the SAS reference, to have the job stop when the rows
-# it reads differ, e.g. list(n = 69L, n_events = 50L, n_censored = 19L).
+# it reads differ, e.g. list(n = 69, n_events = 50, n_censored = 19).
 # NULL reports the counts the job finds and checks them against nothing.
 EXPECTED <- NULL
 
@@ -369,9 +385,9 @@ belongs in the dataset build instead.
 # overwriting the ones before, so transcribe the ORDER from the SAS as well as
 # the cutpoints. Keep a missing source missing: the patient is then dropped from
 # the stratified tables, as %KAPLAN drops them, instead of joining a group.
-#   d$lvef_grp <- 3L
-#   d$lvef_grp[which(d$lvef < 50)] <- 2L
-#   d$lvef_grp[which(d$lvef < 40)] <- 1L
+#   d$lvef_grp <- 3
+#   d$lvef_grp[which(d$lvef < 50)] <- 2
+#   d$lvef_grp[which(d$lvef < 40)] <- 1
 #   d$lvef_grp[is.na(d$lvef)] <- NA
 ```
 
