@@ -241,6 +241,66 @@ matched_set$match <- as.integer(matched_set$match)
 ```
 
 ```{r}
+#| label: check-match
+.checks_required <- c("check-match")
+if (m$meta$n_matched == 0L) {
+  stop("No treated patient was matched: no control is within the caliper of any treated patient. Widen CALIPER_SD ",
+       "(or CALIPER), and check that the propensity model separates the groups less than completely.", call. = FALSE)
+}
+.n_treated <- m$meta$n_matched + m$meta$n_unmatched
+if (m$meta$n_unmatched > .n_treated / 2) {
+  warning(m$meta$n_unmatched, " of ", .n_treated, " treated patients have no match within the caliper. The matched ",
+          "set no longer describes the treated population; a wider caliper, or weighting instead, may suit the study.",
+          call. = FALSE)
+}
+.checks_ran <- "check-match"
+```
+
+```{r}
+#| label: tbl-match-counts
+#| tbl-cap: "The match: treated patients matched and unmatched, the caliper and the seed"
+# ps_weight() reports the trim value but not how many weights it cut, so the
+# count is the weights that differ from an untrimmed run.
+.n_trimmed <- if (is.null(TRIM)) {
+  0L
+} else {
+  .untrimmed <- hvtiRpropensity::ps_weight(
+    m$data, treatment_col = .meta$treatment_col, score_col = "ps", estimand = ESTIMAND,
+    trim = NULL, weight_col = "weight", treated_level = .meta$treated_level, id_col = .id
+  )
+  sum(w$data$weight != .untrimmed$data$weight, na.rm = TRUE)
+}
+match_counts <- data.frame(
+  item = c("Treated patients matched", "Treated patients unmatched", "Patients left out (no score or treatment)",
+           "Caliper", "Scale", "Seed", "Weights", "Weights trimmed"),
+  value = c(m$meta$n_matched, m$meta$n_unmatched, m$meta$n_excluded, signif(m$meta$caliper, 3), .scale, SEED,
+            ESTIMAND, if (is.null(TRIM)) "none" else paste0(.n_trimmed, " (trim ", TRIM, ")"))
+)
+knitr::kable(match_counts, col.names = c("", ""))
+```
+
+```{r}
+#| label: tbl-balance
+#| tbl-cap: "Standardized differences before and after matching. The full table, with the weighted comparison, is dc-stddiff's"
+.bal <- merge(
+  m$tables$smd_before[, c("variable", "smd")], m$tables$smd_after[, c("variable", "smd")],
+  by = "variable", suffixes = c("_before", "_after")
+)
+knitr::kable(.bal, digits = 3, col.names = c("Variable", "Before", "Matched"))
+```
+
+```{r}
+#| label: write
+#| results: asis
+# saveRDS records the R version, so a draft and a registering render under
+# different R versions write different bytes, and the registration refuses.
+.out <- file.path(hvtiRutilities::study_dir("datasets", .root), "match_set.rds")
+saveRDS(matched_set, .out)
+.out_sha256 <- digest::digest(.out, algo = "sha256", file = TRUE)
+cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
+```
+
+```{r}
 #| label: provenance
 #| echo: false
 #| results: asis

@@ -102,3 +102,21 @@ test_that("a dataset that is not the scored cohort stops naming DATASET and ID",
   saveRDS(b, s$bundle)
   expect_error(lm_eval_job(s$job), "not the cohort the scores came from")
 })
+
+# Tuned on the cm_fixture() cohort: CALIPER_SD 1e-9 matches nobody; CALIPER_SD 0.005 leaves more than half the treated unmatched
+# (re-tune here if the fixture cohort changes).
+test_that("no matched patient stops; more than half the treated unmatched warns naming the caliper", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  expect_error(lm_eval_job(cm_fixture("CALIPER_SD <- 1e-9")$job), "No treated patient was matched")
+  expect_warning(lm_eval_job(cm_fixture("CALIPER_SD <- 0.005")$job), "caliper")
+})
+
+test_that("the counts table holds counts only, and the file is written with its SHA-256 printed", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  s <- cm_fixture()
+  env <- lm_eval_job(s$job)
+  expect_true(file.exists(env$.out))
+  expect_identical(basename(env$.out), "match_set.rds")
+  expect_identical(env$.out_sha256, digest::digest(env$.out, algo = "sha256", file = TRUE))
+  expect_false(any(as.character(lp_data()$ccfid) %in% unlist(env$match_counts)))
+})
