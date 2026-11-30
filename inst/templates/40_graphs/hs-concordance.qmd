@@ -111,7 +111,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
   stop("This job needs hvtiPlotR >= 2.8.20 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -240,7 +240,8 @@ BAND <- NULL
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 
-# Each figure is saved to graphs/ as a PNG (for Word), and a PDF and a TIFF (for the publisher).
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hs-concordance-expected-km").
 SAVE_FIGURES <- TRUE

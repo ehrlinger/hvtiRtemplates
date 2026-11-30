@@ -16,7 +16,7 @@ figure_warnings <- function(prefix, labels, env) {
 }
 
 figure_files <- function(env, name) {
-  file.exists(env$set_path("graphs", paste0(name, c(".png", ".pdf", ".tiff"))))
+  file.exists(env$set_path("graphs", paste0(name, c(".png", ".pdf"))))
 }
 
 test_that("hz draws its fit over the Kaplan-Meier estimate, with no warning", {
