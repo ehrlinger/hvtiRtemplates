@@ -329,7 +329,8 @@ test_that("hazard chain templates attach, require, and publish lineage", {
   })
   names(sources) <- c("ac", "hz", "hm", "hp", "hs")
 
-  expect_true(any(grepl("overall = km", sources$ac, fixed = TRUE)))
+  # The life table in TIME's own unit, whatever TIME_SCALE shows.
+  expect_true(any(grepl("overall = .km_read", sources$ac, fixed = TRUE)))
   for (prefix in c("ac", "hz", "hm", "hs")) {
     expect_true(any(grepl(".attach_handoff_lineage(", sources[[prefix]], fixed = TRUE)), info = prefix)
   }
