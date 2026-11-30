@@ -16,6 +16,8 @@
 
 # Options that choose PROC HAZARD's optimizer, which hazard() has no choice of.
 .hz_ignored_constructs <- c("QUASINEWTON", "CONDITION")
+.hz_ignored_constructs_reason <- paste("Chooses or stops PROC HAZARD's optimizer. hazard() has no such option: it fits by BFGS,",
+                                       "and warns if the final Hessian is ill-conditioned.")
 
 # The template names its phases; the translator does not.
 .hz_phase_names <- c(cdf = "early", constant = "constant", g3 = "late")
@@ -38,14 +40,16 @@
   text <- sub("\\s+$", "", .sas_mask_comments(source$text))
   code <- tolower(text)
   # Line roles: the PROC HAZARD statements, comments and the %hazard( ) wrapper.
-  starts <- grep("^\\s*proc\\s+hazard\\b", code)
+  # A block may open on the %hazard( line itself.
+  starts <- grep("^\\s*(%hazard\\s*\\(\\s*)?proc\\s+hazard\\b", code)
   comment <- nzchar(trimws(source$text)) & !nzchar(trimws(code))
   blank <- !nzchar(trimws(code))
   text[comment] <- "[comment]"
   wrapper <- grepl("^\\s*(%hazard\\s*\\(|\\)\\s*;|run\\s*;)\\s*$", code)
   in_block <- logical(length(code))
   for (s in starts) {
-    ends <- which(seq_along(code) > s & (wrapper | grepl("^\\s*(proc|data)\\s", code)))
+    # The next step ends it; `data = built` on a continuation line does not.
+    ends <- which(seq_along(code) > s & (wrapper | grepl("^\\s*(proc|data)\\s+[a-z_&%]", code)))
     last <- if (length(ends)) ends[[1L]] - 1L else length(code)
     in_block[seq.int(s, last)] <- TRUE
   }
@@ -62,10 +66,12 @@
     list(regions = regions, translated = translated, unresolved = unresolved[order(unresolved$line), ],
          ignored = ignored[order(ignored$line), ])
   }
+  # A refused job keeps its block in the report, as evidence for the hand port.
   refuse <- function(reason) {
-    out <- result()
-    out$unresolved <- rbind(out$unresolved, row(NA_integer_, "PROC HAZARD", reason))
-    out
+    unresolved <- rbind(unresolved, row(block, text[block], "In the PROC HAZARD block; not migrated, see below."),
+                        row(NA_integer_, "PROC HAZARD", reason))
+    list(regions = character(), translated = none, unresolved = unresolved[order(unresolved$line), ],
+         ignored = ignored[order(ignored$line), ])
   }
 
   translate <- .hz_translator()
@@ -77,15 +83,27 @@
   # Its warnings repeat $untranslated, which the report carries.
   job <- tryCatch(suppressWarnings(translate(path)), error = function(e) e)
   if (inherits(job, "error")) {
-    return(refuse(paste("TemporalHazard::hzr_translate_sas() failed, so the job was not migrated:",
-                        conditionMessage(job))))
+    # Its message can quote the source, and the report's reasons are not masked.
+    return(refuse(paste("TemporalHazard::hzr_translate_sas() stopped on this job, so it was not migrated. Run it",
+                        "on the source locally to read why.")))
   }
+  # The translator's reasons can quote the source, a whole DATA step after
+  # %repeat among them, and the report does not mask a reason. They go into
+  # the job, which stays with the study, and the report gets a fixed sentence.
+  withheld <- paste("Not carried by TemporalHazard::hzr_translate_sas(). Its reason can quote the source, so it is",
+                    "written into the job beside the model, not here.")
+  notes <- character()
   for (i in seq_len(nrow(job$untranslated))) {
     construct <- job$untranslated$construct[[i]]
-    entry <- row(job$untranslated$line[[i]], construct, job$untranslated$reason[[i]])
-    if (construct %in% .hz_ignored_constructs) ignored <- rbind(ignored, entry) else unresolved <- rbind(unresolved, entry)
+    if (construct %in% .hz_ignored_constructs) {
+      ignored <- rbind(ignored, row(job$untranslated$line[[i]], construct, .hz_ignored_constructs_reason))
+    } else {
+      unresolved <- rbind(unresolved, row(job$untranslated$line[[i]], construct, withheld))
+      reason <- unlist(strsplit(paste0(construct, ": ", job$untranslated$reason[[i]]), "\n"))
+      notes <- c(notes, paste0("#   ", reason))
+    }
   }
-  carried <- nrow(unresolved) - length(outside)
+  carried <- length(notes)
 
   # One covariate-free PROC HAZARD fit is an hz job; anything else is not.
   calls <- names(job$calls)
@@ -95,6 +113,7 @@
     return(refuse(paste("The PROC HAZARD block does not translate to a single hazard() fit (a SELECTION screen,",
                         "or no fit at all), so the model was not migrated. A job that screens covariates is an hm job.")))
   }
+  extra <- setdiff(calls, c("data", "status", "fit"))
   if ("refusal" %in% calls) {
     return(refuse(paste("The translator refused part of this job (phase covariates, or a construct it will not",
                         "translate), so the model was not migrated. A job with covariates is an hm job.")))
@@ -102,6 +121,11 @@
   if (length(grep("^fit_", calls))) {
     return(refuse(paste("The job holds more than one PROC HAZARD block, and which one this job replaces is the",
                         "author's choice, so the model was not migrated.")))
+  }
+  if (length(extra)) {
+    return(refuse(paste0("The translator emitted more than one fit's data, status and model (", paste(extra, collapse = ", "),
+                         "): a %repeat expansion, a PROC HAZPRED block or a step it will not translate. An hz job is one ",
+                         "covariate-free PROC HAZARD fit, so the model was not migrated.")))
   }
   args <- as.list(rhs)[-1L]
 
@@ -132,7 +156,7 @@
   }, logical(1L))
   model <- c(
     "# Model phases and fixed parameters, migrated from the SAS PARMS statement.",
-    if (carried) "# EDIT: review the SAS constructs the migration report lists as Unresolved before fitting.",
+    if (carried) c("# EDIT: review these SAS constructs, which the translator did not carry, before fitting:", notes),
     "phases <- list(",
     paste0("  ", names(phase_calls), " = ", vapply(phase_calls, one_line, character(1L)),
            c(rep(",", length(phase_calls) - 1L), "")),

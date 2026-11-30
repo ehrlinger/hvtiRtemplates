@@ -13,8 +13,10 @@
 #' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
 #' fills the phases, their fixed sets, `theta0`, `TIME`, `EVENT` and an
 #' `LCENSOR` start. It leaves the response of an `ICENSOR` job, and the whole
-#' model of a job with covariates, `SELECTION` or more than one PROC HAZARD
-#' block, for review. `PARMS` holds PROC HAZARD's starting values, so
+#' model of a job with covariates, `SELECTION`, `%repeat` or more than one
+#' PROC HAZARD block, for review. The translator's reasons for what it could
+#' not carry can quote the source, so they are written into the job, not
+#' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they

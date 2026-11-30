@@ -6,5 +6,7 @@
   (1.3.1 or later; without it the job is scaffolded as before). `theta0` keeps
   an `EDIT:` marker, since `PARMS` holds starting values and the converged
   estimates are in the listing. An `ICENSOR` response, and a job with
-  covariates, `SELECTION` or two PROC HAZARD blocks, are left for review and
-  named in the report.
+  covariates, `SELECTION`, `%repeat` or two PROC HAZARD blocks, are left for
+  review and named in the report. What the translator could not carry is
+  listed in the report, with its reasons written into the job, since they can
+  quote the SAS source.

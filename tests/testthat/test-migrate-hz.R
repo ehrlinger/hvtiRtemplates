@@ -179,8 +179,61 @@ test_that("hz marks the model for review when the translator could not carry a c
     "proc hazard data=built;", " time iv_dead; event dead;",
     " parms mul=0.0001 tau=1 fixtau gamma=1 fixgamma alpha=1 fixalpha eta=1.24;", "run;"
   ))
-  expect_true(any(grepl("EDIT: review the SAS constructs", out$job)))
-  expect_true(any(grepl("gamma\\*eta", hz_report_section(out$report, "Unresolved"))))
+  expect_true(any(grepl("EDIT: review these SAS constructs", out$job)))
+  # The translator's reason goes into the job; the report gets a fixed sentence.
+  expect_true(any(grepl("SETG3", out$job)))
+  unresolved <- hz_report_section(out$report, "Unresolved")
+  expect_true(any(grepl("gamma\\*eta", unresolved)))
+  expect_false(any(grepl("SETG3", out$report)))
+})
+
+test_that("hz reads a block that opens on the %hazard( line or continues with data =", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  jobs <- list(
+    one_line = c("%hazard(proc hazard data=built;", " time iv_dead; event dead;", " parms muc=0.002;", ");"),
+    continued = c("proc hazard", "  data = built;", " time iv_dead; event dead;", " parms muc=0.002;", "run;")
+  )
+  for (case in names(jobs)) {
+    out <- hz_migrate(jobs[[case]], name = paste0("hz.", case, ".sas"))
+    translated <- hz_report_section(out$report, "Translated")
+    expect_true(any(grepl("^- line=3;", translated)), info = case)
+    expect_true(any(grepl("parms", translated)), info = case)
+    expect_identical(hz_report_section(out$report, "Unresolved"), c("", "None recorded.", ""), info = case)
+  }
+})
+
+test_that("hz refuses a %repeat job and keeps the translator's quoted step out of the report", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(c(
+    "%repeat(in=built, out=events, id=ccfid);",
+    "data events; set events; if x = \"SENTINEL_DQ\" then delete; run;",
+    "proc hazard data=events;", " time iv_dead; event dead;", " parms muc=0.002; title \"SENTINEL_TITLE\";", "run;"
+  ))
+  expect_true("# EDIT: phases and the fixed set on each." %in% out$job)
+  unresolved <- hz_report_section(out$report, "Unresolved")
+  expect_true(any(grepl("repeated", unresolved)))
+  # A refused job keeps its block lines as evidence.
+  expect_true(any(grepl("^- line=4;", unresolved)))
+  expect_false(any(grepl("SENTINEL", out$report)))
+})
+
+test_that("hz refuses WEIGHT and RCENSOR, which the template's response cannot carry", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  for (stmt in c("weight w;", "rcensor rc;")) {
+    out <- hz_migrate(c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;"),
+                      name = paste0("hz.", sub(" .*", "", stmt), ".sas"))
+    expect_true("# EDIT: time and event from the SAS job's TIME and EVENT statements." %in% out$job, info = stmt)
+  }
+})
+
+test_that("a migrated hz job keeps its HTML comments closed", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hz_migrate(three_phase)
+  opened <- cumsum(grepl("<!--", out$job, fixed = TRUE)) - cumsum(grepl("-->", out$job, fixed = TRUE))
+  expect_true(all(opened %in% c(0L, 1L)))
+  expect_identical(opened[[length(opened)]], 0L)
+  # No chunk fence falls inside a comment.
+  expect_true(all(opened[grepl("^```", out$job)] == 0L))
 })
 
 test_that("hz falls back to the scaffold when TemporalHazard cannot translate", {
