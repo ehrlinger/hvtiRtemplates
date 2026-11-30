@@ -198,6 +198,21 @@ lp_fixture <- function(lines = character(), data = lp_data(), .local_envir = par
   list(root = fit$root, job = job, bundle = fit$env$MODEL_PATH)
 }
 
+# A study whose lm-propensity_binary job ran, with a cm-match job scaffolded
+# beside it and its markers worked. `lines` replace study-choice lines as
+# lp_fixture() does. Returns the root, the job and the bundle path.
+cm_fixture <- function(lines = character(), data = lp_data(), .local_envir = parent.frame()) {
+  fit <- lm_render_fixture("propensity_binary", data = data, render = FALSE, .local_envir = .local_envir)
+  job <- add_job("cm", "outcome", "analysis", root = fit$root, qualifier = "match")
+  src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
+  for (line in lines) {
+    key <- sub(" .*", "", line)
+    src[grepl(paste0("^", key, " <- "), src)] <- line
+  }
+  writeLines(src, job)
+  list(root = fit$root, job = job, bundle = fit$env$MODEL_PATH)
+}
+
 # The lp-mirror template's helper functions, in an environment of their own.
 lp_helpers <- function() {
   env <- new.env(parent = globalenv())

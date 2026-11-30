@@ -33,3 +33,47 @@ test_that("the template explains each decision it carries (spec 2.5)", {
     expect_match(txt, why, fixed = TRUE, info = why)
   }
 })
+
+test_that("the job matches on the saved score without refitting, and writes the three columns", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+  s <- cm_fixture()
+  testthat::local_mocked_bindings(
+    ps_logistic = function(...) stop("cm-match refitted the model", call. = FALSE), .package = "hvtiRpropensity"
+  )
+  env <- lm_eval_job(s$job)
+  out <- env$matched_set
+  expect_identical(nrow(out), 120L)
+  expect_true(all(c("match", "pair_id", "weight", "ps") %in% names(out)))
+  expect_true(all(out$match %in% c(0L, 1L)))
+  expect_true(all(is.na(out$pair_id[out$match == 0L])))
+  expect_true(all(table(out$pair_id) == 2L))          # 1:1: every pair holds two patients
+  expect_true(all(out$weight[out$match == 1L & out$treatment == "treated"] == 1))  # ATT: treated weigh 1
+})
+
+test_that("the same SEED gives the same pairs, and the session's random stream is left alone", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+  s <- cm_fixture()
+  set.seed(1)
+  before <- .Random.seed
+  a <- lm_eval_job(s$job)$matched_set
+  expect_identical(.Random.seed, before)
+  b <- lm_eval_job(s$job)$matched_set
+  expect_identical(a$pair_id, b$pair_id)
+})
+
+test_that("ESTIMAND = ATE changes the weights; the default is ATT", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+  att <- lm_eval_job(cm_fixture()$job)
+  ate <- lm_eval_job(cm_fixture("ESTIMAND <- \"ATE\"")$job)
+  expect_identical(att$ESTIMAND, "ATT")
+  expect_false(isTRUE(all.equal(att$matched_set$weight, ate$matched_set$weight)))
+})
+
+test_that("a dataset that is not the scored cohort stops naming DATASET and ID", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.4")
+  s <- cm_fixture()
+  b <- readRDS(s$bundle)
+  b$data[[b$meta$id_col]] <- paste0("x", seq_len(nrow(b$data)))
+  saveRDS(b, s$bundle)
+  expect_error(lm_eval_job(s$job), "not the cohort the scores came from")
+})

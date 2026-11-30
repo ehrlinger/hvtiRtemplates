@@ -143,6 +143,92 @@ if (!is.logical(REGISTER) || length(REGISTER) != 1L || is.na(REGISTER)) stop("RE
 ```
 
 ```{r}
+#| label: model
+# MODEL_FILE is a file name and MODEL_SET a set name, so neither can reach
+# outside the study's estimates.
+MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
+                                             upstream = "lm-propensity_binary", set_example = "treatment-propensity")
+.cfg <- study_config(start = .root)
+# A bundle without its lineage stops here with the job to render again.
+.model_read <- hvtiRtemplates:::.read_handoff(MODEL_PATH, "propensity-model", .cfg, "the lm-propensity_binary job")
+bundle <- .model_read$value
+.meta <- bundle$meta
+.cols <- c(.meta$id_col, .meta$treatment_col, .meta$score_col)
+if (!inherits(bundle, "ps_logistic") || length(.cols) != 3L || !all(.cols %in% names(bundle$data))) {
+  stop("The saved bundle is not a binary propensity model with its patients, treatment and score. Matching needs two groups: ",
+       "for an ordered or nominal treatment, use a balancing-score job. Otherwise rebuild it by rendering the ",
+       "lm-propensity_binary job with the current template.", call. = FALSE)
+}
+.provenance_data <- .model_read$lineage$data
+.provenance_artifacts <- c(.model_read$lineage$artifacts, list(.model_read$record))
+```
+
+```{r}
+#| label: tbl-data
+#| tbl-cap: "The data the propensity job read, read again"
+# The data are read again as the propensity job read them. The rebuilt read must
+# have the same rows, the same patients and the same hash of the study-keyed IDs
+# (the same patients) as the bundle's lineage, and the manifest must verify.
+hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
+.up <- hvtiRtemplates:::.read_upstream_job_data(
+  .cfg, .model_read$lineage, list(), source = MODEL_FILE,
+  rerun = "Render the lm-propensity_binary job again with the current template, then this one."
+)
+job_data <- .up$job_data
+.provenance_data <- c(.provenance_data, list(job_data$provenance),
+                      if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
+knitr::kable(job_data$record, col.names = c("Data", ""))
+```
+
+```{r}
+#| label: join
+# The score is joined onto the cohort by a digest of the patient ID under the
+# study key, the digest the bundle holds, so this job prints no identifier. The
+# cohort keeps its identifiers: the matched set is a study dataset.
+.id <- attr(job_data$record, "selection")$id
+d <- job_data$data
+.at <- match(hvtiRtemplates:::.bundle_ids(bundle, d[[.id]], .root), bundle$data[[.meta$id_col]], incomparables = NA)
+if (sum(!is.na(.at)) < nrow(bundle$data) / 2) {
+  stop("Only ", sum(!is.na(.at)), " of the ", nrow(bundle$data), " scored patients are in the data read: it is not ",
+       "the cohort the scores came from, or its ID does not identify patients as the propensity job's did. ",
+       "Check DATASET and ID in the lm-propensity_binary job.", call. = FALSE)
+}
+d$ps <- bundle$data[[.meta$score_col]][.at]
+# ps_match measures distances and the caliper on the scale of its score column,
+# so a logit caliper needs the logit, not the probability.
+d$ps_logit <- stats::qlogis(d$ps)
+# The predictors are the terms of the propensity formula, the columns the match
+# is checked for balance on.
+.predictors <- all.vars(stats::delete.response(stats::terms(.meta$formula)))
+```
+
+```{r}
+#| label: match
+# One control for each treated patient, the nearest within the caliper. A
+# treated patient with no control that close stays unmatched and is counted.
+# pair_id is kept because the outcome model must account for the pairing,
+# by stratifying on the pair or with a robust variance.
+m <- hvtiRpropensity::ps_match(
+  d, treatment_col = .meta$treatment_col, score_col = if (.scale == "logit") "ps_logit" else "ps", id_col = .id,
+  treated_level = .meta$treated_level, scale = .scale,
+  caliper = if (.scale == "probability") CALIPER else NULL,
+  caliper_sd = if (.scale == "logit") CALIPER_SD else NULL,
+  covariate_cols = .predictors, match_col = "match", seed = SEED
+)
+```
+
+```{r}
+#| label: weight
+w <- hvtiRpropensity::ps_weight(
+  m$data, treatment_col = .meta$treatment_col, score_col = "ps", estimand = ESTIMAND,
+  trim = TRIM, weight_col = "weight", treated_level = .meta$treated_level, id_col = .id,
+  covariate_cols = .predictors
+)
+matched_set <- w$data
+matched_set$match <- as.integer(matched_set$match)
+```
+
+```{r}
 #| label: provenance
 #| echo: false
 #| results: asis
@@ -153,8 +239,8 @@ cat(hvtiRtemplates:::.embed_provenance(
   artifacts = .provenance_artifacts,
   extra = list(
     subject = SUBJECT, type = TYPE,
-    analysis = if (exists(".model_read")) .model_read$lineage$analysis,
-    cohort = if (exists(".model_read")) .model_read$lineage$cohort,
+    analysis = .model_read$lineage$analysis,
+    cohort = .model_read$lineage$cohort,
     match = list(
       model_file = MODEL_FILE, caliper = if (is.null(CALIPER)) CALIPER_SD else CALIPER, scale = .scale,
       seed = SEED, estimand = ESTIMAND, trim = TRIM
