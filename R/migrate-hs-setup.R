@@ -55,7 +55,19 @@
     call <- regmatches(scan[[l]], regexpr("%usmatchd\\s*;", scan[[l]]))
     calls[[length(calls) + 1L]] <- list(start = l, end = l, text = call, bare = TRUE)
   }
+  # A call that may not run -- inside a %MACRO definition the job may never
+  # invoke, a %DO block, or after %THEN or %ELSE -- is not read, as in the ac
+  # converter. Its settings are left for review.
+  line_start <- cumsum(c(1L, nchar(scan) + 1L))
+  joined <- paste(scan, collapse = "\n")
+  dormant <- vapply(calls, function(cl) {
+    at <- regexpr("%usmatchd", scan[[cl$start]], fixed = TRUE)
+    .ac_conditional(joined, line_start[[cl$start]] + max(at, 1L) - 1L)
+  }, logical(1L))
+  dormant_lines <- unique(unlist(lapply(calls[dormant], function(cl) seq.int(cl$start, cl$end))))
+  calls <- calls[!dormant]
   in_call <- seq_along(text) %in% unlist(lapply(calls, function(cl) seq.int(cl$start, cl$end)))
+  dormant_lines <- setdiff(dormant_lines, which(in_call))
   # FILENAME <ref> '<path naming usmatchd>' and the %INC that reads it.
   filenames <- grep("^\\s*filename\\s+[a-z_][a-z0-9_]*\\b.*usmatchd", raw, value = TRUE)
   refs <- sub("^\\s*filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", filenames)
@@ -77,11 +89,15 @@
     row(which(comment), text[comment], "Comment."),
     row(which(include), text[include], "Brings in the %USMATCHD macro; the template calls hvtiRlifetables::us_matched().")
   )
-  outside <- which(!in_call & !include & !blank & !comment & !withheld)
+  outside <- which(!in_call & !include & !blank & !comment & !withheld & !(seq_along(text) %in% dormant_lines))
   unresolved <- row(outside, text[outside], paste(
     "Outside the %USMATCHD call and not translated. The template reads the hm model from hm.rds and predicts in its",
     "own chunks; a covariate this job derives must be derived the same way in the hm job's data."
   ))
+  unresolved <- rbind(unresolved, row(dormant_lines, text[dormant_lines], paste(
+    "A %USMATCHD call inside a %MACRO definition, a %DO block or after %THEN or %ELSE, which may never run,",
+    "so it was not read."
+  )))
   original <- function(name) {
     begin <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(template))
     end <- match(paste0("# MIGRATE-END: ", name), trimws(template))
@@ -99,8 +115,8 @@
   call_lines <- which(in_call)
   if (!length(calls)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "%USMATCHD", paste(
-      "No %USMATCHD call was found, so the population matching settings keep the template's values and their",
-      "EDIT: markers."
+      if (length(dormant_lines)) "No %USMATCHD call known to run was found," else "No %USMATCHD call was found,",
+      "so the population matching settings keep the template's values and their EDIT: markers."
     )))
     return(result())
   }

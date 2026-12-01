@@ -69,6 +69,12 @@ whatever table its copy of the macro carried on the day the job ran. The migrate
 - **A quoted parenthesis in an argument stops the migration.** `.sas_arguments()` counts
   parentheses without regard to quotes, so `in=x(where=(nm ne ')'))` would split in the
   wrong place and silently drop the arguments after it.
+- **Only a call known to run is read.** A call inside a `%MACRO` definition, a `%DO` block,
+  or after `%THEN` or `%ELSE` may never run, so it is left for review with a report row,
+  through the `ac` converter's `.ac_conditional()`. This is deliberately conservative: a
+  call inside a macro the job does invoke is also left for review. Every predecessor read
+  calls `%USMATCHD` at top level, and an uncalled macro migrating its arguments would fill
+  the matching columns from code that never ran (found by a Codex review of #680).
 - **A setting migrates only when it reads.** A column must be a SAS name, in any case.
   `TABLE=` and `SCALE=` must be one of their values exactly as the macro compares them,
   `%IF &TABLE='SEXRACE'`: single-quoted and uppercase. Any other spelling sent the SAS job
@@ -95,10 +101,6 @@ Two regions in `40_graphs/hs-setup.qmd`:
 
 ## Not in scope
 
-- Liveness: a `%USMATCHD` inside a `%MACRO` that is never called is still read. The `hm`
-  converter needed liveness because a PROC HAZARD in a dead macro is a different fit; here
-  every predecessor read calls the macro at top level, and the settings are columns the
-  author sees in the cohort chunk's mapping table before anything is computed.
 - `hs-concordance` and `hs-score` converters, until a predecessor of either shape is read.
 
 ## Tests

@@ -229,3 +229,22 @@ test_that("an include line holding another statement is unresolved, not ignored"
   expect_identical(hs_lines(hs_section(out$report, "Ignored")), 1L)
   expect_true(2L %in% hs_lines(hs_section(out$report, "Unresolved")))
 })
+
+test_that("a call that may not run is not read, as in the ac converter", {
+  for (sas in list(c("%macro unused;", "  %usmatchd(age=wrong_age);", "%mend;"),
+                   c("%macro go;", "  %if &match %then %usmatchd(age=wrong_age);", "%mend;", "%go;"),
+                   c("%do i = 1 %to 2;", "  %usmatchd(age=wrong_age);", "%end;"))) {
+    out <- hs_migrate(sas)
+    expect_identical(hs_choices(out$job)$AGE_COL, "age")
+    expect_true(any(grepl("EDIT: population survival matching", out$job)))
+    unresolved <- hs_section(out$report, "Unresolved")
+    expect_true(any(grepl("which may never run", unresolved)))
+    expect_true(any(grepl("No %USMATCHD call known to run", unresolved)))
+    expect_false(any(grepl("wrong_age", hs_reasons(out$report))))
+  }
+  # A dormant call beside a live one: the live one migrates.
+  out <- hs_migrate(c("%macro unused;", "  %usmatchd(age=wrong_age);", "%mend;", "%usmatchd(age=age_op);"))
+  expect_identical(hs_choices(out$job)$AGE_COL, "age_op")
+  expect_identical(hs_lines(hs_section(out$report, "Translated")), 4L)
+  expect_true(2L %in% hs_lines(hs_section(out$report, "Unresolved")))
+})
