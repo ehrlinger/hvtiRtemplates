@@ -299,7 +299,7 @@ test_that("the average expected curve and the spaghetti draw with no warning, un
   # The core chunks read neither BAND nor SPAGHETTI_N, so one run serves every draw below; each draw
   # sets them on the environment, as its edit-study-choices would, and starts from no figure files.
   env <- concordance_run(e$root, concordance_choices(e$data), concordance_core)
-  files <- function(name) env$set_path("graphs", paste0(name, c(".png", ".pdf", ".tiff")))
+  files <- function(name) env$set_path("graphs", paste0(name, c(".png", ".pdf")))
   for (band in c("limits_mean", "spread")) {
     env$BAND <- band
     unlink(files("hs-concordance-expected-km"))

@@ -223,8 +223,8 @@ test_that("CI_TIMES draws confidence bars at those times, with the tables' limit
   layer <- curve$layers[[match("GeomErrorbar", geoms(curve))]]
   expect_s3_class(layer$position, "PositionDodge")
   expect_false(isTRUE(layer$show.legend))
-  env$CI_TIMES <- c(1, NA)
-  expect_error(env$km_figure("grp"), "CI_TIMES must be NULL or nonnegative times")
+  # Checked when the figures chunk runs, before the reading page reads CI_TIMES too.
+  expect_error(ac_run(ac_data(), list(STRATA = "grp", CI_TIMES = c(1, NA))), "CI_TIMES must be NULL or nonnegative times")
   env$CI_TIMES <- c(1, 3, 50)
   # The overall figure gets them too.
   expect_true("GeomErrorbar" %in% geoms(env$km_figure()[[1]]))
@@ -497,4 +497,125 @@ test_that("bars at close early times on a long axis stay at their own time and a
   own <- early[apply(abs(outer(bars$x, early, "-")), 1, which.min)]
   expect_identical(sort(unique(own)), early)
   expect_lt(max(bars$xmax[own == early[[1]]]), min(bars$xmin[own == early[[2]]]))
+})
+
+# The 2026-11-30 template training: an x-axis title beside Y_LABEL, time shown in
+# another unit, a lighter figure for many events, and the curve's start and tail.
+
+# The built data of the layer at position `i` of the manuscript curve, and the
+# positions of the layers whose geom is `geom`.
+layer_data <- function(curve, i) ggplot2::ggplot_build(curve)$data[[i]]
+layers_of <- function(curve, geom) which(vapply(curve$layers, function(l) inherits(l$geom, geom), logical(1)))
+
+test_that("X_LABEL titles the x-axis of the manuscript figure and the reading page", {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_data(), list(X_LABEL = "Months"))
+  expect_identical(env$km_figure()[[1]]$labels$x, "Months")
+  page <- env$km_views(env$km)
+  expect_identical(vapply(1:5, function(i) page[[i]]$labels$x, ""),
+                   c("Months", "Months", "Months (log scale)", "Months", "Months (log scale)"))
+})
+
+test_that("TIME_SCALE shows time in another unit, and hp's life table stays in TIME's own", {
+  skip_ac()
+  local_child_chunks()
+  raw <- ac_data()
+  env <- ac_run(raw, list(TIME_SCALE = 12, X_LABEL = "Months", grid = c(6, 12, 60), PLOT_MAX = 120))
+  expect_identical(env$.warnings, character(0))
+  expect_equal(env$d$iv_dead, 12 * raw$iv_dead)
+  # Rescaling time moves the times and nothing else.
+  expect_equal(env$km$time, 12 * env$.km_read$time)
+  expect_equal(env$km$survival, env$.km_read$survival)
+  at <- life_table_at(env$d, env$TIME, env$EVENT, times = 12)
+  expect_equal(at$survival, life_table_at(raw, env$TIME, env$EVENT, times = 1)$survival)
+  saved <- readRDS(hazard_set_path(env$.root, "ac.rds"))
+  expect_equal(saved$overall$time, life_table(raw, env$TIME, env$EVENT, conf_level = env$CLEVEL)$time)
+  expect_equal(ggplot2::ggplot_build(env$km_figure()[[1]])$layout$panel_params[[1]]$x.range, c(0, 120))
+  expect_error(ac_run(raw, list(TIME_SCALE = 0)), "TIME_SCALE must be one positive number")
+})
+
+test_that('POINTS = "none" draws no points, and "ci" draws one on the curve at each bar', {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_data(), list(STRATA = "grp", POINTS = "none", CI_TIMES = c(1, 3)))
+  expect_identical(env$.warnings, character(0))
+  expect_length(layers_of(env$km_figure()[[1]], "GeomPoint"), 0L)
+  expect_length(layers_of(env$km_figure("grp")[[1]], "GeomPoint"), 0L)
+  expect_equal(nrow(ggplot2::ggplot_build(env$km_views(env$km)[[1]])$data[[2]]), 0L)
+  env$POINTS <- "ci"
+  for (steps in c(FALSE, TRUE)) {
+    env$STEPS <- steps
+    for (strata in list(NULL, "grp")) {
+      curve <- env$km_figure(strata)[[1]]
+      pts <- layer_data(curve, layers_of(curve, "GeomPoint"))
+      bars <- layer_data(curve, layers_of(curve, "GeomErrorbar"))
+      expect_equal(pts$x, bars$x, info = paste(steps, strata))
+      expect_true(all(pts$y >= bars$ymin & pts$y <= bars$ymax), info = paste(steps, strata))
+    }
+  }
+  # The reading page's survival panel marks the event each bar stands at under straight lines.
+  env$STEPS <- FALSE
+  page_pts <- ggplot2::ggplot_build(env$km_views(env$km)[[1]])$data[[2]]
+  curve <- env$km_figure()[[1]]
+  expect_equal(sort(page_pts$x), sort(layer_data(curve, layers_of(curve, "GeomErrorbar"))$x))
+  # "ci" with no CI_TIMES draws no points; the chunk says so in a message.
+  env <- ac_run(ac_data(), list(POINTS = "ci"))
+  expect_length(layers_of(env$km_figure()[[1]], "GeomPoint"), 0L)
+  withr::local_pdf(NULL)
+  expect_no_message(print(env$km_figure()))
+  expect_error(ac_run(ac_data(), list(POINTS = "bars")), "POINTS must be")
+})
+
+test_that('START = "flat" holds 100% until the first event and drops there', {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_data(), list(START = "flat"))
+  expect_identical(env$.warnings, character(0))
+  first <- min(env$km$time)
+  curve <- env$km_figure()[[1]]
+  line <- layer_data(curve, layers_of(curve, "GeomLine")[[1]])
+  expect_equal(line$x[1:3], c(0, first, first))
+  expect_equal(line$y[1:2], c(100, 100))
+  expect_lt(line$y[[3]], 100)
+  # The default joins time zero straight to the first event.
+  env$START <- "line"
+  curve <- env$km_figure()[[1]]
+  line <- layer_data(curve, layers_of(curve, "GeomLine")[[1]])
+  expect_equal(line$x[1:2], c(0, first))
+  expect_lt(line$y[[2]], 100)
+})
+
+test_that("EXTEND ends the curve at the last event and carries its estimate on, faded, to the last time", {
+  skip_ac()
+  local_child_chunks()
+  d <- ac_data()
+  env <- ac_run(d, list(STRATA = "grp", EXTEND = TRUE, PLOT_MAX = 20))
+  expect_identical(env$.warnings, character(0))
+  for (steps in c(FALSE, TRUE)) {
+    env$STEPS <- steps
+    curve <- env$km_figure()[[1]]
+    last <- max(env$km$time)
+    lines <- layers_of(curve, c("GeomLine", "GeomStep"))
+    expect_length(lines, 2L)
+    expect_equal(max(layer_data(curve, lines[[1]])$x), last)
+    tail <- layer_data(curve, lines[[2]])
+    expect_equal(tail$x, c(last, 20))
+    expect_equal(tail$y, rep(100 * env$km$survival[nrow(env$km)], 2))
+    expect_equal(unique(tail$alpha), 0.4)
+    # Each stratum's tail starts at its own last event, in its own line type.
+    curve <- env$km_figure("grp")[[1]]
+    tail <- layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[2]])
+    fits <- env$strata_fits$grp
+    expect_equal(sort(tail$x[tail$x < 20]), sort(tapply(fits$time, fits$stratum, max)), ignore_attr = TRUE)
+    expect_length(unique(tail$linetype), 2L)
+  }
+  # Under COMPLEMENT = "both" the complement carries its own tail, flipped.
+  env$COMPLEMENT <- "both"
+  env$.both <- TRUE
+  curve <- env$km_figure()[[1]]
+  tails <- vapply(curve$layers, function(l) identical(l$aes_params$alpha, 0.4), logical(1))
+  expect_equal(sum(tails), 2L)
+  withr::local_pdf(NULL)
+  expect_no_warning(print(env$km_figure("grp")))
 })

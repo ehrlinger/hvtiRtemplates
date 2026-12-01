@@ -1,3 +1,7 @@
+# These tests cover the TIFF copy, which is written only when asked for; the default is tested
+# in test-save-figure.R. A top-level local_options() lasts to the end of this file.
+withr::local_options(hvtiRtemplates.figure_tiff = TRUE)
+
 # Exhibits: what a job offers an ar analysis report, recorded by chunk label
 # with its file and digest. dev/specs/2026-11-11-ar-question-report-design.md, section 4.
 

@@ -66,7 +66,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.8") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -186,7 +186,8 @@ VARIABLES <- data.frame(
   chosen = c(NA)
 )
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("lg-age"). The names are the
 # file names, listed for each template in the templates README.
@@ -349,7 +350,7 @@ covariate is drawn as an empty panel, and named there too.
 #| results: asis
 # unnumbered: each covariate's child chunks carry their own labels and captions
 # The figure is saved, when SAVE_FIGURES and FIGURES select it, as PNG and PDF,
-# and as TIFF when ragg is installed, under graphs/<subject>-<type>/lg-<covariate>.
+# and as TIFF under options(hvtiRtemplates.figure_tiff = TRUE), under graphs/<subject>-<type>/lg-<covariate>.
 # The PNG is the one the report shows, and is written even when not selected.
 .fence <- strrep("`", 3)
 .kable_na <- options(knitr.kable.NA = "")

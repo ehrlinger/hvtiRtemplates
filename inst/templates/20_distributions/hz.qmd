@@ -94,7 +94,7 @@ set_path <- .job$set_path
 # The figures draw with hvtiPlotR. Checked here, before the fit, so a missing
 # package stops the render at once rather than after the fit and before the save.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -198,7 +198,8 @@ START  <- NULL
 # NULL reports the counts the job finds and checks them against nothing.
 EXPECTED <- NULL
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hz-fit").
 SAVE_FIGURES <- TRUE

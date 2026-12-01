@@ -81,7 +81,7 @@ for (.floor in list(c("hvtiRpropensity", "0.2.3"), c("hvtiPlotR", "2.8.23"))) {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -108,7 +108,8 @@ STRATIFY <- NULL
 BOOT <- 1000                                # EDIT: bootstraps for the standardized betas; 0 skips the intervals.
 GAIN_MIN <- 0                               # EDIT: a twin must favor the other arm by more than this, in TIME's units.
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("vt-explain-contrast"). The names are the
 # file names, listed for each template in the templates README.
