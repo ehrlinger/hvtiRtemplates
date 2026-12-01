@@ -40,7 +40,7 @@ the same session overwrite, and which is too short a name to find or to trust.
      to the whole of `ac_data` with no grouping, so an untouched job renders;
    - no `save_figure()` and no `.record_exhibit()`: nothing from Exploration reaches
      `graphs/` or `estimates/`, so it cannot become a manuscript figure without a decision.
-   They render. An analyst who does not want one in the report switches it off.
+   They ship with `#| eval: false` and render once turned on (maintainer's call, 2026-12-01).
 4. **The `WHERE` comment** adds: a subgroup to be reported gets its own job; a quick look goes
    in Exploration.
 

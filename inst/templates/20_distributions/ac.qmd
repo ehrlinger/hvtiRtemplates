@@ -1014,14 +1014,16 @@ for (v in names(strata_fits)) {
 ::: {.callout-note}
 ## Not part of the standard analysis
 The curves below are a place to look at the data: a subgroup, a grouping the study
-choices do not name, a cutpoint to try. They render with the report and are saved
-nowhere, so none can reach a manuscript without a decision. Leave a pair out of the
-report with `#| eval: false` on both its chunks, or delete them. A subgroup you will report gets its own
-job, with its WHERE; ask the questions here first.
+choices do not name, a cutpoint to try. All six chunks ship with `#| eval: false`, so an
+untouched report shows nothing here. Turn a pair on by removing that line from both its
+chunks (the table reads the curve chunk's `.x` and `.by`); it then renders with the report
+and is saved nowhere, so none can reach a manuscript without a decision. A subgroup you
+will report gets its own job, with its WHERE; ask the questions here first.
 :::
 
 ```{r}
 #| label: explore-1
+#| eval: false
 #| fig-height: 7.5
 # Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
 .x <- ac_data
@@ -1033,6 +1035,7 @@ km_figure(.by, data = .x)
 
 ```{r}
 #| label: tbl-explore-1
+#| eval: false
 #| tbl-cap: "Exploration 1: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
@@ -1041,6 +1044,7 @@ as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels =
 
 ```{r}
 #| label: explore-2
+#| eval: false
 #| fig-height: 7.5
 # Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
 .x <- ac_data
@@ -1060,6 +1064,7 @@ as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels =
 
 ```{r}
 #| label: explore-3
+#| eval: false
 #| fig-height: 7.5
 # Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
 .x <- ac_data
@@ -1071,6 +1076,7 @@ km_figure(.by, data = .x)
 
 ```{r}
 #| label: tbl-explore-3
+#| eval: false
 #| tbl-cap: "Exploration 3: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,

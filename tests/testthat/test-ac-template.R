@@ -655,4 +655,10 @@ test_that("ac's Exploration chunks run and save nothing", {
   expect_length(from, 1L)
   to <- grep("#\\| label: methods", src)
   expect_false(any(grepl("save_figure\\(|record_exhibit\\(", src[from:to])))
+  # They ship switched off, so an untouched report renders no exploration; hazard_run() ignores the option.
+  for (lab in c(paste0("explore-", 1:3), paste0("tbl-explore-", 1:3))) {
+    at <- grep(paste0("^#\\| label: ", lab, "$"), src)
+    expect_length(at, 1L)
+    expect_identical(src[at + 1L], "#| eval: false", info = lab)
+  }
 })
