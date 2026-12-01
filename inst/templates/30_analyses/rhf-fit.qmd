@@ -114,15 +114,19 @@ Edit these values for this study before rendering.
 
 ```{r}
 #| label: edit-study-choices
-# EDIT: the registered dataset this job reads ("built" is the study dataset).
-# It can be the counting-process rows themselves, or the one-row cohort with
-# the rows named in JOIN below.
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. It can be the
+# counting-process rows themselves, or the one-row cohort with the rows named in
+# JOIN below. A file name with its extension, such as "match_set.rds", reads an
+# unregistered file from the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset. WHERE
-# below is checked to keep a patient whole; an analysis set is not, so one that
-# selects intervals rather than patients would shorten follow-up unchecked.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further, and is checked to keep a
+# patient whole; an analysis set is not, so one that selects intervals rather
+# than patients would shorten follow-up unchecked.
 ANALYSIS_SET <- NULL
 
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row. A
@@ -131,7 +135,10 @@ ANALYSIS_SET <- NULL
 # time-varying column would cut follow-up short, and stops the render.
 WHERE <- NULL
 
-# EDIT: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN.
+# EDIT: the patient identifier, one column: the patient whose intervals make one history.
+# Do not name a per-operation ID such as "ccfidu" here: it would split a patient's history at
+# each operation. If the data has no "ccfid" column, the job uses MRN, then eMRN; name another
+# column, such as "randid", if the study uses one.
 ID <- "ccfid"
 
 # EDIT: each interval's start and stop, and its event, coded 1 when the event

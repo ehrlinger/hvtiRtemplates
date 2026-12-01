@@ -61,9 +61,9 @@ test_that("ac migrates time, event, strata, CLEVEL and PEVENT from %KAPLAN", {
 test_that("ac leaves EDIT markers only for what the SAS cannot say", {
   out <- ac_migrate(three_calls)
   edits <- grep("EDIT:", out$job, value = TRUE)
-  expect_false(any(grepl("time and event variables", edits)))
+  expect_false(any(grepl("the follow-up time and its event indicator", edits)))
   expect_false(any(grepl("stratification variables", edits)))
-  expect_false(any(grepl("registered dataset this job reads", edits)))
+  expect_false(any(grepl("the dataset this job reads", edits)))
   expect_true(any(grepl("name the SAS job this replaces", out$job)))
   starts <- grep("^```\\{r", out$job)
   for (s in starts) {
@@ -107,7 +107,7 @@ test_that("ac reads kaplan.int's reporting times when they are reported", {
 test_that("ac leaves a choice for review when the calls disagree on it", {
   out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead);",
                       "%kaplan(in=built, interval=iv_reop, event=reop);"))
-  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
   expect_true(any(grepl("disagree", ac_section(out$report, "Unresolved"))))
   # The calls agree on the rest, so it is still filled.
   expect_identical(ac_choices(out$job)$CLEVEL, 0.68268948)
@@ -115,7 +115,7 @@ test_that("ac leaves a choice for review when the calls disagree on it", {
 
 test_that("ac refuses macro variables, STRATIFY expressions and RCENSOR", {
   out <- ac_migrate(c("%kaplan(in=built, interval=&time, event=dead, stratify=age>70, rcensor=nc);"))
-  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
   expect_true(any(grepl("EDIT: the stratification variables", out$job)))
   unresolved <- ac_section(out$report, "Unresolved")
   expect_true(any(grepl("macro variable", unresolved)))
@@ -133,7 +133,7 @@ test_that("ac ignores a commented-out call and does not read a %KAPLAN variant",
 
 test_that("ac falls back to the scaffold when the job calls no %KAPLAN", {
   out <- ac_migrate(c("proc lifetest data=built; time iv_dead*dead(0); run;"))
-  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
   expect_true(any(grepl("No %KAPLAN call", ac_section(out$report, "Unresolved"))))
 })
 
@@ -149,7 +149,7 @@ test_that("ac reports carry no planted value", {
 test_that("ac does not read a call whose quote never closes, and keeps the lines after it", {
   out <- ac_migrate(c("%kaplan(in=built, interval=iv_dead, event=dead, elabel=Patient's death);",
                       "data ac; set built; where op = 1; run;"))
-  expect_true("# EDIT: time and event variables." %in% out$job)
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
   unresolved <- ac_section(out$report, "Unresolved")
   # Whatever follows an unclosed quote is not tokenized with confidence, so it
   # is withheld from the report, and the job carries a marker to review it.
@@ -222,7 +222,7 @@ test_that("ac compares reporting times only across the calls that report", {
 
 test_that("ac does not read an IN= that carries dataset options", {
   out <- ac_migrate(c("%kaplan(in=built(where=(op=1)), interval=iv_dead, event=dead);"))
-  expect_true(any(grepl("EDIT: the registered dataset", out$job)))
+  expect_true(any(grepl("EDIT: the dataset this job reads", out$job)))
   expect_true(any(grepl("dataset options", ac_section(out$report, "Unresolved"))))
 })
 
@@ -239,7 +239,7 @@ test_that("ac leaves DATASET for review when the calls read different inputs", {
   for (case in names(jobs)) {
     out <- ac_migrate(jobs[[case]])
     expect_false(ac_data_migrated(out$job), info = case)
-    expect_true(any(grepl("EDIT: the registered dataset", ac_region(out$job, "ac-data"))), info = case)
+    expect_true(any(grepl("EDIT: the dataset this job reads", ac_region(out$job, "ac-data"))), info = case)
     expect_true(any(grepl("text=IN=; reason=", ac_section(out$report, "Unresolved"), fixed = TRUE)), info = case)
   }
   # One input, unregistered, still falls back to the SET that made it.

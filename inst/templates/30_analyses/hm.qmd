@@ -147,7 +147,7 @@ SLENTRY   <- 0.1     # SAS sle=
 
 SLSTAY    <- 0.07    # SAS sls=
 
-MAX_STEPS <- 50L     # SAS maxsteps=
+MAX_STEPS <- 50      # SAS maxsteps=
 
 # Calibration horizon.
 # EDIT: calibration horizon.

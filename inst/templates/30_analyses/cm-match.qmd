@@ -100,7 +100,7 @@ CALIPER <- NULL
 # EDIT: any whole number, written once and left alone. The match takes treated
 # patients in a random order, so a different order can give different pairs;
 # the seed makes this job's match the same every render.
-SEED <- 20261130L
+SEED <- 20261130
 
 # EDIT: the question the weights answer. A 1:1 match estimates the effect on
 # the treated, so "ATT" keeps the weighted and the matched analyses answering
