@@ -87,7 +87,7 @@
   config <- c(
     paste0("EVENT <- ", if (length(events)) quote_r(events) else "NA_character_"),
     paste0("FOLLOWUP <- ", if (length(intervals)) paste0("c(", paste(quote_r(intervals), collapse = ", "), ")") else "character(0)"),
-    "IDENTIFIER <- NULL", "MAX_REVIEW_ROWS <- 25",
+    "IDENTIFIER <- NULL", "MAX_REVIEW_ROWS <- 25 # the most suspicious rows the review table lists, in source order",
     "# EDIT: review unresolved migration evidence and confirm follow-up units in years."
   )
   if (!length(events) || !length(intervals)) {

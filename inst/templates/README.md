@@ -541,6 +541,25 @@ replaced with a mistyped column name leaves nothing to scan for. That case is
 covered separately, by assertions in `derive_cats()` and against `DERIVED`,
 which fail when a named column is not in the data.
 
+### A subset: WHERE first, an analysis set once it goes forward
+
+A job reads its rows from `DATASET`, then `ANALYSIS_SET`, then `WHERE`. Both
+of the last two choose a subset, such as the CABG patients alone, and they are
+for different stages of the work.
+
+**Explore with `WHERE`, in a job named as an experiment.** A first look at a
+subset is one job, such as `ac.experiments.dead`, with the subset in its
+`WHERE`. Nothing outside the job changes, so a look that leads nowhere costs one
+file. The name keeps it from being read as part of the analysis.
+
+**Register the subset once the work goes forward.** When the experiment is
+taken into an analysis report, or a second job needs the same patients, save
+the subset with `hvtiRdatabuild::write_analysis_set()` and name it in each
+job's `ANALYSIS_SET`. A `WHERE` copied into several jobs can drift, one edit at
+a time, until two results in one report describe different patients. An
+analysis set is defined once, and every report that reads it names it, so
+two reports on the same set are on the same patients.
+
 ## Long-running jobs
 
 A fit that runs for hours does not survive a Workbench session that times out,

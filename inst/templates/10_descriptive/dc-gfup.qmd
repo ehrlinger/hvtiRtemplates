@@ -148,7 +148,7 @@ JOIN_KEY <- NULL
 EVENT <- "dead"       # EDIT: binary event indicator, 1=event and 0=censored
 FOLLOWUP <- "iv_dead" # EDIT: follow-up interval(s) this job checks, in years
 IDENTIFIER <- NULL    # EDIT: a column to list suspicious rows with on the console, never in the report
-MAX_REVIEW_ROWS <- 25
+MAX_REVIEW_ROWS <- 25 # the most suspicious rows the review table lists, in source order
 # MIGRATE-END: dc-gfup-config
 # EDIT: NULL, or a column to summarize follow-up by, such as an era, a procedure or a
 # treatment arm. The report adds a table with a row per interval and group, and a
