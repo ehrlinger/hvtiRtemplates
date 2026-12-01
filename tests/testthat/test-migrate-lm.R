@@ -169,10 +169,95 @@ test_that("a step nothing can migrate from leaves the whole region at the templa
   expect_true(any(grepl("%MACRO definition", lm_section(dormant$report, "Unresolved"))))
 })
 
-test_that("two PROC LOGISTIC steps that agree migrate", {
+test_that("two PROC LOGISTIC steps agree only when everything that shapes the fit matches", {
   out <- lm_migrate(c("proc logistic data=x;", "  model dead = ef nyha;", "run;",
-                      "proc logistic data=y;", "  model dead = ef nyha / rsquare;", "run;"))
+                      "proc logistic data=y;", "  model dead = ef nyha;", "run;"))
   expect_identical(lm_choices(out$job)$PREDICTORS, c("ef", "nyha"))
+  differ <- list(
+    options = c("  model dead = ef nyha / rsquare;"),
+    class = c("  class nyha;", "  model dead = ef nyha;"),
+    weight = c("  weight w;", "  model dead = ef nyha;"),
+    response = c("  model dead(event='1') = ef nyha;")
+  )
+  for (k in names(differ)) {
+    out <- lm_migrate(c("proc logistic data=x;", "  model dead = ef nyha;", "run;", "proc logistic data=y;", differ[[k]], "run;"))
+    expect_identical(lm_region(out$job), lm_template_region("binary"), info = k)
+  }
+  out <- lm_migrate(c("proc logistic data=x;", "  model dead = ef nyha;", "run;",
+                      "proc logistic data=y descending;", "  model dead = ef nyha;", "run;"))
+  expect_identical(lm_region(out$job), lm_template_region("binary"))
+})
+
+test_that("a link other than the logit, or a penalized or partial odds fit, migrates nothing", {
+  fits <- list(
+    binary = c("  model dead = ef / link=probit;", "  model dead = ef / link=cloglog;", "  model dead = ef / firth;"),
+    ordinal = c("  model grade = ef / link=alogit;", "  model grade = ef / unequalslopes;", "  model grade = ef / equalslopes;")
+  )
+  for (q in names(fits)) for (m in fits[[q]]) {
+    out <- lm_migrate(c("proc logistic data=x;", m, "run;"), q)
+    expect_identical(lm_region(out$job), lm_template_region(q), info = m)
+  }
+  out <- lm_migrate(c("proc logistic data=x;", "  model dead = ef nyha / link=logit;", "run;"))
+  expect_identical(lm_choices(out$job)$PREDICTORS, c("ef", "nyha"))
+})
+
+test_that("a CLASS statement the converter cannot read holds PREDICTORS", {
+  for (cls in c("  class &cl;", "  class x1-x3;", "  class grp(ref='a/b') nyha;")) {
+    out <- lm_migrate(c("proc logistic data=x;", cls, "  model dead = ef nyha x2;", "run;"))
+    expect_length(grep("^# EDIT: PREDICTORS keeps the template's value", lm_region(out$job)), 1L)
+  }
+  # A quoted / no longer cuts the list: nyha is read as a CLASS variable.
+  out <- lm_migrate(c("proc logistic data=x;", "  class grp(ref='a/b') nyha;", "  model dead = ef nyha;", "run;"))
+  expect_true(any(grepl("is in a CLASS statement", lm_region(out$job))))
+})
+
+test_that("a fit the converter cannot see holds every model choice", {
+  hidden <- list(
+    dormant = c("%macro fit(v);", "proc logistic data=x; model dead = &v; run;", "%mend;",
+                "proc logistic data=x;", "  model dead = ef;", "run;", "%fit(ef nyha);"),
+    call = c("proc logistic data=x;", "  model dead = ef;", "run;", "%final_model;"),
+    include = c("%include '/macros/fit.sas';", "proc logistic data=x;", "  model dead = ef;", "run;"),
+    uncalled = c("%macro fit;", "proc logistic data=x; model dead = ef nyha; run;", "%mend;",
+                 "proc logistic data=x;", "  model dead = ef;", "run;")
+  )
+  for (k in names(hidden)) {
+    out <- lm_migrate(hidden[[k]])
+    expect_identical(lm_region(out$job), lm_template_region("binary"), info = k)
+  }
+  # Macro language statements are not calls.
+  out <- lm_migrate(c("%let x = 1;", "%put &x;", "proc logistic data=x;", "  model dead = ef nyha;", "run;"))
+  expect_identical(lm_choices(out$job)$PREDICTORS, c("ef", "nyha"))
+  # Nor is a macro definition: one that is never called and fits nothing hides no model.
+  out <- lm_migrate(c("%macro tidy;", "proc datasets lib=work kill; run;", "%mend;",
+                      "proc logistic data=x;", "  model dead = ef nyha;", "run;"))
+  expect_identical(lm_choices(out$job)$PREDICTORS, c("ef", "nyha"))
+})
+
+test_that("a RENAME statement or a PROC that writes data holds PREDICTORS", {
+  writers <- list(
+    c("data x; set est.built; rename ef_adj = ef; run;"),
+    c("proc rank data=x out=x groups=4; var ef; run;"),
+    c("proc standard data=x out=x mean=0; var ef; run;"),
+    c("proc sql; create table x as select ccfid, ef_adj as ef from y; quit;")
+  )
+  for (w in writers) {
+    out <- lm_migrate(c(w, "proc logistic data=x;", "  model dead = ef nyha;", "run;"))
+    expect_length(grep("^# EDIT: PREDICTORS keeps the template's value", lm_region(out$job)), 1L)
+  }
+})
+
+test_that("a subset of the fitted rows is reported as one", {
+  out <- lm_migrate(c("proc logistic data=x(where=(redo = 0));", "  where age > 18;", "  model dead = ef;", "run;"))
+  unresolved <- lm_section(out$report, "Unresolved")
+  expect_length(grep("Fits the model to a subset of the rows", unresolved), 2L)
+})
+
+test_that("DESCENDING is read from the response or the PROC, never from a dataset name", {
+  note <- "^# SAS's cumulative logit modeled the probability of the lower ordered values"
+  out <- lm_migrate(c("proc logistic data=x;", "  model grade(descending) = ef;", "run;"), "ordinal")
+  expect_length(grep(note, lm_region(out$job)), 0L)
+  out <- lm_migrate(c("proc logistic data=desc;", "  model dead = ef;", "run;"))
+  expect_false("# The SAS PROC LOGISTIC statement gave DESCENDING." %in% lm_region(out$job))
 })
 
 test_that("lm withholds DATALINES and never quotes the source in a reason", {

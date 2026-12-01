@@ -8,10 +8,21 @@
 # everything not exact keeps its EDIT: marker. The design is in the lm
 # converter spec of 2026-12-01 under dev/specs.
 
+# Macro language statements and functions; any other %name is a call.
+.lm_macro_statements <- c("macro", "mend", "let", "put", "if", "then", "else", "do", "to", "by", "end", "global", "local",
+                          "str", "nrstr",
+                          "quote", "nrquote", "bquote", "nrbquote", "superq", "eval", "sysevalf", "sysfunc", "qsysfunc",
+                          "upcase", "lowcase", "substr", "scan", "index", "length", "symdel", "sysexec", "abort",
+                          "return", "goto", "until", "while")
+
 .lm_reasons <- c(
   model = "A PROC LOGISTIC MODEL or BY statement read into the study choices.",
   proc = "Part of the PROC LOGISTIC step; the template fits the model itself.",
   pooling = "Pools across imputations; the template pools the fits itself.",
+  subset = paste(
+    "Fits the model to a subset of the rows; the template fits it to the rows DATASET, ANALYSIS_SET and WHERE",
+    "choose, so set them to the same subset."
+  ),
   dormant = paste(
     "A PROC LOGISTIC inside a %MACRO definition, a %DO block or after %THEN or %ELSE, which may never run,",
     "so it was not read."
@@ -28,9 +39,10 @@
 # is a reason nothing in the step can migrate.
 .lm_read_step <- function(text, low, derived) {
   out <- list(response = NA_character_, response_options = "", effects = character(), imputation = FALSE,
-              nominal = FALSE, descending = FALSE, inexact = "", bad = "")
+              nominal = FALSE, descending = FALSE, inexact = "", bad = "", options = "", class_vars = character(),
+              statements = character())
   head <- low[[1L]]
-  out$descending <- grepl("\\bdesc(ending)?\\b", head)
+  out$descending <- grepl("(^|\\s)desc(ending)?(\\s|$)", head)
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
     out$bad <- "has no MODEL statement, or more than one"
@@ -48,10 +60,21 @@
   }
   out$response <- tolower(model[[2L]])
   out$response_options <- model[[4L]]
+  if (grepl("\\bdesc(ending)?\\b", tolower(model[[4L]]))) out$descending <- TRUE
   parts <- regmatches(model[[6L]], regexpr("/", model[[6L]]), invert = TRUE)[[1L]]
   effects <- strsplit(trimws(tolower(parts[[1L]])), "\\s+")[[1L]]
   options <- if (length(parts) > 1L) tolower(parts[[2L]]) else ""
+  out$options <- options
   out$nominal <- grepl("\\blink\\s*=\\s*glogit\\b", options)
+  link <- regmatches(options, regexec("\\blink\\s*=\\s*([a-z]+)", options))[[1L]]
+  if (length(link) && !link[[2L]] %in% c("logit", "clogit", "glogit")) {
+    out$bad <- "fits a link other than the logit, which the template does not"
+    return(out)
+  }
+  if (grepl("\\b(firth|unequalslopes|equalslopes)\\b", options)) {
+    out$bad <- "fits a penalized or partial proportional odds model, which the template does not"
+    return(out)
+  }
   others <- setdiff(low[-1L], low[models])
   by <- grep("^by\\b", others, value = TRUE)
   by_vars <- unlist(strsplit(trimws(sub("^by\\b", "", by)), "\\s+"))
@@ -60,12 +83,17 @@
     out$bad <- "fits one model per BY group, which the template does not"
     return(out)
   }
+  # Quoted values go first, so a / or ) inside one cannot cut the list.
   class_vars <- unlist(lapply(grep("^class\\b", others, value = TRUE), function(s) {
-    s <- gsub("\\([^)]*\\)", " ", sub("/.*$", "", sub("^class\\b", "", s)))
+    s <- gsub("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", "''", sub("^class\\b", "", s), perl = TRUE)
+    s <- gsub("\\([^)]*\\)", " ", sub("/.*$", "", s))
     strsplit(trimws(s), "\\s+")[[1L]]
   }))
+  class_read <- all(grepl("^[a-z_][a-z0-9_]*$", class_vars))
   plain <- grepl("^[a-z][a-z0-9_]*$", effects) & make.names(effects) == effects
   out$effects <- effects
+  out$class_vars <- sort(unique(class_vars))
+  out$statements <- sort(others[!grepl("^(ods|output|run|quit|by)\\b", others)])
   out$inexact <- if (!length(effects) || !all(nzchar(effects))) {
     "the MODEL lists no effects"
   } else if (!all(plain)) {
@@ -74,6 +102,8 @@
     "the MODEL selects its effects (SELECTION= and the like), so its list is the candidates, not the model"
   } else if (grepl("\\bnoint\\b|\\boffset\\s*=", options) || any(grepl("^(weight|freq|strata|exact)\\b", others))) {
     "the step fits a model the template does not: NOINT, OFFSET=, WEIGHT, FREQ, STRATA or EXACT"
+  } else if (!class_read) {
+    "a CLASS statement names its variables through a macro variable or a range, which the converter cannot read"
   } else if (any(effects %in% class_vars)) {
     "a predictor is in a CLASS statement, which SAS reads as categories and R reads as numbers unless it is a factor"
   } else if ("*" %in% derived || any(effects %in% derived)) {
@@ -125,6 +155,11 @@
   live <- !vapply(starts, function(s) .ac_conditional(joined, st$offset[[s]]), logical(1L))
   # A DATA step's first SET is its source; any other write may change a column.
   writes <- lapply(seq_len(n), function(i) {
+    # A PROC that writes a dataset (RANK, STANDARD, SQL) may replace a column.
+    if (grepl("^proc\\b", head[[i]]) && !grepl("^proc\\s+(logistic|mianalyze)\\b", head[[i]]) &&
+          (grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+sql\\b", head[[i]]))) {
+      return("*")
+    }
     if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
     if (grepl("\\brename\\s*=", low[[i]])) return("*")
     if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
@@ -140,10 +175,11 @@
   kind <- rep("other", n)
   kind[logistic] <- "proc"
   kind[logistic & grepl("^(model|by)\\b", low)] <- "model"
+  kind[logistic & (grepl("^where\\b", low) | grepl("\\(\\s*where\\s*=", low))] <- "subset"
   kind[step %in% starts[!live]] <- "dormant"
   kind[grepl("^proc\\s+mianalyze\\b", head)] <- "pooling"
   line_kind <- rep("", length(text))
-  rank <- c(pooling = 1L, model = 2L, proc = 3L, other = 4L, dormant = 5L)
+  rank <- c(pooling = 1L, model = 2L, proc = 3L, other = 4L, subset = 5L, dormant = 6L)
   for (i in seq_len(n)) {
     for (l in seq.int(st$first[[i]], st$last[[i]])) {
       if (!nzchar(line_kind[[l]]) || rank[[kind[[i]]]] > rank[[line_kind[[l]]]]) line_kind[[l]] <- kind[[i]]
@@ -153,7 +189,7 @@
   pick <- function(k) which(listed & line_kind %in% k)
   ignored <- rbind(row(which(comment), text[comment], "Comment."),
                    row(pick("pooling"), text[pick("pooling")], .lm_reasons[["pooling"]]))
-  unresolved <- do.call(rbind, lapply(c("proc", "other", "dormant"), function(k) {
+  unresolved <- do.call(rbind, lapply(c("proc", "other", "subset", "dormant"), function(k) {
     row(pick(k), text[pick(k)], .lm_reasons[[k]])
   }))
   result <- function(lines, translated, extra = NULL) {
@@ -173,9 +209,21 @@
   if (!length(steps)) {
     return(refuse(if (length(starts)) "No PROC LOGISTIC known to run was found" else "No PROC LOGISTIC was found"))
   }
+  # A fit the converter cannot see may be the job's final model: a PROC
+  # LOGISTIC that may not run, or code a macro call or %INCLUDE brings in.
+  if (any(!live)) {
+    return(refuse(paste("A PROC LOGISTIC inside a %MACRO definition, a %DO block or after %THEN or %ELSE may be",
+                        "the job's model")))
+  }
+  macros <- regmatches(tolower(joined), gregexpr("%[a-z_][a-z0-9_]*", tolower(joined)))[[1L]]
+  if (any(!substring(macros, 2L) %in% .lm_macro_statements)) {
+    return(refuse("The job calls a macro or %INCLUDEs code, which may fit a model the converter cannot see"))
+  }
   bad <- vapply(steps, `[[`, "", "bad")
   if (any(nzchar(bad))) return(refuse(paste("A PROC LOGISTIC", bad[nzchar(bad)][[1L]])))
-  if (length(unique(lapply(steps, function(s) s[c("response", "effects", "imputation", "nominal")]))) > 1L) {
+  shape <- c("response", "response_options", "effects", "imputation", "nominal", "descending", "inexact", "options",
+             "class_vars", "statements")
+  if (length(unique(lapply(steps, function(s) s[shape]))) > 1L) {
     return(refuse(paste("The job fits PROC LOGISTIC more than once with different models, and which one this job",
                         "replaces is the author's choice")))
   }

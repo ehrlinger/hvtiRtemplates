@@ -50,9 +50,13 @@ marker, and the report says which failed.
 - No `NOINT` or `OFFSET=` option, and no `WEIGHT`, `FREQ` or `STRATA` statement: each fits a
   model the template does not.
 - No predictor is in a `CLASS` statement. SAS reads a `CLASS` variable as categories; a numeric
-  column in R gets one linear term, a different model.
+  column in R gets one linear term, a different model. A `CLASS` list the converter cannot read
+  (a macro variable, a range such as `x1-x3`) holds `PREDICTORS` too.
 - No predictor is assigned, renamed or read in from another dataset in a DATA step of the
-  same file (`bd`'s `.bd_writes()`), since the job would then model the derived value.
+  same file (`bd`'s `.bd_writes()`; a `RENAME` statement or `rename=` holds every predictor),
+  since the job would then model the derived value. A PROC that writes a dataset (`OUT=`, as
+  `PROC RANK` and `PROC STANDARD` do, or `PROC SQL`) may replace a column in place, and holds
+  every predictor too.
 
 ## The response
 
@@ -60,15 +64,21 @@ marker, and the report says which failed.
 ...` and `model y(order=...) = ...` all name `y`. Events/trials syntax (`model r/n = ...`)
 migrates nothing. `LINK=GLOGIT` must appear for the nominal templates and must not for the
 binary and ordinal ones; a mismatch migrates nothing, since the job then fits a different
-family than the template.
+family than the template. Any other link but the logit (`PROBIT`, `CLOGLOG`, `ALOGIT`), and
+`FIRTH`, `UNEQUALSLOPES` or `EQUALSLOPES`, migrates nothing for the same reason.
 
 ## Rules
 
-- **One `PROC LOGISTIC` with one `MODEL`, or several that agree** on response, effects and
-  imputation. Calls that disagree migrate nothing: which one this job replaces is the author's
+- **One `PROC LOGISTIC` with one `MODEL`, or several that agree** on everything that shapes
+  the fit: the response and its options, the effects and `MODEL` options, `DESCENDING`,
+  imputation, the `CLASS` variables and the step's other statements. Calls that disagree migrate nothing: which one this job replaces is the author's
   choice. A univariable screen beside a final model disagrees by design.
-- A `PROC LOGISTIC` inside a `%MACRO` definition, a `%DO` block or after `%THEN`/`%ELSE` is
-  not read, through `.ac_conditional()`.
+- **A fit the converter cannot see migrates nothing.** A `PROC LOGISTIC` inside a `%MACRO`
+  definition, a `%DO` block or after `%THEN`/`%ELSE` (through `.ac_conditional()`) may be the
+  job's final model, so does any macro call or `%INCLUDE`, which may bring one in. Macro
+  language statements (`%LET`, `%PUT`, `%MACRO` and the like) are not calls.
+- A `WHERE` statement or a `where=` dataset option in the `PROC LOGISTIC` step gets its own
+  report reason, which names `DATASET`, `ANALYSIS_SET` and `WHERE`.
 - **Report rows.** Translated: the `MODEL` and `BY` lines read. Ignored: comments and the
   `PROC MIANALYZE` step, which the template's pooling replaces. Everything else unresolved,
   with fixed reasons that never quote the source. DATALINES are withheld.
