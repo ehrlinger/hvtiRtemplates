@@ -65,13 +65,13 @@ test_that("migrate_job scaffolds a template with no converter and says so", {
   root <- tempfile("migrate-noconv-")
   suppressMessages(hvtiRutilities::study_setup(root, study = "No converter", study_tracker_id = 1L, renv = FALSE))
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  src <- file.path(root, "20_distributions", "ac.dead.sas")
+  src <- file.path(root, "30_analyses", "bc.dead.sas")
   writeLines(c("proc lifetest data=built;", "run;"), src)
 
   out <- migrate_job(path = src, subject = "dead", type = "eda")
 
-  expect_identical(basename(out), "ac.dead.eda.qmd")
-  tpl <- readLines(template_path("ac"), warn = FALSE)
+  expect_identical(basename(out), "bc.dead.eda.qmd")
+  tpl <- readLines(template_path("bc"), warn = FALSE)
   tok <- paste0("ED", "IT", ":")
   expect_identical(sum(grepl(tok, readLines(out), fixed = TRUE)), sum(grepl(tok, tpl, fixed = TRUE)))
   report <- readLines(sub("[.]qmd$", "-migration.md", out))

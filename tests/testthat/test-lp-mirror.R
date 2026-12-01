@@ -173,8 +173,8 @@ test_that("the job saves the unmatched and weighted figures, with a count table 
   s <- lp_fixture()
   env <- lm_eval_job(s$job)
   graphs <- file.path(hvtiRutilities::study_dir("graphs", s$root), "outcome-analysis")
-  expect_setequal(list.files(graphs), paste0(rep(c("lp-mirror-unmatched", "lp-mirror-weighted"), each = 3L),
-                                             c(".png", ".pdf", ".tiff")))
+  expect_setequal(list.files(graphs), paste0(rep(c("lp-mirror-unmatched", "lp-mirror-weighted"), each = 2L),
+                                             c(".png", ".pdf")))
   d <- lp_data()
   n <- c(sum(d$treatment == "treated"), sum(d$treatment == "control"))
   expect_identical(env$mirror_counts(env$mh_unmatched, "unmatched")$patients, n)

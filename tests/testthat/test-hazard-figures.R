@@ -1,6 +1,6 @@
 # The figures hz, hm and hs-setup draw inside their own jobs (figure sweep,
 # 2026-10-21). Each figure chunk runs after the chunks it reads from, as a
-# render runs it, and must raise no warning and save its PNG, PDF and TIFF.
+# render runs it, and must raise no warning and save its PNG and PDF.
 
 # Run `labels` of template `prefix` in `env`, returning every warning's message.
 figure_warnings <- function(prefix, labels, env) {
@@ -16,7 +16,7 @@ figure_warnings <- function(prefix, labels, env) {
 }
 
 figure_files <- function(env, name) {
-  file.exists(env$set_path("graphs", paste0(name, c(".png", ".pdf", ".tiff"))))
+  file.exists(env$set_path("graphs", paste0(name, c(".png", ".pdf"))))
 }
 
 test_that("hz draws its fit over the Kaplan-Meier estimate, with no warning", {

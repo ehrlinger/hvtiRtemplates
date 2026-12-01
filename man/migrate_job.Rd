@@ -73,8 +73,29 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda} and \code{hp}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm} and \code{hp}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
+The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
+\code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
+\code{EVENT_ONLY} (\verb{PEVENT=}), the reporting times when the calls report at
+\verb{REPINTS=}, and \code{DATASET} from \verb{IN=} or the DATA step's one plain \code{SET}.
+The DATA steps themselves are left for review.
+The \code{hz} converter reads PROC HAZARD through
+\code{TemporalHazard::hzr_translate_sas()} (TemporalHazard 1.3.1 or later) and
+fills the phases, their fixed sets, \code{theta0}, \code{TIME}, \code{EVENT} and an
+\code{LCENSOR} start. It leaves the response of an \code{ICENSOR} job, and the whole
+model of a job with covariates, \code{SELECTION}, \verb{\%repeat} or more than one
+PROC HAZARD block, for review, and flags a \code{NOCONSERVE} fit and an
+\code{EVENT} count above 1 in the data. The translator's reasons for what it could
+not carry can quote the source, so they are written into the job, not
+the report. \code{PARMS} holds PROC HAZARD's starting values, so
+\code{theta0} keeps an \verb{EDIT:} marker to be checked against the listing.
+The \code{hm} converter finds the one PROC HAZARD \code{SELECTION} screen through the
+same translator, passing over a \code{maxsteps=0} refit and a macro the file
+never calls, and fills \code{SAS_JOB}, \code{SAS_MACRO}, \code{SHAPE_PARAMS}, the entry
+and stay levels, the step limit and \code{DECILE_TIME} from \verb{\%deciles}. The
+template reads the candidate lists from the SAS itself, so the covariates'
+marker goes only when the screen offers them in \code{early} and \code{late} blocks.
 The \code{hp} converter reads PROC HAZPRED's prediction grids through
 \code{TemporalHazard::hzr_translate_sas()} (TemporalHazard 1.3.1 or later) and
 fills the reporting grid \code{years} and the plotting horizon \code{t_max}, in the

@@ -268,8 +268,38 @@
     },
     {
       "prefix": "cm",
-      "qualifier": null,
-      "name": "Cox matching",
+      "qualifier": "match",
+      "name": "Cox matching: the propensity match",
+      "folder": "analyses",
+      "family": "models",
+      "kind": "job",
+      "status": "in-flight",
+      "batch": 6,
+      "sas_breadth": 35,
+      "r_exemplars": 2,
+      "r_jobs": 2,
+      "upstream": [
+        "lm-propensity_binary"
+      ],
+      "downstream": [],
+      "workflows": [
+        "propensity-matching"
+      ],
+      "blocked_on": null,
+      "spec": "dev/specs/2026-11-30-cm-match-design.md",
+      "note": null,
+      "description": "The 1:1 propensity match and its weights, registered as the dataset match_set that the balance and outcome jobs read.",
+      "sas_breadth_jobs": 35,
+      "disposition": "scaffold",
+      "uses": [
+        "hvtiRpropensity::ps_match",
+        "hvtiRpropensity::ps_weight"
+      ]
+    },
+    {
+      "prefix": "cm",
+      "qualifier": "cox",
+      "name": "Cox matching: the outcome model",
       "folder": "analyses",
       "family": "models",
       "kind": "job",
@@ -278,17 +308,25 @@
       "sas_breadth": 35,
       "r_exemplars": 2,
       "r_jobs": 2,
-      "upstream": [],
+      "upstream": [
+        "cm-match"
+      ],
       "downstream": [],
       "workflows": [
         "propensity-matching"
       ],
-      "blocked_on": null,
-      "spec": null,
+      "blocked_on": "hvtiRtemplates#675, hvtiPlotR#272",
+      "spec": "dev/specs/2026-11-30-cm-cox-design.md",
       "note": null,
+      "description": "The Cox model on the matched set match_set: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check.",
       "sas_breadth_jobs": 35,
       "disposition": "scaffold",
-      "uses": []
+      "uses": [
+        "survival::coxph",
+        "survival::cox.zph",
+        "hvtiPlotR::hv_survival",
+        "hvtiPlotR::hv_atrisk"
+      ]
     },
     {
       "prefix": "cp",

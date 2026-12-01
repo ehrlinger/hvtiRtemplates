@@ -1,9 +1,9 @@
 <!-- EDIT: name the job this replaces (descriptive/dc.tables.*) and say whether it
-# EDIT: the registered dataset this job reads ("built" is the study dataset).
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row:
-# EDIT: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# EDIT: what makes a row unique; one row per patient unless repeated measures
+# EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# EDIT: the column or columns that make each row unique, checked as the data are read.
 # EDIT: the variables to report, grouped. NULL reports the house ODS list,
 # EDIT: review SAS presentation choices in the migration report.
 # EDIT: confirm comparison, summaries, percentiles, abbreviations, Word filename and Word table layout.

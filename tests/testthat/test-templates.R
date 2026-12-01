@@ -396,15 +396,15 @@ test_that("endpoint-driven templates own explicit cohort definitions", {
   }
 
   # The first jobs of a hazard set. hm, hp and hs take these counts from the
-  # upstream hand-off instead (#177), which test-hazard-chain.R asserts. hz
-  # ships invalid counts, so an unedited fit stops; ac's are optional since the
-  # biostats team review (2026-10-21), and checked only when given.
+  # upstream hand-off instead (#177), which test-hazard-chain.R asserts. Both
+  # take them as optional, ac since the biostats team review (2026-10-21) and hz
+  # since 2026-11-30 to match, and check them only when given.
   templates <- c(ac = "EVENT", hz = "EVENT")
   shipped <- c(
     ac = "^EXPECTED <- NULL$",
-    hz = "^EXPECTED <- list\\(n = NA_integer_, n_events = NA_integer_, n_censored = NA_integer_\\)$"
+    hz = "^EXPECTED <- NULL$"
   )
-  asserted <- c(ac = "^if \\(!is.null\\(EXPECTED\\)\\) ", hz = "^")
+  asserted <- c(ac = "^if \\(!is.null\\(EXPECTED\\)\\) ", hz = "^if \\(!is.null\\(EXPECTED\\)\\) ")
   for (prefix in names(templates)) {
     src <- readLines(hazard_template(prefix), warn = FALSE)
     event <- templates[[prefix]]

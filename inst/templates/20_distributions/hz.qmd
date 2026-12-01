@@ -94,7 +94,7 @@ set_path <- .job$set_path
 # The figures draw with hvtiPlotR. Checked here, before the fit, so a missing
 # package stops the render at once rather than after the fit and before the save.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -113,24 +113,39 @@ Edit these values for this study before rendering.
 
 ```{r}
 #| label: edit-study-choices
-# EDIT: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# MIGRATE-BEGIN: hz-data
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
+# MIGRATE-END: hz-data
 
-# EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# EDIT: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "ccfid"
 
-# EDIT: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# EDIT: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -153,6 +168,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: hz-model
 # Model phases and fixed parameters.
 # EDIT: phases and the fixed set on each.
 phases <- list(
@@ -165,12 +181,14 @@ phases <- list(
 # EDIT: starting values from the SAS estimates.
 theta0 <- c(log(1), log(1), 1, 1,
             log(1), log(1), 1, 1, 1)
+# MIGRATE-END: hz-model
 
-# EDIT: time, event, and counts from the SAS reference for the rows this job
-# analyses. Leave the NA counts in EXPECTED until the job is reconciled: they stop an unedited job.
+# MIGRATE-BEGIN: hz-response
+# EDIT: time and event for the rows this job analyses.
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
+# MIGRATE-END: hz-response
 
 # Optional: NULL for one row per patient. For SAS `lcensor <start>; time <stop>;`,
 # the time-varying covariate layout, name the start here and the stop as TIME:
@@ -179,11 +197,17 @@ EVENT  <- "dead"
 # rows (segments), as SAS counts observations. hm, hp and hs take START from
 # this job. Pointing TIME at the stop and leaving START NULL fits every
 # segment from time zero: a different model, which converges without complaint.
+# MIGRATE-BEGIN: hz-start
 START  <- NULL
+# MIGRATE-END: hz-start
 
-EXPECTED <- list(n = NA_integer_, n_events = NA_integer_, n_censored = NA_integer_)
+# Optional, as in ac: the counts of the SAS reference, to have the job stop when
+# the rows it reads differ, e.g. list(n = 69, n_events = 50, n_censored = 19).
+# NULL reports the counts the job finds and checks them against nothing.
+EXPECTED <- NULL
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hz-fit").
 SAVE_FIGURES <- TRUE
@@ -225,15 +249,14 @@ if (!is.null(job_data$attrition)) {
 ```
 
 <!-- The rows are chosen by WHERE in the study choices, and the report above
-     shows what each condition removed. The expected counts, event and time are
-     this job's contract with its SAS reference; the invalid defaults make an
-     unedited job stop rather than silently accept an unreconciled cohort. -->
+     shows what each condition removed. EXPECTED, when it is set, is this
+     job's contract with its SAS reference. -->
 
 ```{r}
 #| label: tbl-cohort
 #| tbl-cap: "Analysable patients, events and censored patients"
 cc <- cohort_counts(d, time_col = TIME, event_col = EVENT)
-assert_cohort(d, expected = EXPECTED, time_col = TIME, event_col = EVENT)
+if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, event_col = EVENT)
 
 # A time of zero, a death on the day of operation, leaves the hazard likelihood
 # undefined, and the fit below would stop on an optimizer error that names
@@ -330,7 +353,10 @@ produces a fit, not an error.
 
 ## Starting values
 
-<!-- EDIT: this chunk, choosing ONE of the two shapes below.
+<!--
+# MIGRATE-BEGIN: hz-seed-note
+     EDIT: this chunk, choosing ONE of the two shapes below.
+# MIGRATE-END: hz-seed-note
 
      The distinction is whether this job replaces an existing SAS job, and it
      is not cosmetic.
@@ -351,6 +377,7 @@ produces a fit, not an error.
 # your SAS estimates, on their NATURAL scale, wrapped per `theta_names`
 # above -- log() for the log-scale positions, bare for the rest.
 
+# MIGRATE-BEGIN: hz-seed-b
 # ---- Shape B: neutral shapes, data-derived time scale -----------------------
 # EDIT: delete Shape A above and uncomment this.
 #
@@ -361,18 +388,64 @@ produces a fit, not an error.
 # knitr::kable(data.frame(
 #   n_events_used = length(ev_times), t_half_start = t_half_0,
 #   note = "derived from the data; shapes start neutral at 1"))
+# MIGRATE-END: hz-seed-b
 
 if (length(theta0) != length(theta_names)) {
   stop("theta0 has ", length(theta0), " values but the phase specification ",
        "needs ", length(theta_names), ": ",
        paste(theta_names, collapse = ", "), call. = FALSE)
 }
+
+# A FIXED parameter is held at the value its phase declares. hazard() takes a
+# fixed value from theta whenever theta is given, and ignores the phase's
+# (TemporalHazard#743), so a value edited in `phases` alone changed nothing.
+# Each fixed position of theta0 is therefore filled from its phase here, and
+# theta0 supplies only mu and the starting values of the free parameters.
+# The table below shows what is held, and what theta0 had said. The
+# alternative-model check below fills its own theta the same way.
+fill_fixed <- function(theta, phases) {
+  names_ <- hzr_theta_names(phases)
+  if (length(theta) != length(names_)) {
+    stop("theta has ", length(theta), " values but its phases need ", length(names_), ": ",
+         paste(names_, collapse = ", "), call. = FALSE)
+  }
+  rows <- list()
+  for (nm in names(phases)) {
+    for (p in phases[[nm]]$fixed) {
+      is_log <- paste0(nm, ".log_", p) %in% names_
+      at <- match(paste0(nm, if (is_log) ".log_" else ".", p), names_)
+      if (is.na(at)) next
+      value <- phases[[nm]][[p]]
+      rows[[length(rows) + 1L]] <- data.frame(parameter = names_[at], held_at = value,
+                                              theta0_had = if (is_log) exp(theta[[at]]) else theta[[at]])
+      theta[at] <- if (is_log) log(value) else value
+    }
+  }
+  list(theta = theta, held = do.call(rbind, rows))
+}
+.filled <- fill_fixed(theta0, phases)
+theta0 <- .filled$theta
+held_values <- .filled$held
+```
+
+```{r}
+#| label: tbl-held
+#| tbl-cap: "Fixed parameters, held at the values their phases declare, on the natural scale"
+if (is.null(held_values)) {
+  knitr::kable(data.frame(note = "No parameter is fixed: every value in theta0 is a starting value."))
+} else {
+  knitr::kable(held_values, digits = 6, row.names = FALSE)
+}
 ```
 
 ## Response
 
-<!-- EDIT: this chunk, choosing ONE of the two shapes below, from what the SAS
-     job's `time` / `event` / `icensor` statements actually say. -->
+<!--
+# MIGRATE-BEGIN: hz-response-note
+     EDIT: this chunk, choosing ONE of the two shapes below, from what the SAS
+     job's `time` / `event` / `icensor` statements actually say.
+# MIGRATE-END: hz-response-note
+-->
 
 ```{r}
 #| label: edit-response
@@ -380,7 +453,9 @@ if (length(theta0) != length(theta_names)) {
 # ---- Shape A: no interval censoring -----------------------------------------
 # SAS `time <t>; event <e>;` maps straight onto Surv(time, status). Nothing
 # below needs the interval machinery and `objective = "sas"` does not apply.
+# MIGRATE-BEGIN: hz-response-a
 # EDIT: your time and status variables.
+# MIGRATE-END: hz-response-a
 resp <- data.frame(time   = as.numeric(d[[TIME]]),
                    status = as.numeric(d[[EVENT]]))
 stopifnot(all(resp$status %in% c(0, 1)), !anyNA(resp$time))
@@ -394,6 +469,7 @@ if (!is.null(START)) {
   hvtiRtemplates:::.check_start_stop(resp$start, resp$time, START, TIME)
 }
 
+# MIGRATE-BEGIN: hz-response-b
 # ---- Shape B: interval-censored ---------------------------------------------
 # EDIT: delete Shape A above and uncomment this, from SAS's
 #   time <upper>; icensor <flag>=<lower>;
@@ -410,6 +486,7 @@ if (!is.null(START)) {
 # hi   <- ifelse(status_sas == 0, NA,        d$<upper>)
 # resp <- data.frame(lo = lo, hi = hi)
 # knitr::kable(as.data.frame(table(`SAS status` = status_sas)))
+# MIGRATE-END: hz-response-b
 
 # ONE source of truth for the response formula. Every hazard() call below uses
 # it, so the Shape A / Shape B choice above is made once and only once. Three
@@ -466,6 +543,12 @@ check_fit <- function(f, label) {
          call. = FALSE)
   }
   invisible(f)
+}
+
+# A Quarto callout, for the verdicts below that say what a result means and
+# what to do about it.
+callout <- function(type, title, body) {
+  cat("\n::: {.callout-", type, " title=\"", title, "\"}\n", paste(body, collapse = "\n\n"), "\n:::\n\n", sep = "")
 }
 ```
 
@@ -555,24 +638,264 @@ if (length(.moved)) {
 ```{r}
 #| label: tbl-multistart
 #| tbl-cap: "Log-likelihood of each single-start probe fit against the reported fit"
-probe_ll <- vapply(seq_len(nrow(probes)), function(i) {
+# The fits are kept, not only their log-likelihoods: a probe that beats the
+# reported fit is where the next theta0 comes from.
+probe_fits <- lapply(seq_len(nrow(probes)), function(i) {
   f <- try(hazard(surv_formula, data = resp, dist = "multiphase",
                   phases = phases, theta = probes[i, ], fit = TRUE,
                   control = list(conserve = TRUE,
                                  n_starts = 1, maxit = 2000)), silent = TRUE)
-  if (inherits(f, "try-error")) NA_real_ else f$fit$objective
-}, numeric(1))
+  if (inherits(f, "try-error")) NULL else f
+})
+probe_ll <- vapply(probe_fits, function(f) if (is.null(f)) NA_real_ else f$fit$objective, numeric(1))
 
 probe_table <- data.frame(
   probe       = seq_len(nrow(probes)),
   logLik      = probe_ll,
-  vs_reported = probe_ll - fit_det$fit$objective
+  vs_reported = probe_ll - fit_det$fit$objective,
+  converged   = vapply(probe_fits, function(f) if (is.null(f)) NA else isTRUE(f$fit$converged), logical(1))
 )
 knitr::kable(probe_table, digits = 6)
 ```
 
-A probe that beats the reported fit means the reported fit is in the wrong
-basin, and the starting values need revisiting before anything below is read.
+```{r}
+#| label: multistart-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+# What the probes say, and what to do about it. Two log-likelihoods within
+# `tol` are the same optimum: optimizer noise is far smaller, and a real
+# second basin is far larger.
+tol <- 1e-3
+gap <- probe_table$vs_reported
+fitted <- !is.na(gap)
+conv <- fitted & probe_table$converged %in% TRUE
+reported_conv <- isTRUE(fit_det$fit$converged)
+# A probe that beat the reported fit is a restart to try whether or not it
+# converged. A lower or tying probe says something only if it converged: one
+# that stopped early has established no optimum.
+better <- which(fitted & gap > tol)
+worse <- which(conv & gap < -tol)
+unconv <- which(fitted & !conv & !(gap > tol))
+failed <- which(!fitted)
+if (length(better)) {
+  best <- better[which.max(gap[better])]
+  new_theta <- coef(probe_fits[[best]])
+  values <- format(unname(new_theta), digits = 8)
+  commas <- c(rep(",", length(values) - 1L), " ")
+  callout("warning", "The reported fit is not the best optimum found", c(
+    sprintf(paste("Probe %d reached a log-likelihood %.4g higher than the reported fit, so the reported fit sits",
+                  "in a lower basin and nothing below should be read yet."), best, gap[best]),
+    if (!conv[[best]]) {
+      paste("That probe did not converge either, so its estimates are a better place to start, not an optimum:",
+            "the re-seeded fit is what settles it.")
+    },
+    paste("**Re-seed `theta0` from that probe** in the study choices, and render again. Its estimates, in",
+          "`theta0`'s order and on its scales:"),
+    paste0("```r\ntheta0 <- c(\n", paste0("  ", values, commas, "  # ", names(new_theta), collapse = "\n"), "\n)\n```"),
+    paste("Once the reported fit ties every probe, the start no longer matters. If a re-seeded fit is beaten",
+          "again, the surface has several optima: try more probes in `edit-multistart`, and say in the Model",
+          "section which one is reported and why.")
+  ))
+} else if (length(worse)) {
+  callout("note", "The reported fit is the best optimum found, and it is not the only one", c(
+    sprintf("Probe%s %s converged at a lower log-likelihood (by up to %.4g).",
+            if (length(worse) > 1L) "s" else "", paste(worse, collapse = ", "), -min(gap[worse])),
+    paste("Nothing needs to change: the reported fit beats them. Record in the Model section that the likelihood",
+          "has more than one optimum, and that the reported fit is the highest of those found.")
+  ))
+} else if (any(conv) && !length(unconv) && reported_conv) {
+  callout("tip", "The starting values did not matter",
+          sprintf(paste("Every probe that fitted converged to the reported log-likelihood within %g, so the result",
+                        "does not depend on where the search began."), tol))
+}
+if (!reported_conv) {
+  callout("caution", "The reported fit did not converge",
+          paste("Its log-likelihood is where the optimizer stopped, not an optimum, so no probe can be compared",
+                "with it. Raise `maxit` in `fit-deterministic`, or re-seed `theta0`, and render again."))
+}
+if (length(unconv)) {
+  callout("caution", sprintf("%d of %d probes did not converge", length(unconv), nrow(probe_table)),
+          paste(sprintf("Probe%s %s stopped without converging, so %s nothing about the starting values.",
+                        if (length(unconv) > 1L) "s" else "", paste(unconv, collapse = ", "),
+                        if (length(unconv) > 1L) "they establish" else "it establishes"),
+                "Raise `maxit` in `tbl-multistart`, or narrow the step in `edit-multistart`."))
+}
+if (length(failed)) {
+  callout("caution", sprintf("%d of %d probes did not fit", length(failed), nrow(probe_table)), c(
+    sprintf("Probe%s %s raised an error.", if (length(failed) > 1L) "s" else "", paste(failed, collapse = ", ")),
+    paste("A probe half a unit away on the fitting scale can leave the region where the likelihood is",
+          "defined, usually on a shape such as `nu` or `m`. Narrow the step in `edit-multistart` (for example",
+          "`0.25 * free`) so the check tests something.",
+          if (length(failed) == nrow(probe_table)) "**No probe fitted, so this check has tested nothing.**")
+  ))
+}
+```
+
+### Is every phase used?
+
+```{r}
+#| label: tbl-phase-share
+#| tbl-cap: "The largest share of the cumulative hazard each phase carries at any observed time"
+# A phase that carries almost none of the hazard anywhere has left the model:
+# its mu sits at the boundary of zero, the Hessian turns near-singular there,
+# and the standard errors of the OTHER phases degrade with it, while the fitted
+# curve looks fine. SAS keeps an absent phase in the model at zero; here it is
+# better removed.
+# Optional, and needs no edit: the share below which a phase is reported as unused.
+SHARE_MIN <- 0.01
+# A fit that could not compute the shares, or one from a TemporalHazard that did
+# not report them, has none; the table then says so rather than stopping.
+phase_share <- fit_det$fit$phase_share
+if (is.null(phase_share)) phase_share <- data.frame(phase = names(phases), share = NA_real_)
+knitr::kable(phase_share[c("phase", "share")], digits = 4, row.names = FALSE)
+```
+
+```{r}
+#| label: phase-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+unused <- phase_share$phase[is.finite(phase_share$share) & phase_share$share < SHARE_MIN]
+if (length(unused)) {
+  several <- length(unused) > 1L
+  title <- sprintf("Phase%s %s carr%s almost none of the hazard", if (several) "s" else "",
+                   paste0("`", unused, "`", collapse = ", "), if (several) "y" else "ies")
+  callout("warning", title, c(
+    sprintf("Nowhere in follow-up does %s carry more than %g of the cumulative hazard.",
+            if (several) "any of them" else "it", SHARE_MIN),
+    paste("**Refit without it**: remove it from `phases` and its positions from `theta0`, and compare the two",
+          "in the alternative-model check below. A phase at zero is not harmless here as it is in SAS. Its mu",
+          "sits on a boundary, `rcond` above drops, and the standard errors of the other phases are no longer",
+          "reliable.")
+  ))
+} else if (!any(is.finite(phase_share$share))) {
+  callout("caution", "The fit reported no phase shares",
+          "Whether every phase is used cannot be told from this fit; read the figure under *Fit against the data*.")
+} else {
+  callout("tip", "Every phase carries part of the hazard",
+          sprintf("Each phase carries at least %g of the cumulative hazard at some observed time.", SHARE_MIN))
+}
+# What TemporalHazard changed or found at a boundary: the alpha = 1 rewrite of a
+# g3 phase, a conserved phase that vanished, a shape at a corner. Each record
+# says what was held and why; the fit is right, but a number in the estimates
+# below may sit under another name than the SAS listing uses.
+held <- fit_det$fit$held
+if (length(held)) {
+  callout("note", "What the fit held or rewrote", vapply(held, function(h) {
+    paste0("**", h$mechanism, "**: ", if (is.null(h$detail)) "no detail recorded" else h$detail)
+  }, character(1)))
+}
+```
+
+### Would another phase help, or one fewer?
+
+A phase the model lacks is the failure no check above catches: the fit
+converges and spreads the hazard over the phases it has. It shows in the
+figure under *Fit against the data*, as a curve that leaves the Kaplan-Meier
+band, late for a missing constant phase or early for a missing early one. To
+test it, fit the alternative here.
+
+```{r}
+#| label: alt-model-choices
+# Optional, and needs no edit: NULL skips the check. To compare a model with a
+# phase added or removed, name its phases and starting values here, in the
+# order hzr_theta_names(ALT_PHASES) gives, for example a constant phase added:
+#   ALT_PHASES <- c(phases, list(constant = hzr_phase("constant")))
+#   ALT_THETA  <- c(theta0, log(0.01))  # theta0 already holds the fixed values
+ALT_PHASES <- NULL
+ALT_THETA  <- NULL
+```
+
+```{r}
+#| label: alt-model
+#| results: asis
+# unnumbered: its child chunk carries its own label and caption
+if (!is.null(ALT_PHASES)) {
+  # Held at the values ALT_PHASES declares, as theta0 is at those of `phases`, so
+  # the model compared here is the one that adopting it would fit.
+  alt_theta <- if (is.null(ALT_THETA)) NULL else fill_fixed(ALT_THETA, ALT_PHASES)$theta
+  fit_alt <- hazard(surv_formula, data = resp, dist = "multiphase",
+                    phases = ALT_PHASES, theta = alt_theta, fit = TRUE,
+                    control = list(conserve = TRUE, n_starts = 1, maxit = 2000))
+  check_fit(fit_alt, "alternative")
+  # fixed_mask is reported from TemporalHazard 1.2.13 on; without it the count would be 0.
+  n_free <- function(f) {
+    if (is.null(f$fit$fixed_mask)) stop("The alternative-model check needs TemporalHazard 1.2.13 or later.", call. = FALSE)
+    sum(!f$fit$fixed_mask)
+  }
+  alt <- data.frame(
+    model  = c("reported", "alternative"),
+    phases = c(length(phases), length(ALT_PHASES)),
+    free   = c(n_free(fit_det), n_free(fit_alt)),
+    logLik = c(fit_det$fit$objective, fit_alt$fit$objective),
+    converged = c(isTRUE(fit_det$fit$converged), isTRUE(fit_alt$fit$converged))
+  )
+  alt$AIC <- -2 * alt$logLik + 2 * alt$free
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(
+    paste0(.fence, "{r}"), "#| label: tbl-alt-model",
+    "#| tbl-cap: \"The reported model against the alternative\"", "knitr::kable(alt, digits = 4)", .fence
+  ), envir = environment(), quiet = TRUE), sep = "\n")
+}
+```
+
+```{r}
+#| label: alt-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+# The two models are nested by one mu only when the larger is the smaller plus
+# one constant phase, and every phase they share has the same type, fixed set
+# and fixed values. Only then is the smaller the larger with that mu at zero.
+same_phase <- function(a, b) {
+  identical(a$type, b$type) && setequal(a$fixed, b$fixed) &&
+    all(vapply(a$fixed, function(p) isTRUE(all.equal(a[[p]], b[[p]])), logical(1)))
+}
+nested_by_mu <- function(big, small) {
+  extra <- setdiff(names(big), names(small))
+  length(extra) == 1L && all(names(small) %in% names(big)) && identical(big[[extra]]$type, "constant") &&
+    all(vapply(names(small), function(nm) same_phase(big[[nm]], small[[nm]]), logical(1)))
+}
+if (!is.null(ALT_PHASES) && !all(alt$converged)) {
+  callout("caution", "The comparison is inconclusive", paste(
+    "The", paste(alt$model[!alt$converged], collapse = " and "), "fit did not converge, so its log-likelihood",
+    "is where the optimizer stopped and no model can be chosen from it. Raise `maxit`, or start the alternative",
+    "nearer its optimum with `ALT_THETA`, and render again."
+  ))
+} else if (!is.null(ALT_PHASES)) {
+  big <- which.max(alt$free)
+  small <- 3L - big
+  model_phases <- list(phases, ALT_PHASES)
+  df <- alt$free[big] - alt$free[small]
+  lr <- 2 * (alt$logLik[big] - alt$logLik[small])
+  # Nested by one mu, the smaller model holds it at zero, the boundary of its
+  # range, so the reference is a 50:50 mixture of chi-square on 0 and on 1 df:
+  # half the usual p. Otherwise no chi-square applies, and AIC decides.
+  p <- if (df == 1L && nested_by_mu(model_phases[[big]], model_phases[[small]])) {
+    stats::pchisq(lr, 1, lower.tail = FALSE) / 2
+  }
+  keep <- if (!is.null(p)) {
+    if (p < 0.05) alt$model[big] else alt$model[small]
+  } else {
+    alt$model[which.min(alt$AIC)]
+  }
+  callout("note", sprintf("The %s model is preferred", keep), c(
+    sprintf("Likelihood ratio %.4g on %d free parameter%s between them.", lr, df, if (df == 1L) "" else "s"),
+    if (!is.null(p)) {
+      sprintf(paste("p = %.4g, half the chi-square p on 1 df, because the smaller model holds the extra constant",
+                    "phase's mu at zero, the boundary of its range."), p)
+    } else {
+      paste("The two are not the same model but for one constant phase's mu, with every shared phase held alike,",
+            "so no chi-square applies; the choice is by AIC.")
+    },
+    if (keep == "alternative") {
+      paste("**Make it the reported model**: copy `ALT_PHASES` and `ALT_THETA` into `phases` and `theta0` in the",
+            "study choices, set both back to NULL, render again, and say in the Model section why the phase was",
+            "added or removed.")
+    } else {
+      "Keep the reported model, and say in the Model section that the alternative was fitted and not chosen."
+    }
+  ))
+}
+```
 
 ### Fit 3 — `noconserve` sensitivity
 
@@ -631,6 +954,24 @@ se <- if (se_available) {
   setNames(rep(NA_real_, length(cf)), names(cf))
 }
 
+# A g3 phase with alpha held at 1 is G3 = (t/tau)^(gamma * eta): gamma and eta
+# are one parameter. TemporalHazard fits it with tau at 1 and the product in ONE
+# of the two, as PROC HAZARD does, and records that in fit$held. Which one
+# depends on the fixed set: a fixed eta of 1.24 comes back as gamma = 1.24 and
+# eta = 1, so `late.eta` alone would report 1. ETA below is the product, and its
+# standard error is that of whichever of the two was estimated (the other is
+# held, with no standard error).
+late_product <- any(vapply(fit_det$fit$held, function(h) {
+  identical(h$mechanism, "g3_alpha_one") && identical(h$phase, "late")
+}, logical(1)))
+eta_late <- if (late_product) cf[["late.gamma"]] * cf[["late.eta"]] else cf[["late.eta"]]
+eta_late_se <- if (late_product) {
+  s <- se[c("late.gamma", "late.eta")]
+  if (any(is.finite(s))) s[is.finite(s)][[1L]] else NA_real_
+} else {
+  se[["late.eta"]]
+}
+
 # EDIT: map your coefficients to their natural scale, and to the SAS names a
 # reader will be comparing against. exp() where R reports a log, identity where
 # it already reports the natural value.
@@ -638,10 +979,10 @@ est <- data.frame(
   parameter     = c("MUE", "THALF", "NU", "M", "MUL", "ETA"),
   estimate      = c(exp(cf[["early.log_mu"]]), exp(cf[["early.log_t_half"]]),
                     cf[["early.nu"]], cf[["early.m"]],
-                    exp(cf[["late.log_mu"]]), cf[["late.eta"]]),
+                    exp(cf[["late.log_mu"]]), eta_late),
   se_on_r_scale = c(se[["early.log_mu"]], se[["early.log_t_half"]],
                     se[["early.nu"]], se[["early.m"]],
-                    se[["late.log_mu"]], se[["late.eta"]]),
+                    se[["late.log_mu"]], eta_late_se),
   r_scale       = c("log", "log", "natural", "natural", "log", "natural"),
   row.names     = NULL
 )

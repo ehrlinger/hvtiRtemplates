@@ -53,7 +53,7 @@ test_that("hp migrates the reporting grid and the plotting horizon from PROC HAZ
   expect_true(any(grepl("INHAZ=est.hzdead", hp_region(out$job, "hp-upstream"), fixed = TRUE)))
   # What the SAS cannot say keeps its marker: which hz fit, and the figure units.
   expect_true(any(grepl("EDIT: upstream fit", out$job)))
-  expect_true(any(grepl("EDIT: the display units", out$job)))
+  expect_true(any(grepl("EDIT: the unit TIME is recorded in", out$job)))
   expect_true(any(grepl("EDIT: name the SAS job", out$job)))
   expect_identical(hp_section(out$report, "Unresolved"), c("", "None recorded.", ""))
   # No CLEVEL= in the SAS: the template's +/-1 SD stands, unmarked.

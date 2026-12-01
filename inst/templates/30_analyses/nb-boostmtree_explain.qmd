@@ -99,7 +99,7 @@ suppressPackageStartupMessages({
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -140,7 +140,7 @@ N_VIMP <- 10
 # EDIT: cores for the importance runs, one run per core. Each core is a forked copy
 # of R holding the fit, so memory limits CORES on a large study. Not part of any
 # cache key: cache_fit() seeds every run, so results do not depend on it.
-CORES <- if (.Platform$OS.type == "windows") 1L else 4L
+CORES <- if (.Platform$OS.type == "windows") 1 else 4
 
 # EDIT: seeds the importance runs, run j on fit i under SEED + j + 1000 * i (the SEED
 # fit is fit 0), so no two runs share a permutation, and the sample of patients the
@@ -157,7 +157,8 @@ N_TRACES <- 100
 # render instead of returning the old fit; TRUE recomputes it.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("nb-boostmtree_explain-importance"). The names are the
 # file names, listed for each template in the templates README.

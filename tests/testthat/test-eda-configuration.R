@@ -23,7 +23,8 @@ test_that("jobs present their study choices before reading data", {
     `hm.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "TIME", "EVENT", "SAS_JOB", "SAS_MACRO",
                  "SHAPE_PARAMS", "DECILE_TIME"),
     `dc-trends.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "TRENDS", "XBREAKS", "SUBGROUPS"),
-    `hp.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "years", "t_max", "TIME", "EVENT"),
+    `hp.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "years", "t_max", "TIME", "EVENT", "DATA_UNIT",
+                 "PLOT_UNIT", "STEPS", "CI_TIMES"),
     `hs-concordance.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "TIME", "EVENT", "MODELS", "GROUP",
                              "HORIZON", "CARRY", "OVERLAP", "CROSS_STUDY"),
     `hs-setup.qmd` = c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "KEY", "TIME", "EVENT", "HORIZONS", "AGE_COL",
@@ -51,6 +52,9 @@ test_that("jobs present their study choices before reading data", {
     for (at in grep("^#\\| label: (tbl-data|models)$", lines)) {
       drop[seq.int(at, at + which(lines[(at + 1L):length(lines)] == "```")[[1L]])] <- TRUE
     }
+    # hz refills theta0's fixed positions from `phases` after the study choices
+    # (TemporalHazard#743); the author still edits theta0 in one place.
+    drop[lines == "theta0 <- .filled$theta"] <- TRUE
     outside <- lines[!drop]
     for (name in required[[basename(file)]]) {
       expect_true(any(grepl(paste0("^", name, "[[:space:]]*<-"), choices)),
