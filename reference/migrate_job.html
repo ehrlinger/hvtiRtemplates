@@ -143,7 +143,7 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code> and <code>hs-setup</code>, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code> and <code>bd</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -179,6 +179,13 @@ age, sex and race columns, <code>TABLE</code> and <code>SCALE</code>, taking the
 defaults for an omitted argument. <code>VINTAGE</code> and <code>HORIZONS</code> keep their
 <code>EDIT:</code> markers: <code>%USMATCHD</code> takes no vintage. An <code>hs</code> SAS filename names
 no qualifier, so pass <code>qualifier = "setup"</code>.
+The <code>bd</code> converter reads the <code>if ... then delete</code> statements of the
+DATA step that reads the master (<code>set &lt;libref&gt;.built</code>) into <code>EXCLUDE</code>,
+each written to give SAS's answer for a missing value, which SAS
+compares as lower than every number. A condition it cannot translate
+exactly stays in <code>EXCLUDE</code> as a comment marked <code>EDIT:</code>. The reasons
+keep an <code>EDIT:</code> marker, since the SAS gives none, and <code>MASTER</code>,
+<code>KEEP</code>, <code>COHORT</code> and the derive chunk are left for review.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
