@@ -92,14 +92,14 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac`, `hz` and `hm`, each interpreting its own source choices;
-choices the interpreter does not recognize remain for review. The `ac`
-converter reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
-(`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
-(`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
-and `DATASET` from `IN=` or the DATA step's one plain `SET`. The DATA
-steps themselves are left for review. The `hz` converter reads PROC
-HAZARD through
+`dc-eda`, `ac`, `hz`, `hm` and `hp`, each interpreting its own source
+choices; choices the interpreter does not recognize remain for review.
+The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
+`EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
+`EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
+`REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
+The DATA steps themselves are left for review. The `hz` converter reads
+PROC HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -115,8 +115,16 @@ HAZARD `SELECTION` screen through the same translator, passing over a
 `SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry and stay levels, the
 step limit and `DECILE_TIME` from `%deciles`. The template reads the
 candidate lists from the SAS itself, so the covariates' marker goes only
-when the screen offers them in `early` and `late` blocks. Legacy EDA
-reports migrate into `dc-eda` with
+when the screen offers them in `early` and `late` blocks. The `hp`
+converter reads PROC HAZPRED's prediction grids through
+[`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
+(TemporalHazard 1.3.1 or later) and fills the reporting grid `years` and
+the plotting horizon `t_max`, in the fit's time units. It leaves
+`FIT_NAME` for review, since `INHAZ=` names a SAS dataset rather than an
+`hz` fit, and writes the member it read into the job. Grids that
+disagree, a grid the translator cannot build, `CLEVEL=` or `CLIMITS=`,
+and a job reading more than one fitted model are left for review. Legacy
+EDA reports migrate into `dc-eda` with
 `SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
 Naming a deprecated template warns and writes the job from its
 replacement; the warning carries the catalog's note, which names any
