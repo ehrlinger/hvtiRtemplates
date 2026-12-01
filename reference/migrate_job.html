@@ -143,7 +143,7 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code> and <code>hz</code>, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code> and <code>hm</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -160,6 +160,12 @@ PROC HAZARD block, for review, and flags a <code>NOCONSERVE</code> fit and an
 not carry can quote the source, so they are written into the job, not
 the report. <code>PARMS</code> holds PROC HAZARD's starting values, so
 <code>theta0</code> keeps an <code>EDIT:</code> marker to be checked against the listing.
+The <code>hm</code> converter finds the one PROC HAZARD <code>SELECTION</code> screen through the
+same translator, passing over a <code>maxsteps=0</code> refit and a macro the file
+never calls, and fills <code>SAS_JOB</code>, <code>SAS_MACRO</code>, <code>SHAPE_PARAMS</code>, the entry
+and stay levels, the step limit and <code>DECILE_TIME</code> from <code>%deciles</code>. The
+template reads the candidate lists from the SAS itself, so the covariates'
+marker goes only when the screen offers them in <code>early</code> and <code>late</code> blocks.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its

@@ -92,7 +92,7 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac` and `hz`, each interpreting its own source choices;
+`dc-eda`, `ac`, `hz` and `hm`, each interpreting its own source choices;
 choices the interpreter does not recognize remain for review. The `ac`
 converter reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
 (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
@@ -109,9 +109,16 @@ and flags a `NOCONSERVE` fit and an `EVENT` count above 1 in the data.
 The translator's reasons for what it could not carry can quote the
 source, so they are written into the job, not the report. `PARMS` holds
 PROC HAZARD's starting values, so `theta0` keeps an `EDIT:` marker to be
-checked against the listing. Legacy EDA reports migrate into `dc-eda`
-with `SECTIONS <- c("continuous", "percent", "count")`, the pages they
-drew. Naming a deprecated template warns and writes the job from its
+checked against the listing. The `hm` converter finds the one PROC
+HAZARD `SELECTION` screen through the same translator, passing over a
+`maxsteps=0` refit and a macro the file never calls, and fills
+`SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry and stay levels, the
+step limit and `DECILE_TIME` from `%deciles`. The template reads the
+candidate lists from the SAS itself, so the covariates' marker goes only
+when the screen offers them in `early` and `late` blocks. Legacy EDA
+reports migrate into `dc-eda` with
+`SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
+Naming a deprecated template warns and writes the job from its
 replacement; the warning carries the catalog's note, which names any
 other template the old one's output moved to. Naming a template by its
 name before a rename, such as `dp-trends`, is an error naming the new
