@@ -56,11 +56,23 @@ test_that("the bundle must be the one that made the match: by digest, then by sc
   old <- ms
   attr(old, "ps_bundle") <- NULL
   rewrite(old)
-  expect_error(cox_eval(s$job), "records no propensity bundle.*upgrade_job")
+  expect_error(cox_eval(s$job), "does not record its propensity bundle.*upgrade_job")
+
+  # A record from before the estimand was recorded with it.
+  no_estimand <- ms
+  attr(no_estimand, "ps_bundle")$estimand <- NULL
+  rewrite(no_estimand)
+  expect_error(cox_eval(s$job), "does not record its propensity bundle.*upgrade_job")
+
+  # The captions name the estimand cm-match recorded, not one read from the weights.
+  ate <- ms
+  attr(ate, "ps_bundle")$estimand <- "ATE"
+  rewrite(ate)
+  expect_match(cox_eval(s$job)$.cap_hr, "ATE weights", fixed = TRUE)
 
   # A match made on another bundle.
   other <- ms
-  attr(other, "ps_bundle") <- list(file = "other.rds", sha256 = strrep("0", 64))
+  attr(other, "ps_bundle") <- list(file = "other.rds", sha256 = strrep("0", 64), estimand = "ATT")
   rewrite(other)
   expect_error(cox_eval(s$job), "made on other.rds, not on the bundle this job read")
 

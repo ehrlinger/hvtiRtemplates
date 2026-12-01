@@ -3,4 +3,5 @@
   clustered on the pair, so a marginal hazard ratio) and weighted. It also draws matched and weighted Kaplan-Meier
   curves with the numbers at risk, runs the proportional hazards check, and saves `cm-cox-report.rds` for an `ar`
   document. It stops unless the propensity bundle it reads is the one the match was made on, by its SHA-256 and by
-  its scores. The weighted curves need `hv_survival(weights_col =)` from hvtiPlotR (hvtiPlotR#272).
+  its scores. `cm-match` now records the weights' estimand with its bundle record, so `cm-cox` names it; a
+  `match_set` written without it stops `cm-cox` with the job to upgrade. The weighted curves need `hv_survival(weights_col =)` from hvtiPlotR (hvtiPlotR#272).

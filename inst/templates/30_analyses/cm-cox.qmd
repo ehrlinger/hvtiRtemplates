@@ -176,10 +176,11 @@ for (.col in c(TIME, EVENT)) {
 # SHA-256 of its bytes. Patient IDs cannot show which model made a match, since
 # two models score the same patients, so the bytes are compared.
 .made_by <- attr(d, "ps_bundle", exact = TRUE)
-if (is.null(.made_by$sha256)) {
-  stop(DATASET, " records no propensity bundle: it was written by a cm-match job copied before the bundle was ",
-       "recorded. Upgrade that job with hvtiRtemplates::upgrade_job() and review the upgrade, render it with ",
-       "REGISTER <- FALSE, read the draft, then render it with REGISTER <- TRUE to register the new set.", call. = FALSE)
+if (is.null(.made_by$sha256) || !isTRUE(.made_by$estimand %in% c("ATT", "ATE", "ATC"))) {
+  stop(DATASET, " does not record its propensity bundle and the weights' estimand: it was written by a cm-match job ",
+       "copied before they were recorded. Upgrade that job with hvtiRtemplates::upgrade_job() and review the ",
+       "upgrade, render it with REGISTER <- FALSE, read the draft, then render it with REGISTER <- TRUE to register ",
+       "the new set.", call. = FALSE)
 }
 if (!identical(.made_by$sha256, .model_read$record$sha256)) {
   stop("The match was made on ", .made_by$file, ", not on the bundle this job read (", basename(MODEL_PATH), "): ",
@@ -249,16 +250,8 @@ for (.lev in levels(dm$arm)) {
          call. = FALSE)
   }
 }
-# The estimand the weights carry, read from the weights, since match_set does not
-# record cm-match's ESTIMAND: ATT weights every treated patient 1, ATC every
-# control 1, and ATE neither. Trimming caps only the other group's weights.
-.estimand <- if (all(dw$weight[dw$arm == .treated] == 1)) {
-  "ATT"
-} else if (all(dw$weight[dw$arm != .treated] == 1)) {
-  "ATC"
-} else {
-  "ATE"
-}
+# The estimand the weights carry, as cm-match recorded it with match_set.
+.estimand <- .made_by$estimand
 .cap_hr <- paste0("Hazard ratio, ", .treated, " versus ", levels(dd$arm)[1L], ": crude, matched (the primary result, ",
                   "variance clustered on the pair) and weighted (", .estimand, " weights, robust variance). Efron ties")
 .cap_km_weighted <- paste0("Kaplan-Meier curves by treatment, weighted (", .estimand, " weights), with the unweighted ",
