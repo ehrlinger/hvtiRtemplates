@@ -784,15 +784,20 @@ km_views <- function(fit) {
 }
 
 # The manuscript figure: the curve in the house theme, with patients at risk beneath it.
-km_figure <- function(strata = NULL) {
-  dd <- ac_data[hvtiRtemplates::life_table_keep(ac_data, TIME, EVENT, strata), , drop = FALSE]
+km_figure <- function(strata = NULL, data = ac_data) {
+  dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
-  # The strata in the order the tables list them.
-  if (!is.null(strata)) dd[[strata]] <- factor(as.character(dd[[strata]]), levels = attr(strata_fits[[strata]], "counts")$stratum)
+  # The strata in the order the tables list them; a grouping made in Exploration has
+  # no table above, so its own life table gives the order.
+  if (!is.null(strata)) {
+    .fit <- if (!is.null(strata_fits[[strata]])) strata_fits[[strata]] else
+      hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL)
+    dd[[strata]] <- factor(as.character(dd[[strata]]), levels = attr(.fit, "counts")$stratum)
+  }
   at <- risk_times(plot_max)
   # The numbers at risk are the tables' own, counted after each time, so the
   # figure and the tables agree where a patient is followed to exactly that time.
-  risk <- hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
+  risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
                      report_time = risk$time, n.risk = risk$n_risk)
   hv <- hvtiPlotR::hv_survival(dd, time_col = TIME, event_col = EVENT, group_col = strata,
@@ -899,7 +904,7 @@ km_figure <- function(strata = NULL) {
   # bar and the table row for its time give the same limits.
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
-    ci <- hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
+    ci <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
     ci <- ci[!is.na(ci$cl_lower), , drop = FALSE]
     ci$strata <- if (is.null(strata)) rep("All", nrow(ci)) else factor(ci$stratum, levels = levels(dd[[strata]]))
     # The time asked for, which sets the bars' width below.

@@ -623,6 +623,23 @@ test_that("EXTEND ends the curve at the last event and carries its estimate on, 
 test_that("ac names its cohort ac_data, not d", {
   src <- readLines(hazard_template("ac"), warn = FALSE)
   # A bare d, assigned or read, would bring back the name analysts cannot trust at the console.
-  expect_false(any(grepl("(^|[^.A-Za-z0-9_])d(\\$|\\[\\[| <- )", src)), info = "a bare d in ac.qmd")
+  expect_false(any(grepl("(^|[^.A-Za-z0-9_])d(\\$|\\[\\[| <- |,|\\))", src)), info = "a bare d in ac.qmd")
   expect_true(any(grepl("^ac_data <- job_data\\$data$", src)))
+})
+
+test_that("km_figure draws the data it is given, and a grouping STRATA does not name", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  sub <- env$ac_data[env$ac_data$age >= stats::median(env$ac_data$age), ]
+  sub$older <- ifelse(sub$age >= stats::quantile(sub$age, 0.75), "top", "rest")
+  # A subset changes the curve: the function reads data, not the job's cohort.
+  whole <- built_layers(env$km_figure()[[1]])$GeomLine
+  part <- built_layers(env$km_figure(data = sub)[[1]])$GeomLine
+  expect_false(identical(whole$y, part$y))
+  # A grouping made here, absent from strata_fits, still draws, one curve per level.
+  layers <- built_layers(env$km_figure("older", data = sub)[[1]])
+  expect_setequal(unique(layers$GeomLine$group), 1:2)
+  # Without data the figure is the job's own.
+  expect_identical(built_layers(env$km_figure()[[1]])$GeomLine,
+                   built_layers(env$km_figure(data = env$ac_data)[[1]])$GeomLine)
 })
