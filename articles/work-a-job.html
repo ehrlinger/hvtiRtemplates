@@ -63,7 +63,7 @@
       <h1>Work a job, from template to final report</h1>
 
       <p class="author">John Ehrlinger</p>
-      <p class="date">2026-11-30</p>
+      <p class="date">2026-12-01</p>
 
       <small class="dont-index">Source: <a href="https://github.com/ehrlinger/hvtiRtemplates/blob/main/vignettes/work-a-job.qmd" class="external-link"><code>vignettes/work-a-job.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -112,8 +112,8 @@
 <p><strong>The report tells you.</strong> Render the job (next section) and the top of the report carries a DRAFT banner listing every marker still in the file, with the first words of each line. A new <code>dc-gfup</code> job starts with twenty-one:</p>
 <pre><code>21 unresolved EDIT: marker(s) remain in this job:
   - &lt;!-- EDIT: name the job this replaces (descriptive/dc.gfup). --&gt;
-  - # EDIT: the registered dataset this job reads ("built" is the study dataset).
-  - # EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+  - # EDIT: the dataset this job reads, by the name _study.yml registers it under.
+  - # EDIT: a named subset of the study dataset, such as the CABG patients alone,
   ...</code></pre>
 <p><strong>RStudio finds them.</strong> With the job open, press Ctrl+F (Cmd+F on a Mac), type <code>EDIT:</code> and step through the matches with Enter. In most templates the bulk of them sit together under the heading <em>Study choices</em>, near the top, so most of the work is in one place.</p>
 <p><strong>The console lists them, with line numbers.</strong> This prints the line number and text of each marker left in the job, which is handy for a long job:</p>

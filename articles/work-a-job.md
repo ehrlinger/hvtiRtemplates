@@ -97,8 +97,8 @@ twenty-one:
 
     21 unresolved EDIT: marker(s) remain in this job:
       - <!-- EDIT: name the job this replaces (descriptive/dc.gfup). -->
-      - # EDIT: the registered dataset this job reads ("built" is the study dataset).
-      - # EDIT: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+      - # EDIT: the dataset this job reads, by the name _study.yml registers it under.
+      - # EDIT: a named subset of the study dataset, such as the CABG patients alone,
       ...
 
 **RStudio finds them.** With the job open, press Ctrl+F (Cmd+F on a
