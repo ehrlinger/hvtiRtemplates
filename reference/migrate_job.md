@@ -92,14 +92,14 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac`, `hz`, `hm` and `hp`, each interpreting its own source
-choices; choices the interpreter does not recognize remain for review.
-The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
-`EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
-`EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
-`REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
-The DATA steps themselves are left for review. The `hz` converter reads
-PROC HAZARD through
+`dc-eda`, `ac`, `hz`, `hm`, `hp` and `hs-setup`, each interpreting its
+own source choices; choices the interpreter does not recognize remain
+for review. The `ac` converter reads the job's `%KAPLAN` calls and fills
+`TIME` and `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`),
+`CLEVEL`, `EVENT_ONLY` (`PEVENT=`), the reporting times when the calls
+report at `REPINTS=`, and `DATASET` from `IN=` or the DATA step's one
+plain `SET`. The DATA steps themselves are left for review. The `hz`
+converter reads PROC HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -123,19 +123,23 @@ the plotting horizon `t_max`, in the fit's time units. It leaves
 `FIT_NAME` for review, since `INHAZ=` names a SAS dataset rather than an
 `hz` fit, and writes the member it read into the job. Grids that
 disagree, a grid the translator cannot build, `CLEVEL=` or `CLIMITS=`,
-and a job reading more than one fitted model are left for review. Legacy
-EDA reports migrate into `dc-eda` with
-`SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
-Naming a deprecated template warns and writes the job from its
-replacement; the warning carries the catalog's note, which names any
-other template the old one's output moved to. Naming a template by its
-name before a rename, such as `dp-trends`, is an error naming the new
-one, `dc-trends`; a legacy source whose own file name carries the old
-name, such as `dp.trends.sas`, migrates into the renamed template
-without a warning, since that name is not the caller's to change. A
-template with no converter yet still migrates: it is scaffolded with
-every `EDIT:` marker kept, the evidence travels with it, and the report
-says the migration adapter is not yet available.
+and a job reading more than one fitted model are left for review. The
+`hs-setup` converter reads the job's `%USMATCHD` call and fills the age,
+sex and race columns, `TABLE` and `SCALE`, taking the macro's defaults
+for an omitted argument. `VINTAGE` and `HORIZONS` keep their `EDIT:`
+markers: `%USMATCHD` takes no vintage. An `hs` SAS filename names no
+qualifier, so pass `qualifier = "setup"`. Legacy EDA reports migrate
+into `dc-eda` with `SECTIONS <- c("continuous", "percent", "count")`,
+the pages they drew. Naming a deprecated template warns and writes the
+job from its replacement; the warning carries the catalog's note, which
+names any other template the old one's output moved to. Naming a
+template by its name before a rename, such as `dp-trends`, is an error
+naming the new one, `dc-trends`; a legacy source whose own file name
+carries the old name, such as `dp.trends.sas`, migrates into the renamed
+template without a warning, since that name is not the caller's to
+change. A template with no converter yet still migrates: it is
+scaffolded with every `EDIT:` marker kept, the evidence travels with it,
+and the report says the migration adapter is not yet available.
 
 Relative `path`, `lst_path`, `log_path` and `reference_path` paths
 resolve against the working directory, as in any R function; `root` only
