@@ -101,7 +101,8 @@ The \code{hp} converter reads PROC HAZPRED's prediction grids through
 fills the reporting grid \code{years} and the plotting horizon \code{t_max}, in the
 fit's time units. It leaves \code{FIT_NAME} for review, since \verb{INHAZ=} names a
 SAS dataset rather than an \code{hz} fit, and writes the member it read into the
-job. Grids that disagree, a grid the translator cannot build, \verb{CLEVEL=} and
+job. Grids that disagree, a grid the translator cannot build, \verb{CLEVEL=} or
+\verb{CLIMITS=}, and
 a job reading more than one fitted model are left for review.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they

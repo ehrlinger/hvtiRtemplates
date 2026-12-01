@@ -238,3 +238,43 @@ test_that("hp withholds DATALINES records from the report and marks the job for 
   expect_true(any(grepl("EDIT: review withheld SAS source", out$job)))
   expect_identical(hp_horizons(out$job)$t_max, 5)
 })
+
+test_that("hp reads PROC HAZPRED inside the %HAZPRED( ); wrapper, on its line or above it", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  same_line <- c(reporting_grid, plotting_grid,
+                 "%hazpred(proc hazpred data=predict inhaz=est.hzdead out=p_predict; time years;);",
+                 "%hazpred(proc hazpred data=plot inhaz=est.hzdead out=p_plot;", "  time years;);")
+  above <- c(reporting_grid, plotting_grid, "%hazpred(", "proc hazpred data=predict inhaz=est.hzdead out=p_predict;",
+             "  time years;", ");", hazpred("plot"))
+  for (sas in list(same_line, above)) {
+    out <- hp_migrate(sas)
+    env <- hp_horizons(out$job)
+    expect_equal(env$years, c(30 / 365.2425, 3 / 12, 6 / 12, 1:10))
+    expect_identical(env$t_max, 5)
+    expect_identical(hp_section(out$report, "Unresolved"), c("", "None recorded.", ""))
+    wrapper <- seq.int(length(reporting_grid) + length(plotting_grid) + 1L, length(sas))
+    expect_true(all(setdiff(wrapper, grep("^\\s*run;$", sas)) %in% hp_lines(hp_section(out$report, "Translated"))))
+  }
+})
+
+test_that("a PROC HAZPRED header continued onto the next line still names the grid step it reads", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  sas <- c(reporting_grid, plotting_grid, "proc hazpred", "  data=predict inhaz=est.hzdead out=p_predict;",
+           "  time years;", "run;", hazpred("plot"), "data predict; set p_predict; keep years _surviv;", "run;")
+  out <- hp_migrate(sas)
+  translated <- hp_lines(hp_section(out$report, "Translated"))
+  # The grid step before PROC HAZPRED is the one it read, not the later redefinition.
+  expect_true(2L %in% translated)
+  later <- length(sas) - 1L
+  expect_false(later %in% translated)
+  expect_true(later %in% hp_lines(hp_section(out$report, "Unresolved")))
+})
+
+test_that("CLIMITS= marks the confidence level as CLEVEL= does", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(reporting_grid, plotting_grid, hazpred("predict", options = " climits=0.95"), hazpred("plot")))
+  clevel <- hp_region(out$job, "hp-clevel")
+  expect_true(any(grepl("^# EDIT: the SAS job's PROC HAZPRED set CLIMITS=", clevel)))
+  expect_true(any(startsWith(clevel, "CLEVEL <- 0.68268948")))
+  expect_true(any(grepl("HAZPRED's CLIMITS= is not migrated", hp_section(out$report, "Unresolved"), fixed = TRUE)))
+})

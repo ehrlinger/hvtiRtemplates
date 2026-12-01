@@ -103,7 +103,9 @@
   comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(code)) & !withheld
   blank <- !nzchar(trimws(code))
   text[comment] <- "[comment]"
-  step_start <- grepl("^\\s*(proc|data)\\s+[a-z_&%]", code)
+  # A PROC HAZPRED may sit inside the %HAZPRED( ... ); wrapper, on its line or alone above it.
+  wrap_open <- grepl("^\\s*%hazpred\\s*\\(", code)
+  step_start <- grepl("^\\s*(%hazpred\\s*\\(\\s*)?(proc|data)\\s+[a-z_&%]", code) | wrap_open
   # A line of nothing but run; and quit; statements, and any line holding one.
   ends_step <- grepl("^\\s*((run|quit)\\s*;\\s*)+$", code)
   has_end <- grepl("(^|;)\\s*(run|quit)\\s*;", code)
@@ -117,8 +119,24 @@
     lines <- seq.int(s, last)
     lines[!comment[lines] & !blank[lines]]
   }
+  # Each PROC HAZPRED block's lines, and its header up to the PROC statement's
+  # semicolon, which may continue onto later lines. A wrapped block ends at the
+  # wrapper's closing );.
   hazpred <- integer()
-  for (s in grep("^\\s*proc\\s+hazpred\\b", code)) hazpred <- c(hazpred, step_lines(s))
+  headers <- character()
+  for (s in grep("^\\s*(%hazpred\\s*\\(\\s*)?proc\\s+hazpred\\b", code)) {
+    open_above <- s > 1L && grepl("^\\s*%hazpred\\s*\\(\\s*$", code[[s - 1L]])
+    if (wrap_open[[s]] || open_above) {
+      close <- which(seq_along(code) >= s & grepl("(;\\s*|^\\s*)\\)\\s*;\\s*$", code))
+      lines <- seq.int(if (open_above) s - 1L else s, if (length(close)) close[[1L]] else length(code))
+      lines <- lines[!comment[lines] & !blank[lines]]
+    } else {
+      lines <- step_lines(s)
+    }
+    hazpred <- c(hazpred, lines)
+    statement <- sub(";.*$", "", sub("^.*?proc\\s+hazpred\\b", "", paste(code[lines[lines >= s]], collapse = " "), perl = TRUE))
+    headers[[as.character(s)]] <- statement
+  }
   original <- function(name) {
     begin <- match(paste0("# MIGRATE-BEGIN: ", name), trimws(template))
     end <- match(paste0("# MIGRATE-END: ", name), trimws(template))
@@ -201,7 +219,7 @@
     out <- integer()
     # The last DATA step of that name before the PROC HAZPRED that reads it.
     for (n in names) {
-      reads <- grep(paste0("^\\s*proc\\s+hazpred\\b.*\\bdata\\s*=\\s*(work\\.)?", n, "\\b"), code)
+      reads <- as.integer(names(headers)[grepl(paste0("\\bdata\\s*=\\s*(work\\.)?", n, "\\b"), headers)])
       steps <- grep(paste0("^\\s*data\\s+(work\\.)?", n, "\\b"), code)
       if (length(reads)) steps <- steps[steps < reads[[1L]]]
       if (length(steps)) out <- c(out, step_lines(steps[[length(steps)]]))
@@ -275,9 +293,19 @@
   # A PROC HAZPRED that sets CLEVEL= asked for bands other than the template's
   # +/-1 SD. The level is not migrated, since hp draws its bands beside ac's,
   # but the job must not render on 0.68268948 until someone has chosen it.
-  if (any(grepl("\\bclevel\\s*=", code[hazpred]))) {
-    marker <- c("# EDIT: the SAS job's PROC HAZPRED set CLEVEL=. Set CLEVEL to match it, or keep +/-1 SD on purpose;",
-                "# the migration report has the row.")
+  # CLIMITS= is the same choice: the translator carries it into predict()'s
+  # level, so it reaches the report only from here.
+  levels <- c("CLEVEL", "CLIMITS")[c(any(grepl("\\bclevel\\s*=", code[hazpred])), any(grepl("\\bclimits\\s*=", code[hazpred])))]
+  if ("CLIMITS" %in% levels && !"CLIMITS" %in% toupper(unresolved$text)) {
+    unresolved <- rbind(unresolved, flag("CLIMITS", paste(
+      "HAZPRED's CLIMITS= is not migrated. The template's bands are +/-1 SD (CLEVEL <- 0.68268948); change",
+      "CLEVEL by hand if the SAS job asked for another level."
+    )))
+  }
+  if (length(levels)) {
+    marker <- c(paste0("# EDIT: the SAS job's PROC HAZPRED set ", paste0(levels, "=", collapse = " and "),
+                       ". Set CLEVEL to match it, or keep +/-1 SD on"),
+                "# purpose; the migration report has the row.")
     regions[["hp-clevel"]] <- paste(c(marker, original("hp-clevel")), collapse = "\n")
   }
 

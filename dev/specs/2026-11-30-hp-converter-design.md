@@ -51,8 +51,12 @@ job runs these tests rather than skipping them.
 - **`FIT_NAME`, `KM_NAME`.** `INHAZ=` names a SAS dataset, not an `hz` artifact; the
   converter writes the member it read into the job beside the marker. More than one
   distinct `INHAZ=` is a stratified job, which reads per-stratum fits, and is reported.
-- **`CLEVEL=` on HAZPRED**, which the translator does not read. The template fixes ±1 SD;
-  a job that asked for something else is reported.
+- **`CLEVEL=` or `CLIMITS=` on HAZPRED.** The translator does not read `CLEVEL=`, and
+  carries `CLIMITS=` into `predict()`'s level. Either way the template keeps ±1 SD (John's
+  decision, 2026-12-01): the job's `CLEVEL` gets an `EDIT:` marker and the report a row.
+- A HAZPRED inside the `%HAZPRED( ... );` wrapper, on the PROC's line or alone above it, is
+  read like a bare one, and its block ends at the wrapper's closing `);`. A PROC header
+  continued onto later lines is read to its semicolon to find the `DATA=` it reads.
 - **Every line outside a grid DATA step and a HAZPRED block**: the figure code and any
   other DATA step. `LIBNAME` is Ignored: `hp` reads `hz`'s estimates by set.
 - The opening prose and the display-units comment keep their markers.
