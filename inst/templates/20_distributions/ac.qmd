@@ -363,21 +363,16 @@ if (!is.null(job_data$attrition)) {
 cc <- cohort_counts(ac_data, time_col = TIME, event_col = EVENT)
 if (!is.null(EXPECTED)) assert_cohort(ac_data, expected = EXPECTED, time_col = TIME, event_col = EVENT)
 
-# A time of zero, a death on the day of operation, leaves the hazard likelihood
-# undefined, and hz would stop on an optimizer error that names neither the
-# time nor the patient. ac checks too, so the first job in the chain says so.
-# The fix belongs in the dataset build, not here: a job reshapes data and never
-# corrects it, and every job reading the cohort must see the same follow-up.
+# A time of zero, a death on the day of operation, is kept: the life table
+# takes it as it is, and hz fits it as interval-censored between 0 and one day.
+# A negative time is an error in the data. Its fix belongs in the dataset build,
+# not here: a job reshapes data and never corrects it, and every job reading the
+# cohort must see the same follow-up.
 # Only rows the cohort counts are checked: a row with no EVENT is not analyzed.
-.t <- as.numeric(ac_data[[TIME]])[!is.na(ac_data[[EVENT]])]
-.n_zero <- sum(.t == 0, na.rm = TRUE)
-.n_neg  <- sum(.t < 0, na.rm = TRUE)
-if (.n_zero + .n_neg > 0) {
-  stop(TIME, " has ", .n_zero, " time(s) of exactly zero and ", .n_neg, " negative time(s). ",
-       "Correct them in the dataset build, not in this job. Move only the zeros to a small positive ",
-       "value, such as 0.00025 years as the template gallery does; moving every time up to one day ",
-       "ties the early deaths together. A negative time is an error in the data: trace it to its source.",
-       call. = FALSE)
+.n_neg <- sum(as.numeric(ac_data[[TIME]])[!is.na(ac_data[[EVENT]])] < 0, na.rm = TRUE)
+if (.n_neg > 0) {
+  stop(TIME, " has ", .n_neg, " negative time(s). Correct them in the dataset build, not in this job: ",
+       "a negative time is an error in the data, so trace it to its source.", call. = FALSE)
 }
 
 knitr::kable(data.frame(
