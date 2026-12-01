@@ -73,7 +73,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp} and \code{hs-setup}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup} and \code{bd}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -109,6 +109,13 @@ age, sex and race columns, \code{TABLE} and \code{SCALE}, taking the macro's
 defaults for an omitted argument. \code{VINTAGE} and \code{HORIZONS} keep their
 \verb{EDIT:} markers: \verb{\%USMATCHD} takes no vintage. An \code{hs} SAS filename names
 no qualifier, so pass \code{qualifier = "setup"}.
+The \code{bd} converter reads the \verb{if ... then delete} statements of the
+DATA step that reads the master (\verb{set <libref>.built}) into \code{EXCLUDE},
+each written to give SAS's answer for a missing value, which SAS
+compares as lower than every number. A condition it cannot translate
+exactly stays in \code{EXCLUDE} as a comment marked \verb{EDIT:}. The reasons
+keep an \verb{EDIT:} marker, since the SAS gives none, and \code{MASTER},
+\code{KEEP}, \code{COHORT} and the derive chunk are left for review.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its
