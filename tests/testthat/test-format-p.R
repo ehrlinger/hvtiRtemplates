@@ -7,12 +7,14 @@ test_that("a missing or impossible P value prints as NA, not as a number", {
   expect_identical(.format_p(c(NA, -0.1, 1.2)), rep(NA_character_, 3))
 })
 
-test_that("the digits match hvtiRtables' tables, which round with gtsummary", {
-  skip_if_not_installed("gtsummary")
-  # Away from the rounding boundaries, where gtsummary's half-up rounding and
-  # R's round() can disagree on the last digit.
+test_that("the digits match hvtiRtables' tables", {
+  skip_if_not_installed("hvtiRtables")
+  tables_p <- get0(".format_p", envir = asNamespace("hvtiRtables"), inherits = FALSE)
+  skip_if(is.null(tables_p), "this hvtiRtables has no .format_p()")
+  # Away from the rounding boundaries, where hvtiRtables' half-up rounding (by
+  # way of gtsummary) and R's round() can disagree on the last digit.
   p <- c(0.97, 0.63, 0.27, 0.173, 0.123, 0.0874, 0.0213, 0.00567, 0.00012)
-  expect_identical(.format_p(p), sub("^([<>]?)0\\.", "\\1.", gtsummary::style_pvalue(p, digits = 1)))
+  expect_identical(.format_p(p), tables_p(p))
 })
 
 template_lines <- function() {
@@ -34,7 +36,16 @@ test_that("every template whose table prints a P value formats it with .format_p
   # path's p_value, or an O/E frame's "p".
   prints_p <- vapply(src, function(x) any(grepl("life_table_tests\\(|\"p_value\"|\"p\"\\)\\]", x)), logical(1))
   expect_setequal(names(src)[prints_p], c("ac.qmd", "hm.qmd", "vt-fit.qmd", "hs-concordance.qmd"))
-  unformatted <- names(src)[prints_p][!vapply(src[prints_p], function(x) any(grepl(".format_p(", x, fixed = TRUE)),
-                                              logical(1))]
+  # Each table's own formatting statement, so a panel title's .format_p(r$p)
+  # cannot stand in for the table's: reverting a table drops its statement.
+  table_statement <- c(
+    "ac.qmd"             = ".tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)",
+    "hm.qmd"             = ".path$p_value <- hvtiRtemplates:::.format_p(.path$p_value)",
+    "vt-fit.qmd"         = "p = hvtiRtemplates:::.format_p(p)",
+    "hs-concordance.qmd" = "p = hvtiRtemplates:::.format_p(p)"
+  )
+  unformatted <- names(table_statement)[!vapply(names(table_statement), function(f) {
+    any(grepl(table_statement[[f]], src[[f]], fixed = TRUE))
+  }, logical(1))]
   expect_identical(unformatted, character(0))
 })
