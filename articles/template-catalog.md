@@ -29,9 +29,9 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (30): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (29): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
-- 🔴 **Not yet on the way** (10): waiting on a function in another
+- 🔴 **Not yet on the way** (11): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
   now, write it by hand.
 
@@ -146,7 +146,6 @@ as zero.
 | 🟡 In progress | `rg` | Regression trends | 45 |  |
 | 🟡 In progress | `mp` | Mixed model plot | 41 |  |
 | 🟡 In progress | `dp-spaghetti` | Descriptive plot: spaghetti | 40 |  |
-| 🟡 In progress | `cm-cox` | Cox matching: the outcome model | 35 |  |
 | 🟡 In progress | `dp-procs` | Descriptive plot: procedures over time | 35 |  |
 | 🟡 In progress | `ls` | Life table / STS | 32 |  |
 | 🟡 In progress | `si` | Single imputation | 1 |  |
@@ -154,6 +153,7 @@ as zero.
 | 🔴 Not yet on the way | `ce` | Competing events | 128 | hvtiPlotR#134 |
 | 🔴 Not yet on the way | `bn` | Bootstrap non-linear | 108 |  |
 | 🔴 Not yet on the way | `gp` | Generalized model plot | 50 | hvtiPlotR#136 |
+| 🔴 Not yet on the way | `cm-cox` | The Cox model on the matched set match_set: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check. | 35 | hvtiRtemplates#675, hvtiPlotR#272 |
 | 🔴 Not yet on the way | `mi` | Multiple imputation | 18 | hvtiRimputation |
 | 🔴 Not yet on the way | `fp` | Forest plot | 11 | hvtiPlotR#133 |
 | 🔴 Not yet on the way | `dc-boxplot` | Descriptive plot: boxplot | 9 |  |
