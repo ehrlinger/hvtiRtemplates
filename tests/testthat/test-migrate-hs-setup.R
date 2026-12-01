@@ -207,3 +207,25 @@ test_that("%USMATCHD with no parentheses takes every default", {
   expect_false(any(grepl("EDIT: population survival matching", out$job)))
   expect_identical(hs_lines(hs_section(out$report, "Translated")), 2L)
 })
+
+test_that("a comment before an argument does not hide its key", {
+  out <- hs_migrate(c("%usmatchd(age=age_op, /* matching sex */ male=sex_m);"))
+  env <- hs_choices(out$job)
+  expect_identical(env$AGE_COL, "age_op")
+  expect_identical(env$MALE_COL, "sex_m")
+})
+
+test_that("a bare call is found in masked text: a comment does not hide it, macro quoting is not a call", {
+  out <- hs_migrate(c("%usmatchd /* matching defaults */;"))
+  expect_false(any(grepl("EDIT: population survival matching", out$job)))
+  expect_identical(hs_lines(hs_section(out$report, "Translated")), 1L)
+  quoted <- hs_migrate(c("%put %nrstr(%usmatchd;);", "%usmatchd(age=age_op);"))
+  expect_identical(hs_choices(quoted$job)$AGE_COL, "age_op")
+  expect_true(1L %in% hs_lines(hs_section(quoted$report, "Unresolved")))
+})
+
+test_that("an include line holding another statement is unresolved, not ignored", {
+  out <- hs_migrate(c("filename usmatchd '/m/usmatchd.sas';", "%inc usmatchd; where dead = 1;", "%usmatchd(age=age_op);"))
+  expect_identical(hs_lines(hs_section(out$report, "Ignored")), 1L)
+  expect_true(2L %in% hs_lines(hs_section(out$report, "Unresolved")))
+})

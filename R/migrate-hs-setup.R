@@ -45,10 +45,15 @@
   text[comment] <- "[comment]"
 
   calls <- .sas_calls(source$text, "usmatchd")
-  # %usmatchd; with no parentheses takes every default.
-  for (l in grep("%usmatchd\\s*;", tolower(text))) {
-    call <- regmatches(source$text[[l]], regexpr("(?i)%usmatchd\\s*;", source$text[[l]], perl = TRUE))
-    calls[[length(calls) + 1L]] <- list(start = l, end = l, text = call)
+  # %usmatchd; with no parentheses takes every default. It is found in text
+  # with comments, strings and macro quoting masked, so %nrstr(%usmatchd;) is
+  # not a call and a comment before the semicolon does not hide one.
+  scan <- strsplit(tolower(.sas_mask_macro_quote(paste(text, collapse = "\n"))), "\n", fixed = TRUE)[[1L]]
+  length(scan) <- length(text)
+  scan[is.na(scan)] <- ""
+  for (l in grep("%usmatchd\\s*;", scan)) {
+    call <- regmatches(scan[[l]], regexpr("%usmatchd\\s*;", scan[[l]]))
+    calls[[length(calls) + 1L]] <- list(start = l, end = l, text = call, bare = TRUE)
   }
   in_call <- seq_along(text) %in% unlist(lapply(calls, function(cl) seq.int(cl$start, cl$end)))
   # FILENAME <ref> '<path naming usmatchd>' and the %INC that reads it.
@@ -57,6 +62,16 @@
   include <- grepl("^\\s*filename\\b.*usmatchd", raw) |
     grepl(paste0("%inc(lude)?\\s+(['\"][^'\"]*usmatchd", if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")"), raw)
   include <- include & !in_call
+  # An include line that also holds another statement is not ignored: the
+  # statement is left for review with the rest of the job.
+  inc_statement <- paste0("^%inc(lude)?\\s+(['\"][^'\"]*usmatchd", if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
+  for (l in which(include)) {
+    statements <- trimws(strsplit(raw[[l]], ";", fixed = TRUE)[[1L]])
+    statements <- statements[nzchar(statements)]
+    known <- grepl("^filename\\b.*usmatchd", statements) | grepl(inc_statement, statements) |
+      grepl("^options\\s+(no)?source2?$", statements)
+    if (!all(known)) include[[l]] <- FALSE
+  }
 
   ignored <- rbind(
     row(which(comment), text[comment], "Comment."),
@@ -104,7 +119,8 @@
     )))
   }
   settings <- lapply(calls, function(cl) {
-    args <- .sas_arguments(cl$text)
+    # Comments are blanked first, so a key written after one is still a key.
+    args <- .sas_arguments(paste(.sas_mask_comments(strsplit(cl$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n"))
     vapply(names(.hs_usmatchd_defaults), function(key) {
       if (is.null(args[[key]])) .hs_usmatchd_defaults[[key]] else .hs_usmatchd_value(key, args[[key]])
     }, character(1L))
@@ -161,6 +177,8 @@
   # A line holding the call and another statement: the call is read, the rest is not.
   mixed <- unlist(lapply(calls, function(cl) {
     lines <- seq.int(cl$start, cl$end)
+    # A bare call was found in the masked scan, so its line is read from there.
+    if (isTRUE(cl$bare)) return(if (nzchar(gsub("[[:space:];]", "", sub(cl$text, "", scan[[cl$start]], fixed = TRUE)))) lines)
     rest <- sub(cl$text, "", paste(source$text[lines], collapse = "\n"), fixed = TRUE)
     rest <- paste(.sas_mask_comments(strsplit(rest, "\n", fixed = TRUE)[[1L]]), collapse = "")
     if (nzchar(gsub("[[:space:];]", "", rest))) lines else integer()
