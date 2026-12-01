@@ -105,11 +105,13 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lm-model
 OUTCOME <- "outcome"                       # EDIT: binary outcome column.
 PREDICTORS <- c("age", "female")           # EDIT: model terms from the reviewed specification.
 OUTCOME_LEVELS <- c("no", "yes")           # EDIT: both accepted values, non-event then event.
 EVENT_LEVEL <- "yes"                       # EDIT: clinically meaningful event value.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL for one dataset.
+# MIGRATE-END: lm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
