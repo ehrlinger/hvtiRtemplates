@@ -100,10 +100,12 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lm-model
 OUTCOME <- "severity"                      # EDIT: ordered outcome column.
 PREDICTORS <- c("age", "female")           # EDIT: model terms.
 OUTCOME_LEVELS <- c("low", "middle", "high") # EDIT: complete order, lowest to highest.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
+# MIGRATE-END: lm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
