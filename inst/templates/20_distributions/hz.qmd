@@ -507,16 +507,6 @@ if (!is.null(START)) {
   hvtiRtemplates:::.check_start_stop(resp$start, resp$time, START, TIME)
 }
 
-# No edit here: an event at a time of zero, counted in the cohort section, is
-# fitted as interval-censored on (0, ONE_DAY]. Every other row stays exact or
-# right-censored. time and status keep the right-censored reading, with these
-# events at ONE_DAY, for the counts and the Kaplan-Meier overlay below.
-if (any(.zero)) {
-  resp$lo <- ifelse(.zero, 0, resp$time)
-  resp$hi <- ifelse(.zero, ONE_DAY, ifelse(resp$status == 1, resp$time, NA))
-  resp$time[.zero] <- ONE_DAY
-}
-
 # MIGRATE-BEGIN: hz-response-b
 # ---- Shape B: interval-censored ---------------------------------------------
 # EDIT: delete Shape A above and uncomment this, from SAS's
@@ -535,6 +525,23 @@ if (any(.zero)) {
 # resp <- data.frame(lo = lo, hi = hi)
 # knitr::kable(as.data.frame(table(`SAS status` = status_sas)))
 # MIGRATE-END: hz-response-b
+
+# No edit here: an event at a time of zero, counted in the cohort section, is
+# fitted as interval-censored on (0, ONE_DAY]. Every other row stays exact or
+# right-censored. time and status keep the right-censored reading, with these
+# events at ONE_DAY, for the counts and the Kaplan-Meier overlay below.
+# Shape B builds its own interval response, and would make each of these an
+# exact event at zero, which hazard() drops: code them there as (0, ONE_DAY].
+if (any(.zero) && !"status" %in% names(resp)) {
+  if (!isTRUE(all(resp$hi[.zero] > 0))) {
+    stop(sum(.zero), " event(s) at a ", TIME, " of zero, and Shape B replaced the response with an upper bound ",
+         "of zero for some, which hazard() drops. Code each as lo = 0, hi = ONE_DAY in Shape B.", call. = FALSE)
+  }
+} else if (any(.zero)) {
+  resp$lo <- ifelse(.zero, 0, resp$time)
+  resp$hi <- ifelse(.zero, ONE_DAY, ifelse(resp$status == 1, resp$time, NA))
+  resp$time[.zero] <- ONE_DAY
+}
 
 # ONE source of truth for the response formula. Every hazard() call below uses
 # it, so the Shape A / Shape B choice above is made once and only once. Three
@@ -968,17 +975,36 @@ check_fit(fit_nc, "noconserve")
 # under BOTH settings is the only way a reader can tell "the control did
 # nothing" from "the control had almost nothing to do" -- the two are identical
 # in the likelihood column and mean opposite things.
+# Each event at time zero, fitted on (0, ONE_DAY], is counted at ONE_DAY, as
+# resp$time holds it: predict() without newdata would read the lower bound, 0.
+.at <- if (any(.zero)) list(newdata = data.frame(time = resp$time)) else list()
 sum_lambda <- c(
-  sum(predict(fit_det, type = "cumulative_hazard")),
-  sum(predict(fit_nc, type = "cumulative_hazard"))
+  sum(do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
+  sum(do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))
 )
+# Whether conservation was APPLIED, not only asked for: TemporalHazard turns it
+# off for a response it cannot conserve, such as one with an interval-censored
+# row, and says so only in the fit's control record.
+.applied <- function(f) {
+  a <- f$spec$control$conserve_applied
+  if (is.null(a)) isTRUE(f$spec$control$conserve) else isTRUE(a)
+}
 conservation <- data.frame(
   conserve   = c(TRUE, FALSE),
+  applied    = c(.applied(fit_det), .applied(fit_nc)),
   sum_lambda = sum_lambda,
   events     = cc$n_events
 )
 conservation$excess <- conservation$sum_lambda - conservation$events
 knitr::kable(conservation, digits = 6)
+if (!conservation$applied[[1L]]) {
+  warning("Conservation of Events was asked for and NOT applied to the reported fit (TemporalHazard: ",
+          fit_det$spec$control$conserve_disabled_reason, "). ",
+          if (any(.zero)) paste0("The ", sum(.zero), " event(s) at a time of zero are interval-censored rows, which it ",
+                                 "does not conserve. "),
+          "The fit is not the conserved fit a SAS reference makes, and the noconserve row above is no contrast.",
+          call. = FALSE)
+}
 ```
 
 ## Estimates

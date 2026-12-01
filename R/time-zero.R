@@ -17,7 +17,8 @@
   warning(n, " event(s) at a ", time, " of exactly zero are fitted as interval-censored between 0 and ONE_DAY (",
           format(one_day, digits = 4), "), one day in ", time, "'s unit. hazard() would drop a time of zero, as ",
           "PROC HAZARD does, and with it every death on the day of operation. The calibration, goodness of fit and ",
-          "Kaplan-Meier overlay cannot take an interval-censored row, and place these events at one day.",
+          "Kaplan-Meier overlay cannot take an interval-censored row, and place these events at one day. ",
+          "TemporalHazard does not apply Conservation of Events to a fit with an interval-censored row.",
           call. = FALSE)
 }
 
@@ -42,9 +43,10 @@
 # time, alive at the end of the event's follow-up, or otherwise. For an event
 # that is not death, such as reoperation, a death ends follow-up for it, and the
 # count says how much of the censoring is death rather than a closing date.
-# NULL when `event` is the death itself. Times within half a day are the same time.
+# NULL when `event` is the death itself, named as `death` or timed by `death_time`.
+# Times within half a day are the same time.
 .death_censoring <- function(data, time, event, death, death_time, one_day) {
-  if (identical(event, death)) return(NULL)
+  if (identical(event, death) || identical(time, death_time)) return(NULL)
   missing <- setdiff(c(death, death_time), names(data))
   if (length(missing)) {
     stop("DEATH and DEATH_TIME name column(s) not in the data: ", paste(missing, collapse = ", "),

@@ -39,6 +39,7 @@ test_that(".death_censoring() says why each censored patient was censored", {
   expect_identical(tab2$reason, c("died: the death censored the event", "alive at the end of follow-up"))
   # Nothing when the event is the death.
   expect_null(.death_censoring(d, "iv_dead", "dead", "dead", "iv_dead", day))
+  expect_null(.death_censoring(d, "iv_dead", "death", "dead", "iv_dead", day))
   expect_error(.death_censoring(d, "reop_t", "reop", "died", "iv_dead", day), "not in the data: died")
 })
 
@@ -61,13 +62,17 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   }
   withCallingHandlers(utils::capture.output(
     hazard_run("hz", c("tbl-data", "tbl-cohort", "death-censoring", "tbl-phases", "edit-start", "edit-response",
-                       "tbl-response-check", "guard", "fit-deterministic", "noconserve", "save"), env)
+                       "tbl-response-check", "guard", "fit-deterministic", "noconserve", "tbl-conservation-binding",
+                       "save"), env)
   ), warning = keep)
   expect_true(any(grepl("^3 event\\(s\\) at a iv_dead of exactly zero are fitted as interval-censored", warned)))
   # Nothing dropped: the three deaths are in the fit as (0, one day] rows.
   expect_identical(sum(env$fit_det$data$status == 2), 3L)
   expect_false(any(grepl("dropped before fitting", warned)))
   expect_identical(as.integer(env$n_fitted), env$cc$n_events)
+  # TemporalHazard does not conserve a fit with an interval-censored row, and the report says so.
+  expect_identical(env$conservation$applied, c(FALSE, FALSE))
+  expect_true(any(grepl("Conservation of Events was asked for and NOT applied", warned)))
   expect_identical(readRDS(hazard_set_path(root, "hz.rds"))$censoring,
                    list(one_day = 1 / 365.2425, death = "dead", death_time = "iv_dead"))
   # EVENT is the death, so there is no death-censoring table.

@@ -4,6 +4,9 @@
   hazard. Each job warns with the count. `hm` takes the day from `hz.rds` and fits its model on the same response.
   The calibration, goodness of fit and Kaplan-Meier overlay accept only a right-censored response, so they count
   these events at one day; the model is not refitted. A censored time of zero and a negative time still stop `hz`.
+  TemporalHazard does not apply Conservation of Events to a fit with an interval-censored row
+  ([TemporalHazard#750](https://github.com/ehrlinger/TemporalHazard/issues/750)), so `hz`'s conservation table
+  gains an `applied` column, and the job warns when conservation was asked for and not applied.
 - `hz` and `hm` say why patients were censored when the event is not death, such as reoperation: a table counts
   those whose death censored the event, those alive at the end of follow-up, and those who died later. `hz` reads
   the death from two new study choices, `DEATH` and `DEATH_TIME` (`"dead"` and `"iv_dead"`), and `hm` takes them
