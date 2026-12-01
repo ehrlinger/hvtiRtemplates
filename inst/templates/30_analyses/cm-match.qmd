@@ -324,6 +324,10 @@ knitr::kable(.bal, digits = 3, col.names = c("Variable", "Before", "Matched"))
 # saveRDS records the R version, so a draft and a registering render under
 # different R versions write different bytes, and the registration refuses.
 .out <- file.path(hvtiRutilities::study_dir("datasets", .root), "match_set.rds")
+# The bundle that made this match, by file name and SHA-256 of the bytes read, as a dataset-level attribute: cm-cox
+# checks its bundle by this digest, because patient IDs cannot show which model made a match (two models score the
+# same patients). It holds no patient-level value, and survives registration's conversion to parquet.
+attr(matched_set, "ps_bundle") <- list(file = basename(MODEL_PATH), sha256 = .model_read$record$sha256)
 saveRDS(matched_set, .out)
 .out_sha256 <- digest::digest(.out, algo = "sha256", file = TRUE)
 # Only a full render whose required checks all ran can serve as the review, as in

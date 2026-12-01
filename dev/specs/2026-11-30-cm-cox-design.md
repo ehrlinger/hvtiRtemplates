@@ -129,9 +129,13 @@ bundle.
 **A `cm-match` change lands first, in its own pull request, before `cm-cox` is built.**
 `cm-match` records, with the registered `match_set`, the bundle's file name and its SHA-256,
 in a form that survives registration's conversion to parquet and holds no patient-level value
-(a dataset-level record, not a column per patient). How it is stored is that pull request's
-decision. A `match_set` registered before the change carries no reference, and `cm-cox` stops
-on it with the instruction to render `cm-match` again.
+(a dataset-level record, not a column per patient). **Decided (#675):** it is the attribute
+`ps_bundle` on `match_set`, a list with `file` (the bundle's file name, no path) and `sha256` (of the
+bundle file as read). It survives the parquet round trip, and `read_job_data()` carries it, by name,
+onto the `data` it returns, through its column and row subsets. A `match_set` registered before the change carries no reference, and `cm-cox` stops
+on it with the instruction to upgrade the `cm-match` job (`upgrade_job()`, then review the upgrade),
+since a job copied before the change still runs its old write chunk, then render it with
+`REGISTER <- FALSE`, review the draft, and render with `REGISTER <- TRUE` to register the new set.
 
 `cm-cox` then hashes the bundle `MODEL_FILE` / `MODEL_SET` resolves to and **stops if the
 digest differs** from the one `match_set` records, naming both file names. As a second check,
