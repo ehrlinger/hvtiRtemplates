@@ -1436,8 +1436,8 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 ```{r}
 #| label: tbl-oe
 #| tbl-cap: !expr .cap_oe
-knitr::kable(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper",
-                  "chisq", "p")], row.names = FALSE, digits = 4)
+knitr::kable(transform(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper",
+                            "chisq", "p")], p = hvtiRtemplates:::.format_p(p)), row.names = FALSE, digits = 4)
 ```
 
 ### The average expected curve
@@ -1479,7 +1479,7 @@ for (cell in .oe_cells) {
     } else {
       paste0("O/E ", formatC(r$ratio, digits = 2, format = "f"), " (", 100 * TEST_LEVEL, "% ",
              formatC(r$lower, digits = 2, format = "f"), " to ", formatC(r$upper, digits = 2, format = "f"),
-             "), p ", format.pval(r$p, digits = 2, eps = 0.001), if (r$inference != "tested") ", out of bag")
+             "), P ", hvtiRtemplates:::.format_p(r$p), if (r$inference != "tested") ", out of bag")
     }
     paste0("received ", cell$group, ", ", cell$model, " forest\n", test)
   })
