@@ -215,6 +215,48 @@ cm_fixture <- function(lines = character(), data = within(lp_data(), rm(match)),
   list(root = fit$root, job = job, bundle = fit$env$MODEL_PATH)
 }
 
+# The cm-match cohort with a synthetic outcome: an exponential time, treated
+# patients at a lower rate, and uniform censoring. `iv_dead` and `dead` are the
+# names cm-cox's TIME and EVENT default to.
+cox_data <- function() {
+  d <- within(lp_data(), rm(match))
+  withr::local_seed(7)
+  rate <- ifelse(d$treatment == "treated", 0.08, 0.12) * exp(0.3 * d$age)
+  event_time <- stats::rexp(nrow(d), rate)
+  censor_time <- stats::runif(nrow(d), 2, 15)
+  d$iv_dead <- pmin(event_time, censor_time)
+  d$dead <- as.integer(event_time <= censor_time)
+  d
+}
+
+# A study whose lm-propensity_binary and cm-match jobs have run, cm-match's
+# matched set written (not registered), and a cm-cox job scaffolded beside them
+# with its markers worked, reading that file. `lines` replace study-choice
+# lines as cm_fixture() does. Returns the root, the cox job, the bundle and the
+# matched set's path, which a test may rewrite before running the job.
+cox_fixture <- function(lines = character(), .local_envir = parent.frame()) {
+  s <- cm_fixture(data = cox_data(), .local_envir = .local_envir)
+  lm_eval_job(s$job)
+  job <- add_job("cm", "death", "matched", root = s$root, qualifier = "cox")
+  src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
+  for (line in c('DATASET <- "match_set.rds"', 'MODEL_SET <- "outcome-analysis"', lines)) {
+    key <- sub(" .*", "", line)
+    src[grepl(paste0("^", key, " <- "), src)] <- line
+  }
+  writeLines(src, job)
+  list(root = s$root, job = job, bundle = s$bundle,
+       match_set = file.path(hvtiRutilities::study_dir("datasets", s$root), "match_set.rds"))
+}
+
+# Runs the cox job, its draft warning (an unregistered DATASET) muffled.
+cox_eval <- function(job) {
+  withCallingHandlers(lm_eval_job(job), warning = function(w) {
+    if (grepl("is not registered, so this render is a draft", conditionMessage(w), fixed = TRUE)) {
+      invokeRestart("muffleWarning")
+    }
+  })
+}
+
 # Runs every chunk but `skip`, and returns what the write chunk printed.
 cm_write_output <- function(job, skip = character(), partial = FALSE) {
   src <- readLines(job, warn = FALSE)

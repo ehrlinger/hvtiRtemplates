@@ -36,7 +36,7 @@ render downstream refuses one. It is registered only after a draft has been
 read (`REGISTER` below), so the match registered is the match someone checked.
 Point `dc-stddiff` and `lp-mirror` at it with `DATASET <- "match_set"`,
 `MATCH <- "match"` and `WEIGHT <- "weight"`. The set also carries `pair_id`,
-because the outcome model must account for the pairing.
+because the outcome model, `cm-cox`, must account for the pairing.
 
 <!-- EDIT: scaffold this job with the subject and type of the
      lm-propensity_binary job it matches on, add_job("cm.match", subject, type),
@@ -239,8 +239,8 @@ if (.n_extreme > 0) {
 #| label: match
 # One control for each treated patient, the nearest within the caliper. A
 # treated patient with no control that close stays unmatched and is counted.
-# pair_id is kept because the outcome model must account for the pairing,
-# by stratifying on the pair or with a robust variance.
+# pair_id is kept because the outcome model must account for the pairing:
+# cm-cox clusters its variance on the pair.
 m <- hvtiRpropensity::ps_match(
   d, treatment_col = .meta$treatment_col, score_col = if (.scale == "logit") "ps_logit" else "ps", id_col = .id,
   treated_level = .meta$treated_level, scale = .scale,

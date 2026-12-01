@@ -1,0 +1,6 @@
+* New template `cm-cox` (`add_job("cm.cox", outcome, type)`): the Cox model on the dataset `match_set` a `cm-match` job
+  registered. Three hazard ratios side by side, always: crude, matched (the primary result, with a robust variance
+  clustered on the pair, so a marginal hazard ratio) and weighted. It also draws matched and weighted Kaplan-Meier
+  curves with the numbers at risk, runs the proportional hazards check, and saves `cm-cox-report.rds` for an `ar`
+  document. It stops unless the propensity bundle it reads is the one the match was made on, by its SHA-256 and by
+  its scores. The weighted curves need `hv_survival(weights_col =)` from hvtiPlotR (hvtiPlotR#272).
