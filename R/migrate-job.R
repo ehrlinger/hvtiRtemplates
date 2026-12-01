@@ -7,7 +7,7 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac` and `hz`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac`, `hz` and `hs-setup`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -24,6 +24,11 @@
 #' not carry can quote the source, so they are written into the job, not
 #' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.
+#' The `hs-setup` converter reads the job's `%USMATCHD` call and fills the
+#' age, sex and race columns, `TABLE` and `SCALE`, taking the macro's
+#' defaults for an omitted argument. `VINTAGE` and `HORIZONS` keep their
+#' `EDIT:` markers: `%USMATCHD` takes no vintage. An `hs` SAS filename names
+#' no qualifier, so pass `qualifier = "setup"`.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -369,7 +374,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
     "ac\r" = ".migrate_ac",
-    "hz\r" = ".migrate_hz"
+    "hz\r" = ".migrate_hz",
+    "hs\rsetup" = ".migrate_hs_setup"
   )
 }
 

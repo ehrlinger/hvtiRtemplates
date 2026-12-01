@@ -73,7 +73,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{ac} and \code{hz}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz} and \code{hs-setup}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -90,6 +90,11 @@ PROC HAZARD block, for review, and flags a \code{NOCONSERVE} fit and an
 not carry can quote the source, so they are written into the job, not
 the report. \code{PARMS} holds PROC HAZARD's starting values, so
 \code{theta0} keeps an \verb{EDIT:} marker to be checked against the listing.
+The \code{hs-setup} converter reads the job's \verb{\%USMATCHD} call and fills the
+age, sex and race columns, \code{TABLE} and \code{SCALE}, taking the macro's
+defaults for an omitted argument. \code{VINTAGE} and \code{HORIZONS} keep their
+\verb{EDIT:} markers: \verb{\%USMATCHD} takes no vintage. An \code{hs} SAS filename names
+no qualifier, so pass \code{qualifier = "setup"}.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

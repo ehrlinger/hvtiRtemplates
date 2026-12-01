@@ -158,6 +158,7 @@ EVENT <- NULL
 HORIZONS <- c(1, 5, 10)
 
 # Population survival matching columns and life table.
+# MIGRATE-BEGIN: hs-setup-lifetable
 # EDIT: population survival matching and life table settings.
 AGE_COL   <- "age"
 
@@ -179,6 +180,7 @@ VINTAGE   <- NULL
 TABLE     <- "sexrace"
 
 SCALE     <- "years"
+# MIGRATE-END: hs-setup-lifetable
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -474,8 +476,11 @@ if (length(.absent)) {
 knitr::kable(rbind(attr(.male, "mapping"), attr(.other, "mapping")), row.names = FALSE)
 ```
 
-<!-- EDIT: the columns naming each patient's age, sex and race, and the life
+<!--
+# MIGRATE-BEGIN: hs-setup-expected-note
+     EDIT: the columns naming each patient's age, sex and race, and the life
      table vintage.
+# MIGRATE-END: hs-setup-expected-note
 
      `vintage` HAS NO DEFAULT HERE, ON PURPOSE. The SAS macro `%usmatchd` took
      no vintage argument, so every `hs.uslife` job silently inherited the macro
