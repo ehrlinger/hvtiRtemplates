@@ -319,6 +319,14 @@ test_that("hm's stage 1 holds every shape of each phase (rollup review, 1.2.6)",
     derived = hzr_phase("g3", tau = 1, gamma = 1, eta = 1, constraint = "alpha_gamma_eta"),
     flat = hzr_phase("constant")
   ))
+  # coef() of the hz fit, the estimates stage 1 holds the shapes at. The values
+  # are the SAS reference jobs' hm shapes, none of them a phase's starting value.
+  env$hz_fit <- list(coefficients = c(
+    early.log_mu = -2, early.log_t_half = log(2.5), early.nu = 1.438631, early.m = -2.15596,
+    late.log_mu = -3, late.log_tau = log(1), late.gamma = 1, late.alpha = 1, late.eta = 0.716051,
+    derived.log_mu = -4, derived.log_tau = log(1.5), derived.gamma = 2, derived.eta = 0.8,
+    flat.log_mu = -5
+  ))
   eval(parse(text = src[at:end]), env)
   held <- env$make_phases(TRUE)
   expect_setequal(held$early$fixed, c("t_half", "nu", "m"))
@@ -326,6 +334,14 @@ test_that("hm's stage 1 holds every shape of each phase (rollup review, 1.2.6)",
   # A shape a constraint derives is computed, and may not be named in `fixed`.
   expect_setequal(held$derived$fixed, c("tau", "gamma", "eta"))
   expect_length(held$flat$fixed, 0L)
+  # Held at hz's ESTIMATES, on the natural scale, not at the phases' starting
+  # values: naming a shape in `fixed` alone held its starting value (PR #685).
+  expect_equal(held$early$t_half, 2.5)
+  expect_equal(held$early$nu, 1.438631)
+  expect_equal(held$early$m, -2.15596)
+  expect_equal(held$late$eta, 0.716051)
+  expect_equal(held$derived$tau, 1.5)
+  expect_equal(held$derived$gamma, 2)
   # Stage 2 is hz's phases as they are.
   expect_identical(env$make_phases(FALSE), env$hz_art$phases)
 })
