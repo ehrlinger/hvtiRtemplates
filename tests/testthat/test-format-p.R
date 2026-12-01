@@ -15,10 +15,26 @@ test_that("the digits match hvtiRtables' tables, which round with gtsummary", {
   expect_identical(.format_p(p), sub("^([<>]?)0\\.", "\\1.", gtsummary::style_pvalue(p, digits = 1)))
 })
 
-test_that("no template prints a P value with format.pval(), which keeps the leading zero", {
+template_lines <- function() {
   qmd <- list.files(system.file("templates", package = "hvtiRtemplates"), "[.]qmd$", recursive = TRUE, full.names = TRUE)
-  if (!length(qmd)) qmd <- list.files(test_path("../../inst/templates"), "[.]qmd$", recursive = TRUE, full.names = TRUE)
-  expect_gt(length(qmd), 0L)
-  hits <- qmd[vapply(qmd, function(f) any(grepl("format\\.pval\\(", readLines(f, warn = FALSE))), logical(1))]
-  expect_identical(basename(hits), character(0))
+  if (!length(qmd)) qmd <- list.files(testthat::test_path("../../inst/templates"), "[.]qmd$", recursive = TRUE, full.names = TRUE)
+  stats::setNames(lapply(qmd, readLines, warn = FALSE), basename(qmd))
+}
+
+test_that("no template prints a P value with format.pval(), which keeps the leading zero", {
+  src <- template_lines()
+  expect_gt(length(src), 0L)
+  hits <- names(src)[vapply(src, function(x) any(grepl("format\\.pval\\(", x)), logical(1))]
+  expect_identical(hits, character(0))
+})
+
+test_that("every template whose table prints a P value formats it with .format_p()", {
+  src <- template_lines()
+  # A P column in a printed table: life_table_tests()'s p_value, a stepwise
+  # path's p_value, or an O/E frame's "p".
+  prints_p <- vapply(src, function(x) any(grepl("life_table_tests\\(|\"p_value\"|\"p\"\\)\\]", x)), logical(1))
+  expect_setequal(names(src)[prints_p], c("ac.qmd", "hm.qmd", "vt-fit.qmd", "hs-concordance.qmd"))
+  unformatted <- names(src)[prints_p][!vapply(src[prints_p], function(x) any(grepl(".format_p(", x, fixed = TRUE)),
+                                              logical(1))]
+  expect_identical(unformatted, character(0))
 })

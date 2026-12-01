@@ -1436,8 +1436,8 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 ```{r}
 #| label: tbl-oe
 #| tbl-cap: !expr .cap_oe
-knitr::kable(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper",
-                  "chisq", "p")], row.names = FALSE, digits = 4)
+knitr::kable(transform(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper",
+                            "chisq", "p")], p = hvtiRtemplates:::.format_p(p)), row.names = FALSE, digits = 4)
 ```
 
 ### The average expected curve

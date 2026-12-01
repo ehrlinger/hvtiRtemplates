@@ -707,6 +707,7 @@ if (!file.exists(sel_rds)) {
   # Each table is its own child chunk: only the last expression of a block is
   # auto-printed, and a child chunk is how each table gets its own number.
   .path <- sel$steps[, keep]
+  if ("p_value" %in% keep) .path$p_value <- hvtiRtemplates:::.format_p(.path$p_value)
   .child("tbl selection summary", "Forward selection, from the companion runner", "knitr::kable(summary_tbl)")
   .child("tbl selection path", "Selection path", "knitr::kable(.path, row.names = FALSE, digits = 6)")
 }

@@ -232,7 +232,8 @@ CLEVEL <- 0.68268948
 # Judge that by the number at risk, not a percentage of the cohort: the tail is
 # unreliable because one event among a few patients drops the curve a long way,
 # and that depends on how many are left. JTCVS asks for at least 10 at risk at the
-# last time plotted; read the count from the horizons table below.
+# last time plotted; read the count from the figure's at-risk row (RISK_TIMES)
+# or the horizons table, with PLOT_MAX among the times either one reports.
 PLOT_MAX <- NULL
 
 # The times the manuscript figure counts patients at risk, e.g. 0:10; NULL
