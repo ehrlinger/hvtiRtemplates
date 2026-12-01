@@ -643,3 +643,16 @@ test_that("km_figure draws the data it is given, and a grouping STRATA does not 
   expect_identical(built_layers(env$km_figure()[[1]])$GeomLine,
                    built_layers(env$km_figure(data = env$ac_data)[[1]])$GeomLine)
 })
+
+test_that("ac's Exploration chunks run and save nothing", {
+  skip_ac()
+  env <- ac_run(ac_cohort())
+  before <- list.files(env$.root, recursive = TRUE)
+  utils::capture.output(hazard_run("ac", c(rbind(paste0("explore-", 1:3), paste0("tbl-explore-", 1:3))), env))
+  expect_identical(list.files(env$.root, recursive = TRUE), before)
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  from <- grep("^## Exploration", src)
+  expect_length(from, 1L)
+  to <- grep("#\\| label: methods", src)
+  expect_false(any(grepl("save_figure\\(|record_exhibit\\(", src[from:to])))
+})

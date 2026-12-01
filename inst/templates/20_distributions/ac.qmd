@@ -134,7 +134,8 @@ ANALYSIS_SET <- NULL
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
 # WHERE applies to the whole job, every table and figure. To report a subgroup
 # beside the whole cohort, add a second job named for it, such as subject
-# "cabg", and give that job the WHERE.
+# "cabg", and give that job the WHERE. For a quick look at a subgroup, use the
+# Exploration section at the end instead.
 WHERE <- NULL
 
 # EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
@@ -1006,6 +1007,74 @@ for (v in names(strata_fits)) {
   .child(paste("fig km survival", v), .cap_km_survival_by(v), ".fig",
          opts = "#| fig-height: 7.5")
 }
+```
+
+## Exploration
+
+::: {.callout-note}
+## Not part of the standard analysis
+The curves below are a place to look at the data: a subgroup, a grouping the study
+choices do not name, a cutpoint to try. They render with the report and are saved
+nowhere, so none can reach a manuscript without a decision. Leave one out of the
+report with `#| eval: false`, or delete it. A subgroup you will report gets its own
+job, with its WHERE; ask the questions here first.
+:::
+
+```{r}
+#| label: explore-1
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: tbl-explore-1
+#| tbl-cap: "Exploration 1: survival at the horizons"
+# The horizons for the curve above, read from the same life table.
+as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                         strata_col = .by, conf_level = CLEVEL))
+```
+
+```{r}
+#| label: explore-2
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: tbl-explore-2
+#| tbl-cap: "Exploration 2: survival at the horizons"
+# The horizons for the curve above, read from the same life table.
+as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                         strata_col = .by, conf_level = CLEVEL))
+```
+
+```{r}
+#| label: explore-3
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: tbl-explore-3
+#| tbl-cap: "Exploration 3: survival at the horizons"
+# The horizons for the curve above, read from the same life table.
+as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                         strata_col = .by, conf_level = CLEVEL))
 ```
 
 ```{r}
