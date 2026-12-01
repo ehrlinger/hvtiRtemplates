@@ -11,14 +11,11 @@
 .lg_defaults <- c(event = "event", groups = "10", gompit = "0", cox = "0", interval = "", cases = "1")
 .lg_gr_defaults <- c(event = "event", groups = "groups", gompit = "0", cox = "0", interval = "", by = "'ALL'")
 
-# Macro statements and functions that run no code of the job's own. Any other
-# macro call before the last calibration may derive a column the converter
-# cannot see.
-.lg_macro_statements <- c(
-  "macro", "mend", "let", "put", "if", "then", "else", "do", "to", "by", "end", "global", "local", "str", "nrstr",
-  "quote", "nrquote", "bquote", "nrbquote", "superq", "eval", "sysevalf", "sysfunc", "qsysfunc", "upcase",
-  "lowcase", "substr", "scan", "index", "length", "symdel", "until", "while", "logit", "logitgr"
-)
+# Macro statements and functions that run no code of the job's own, as in the
+# lm converter. Any other macro call before the last calibration may derive a
+# column the converter cannot see. A function, since this file loads before
+# migrate-lm.R.
+.lg_macro_statements <- function() c(.lm_macro_statements, "logit", "logitgr")
 
 .lg_reasons <- c(
   call = "Read from a %LOGIT or %LOGITGR call into the study choices.",
@@ -161,7 +158,7 @@
   macros <- substring(regmatches(before, gregexpr("%[a-z_][a-z0-9_]*", before))[[1L]], 2L)
   include_text <- paste(scan[include], collapse = "\n")
   includes <- regmatches(include_text, gregexpr("%inc(lude)?\\b", include_text))[[1L]]
-  macros <- macros[!macros %in% .lg_macro_statements]
+  macros <- macros[!macros %in% .lg_macro_statements()]
   if (length(macros) > length(includes) || any(!macros %in% c("inc", "include"))) {
     return(refuse("The job calls another macro or %INCLUDEs code before calibrating, which may derive a column"))
   }

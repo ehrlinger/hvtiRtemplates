@@ -7,7 +7,8 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd` and `lg`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
+#' templates and `lg`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -50,6 +51,14 @@
 #' exactly stays in `EXCLUDE` as a comment marked `EDIT:`. The reasons
 #' keep an `EDIT:` marker, since the SAS gives none, and `MASTER`,
 #' `KEEP`, `COHORT` and the derive chunk are left for review.
+#' The `lm` converter, for `lm-binary`, `lm-ordinal`, `lm-nominal` and
+#' the three `lm-propensity_*` templates, reads one `PROC LOGISTIC` and
+#' fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
+#' `PREDICTORS` only when the `MODEL` lists plain column names with no
+#' selection, `CLASS` term, weighting or derivation in the job. The levels
+#' keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING`
+#' name SAS formatted values. An `lm` SAS filename names no qualifier, so
+#' pass one.
 #' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
 #' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
 #' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,
@@ -407,6 +416,12 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "hp\r" = ".migrate_hp",
     "hs\rsetup" = ".migrate_hs_setup",
     "bd\r" = ".migrate_bd",
+    "lm\rbinary" = ".migrate_lm",
+    "lm\rordinal" = ".migrate_lm",
+    "lm\rnominal" = ".migrate_lm",
+    "lm\rpropensity_binary" = ".migrate_lm",
+    "lm\rpropensity_ordinal" = ".migrate_lm",
+    "lm\rpropensity_nominal" = ".migrate_lm",
     "lg\r" = ".migrate_lg"
   )
 }
