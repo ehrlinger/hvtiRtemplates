@@ -92,14 +92,15 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup` and `bd`, each interpreting
-its own source choices; choices the interpreter does not recognize
-remain for review. The `ac` converter reads the job's `%KAPLAN` calls
-and fills `TIME` and `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA`
-(`STRATIFY=`), `CLEVEL`, `EVENT_ONLY` (`PEVENT=`), the reporting times
-when the calls report at `REPINTS=`, and `DATASET` from `IN=` or the
-DATA step's one plain `SET`. The DATA steps themselves are left for
-review. The `hz` converter reads PROC HAZARD through
+`dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd` and the six `lm`
+model templates, each interpreting its own source choices; choices the
+interpreter does not recognize remain for review. The `ac` converter
+reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
+(`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
+(`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
+and `DATASET` from `IN=` or the DATA step's one plain `SET`. The DATA
+steps themselves are left for review. The `hz` converter reads PROC
+HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -135,7 +136,14 @@ for a missing value, which SAS compares as lower than every number. A
 condition it cannot translate exactly stays in `EXCLUDE` as a comment
 marked `EDIT:`. The reasons keep an `EDIT:` marker, since the SAS gives
 none, and `MASTER`, `KEEP`, `COHORT` and the derive chunk are left for
-review. Legacy EDA reports migrate into `dc-eda` with
+review. The `lm` converter, for `lm-binary`, `lm-ordinal`, `lm-nominal`
+and the three `lm-propensity_*` templates, reads one `PROC LOGISTIC` and
+fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
+`PREDICTORS` only when the `MODEL` lists plain column names with no
+selection, `CLASS` term, weighting or derivation in the job. The levels
+keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING` name
+SAS formatted values. An `lm` SAS filename names no qualifier, so pass
+one. Legacy EDA reports migrate into `dc-eda` with
 `SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
 Naming a deprecated template warns and writes the job from its
 replacement; the warning carries the catalog's note, which names any
