@@ -96,3 +96,41 @@ test_that("a registered dataset's parents must match this job's data selection",
   # "built" is a second name for "study", so the same selection spelled either way matches.
   expect_identical(suppressMessages(reg_call(s, parents = "built")), "Unchanged since the version registered: nothing to do")
 })
+
+# The study dataset, as bd registers it: dataset = "study" is _study.yml's `built`, not an additional dataset.
+reg_first_study <- function(.local_envir = parent.frame()) {
+  root <- tempfile("reg-first-")
+  withr::defer(unlink(root, recursive = TRUE), envir = .local_envir)
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, renv = FALSE))
+  f <- file.path(hvtiRutilities::study_dir("datasets", root), "study_cohort.rds")
+  saveRDS(data.frame(ccfid = 1:4, x = c(1, 2, 3, 4)), f)
+  job <- file.path(root, "00_datasets", "bd.study.build.qmd")
+  writeLines("", job)
+  list(root = root, file = f, job = job, sha = digest::digest(f, algo = "sha256", file = TRUE))
+}
+
+test_that("the study dataset is registered as the study's, then as a new version of it", {
+  s <- reg_first_study()
+  writeLines(s$sha, sub("[.]qmd$", ".html", s$job))
+  expect_identical(suppressMessages(reg_call(s, dataset = "study", parents = NULL)), "Registered as the study dataset")
+  config <- hvtiRutilities::study_config(s$root, require_data = FALSE)
+  expect_identical(config$built, "study_cohort.rds")
+  expect_false("study" %in% names(config$additional_datasets))
+  expect_identical(suppressMessages(reg_call(s, dataset = "study", parents = NULL)),
+                   "Unchanged since the version registered: nothing to do")
+  # A rebuild with other bytes, reviewed, is a new version of the study dataset.
+  saveRDS(data.frame(ccfid = 1:5, x = c(1, 2, 3, 4, 5)), s$file)
+  sha <- digest::digest(s$file, algo = "sha256", file = TRUE)
+  writeLines(sha, sub("[.]qmd$", ".html", s$job))
+  expect_identical(suppressMessages(reg_call(s, dataset = "study", parents = NULL, sha256 = sha)),
+                   "Registered as a new version of the study dataset")
+})
+
+test_that("a study registered from another file is not updated from this one", {
+  s <- reg_study()
+  # The study is registered from built.csv; this render wrote match_set.rds.
+  writeLines(s$sha, sub("[.]qmd$", ".html", s$job))
+  expect_error(reg_call(s, dataset = "study", parents = NULL),
+               "^register: study is registered from built.csv, and this job wrote match_set.rds")
+  expect_identical(hvtiRutilities::study_config(s$root, require_data = FALSE)$built, "built.csv")
+})

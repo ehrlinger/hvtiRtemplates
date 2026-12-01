@@ -75,7 +75,7 @@ analysis set cannot carry it: `write_analysis_set()` only cuts rows and columns 
 dataset.
 
 The review gate is written once, as an internal function (`.register_reviewed()`, section 4)
-that `cm-match` calls. `bd` keeps its own copy; moving `bd` onto the function is a separate change.
+that `cm-match` calls. `bd` now calls it too, for the study dataset (`dataset = "study"`), so the gate has one copy.
 
 **The bundle is recorded with the set (#675).** `match_set` carries the attribute `ps_bundle`, a list of `file`
 (the score bundle's file name) and `sha256` (its SHA-256 as read), so `cm-cox` can check that its bundle is the

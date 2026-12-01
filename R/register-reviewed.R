@@ -1,12 +1,14 @@
 #' Register a job's output only after a draft of it was read
 #'
-#' The review gate `bd` applies to the study dataset, for a named dataset a job
-#' writes. A draft render writes the file and prints its SHA-256 in its report;
-#' a registering render registers the file only when a report beside the job
-#' names those bytes, so what is registered is what someone read.
+#' The review gate for a dataset a job writes: `bd` registers the study dataset
+#' through it, and `cm-match` a named one. A draft render writes the file and
+#' prints its SHA-256 in its report; a registering render registers the file only
+#' when a report beside the job names those bytes, so what is registered is what
+#' someone read.
 #'
 #' @param file Path of the file the render wrote.
-#' @param dataset The named dataset to register it as.
+#' @param dataset The dataset to register it as: `"study"` for the study dataset, which is `_study.yml`'s `built`,
+#'   otherwise a named dataset under `additional_datasets`.
 #' @param in_path The job file, `knitr::current_input(dir = TRUE)`; `NULL` outside a render.
 #' @param partial `TRUE` when a chunk was skipped or `stop_here()` was set.
 #' @param checks_missing Labels of check chunks that did not run.
@@ -22,20 +24,23 @@
              "Render the job instead: with REGISTER <- FALSE first, then with REGISTER <- TRUE.")
   }
   if (isTRUE(partial)) {
-    stop_reg("this render is partial (a chunk is skipped or stop_here() is set), so its checks did not all run. ",
-             "Remove each skip and stop_here(), draft again, then register.")
+    stop_reg("this render is partial (a chunk is skipped or stop_here() is set), so its checks did not all run ",
+             "and it was not registered. Remove each skip and stop_here(), draft again, then register.")
   }
   if (length(checks_missing)) {
-    stop_reg("these check chunks did not run: ", toString(checks_missing), ". Restore each, draft again, then register.")
+    stop_reg("these check chunks did not run: ", toString(checks_missing), ". A chunk with eval: false, or one deleted, ",
+             "leaves its check out, so it was not registered. Restore each, draft again, then register.")
   }
   reports <- list.files(.draft_report_dirs(in_path), pattern = "[.]html$", full.names = TRUE)
   if (!length(reports)) {
-    stop_reg("no draft report was found beside this job. Render with REGISTER <- FALSE, read the report, ",
-             "then render again with REGISTER <- TRUE.")
+    stop_reg("no draft report was found beside this job, so it was not registered. Render with REGISTER <- FALSE, ",
+             "read the report, then render again with REGISTER <- TRUE.")
   }
+  # The file is hashed again here, not trusted from the render's record: the file registered is the file read now.
   now <- digest::digest(file, algo = "sha256", file = TRUE)
   if (!identical(now, sha256)) {
-    stop_reg("the file changed after this render wrote it, so it was not registered. Draft again, read it, then register.")
+    stop_reg("the file changed after this render wrote it (another job or render wrote ", basename(file), "), so it was ",
+             "not registered. Draft again, read it, then register.")
   }
   text <- unlist(lapply(reports, readLines, warn = FALSE))
   if (!any(grepl(now, text, fixed = TRUE))) {
@@ -43,8 +48,15 @@
              "different R versions always differ, since saveRDS records the version). Render with REGISTER <- FALSE, ",
              "read the report, then render again with REGISTER <- TRUE.")
   }
-  extra <- hvtiRutilities::study_config(root, require_data = FALSE)$additional_datasets
-  if (!dataset %in% names(extra)) {
+  config <- hvtiRutilities::study_config(root, require_data = FALSE)
+  study <- identical(dataset, "study")
+  # The study dataset is _study.yml's `built`; a named one is an entry under additional_datasets.
+  entry <- if (study) list(built = config$built) else config$additional_datasets[[dataset]]
+  if (if (study) is.null(entry$built) else !dataset %in% names(config$additional_datasets)) {
+    if (study) {
+      hvtiRutilities::register_data(file = basename(file), role = "study", root = root)
+      return("Registered as the study dataset")
+    }
     # register_data() records parents only for kind = "combined", so a dataset with parents is registered as one.
     kind <- if (length(parents)) "combined"
     hvtiRutilities::register_data(file = basename(file), dataset = dataset, role = "named", kind = kind, parents = parents,
@@ -54,7 +66,6 @@
   # update_manifest() reads the source the study registered under this name, not the file this render wrote, so a
   # different registered source would report success while readers still got the other file. Parents are fixed at
   # first registration, so a changed data selection must not slip in under the old record.
-  entry <- extra[[dataset]]
   if (!identical(entry$built, basename(file))) {
     stop_reg(dataset, " is registered from ", entry$built, ", and this job wrote ", basename(file), ", so nothing was ",
              "registered. Remove the dataset from _study.yml deliberately, or write the registered file name.")
@@ -70,7 +81,7 @@
   update <- hvtiRutilities::update_manifest(dataset = dataset)
   switch(update$action[[1L]],
     registered = ,
-    migrated = paste("Registered as a new version of", dataset),
+    migrated = paste("Registered as a new version of", if (study) "the study dataset" else dataset),
     unchanged = "Unchanged since the version registered: nothing to do",
     stop_reg("update_manifest() registered nothing (", update$action[[1L]], "): ", update$detail[[1L]])
   )

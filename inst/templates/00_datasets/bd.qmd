@@ -608,20 +608,8 @@ if (!REGISTER && .partial) {
                            ", so this build was not declared or registered")
 }
 if (REGISTER) {
-  # Running chunks by hand can leave any check out, and no report would show it.
-  if (is.null(.in)) {
-    .bd_stop("register", "this is not a Quarto render, and running chunks by hand can leave a check out. ",
-             "Render the job instead: with REGISTER <- FALSE first, then with REGISTER <- TRUE.")
-  }
-  if (.partial) {
-    .bd_stop("register", "this render is partial (a chunk is skipped or stop_here() is set), so its checks did not all run ",
-             "and it was not registered. Remove each skip and stop_here(), draft again, then register.")
-  }
-  if (length(.checks_missing)) {
-    .bd_stop("register", "these check chunks did not run: ", toString(.checks_missing), ". A chunk with eval: false, or one ",
-             "deleted, leaves its check out, so the build was not registered. Restore each, draft again, then register.")
-  }
-  # A study registered under another file cannot take this one as its dataset.
+  # A study registered under another file cannot take this one as its dataset. This is checked here, before the
+  # review gate, because only bd knows which DATASET_ID to suggest; the gate refuses it too, with no advice.
   if (.other_file) {
     # Name a DATASET_ID only for a file this job could have written: a dated name is a retired
     # catalog release, whose bytes must never be overwritten.
@@ -635,59 +623,22 @@ if (REGISTER) {
              },
              "move the study to this job's file deliberately.")
   }
-  # The draft's report is the record of the review: the draft prints the SHA-256 of the bytes it wrote, and only
-  # a draft that rendered to the end leaves its HTML. Quarto does not tell a render its output name, which
-  # --output or output-file can change, so every report beside this job is read, and, when the study's
-  # _quarto.yml sets an output-dir, every report in this job's folder there.
-  .draft_dirs <- dirname(.in)
-  .project <- Sys.getenv("QUARTO_PROJECT_DIR")
-  .project_yml <- file.path(.project, "_quarto.yml")
-  if (nzchar(.project) && file.exists(.project_yml)) {
-    .out_dir <- tryCatch(yaml::read_yaml(.project_yml)$project$`output-dir`, error = function(e) NULL)
-    if (is.character(.out_dir) && length(.out_dir) == 1L) {
-      .rel <- substring(normalizePath(dirname(.in)), nchar(normalizePath(.project)) + 2L)
-      .draft_dirs <- c(.draft_dirs, file.path(.project, .out_dir, .rel))
+  # The review gate, shared with every job that registers what it writes: it refuses a render that is not a
+  # Quarto render, a partial one, one whose checks did not all run, and a working file whose bytes no draft
+  # report beside this job names, so what is registered is what someone read. The draft prints the SHA-256 of
+  # the bytes it wrote; a registering render's own report names none.
+  .register_step <- tryCatch(
+    hvtiRtemplates:::.register_reviewed(
+      .built, "study", in_path = .in, partial = .partial, checks_missing = .checks_missing,
+      sha256 = .record$built_sha256, root = .root
+    ),
+    error = function(e) {
+      # The gate's own refusals read "register: ...", which .bd_stop() names already.
+      .msg <- conditionMessage(e)
+      if (startsWith(.msg, "register: ")) .bd_stop("register", sub("^register: ", "", .msg))
+      .bd_stop("register", "registering the dataset stopped: ", .msg)
     }
-  }
-  .draft_html <- list.files(unique(.draft_dirs), pattern = "[.]html$", full.names = TRUE)
-  .draft_report <- unlist(lapply(.draft_html, readLines, warn = FALSE))
-  if (!length(.draft_html)) {
-    .bd_stop("register", "no draft report was found beside this job, so the build was not registered. Render with ",
-             "REGISTER <- FALSE, read the report, then render again with REGISTER <- TRUE.")
-  }
-  # The working file is hashed again here, not trusted from the build record: the file registered is the file
-  # read now. Nothing runs between this and the registration but choosing the call.
-  .built_now <- digest::digest(.built, algo = "sha256", file = TRUE)
-  if (!identical(.built_now, .record$built_sha256)) {
-    .bd_stop("register", "the working file changed after this render wrote it (another job or render wrote ",
-             basename(.built), "), so it was not registered. Render a draft again, read it, then register.")
-  }
-  if (!any(grepl(.built_now, .draft_report, fixed = TRUE))) {
-    .bd_stop("register", "the draft report names other bytes than this build (a draft and a registering render under ",
-             "different R versions always differ, since saveRDS records the version; a registering render's own report ",
-             "names none), so it was not registered. Render with REGISTER <- FALSE, read the report, then render again ",
-             "with REGISTER <- TRUE.")
-  }
-  .register_step <- tryCatch({
-    if (is.null(.registered$built)) {
-      hvtiRutilities::register_data(file = basename(.built), root = .root)
-      "Registered as the study dataset"
-    } else {
-      # update_manifest() finds the study from the working directory.
-      .owd <- setwd(.root)
-      .update <- tryCatch(hvtiRutilities::update_manifest(dataset = "study"), finally = setwd(.owd))
-      switch(.update$action[[1L]],
-        registered = ,
-        migrated = "Registered as a new version of the study dataset",
-        unchanged = "Unchanged since the version registered: nothing to do",
-        # skipped or missing: nothing was registered, and the render must not read as if it had been.
-        .bd_stop("register", "update_manifest() registered nothing (", .update$action[[1L]], "): ", .update$detail[[1L]])
-      )
-    }
-  }, error = function(e) {
-    if (startsWith(conditionMessage(e), "bd: ")) stop(e)
-    .bd_stop("register", "registering the dataset stopped: ", conditionMessage(e))
-  })
+  )
 }
 .version_after <- .current_version(hvtiRutilities::study_config(.root, require_data = FALSE)$built)
 ```
