@@ -1,0 +1,10 @@
+- `hz` and `hm` keep an event at a time of zero, a death on the day of operation, and fit it as interval-censored
+  between 0 and `ONE_DAY`, a new study choice in `hz` (`1 / 365.2425` for a time in years). Until now `hz` stopped on
+  it, and `hazard()` would otherwise drop the row, as PROC HAZARD does, taking every such death out of the early
+  hazard. Each job warns with the count. `hm` takes the day from `hz.rds` and fits its model on the same response.
+  The calibration, goodness of fit and Kaplan-Meier overlay accept only a right-censored response, so they count
+  these events at one day; the model is not refitted. A censored time of zero and a negative time still stop `hz`.
+- `hz` and `hm` say why patients were censored when the event is not death, such as reoperation: a table counts
+  those whose death censored the event, those alive at the end of follow-up, and those who died later. `hz` reads
+  the death from two new study choices, `DEATH` and `DEATH_TIME` (`"dead"` and `"iv_dead"`), and `hm` takes them
+  from `hz.rds`.

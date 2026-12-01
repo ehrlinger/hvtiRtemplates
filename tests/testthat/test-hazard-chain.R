@@ -297,11 +297,28 @@ test_that("ac stops on times of zero or below, counting each and naming the fix 
   expect_time_guard("ac")
 })
 
-test_that("hz stops on times of zero or below, counting each and naming the fix (#175)", {
+test_that("hz stops on a censored time of zero or a negative time, and keeps an event at zero (#175)", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  expect_time_guard("hz")
+  clean <- hazard_data()
+  expect_identical(cohort_run("hz", clean)$cc$n, nrow(clean))
+  censored <- clean
+  censored$iv_dead[which(clean$dead == 0)[1:2]] <- 0
+  negative <- clean
+  negative$iv_dead[4] <- -0.1
+  err <- expect_counts_warning(
+    expect_error(cohort_run("hz", censored), "iv_dead has 2 censored time\\(s\\) of exactly zero and 0 negative")
+  )
+  expect_match(conditionMessage(err), "Correct them in the dataset build")
+  expect_counts_warning(
+    expect_error(cohort_run("hz", negative), "iv_dead has 0 censored time\\(s\\) of exactly zero and 1 negative")
+  )
+  # A death at zero is not an error: hz fits it on (0, ONE_DAY] and says so (test-time-zero.R).
+  events <- clean
+  events$iv_dead[which(clean$dead == 1)[1:2]] <- 0
+  expect_counts_warning(expect_warning(env <- cohort_run("hz", events), "2 event\\(s\\) at a iv_dead of exactly zero"))
+  expect_identical(sum(env$.zero), 2L)
 })
 
 test_that("hm's stage 1 holds every shape of each phase (rollup review, 1.2.6)", {

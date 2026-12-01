@@ -226,6 +226,38 @@ knitr::kable(data.frame(
   quantity = c("n_analysable", "n_events", "n_censored"),
   n        = c(cc$n, cc$n_events, cc$n_censored)
 ))
+
+# hz fitted an event at a time of zero on (0, one day], and so does this job: its
+# fit is hz's model with covariates, on the same response. hz.rds records the day.
+.censoring <- hz_art$censoring
+if (any(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))) {
+  if (is.null(.censoring)) {
+    stop("The data have events at a ", TIME, " of zero, and hz.rds does not record how hz fitted them. ",
+         "Render the hz job again with this version of hvtiRtemplates, then this one.", call. = FALSE)
+  }
+  hvtiRtemplates:::.zero_time_warning(sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)), TIME,
+                                      .censoring$one_day)
+}
+```
+
+```{r}
+#| label: death-censoring
+#| results: asis
+# unnumbered: its child chunk carries its own label and caption
+# When EVENT is not death, why each censored patient was censored, from the
+# DEATH and DEATH_TIME the hz job named. Nothing when EVENT is death, or when
+# hz.rds predates the record.
+.death_cens <- if (!is.null(.censoring)) {
+  hvtiRtemplates:::.death_censoring(d, TIME, EVENT, .censoring$death, .censoring$death_time, .censoring$one_day)
+}
+if (!is.null(.death_cens)) {
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(
+    paste0(.fence, "{r}"), "#| label: tbl-death-censoring",
+    paste0("#| tbl-cap: ", encodeString(paste0("Why the patients censored for ", EVENT, " were censored"), quote = "\"")),
+    "knitr::kable(.death_cens)", .fence
+  ), envir = environment(), quiet = TRUE), sep = "\n")
+}
 ```
 
 A rendered report is itself evidence the gate passed. Report the counts anyway —
@@ -433,6 +465,15 @@ set.seed(20260827)   # any fixed value; it must not change between renders
 form <- stats::as.formula(paste0("Surv(", paste(c(START, TIME, EVENT), collapse = ", "), ") ~ 1"))
 # Stops on a response that drops the start hz fitted with, or names one it did not.
 hvtiRtemplates:::.check_surv_start(form, START, TIME, EVENT)
+# No edit here: an event at a time of zero is fitted on (0, one day], as hz fitted
+# it (the cohort section says how many). hazard() would drop a time of zero.
+.zero <- hvtiRtemplates:::.zero_time_events(dd, TIME, EVENT)
+if (any(.zero)) {
+  .t <- as.numeric(dd[[TIME]])
+  dd$.ic_lo <- ifelse(.zero, 0, .t)
+  dd$.ic_hi <- ifelse(.zero, .censoring$one_day, ifelse(as.numeric(dd[[EVENT]]) == 1, .t, NA))
+  form <- Surv(.ic_lo, .ic_hi, type = "interval2") ~ 1
+}
 # Each entry names one phase, once: [[ ]] takes the first of two entries with
 # one name and finds nothing in an unnamed list, so either would drop
 # covariates without a word.
@@ -827,7 +868,9 @@ predicted risk and compare observed against expected within each group.
 #| tbl-cap: "Observed against expected events in ten groups of predicted risk"
 # the horizon, in the time unit of TIME. SAS: %deciles(..., time=10).
 
-dec <- hzr_deciles(reported, time = DECILE_TIME, groups = 10)
+# An event at a time of zero, fitted on (0, one day], is counted here at one day:
+# hzr_deciles() and hzr_gof() take only a right-censored response. The model is not refitted.
+dec <- hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
 
 # print(), NOT knitr::kable(). The print method carries the OVERALL chi-square,
 # its degrees of freedom and its p value -- the one number that answers "does
@@ -868,7 +911,7 @@ save_figure(.fig, "hm-calibration")
 # factors the screen may have overlooked -- that statistic has no R equivalent
 # yet, so this checks the FIT rather than the omitted variables. Stated, rather
 # than presented as the same thing.
-gof <- hzr_gof(reported)
+gof <- hzr_gof(hvtiRtemplates:::.right_censored_fit(reported))
 knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
                                            "cum_observed", "cum_expected",
                                            "residual"), names(gof))], 10),
