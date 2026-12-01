@@ -259,7 +259,8 @@ test_that("a column changed under a condition, or by any writing statement, keep
     "  age + 1;",
     "  retain age;",
     "  array vals{2} age ef; vals{1} = 10;",
-    "  merge extra;"
+    "  merge extra;",
+    "  rename age_adj = age;"
   )
   for (w in writers) {
     out <- bd_migrate(bd_step(w, "  if age < 18 then delete;"))

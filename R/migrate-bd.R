@@ -254,8 +254,9 @@
     words <- regmatches(statement, gregexpr("\\b[a-z_][a-z0-9_]*\\b", statement))[[1L]]
     return(words[-1L])
   }
-  # Another dataset read, or an array, may bring or change any column.
-  if (grepl("^(array|set|merge|update|modify)\\b", statement)) return("*")
+  # Another dataset read, an array or a RENAME statement may bring or change
+  # any column.
+  if (grepl("^(array|set|merge|update|modify|rename)\\b", statement)) return("*")
   target <- regmatches(statement, regexec("^([a-z_][a-z0-9_]*)\\s*([({\\[][^=]*)?(=|\\+)", statement))[[1L]]
   if (!length(target)) return(character())
   # An array element names the array, not the column it stands for.
