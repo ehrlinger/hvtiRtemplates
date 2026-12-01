@@ -874,8 +874,10 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   if (!is.null(join_shape)) .check_one_row_join(one_row_per_patient, join, reduce, join_shape$key, id)
   read <- .read_job_source(cfg, dataset, analysis_set)
   d <- read$value
-  # Taken now: subsetting the columns below drops attributes.
+  # Taken now: subsetting the columns below drops attributes. `ps_bundle` is carried too, by name, because cm-match
+  # records on match_set the bundle that made the match and cm-cox reads it from the data this returns.
   attrition <- attr(d, "attrition", exact = TRUE)
+  ps_bundle <- attr(d, "ps_bundle", exact = TRUE)
   rows_read <- nrow(d)
   who <- .resolve_job_id(d, id)
   # Compared as the ID resolved, so KEY <- ID after a fallback to MRN agrees
@@ -995,6 +997,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   .note_job_read(read$record, attr(record, "selection"), read$notes, joined)
   # Said by the read itself, so every report shows it, whatever its template.
   if (isTRUE(joined$summary$left_out > 0L)) .warn_unjoined(joined$summary$left_out, join)
+  if (!is.null(ps_bundle)) attr(kept$data, "ps_bundle") <- ps_bundle
   list(data = kept$data, record = record, provenance = read$record,
        provenance_join = joined$provenance, attrition = attrition,
        unjoined = if (!is.null(join)) joined$summary$left_out)

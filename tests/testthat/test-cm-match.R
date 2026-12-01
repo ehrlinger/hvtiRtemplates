@@ -149,6 +149,16 @@ test_that("the counts table holds counts only, and the file is written with its 
   expect_false(any(as.character(lp_data()$ccfid) %in% unlist(env$match_counts)))
 })
 
+test_that("the written set records the bundle it was matched on, by file name and the SHA-256 of the file read (#675)", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  s <- cm_fixture()
+  env <- lm_eval_job(s$job)
+  rec <- attr(readRDS(env$.out), "ps_bundle", exact = TRUE)
+  expect_named(rec, c("file", "sha256"))
+  expect_identical(rec$file, basename(s$bundle))
+  expect_identical(rec$sha256, digest::digest(s$bundle, algo = "sha256", file = TRUE))
+})
+
 test_that("REGISTER = TRUE with no draft report beside the job registers nothing", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cm_fixture("REGISTER <- TRUE")

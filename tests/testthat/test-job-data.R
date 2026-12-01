@@ -1918,3 +1918,26 @@ test_that("whole_patients reads an integer64 ID by value, as Parquet hands one o
   expect_error(read_job_data(cfg, id_col = "ccfid", where = quote(lab < 9), key_cols = key, whole_patients = TRUE),
                "1 patient kept by WHERE lost some of their rows")
 })
+
+test_that("read_job_data() carries a ps_bundle attribute through a WHERE and the identifier drop, and adds none otherwise (#675)", {
+  skip_if_not_installed("arrow")
+  root <- hazard_study(transform(hazard_data(), MRN = seq_len(nrow(hazard_data())) + 1000L))
+  cfg <- hvtiRutilities::study_config(root)
+  bundle <- list(file = "lm-propensity_binary.rds", sha256 = strrep("a", 64))
+  real <- hvtiRtemplates:::.read_job_source
+  testthat::local_mocked_bindings(
+    .read_job_source = function(...) {
+      read <- real(...)
+      attr(read$value, "ps_bundle") <- bundle
+      read
+    },
+    .package = "hvtiRtemplates"
+  )
+  d <- suppressWarnings(suppressMessages(read_job_data(cfg, id_col = "ccfid", where = quote(dead == 1L))))
+  expect_lt(nrow(d$data), nrow(hazard_data()))
+  expect_identical(attr(d$data, "ps_bundle", exact = TRUE), bundle)
+  expect_false("MRN" %in% names(d$data))
+  testthat::local_mocked_bindings(.read_job_source = real, .package = "hvtiRtemplates")
+  plain <- suppressWarnings(suppressMessages(read_job_data(cfg, id_col = "ccfid")))
+  expect_null(attr(plain$data, "ps_bundle", exact = TRUE))
+})

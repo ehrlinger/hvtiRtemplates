@@ -55,6 +55,25 @@ test_that("lm-propensity_binary, cm-match, dc-stddiff and lp-mirror chain throug
   expect_final(cm)
   expect_identical(hvtiRutilities::study_config(root)$additional_datasets$match_set$kind, "combined")
 
+  # The bundle's record rides on the registered dataset, read the way a downstream job reads it (#675).
+  bundle <- fit$env$MODEL_PATH
+  expect_true(file.exists(bundle))
+  got <- hvtiRtemplates::read_job_data(hvtiRutilities::study_config(start = root), dataset = "match_set", id_col = "ccfid",
+                                       one_row_per_patient = TRUE)
+  rec <- attr(got$data, "ps_bundle", exact = TRUE)
+  expect_identical(rec$file, basename(bundle))
+  expect_identical(rec$sha256, digest::digest(bundle, algo = "sha256", file = TRUE))
+
+  # A second version of match_set (a new seed, so new bytes) goes through update_manifest(), and the record still rides on it.
+  work(cm, c("REGISTER <- FALSE", "SEED <- 7"))
+  render_job(cm, quiet = TRUE)
+  work(cm, "REGISTER <- TRUE")
+  render_job(cm, final = TRUE, quiet = TRUE)
+  expect_false(identical(digest::digest(out, algo = "sha256", file = TRUE), sha))
+  got2 <- hvtiRtemplates::read_job_data(hvtiRutilities::study_config(start = root), dataset = "match_set", id_col = "ccfid",
+                                        one_row_per_patient = TRUE)
+  expect_identical(attr(got2$data, "ps_bundle", exact = TRUE), rec)
+
   # 3. The readers, as FINAL reports (render_job(final = TRUE) stops on an unregistered or out-of-date dataset).
   dc <- work(add_job("dc", "cohort", "balance", root = root, qualifier = "stddiff"),
              c('DATASET <- "match_set"', 'GROUP <- "treatment"', 'GROUP_1 <- "treated"', 'MATCH <- "match"',

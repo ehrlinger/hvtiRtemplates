@@ -77,6 +77,11 @@ dataset.
 The review gate is written once, as an internal function (`.register_reviewed()`, section 4)
 that `cm-match` calls. `bd` keeps its own copy; moving `bd` onto the function is a separate change.
 
+**The bundle is recorded with the set (#675).** `match_set` carries the attribute `ps_bundle`, a list of `file`
+(the score bundle's file name) and `sha256` (its SHA-256 as read), so `cm-cox` can check that its bundle is the
+one that made the match. It holds no patient-level value, survives the parquet conversion, and
+`read_job_data()` carries it onto the data it returns.
+
 ### 2.4 Weights: one column, `ESTIMAND` an `EDIT:` choice, ATT by default (decided)
 
 Greedy 1:1 matching estimates the effect on the treated. Weighting for ATT by default keeps
