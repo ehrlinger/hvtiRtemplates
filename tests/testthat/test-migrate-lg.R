@@ -193,3 +193,44 @@ test_that("DATALINES are withheld and reasons never quote the source", {
   refused <- lg_migrate(lg_job("%logit(var=zqxcol, gompit=1);"))
   expect_false(any(grepl("zqx", lg_reasons(refused$report), fixed = TRUE)))
 })
+
+test_that("each call is checked at its own place, even two on one line", {
+  lg_refused(lg_migrate(lg_job("%logit(var=age, event=dead); %if &x = 1 %then %logit(var=bmi, event=dead);")),
+             "may calibrate")
+  lg_refused(lg_migrate(lg_job(
+    "%logit(var=age, event=dead); data a; set a; bmi = bmi * 2; run; %logit(var=bmi, event=dead, in=a);"
+  )), "changes a covariate")
+})
+
+test_that("a write the converter cannot name refuses", {
+  lg_refused(lg_migrate(lg_job("%let v = age;", "data b;", "  set a;", "  &v = &v / 10;", "run;",
+                               "%logit(var=age, event=dead, in=b);")), "changes a covariate")
+  lg_refused(lg_migrate(lg_job("proc datasets lib=work;", "  modify a;", "  rename age2 = age;", "run;",
+                               "%logit(var=age, event=dead, in=a);")), "changes a covariate")
+  lg_refused(lg_migrate(lg_job("data b;", "  set a;", "  format nyha nyf.;", "run;",
+                               "%logitgr(var=nyha, groups=nyha, event=dead, in=b);")), "changes a covariate")
+})
+
+test_that("only the library's macro files are trusted as includes, and only before the last call", {
+  lg_refused(lg_migrate(lg_job("%inc 'logit_prep.sas';", "%logit(var=age, event=dead);")), "calls another macro")
+  lg_refused(lg_migrate(lg_job("%inc '/code/derive.sas';", "%logit(var=age, event=dead);",
+                               "%inc '/macros/logitgr.sas';")), "calls another macro")
+  out <- lg_migrate(lg_job("%inc '/macros/logit.cases';", "%logit(var=age, event=dead);"))
+  expect_identical(lg_choices(out$job)$VARIABLES$name, "age")
+})
+
+test_that("an argument the macro does not take, or one group, refuses", {
+  lg_refused(lg_migrate(lg_job("%logit(var=age, evnt=dead);")), "does not take")
+  lg_refused(lg_migrate(lg_job("%logit(var=age, by='ALL');")), "does not take")
+  lg_refused(lg_migrate(lg_job("%logitgr(var=nyha, groups=nyha, cases=1);")), "does not take")
+  lg_refused(lg_migrate(lg_job("%logit(var=age, groups=1);")), "not a whole number above 1")
+  out <- lg_migrate(lg_job("%logit(var=age, groups=2);"))
+  expect_identical(lg_choices(out$job)$VARIABLES$groups, 2L)
+})
+
+test_that("an ordinal row carries a note that SAS grouped by formatted values", {
+  out <- lg_migrate(lg_job("%logitgr(var=nyha, groups=nyha, event=dead);"))
+  expect_true(any(grepl("grouped by formatted values", lg_region(out$job), fixed = TRUE)))
+  out <- lg_migrate(lg_job("%logit(var=age, event=dead);"))
+  expect_false(any(grepl("grouped by formatted values", lg_region(out$job), fixed = TRUE)))
+})

@@ -9,6 +9,9 @@
 # copies of %LOGIT agree on these; logit.cases adds CASES=1, which weights the
 # counts, so any other CASES= refuses.
 .lg_defaults <- c(event = "event", groups = "10", gompit = "0", cox = "0", interval = "", cases = "1")
+# Every keyword each macro takes. SAS stops on any other, so the call never ran.
+.lg_keys <- c("var", "event", "groups", "mean", "max", "min", "prob", "n", "sum", "logit", "in", "out", "gompit", "cox",
+              "interval")
 .lg_gr_defaults <- c(event = "event", groups = "groups", gompit = "0", cox = "0", interval = "", by = "'ALL'")
 
 # Macro statements and functions that run no code of the job's own, as in the
@@ -40,6 +43,8 @@
   ordinal <- grepl("^%logitgr", tolower(call$text))
   defaults <- if (ordinal) .lg_gr_defaults else .lg_defaults
   args <- .sas_arguments(paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n"))
+  keys <- c(.lg_keys, if (ordinal) "by" else "cases")
+  if (any(!names(args) %in% keys)) return("passes an argument the macro does not take, so it never ran")
   value <- function(key) if (is.null(args[[key]])) defaults[[key]] else trimws(args[[key]])
   name <- .lg_name(if (is.null(args$var)) "" else args$var)
   event <- .lg_name(value("event"))
@@ -64,7 +69,7 @@
     groups <- NA_integer_
   } else {
     if (!value("cases") %in% "1") return("weights the counts (CASES=), which the template does not do")
-    if (!grepl("^[1-9][0-9]{0,3}$", value("groups"))) return("has a GROUPS= that is not a whole number")
+    if (!grepl("^([2-9]|[1-9][0-9]{1,3})$", value("groups"))) return("has a GROUPS= that is not a whole number above 1")
     groups <- as.integer(value("groups"))
   }
   list(name = name, kind = if (ordinal) "ordinal" else "continuous", groups = groups, event = event,
@@ -86,16 +91,23 @@
   region <- template[seq.int(begin + 1L, end - 1L)]
 
   calls <- c(.sas_calls(source$text, "logit"), .sas_calls(source$text, "logitgr"))
-  calls <- calls[order(vapply(calls, `[[`, 1L, "start"))]
   scan <- strsplit(tolower(.sas_mask_macro_quote(.sas_mask_strings(paste(code, collapse = "\n")))), "\n",
                    fixed = TRUE)[[1L]]
   length(scan) <- length(text)
   scan[is.na(scan)] <- ""
   line_start <- cumsum(c(1L, nchar(scan) + 1L))
   joined <- paste(scan, collapse = "\n")
-  offset <- vapply(calls, function(cl) {
-    line_start[[cl$start]] + max(regexpr("%logit", scan[[cl$start]], fixed = TRUE), 1L) - 1L
-  }, numeric(1L))
+  # Each call's own position, so two calls on one line are each checked. The
+  # calls come back in source order for each macro, as the matches do.
+  at <- function(pattern) {
+    m <- gregexpr(pattern, joined, perl = TRUE)[[1L]]
+    if (m[[1L]] == -1L) integer() else as.integer(m)
+  }
+  offset <- c(at("%logit\\s*\\("), at("%logitgr\\s*\\("))
+  unread <- length(offset) != length(calls)
+  if (unread) offset <- rep(1L, length(calls))
+  calls <- calls[order(offset)]
+  offset <- sort(offset)
   live <- !vapply(offset, function(at) .ac_conditional(joined, at), logical(1L))
   call_lines <- function(cls) unique(unlist(lapply(cls, function(cl) seq.int(cl$start, cl$end))))
   in_call <- seq_along(text) %in% call_lines(calls[live])
@@ -104,14 +116,18 @@
   bare <- grep("%logit(gr)?\\s*;", scan)
 
   # FILENAME <ref> '<path naming logit>' and the %INC that reads it.
-  filenames <- grep("^\\s*filename\\s+[a-z_][a-z0-9_]*\\b.*logit", raw, value = TRUE)
+  # The path must name the library's file exactly: a study's own copy, or
+  # code that only has logit in its name, may derive columns or change a default.
+  file <- "['\"]([^'\"]*/)?(logit|logit[.]cases|logitgr)([.]sas)?['\"]"
+  filenames <- grep(paste0("^\\s*filename\\s+[a-z_][a-z0-9_]*\\s+", file), raw, value = TRUE)
   refs <- sub("^\\s*filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", filenames)
-  inc <- paste0("^%inc(lude)?\\s+(['\"][^'\"]*logit", if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
-  include <- (grepl("^\\s*filename\\b.*logit", raw) | grepl(sub("^\\^", "^\\\\s*", inc), raw)) & !in_call
+  inc <- paste0("^%inc(lude)?\\s+(", file, if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
+  include <- (grepl(paste0("^\\s*filename\\s+[a-z_][a-z0-9_]*\\s+", file), raw) |
+                grepl(sub("^\\^", "^\\\\s*", inc), raw)) & !in_call
   for (l in which(include)) {
     statements <- trimws(strsplit(raw[[l]], ";", fixed = TRUE)[[1L]])
     statements <- statements[nzchar(statements)]
-    known <- grepl("^filename\\b.*logit", statements) | grepl(inc, statements) |
+    known <- grepl(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+", file), statements) | grepl(inc, statements) |
       grepl("^options\\s+(no)?source2?$", statements)
     if (!all(known)) include[[l]] <- FALSE
   }
@@ -148,6 +164,7 @@
     return(refuse(paste("A %LOGIT or %LOGITGR call inside a %MACRO definition, a %DO block or after %THEN or %ELSE",
                         "may calibrate a covariate the converter cannot see")))
   }
+  if (unread) return(refuse("A %LOGIT or %LOGITGR call could not be located in the source"))
   # The argument reader counts parentheses without regard to quotes.
   if (any(vapply(calls, function(cl) grepl("'[^']*[()][^']*'|\"[^\"]*[()][^\"]*\"", cl$text), logical(1L)))) {
     return(refuse("A %LOGIT or %LOGITGR argument holds a quoted parenthesis, which the converter cannot split safely"))
@@ -156,7 +173,7 @@
   last <- max(offset)
   before <- substr(joined, 1L, last - 1L)
   macros <- substring(regmatches(before, gregexpr("%[a-z_][a-z0-9_]*", before))[[1L]], 2L)
-  include_text <- paste(scan[include], collapse = "\n")
+  include_text <- paste(scan[include & line_start[seq_along(scan)] < last], collapse = "\n")
   includes <- regmatches(include_text, gregexpr("%inc(lude)?\\b", include_text))[[1L]]
   macros <- macros[!macros %in% .lg_macro_statements()]
   if (length(macros) > length(includes) || any(!macros %in% c("inc", "include"))) {
@@ -190,12 +207,16 @@
     if (grepl("^(run|quit)$", low[[i]])) current <- 0L
   }
   writes <- unlist(lapply(seq_len(n), function(i) {
-    # A PROC that writes a dataset (RANK, STANDARD, SQL) may replace a column.
-    if (grepl("^proc\\b", head[[i]]) && (grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+sql\\b", head[[i]]))) {
+    # A PROC that writes a dataset (RANK, STANDARD, SQL, DATASETS) may replace a column.
+    if (grepl("^proc\\b", head[[i]]) && (grepl("\\bout\\s*=", low[[i]]) ||
+                                             grepl("^proc\\s+(sql|datasets|fedsql|ds2|iml)\\b", head[[i]]))) {
       return("*")
     }
     if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
-    if (grepl("\\brename\\s*=", low[[i]])) return("*")
+    # A macro variable may name any column.
+    if (grepl("\\brename\\s*=", low[[i]]) || grepl("&[a-z_]", low[[i]])) return("*")
+    # %LOGITGR groups by formatted values, so a FORMAT changes the groups.
+    if (grepl("^format\\b", low[[i]])) return(regmatches(low[[i]], gregexpr("\\b[a-z_][a-z0-9_]*\\b", low[[i]]))[[1L]][-1L])
     # A DATA step's first SET is its source; any other may bring any column.
     if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) {
       return(character())
@@ -233,6 +254,10 @@
   table <- c(
     out[seq.int(at[[1L]], at[[2L]] - 1L)],
     "# The covariates, their kind and groups from the SAS job's %LOGIT and %LOGITGR calls.",
+    if (any(is.na(groups))) c(
+      "# %LOGITGR grouped by formatted values: if the SAS dataset carried a format",
+      "# that merges levels, check that the R column's levels are the groups SAS drew."
+    ),
     "VARIABLES <- data.frame(",
     paste0("  name   = c(", quoted(names_read), "),"),
     paste0("  kind   = c(", quoted(vapply(rows, `[[`, "", "kind")), "),"),
