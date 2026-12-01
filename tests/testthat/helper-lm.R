@@ -198,6 +198,45 @@ lp_fixture <- function(lines = character(), data = lp_data(), .local_envir = par
   list(root = fit$root, job = job, bundle = fit$env$MODEL_PATH)
 }
 
+# A study whose lm-propensity_binary job ran, with a cm-match job scaffolded
+# beside it and its markers worked. `lines` replace study-choice lines as
+# lp_fixture() does. Returns the root, the job and the bundle path.
+# The cohort carries no `match` column: lp_data() holds a SAS-style flag of that name, which cm-match refuses
+# because it writes a column of its own called match.
+cm_fixture <- function(lines = character(), data = within(lp_data(), rm(match)), .local_envir = parent.frame()) {
+  fit <- lm_render_fixture("propensity_binary", data = data, render = FALSE, .local_envir = .local_envir)
+  job <- add_job("cm", "outcome", "analysis", root = fit$root, qualifier = "match")
+  src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
+  for (line in lines) {
+    key <- sub(" .*", "", line)
+    src[grepl(paste0("^", key, " <- "), src)] <- line
+  }
+  writeLines(src, job)
+  list(root = fit$root, job = job, bundle = fit$env$MODEL_PATH)
+}
+
+# Runs every chunk but `skip`, and returns what the write chunk printed.
+cm_write_output <- function(job, skip = character(), partial = FALSE) {
+  src <- readLines(job, warn = FALSE)
+  labels <- setdiff(sub("^#\\| label: ", "", grep("^#\\| label: ", src, value = TRUE)), c("provenance", skip))
+  env <- new.env(parent = globalenv())
+  withr::local_dir(dirname(job))
+  testthat::local_mocked_bindings(
+    current_input = function(dir = FALSE) if (isTRUE(dir)) job else basename(job), .package = "knitr"
+  )
+  state <- hvtiRtemplates:::.partial_state
+  old <- state$points
+  withr::defer(state$points <- old)
+  out <- character()
+  for (label in labels) {
+    # setup resets the partial-render state, so the skip is planted after it.
+    if (partial && label == "write") state$points <- list(list(kind = "skip"))
+    printed <- utils::capture.output(suppressMessages(eval(parse(text = lm_chunk(src, label)), envir = env)))
+    if (label == "write") out <- printed
+  }
+  paste(out, collapse = "\n")
+}
+
 # The lp-mirror template's helper functions, in an environment of their own.
 lp_helpers <- function() {
   env <- new.env(parent = globalenv())

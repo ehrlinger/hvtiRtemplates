@@ -73,8 +73,13 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{hz} and \code{hm}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz} and \code{hm}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
+The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
+\code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
+\code{EVENT_ONLY} (\verb{PEVENT=}), the reporting times when the calls report at
+\verb{REPINTS=}, and \code{DATASET} from \verb{IN=} or the DATA step's one plain \code{SET}.
+The DATA steps themselves are left for review.
 The \code{hz} converter reads PROC HAZARD through
 \code{TemporalHazard::hzr_translate_sas()} (TemporalHazard 1.3.1 or later) and
 fills the phases, their fixed sets, \code{theta0}, \code{TIME}, \code{EVENT} and an
