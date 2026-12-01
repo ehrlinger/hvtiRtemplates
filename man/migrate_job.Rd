@@ -73,7 +73,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz} and \code{hm}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm} and \code{hp}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -96,6 +96,14 @@ never calls, and fills \code{SAS_JOB}, \code{SAS_MACRO}, \code{SHAPE_PARAMS}, th
 and stay levels, the step limit and \code{DECILE_TIME} from \verb{\%deciles}. The
 template reads the candidate lists from the SAS itself, so the covariates'
 marker goes only when the screen offers them in \code{early} and \code{late} blocks.
+The \code{hp} converter reads PROC HAZPRED's prediction grids through
+\code{TemporalHazard::hzr_translate_sas()} (TemporalHazard 1.3.1 or later) and
+fills the reporting grid \code{years} and the plotting horizon \code{t_max}, in the
+fit's time units. It leaves \code{FIT_NAME} for review, since \verb{INHAZ=} names a
+SAS dataset rather than an \code{hz} fit, and writes the member it read into the
+job. Grids that disagree, a grid the translator cannot build, \verb{CLEVEL=} or
+\verb{CLIMITS=}, and
+a job reading more than one fitted model are left for review.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its
