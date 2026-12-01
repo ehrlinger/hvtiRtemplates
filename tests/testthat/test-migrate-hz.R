@@ -88,7 +88,7 @@ test_that("hz leaves EDIT markers only for what the SAS cannot say", {
   edits <- grep("EDIT:", out$job, value = TRUE)
   expect_false(any(grepl("phases and the fixed set", edits)))
   expect_false(any(grepl("time and event for the rows", edits)))
-  expect_false(any(grepl("registered dataset this job reads", edits)))
+  expect_false(any(grepl("the dataset this job reads, by the name", edits)))
   expect_false(any(grepl("delete Shape A above", edits)))
   expect_false(any(grepl("choosing ONE of the two shapes", edits)))
   expect_false(any(grepl("your time and status variables", edits)))
@@ -183,7 +183,7 @@ test_that("hz refuses jobs that are not a single covariate-free PROC HAZARD fit"
 test_that("hz leaves DATASET for review when DATA= names no registered dataset", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(c("proc hazard data=work.avcs;", " time iv_dead; event dead;", " parms muc=0.002;", "run;"))
-  expect_true(any(grepl("EDIT: the registered dataset this job reads", out$job)))
+  expect_true(any(grepl("EDIT: the dataset this job reads, by the name", out$job)))
   expect_identical(names(hz_choices(out$job)$phases), "constant")
 })
 

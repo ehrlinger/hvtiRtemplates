@@ -140,8 +140,8 @@ Edit these values for this study before rendering.
 # one.
 #
 # For a single unchunked run, set EXPECT_CHUNKS to 1.
-EXPECT_CHUNKS <- 25L    # EDIT: how many chunks you launched
-EXPECT_BOOT   <- 500L   # EDIT: %hazboot(resampl=) -- total replicates wanted
+EXPECT_CHUNKS <- 25     # EDIT: how many chunks you launched
+EXPECT_BOOT   <- 500    # EDIT: %hazboot(resampl=) -- total replicates wanted
 
 # EDIT: the file-name prefix your runner wrote its chunks under. It must match
 # the runner exactly: boot_chunk_files() quotes this literally and a prefix that

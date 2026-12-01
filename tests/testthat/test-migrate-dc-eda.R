@@ -34,8 +34,8 @@ test_that("EDA migration selects registered data and explicit ordered EDA contro
   expect_identical(env$VARIABLES, c("dead", "iv_dead", "iv_fup", "year", "female", "race_grp",
                                     "repair", "age", "bmi", "treatment", "hx_chf", "lvmassi",
                                     "iv_opyrs", "panel1", "panel2", "panel3", "panel4", "panel5"))
-  expect_identical(env$GRID_NCOL, 4L)
-  expect_identical(env$GRID_NROW, 4L)
+  expect_identical(env$GRID_NCOL, 4)
+  expect_identical(env$GRID_NROW, 4)
   # A legacy EDA report drew no follow-up panels, so the dc-eda job draws its
   # three sections, and no more.
   expect_identical(basename(job), "dc.eda.cohort.eda.qmd")
@@ -63,8 +63,8 @@ test_that("EDA migration handles SAS controls without executing source cleaning 
   expect_identical(env$X_VAR, "iv_dead")
   expect_identical(env$VARIABLES, c("age", "bmi", "female"))
   expect_identical(env$EXCLUDE, "bmi")
-  expect_identical(env$GRID_NCOL, 2L)
-  expect_identical(env$GRID_NROW, 1L)
+  expect_identical(env$GRID_NCOL, 2)
+  expect_identical(env$GRID_NROW, 1)
   expect_true(all(c(8:9, 11:12) %in% result$unresolved$line))
   # A literal alpha now carries over; the template has an ALPHA edit point.
   expect_identical(env$ALPHA, 0.2)

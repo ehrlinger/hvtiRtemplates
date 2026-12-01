@@ -21,7 +21,7 @@
   # its default draws both the percent and the count pages, so a migrated job
   # keeps the categorical view its legacy job drew.
   config <- list(DATASET = NA_character_, X_VAR = NA_character_, VARIABLES = NULL,
-                 EXCLUDE = character(), GRID_NCOL = 2L, GRID_NROW = 4L, UNIQUE_LIMIT = 6L,
+                 EXCLUDE = character(), GRID_NCOL = 2, GRID_NROW = 4, UNIQUE_LIMIT = 6,
                  SECTIONS = c("continuous", "percent", "count"), ALPHA = 0.5)
   decisions <- list(translated = list(), unresolved = list(), ignored = list())
   for (statement in statements) {
@@ -50,7 +50,8 @@
       } else if (field %in% c("GRID_NCOL", "GRID_NROW", "UNIQUE_LIMIT")) {
         valid <- is.numeric(value) && length(value) == 1L && !is.na(value) && is.finite(value) &&
           value > 0 && value <= .Machine$integer.max && value == floor(value)
-        if (valid) value <- as.integer(value)
+        # A double deparses as "4", not "4L", matching the template's study choices.
+        if (valid) value <- as.numeric(value)
       } else if (field == "ALPHA") {
         valid <- is.numeric(value) && length(value) == 1L && !is.na(value) && value >= 0 && value <= 1
       }
