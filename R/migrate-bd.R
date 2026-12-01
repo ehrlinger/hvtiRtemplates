@@ -231,6 +231,37 @@
   unique(names[nzchar(names) & !(names == "missing" & calls)])
 }
 
+# Runs of whitespace as one space, outside quotes only: a string literal's
+# spaces are its value.
+.bd_squash <- function(x) {
+  parts <- regmatches(x, gregexpr("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", x, perl = TRUE), invert = NA)[[1L]]
+  outside <- seq_along(parts) %% 2L == 1L
+  parts[outside] <- gsub("\\s+", " ", parts[outside])
+  trimws(paste(parts, collapse = ""))
+}
+
+# The columns a statement may change, lowercased, or "*" when it may change
+# any. Conditions are stripped first, so `if flag = 1 then age = 10` writes
+# age. A statement that reads data or declares variables writes every name it
+# holds, and an array element may be any column.
+.bd_writes <- function(statement) {
+  repeat {
+    rest <- sub("^(else\\s+)?if\\b.*?\\bthen\\s+|^else\\s+", "", statement, perl = TRUE)
+    if (identical(rest, statement)) break
+    statement <- rest
+  }
+  if (grepl("^(retain|input|infile|call|length|attrib)\\b", statement)) {
+    words <- regmatches(statement, gregexpr("\\b[a-z_][a-z0-9_]*\\b", statement))[[1L]]
+    return(words[-1L])
+  }
+  # Another dataset read, or an array, may bring or change any column.
+  if (grepl("^(array|set|merge|update|modify)\\b", statement)) return("*")
+  target <- regmatches(statement, regexec("^([a-z_][a-z0-9_]*)\\s*([({\\[][^=]*)?(=|\\+)", statement))[[1L]]
+  if (!length(target)) return(character())
+  # An array element names the array, not the column it stands for.
+  if (nzchar(target[[3L]])) "*" else target[[2L]]
+}
+
 # The statements of comment-masked SAS lines, split on semicolons outside
 # quotes: the text, its first and last line, and the offset of its first
 # character in the lines joined with newlines.
@@ -244,7 +275,7 @@
     piece <- chars[seq.int(from, to)]
     filled <- which(!piece %in% c(" ", "\t", "\n", "\r"))
     if (!length(filled)) return(out)
-    rbind(out, data.frame(text = trimws(gsub("\\s+", " ", paste(piece, collapse = ""))),
+    rbind(out, data.frame(text = .bd_squash(paste(piece, collapse = "")),
                           first = line_of[[from + filled[[1L]] - 1L]],
                           last = line_of[[max(from + max(filled) - 1L, min(end, length(chars)))]],
                           offset = from + filled[[1L]] - 1L))
@@ -348,17 +379,19 @@
   rule <- is_delete & in_master & live & depth == 0L & startsWith(low, "if")
   condition <- sub("^\\s*if\\s+(.*?)\\s+then\\s+delete\\s*$", "\\1", st$text, ignore.case = TRUE, perl = TRUE)
   # EXCLUDE runs on the master's columns before the derive chunk. A rule
-  # reading a column the step assigns or renames before it, or following
-  # control flow that ends the row's pass early, means something else there.
-  assigned <- ifelse(grepl("^[a-z_][a-z0-9_]*\\s*=", low) & !grepl("^(if|where|else)\\b", low),
-                     sub("^([a-z_][a-z0-9_]*)\\s*=.*$", "\\1", low), "")
+  # reading a column the step may change or rename before it, even under a
+  # condition, or following control flow that ends the row's pass early,
+  # means something else there.
+  writes <- lapply(low, .bd_writes)
+  writes[reads_master] <- list(character())
   flow <- grepl("(^|\\b(then|else)\\s+)(output|return|goto|link|stop)\\b", low)
   renames <- grepl("\\brename\\s*=", low)
   translation <- rep(NA_character_, n)
   for (i in which(rule)) {
     before <- which(step == master & seq_len(n) < i)
     columns <- .bd_columns(condition[[i]])
-    if (any(columns %in% assigned[before]) || any(flow[before]) ||
+    written <- unlist(writes[before])
+    if ("*" %in% written || any(columns %in% written) || any(flow[before]) ||
           any(vapply(columns, function(col) any(renames[before] & grepl(paste0("\\b", col, "\\b"), low[before])), logical(1L)))) {
       next
     }

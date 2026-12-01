@@ -55,7 +55,8 @@ A literal on the left is flipped (`18 > age` is `age < 18`). Mnemonic operators 
 `le`, `gt`, `ge`, `eq`) read as their symbols. Literals are numbers, quoted strings and date
 literals (`'01JAN2000'd`, written `as.Date("2000-01-01")`). For a string literal only `=`,
 `ne` and `in` translate: SAS's blank-padded ordering of strings has no exact R equivalent.
-Column names are lowercased, as `read-master` lowercases the master's names.
+Column names are lowercased, as `read-master` lowercases the master's names. A string literal keeps its spacing exactly;
+only whitespace outside quotes is collapsed.
 
 Two assumptions hold the table exact. A special missing value (`.A` to `.Z`, `._`) arrives
 in the parquet master as `NA` like any other, so `x = .`, which SAS answers FALSE for `.A`,
@@ -83,9 +84,12 @@ untranslated. The job keeps it as a comment for the hand port, and the report ge
   else is unresolved, including the derivations. Reasons are fixed sentences and never
   quote the source. DATALINES records are withheld.
 - **A rule the step's earlier statements change is not translated.** `EXCLUDE` runs on the
-  master's columns before the derive chunk. A rule reading a column the step assigns or renames
-  (`rename=`) before it, or following an `OUTPUT`, `RETURN`, `GOTO`, `LINK` or `STOP`, keeps
-  its comment and `EDIT:` marker. SAS automatic variables (`_N_`, `_ERROR_`) and names R
+  master's columns before the derive chunk. A rule reading a column the step may change
+  before it keeps its comment and `EDIT:` marker. That is an assignment or sum statement,
+  under a condition too (`if flag = 1 then age = 10;`), a `RETAIN`, `INPUT`, `CALL`, `LENGTH`
+  or `ATTRIB` naming it, or a `rename=`. Any array, or any dataset read other than the master
+  (a second `SET`, `MERGE`, `UPDATE`, `MODIFY`), may change any column and holds every later
+  rule. So does an `OUTPUT`, `RETURN`, `GOTO`, `LINK` or `STOP` before it. SAS automatic variables (`_N_`, `_ERROR_`) and names R
   reserves are refused.
 - **DO depth** counts every opener: `do`, `select`, `then do`, `else do`, `otherwise do`,
   `when (...) do`, and iterative forms such as `then do i = 1 to n`.

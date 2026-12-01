@@ -250,6 +250,34 @@ test_that("a rule the step changes before it is kept for a hand port", {
   expect_identical(bd_exclude(jumped$job), list())
 })
 
+test_that("a column changed under a condition, or by any writing statement, keeps its rule for a hand port", {
+  writers <- c(
+    "  if flag = 1 then age = 10;",
+    "  if flag = 1 then x = 1; else age = 10;",
+    "  if flag = 1 then if redo then age = 10;",
+    "  if flag = 1 then do; age = 10; end;",
+    "  age + 1;",
+    "  retain age;",
+    "  array vals{2} age ef; vals{1} = 10;",
+    "  merge extra;"
+  )
+  for (w in writers) {
+    out <- bd_migrate(bd_step(w, "  if age < 18 then delete;"))
+    expect_identical(bd_exclude(out$job), list(), info = w)
+  }
+  # A statement that only reads the column, or formats it, does not change it.
+  for (r in c("  iv = age * 2;", "  format age 8.;", "  if age > 99 then flag = 1;")) {
+    out <- bd_migrate(bd_step(r, "  if age < 18 then delete;"))
+    expect_length(bd_exclude(out$job), 1L)
+  }
+})
+
+test_that("a string literal keeps its own spacing", {
+  out <- bd_migrate(bd_step("  if sex = 'A  B' then delete;"))
+  expect_identical(deparse(bd_exclude(out$job)[[1L]][[2L]]), "sex %in% \"A  B\"")
+  expect_true("  # SAS: if sex = 'A  B' then delete;" %in% bd_region(out$job, "bd-exclude"))
+})
+
 test_that("a name R cannot write leaves its rule for review rather than stopping the migration", {
   out <- bd_migrate(bd_step("  if _n_ > 1 then delete;", "  if ef > 80 then delete;"))
   expect_length(bd_exclude(out$job), 1L)
