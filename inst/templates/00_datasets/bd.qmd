@@ -114,9 +114,11 @@ knitr::opts_chunk$set(warning = NA, message = NA)
 
 ```{r}
 #| label: edit-study-choices
+# MIGRATE-BEGIN: bd-master
 # EDIT: the master snapshot this study is cut from: the parquet file that hvtiRdatabuild::snapshot_master() wrote.
 # Its .meta.json sidecar must sit beside it. Name one dated snapshot, so a rebuild reads the same master.
 MASTER <- "/path/to/snapshots/built_YYYYMMDD.parquet"
+# MIGRATE-END: bd-master
 
 # TRUE rehashes the whole snapshot against its sidecar, which takes minutes on a
 # large master. Worth it on the render that registers.
@@ -135,6 +137,7 @@ JOIN_BY <- c("ccfid", "dt_surg")
 # EDIT: the master columns this study's dataset carries, in lower case. ID and KEY are added for you.
 KEEP <- c("age", "sex", "dt_surg")
 
+# MIGRATE-BEGIN: bd-exclude
 # EDIT: who is excluded, and why, in order, as condition ~ "Reason".
 # A row whose condition is MISSING is NOT excluded, as SAS `if ... then delete` treats it, and the report counts
 # such rows. That is the opposite of a downstream job's WHERE, which drops them, so write is.na() into a rule
@@ -145,6 +148,7 @@ KEEP <- c("age", "sex", "dt_surg")
 # The report shows each rule's reason and counts, never its text, and the build record keeps only a hash of the
 # rules, so a rule naming a patient stays in this file.
 EXCLUDE <- list(is.na(dt_surg) ~ "No surgery date")
+# MIGRATE-END: bd-exclude
 
 # EDIT: the patient, and what makes a row unique: one row per patient unless repeated measures. A study with no
 # ccfid names the column that identifies its patients, such as its MRN, whatever it is called.

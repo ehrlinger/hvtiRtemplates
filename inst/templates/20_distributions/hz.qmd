@@ -37,6 +37,11 @@ against is an `ac` job, the figures over it are `hp`, and the covariate model
 built on its shape parameters is `hm`; none of those belong here. **Nor does SAS
 parity**, which is a job of its own.
 
+**This job chooses the shape.** A shape held fixed here takes a canonical value
+only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. The estimates it saves are what
+`hm` then holds the shapes at while it tests covariate transforms, so `hm` is
+where a fixed value can be any number.
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -168,6 +173,13 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# This job CHOOSES the shape, so a shape is held here only at a canonical value:
+# `nu` or `m` at -1, 0 or 1, and `eta` at 1, as SAS's FIXNU, FIXM and FIXETA do.
+# In R that is the value plus its name in `fixed`, e.g.
+#   hzr_phase("cdf", t_half = 1, nu = 1, m = 0, fixed = "nu")
+# Fit the candidates and keep the one the data support. Any other held value is
+# an hm job's: hm holds each shape at the estimate this job saves (nu = 1.438631,
+# say). TemporalHazard checks neither, because it cannot see which job it is in.
 # MIGRATE-BEGIN: hz-model
 # Model phases and fixed parameters.
 # EDIT: phases and the fixed set on each.

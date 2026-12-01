@@ -38,6 +38,12 @@ predictions from this model are an `hs` job and the bootstrap of this screen is
 `bh`; neither belongs here, and **nor does SAS parity**, which is a job of its
 own.
 
+**The two jobs split the work.** `hz` chooses the shape, holding one fixed only
+at a canonical value: `nu` or `m` at -1, 0 or 1, `eta` at 1. This job holds each
+shape at the estimate `hz` reached, whatever number that is, and spends its fits
+on the covariates: which transform of each candidate enters, and whether it is
+significant.
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -185,7 +191,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root)
 # The shape values come from the companion hz job, NOT from a literal. This is
 # what "builds on the HZ fit" means concretely: SAS holds the shapes with
-# `fixthalf fixnu fixm fixeta` while it screens covariates.
+# `fixthalf fixnu fixm fixeta` while it screens covariates. A held shape here is
+# an estimate, not a canonical value: the SAS reference jobs hold nu = 1.438631,
+# m = -2.15596 and eta = 0.716051. Nothing here or in TemporalHazard refuses one.
 .hz_read <- hvtiRtemplates:::.read_handoff(
   set_path("estimates", "hz.rds"), "hazard-shape-model", .cfg, "the hz job"
 )

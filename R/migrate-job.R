@@ -7,7 +7,8 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp` and `hs-setup`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd` and the six `lm` model
+#' templates, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -43,6 +44,21 @@
 #' defaults for an omitted argument. `VINTAGE` and `HORIZONS` keep their
 #' `EDIT:` markers: `%USMATCHD` takes no vintage. An `hs` SAS filename names
 #' no qualifier, so pass `qualifier = "setup"`.
+#' The `bd` converter reads the `if ... then delete` statements of the
+#' DATA step that reads the master (`set <libref>.built`) into `EXCLUDE`,
+#' each written to give SAS's answer for a missing value, which SAS
+#' compares as lower than every number. A condition it cannot translate
+#' exactly stays in `EXCLUDE` as a comment marked `EDIT:`. The reasons
+#' keep an `EDIT:` marker, since the SAS gives none, and `MASTER`,
+#' `KEEP`, `COHORT` and the derive chunk are left for review.
+#' The `lm` converter, for `lm-binary`, `lm-ordinal`, `lm-nominal` and
+#' the three `lm-propensity_*` templates, reads one `PROC LOGISTIC` and
+#' fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
+#' `PREDICTORS` only when the `MODEL` lists plain column names with no
+#' selection, `CLASS` term, weighting or derivation in the job. The levels
+#' keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING`
+#' name SAS formatted values. An `lm` SAS filename names no qualifier, so
+#' pass one.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -391,7 +407,14 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "hz\r" = ".migrate_hz",
     "hm\r" = ".migrate_hm",
     "hp\r" = ".migrate_hp",
-    "hs\rsetup" = ".migrate_hs_setup"
+    "hs\rsetup" = ".migrate_hs_setup",
+    "bd\r" = ".migrate_bd",
+    "lm\rbinary" = ".migrate_lm",
+    "lm\rordinal" = ".migrate_lm",
+    "lm\rnominal" = ".migrate_lm",
+    "lm\rpropensity_binary" = ".migrate_lm",
+    "lm\rpropensity_ordinal" = ".migrate_lm",
+    "lm\rpropensity_nominal" = ".migrate_lm"
   )
 }
 
