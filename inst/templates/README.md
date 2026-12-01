@@ -450,10 +450,11 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`,
-`ac`, `hz` and `hm` from their supported legacy source shapes. `ac` reads the job's
+`ac`, `hz`, `hm` and `hp` from their supported legacy source shapes. `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
-TemporalHazard's `hzr_translate_sas()`, and `hm` finds the one `SELECTION` screen through
-the same translator and points the job at its file and macro. It writes a report
+TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
+the same translator and points the job at its file and macro, and `hp` reads the
+prediction grids of a PROC HAZPRED job through the same translator. It writes a report
 beside the job with evidence checksums, source lines, translated values, and
 unresolved choices. The existing source and evidence files remain in place.
 Only deterministic extraction can remove a marker. Review inferred values,
@@ -539,6 +540,25 @@ The guard does not catch a marker that was worked *wrongly*: a placeholder
 replaced with a mistyped column name leaves nothing to scan for. That case is
 covered separately, by assertions in `derive_cats()` and against `DERIVED`,
 which fail when a named column is not in the data.
+
+### A subset: WHERE first, an analysis set once it goes forward
+
+A job reads its rows from `DATASET`, then `ANALYSIS_SET`, then `WHERE`. Both
+of the last two choose a subset, such as the CABG patients alone, and they are
+for different stages of the work.
+
+**Explore with `WHERE`, in a job named as an experiment.** A first look at a
+subset is one job, such as `ac.experiments.dead`, with the subset in its
+`WHERE`. Nothing outside the job changes, so a look that leads nowhere costs one
+file. The name keeps it from being read as part of the analysis.
+
+**Register the subset once the work goes forward.** When the experiment is
+taken into an analysis report, or a second job needs the same patients, save
+the subset with `hvtiRdatabuild::write_analysis_set()` and name it in each
+job's `ANALYSIS_SET`. A `WHERE` copied into several jobs can drift, one edit at
+a time, until two results in one report describe different patients. An
+analysis set is defined once, and every report that reads it names it, so
+two reports on the same set are on the same patients.
 
 ## Long-running jobs
 

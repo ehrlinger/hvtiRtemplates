@@ -112,16 +112,20 @@ Edit these values for this study before rendering.
 
 ```{r}
 #| label: edit-study-choices
+# MIGRATE-BEGIN: hp-upstream
 # Upstream fit and actuarial estimate to plot.
 # EDIT: upstream fit and actuarial estimate to plot.
+# MIGRATE-END: hp-upstream
 FIT_NAME <- "deterministic"
 KM_NAME <- "overall"
 
+# MIGRATE-BEGIN: hp-horizons
 # Table horizons and curve limit.
 # EDIT: reporting and plotting horizons.
 years <- c(30 / 365.2425, 3 / 12, 6 / 12, 1:10)   # reporting: the table
 
 t_max <- 3                                        # plotting: the curves
+# MIGRATE-END: hp-horizons
 
 # The survival and hazard figures, drawn for a manuscript and an ar report: the
 # parametric curve solid, its CLEVEL limits dashed, the axes crossing at (0, 0).
@@ -274,8 +278,11 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 ## Prediction grids
 
-<!-- EDIT: both grids. They answer different questions and a wrong grid does
+<!--
+# MIGRATE-BEGIN: hp-grid-note
+     EDIT: both grids. They answer different questions and a wrong grid does
      not error -- it produces a plausible nomogram.
+# MIGRATE-END: hp-grid-note
 
      REPORTING grid: sparse and irregular, the horizons the nomogram TABLE
      reports. SAS builds it explicitly, e.g.
@@ -383,7 +390,9 @@ right and unlabeled is one citation away from being wrong.
 
 ```{r}
 #| label: predict
+# MIGRATE-BEGIN: hp-clevel
 CLEVEL <- 0.68268948   # SAS convention, not a study choice. ±1 SD, NOT 95%.
+# MIGRATE-END: hp-clevel
 newd   <- data.frame(time = years)
 
 pred_surv <- predict(fit, newdata = newd, type = "survival",

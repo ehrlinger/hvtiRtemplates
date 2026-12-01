@@ -88,6 +88,18 @@ test_that("reports carry no planted value when no converter exists", {
   expect_no_sentinel(masked_report(job), sas_sentinels, info = "no converter")
 })
 
+test_that("reports carry no planted value from the hp converter", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  root <- migration_study_fixture()
+  source <- file.path(root, "graphs", "hp.dead.sas")
+  writeLines(c(sas_planted_lines, "data predict; do years=1 to 5 by 1; output; end; run;",
+               "proc hazpred data=predict inhaz=est.hzdead out=pred; /* SENTINEL_MULTI", " */", "title \"Cohort",
+               "SENTINEL_TITLE", "\";", " time years;", "run;"), source)
+  job <- migrate_job(source, "dead", "hz", prefix = "hp", root = root)
+  expect_no_sentinel(masked_report(job), sas_sentinels, info = "hp")
+  expect_true("years <- seq(1, 5, by = 1)   # reporting: the table" %in% readLines(job))
+})
+
 test_that("reports carry no planted value from the hz converter", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   root <- migration_study_fixture()
