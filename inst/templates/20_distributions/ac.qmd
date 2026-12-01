@@ -1056,6 +1056,7 @@ km_figure(.by, data = .x)
 
 ```{r}
 #| label: tbl-explore-2
+#| eval: false
 #| tbl-cap: "Exploration 2: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
