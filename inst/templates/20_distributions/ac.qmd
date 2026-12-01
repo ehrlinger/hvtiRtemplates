@@ -229,6 +229,10 @@ CLEVEL <- 0.68268948
 
 # The figures' last time. NULL draws to the end of follow-up; a manuscript
 # figure usually stops where enough patients remain at risk, e.g. PLOT_MAX <- 15.
+# Judge that by the number at risk, not a percentage of the cohort: the tail is
+# unreliable because one event among a few patients drops the curve a long way,
+# and that depends on how many are left. JTCVS asks for at least 10 at risk at the
+# last time plotted; read the count from the horizons table below.
 PLOT_MAX <- NULL
 
 # The times the manuscript figure counts patients at risk, e.g. 0:10; NULL
@@ -640,6 +644,8 @@ for (v in STRATA) {
          "knitr::kable(.at, row.names = FALSE, digits = 4)")
   if (nrow(.counts) > 1L) {
     .tests <- hvtiRtemplates::life_table_tests(d, TIME, EVENT, strata_col = v)
+    # P values print with no leading zero (.039, <.001), as the journals print them.
+    .tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)
     .child(paste("tbl km tests", v), paste0("Tests of equal survival across ", v),
            "knitr::kable(.tests, row.names = FALSE, digits = 4)")
   }

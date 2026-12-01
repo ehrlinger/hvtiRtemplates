@@ -820,7 +820,7 @@ curves <- do.call(rbind, curves)
   } else {
     paste0("O/E ", formatC(r$ratio, digits = 2, format = "f"), " (", 100 * TEST_LEVEL, "% ",
            formatC(r$lower, digits = 2, format = "f"), " to ", formatC(r$upper, digits = 2, format = "f"),
-           "), p ", format.pval(r$p, digits = 2, eps = 0.001))
+           "), P ", hvtiRtemplates:::.format_p(r$p))
   }
   paste0("received ", g, ", ", m, " model\n", test)
 }
