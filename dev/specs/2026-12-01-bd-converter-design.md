@@ -87,7 +87,7 @@ untranslated. The job keeps it as a comment for the hand port, and the report ge
   master's columns before the derive chunk. A rule reading a column the step may change
   before it keeps its comment and `EDIT:` marker. That is an assignment or sum statement,
   under a condition too (`if flag = 1 then age = 10;`), a `RETAIN`, `INPUT`, `CALL`, `LENGTH`
-  or `ATTRIB` naming it, or a `rename=`. Any array, or any dataset read other than the master
+  or `ATTRIB` naming it, or a `rename=`. Any array, any `RENAME` statement, or any dataset read other than the master
   (a second `SET`, `MERGE`, `UPDATE`, `MODIFY`), may change any column and holds every later
   rule. So does an `OUTPUT`, `RETURN`, `GOTO`, `LINK` or `STOP` before it. SAS automatic variables (`_N_`, `_ERROR_`) and names R
   reserves are refused.
