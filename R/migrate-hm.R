@@ -40,10 +40,19 @@
       stack <- stack[-length(stack)]
     }
   }
-  called <- vapply(seq_along(defs), function(i) {
-    hits <- grep(paste0("%", macro_name[[i]], "(?![a-z0-9_])"), code, perl = TRUE)
-    any(!(hits %in% seq.int(defs[[i]], macro_end[[i]])))
-  }, logical(1L))
+  # A macro runs when a line that runs calls it: from outside every macro, or
+  # from inside macros that all run. Settled by iterating from none running.
+  called <- rep(FALSE, length(defs))
+  line_runs <- function(l) all(called[defs <= l & macro_end >= l])
+  repeat {
+    now <- vapply(seq_along(defs), function(i) {
+      hits <- grep(paste0("%", macro_name[[i]], "(?![a-z0-9_])"), code, perl = TRUE)
+      hits <- hits[!(hits %in% seq.int(defs[[i]], macro_end[[i]]))]
+      any(vapply(hits, line_runs, logical(1L)))
+    }, logical(1L))
+    if (identical(now, called)) break
+    called <- now
+  }
   macro_of <- function(line) {
     inside <- which(defs <= line & macro_end >= line)
     if (length(inside)) inside[[length(inside)]] else NA_integer_
@@ -65,10 +74,15 @@
   outside <- paste("Outside the SELECTION screen and %DECILES, and not translated: another PROC HAZARD block (a %check",
                    "refit, a macro the job never calls) or a DATA step, for the author to review.")
   flag <- function(construct, reason) row(NA_integer_, construct, reason)
+  notes <- character()
+  note_head <- "# EDIT: review these SAS constructs, which the translator did not carry, before fitting:"
   finish <- function(regions = character(), extra = none) {
     rest <- which(!claimed)
     unresolved <- rbind(unresolved, extra, row(rest, text[rest], outside))
-    if (!length(regions)) regions <- c("hm-sas" = paste(original("hm-sas"), collapse = "\n"))
+    # A refused job still carries the translator's notes the report points to.
+    if (!length(regions)) {
+      regions <- c("hm-sas" = paste(c(if (length(notes)) c(note_head, notes, ""), original("hm-sas")), collapse = "\n"))
+    }
     .sas_inline_result(list(regions = regions, translated = translated[order(translated$line), ],
                             unresolved = unresolved[order(unresolved$line), ],
                             ignored = ignored[order(ignored$line), ]), inline)
@@ -93,7 +107,6 @@
 
   # The translator's reasons can quote the source, so they go into the job and
   # the report gets a fixed sentence, as in hz.
-  notes <- character()
   for (i in seq_len(nrow(job$untranslated))) {
     construct <- job$untranslated$construct[[i]]
     why <- paste("Not carried by TemporalHazard::hzr_translate_sas(). Its reason can quote the source, so it is",
@@ -118,7 +131,8 @@
   # A maxsteps=0 refit scores what the screen left out; it is a %check, not the screen.
   check <- vapply(rhs, function(r) identical(as.numeric(arg(r, "max_steps")), 0), logical(1L))
   macro <- vapply(starts, macro_of, integer(1L))
-  live <- is.na(macro) | called[pmax(macro, 1L)]
+  # The translator names the fits that sit in a macro nothing runs, too.
+  live <- vapply(starts, line_runs, logical(1L)) & !(fit_names %in% names(job$not_run))
   screens <- which(stepwise & !check & live)
   if (!length(screens)) {
     return(refuse(paste("No PROC HAZARD block that runs carries a SELECTION screen, so there is nothing to migrate;",
@@ -158,7 +172,7 @@
               paste0("SAS_MACRO <- \"", sas_macro, "\""))
   if (is.null(sas_macro)) body <- c("# EDIT: the macro holding the SAS job's SELECTION screen.", body)
   if (length(notes)) {
-    body <- c("# EDIT: review these SAS constructs, which the translator did not carry, before fitting:", notes, "", body)
+    body <- c(note_head, notes, "", body)
   }
   regions[["hm-sas"]] <- paste(body, collapse = "\n")
 
@@ -224,8 +238,15 @@
   scope <- arg(screen, "scope")
   offered <- if (is.call(scope)) names(as.list(scope)[-1L]) else character()
   offered <- phase_names[as.integer(sub("^phase_", "", offered))]
+  # sas_variable_block() reads from the bare header to the next line that is a bare ;.
+  bare_block <- function(p) {
+    head <- lines[grepl(paste0("^\\s*", p, "\\s*$"), source$text[lines])]
+    if (!length(head)) return(FALSE)
+    after <- lines[lines > head[[1L]] & grepl(";", code[lines])]
+    length(after) > 0L && grepl("^\\s*;\\s*$", code[[after[[1L]]]])
+  }
   marked <- all(c("early", "late") %in% offered) && all(offered %in% c("early", "late")) &&
-    all(vapply(c("early", "late"), function(p) any(grepl(paste0("^\\s*", p, "\\s*$"), source$text[lines])), logical(1L)))
+    all(vapply(c("early", "late"), bare_block, logical(1L)))
   first <- !is.na(m) && !any(starts > defs[[m]] & starts < starts[[k]])
   if (marked && first && !is.null(sas_macro)) {
     regions[["hm-covariates-note"]] <- "# Where the lists come from: SAS_JOB and SAS_MACRO, migrated. They are read from that"
@@ -236,10 +257,13 @@
   }
 
   # The calibration horizon, from %DECILES(TIME=).
-  joined <- paste(code, collapse = "\n")
+  # Only calls on lines that run: a %DECILES in a macro nothing calls is not the job's horizon.
+  runs <- vapply(seq_along(code), line_runs, logical(1L))
+  live_code <- ifelse(runs, code, "")
+  joined <- paste(live_code, collapse = "\n")
   deciles <- regmatches(joined, gregexpr("%deciles\\s*\\([^)]*\\)", joined))[[1L]]
   times <- unique(sub("^.*\\btime\\s*=\\s*([0-9.]+).*$", "\\1", deciles[grepl("\\btime\\s*=\\s*[0-9.]+\\s*[,)]", deciles)]))
-  decile_lines <- grep("%deciles\\s*\\(", code)
+  decile_lines <- grep("%deciles\\s*\\(", live_code)
   if (length(times) == 1L && length(deciles) && all(grepl("\\btime\\s*=\\s*[0-9.]+\\s*[,)]", deciles)) &&
         !is.na(suppressWarnings(as.numeric(times)))) {
     regions[["hm-deciles"]] <- paste(c("# Migrated from the SAS job's %DECILES(TIME=).", paste0("DECILE_TIME <- ", times)),

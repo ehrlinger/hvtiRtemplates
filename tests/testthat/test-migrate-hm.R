@@ -250,3 +250,43 @@ test_that("hm pairs %MEND with the innermost macro, on its own line or after run
   expect_identical(env$SAS_MACRO, "^\\s*%macro\\s+model([^A-Za-z0-9_]|$)")
   expect_identical(env$MAX_STEPS, 40L)
 })
+
+test_that("a refused hm job still carries the translator's notes the report points to", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hm_migrate(c(screen("model"), screen("other")))
+  sas <- hm_region(out$job, "hm-sas")
+  expect_true(any(grepl("^# EDIT: review these SAS constructs", sas)))
+  expect_true(any(grepl("^#   MOVE", sas)))
+  expect_true(all(hm_template_region("hm-sas") %in% sas))
+})
+
+test_that("hm reads a macro called only from a macro nothing calls as not running", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # %outer defines and calls %model, and nothing calls %outer.
+  out <- hm_migrate(c("%macro outer;", screen(), "%mend;"))
+  expect_identical(hm_region(out$job, "hm-selection"), hm_template_region("hm-selection"))
+  expect_true(any(grepl("text=PROC HAZARD; reason=No PROC HAZARD block that runs", hm_section(out$report, "Unresolved"),
+                        fixed = TRUE)))
+  # %model defined at top level, called only from inside %outer, which nothing calls.
+  out <- hm_migrate(c(head(screen(), -1L), "%macro outer;", "%model;", "%mend;"))
+  expect_identical(hm_region(out$job, "hm-selection"), hm_template_region("hm-selection"))
+  # Called, the same nesting runs.
+  out <- hm_migrate(c("%macro outer;", screen(), "%mend;", "%outer;"))
+  expect_identical(hm_choices(out$job)$MAX_STEPS, 40L)
+})
+
+test_that("hm keeps the covariates marker when a block does not end on a bare ;", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  blocks <- c("  early", "    age, female;", "  late", "    age, creat_pr", "  ;")
+  out <- hm_migrate(screen(blocks = blocks))
+  expect_identical(hm_region(out$job, "hm-covariates-note"), hm_template_region("hm-covariates-note"))
+})
+
+test_that("hm reads DECILE_TIME only from %DECILES calls that run", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  unused <- c("%macro spare;", sub("time=5", "time=10", deciles), "%mend;")
+  out <- hm_migrate(c(screen(), unused, deciles))
+  expect_identical(hm_choices(out$job)$DECILE_TIME, 5)
+  out <- hm_migrate(c(screen(), unused))
+  expect_identical(hm_region(out$job, "hm-deciles"), hm_template_region("hm-deciles"))
+})
