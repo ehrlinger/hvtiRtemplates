@@ -133,7 +133,9 @@ in a form that survives registration's conversion to parquet and holds no patien
 `ps_bundle` on `match_set`, a list with `file` (the bundle's file name, no path) and `sha256` (of the
 bundle file as read). It survives the parquet round trip, and `read_job_data()` carries it, by name,
 onto the `data` it returns, through its column and row subsets. A `match_set` registered before the change carries no reference, and `cm-cox` stops
-on it with the instruction to render `cm-match` again.
+on it with the instruction to upgrade the `cm-match` job (`upgrade_job()`, then review the upgrade),
+since a job copied before the change still runs its old write chunk, then render it with
+`REGISTER <- FALSE`, review the draft, and render with `REGISTER <- TRUE` to register the new set.
 
 `cm-cox` then hashes the bundle `MODEL_FILE` / `MODEL_SET` resolves to and **stops if the
 digest differs** from the one `match_set` records, naming both file names. As a second check,
