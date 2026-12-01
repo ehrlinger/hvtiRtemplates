@@ -115,6 +115,17 @@ test_that("a missing time or event is dropped and counted, with the pairs it lea
   expect_identical(env$.n_broken, 1L)
 })
 
+test_that("an unmatched treated patient with no outcome is still counted as unmatched", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  s <- cox_fixture()
+  ms <- readRDS(s$match_set)
+  before <- cox_eval(s$job)$.n_unmatched_treated
+  skip_if(before == 0L, "the fixture's match left no treated patient unmatched")
+  ms$iv_dead[which(ms$match == 0L & ms$treatment == "treated")[1]] <- NA
+  saveRDS(ms, s$match_set)
+  expect_identical(cox_eval(s$job)$.n_unmatched_treated, before)
+})
+
 test_that("a group with no events among the matched patients stops", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cox_fixture()

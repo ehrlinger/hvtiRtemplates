@@ -218,6 +218,10 @@ dd <- data.frame(
 if (!is.numeric(dd$time)) stop("TIME (", TIME, ") must be numeric.", call. = FALSE)
 if (any(dd$time < 0, na.rm = TRUE)) stop("TIME (", TIME, ") has negative times.", call. = FALSE)
 if (!all(dd$event %in% c(0, 1, NA))) stop("EVENT (", EVENT, ") must be 1 for the event and 0 censored.", call. = FALSE)
+if (!all(dd$match %in% c(0, 1))) stop("The match column must be 1 for a matched patient and 0 otherwise.", call. = FALSE)
+# Counted before any row is dropped: an unmatched treated patient with no
+# outcome is still one the caliper left out.
+.n_unmatched_treated <- sum(dd$arm == .treated & dd$match != 1, na.rm = TRUE)
 
 # Each pair holds exactly one treated and one control patient, checked before
 # any row is dropped. Counts only: no pair or patient is named.
@@ -239,7 +243,6 @@ dd <- dd[!.missing, , drop = FALSE]
 .n_no_weight <- sum(is.na(dd$weight))
 dm <- dd[dd$match == 1, , drop = FALSE]
 dw <- dd[!is.na(dd$weight), , drop = FALSE]
-.n_unmatched_treated <- sum(dd$arm == .treated & dd$match != 1)
 for (.lev in levels(dm$arm)) {
   if (!any(dm$event[dm$arm == .lev] == 1)) {
     stop("The ", .lev, " group has no events among the matched patients, so there is no hazard ratio to estimate.",
@@ -391,7 +394,7 @@ knitr::kable(ph_table, digits = 3, col.names = c("", "Chi-square", "df", "p"))
 #| results: asis
 # unnumbered: the callout, when the test fails
 .ph_p <- ph_table$p[ph_table$term == "GLOBAL"]
-if (.ph_p < 0.05) {
+if (isTRUE(.ph_p < 0.05)) {
   warning("The proportional hazards test on the matched fit gives p = ", signif(.ph_p, 2), ".", call. = FALSE)
   cat("::: {.callout-warning}\nThe proportional hazards test gives p = ", signif(.ph_p, 2), ". The hazard ratio ",
       "changes over follow-up, so the matched row is an average over it: read it beside the Kaplan-Meier curves.\n:::\n",
