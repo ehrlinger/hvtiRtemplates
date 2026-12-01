@@ -111,7 +111,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
   stop("This job needs hvtiPlotR >= 2.8.20 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -132,12 +132,31 @@ Edit these values for this study before rendering.
 # The data and rows this job predicts for. Unlike hs-setup, these are this
 # job's own choice, not taken from a model: each hm model was fitted on ONE
 # group's rows, and this job predicts for all of them.
-# EDIT: the dataset, and a WHERE that keeps every group being compared.
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
+
+# EDIT: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further.
 ANALYSIS_SET <- NULL
+
+# EDIT: rows to keep, dplyr::filter() style, or NULL to keep every row. Keep every
+# group being compared: this job predicts for all of them, from each group's model.
 WHERE <- NULL
+
+# EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "ccfid"
+
+# EDIT: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -240,7 +259,8 @@ BAND <- NULL
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 
-# Each figure is saved to graphs/ as a PNG (for Word), and a PDF and a TIFF (for the publisher).
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hs-concordance-expected-km").
 SAVE_FIGURES <- TRUE

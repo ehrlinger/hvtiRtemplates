@@ -702,7 +702,7 @@ test_that("dc-eda draws its categorical pages in the role colors", {
   }, .package = "ggplot2")
   d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   suppressWarnings(eda_draw(root, d, VARIABLES = c("female", "hx_chf"), SECTIONS = "percent"))
-  kept <- c("png", "pdf", if (requireNamespace("ragg", quietly = TRUE)) "tiff")
+  kept <- c("png", "pdf")
   expect_identical(names(saved), paste0("dc-eda-percent-page-01.", kept))
   page <- saved[[1L]]
   fills <- unique(unlist(lapply(seq_along(page), function(k) ggplot2::ggplot_build(page[[k]])$data[[1L]]$fill)))

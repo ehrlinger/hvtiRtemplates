@@ -201,7 +201,7 @@
     selection <- c("# Migrated from the SAS job's SELECTION statement.", conserve_note,
                    paste0("SLENTRY   <- ", format(settings$SLENTRY, digits = 15L), "   # SAS sle="), "",
                    paste0("SLSTAY    <- ", format(settings$SLSTAY, digits = 15L), "   # SAS sls="), "",
-                   paste0("MAX_STEPS <- ", format(as.integer(settings$MAX_STEPS)), "L   # SAS maxsteps="))
+                   paste0("MAX_STEPS <- ", format(as.integer(settings$MAX_STEPS)), "   # SAS maxsteps="))
     regions[["hm-selection"]] <- paste(selection, collapse = "\n")
   } else {
     why <- paste("A SELECTION setting is not stated as a number, or the screen does not run both ways as the",

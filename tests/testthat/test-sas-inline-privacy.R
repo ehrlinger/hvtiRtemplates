@@ -64,8 +64,8 @@ test_that("every SAS adapter withholds all inline aliases after apostrophe comme
         expect_true(any(grepl("if female=1;", out$report, fixed = TRUE)))
         expect_true(any(grepl("EDIT:.*withheld", out$job)))
         expected <- switch(kind, "dc-tables" = "After =", "dc-gfup" = "iv_fup",
-                           "dc-trends" = "hx_chf", "dc-eda" = "GRID_NCOL <- 2L")
-        expect_true(any(grepl(expected, out$job, fixed = TRUE)), info = kind)
+                           "dc-trends" = "hx_chf", "dc-eda" = "GRID_NCOL <- 2\n")
+        expect_true(grepl(expected, paste0(paste(out$job, collapse = "\n"), "\n"), fixed = TRUE), info = kind)
         expect_true(out$unchanged)
       }
     }

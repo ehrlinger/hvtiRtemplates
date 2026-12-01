@@ -1,3 +1,7 @@
+# These tests cover the TIFF copy, which is written only when asked for; the default is tested
+# below, under a local option of its own. A top-level local_options() lasts to the end of this file.
+withr::local_options(hvtiRtemplates.figure_tiff = TRUE)
+
 save_figure_ <- hvtiRtemplates:::.save_figure
 gg <- function() {
   testthat::skip_if_not_installed("ggplot2")
@@ -161,4 +165,14 @@ test_that("the cairo probe runs once a session, not once a PDF", {
 
 test_that("anything else is refused by name", {
   expect_error(save_figure_(42, file.path(tempdir(), "x.png")), "ggplot, a list of ggplots, or a function")
+})
+
+test_that("by default no TIFF is written, ragg is not mentioned, and an earlier TIFF is removed", {
+  withr::local_options(hvtiRtemplates.figure_tiff = NULL)
+  dir <- withr::local_tempdir()
+  stale <- file.path(dir, "e.tiff")
+  writeBin(as.raw(1:8), stale)
+  local_mocked_bindings(.ragg_available = function(...) stop("ragg is asked about only when a TIFF is wanted"))
+  save_figure_(gg(), file.path(dir, "e.png"))
+  expect_setequal(list.files(dir), c("e.png", "e.pdf"))
 })

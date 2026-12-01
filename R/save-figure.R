@@ -1,9 +1,11 @@
 # Saving a template figure for a manuscript: a PNG to place in the Word draft,
-# and a PDF and a TIFF of the same name for the publisher, since journals ask
-# for one or the other. Word converts an inserted PDF into a large EMF, so the
-# files have different jobs. The design is the 2026-10-07 figures-pdf-png note
-# in the hvtiR repository's specs folder. The TIFF is the raster format the
-# family delivers by default, as hvtiPlotR's save_manuscript() does.
+# and a PDF of the same name for the illustrator and the publisher. Word converts
+# an inserted PDF into a large EMF, so the files have different jobs. The design
+# is the 2026-10-07 figures-pdf-png note in the hvtiR repository's specs folder.
+# A TIFF of the same name is written only under
+# options(hvtiRtemplates.figure_tiff = TRUE), for a journal that asks for one:
+# two raster copies of every figure doubled what a figures folder synced to
+# SharePoint carried, and the PNG is the one the report and Word use.
 #
 # A figure's name is its file stem, such as hp-survival or
 # rfs-fit-diagnostics-brier. SAVE_FIGURES turns the publication copies off, and
@@ -46,6 +48,9 @@
 # uncompressed 300 dpi TIFF runs to megabytes, so the TIFF goes through ragg.
 # ragg is suggested, not imported: without it the TIFF is skipped, and the user
 # is told once a session rather than once a figure.
+# The ragg notice is given only when a TIFF was asked for.
+.tiff_wanted <- function() isTRUE(getOption("hvtiRtemplates.figure_tiff", FALSE)) && .ragg_available()
+
 .ragg_available <- function(installed = requireNamespace("ragg", quietly = TRUE)) {
   if (installed) return(TRUE)
   if (is.null(.figure_state$ragg_told)) {
@@ -77,11 +82,11 @@
     if (!blank) .mark_written(png)
   }
   # A page that drew nothing has no publication copies either: the PDF and TIFF devices
-  # would write blank pages. Without ragg no TIFF is written, so an earlier render's TIFF
-  # would sit beside this run's PNG and PDF as though it matched them. Nothing in the run
-  # reads either copy, so one that cannot be removed is reported, not fatal.
+  # would write blank pages. Unasked for, or without ragg, no TIFF is written, so an earlier
+  # render's TIFF would sit beside this run's PNG and PDF as though it matched them. Nothing
+  # in the run reads either copy, so one that cannot be removed is reported, not fatal.
   if (selected && !blank) .write_figure(plot, pdf, width, height, "pdf") else if (selected) .drop_stale(pdf)
-  if (selected && !blank && .ragg_available()) {
+  if (selected && !blank && .tiff_wanted()) {
     .write_figure(plot, tiff, width, height, "tiff")
   } else if (selected) {
     .drop_stale(tiff)
