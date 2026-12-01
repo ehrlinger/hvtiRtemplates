@@ -223,6 +223,8 @@ test_that("an argument the macro does not take, or one group, refuses", {
   lg_refused(lg_migrate(lg_job("%logit(var=age, evnt=dead);")), "does not take")
   lg_refused(lg_migrate(lg_job("%logit(var=age, by='ALL');")), "does not take")
   lg_refused(lg_migrate(lg_job("%logitgr(var=nyha, groups=nyha, cases=1);")), "does not take")
+  lg_refused(lg_migrate(lg_job("%logit(var=age, dead);")), "positional argument")
+  lg_refused(lg_migrate(lg_job("%logit(age);")), "positional argument")
   lg_refused(lg_migrate(lg_job("%logit(var=age, groups=1);")), "not a whole number above 1")
   out <- lg_migrate(lg_job("%logit(var=age, groups=2);"))
   expect_identical(lg_choices(out$job)$VARIABLES$groups, 2L)

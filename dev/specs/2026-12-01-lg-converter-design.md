@@ -60,8 +60,8 @@ template's own default is 5.
 - **Only a call known to run is read.** A call inside a `%MACRO` definition, a `%DO` block or
   after `%THEN`/`%ELSE` refuses the migration, through `.ac_conditional()`: it may calibrate a
   covariate the converter cannot see.
-- **A call takes only the macro's own keywords.** SAS stops on any other, so a call with
-  one never ran. `GROUPS=` must be 2 or more, as the template requires.
+- **A call takes only the macro's own keywords, and no positional argument.** SAS stops on
+  either, so a call with one never ran. `GROUPS=` must be 2 or more, as the template requires.
 - **Only the library's macro files are trusted as includes**: a path ending in `logit`,
   `logit.cases` or `logitgr`, with or without `.sas`. A study's own copy may change a default.
 - **A write the converter cannot name refuses**: a macro variable in a DATA step statement,

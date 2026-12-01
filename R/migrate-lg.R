@@ -42,7 +42,17 @@
 .lg_call <- function(call) {
   ordinal <- grepl("^%logitgr", tolower(call$text))
   defaults <- if (ordinal) .lg_gr_defaults else .lg_defaults
-  args <- .sas_arguments(paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n"))
+  masked <- paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n")
+  args <- .sas_arguments(masked)
+  # The argument reader keeps only key=value pieces, so a positional one is
+  # found here. The macros take keywords only, and SAS stops on a positional.
+  body <- sub("^[^(]*\\((.*)\\)[^)]*$", "\\1", masked)
+  chars <- strsplit(body, "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  pieces <- trimws(strsplit(paste(replace(chars, chars == "," & depth == 0L, "\r"), collapse = ""), "\r", fixed = TRUE)[[1L]])
+  if (any(nzchar(pieces) & !grepl("=", pieces, fixed = TRUE))) {
+    return("passes a positional argument, which the macro does not take, so it never ran")
+  }
   keys <- c(.lg_keys, if (ordinal) "by" else "cases")
   if (any(!names(args) %in% keys)) return("passes an argument the macro does not take, so it never ran")
   value <- function(key) if (is.null(args[[key]])) defaults[[key]] else trimws(args[[key]])
