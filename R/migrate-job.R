@@ -7,7 +7,7 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup` and `bd`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd` and `lg`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -50,6 +50,13 @@
 #' exactly stays in `EXCLUDE` as a comment marked `EDIT:`. The reasons
 #' keep an `EDIT:` marker, since the SAS gives none, and `MASTER`,
 #' `KEEP`, `COHORT` and the derive chunk are left for review.
+#' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
+#' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
+#' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,
+#' taking the macros' defaults for an omitted argument. The window,
+#' `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
+#' markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
+#' covariate the job derives before calibrating migrate nothing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -399,7 +406,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "hm\r" = ".migrate_hm",
     "hp\r" = ".migrate_hp",
     "hs\rsetup" = ".migrate_hs_setup",
-    "bd\r" = ".migrate_bd"
+    "bd\r" = ".migrate_bd",
+    "lg\r" = ".migrate_lg"
   )
 }
 

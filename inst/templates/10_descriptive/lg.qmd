@@ -135,6 +135,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lg-choices
 # EDIT: the event, a 0/1 column, 1 for a patient who had it (the SAS macro's
 # EVENT=). TRUE and FALSE also work. A patient with no value is ranked with the
 # rest, as in SAS, but counts toward no group's rate: not in its patients, its
@@ -185,6 +186,7 @@ VARIABLES <- data.frame(
   kind   = c("continuous"),
   chosen = c(NA)
 )
+# MIGRATE-END: lg-choices
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
