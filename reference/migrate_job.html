@@ -143,13 +143,23 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code> and <code>ac</code>, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code> and <code>hz</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
 <code>EVENT_ONLY</code> (<code>PEVENT=</code>), the reporting times when the calls report at
 <code>REPINTS=</code>, and <code>DATASET</code> from <code>IN=</code> or the DATA step's one plain <code>SET</code>.
 The DATA steps themselves are left for review.
+The <code>hz</code> converter reads PROC HAZARD through
+<code><a href="https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html" class="external-link">TemporalHazard::hzr_translate_sas()</a></code> (TemporalHazard 1.3.1 or later) and
+fills the phases, their fixed sets, <code>theta0</code>, <code>TIME</code>, <code>EVENT</code> and an
+<code>LCENSOR</code> start. It leaves the response of an <code>ICENSOR</code> job, and the whole
+model of a job with covariates, <code>SELECTION</code>, <code>%repeat</code> or more than one
+PROC HAZARD block, for review, and flags a <code>NOCONSERVE</code> fit and an
+<code>EVENT</code> count above 1 in the data. The translator's reasons for what it could
+not carry can quote the source, so they are written into the job, not
+the report. <code>PARMS</code> holds PROC HAZARD's starting values, so
+<code>theta0</code> keeps an <code>EDIT:</code> marker to be checked against the listing.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
