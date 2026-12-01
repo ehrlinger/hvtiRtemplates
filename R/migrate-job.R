@@ -7,7 +7,7 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac`, `hz` and `hs-setup`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp` and `hs-setup`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -24,6 +24,20 @@
 #' not carry can quote the source, so they are written into the job, not
 #' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.
+#' The `hm` converter finds the one PROC HAZARD `SELECTION` screen through the
+#' same translator, passing over a `maxsteps=0` refit and a macro the file
+#' never calls, and fills `SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry
+#' and stay levels, the step limit and `DECILE_TIME` from `%deciles`. The
+#' template reads the candidate lists from the SAS itself, so the covariates'
+#' marker goes only when the screen offers them in `early` and `late` blocks.
+#' The `hp` converter reads PROC HAZPRED's prediction grids through
+#' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
+#' fills the reporting grid `years` and the plotting horizon `t_max`, in the
+#' fit's time units. It leaves `FIT_NAME` for review, since `INHAZ=` names a
+#' SAS dataset rather than an `hz` fit, and writes the member it read into the
+#' job. Grids that disagree, a grid the translator cannot build, `CLEVEL=` or
+#' `CLIMITS=`, and
+#' a job reading more than one fitted model are left for review.
 #' The `hs-setup` converter reads the job's `%USMATCHD` call and fills the
 #' age, sex and race columns, `TABLE` and `SCALE`, taking the macro's
 #' defaults for an omitted argument. `VINTAGE` and `HORIZONS` keep their
@@ -375,6 +389,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\reda" = ".migrate_dc_eda",
     "ac\r" = ".migrate_ac",
     "hz\r" = ".migrate_hz",
+    "hm\r" = ".migrate_hm",
+    "hp\r" = ".migrate_hp",
     "hs\rsetup" = ".migrate_hs_setup"
   )
 }

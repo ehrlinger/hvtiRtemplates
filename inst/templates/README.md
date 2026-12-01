@@ -450,10 +450,12 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`,
-`ac`, `hz` and `hs-setup` from their supported legacy source shapes. `ac` reads the job's
+`ac`, `hz`, `hm`, `hp` and `hs-setup` from their supported legacy source shapes. `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
-TemporalHazard's `hzr_translate_sas()`, and `hs-setup` reads the population matching from
-the job's `%USMATCHD` call. It writes a report
+TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
+the same translator and points the job at its file and macro, `hp` reads the
+prediction grids of a PROC HAZPRED job through the same translator, and `hs-setup` reads
+the population matching from the job's `%USMATCHD` call. It writes a report
 beside the job with evidence checksums, source lines, translated values, and
 unresolved choices. The existing source and evidence files remain in place.
 Only deterministic extraction can remove a marker. Review inferred values,
