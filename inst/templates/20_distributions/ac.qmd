@@ -1015,8 +1015,8 @@ for (v in names(strata_fits)) {
 ## Not part of the standard analysis
 The curves below are a place to look at the data: a subgroup, a grouping the study
 choices do not name, a cutpoint to try. They render with the report and are saved
-nowhere, so none can reach a manuscript without a decision. Leave one out of the
-report with `#| eval: false`, or delete it. A subgroup you will report gets its own
+nowhere, so none can reach a manuscript without a decision. Leave a pair out of the
+report with `#| eval: false` on both its chunks, or delete them. A subgroup you will report gets its own
 job, with its WHERE; ask the questions here first.
 :::
 
