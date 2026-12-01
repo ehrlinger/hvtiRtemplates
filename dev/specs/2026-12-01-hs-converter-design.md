@@ -46,8 +46,8 @@ study choices are only the horizons and the population matching.
 |---|---|---|
 | `AGE_COL`, `MALE_COL`, `OTHER_COL` | `%USMATCHD`'s `AGE=`, `MALE=`, `OTHER=` | yes, the column names lowercased |
 | `MALE_LEVEL`, `OTHER_LEVELS` | `%USMATCHD`'s contract: male = 1, other = 1 | yes, `1` |
-| `TABLE` | `TABLE=`, one of `OVERALL`, `SEX`, `RACE`, `SEXRACE` | yes, lowercased |
-| `SCALE` | `SCALE=`, one of `DAYS`, `MONTHS`, `YEARS` | yes, lowercased |
+| `TABLE` | `TABLE=`, one of `'OVERALL'`, `'SEX'`, `'RACE'`, `'SEXRACE'` | yes, lowercased |
+| `SCALE` | `SCALE=`, one of `'DAYS'`, `'MONTHS'`, `'YEARS'` | yes, lowercased |
 | `VINTAGE` | nothing: `%USMATCHD` takes no vintage | no, `EDIT:` stays |
 | `HORIZONS` | a `DO` grid is a curve grid, not the reporting horizons | no, `EDIT:` stays |
 
@@ -62,17 +62,24 @@ whatever table its copy of the macro carried on the day the job ran. The migrate
 ## Rules
 
 - **One `%USMATCHD` call, or several that agree.** Calls are read with `.sas_calls()` and
-  `.sas_arguments()`, from source whose comments and strings are masked. Several calls that
-  give the same five settings migrate; calls that disagree are not migrated, because which
-  one this job replaces is the author's choice.
-- **A setting migrates only when it reads.** A column must be a SAS name; `TABLE=` and
-  `SCALE=` must be one of their values, quoted or not. A macro variable (`&agevar`) or any
-  other value leaves that one setting at the template's value with an `EDIT:` line, and
-  adds a report row. The other settings still migrate.
+  `.sas_arguments()`, from source whose comments and strings are masked; `%usmatchd;` with
+  no parentheses is a call taking every default. Several calls that give the same five
+  settings migrate; calls that disagree are not migrated, because which one this job
+  replaces is the author's choice.
+- **A quoted parenthesis in an argument stops the migration.** `.sas_arguments()` counts
+  parentheses without regard to quotes, so `in=x(where=(nm ne ')'))` would split in the
+  wrong place and silently drop the arguments after it.
+- **A setting migrates only when it reads.** A column must be a SAS name, in any case.
+  `TABLE=` and `SCALE=` must be one of their values exactly as the macro compares them,
+  `%IF &TABLE='SEXRACE'`: single-quoted and uppercase. Any other spelling sent the SAS job
+  to the macro's error branch, so it never ran with that setting. A macro variable
+  (`&agevar`) or any other value leaves that one setting at the template's value with an
+  `EDIT:` line, and adds a report row. The other settings still migrate.
 - **No call means no migration of the region.** The template's text stays, every `EDIT:`
   with it, and the report says no `%USMATCHD` call was found.
-- **Report rows.** The `%USMATCHD` call's lines are translated. The `FILENAME` and `%INC`
-  lines that bring the macro in are ignored. Comments are ignored. Everything else is
+- **Report rows.** The `%USMATCHD` call's lines are translated, unless a line also holds
+  another statement, which makes it unresolved. The `FILENAME` and `%INC` lines that bring
+  the macro in are ignored; an `%INC` of anything else is unresolved. Comments are ignored. Everything else is
   unresolved: the DATA step, `PROC HAZPRED` and the sums are what the template's own
   chunks replace, and a derived covariate the `hm` job did not also derive is the one
   thing a hand port must catch. Reasons are fixed sentences and never quote the source.
@@ -97,6 +104,7 @@ Two regions in `40_graphs/hs-setup.qmd`:
 ## Tests
 
 Synthetic SAS only, written by the tests: a full job; omitted arguments taking the macro
-defaults; quoted and unquoted `TABLE=`/`SCALE=`; a macro-variable argument; two agreeing
+defaults; `%usmatchd;`; `TABLE=`/`SCALE=` spelled as the macro compares them and not; a
+quoted parenthesis; a statement sharing the call's line; another macro's `%INC`; a macro-variable argument; two agreeing
 and two disagreeing calls; no call; a call in a comment or a string; DATALINES; the
 report's masking. Each rule is checked by mutation: revert it and a test goes red.

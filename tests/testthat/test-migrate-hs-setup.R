@@ -25,6 +25,11 @@ hs_choices <- function(lines) {
 # The reasons, which must never quote the source; only `text` is masked source.
 hs_reasons <- function(report) sub("^.*; reason=", "", grep("; reason=", report, value = TRUE))
 
+# The line numbers a report section lists.
+hs_lines <- function(section) {
+  as.integer(sub("^- line=([0-9]+);.*$", "\\1", grep("^- line=[0-9]+;", section, value = TRUE)))
+}
+
 hs_section <- function(report, title) {
   at <- match(paste0("## ", title), report)
   end <- at + match(TRUE, startsWith(report[-seq_len(at)], "## "))
@@ -79,11 +84,21 @@ test_that("an omitted %USMATCHD argument takes the macro's default", {
   expect_false(any(grepl("EDIT: (AGE_COL|MALE_COL|OTHER_COL|TABLE|SCALE)", out$job)))
 })
 
-test_that("TABLE= and SCALE= read quoted or not, in any case", {
-  out <- hs_migrate(c("%USMATCHD(TABLE=Overall, SCALE=\"days\", AGE=AGE);"))
+test_that("TABLE= and SCALE= read only as the macro compares them, single-quoted and uppercase", {
+  out <- hs_migrate(c("%USMATCHD(TABLE='OVERALL', SCALE='DAYS', AGE=AGE);"))
   env <- hs_choices(out$job)
   expect_identical(env$TABLE, "overall")
   expect_identical(env$SCALE, "days")
+  # %IF &TABLE='SEXRACE' fails on any other spelling, so that SAS job never ran with it.
+  for (bad in c("TABLE=Overall, SCALE=\"DAYS\"", "TABLE='overall', SCALE=DAYS")) {
+    out <- hs_migrate(paste0("%usmatchd(", bad, ");"))
+    env <- hs_choices(out$job)
+    expect_identical(env$TABLE, "sexrace")
+    expect_identical(env$SCALE, "years")
+    region <- hs_region(out$job, "hs-setup-lifetable")
+    expect_true(any(grepl("^# EDIT: TABLE[.]", region)))
+    expect_true(any(grepl("^# EDIT: SCALE[.]", region)))
+  }
 })
 
 test_that("an argument that does not read keeps the template's value with an EDIT marker", {
@@ -113,7 +128,7 @@ test_that("a column that does not read keeps the template's note on choosing lev
 })
 
 test_that("calls that agree migrate, and calls that disagree do not", {
-  agree <- hs_migrate(c("%usmatchd(age=age_op, scale='MONTHS');", "%usmatchd(scale=months, age=AGE_OP);"))
+  agree <- hs_migrate(c("%usmatchd(age=age_op, scale='MONTHS');", "%usmatchd(scale='MONTHS', age=AGE_OP);"))
   expect_identical(hs_choices(agree$job)$SCALE, "months")
   disagree <- hs_migrate(c("%usmatchd(age=age_op);", "%usmatchd(age=age_dx);"))
   env <- hs_choices(disagree$job)
@@ -159,4 +174,36 @@ test_that("an unmigrated hs-setup template still carries its EDIT markers in pla
   expect_true(any(grepl("EDIT: population survival matching", region)))
   expect_true(any(grepl("^VINTAGE", region)))
   expect_true(any(grepl("EDIT: the columns naming", hs_region(lines, "hs-setup-expected-note"))))
+})
+
+test_that("an %INC of another macro is unresolved, not taken for the %USMATCHD include", {
+  out <- hs_migrate(c("filename hp '/m/hazpred.sas';", "%inc hp;", "%include macros(xyz);", "%usmatchd(age=age_op);"))
+  expect_identical(hs_lines(hs_section(out$report, "Ignored")), integer())
+  expect_true(all(1:3 %in% hs_lines(hs_section(out$report, "Unresolved"))))
+})
+
+test_that("a quoted parenthesis in an argument stops the migration rather than misread it", {
+  out <- hs_migrate(c("%usmatchd(in=x(where=(nm ne ')')), age=age_op);"))
+  expect_identical(hs_choices(out$job)$AGE_COL, "age")
+  expect_true(any(grepl("EDIT: population survival matching", out$job)))
+  expect_true(any(grepl("quoted parenthesis", hs_section(out$report, "Unresolved"))))
+})
+
+test_that("a statement sharing the call's line is unresolved, while the call is still read", {
+  out <- hs_migrate(c("%usmatchd(age=age_op); proc print data=pred; run;"))
+  expect_identical(hs_choices(out$job)$AGE_COL, "age_op")
+  expect_identical(hs_lines(hs_section(out$report, "Translated")), integer())
+  expect_true(1L %in% hs_lines(hs_section(out$report, "Unresolved")))
+  expect_true(any(grepl("and another statement", hs_section(out$report, "Unresolved"))))
+  # A call alone on its line, with only its semicolon and a comment, is read.
+  alone <- hs_migrate(c("%usmatchd(age=age_op); /* matched */"))
+  expect_identical(hs_lines(hs_section(alone$report, "Translated")), 1L)
+})
+
+test_that("%USMATCHD with no parentheses takes every default", {
+  out <- hs_migrate(c("data in; set pred;", "%USMATCHD;"))
+  env <- hs_choices(out$job)
+  expect_identical(env$TABLE, "sexrace")
+  expect_false(any(grepl("EDIT: population survival matching", out$job)))
+  expect_identical(hs_lines(hs_section(out$report, "Translated")), 2L)
 })
