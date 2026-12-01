@@ -212,7 +212,7 @@ test_that("hp counts the longest follow-up alone, over the rows fitted", {
 test_that("ac counts small numbers at risk at the horizons and the figure's times, overall and by stratum", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.12")
   d <- data.frame(t = c(seq(0.5, 6, length.out = 40), 11, 12), e = 1L, s = rep(c("a", "b"), 21L))
-  env <- list(d = d, TIME = "t", EVENT = "e", STRATA = "s", grid = c(1, 2), RISK_TIMES = NULL, PLOT_MAX = NULL, CLEVEL = 0.68,
+  env <- list(ac_data = d, TIME = "t", EVENT = "e", STRATA = "s", grid = c(1, 2), RISK_TIMES = NULL, PLOT_MAX = NULL, CLEVEL = 0.68,
               risk_times = function(plot_max) pretty(c(0, plot_max))[pretty(c(0, plot_max)) <= plot_max])
   f <- identifiability_chunk(template_path("ac"), env)
   # The figure's times are 0, 2, ..., 12: after 6, 8 and 10 two patients remain, and after 12 none does.

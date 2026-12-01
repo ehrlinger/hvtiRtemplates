@@ -1,3 +1,7 @@
+# The name a template reads its data into. ac moved to <prefix>_data first (2026-12-01);
+# the rest still use d until the family follows.
+data_name <- function(template) if (basename(template) == "ac.qmd") "ac_data" else "d"
+
 extract_chunk <- function(path, label) {
   lines <- readLines(path, warn = FALSE)
   # A chunk holding an EDIT: marker is labeled edit-<label>, and one that shows a
@@ -69,7 +73,7 @@ test_that("descriptive templates can read the whole cohort", {
       if (length(chunks$choices)) chunks$data else use_whole_cohort(chunks$data), envir = env
     ))
 
-    expect_equal(env$d, built, info = basename(template))
+    expect_equal(env[[data_name(template)]], built, info = basename(template))
     # A chunk that shows the data record ends in that table, so its value is visible;
     # nothing else may leak out of it.
     expect_identical(result$visible, inherits(result$value, "knitr_kable"), info = basename(template))
@@ -132,7 +136,7 @@ test_that("descriptive templates read a named additional dataset", {
     env$study_config <- hvtiRutilities::study_config
     eval(set_assignment(code, "ANALYSIS_SET", NULL), envir = env)
     if (length(chunks$choices)) eval(chunks$data, envir = env)
-    expect_equal(env$d, subset, info = basename(template))
+    expect_equal(env[[data_name(template)]], subset, info = basename(template))
 
     # An analysis set derives from the study dataset, so pairing one with a
     # named dataset must stop rather than silently read the wrong parent.
@@ -214,7 +218,7 @@ test_that("converted templates read a whole dataset without hvtiRdatabuild insta
       NULL
     }, error = conditionMessage)
     expect_null(err, info = basename(template))
-    expect_equal(env$d, built, info = basename(template))
+    expect_equal(env[[data_name(template)]], built, info = basename(template))
   }
 })
 
