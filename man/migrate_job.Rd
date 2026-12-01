@@ -73,13 +73,23 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda} and \code{ac}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac} and \code{hz}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
 \code{EVENT_ONLY} (\verb{PEVENT=}), the reporting times when the calls report at
 \verb{REPINTS=}, and \code{DATASET} from \verb{IN=} or the DATA step's one plain \code{SET}.
 The DATA steps themselves are left for review.
+The \code{hz} converter reads PROC HAZARD through
+\code{TemporalHazard::hzr_translate_sas()} (TemporalHazard 1.3.1 or later) and
+fills the phases, their fixed sets, \code{theta0}, \code{TIME}, \code{EVENT} and an
+\code{LCENSOR} start. It leaves the response of an \code{ICENSOR} job, and the whole
+model of a job with covariates, \code{SELECTION}, \verb{\%repeat} or more than one
+PROC HAZARD block, for review, and flags a \code{NOCONSERVE} fit and an
+\code{EVENT} count above 1 in the data. The translator's reasons for what it could
+not carry can quote the source, so they are written into the job, not
+the report. \code{PARMS} holds PROC HAZARD's starting values, so
+\code{theta0} keeps an \verb{EDIT:} marker to be checked against the listing.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

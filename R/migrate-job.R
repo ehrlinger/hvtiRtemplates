@@ -7,13 +7,23 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda` and `ac`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `ac` and `hz`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
 #' `EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
 #' `REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
 #' The DATA steps themselves are left for review.
+#' The `hz` converter reads PROC HAZARD through
+#' `TemporalHazard::hzr_translate_sas()` (TemporalHazard 1.3.1 or later) and
+#' fills the phases, their fixed sets, `theta0`, `TIME`, `EVENT` and an
+#' `LCENSOR` start. It leaves the response of an `ICENSOR` job, and the whole
+#' model of a job with covariates, `SELECTION`, `%repeat` or more than one
+#' PROC HAZARD block, for review, and flags a `NOCONSERVE` fit and an
+#' `EVENT` count above 1 in the data. The translator's reasons for what it could
+#' not carry can quote the source, so they are written into the job, not
+#' the report. `PARMS` holds PROC HAZARD's starting values, so
+#' `theta0` keeps an `EDIT:` marker to be checked against the listing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -358,7 +368,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
-    "ac\r" = ".migrate_ac"
+    "ac\r" = ".migrate_ac",
+    "hz\r" = ".migrate_hz"
   )
 }
 

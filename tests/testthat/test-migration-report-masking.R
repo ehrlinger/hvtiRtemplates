@@ -82,10 +82,21 @@ test_that("reports withhold qmd prose and YAML and mask R literals and comments"
 
 test_that("reports carry no planted value when no converter exists", {
   root <- migration_study_fixture()
-  source <- file.path(root, "distributions", "hz.dead.sas")
+  source <- file.path(root, "analyses", "hm.dead.sas")
   writeLines(sas_planted_lines, source)
   job <- migrate_job(source, "dead", "eda", root = root)
   expect_no_sentinel(masked_report(job), sas_sentinels, info = "no converter")
+})
+
+test_that("reports carry no planted value from the hz converter", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  root <- migration_study_fixture()
+  source <- file.path(root, "distributions", "hz.dead.sas")
+  writeLines(c(sas_planted_lines, "proc hazard data=built;", " time iv_dead; event dead;",
+               " parms muc=0.002; /* SENTINEL_MULTI", " */", "title \"Cohort", "SENTINEL_TITLE", "\";", "run;"), source)
+  job <- migrate_job(source, "dead", "hz", root = root)
+  expect_no_sentinel(masked_report(job), sas_sentinels, info = "hz")
+  expect_true("constant = hzr_phase(\"constant\")" %in% trimws(readLines(job)))
 })
 
 test_that("masking keeps statement shape while hiding values", {
