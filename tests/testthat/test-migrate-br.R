@@ -1,7 +1,8 @@
 # The br converter is the bl converter for PROC=REG: a %BOOTREG call fills the
 # br runner and report. Every SAS job here is synthetic and written by the test.
 
-br_migrate <- function(sas, .local_envir = parent.frame(), root = migration_study_fixture(.local_envir = .local_envir)) {
+br_migrate <- function(sas, .local_envir = parent.frame(), root = NULL) {
+  if (is.null(root)) root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
   path <- file.path(root, "analyses", "br.bmi.screen.sas")
   writeLines(sas, path)
   job <- suppressMessages(migrate_job(path, "bmi", "screen", prefix = "br", root = root))
