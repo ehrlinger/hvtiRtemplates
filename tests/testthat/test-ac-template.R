@@ -9,7 +9,7 @@ ac_chunks <- c("tbl-data", "tbl-cohort", "tbl-event-freq", "tbl-followup", "deri
 
 # The helpers below call the test helpers and testthat, which lintr cannot see from here.
 # nolint start: object_usage_linter.
-ac_data <- function() {
+ac_cohort <- function() {
   d <- hazard_data()
   d$grp <- rep(c("a", "b"), length.out = nrow(d))
   d$grp[1:5] <- NA
@@ -52,7 +52,7 @@ built_layers <- function(curve) {
 
 test_that("ac records its horizons table, its survival figure and its Methods paragraph", {
   skip_ac()
-  env <- ac_run(ac_data(), labels = c(ac_chunks, "methods"))
+  env <- ac_run(ac_cohort(), labels = c(ac_chunks, "methods"))
   ex <- hvtiRtemplates:::.run_state$exhibits
   expect_true(all(c("tbl-horizons", "fig-km-survival", "methods") %in% names(ex)))
   expect_s3_class(readRDS(file.path(env$.root, ex[["tbl-horizons"]]$file)), "data.frame")
@@ -64,7 +64,7 @@ test_that("ac records its horizons table, its survival figure and its Methods pa
 test_that("an ac job runs unedited but for its strata, with no warning, and saves its figures", {
   skip_ac()
   local_child_chunks()
-  env <- ac_run(ac_data(), list(STRATA = c("male", "grp")))
+  env <- ac_run(ac_cohort(), list(STRATA = c("male", "grp")))
   expect_identical(env$.warnings, character(0))
   # EXPECTED is optional: NULL checks the counts against nothing.
   expect_null(env$EXPECTED)
@@ -85,15 +85,15 @@ test_that("an ac job runs unedited but for its strata, with no warning, and save
 test_that("ac reports survival and the number at risk at each horizon", {
   skip_ac()
   env <- ac_run(hazard_data(), labels = c("tbl-data", "tbl-cohort"))
-  at <- life_table_at(env$d, env$TIME, env$EVENT, times = env$grid, labels = env$labs)
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = env$grid, labels = env$labs)
   expect_identical(at$horizon[1:3], c("0.08214", "0.5", "1"))
-  expect_identical(at$n_risk, vapply(env$grid, function(g) sum(env$d$iv_dead > g), integer(1)))
+  expect_identical(at$n_risk, vapply(env$grid, function(g) sum(env$ac_data$iv_dead > g), integer(1)))
 })
 
 test_that("ac's life tables end each stratum on a row totalling its events", {
   skip_ac()
-  env <- ac_run(ac_data(), labels = c("tbl-data", "tbl-cohort", "km-helpers"))
-  overall <- env$with_event_totals(life_table(env$d, env$TIME, env$EVENT))
+  env <- ac_run(ac_cohort(), labels = c("tbl-data", "tbl-cohort", "km-helpers"))
+  overall <- env$with_event_totals(life_table(env$ac_data, env$TIME, env$EVENT))
   last <- overall[nrow(overall), ]
   expect_identical(last$time, "Total")
   expect_identical(last$n_event, as.character(env$cc$n_events))
@@ -104,7 +104,7 @@ test_that("ac's life tables end each stratum on a row totalling its events", {
   expect_identical(cells$time, c("12345.6789", "0.0001", "Total"))
   expect_identical(cells$n_event, c("1", "1234567", "1234568"))
   # A table with no events still ends on its total, of 0.
-  quiet <- env$d
+  quiet <- env$ac_data
   quiet[[env$EVENT]] <- 0
   none <- env$with_event_totals(life_table(quiet, env$TIME, env$EVENT))
   expect_identical(none$time, "Total")
@@ -114,7 +114,7 @@ test_that("ac's life tables end each stratum on a row totalling its events", {
   expect_identical(none_by$time, c("Total", "Total"))
   expect_identical(none_by$n_event, c("0", "0"))
   # Stratified, each stratum's rows end on that stratum's total, before the next begins.
-  lt <- life_table(env$d, env$TIME, env$EVENT, strata_col = "grp")
+  lt <- life_table(env$ac_data, env$TIME, env$EVENT, strata_col = "grp")
   by_grp <- env$with_event_totals(lt)
   totals <- which(by_grp$time == "Total")
   expect_identical(by_grp$stratum[totals], unique(lt$stratum))
@@ -133,8 +133,8 @@ test_that("ac's expected counts, when given, still stop an unreconciled cohort",
 test_that("ac's derivation check reads each derived category against its source", {
   skip_ac()
   env <- ac_run(hazard_data(), labels = c("tbl-data", "tbl-cohort", "derive"))
-  env$d$age_grp <- 2L
-  env$d$age_grp[which(env$d$age < 50)] <- 1L
+  env$ac_data$age_grp <- 2L
+  env$ac_data$age_grp[which(env$ac_data$age < 50)] <- 1L
   env$DERIVED <- c(age_grp = "age")
   utils::capture.output(hazard_run("ac", "tbl-derive-check", env))
   rows <- env$derived_rows("age_grp")
@@ -207,14 +207,14 @@ test_that("CI_TIMES draws confidence bars at those times, with the tables' limit
   # 0.005 years is before the first event (follow-up starts at 0.01) and 50 is past follow-up:
   # neither has limits to draw.
   # On the steps a bar stands at the time asked for; the straight lines are the next test.
-  env <- ac_run(ac_data(), list(STRATA = "grp", CI_TIMES = c(0.005, 1, 3, 50), CI_BAND = FALSE, STEPS = TRUE))
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", CI_TIMES = c(0.005, 1, 3, 50), CI_BAND = FALSE, STEPS = TRUE))
   expect_identical(env$.warnings, character(0))
   curve <- env$km_figure("grp")[[1]]
   # CI_BAND = FALSE with CI_TIMES set: the SAS figure's bars alone.
   expect_true("GeomErrorbar" %in% geoms(curve))
   expect_false("GeomRibbon" %in% geoms(curve))
   bars <- curve$layers[[match("GeomErrorbar", geoms(curve))]]$data
-  at <- life_table_at(env$d, env$TIME, env$EVENT, times = c(1, 3), strata_col = "grp", conf_level = env$CLEVEL)
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = c(1, 3), strata_col = "grp", conf_level = env$CLEVEL)
   expect_identical(nrow(bars), 4L)
   expect_identical(sort(unique(bars$time)), c(1, 3))
   expect_equal(bars$cl_lower, at$cl_lower)
@@ -224,7 +224,7 @@ test_that("CI_TIMES draws confidence bars at those times, with the tables' limit
   expect_s3_class(layer$position, "PositionDodge")
   expect_false(isTRUE(layer$show.legend))
   # Checked when the figures chunk runs, before the reading page reads CI_TIMES too.
-  expect_error(ac_run(ac_data(), list(STRATA = "grp", CI_TIMES = c(1, NA))), "CI_TIMES must be NULL or nonnegative times")
+  expect_error(ac_run(ac_cohort(), list(STRATA = "grp", CI_TIMES = c(1, NA))), "CI_TIMES must be NULL or nonnegative times")
   env$CI_TIMES <- c(1, 3, 50)
   # The overall figure gets them too.
   expect_true("GeomErrorbar" %in% geoms(env$km_figure()[[1]]))
@@ -249,7 +249,7 @@ test_that("under straight lines a bar stands at the last event before its time, 
   expect_false(env$STEPS)
   layers <- built_layers(env$km_figure()[[1]])
   bar <- layers$GeomErrorbar
-  at <- life_table_at(env$d, env$TIME, env$EVENT, times = 9.9, conf_level = 0.95)
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = 9.9, conf_level = 0.95)
   # At the event, 1 year, with the 9.9-year row's limits, and the line passes inside them.
   expect_equal(bar$x, 1)
   expect_equal(c(bar$ymin, bar$ymax), 100 * c(at$cl_lower, at$cl_upper))
@@ -266,7 +266,7 @@ test_that("by default the manuscript figure draws the band and no bars", {
   skip_ac()
   local_child_chunks()
   geoms <- function(p) vapply(p$layers, function(l) class(l$geom)[[1]], "")
-  env <- ac_run(ac_data())
+  env <- ac_run(ac_cohort())
   expect_null(env$CI_TIMES)
   expect_true(env$CI_BAND)
   curve <- env$km_figure()[[1]]
@@ -300,7 +300,7 @@ test_that("the curves join event points with straight lines by default, and STEP
   skip_ac()
   local_child_chunks()
   geoms <- function(p) vapply(p$layers, function(l) class(l$geom)[[1]], "")
-  env <- ac_run(ac_data(), list(STRATA = "grp"))
+  env <- ac_run(ac_cohort(), list(STRATA = "grp"))
   expect_identical(env$.warnings, character(0))
   expect_false(env$STEPS)
   events <- sort(unique(env$km$time[env$km$time <= env$plot_max]))
@@ -329,7 +329,7 @@ test_that("the manuscript figure's axes meet at (0, 0) and tick at the numbers a
   # at risk under a tick of its own.
   skip_ac()
   local_child_chunks()
-  env <- ac_run(ac_data(), list(STRATA = "grp", PLOT_MAX = 3, CI_TIMES = c(1, 3)))
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", PLOT_MAX = 3, CI_TIMES = c(1, 3)))
   expect_identical(env$.warnings, character(0))
   for (strata in list(NULL, "grp")) {
     fig <- env$km_figure(strata)
@@ -355,8 +355,8 @@ test_that("COMPLEMENT draws the manuscript figure as 100% minus survival, limits
   skip_ac()
   local_child_chunks()
   choices <- list(STRATA = "grp", CI_TIMES = c(1, 3))
-  surv <- ac_run(ac_data(), choices)
-  inc <- ac_run(ac_data(), c(choices, list(COMPLEMENT = TRUE)))
+  surv <- ac_run(ac_cohort(), choices)
+  inc <- ac_run(ac_cohort(), c(choices, list(COMPLEMENT = TRUE)))
   expect_identical(inc$.warnings, character(0))
   for (strata in list(NULL, "grp")) {
     s <- built_layers(surv$km_figure(strata)[[1]])
@@ -393,9 +393,9 @@ test_that('COMPLEMENT = "both" draws survival and its complement on one figure',
   skip_ac()
   local_child_chunks()
   choices <- list(STRATA = "grp", CI_TIMES = c(1, 3))
-  surv <- ac_run(ac_data(), choices)
-  inc <- ac_run(ac_data(), c(choices, list(COMPLEMENT = TRUE)))
-  both <- ac_run(ac_data(), c(choices, list(COMPLEMENT = "both")))
+  surv <- ac_run(ac_cohort(), choices)
+  inc <- ac_run(ac_cohort(), c(choices, list(COMPLEMENT = TRUE)))
+  both <- ac_run(ac_cohort(), c(choices, list(COMPLEMENT = "both")))
   expect_identical(both$.warnings, character(0))
   for (strata in list(NULL, "grp")) {
     s <- built_layers(surv$km_figure(strata)[[1]])
@@ -415,7 +415,7 @@ test_that('COMPLEMENT = "both" draws survival and its complement on one figure',
   expect_identical(both$km_figure()[[1]]$labels$y, "Survival and 1 - Kaplan-Meier (%)")
   expect_identical(both$.cap_km_survival, "Overall survival and 1 - Kaplan-Meier, with patients at risk")
   expect_identical(both$.cap_km_survival_by("grp"), "Survival and 1 - Kaplan-Meier by grp, with patients at risk")
-  expect_error(ac_run(ac_data(), c(choices, list(COMPLEMENT = "yes"))), "COMPLEMENT must be")
+  expect_error(ac_run(ac_cohort(), c(choices, list(COMPLEMENT = "yes"))), "COMPLEMENT must be")
   withr::local_pdf(NULL)
   expect_no_warning(print(both$km_figure("grp")))
 })
@@ -510,7 +510,7 @@ layers_of <- function(curve, geom) which(vapply(curve$layers, function(l) inheri
 test_that("X_LABEL titles the x-axis of the manuscript figure and the reading page", {
   skip_ac()
   local_child_chunks()
-  env <- ac_run(ac_data(), list(X_LABEL = "Months"))
+  env <- ac_run(ac_cohort(), list(X_LABEL = "Months"))
   expect_identical(env$km_figure()[[1]]$labels$x, "Months")
   page <- env$km_views(env$km)
   expect_identical(vapply(1:5, function(i) page[[i]]$labels$x, ""),
@@ -520,14 +520,14 @@ test_that("X_LABEL titles the x-axis of the manuscript figure and the reading pa
 test_that("TIME_SCALE shows time in another unit, and hp's life table stays in TIME's own", {
   skip_ac()
   local_child_chunks()
-  raw <- ac_data()
+  raw <- ac_cohort()
   env <- ac_run(raw, list(TIME_SCALE = 12, X_LABEL = "Months", grid = c(6, 12, 60), PLOT_MAX = 120))
   expect_identical(env$.warnings, character(0))
-  expect_equal(env$d$iv_dead, 12 * raw$iv_dead)
+  expect_equal(env$ac_data$iv_dead, 12 * raw$iv_dead)
   # Rescaling time moves the times and nothing else.
   expect_equal(env$km$time, 12 * env$.km_read$time)
   expect_equal(env$km$survival, env$.km_read$survival)
-  at <- life_table_at(env$d, env$TIME, env$EVENT, times = 12)
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = 12)
   expect_equal(at$survival, life_table_at(raw, env$TIME, env$EVENT, times = 1)$survival)
   saved <- readRDS(hazard_set_path(env$.root, "ac.rds"))
   expect_equal(saved$overall$time, life_table(raw, env$TIME, env$EVENT, conf_level = env$CLEVEL)$time)
@@ -538,7 +538,7 @@ test_that("TIME_SCALE shows time in another unit, and hp's life table stays in T
 test_that('POINTS = "none" draws no points, and "ci" draws one on the curve at each bar', {
   skip_ac()
   local_child_chunks()
-  env <- ac_run(ac_data(), list(STRATA = "grp", POINTS = "none", CI_TIMES = c(1, 3)))
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", POINTS = "none", CI_TIMES = c(1, 3)))
   expect_identical(env$.warnings, character(0))
   expect_length(layers_of(env$km_figure()[[1]], "GeomPoint"), 0L)
   expect_length(layers_of(env$km_figure("grp")[[1]], "GeomPoint"), 0L)
@@ -560,17 +560,17 @@ test_that('POINTS = "none" draws no points, and "ci" draws one on the curve at e
   curve <- env$km_figure()[[1]]
   expect_equal(sort(page_pts$x), sort(layer_data(curve, layers_of(curve, "GeomErrorbar"))$x))
   # "ci" with no CI_TIMES draws no points; the chunk says so in a message.
-  env <- ac_run(ac_data(), list(POINTS = "ci"))
+  env <- ac_run(ac_cohort(), list(POINTS = "ci"))
   expect_length(layers_of(env$km_figure()[[1]], "GeomPoint"), 0L)
   withr::local_pdf(NULL)
   expect_no_message(print(env$km_figure()))
-  expect_error(ac_run(ac_data(), list(POINTS = "bars")), "POINTS must be")
+  expect_error(ac_run(ac_cohort(), list(POINTS = "bars")), "POINTS must be")
 })
 
 test_that('START = "flat" holds 100% until the first event and drops there', {
   skip_ac()
   local_child_chunks()
-  env <- ac_run(ac_data(), list(START = "flat"))
+  env <- ac_run(ac_cohort(), list(START = "flat"))
   expect_identical(env$.warnings, character(0))
   first <- min(env$km$time)
   curve <- env$km_figure()[[1]]
@@ -589,7 +589,7 @@ test_that('START = "flat" holds 100% until the first event and drops there', {
 test_that("EXTEND ends the curve at the last event and carries its estimate on, faded, to the last time", {
   skip_ac()
   local_child_chunks()
-  d <- ac_data()
+  d <- ac_cohort()
   env <- ac_run(d, list(STRATA = "grp", EXTEND = TRUE, PLOT_MAX = 20))
   expect_identical(env$.warnings, character(0))
   for (steps in c(FALSE, TRUE)) {
@@ -618,4 +618,113 @@ test_that("EXTEND ends the curve at the last event and carries its estimate on, 
   expect_equal(sum(tails), 2L)
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
+})
+
+test_that("ac names its cohort ac_data, not d", {
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  # A bare d, assigned or read, would bring back the name analysts cannot trust at the console.
+  expect_false(any(grepl("(^|[^.A-Za-z0-9_])d(\\$|\\[\\[| <- |,|\\))", src)), info = "a bare d in ac.qmd")
+  expect_true(any(grepl("^ac_data <- job_data\\$data$", src)))
+})
+
+test_that("km_figure draws the data it is given, and a grouping STRATA does not name", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  sub <- env$ac_data[env$ac_data$age >= stats::median(env$ac_data$age), ]
+  sub$older <- ifelse(sub$age >= stats::quantile(sub$age, 0.75), "top", "rest")
+  # A subset changes the curve: the function reads data, not the job's cohort.
+  whole <- built_layers(env$km_figure()[[1]])$GeomLine
+  part <- built_layers(env$km_figure(data = sub)[[1]])$GeomLine
+  expect_false(identical(whole$y, part$y))
+  # A grouping made here, absent from strata_fits, still draws, one curve per level.
+  layers <- built_layers(env$km_figure("older", data = sub)[[1]])
+  expect_setequal(unique(layers$GeomLine$group), 1:2)
+  # The curves keep the order the life table lists the strata in, which sorts "2" before "10",
+  # not the alphabetical order a bare factor would take.
+  sub$band <- ifelse(sub$age >= stats::quantile(sub$age, 0.75), "10", "2")
+  .levels <- levels(env$km_figure("band", data = sub)[[1]]$data$strata)
+  .lt <- hvtiRtemplates::life_table(sub, env$TIME, env$EVENT, strata_col = "band")
+  expect_identical(.levels, c("2", "10"))
+  expect_identical(.levels, as.character(attr(.lt, "counts")$stratum))
+  # Without data the figure is the job's own.
+  expect_identical(built_layers(env$km_figure()[[1]])$GeomLine,
+                   built_layers(env$km_figure(data = env$ac_data)[[1]])$GeomLine)
+})
+
+test_that("km_figure takes a recoded STRATA column's levels from the data, not the job's table", {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "grp"))
+  # Exploration recodes grp; the standard table's levels ("a", "b") no longer name its values.
+  sub <- env$ac_data
+  sub$grp <- ifelse(sub$grp == "a", "first", "second")
+  curve <- env$km_figure("grp", data = sub)[[1]]
+  expect_setequal(levels(curve$data$strata), c("first", "second"))
+  expect_false(anyNA(curve$data$strata))
+  # A subset that keeps the coding still takes the table's order, so its colors match the standard figure.
+  kept <- env$ac_data[-seq_len(20L), ]
+  expect_identical(levels(env$km_figure("grp", data = kept)[[1]]$data$strata),
+                   as.character(attr(env$strata_fits$grp, "counts")$stratum))
+})
+
+test_that("km_figure draws one curve, and says so, when the grouping has one level left", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  # grp alternates a and b by row, so its even rows hold b alone (and the first five none).
+  one <- env$ac_data[seq_len(nrow(env$ac_data)) %% 2L == 0L, ]
+  expect_message(curve <- env$km_figure("grp", data = one)[[1]], "'grp' has one level here, b")
+  expect_identical(built_layers(curve)$GeomLine,
+                   built_layers(env$km_figure(data = one[!is.na(one$grp), ])[[1]])$GeomLine)
+  # The pair's table and its identifiability check take the same grouping.
+  expect_no_error(env$explore_check(one, "grp"))
+  expect_no_error(hvtiRtemplates::life_table_at(one, env$TIME, env$EVENT, times = env$grid, strata_col = "grp"))
+})
+
+test_that("km_figure names a grouping that is not in the data it was given", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  expect_error(env$km_figure("no_such_column", data = env$ac_data), "'no_such_column' is not a column")
+  none <- env$ac_data
+  none$empty <- NA_character_
+  expect_error(env$km_figure("empty", data = none), "'empty' is not a column")
+})
+
+test_that("an Exploration pair refuses an identifier grouping and flags a small subgroup", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  expect_error(env$explore_check(env$ac_data, "ccfid"), "identifies patients")
+  # A subset of three in one group lets a reader find those patients.
+  sub <- env$ac_data[seq_len(40L), ]
+  sub$older <- ifelse(seq_len(nrow(sub)) <= 3L, "few", "many")
+  note <- env$explore_check(sub, "older")
+  expect_match(note, "Before this goes in a manuscript", fixed = TRUE)
+  expect_match(note, "`older`", fixed = TRUE)
+  expect_match(note, "fewer than 5 patients", fixed = TRUE)
+  # A large subgroup and no grouping say nothing about the groups, and the notice is silent.
+  expect_no_match(env$explore_check(env$ac_data, NULL), "`older`", fixed = TRUE)
+  # The chunks hand the notice from the curve to the table, and the table prints it first.
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  from <- grep("^## Exploration", src)
+  to <- grep("#\\| label: methods", src)
+  expect_equal(sum(grepl("^\\.note <- explore_check\\(\\.x, \\.by\\)$", src[from:to])), 3L)
+  expect_equal(sum(grepl("^cat\\(\\.note\\)$", src[from:to])), 3L)
+})
+
+test_that("ac's Exploration chunks run and save nothing", {
+  skip_ac()
+  env <- ac_run(ac_cohort())
+  before <- list.files(env$.root, recursive = TRUE)
+  utils::capture.output(hazard_run("ac", c(rbind(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table"))), env))
+  expect_identical(list.files(env$.root, recursive = TRUE), before)
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  from <- grep("^## Exploration", src)
+  expect_length(from, 1L)
+  to <- grep("#\\| label: methods", src)
+  expect_false(any(grepl("save_figure\\(|record_exhibit\\(", src[from:to])))
+  # They ship switched off, so an untouched report renders no exploration; hazard_run() ignores the option.
+  for (lab in c(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table"))) {
+    at <- grep(paste0("^#\\| label: ", lab, "$"), src)
+    expect_length(at, 1L)
+    expect_identical(src[at + 1L], "#| eval: false", info = lab)
+  }
 })

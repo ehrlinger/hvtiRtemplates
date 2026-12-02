@@ -88,7 +88,7 @@ test_that("bd registers a dated version with its build record, and ac reads it",
                list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)))
     hazard_run("ac", c("tbl-data", "tbl-cohort", "km-helpers", "tbl-km-overall"), env)
   }))
-  expect_setequal(env$d$ccfid, built$ccfid)
+  expect_setequal(env[[data_name("ac")]]$ccfid, built$ccfid)
 })
 
 test_that("the purled job runs as a script and writes the same working file, but never registers", {

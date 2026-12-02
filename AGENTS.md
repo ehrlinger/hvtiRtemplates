@@ -128,6 +128,9 @@ by counting assertions: revert the code and confirm the new tests go red.
 - **Every study-specific line in a template is marked `EDIT:`.** The markers are the interface;
   a job still containing one is unfinished. Comments around them should say *why* a choice
   matters, not merely what to type — several exist because the alternative fails quietly.
+  The exception is an optional chunk that ships switched off (`#| eval: false`), such as `ac`'s
+  Exploration pairs: its lines say "Change ..." instead, because an `EDIT:` marker would make a
+  final render refuse a job that is finished.
 - **A template is only added once two studies have exercised the shape.** A template
   extracted from a single example encodes that study's choices as though they were general.
   The second exemplar need not be R: `hm` took a SAS job, which states those choices as

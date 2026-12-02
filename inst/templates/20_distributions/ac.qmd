@@ -134,7 +134,8 @@ ANALYSIS_SET <- NULL
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
 # WHERE applies to the whole job, every table and figure. To report a subgroup
 # beside the whole cohort, add a second job named for it, such as subject
-# "cabg", and give that job the WHERE.
+# "cabg", and give that job the WHERE. For a quick look at a subgroup, use the
+# Exploration section at the end instead.
 WHERE <- NULL
 
 # EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
@@ -322,7 +323,10 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is ac_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g.
+# table(ac_data$female, ac_data[[EVENT]]).
+ac_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 # From here on TIME is in the report's unit. hp's life table is fitted on the
@@ -330,8 +334,8 @@ d <- job_data$data
 if (!is.numeric(TIME_SCALE) || length(TIME_SCALE) != 1L || !is.finite(TIME_SCALE) || TIME_SCALE <= 0) {
   stop("TIME_SCALE must be one positive number, e.g. 1, 12 or 365.2425.", call. = FALSE)
 }
-.d_read <- if (TIME_SCALE == 1) NULL else d
-d[[TIME]] <- as.numeric(d[[TIME]]) * TIME_SCALE
+.d_read <- if (TIME_SCALE == 1) NULL else ac_data
+ac_data[[TIME]] <- as.numeric(ac_data[[TIME]]) * TIME_SCALE
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
@@ -356,8 +360,8 @@ if (!is.null(job_data$attrition)) {
 ```{r}
 #| label: tbl-cohort
 #| tbl-cap: "Analysable patients, events and censored patients"
-cc <- cohort_counts(d, time_col = TIME, event_col = EVENT)
-if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, event_col = EVENT)
+cc <- cohort_counts(ac_data, time_col = TIME, event_col = EVENT)
+if (!is.null(EXPECTED)) assert_cohort(ac_data, expected = EXPECTED, time_col = TIME, event_col = EVENT)
 
 # A time of zero, a death on the day of operation, leaves the hazard likelihood
 # undefined, and hz would stop on an optimizer error that names neither the
@@ -365,7 +369,7 @@ if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, e
 # The fix belongs in the dataset build, not here: a job reshapes data and never
 # corrects it, and every job reading the cohort must see the same follow-up.
 # Only rows the cohort counts are checked: a row with no EVENT is not analyzed.
-.t <- as.numeric(d[[TIME]])[!is.na(d[[EVENT]])]
+.t <- as.numeric(ac_data[[TIME]])[!is.na(ac_data[[EVENT]])]
 .n_zero <- sum(.t == 0, na.rm = TRUE)
 .n_neg  <- sum(.t < 0, na.rm = TRUE)
 if (.n_zero + .n_neg > 0) {
@@ -387,7 +391,7 @@ knitr::kable(data.frame(
 #| label: tbl-event-freq
 #| tbl-cap: "The event over every row read, missing included (PROC FREQ with MISSING)"
 # A row whose event is missing is not analyzed, and is counted here so it is seen.
-.ev <- as.character(as.numeric(d[[EVENT]]))
+.ev <- as.character(as.numeric(ac_data[[EVENT]]))
 .ev[is.na(.ev)] <- "missing"
 .freq <- as.data.frame(table(value = factor(.ev, levels = intersect(c("0", "1", "missing"), unique(.ev)))),
                        stringsAsFactors = FALSE)
@@ -412,7 +416,7 @@ fu_row <- function(who, t) {
   data.frame(patients = who, n = length(t), mean = mean(t), sd = stats::sd(t), min = min(t),
              p10 = q[1], p25 = q[2], median = q[3], p75 = q[4], p90 = q[5], max = max(t))
 }
-.fu <- d[!is.na(d[[TIME]]) & !is.na(d[[EVENT]]), , drop = FALSE]
+.fu <- ac_data[!is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]]), , drop = FALSE]
 .fu_t <- as.numeric(.fu[[TIME]])
 .censored <- as.numeric(.fu[[EVENT]]) == 0
 knitr::kable(rbind(fu_row("all", .fu_t), if (any(.censored)) fu_row("censored", .fu_t[.censored])),
@@ -441,10 +445,10 @@ belongs in the dataset build instead.
 # overwriting the ones before, so transcribe the ORDER from the SAS as well as
 # the cutpoints. Keep a missing source missing: the patient is then dropped from
 # the stratified tables, as %KAPLAN drops them, instead of joining a group.
-#   d$lvef_grp <- 3
-#   d$lvef_grp[which(d$lvef < 50)] <- 2
-#   d$lvef_grp[which(d$lvef < 40)] <- 1
-#   d$lvef_grp[is.na(d$lvef)] <- NA
+#   ac_data$lvef_grp <- 3
+#   ac_data$lvef_grp[which(ac_data$lvef < 50)] <- 2
+#   ac_data$lvef_grp[which(ac_data$lvef < 40)] <- 1
+#   ac_data$lvef_grp[is.na(ac_data$lvef)] <- NA
 ```
 
 ```{r}
@@ -459,16 +463,16 @@ belongs in the dataset build instead.
 # and ascend with the category; overlapping or inverted ranges mean the
 # overwrites ran in the wrong order.
 if (length(DERIVED)) {
-  .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(d))
+  .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(ac_data))
   if (length(.miss)) {
     stop("DERIVED names column(s) not in the data: ", paste(.miss, collapse = ", "),
          ". Name each derived column and its source as the derive chunk made them.", call. = FALSE)
   }
   derived_rows <- function(cat) {
     src <- DERIVED[[cat]]
-    lv <- d[[cat]]
+    lv <- ac_data[[cat]]
     do.call(rbind, lapply(c(sort(unique(lv[!is.na(lv)])), if (anyNA(lv)) NA), function(k) {
-      v <- d[[src]][if (is.na(k)) is.na(lv) else which(lv == k)]
+      v <- ac_data[[src]][if (is.na(k)) is.na(lv) else which(lv == k)]
       r <- if (any(!is.na(v))) range(v, na.rm = TRUE) else c(NA_real_, NA_real_)
       data.frame(category = cat, level = k, n = length(v), source = src,
                  src_min = r[1], src_max = r[2], src_missing = sum(is.na(v)))
@@ -552,17 +556,18 @@ with_event_totals <- function(x) {
 # The life tables leave out a row missing its time or its event, so the counts here do too.
 # Numbers at risk are counted where the report states them as the deliverable, the horizon tables
 # and the figure's row. A life table's own rows are not: every table runs out to its last patient.
-.fu_rows <- !is.na(d[[TIME]]) & !is.na(d[[EVENT]])
-.fu_end <- max(as.numeric(d[[TIME]][.fu_rows]), 0)
+.fu_rows <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
+.fu_end <- max(as.numeric(ac_data[[TIME]][.fu_rows]), 0)
 .at_risk <- function(strata, column) {
   .times <- sort(unique(c(grid, risk_times(if (is.null(PLOT_MAX)) .fu_end else PLOT_MAX))))
   hvtiRtemplates:::.identifiability_counts(
-    hvtiRtemplates::life_table_at(d, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
     column, check = "at_risk"
   )
 }
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
-  list(hvtiRtemplates:::.identifiability_check(d[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME, within = STRATA),
+  list(hvtiRtemplates:::.identifiability_check(ac_data[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME,
+                                               within = STRATA),
        .at_risk(NULL, "all patients")),
   lapply(STRATA, function(v) .at_risk(v, v))
 ))))
@@ -573,7 +578,7 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
 ```{r}
 #| label: tbl-km-overall
 #| tbl-cap: "Overall life table"
-km <- hvtiRtemplates::life_table(d, TIME, EVENT, conf_level = CLEVEL)
+km <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL)
 # hp reads the life table in TIME's own unit, whatever TIME_SCALE shows here.
 .km_read <- if (TIME_SCALE == 1) km else hvtiRtemplates::life_table(.d_read, TIME, EVENT, conf_level = CLEVEL)
 ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
@@ -589,7 +594,7 @@ ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
 )
 saveRDS(ac_art, set_path("estimates", "ac.rds"))
 # The saved life table is always the event rows, the table hp draws over.
-.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(d, TIME, EVENT, conf_level = CLEVEL, event_only = FALSE)
+.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL, event_only = FALSE)
 .km_print <- with_event_totals(as_percent(.km_rows))
 knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
 ```
@@ -603,7 +608,7 @@ defined and is left blank.
 ```{r}
 #| label: tbl-horizons
 #| tbl-cap: "Overall survival (%) and patients at risk at the reporting horizons"
-.horizons <- as_percent(hvtiRtemplates::life_table_at(d, TIME, EVENT, times = grid, labels = labs,
+.horizons <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs,
                                                       conf_level = CLEVEL))
 # Saved as a data frame for an ar analysis report; the report formats it.
 hvtiRtemplates:::.save_exhibit(as.data.frame(.horizons), "table", set_path("documents", "tbl-horizons.rds"))
@@ -627,9 +632,9 @@ in this job before the tests, and say so in the report.
 # unnumbered: each child chunk below carries its own label and caption
 strata_fits <- list()
 .selection <- attr(job_data$record, "selection")
-hvtiRtemplates:::.refuse_display(STRATA, hvtiRtemplates:::.no_values(d, .selection$id, .selection$key), "STRATA")
+hvtiRtemplates:::.refuse_display(STRATA, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), "STRATA")
 for (v in STRATA) {
-  .lt <- hvtiRtemplates::life_table(d, TIME, EVENT, strata_col = v, conf_level = CLEVEL)
+  .lt <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL)
   strata_fits[[v]] <- .lt
   .counts <- attr(.lt, "counts")
   .child(paste("tbl km counts", v), paste0("Patients, events and end of follow-up by ", v),
@@ -639,19 +644,19 @@ for (v in STRATA) {
     .child(paste("tbl km dropped", v), paste0("Patients left out of the ", v, " strata, as %KAPLAN leaves them out"),
            "knitr::kable(.dropped, row.names = FALSE)")
   }
-  .at <- as_percent(hvtiRtemplates::life_table_at(d, TIME, EVENT, times = grid, labels = labs, strata_col = v,
+  .at <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs, strata_col = v,
                                                   conf_level = CLEVEL))
   .child(paste("tbl km horizons", v), paste0("Survival (%) and patients at risk at the reporting horizons, by ", v),
          "knitr::kable(.at, row.names = FALSE, digits = 4)")
   if (nrow(.counts) > 1L) {
-    .tests <- hvtiRtemplates::life_table_tests(d, TIME, EVENT, strata_col = v)
+    .tests <- hvtiRtemplates::life_table_tests(ac_data, TIME, EVENT, strata_col = v)
     # P values print with no leading zero (.039, <.001), as the journals print them.
     .tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)
     .child(paste("tbl km tests", v), paste0("Tests of equal survival across ", v),
            "knitr::kable(.tests, row.names = FALSE, digits = 4)")
   }
   .rows <- .lt
-  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(d, TIME, EVENT, strata_col = v, conf_level = CLEVEL, event_only = FALSE)
+  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL, event_only = FALSE)
   .rows <- with_event_totals(as_percent(.rows))
   .child(paste("tbl km life table", v), paste0("Life table by ", v),
          "knitr::kable(.rows, row.names = FALSE, align = attr(.rows, \"align\"))")
@@ -780,15 +785,35 @@ km_views <- function(fit) {
 }
 
 # The manuscript figure: the curve in the house theme, with patients at risk beneath it.
-km_figure <- function(strata = NULL) {
-  dd <- d[hvtiRtemplates::life_table_keep(d, TIME, EVENT, strata), , drop = FALSE]
+km_figure <- function(strata = NULL, data = ac_data) {
+  if (!is.null(strata) && (!strata %in% names(data) || all(is.na(data[[strata]])))) {
+    stop("km_figure(): the grouping '", strata, "' is not a column of the data it was given.", call. = FALSE)
+  }
+  dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
+  # A subset can leave a grouping with one level, which is one curve; drawn as strata it
+  # fails inside the survival fit. The patients with no level are left out, as a grouping leaves them.
+  .left <- if (is.null(strata)) NULL else unique(as.character(dd[[strata]]))
+  if (length(.left) == 1L) {
+    message("km_figure(): the grouping '", strata, "' has one level here, ", .left, ", so it is drawn as one curve.")
+    data <- dd
+    strata <- NULL
+  }
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
-  # The strata in the order the tables list them.
-  if (!is.null(strata)) dd[[strata]] <- factor(as.character(dd[[strata]]), levels = attr(strata_fits[[strata]], "counts")$stratum)
+  # The strata in the order the tables list them. A grouping made in Exploration has no
+  # table above, and one recoded there has values the table does not list, which as its
+  # levels would turn into NA and drop those patients; either takes its own life table's order.
+  if (!is.null(strata)) {
+    .levels <- attr(strata_fits[[strata]], "counts")$stratum
+    .values <- unique(as.character(dd[[strata]]))
+    if (is.null(.levels) || !all(.values[!is.na(.values)] %in% as.character(.levels))) {
+      .levels <- attr(hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL), "counts")$stratum
+    }
+    dd[[strata]] <- factor(as.character(dd[[strata]]), levels = .levels)
+  }
   at <- risk_times(plot_max)
   # The numbers at risk are the tables' own, counted after each time, so the
   # figure and the tables agree where a patient is followed to exactly that time.
-  risk <- hvtiRtemplates::life_table_at(d, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
+  risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
                      report_time = risk$time, n.risk = risk$n_risk)
   hv <- hvtiPlotR::hv_survival(dd, time_col = TIME, event_col = EVENT, group_col = strata,
@@ -895,7 +920,7 @@ km_figure <- function(strata = NULL) {
   # bar and the table row for its time give the same limits.
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
-    ci <- hvtiRtemplates::life_table_at(d, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
+    ci <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
     ci <- ci[!is.na(ci$cl_lower), , drop = FALSE]
     ci$strata <- if (is.null(strata)) rep("All", nrow(ci)) else factor(ci$stratum, levels = levels(dd[[strata]]))
     # The time asked for, which sets the bars' width below.
@@ -964,6 +989,27 @@ km_figure <- function(strata = NULL) {
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
   out
 }
+
+# What an Exploration pair checks before it shows a subset: the grouping may not be an identifier,
+# and the notice names what the subset's table and figure let a reader learn about one patient, as
+# the standard sections do. It returns the notice for the pair's table chunk to print.
+explore_check <- function(data, by = NULL) {
+  .selection <- attr(job_data$record, "selection")
+  hvtiRtemplates:::.refuse_display(by, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), ".by")
+  .rows <- !is.na(data[[TIME]]) & !is.na(data[[EVENT]])
+  .times <- sort(unique(c(grid, risk_times(plot_max))))
+  .at_risk <- function(strata, column) {
+    hvtiRtemplates:::.identifiability_counts(
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+      column, check = "at_risk"
+    )
+  }
+  hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
+    list(hvtiRtemplates:::.identifiability_check(data[.rows, , drop = FALSE], by, cells = by, extremes = TIME, within = by),
+         .at_risk(NULL, "all patients")),
+    lapply(by, function(v) .at_risk(v, v))
+  )))
+}
 ```
 
 ```{r}
@@ -999,15 +1045,99 @@ for (v in names(strata_fits)) {
 }
 ```
 
+## Exploration
+
+::: {.callout-note}
+## Not part of the standard analysis
+The curves below are a place to look at the data: a subgroup, a grouping the study
+choices do not name, a cutpoint to try. All six chunks ship with `#| eval: false`, so an
+untouched report shows only their folded code. Turn a pair on by removing that line from
+both its chunks (the table reads the curve chunk's `.x` and `.by`); it then renders with
+the report and is saved nowhere, so none can reach a manuscript without a decision. A subgroup you
+will report gets its own job, with its WHERE; ask the questions here first.
+:::
+
+```{r}
+#| label: explore-1
+#| eval: false
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: explore-1-table
+#| eval: false
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
+```{r}
+#| label: explore-2
+#| eval: false
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: explore-2-table
+#| eval: false
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
+```{r}
+#| label: explore-3
+#| eval: false
+#| fig-height: 7.5
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+```{r}
+#| label: explore-3-table
+#| eval: false
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
 ```{r}
 #| label: methods
 # The paragraph an ar analysis report pastes into its Methods slot, filled from
 # this job's own choices. A report whose pasted copy no longer matches it says so.
 # Reword it here when the template's method changes, not in each study.
 # Counted over the rows analyzed: a row missing its time or event is not.
-.analyzed <- !is.na(d[[TIME]]) & !is.na(d[[EVENT]])
+.analyzed <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
 .n <- sum(.analyzed)
-.events <- sum(as.numeric(d[[EVENT]][.analyzed]) == 1)
+.events <- sum(as.numeric(ac_data[[EVENT]][.analyzed]) == 1)
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   "Survival was estimated by the Kaplan-Meier method, with %s%% confidence limits, from %d patients with %d events.",

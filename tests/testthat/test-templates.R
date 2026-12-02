@@ -404,6 +404,7 @@ test_that("endpoint-driven templates own explicit cohort definitions", {
     ac = "^EXPECTED <- NULL$",
     hz = "^EXPECTED <- NULL$"
   )
+  cohort <- vapply(names(templates), data_name, "")
   asserted <- c(ac = "^if \\(!is.null\\(EXPECTED\\)\\) ", hz = "^if \\(!is.null\\(EXPECTED\\)\\) ")
   for (prefix in names(templates)) {
     src <- readLines(hazard_template(prefix), warn = FALSE)
@@ -412,11 +413,12 @@ test_that("endpoint-driven templates own explicit cohort definitions", {
 
     expect_true(any(grepl(shipped[[prefix]], src)), info = paste(info, "does not ship its expected counts as designed"))
     expect_true(any(grepl(
-      paste0("^cc <- cohort_counts\\(d, time_col = TIME, event_col = ", event, "\\)$"),
+      paste0("^cc <- cohort_counts\\(", cohort[[prefix]], ", time_col = TIME, event_col = ", event, "\\)$"),
       src
     )), info = paste(info, "does not count its own event and time columns"))
     expect_true(any(grepl(
-      paste0(asserted[[prefix]], "assert_cohort\\(d, expected = EXPECTED, time_col = TIME, event_col = ", event, "\\)$"),
+      paste0(asserted[[prefix]], "assert_cohort\\(", cohort[[prefix]], ", expected = EXPECTED, time_col = TIME, event_col = ",
+             event, "\\)$"),
       src
     )), info = paste(info, "does not assert its own expected counts"))
     expect_false(grepl("_study[.]yml.*cohort|cohort.*_study[.]yml",
