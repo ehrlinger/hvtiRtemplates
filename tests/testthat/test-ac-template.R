@@ -651,6 +651,22 @@ test_that("km_figure draws the data it is given, and a grouping STRATA does not 
                    built_layers(env$km_figure(data = env$ac_data)[[1]])$GeomLine)
 })
 
+test_that("km_figure takes a recoded STRATA column's levels from the data, not the job's table", {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "grp"))
+  # Exploration recodes grp; the standard table's levels ("a", "b") no longer name its values.
+  sub <- env$ac_data
+  sub$grp <- ifelse(sub$grp == "a", "first", "second")
+  curve <- env$km_figure("grp", data = sub)[[1]]
+  expect_setequal(levels(curve$data$strata), c("first", "second"))
+  expect_false(anyNA(curve$data$strata))
+  # A subset that keeps the coding still takes the table's order, so its colors match the standard figure.
+  kept <- env$ac_data[-seq_len(20L), ]
+  expect_identical(levels(env$km_figure("grp", data = kept)[[1]]$data$strata),
+                   as.character(attr(env$strata_fits$grp, "counts")$stratum))
+})
+
 test_that("km_figure names a grouping that is not in the data it was given", {
   skip_ac()
   env <- ac_run(ac_cohort(), list(STRATA = NULL))

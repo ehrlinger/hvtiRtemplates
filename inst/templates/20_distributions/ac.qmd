@@ -791,12 +791,16 @@ km_figure <- function(strata = NULL, data = ac_data) {
   }
   dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
-  # The strata in the order the tables list them; a grouping made in Exploration has
-  # no table above, so its own life table gives the order.
+  # The strata in the order the tables list them. A grouping made in Exploration has no
+  # table above, and one recoded there has values the table does not list, which as its
+  # levels would turn into NA and drop those patients; either takes its own life table's order.
   if (!is.null(strata)) {
-    .fit <- if (!is.null(strata_fits[[strata]])) strata_fits[[strata]] else
-      hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL)
-    dd[[strata]] <- factor(as.character(dd[[strata]]), levels = attr(.fit, "counts")$stratum)
+    .levels <- attr(strata_fits[[strata]], "counts")$stratum
+    .values <- unique(as.character(dd[[strata]]))
+    if (is.null(.levels) || !all(.values[!is.na(.values)] %in% as.character(.levels))) {
+      .levels <- attr(hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL), "counts")$stratum
+    }
+    dd[[strata]] <- factor(as.character(dd[[strata]]), levels = .levels)
   }
   at <- risk_times(plot_max)
   # The numbers at risk are the tables' own, counted after each time, so the
