@@ -2,8 +2,8 @@
 # candidates with the library's %HAZBOOT (bootstrap.hazard.sas) becomes the bh
 # report and its runner. The study's %HMMODEL holds the model; it is read by
 # TemporalHazard's translator, as hz and hm read PROC HAZARD, from a temporary
-# file holding exactly the PROC HAZARD step %HAZBOOT runs per replicate. See
-# dev/specs/2026-12-02-bh-converter-design.md.
+# file holding exactly the PROC HAZARD step %HAZBOOT runs per replicate. The
+# design is in the 2026-12-02 bh converter spec under dev/specs.
 
 # %HAZBOOT's defaults, from its %MACRO statement in the library.
 .bh_defaults <- c(`in` = "in", `_tvc` = "0", `_idvar` = "_idvar", outearly = "outearly", outconst = "outconst",
@@ -253,7 +253,7 @@
   if (!length(pool)) return(refuse("%HMMODEL offers no candidates to screen"))
 
   notes <- character()
-  dataset <- .boot_dataset(evidence$root, code, s$input)
+  dataset <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
   notes <- c(notes, dataset$note)
   data <- dataset$data
   q <- function(x) encodeString(x, quote = "\"")
