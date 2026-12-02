@@ -186,6 +186,10 @@
     if (length(absent)) {
       notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
                                "made it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
+    } else if (prefix == "br" && !is.numeric(data[[match(s$outcome, tolower(names(data)))]])) {
+      # lm() fits a factor or text response without an error and returns coefficients that mean nothing.
+      notes <- c(notes, paste("The outcome is not a number in the registered dataset (a factor, text or TRUE/FALSE), which",
+                              "a linear screen cannot fit; the model was not migrated. Recode it before the screen."))
     } else {
       # SAS names are not case-sensitive and R's are: write the dataset's own spelling.
       column <- function(x) names(data)[match(x, tolower(names(data)))]

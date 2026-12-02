@@ -1,8 +1,7 @@
 # The br converter is the bl converter for PROC=REG: a %BOOTREG call fills the
 # br runner and report. Every SAS job here is synthetic and written by the test.
 
-br_migrate <- function(sas, .local_envir = parent.frame()) {
-  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+br_migrate <- function(sas, .local_envir = parent.frame(), root = migration_study_fixture(.local_envir = .local_envir)) {
   path <- file.path(root, "analyses", "br.bmi.screen.sas")
   writeLines(sas, path)
   job <- suppressMessages(migrate_job(path, "bmi", "screen", prefix = "br", root = root))
@@ -51,4 +50,28 @@ test_that("br reads PROC=REG only, and the macro's ORDER= does not reach it", {
   # The rest of bl's refusals hold, for one: a test run.
   out <- br_migrate(br_job("%bootreg(model bmi = age, in=screen, proc=reg, test=5);"))
   expect_true(any(grepl("is a test run", out$report, fixed = TRUE)))
+})
+
+test_that("an outcome that is not a number keeps the model's markers, since lm() would fit it without an error", {
+  sas <- br_job("%bootreg(model bmi = age female, in=screen, proc=reg);")
+  template <- br_region(readLines(.runner_template("br")), "br-model")
+  # Text, as the CSV holds it.
+  out <- br_migrate(sas, root = migration_study_fixture(edit_built = function(b) {
+    b$bmi <- ifelse(b$bmi > 22, "high", "low")
+    b
+  }))
+  expect_identical(br_region(out$runner, "br-model"), template)
+  expect_true(any(grepl("The outcome is not a number", out$report, fixed = TRUE)))
+  # A factor of numbers, which read_built() of a CSV cannot return, so the registered dataset is given as one.
+  root <- migration_study_fixture()
+  built <- utils::read.csv(file.path(root, "datasets", "built.csv"))
+  built$bmi <- factor(built$bmi)
+  # The premise: lm() returns a fit for it, and does not stop.
+  expect_s3_class(suppressWarnings(stats::lm(bmi ~ age, data = built)), "lm")
+  testthat::local_mocked_bindings(.dc_tables_dataset = function(root, input) {
+    list(dataset = "built", data = built, reason = "")
+  })
+  out <- br_migrate(sas, root = root)
+  expect_identical(br_region(out$runner, "br-model"), template)
+  expect_true(any(grepl("The outcome is not a number", out$report, fixed = TRUE)))
 })

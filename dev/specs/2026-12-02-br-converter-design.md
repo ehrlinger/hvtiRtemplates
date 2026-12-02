@@ -19,6 +19,9 @@ in nothing a migration fills.
   refused here with a reason naming `bl`. `bl` refuses `PROC=REG` the same way, naming `br`.
 - **`ORDER=` is not read.** The macro passes `ORDER=` to PROC LOGISTIC alone and blanks it for every other
   PROC, so `ORDER=ASCENDING` changes nothing in a `br` job and is not refused.
+- **The outcome must be a number.** `lm()` fits a factor or text response without an error and returns
+  coefficients that mean nothing, so when the registered dataset holds the outcome as anything but a number the
+  model keeps its markers and the report says why. `bl`'s `glm()` reads a factor, so `bl` is not held to it.
 
 ## Status
 
