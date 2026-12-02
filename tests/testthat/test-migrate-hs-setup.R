@@ -180,6 +180,12 @@ test_that("an %INC of another macro is unresolved, not taken for the %USMATCHD i
   out <- hs_migrate(c("filename hp '/m/hazpred.sas';", "%inc hp;", "%include macros(xyz);", "%usmatchd(age=age_op);"))
   expect_identical(hs_lines(hs_section(out$report, "Ignored")), integer())
   expect_true(all(1:3 %in% hs_lines(hs_section(out$report, "Unresolved"))))
+  # Neither include is the library's: either may define %USMATCHD.
+  expect_identical(hs_choices(out$job)$AGE_COL, "age")
+  # Another library macro cannot, so the call is read, and its include listed.
+  out <- hs_migrate(c("filename hp '/programs/apps/sas/macro.library/hazpred.sas';", "%inc hp;", "%usmatchd(age=age_op);"))
+  expect_identical(hs_choices(out$job)$AGE_COL, "age_op")
+  expect_true(all(1:2 %in% hs_lines(hs_section(out$report, "Unresolved"))))
 })
 
 test_that("a quoted parenthesis in an argument stops the migration rather than misread it", {

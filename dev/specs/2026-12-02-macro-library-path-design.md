@@ -29,15 +29,28 @@ One helper in `R/migration-parse.R`, `.sas_macro_source(raw, macros, files, in_c
   converters list it as ignored.
 - **`study`**: anything, up to the last read call, after which the macro the calls run is not
   known to be the library's.
-  - **any other `%INC`**, whatever its file is called. A file named after something else can
-    still define `%KAPLAN`, and a path held in a macro variable cannot be read at all. This
-    covers a copy in another directory, the library's older variants beside the canonical file
-    (`usmatchd84.sas`, `kaplan_jr.sas`), a second source on a library `%INC`, and an `%INC`
-    after `%THEN`;
+  - **an `%INC` of anything outside the library**, whatever its file is called. A file named
+    after something else can still define `%KAPLAN`, and a path held in a macro variable cannot
+    be read at all. This covers a copy in another directory, a second source on a library
+    `%INC`, and an `%INC` after `%THEN`;
+  - **an `%INC` of a library variant**: a library file other than the canonical one that also
+    defines the macro, by path, through a fileref or as a member. The variants were read from
+    the library itself (2026-12-02): `kaplan_jr.sas`, `kaplanol`, `kaptest`, `kaplan.txt` and
+    `kaplan.int.txt` for `%KAPLAN`; `usmatchd84.sas` and `usmatchd10172003.sas` for `%USMATCHD`.
+    `%LOGIT` and `%LOGITGR` have none;
+  - an `%INC` through a fileref before the `FILENAME` that points it at the library, since it
+    reads whatever the fileref named then;
   - a `%MACRO` definition of the macro;
   - a `FILENAME` that points a trusted fileref at another file, or clears it;
   - a `SASAUTOS=`, `MSTORED` or `SASMSTORE=` setting, which may find an autocall or compiled
     copy.
+
+Any other library file, `hazpred` or a plotting macro say, cannot define the macro: its
+`%INC` is neither ignored nor `study`, and the converter treats it as any other line (`lg`
+refuses it as code that may derive a column; `hs-setup` and `ac` list it for review and
+migrate). A first draft flagged these too, and so refused nearly every real `hs` job, which
+brings in `hazpred`. Keywords are read with string literals masked, so a `TITLE` that
+mentions `%include` is not one.
 
 Statements are read across line breaks, not line by line, so an `%INC` split over two lines,
 or one written after `%THEN`, is still seen. An `%INC` after the last call cannot change the
@@ -72,4 +85,8 @@ list with a non-library member, a library-directory member include (trusted), an
 after the last call (not counted). It also drives a library fileref reassigned to a study file
 and `OPTIONS MSTORED SASMSTORE=`. Two local review rounds found the multi-source and
 line-bound gaps in the first draft and the reassigned fileref and stored macros in the second.
-Seventeen mutants of the helper and the call sites were all killed.
+The `/code-review` pass found the over-refusal of other library macros, a fileref used before
+its `FILENAME`, `%INC` written with no space before the path, and keywords read inside string
+literals; each has a test. Of the mutants of the final helper and call sites, all were killed
+but one equivalent mutant (splitting statements on a `;` inside a string, which the masking
+already makes harmless).

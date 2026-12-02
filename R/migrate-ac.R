@@ -144,7 +144,8 @@
   blank <- !nzchar(trimws(code))
   boundary <- grepl("(?i)^\\s*run\\s*;\\s*$", code, perl = TRUE)
   # The library's own %KAPLAN, and nothing else: see .sas_macro_source().
-  sourced <- .sas_macro_source(tolower(code), "kaplan", c("kaplan", "kaplan[.]int"), in_call,
+  sourced <- .sas_macro_source(tolower(code), "kaplan", c("kaplan", "kaplan[.]int"),
+                               "kaplan[.]int[.]txt|kaplan_jr|kaplan[.]txt|kaplanol|kaptest", in_call,
                                max(c(0L, which(in_call))))
   include <- sourced$include
   outside <- which((!in_call | mixed) & !blank & !boundary & !include)

@@ -436,62 +436,96 @@
 
 # Where a job's macro comes from. `raw` is the job's lines, lowercased, with
 # comments masked and string literals kept, since the paths are literals.
-# `macros` are the macro names, `files` the library files that define them, as
-# regular expressions, `in_call` marks the lines a read call covers, and
+# `macros` are the macro names; `files` the library files that define the
+# canonical macro and `variants` the other library files that define it too, as
+# regular expressions; `in_call` marks the lines a read call covers, and
 # `last_line` is the line of the last read call: code after it cannot change
 # the macro the calls ran.
 #
 # Only the server library's own file is trusted: a study's copy of the macro,
-# wherever it sits, or the library's older variants beside it, may change a
-# default or the calculation. Returns list(include, study), each one flag per
-# line. `include` marks a line whose every statement brings in the library's
-# file -- a FILENAME naming it or the library directory, an %INC of that path,
-# of such a fileref or of its members, one source to a statement -- or is
-# OPTIONS SOURCE2, so it can be ignored. `study` marks, up to `last_line`,
-# anything after which the macro the calls run is not known to be the
-# library's: any other %INC, whatever its file is called, since it may define
-# the macro; a %MACRO definition of one of the macros; a FILENAME that points a
-# trusted fileref elsewhere or clears it; and a SASAUTOS=, MSTORED or SASMSTORE=
-# setting, which may find a compiled or autocall copy.
-.sas_macro_source <- function(raw, macros, files, in_call = rep(FALSE, length(raw)), last_line = length(raw)) {
+# wherever it sits, or the library's variants beside it, may change a default
+# or the calculation. Returns list(include, study), each one flag per line.
+# `include` marks a line whose every statement brings in the library's file --
+# a FILENAME naming it or the library directory, an %INC of that path, of such
+# a fileref assigned before it or of its members, one source to a statement --
+# or is OPTIONS SOURCE2, so it can be ignored. `study` marks, up to
+# `last_line`, anything after which the macro the calls run is not known to be
+# the library's: an %INC of anything but the library's files, or of a variant;
+# a %MACRO definition of one of the macros; a FILENAME that points a trusted
+# fileref elsewhere or clears it; and a SASAUTOS=, MSTORED or SASMSTORE=
+# setting, which may find a compiled or autocall copy. An %INC of another
+# library file, hazpred say, cannot define the macro and is left to the
+# converter like any other line.
+.sas_macro_source <- function(raw, macros, files, variants, in_call = rep(FALSE, length(raw)),
+                              last_line = length(raw)) {
   stem <- paste(macros, collapse = "|")
-  dir <- "['\"]/programs/apps/sas/macro[.]library/?['\"]"
+  home <- "['\"]/programs/apps/sas/macro[.]library"
+  dir <- paste0(home, "/?['\"]")
   file <- paste0("(", paste(files, collapse = "|"), ")([.]sas)?")
-  library <- paste0("['\"]/programs/apps/sas/macro[.]library/", file, "['\"]")
+  variant <- if (length(variants)) paste0("(", paste(variants, collapse = "|"), ")([.]sas)?") else "(?!)"
+  library <- paste0(home, "/", file, "['\"]")
+  any_file <- paste0(home, "/[^'\"/]+['\"]")
   # Statements are read across lines, so one split over two lines, or written
-  # after %THEN, is still seen.
+  # after %THEN, is still seen. Keywords are read with string literals masked,
+  # so text in a TITLE or PUT is not taken for a statement; paths, unmasked.
   joined <- paste(raw, collapse = "\n")
   chars <- strsplit(joined, "", fixed = TRUE)[[1L]]
   line_of <- 1L + c(0L, cumsum(chars == "\n"))[seq_along(chars)]
-  ends <- c(which(chars == ";"), length(chars) + 1L)
+  masked <- .sas_mask_strings(joined)
+  ends <- c(which(strsplit(masked, "", fixed = TRUE)[[1L]] == ";"), length(chars) + 1L)
   starts <- c(1L, utils::head(ends, -1L) + 1L)
   statements <- substring(joined, starts, ends - 1L)
+  keywords <- trimws(substring(masked, starts, ends - 1L))
   # A statement starts at its first word, not at the line break before it.
   lead <- nchar(statements) - nchar(sub("^\\s+", "", statements))
   statements <- trimws(statements)
   first <- line_of[pmin(starts + lead, length(chars))]
   last <- line_of[pmin(ends, length(chars))]
-  named <- function(target) {
-    refs <- sub("^filename\\s+([a-z_][a-z0-9_]*).*$", "\\1",
-                grep(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+", target, "(\\s[^;]*)?$"), statements, value = TRUE))
-    if (length(refs)) paste(refs, collapse = "|") else "(?!)"
+  index <- seq_along(statements)
+  # The filerefs a FILENAME statement assigns to `target`, each with the
+  # statement that first does so.
+  assigned <- function(target) {
+    at <- grep(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+", target, "(\\s[^;]*)?$"), statements)
+    refs <- sub("^filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", statements[at])
+    at[!duplicated(refs)] |> stats::setNames(refs[!duplicated(refs)])
   }
-  refs <- named(library)
-  dirs <- named(dir)
+  alternation <- function(refs) if (length(refs)) paste(names(refs), collapse = "|") else "(?!)"
+  refs <- assigned(library)
+  dirs <- assigned(dir)
+  # A fileref read before the FILENAME that points it at the library may name
+  # anything, so only a later %INC of it is trusted.
+  after <- function(pattern, refs) {
+    hit <- regmatches(statements, regexec(pattern, statements, perl = TRUE))
+    vapply(index, function(i) {
+      ref <- if (length(hit[[i]]) > 1L) hit[[i]][[2L]] else ""
+      nzchar(ref) && ref %in% names(refs) && i > refs[[ref]]
+    }, logical(1L))
+  }
   option <- "(\\s*/[^;]*)?$"
+  inc <- "^%inc(?:lude)?(?:\\s+|(?=['\"]))"
   brings <- grepl(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+(", library, "|", dir, ")(\\s[^;]*)?$"), statements) |
-    grepl(paste0("^%inc(lude)?\\s+(", library, "|(", refs, ")|(", dirs, ")\\s*\\(\\s*", file,
-                 "(\\s*,\\s*", file, ")*\\s*\\))", option), statements, perl = TRUE)
+    grepl(paste0(inc, library, option), statements, perl = TRUE) |
+    after(paste0(inc, "(", alternation(refs), ")", option), refs) |
+    after(paste0(inc, "(", alternation(dirs), ")\\s*\\(\\s*", file, "(\\s*,\\s*", file, ")*\\s*\\)", option), dirs)
   quiet <- grepl("^options\\s+(no)?source2?$", statements)
   include <- vapply(seq_along(raw), function(l) {
     on <- nzchar(statements) & first <= l & last >= l
     any(brings & on) && all((brings | quiet)[on])
   }, logical(1L)) & !in_call
-  other <- (grepl("%inc(lude)?\\b", statements) & !brings) |
-    grepl(paste0("%macro\\s+(", stem, ")\\b"), statements) | grepl("\\b(sasautos|mstored|sasmstore)\\b", statements) |
+  # Another library file cannot define the macro unless it is a variant.
+  others <- assigned(any_file)
+  others <- others[!grepl(paste0(home, "/", variant, "['\"]"), statements[others], perl = TRUE)]
+  member <- "[a-z_][a-z0-9_.]*"
+  elsewhere <- (grepl(paste0(inc, any_file, option), statements, perl = TRUE) |
+                  after(paste0(inc, "(", alternation(others), ")", option), others) |
+                  after(paste0(inc, "(", alternation(dirs), ")\\s*\\(\\s*", member, "(\\s*,\\s*", member, ")*\\s*\\)",
+                               option), dirs)) &
+    !grepl(paste0(home, "/", variant, "['\"]"), statements, perl = TRUE) &
+    !grepl(paste0("[(,]\\s*", variant, "\\s*[,)]"), statements, perl = TRUE)
+  study <- (grepl("(^|%then\\s+|%else\\s+|%do\\s+)%inc(lude)?\\b", keywords) & !brings & !elsewhere) |
+    grepl(paste0("%macro\\s+(", stem, ")\\b"), keywords) | grepl("^options\\b.*\\b(sasautos|mstored|sasmstore)\\b", keywords) |
     # A trusted fileref pointed elsewhere, or cleared, may bring in anything.
-    (grepl(paste0("^filename\\s+(", refs, "|", dirs, ")\\b"), statements, perl = TRUE) & !brings)
-  other <- other & first <= last_line
-  study <- vapply(seq_along(raw), function(l) any(other & first <= l & last >= l), logical(1L))
-  list(include = include, study = study)
+    (grepl(paste0("^filename\\s+(", alternation(c(refs, dirs)), ")\\b"), statements, perl = TRUE) & !brings)
+  study <- study & first <= last_line
+  list(include = include, study = vapply(seq_along(raw), function(l) any(study & first <= l & last >= l), logical(1L)))
 }

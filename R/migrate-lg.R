@@ -126,7 +126,8 @@
   bare <- grep("%logit(gr)?\\s*;", scan)
 
   # The library's own %LOGIT and %LOGITGR, and nothing else: see .sas_macro_source().
-  sourced <- .sas_macro_source(raw, c("logit", "logitgr"), c("logit", "logit[.]cases", "logitgr"), in_call,
+  sourced <- .sas_macro_source(raw, c("logit", "logitgr"), c("logit", "logit[.]cases", "logitgr"), character(),
+                               in_call,
                                max(c(0L, which(in_call))))
   include <- sourced$include
 
