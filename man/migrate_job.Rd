@@ -74,7 +74,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
 \code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
-templates and \code{lg}, each interpreting its own source
+templates, \code{lg} and \code{bl}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -132,6 +132,15 @@ taking the macros' defaults for an omitted argument. The window,
 \code{INTERVAL}, and each covariate's chosen scale keep their \verb{EDIT:}
 markers. Calls that disagree, a Gompertz link, a \verb{BY=} group, or a
 covariate the job derives before calibrating migrate nothing.
+A template with a companion runner (\code{bl}, \code{bh}, \code{br}, \code{bc}) gets its
+runner too, as from \code{\link[=add_job]{add_job()}}, written with the job and refused with it
+if either already exists. The \code{bl} converter reads the job's one
+\verb{\%BOOTREG} call into the runner's \code{OUTCOME} and \code{POOL} (the model
+statement), \code{N_REP}, \code{SLE}, \code{SLS} and a positive \code{SEED}, and \code{DATASET} as
+\code{ac} reads it, and into the report's \code{EXPECT_BOOT}. A \verb{PROC=} other than
+\code{LOGISTIC}, a selection the runner does not offer, a test run or a
+candidate the DATA steps make migrates nothing, or leaves the model's
+markers.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

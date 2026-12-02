@@ -48,28 +48,34 @@ if (utils::packageVersion("hvtiRbootstrap") < "0.9.8") {
        "rerun.", call. = FALSE)
 }
 
+# MIGRATE-BEGIN: bl-model
 # EDIT: the outcome column.
 OUTCOME <- "outcome"
 
 # EDIT: the candidate pool, every form offered, before any is dropped. Screen
 # every form; the report groups them when it reads.
 POOL <- c("age", "female")
+# MIGRATE-END: bl-model
 
 # EDIT: the rows to screen, as in any job. DATASET and ANALYSIS_SET name the
 # data, WHERE keeps rows (for example quote(age >= 18)), ID names the patient
 # identifier and KEY the columns a row is unique on.
+# MIGRATE-BEGIN: bl-data
 DATASET <- "built"
+# MIGRATE-END: bl-data
 ANALYSIS_SET <- NULL
 WHERE <- NULL
 ID <- "ccfid"
 KEY <- ID
 
+# MIGRATE-BEGIN: bl-screen
 # EDIT: from YOUR .sas %bootreg call: resampl=, sle= and sls=. The seed makes
 # the run reproducible; the report prints it.
 N_REP <- 1000
 SLE <- 0.10
 SLS <- 0.05
 SEED <- 20260101
+# MIGRATE-END: bl-screen
 
 # The data contract. read_job_data() reads the rows, leaves MRN and eMRN out,
 # and records the selection; the bag carries that selection to the report.
