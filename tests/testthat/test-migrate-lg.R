@@ -180,7 +180,7 @@ test_that("a column the job derives before calibrating migrates nothing", {
 
 test_that("another macro or %INCLUDE before calibrating migrates nothing", {
   lg_refused(lg_migrate(lg_job("%derive;", "%logit(var=ef);")), "calls another macro")
-  lg_refused(lg_migrate(lg_job("%inc '/code/derive.sas';", "%logit(var=ef);")), "calls another macro")
+  lg_refused(lg_migrate(lg_job("%inc '/code/derive.sas';", "%logit(var=ef);")), "other than the server library's file")
   out <- lg_migrate(lg_job("%let v = ef;", "%logit(var=ef);", "%plotit;"))
   expect_identical(lg_choices(out$job)$VARIABLES$name, "ef")
 })
@@ -212,9 +212,9 @@ test_that("a write the converter cannot name refuses", {
 })
 
 test_that("only the library's macro files are trusted as includes, and only before the last call", {
-  lg_refused(lg_migrate(lg_job("%inc 'logit_prep.sas';", "%logit(var=age, event=dead);")), "calls another macro")
+  lg_refused(lg_migrate(lg_job("%inc 'logit_prep.sas';", "%logit(var=age, event=dead);")), "other than the server library's file")
   lg_refused(lg_migrate(lg_job("%inc '/code/derive.sas';", "%logit(var=age, event=dead);",
-                               "%inc '/programs/apps/sas/macro.library/logitgr.sas';")), "calls another macro")
+                               "%inc '/programs/apps/sas/macro.library/logitgr.sas';")), "other than the server library's file")
   out <- lg_migrate(lg_job("%inc '/programs/apps/sas/macro.library/logit.cases';", "%logit(var=age, event=dead);"))
   expect_identical(lg_choices(out$job)$VARIABLES$name, "age")
 })
@@ -241,9 +241,9 @@ test_that("a study's own copy of the macro is not the library's", {
   # The library's file name in any other directory is a study copy, which may
   # change a default or the calculation.
   lg_refused(lg_migrate(lg_job("%include '/study/custom/logit.sas';", "%logit(var=age, event=dead);")),
-             "calls another macro")
+             "other than the server library's file")
   lg_refused(lg_migrate(lg_job("filename mine '/study/custom/logitgr.sas';", "%inc mine;",
-                               "%logitgr(var=nyha, groups=nyha, event=dead);")), "calls another macro")
+                               "%logitgr(var=nyha, groups=nyha, event=dead);")), "other than the server library's file")
   lg_refused(lg_migrate(lg_job("%macro logit(var=, event=dead, groups=4);", "%mend;", "%logit(var=age);")),
              "defines %LOGIT or %LOGITGR itself")
   lg_refused(lg_migrate(lg_job("options sasautos = ('/study/macros' sasautos);", "%logit(var=age);")),

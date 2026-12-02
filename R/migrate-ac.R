@@ -143,17 +143,24 @@
 
   blank <- !nzchar(trimws(code))
   boundary <- grepl("(?i)^\\s*run\\s*;\\s*$", code, perl = TRUE)
-  outside <- which((!in_call | mixed) & !blank & !boundary)
+  # The library's own %KAPLAN, and nothing else: see .sas_macro_source().
+  sourced <- .sas_macro_source(tolower(code), "kaplan", c("kaplan", "kaplan[.]int"),
+                               "kaplan[.]int[.]txt|kaplan_jr|kaplan[.]txt|kaplanol|kaptest", in_call,
+                               max(c(0L, which(in_call))))
+  include <- sourced$include
+  outside <- which((!in_call | mixed) & !blank & !boundary & !include)
   ignored <- rbind(row(which(comment), text[comment], "Comment."),
-                   row(which(boundary), text[boundary], "Step boundary."))
+                   row(which(boundary), text[boundary], "Step boundary."),
+                   row(which(include), text[include], "Brings in the %KAPLAN macro; the template estimates in R."))
   state <- new.env(parent = emptyenv())
+  state$refused <- FALSE
   state$unresolved <- row(outside, text[outside], paste(
     "Outside the %KAPLAN calls, or beside one on its line, and not translated. A DATA step that derives a",
     "stratum, the time or the event, or filters the cohort, must be ported by hand into \"Derived strata\" or WHERE."
   ))
   note <- function(line, what, reason) state$unresolved <- rbind(state$unresolved, row(line, what, reason))
   finish <- function(regions = character()) {
-    read <- in_call & !mixed
+    read <- in_call & !mixed & !state$refused
     translated <- row(which(read), text[read], "A %KAPLAN call, read for the choices below.")
     # The withheld-source marker needs a region to sit in.
     if (!length(regions)) regions <- c("ac-data" = paste(original("ac-data"), collapse = "\n"))
@@ -178,6 +185,16 @@
     return(finish())
   }
 
+  if (any(sourced$study)) {
+    note(NA_integer_, "%KAPLAN", paste(
+      "The job defines %KAPLAN itself, %INCLUDEs code other than the server library's file before calling it or",
+      "sets its own macro search path, so its defaults are not known; nothing was migrated and every EDIT: marker remains."
+    ))
+    read <- which(in_call & !mixed)
+    note(read, text[read], "A %KAPLAN call; not migrated, see below.")
+    state$refused <- TRUE
+    return(finish())
+  }
   first_line <- vapply(calls, function(call) line_at(call$start), integer(1L))
   known <- c(names(.ac_kaplan_defaults), .ac_kaplan_display, "in")
   for (k in seq_along(calls)) {

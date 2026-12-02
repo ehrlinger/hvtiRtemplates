@@ -125,23 +125,11 @@
   # A call written with no parentheses takes no VAR=, so it does not read.
   bare <- grep("%logit(gr)?\\s*;", scan)
 
-  # FILENAME <ref> '<path naming logit>' and the %INC that reads it.
-  # The path must name the library's own file, in the library's directory on
-  # the server: a study's copy of the macro, wherever it sits, may change a
-  # default or the calculation, and other code may derive columns.
-  file <- "['\"]/programs/apps/sas/macro[.]library/(logit|logit[.]cases|logitgr)([.]sas)?['\"]"
-  filenames <- grep(paste0("^\\s*filename\\s+[a-z_][a-z0-9_]*\\s+", file), raw, value = TRUE)
-  refs <- sub("^\\s*filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", filenames)
-  inc <- paste0("^%inc(lude)?\\s+(", file, if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
-  include <- (grepl(paste0("^\\s*filename\\s+[a-z_][a-z0-9_]*\\s+", file), raw) |
-                grepl(sub("^\\^", "^\\\\s*", inc), raw)) & !in_call
-  for (l in which(include)) {
-    statements <- trimws(strsplit(raw[[l]], ";", fixed = TRUE)[[1L]])
-    statements <- statements[nzchar(statements)]
-    known <- grepl(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+", file), statements) | grepl(inc, statements) |
-      grepl("^options\\s+(no)?source2?$", statements)
-    if (!all(known)) include[[l]] <- FALSE
-  }
+  # The library's own %LOGIT and %LOGITGR, and nothing else: see .sas_macro_source().
+  sourced <- .sas_macro_source(raw, c("logit", "logitgr"), c("logit", "logit[.]cases", "logitgr"), character(),
+                               in_call,
+                               max(c(0L, which(in_call))))
+  include <- sourced$include
 
   listed <- nzchar(trimws(text)) & !withheld & !comment
   ignored <- rbind(
@@ -187,10 +175,11 @@
   include_text <- paste(scan[include & line_start[seq_along(scan)] < last], collapse = "\n")
   includes <- regmatches(include_text, gregexpr("%inc(lude)?\\b", include_text))[[1L]]
   macros <- macros[!macros %in% .lg_macro_statements()]
-  # A %LOGIT the job defines itself, or one found through its own autocall
-  # path, is not the library's.
-  if (grepl("%macro\\s+logit(gr)?\\b", joined) || grepl("\\bsasautos\\b", before)) {
-    return(refuse("The job defines %LOGIT or %LOGITGR itself or sets its own macro search path"))
+  # A %LOGIT the job defines itself, may bring in from code other than the
+  # library's file or finds through its own autocall path is not the library's.
+  if (any(sourced$study)) {
+    return(refuse(paste("The job defines %LOGIT or %LOGITGR itself, %INCLUDEs code other than the server library's file before",
+                        "calling it or sets its own macro search path")))
   }
   if (length(macros) > length(includes) || any(!macros %in% c("inc", "include"))) {
     return(refuse("The job calls another macro or %INCLUDEs code before calibrating, which may derive a column"))
