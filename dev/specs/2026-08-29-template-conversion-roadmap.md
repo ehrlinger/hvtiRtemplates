@@ -135,7 +135,7 @@ row has no template on disk.
 
 | template | status | breadth | jobs | R exemplars | blocked on |
 |---|---|---|---|---|---|
-| `cm-cox` | *in flight* | 35 | 35 | 2 | hvtiPlotR#272 |
+| `cm-cox` | *in flight* | 35 | 35 | 2 | — |
 | `cm-match` | *in flight* | 35 | 35 | 2 | — |
 | `gm` | queued | 77 | 73 | 0 | — |
 | `lm-balancing_count` | shipped | — | 549 | 0 | — |
