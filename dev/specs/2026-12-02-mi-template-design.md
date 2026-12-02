@@ -49,8 +49,9 @@ patches around its engine.
 
 ### 1. The outcome is required in the imputation model
 
-`PREDICTORS` must name the outcome. `character(0)` is accepted only with a comment, in the
-chunk, that the job feeds a prediction model.
+`PREDICTORS` must name the outcome. `character(0)` is accepted only with
+`PREDICTION_MODEL <- TRUE`, a study choice the job checks, saying the job feeds a prediction
+model. (A comment, the first draft of this decision, cannot be checked by code.)
 
 Leaving the outcome out of the imputation model draws every filled value as though it had no
 relationship to the outcome, so the estimated association is a blend of the real one (from
@@ -122,6 +123,14 @@ implementation merges); slow convergence comes from heavily missing, strongly re
 and the plots are what reveal it. Showing the plots is what lets the template choose fewer
 iterations and still defend them.
 
+The chain the plots draw is mice's `chainMean` and `chainVar`, which `impute_multiple()` did not
+keep as of 0.1.5: its result holds the completed data and the provenance, not the `mids`
+object. Decided 2026-12-02: **hvtiRimputation keeps it.** A patch release, 0.1.6, stores the
+two arrays and exposes them through an accessor, `imputation_chain()`, and `mi` needs
+`hvtiRimputation (>= 0.1.6)`. Calling `mice` directly from the template was rejected, because
+it would bypass the seed handling, the dropped-column reporting and the provenance the wrapper
+exists for.
+
 ### 6. A survival outcome enters as its status and the Nelson-Aalen cumulative hazard
 
 When `TIME` and `STATUS` are set, the job computes `mice::nelsonaalen(d, TIME, STATUS)` into
@@ -152,15 +161,16 @@ SUBSET     <- NULL         # EDIT: e.g. quote(surgery == 1); cut before imputing
 VARS       <- c()          # EDIT: the covariates the analysis will use (decision 2)
 TIME       <- NULL         # EDIT: survival outcome: follow-up time column (decision 6)
 STATUS     <- NULL         # EDIT: survival outcome: event indicator column
-PREDICTORS <- c()          # EDIT: a non-survival outcome; character(0) only for a prediction model (decision 1)
+PREDICTORS <- c()          # EDIT: a non-survival outcome (decision 1)
+PREDICTION_MODEL <- FALSE  # TRUE only when no outcome informs the draws, for a prediction model
 METHOD     <- NULL         # named overrides only, e.g. c(lvef = "norm") (decision 3)
 M          <- NULL         # NULL: percentage of incomplete cases, floor 5 (decision 4)
 MAXIT      <- 20           # EDIT: raise it if the convergence plots have not settled (decision 5)
 SEED       <- 20261202     # EDIT: change per study (decision 7)
 ```
 
-The job stops if `VARS` is empty, if both `TIME`/`STATUS` and an empty `PREDICTORS` leave no
-outcome without the prediction-model comment, or if a predictor has a missing value
+The job stops if `VARS` is empty, if neither `TIME`/`STATUS` nor `PREDICTORS` names an
+outcome and `PREDICTION_MODEL` is not `TRUE`, or if a predictor has a missing value
 (hvtiRimputation refuses that too, but the job names the column in the study's terms).
 
 ## What the report shows
@@ -229,9 +239,9 @@ freedom), as the avsd SAS jobs did with `PROC MIANALYZE`. **That is a separate c
   `hvtiRimputation::impute_multiple`, `hvtiRimputation::imputed_data`,
   `hvtiRimputation::imputation_provenance`, `hvtiRutilities::register_data`; `downstream` to
   the `lm` and `rm` rows. The `note` keeps its counts and drops "no template calls it yet".
-- `DESCRIPTION`: `hvtiRimputation (>= 0.1.5)` and `mice (>= 3.19.0)` in `Suggests`, as the
-  study's dependencies, not this package's. 0.1.5 is the release that makes `predictors`
-  required; 3.19.0 matches the floor `sid-fit` already checks. A floor move in a feature PR
+- `DESCRIPTION`: `hvtiRimputation (>= 0.1.6)` and `mice (>= 3.19.0)` in `Suggests`, as the
+  study's dependencies, not this package's. 0.1.6 is the release that keeps the chain
+  (decision 5), and 0.1.5 the one that made `predictors` required; 3.19.0 matches the floor `sid-fit` already checks. A floor move in a feature PR
   needs the maintainer's yes.
 - `.lintr`: a file key for `inst/templates/00_datasets/mi.qmd`.
 - `inst/templates/README.md`: the new template.
