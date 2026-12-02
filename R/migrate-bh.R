@@ -253,7 +253,7 @@
   if (!length(pool)) return(refuse("%HMMODEL offers no candidates to screen"))
 
   notes <- character()
-  dataset <- .boot_dataset(evidence$root, code, s$input)
+  dataset <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
   notes <- c(notes, dataset$note)
   data <- dataset$data
   q <- function(x) encodeString(x, quote = "\"")

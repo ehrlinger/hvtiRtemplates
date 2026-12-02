@@ -146,7 +146,7 @@
                             "what the SAS did."))
   }
 
-  found <- .boot_dataset(evidence$root, code, s$input)
+  found <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
   dataset <- found$dataset
   data <- found$data
   notes <- c(notes, found$note)
@@ -194,24 +194,42 @@
          regions = regions, runner = runner)
 }
 
-# The dataset a bootstrap macro reads: IN=, or the job's one plain SET, as in
-# the ac converter. IN= with dataset options may carry a WHERE= filter, so it
-# is not read. Returns the dataset's name and rows, or NULL and a note.
-.boot_dataset <- function(root, code, input) {
+# The dataset a bootstrap macro reads: IN=, or the plain SET of the DATA step
+# that builds IN= before the call (line `before`), as .boot_set_source() traces
+# it. IN= with dataset options may carry a WHERE= filter, so it is not read.
+# Returns the dataset's name and rows, or NULL and a note.
+.boot_dataset <- function(root, code, input, before) {
   if (grepl("(", input, fixed = TRUE)) {
     return(list(dataset = NULL, data = NULL, note = paste(
       "IN= carries dataset options, a WHERE= filter among them perhaps; port them by hand. DATASET was not migrated."
     )))
   }
-  lower <- tolower(code)
-  sets <- unlist(regmatches(lower, gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", lower, perl = TRUE)))
-  sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
-  for (candidate in unique(c(sub("^.*[.]", "", input), if (length(sets) == 1L) sets))) {
+  traced <- .boot_set_source(code, input, before)
+  for (candidate in unique(c(sub("^.*[.]", "", input), traced[!is.na(traced)]))) {
     selection <- .dc_tables_dataset(root, candidate)
     if (!is.na(selection$dataset)) return(list(dataset = selection$dataset, data = selection$data, note = character()))
   }
   list(dataset = NULL, data = NULL,
-       note = "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
+       note = paste("Neither IN= nor the one plain SET of the DATA step that builds it before the call names a",
+                    "registered dataset, so DATASET was not migrated."))
+}
+
+# The dataset a bootstrap macro's IN= was built from: the last DATA step before
+# the call (line `before`) that creates IN=, when that step is exactly
+# `DATA <in>; SET <source>;`. Any other shape (options, MERGE, a second source,
+# no such step, or one only after the call) is NA, and DATASET is left for review.
+.boot_set_source <- function(code, input, before) {
+  name <- sub("^work[.]", "", tolower(input))
+  if (!grepl("^[a-z_][a-z0-9_]*$", name)) return(NA_character_)
+  text <- tolower(paste(code[seq_len(before - 1L)], collapse = "\n"))
+  steps <- gregexpr(paste0("(?:^|;)\\s*data\\s+(?:work[.])?", name, "\\b[^;]*;"), text, perl = TRUE)[[1L]]
+  if (steps[[1L]] == -1L) return(NA_character_)
+  last <- length(steps)
+  statement <- substring(text, steps[[last]], steps[[last]] + attr(steps, "match.length")[[last]] - 1L)
+  if (!grepl(paste0("data\\s+(?:work[.])?", name, "\\s*;$"), statement, perl = TRUE)) return(NA_character_)
+  rest <- substring(text, steps[[last]] + attr(steps, "match.length")[[last]])
+  source <- regmatches(rest, regexec("^\\s*set\\s+([a-z_][a-z0-9_.]*)\\s*;", rest))[[1L]]
+  if (length(source)) sub("^.*[.]", "", source[[2L]]) else NA_character_
 }
 
 # A bootstrap macro's calls in the source: which are known to run (not inside a

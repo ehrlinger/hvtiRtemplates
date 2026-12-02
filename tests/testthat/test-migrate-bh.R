@@ -230,6 +230,13 @@ test_that("an unknown dataset asks to confirm the columns, and the model takes t
   expect_identical(bh_region(out$runner, "bh-data"), bh_template_region("bh-data"))
   expect_true(any(grepl("^# EDIT: confirm each column", bh_region(out$runner, "bh-pool"))))
   expect_true(any(grepl("names a registered dataset", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+  # A SET that does not build IN= before the call is not the screen's data.
+  out <- bh_migrate(c(bh_include, "data other; set complete_cases; run;", bh_model(), "%hazboot(in=screen);"))
+  expect_identical(bh_region(out$runner, "bh-data"), bh_template_region("bh-data"))
+  out <- bh_migrate(c(bh_include, bh_model(), "%hazboot(in=screen);", "data screen; set complete_cases; run;"))
+  expect_identical(bh_region(out$runner, "bh-data"), bh_template_region("bh-data"))
+  out <- bh_migrate(c(bh_include, "data screen; set complete_cases; run;", bh_model(), "%hazboot(in=screen);"))
+  expect_true("DATASET <- \"complete_cases\"" %in% bh_region(out$runner, "bh-data"))
   # A registered dataset other than the template's default is written.
   out <- bh_migrate(bh_job("%hazboot(in=complete_cases);"))
   expect_true("DATASET <- \"complete_cases\"" %in% bh_region(out$runner, "bh-data"))
