@@ -101,8 +101,9 @@ test_that("the migrated model and scope fit the study's data", {
   skip_on_cran()
   skip_if_not(!is.null(.hz_translator()))
   # One constant phase, which forty synthetic rows can identify, offered columns that are not the event
-  # (the fixture's female is dead, row for row, and bmi is a line in age).
-  model <- c("%macro hmmodel;", "  time iv_dead;", "  event dead;", "  parms muc=0.5;", "  constant age, repair, hx_chf;",
+  # (the fixture's female is dead, row for row, and bmi is a line in age). Both are continuous: a binary
+  # candidate separates in some resamples of twenty events, and the family-floors job lost a replicate to it.
+  model <- c("%macro hmmodel;", "  time iv_dead;", "  event dead;", "  parms muc=0.5;", "  constant age, year;",
              "%mend hmmodel;")
   out <- bh_migrate(bh_job("%hazboot(in=screen, sle=0.5, sls=0.5, seed=17);", model))
   # The runner attaches TemporalHazard, and the screen's refits look for hazard() there.
