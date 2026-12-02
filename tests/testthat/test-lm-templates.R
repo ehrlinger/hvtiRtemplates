@@ -33,7 +33,7 @@ test_that("every lm template's hvtiRpropensity guard asks for the version DESCRI
 })
 
 test_that("every lm template stops on a column its study choices name and the data lack, naming the setting", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   root <- lm_study()
   # The response setting of each template, and a column of lm_data() it can name.
   responses <- list(
@@ -102,7 +102,7 @@ test_that("LM set markers must agree with the rendered job filename", {
 })
 
 test_that("lm-binary fits and saves a model bundle", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   env <- new.env(parent = globalenv())
   env$d <- lm_data()
   env$set_path <- function(kind, file) tempfile(fileext = file)
@@ -117,7 +117,7 @@ test_that("lm-binary fits and saves a model bundle", {
 })
 
 test_that("lm-binary validates variables inside model terms", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   env <- new.env(parent = globalenv())
   env$.root <- lm_study()
   env$read_built <- hvtiRutilities::read_built
@@ -131,7 +131,7 @@ test_that("lm-binary validates variables inside model terms", {
 })
 
 test_that("lm outcome templates fit every declared family", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   d <- lm_mi_data()
   cases <- list(
     ordinal = list(OUTCOME = "ordinal", PREDICTORS = c("age", "female"),
@@ -158,7 +158,7 @@ test_that("lm outcome templates fit every declared family", {
 })
 
 test_that("lm propensity and count templates expose pooled inference", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   d <- lm_mi_data()
   cases <- list(
     propensity_binary = list(TREATMENT = "treatment", PREDICTORS = c("age", "female"),
@@ -194,7 +194,7 @@ test_that("lm propensity and count templates expose pooled inference", {
 })
 
 test_that("lm-checkpred applies the saved bundle without fitting", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   d <- lm_data()
   model <- hvtiRpropensity::fit_logistic(
     outcome ~ age + female, d, family = "binary", outcome_col = "outcome",
@@ -231,7 +231,7 @@ test_that("lm-checkpred applies the saved bundle without fitting", {
 })
 
 test_that("lm-checkpred refuses to overwrite its source bundle", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   d <- lm_data()
   model <- hvtiRpropensity::fit_logistic(
     outcome ~ age + female, d, family = "binary", outcome_col = "outcome",
@@ -261,7 +261,7 @@ test_that("lm-checkpred refuses to overwrite its source bundle", {
 })
 
 test_that("lm-checkpred stops when its validation patients were in the training data", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   # WHERE may not name the patient identifier, so the cohorts are chosen on an
   # ordinary column, an enrollment sequence that follows ccfid.
   built <- lm_data()
@@ -334,7 +334,7 @@ test_that("lm-checkpred stops when its validation patients were in the training 
 })
 
 test_that("lm-checkpred reads a model in another set and validates on a registered validation dataset", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   d <- lm_data()
   root <- lm_study(data = d)
   datasets <- hvtiRutilities::study_dir("datasets", root)
@@ -390,7 +390,7 @@ test_that("lm-checkpred reads a model in another set and validates on a register
 })
 
 test_that("each propensity template prints its balance table where the binary job does", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   cases <- list(
     propensity_binary = list(TREATMENT = "treatment", TREATMENT_LEVELS = c("control", "treated"),
                              TREATED_LEVEL = "treated"),
@@ -425,7 +425,7 @@ test_that("each propensity template prints its balance table where the binary jo
 
 test_that("every lm template scaffolds and runs end to end, and one renders through Quarto", {
   skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
   skip_if_not_installed("quarto")
   skip_if_not(quarto::quarto_available())
   # One job goes through Quarto end to end, hooks, provenance and all: checkpred,
@@ -494,5 +494,49 @@ test_that("every lm template that takes IMPUTATION fits when the choice is spell
     out <- lm_render_fixture(qualifier, data = lm_mi_data(), render = FALSE, choices = 'IMPUTATION <- "IMP"')
     expect_identical(out$env$IMPUTATION, "imp", info = qualifier)
     expect_identical(out$env$fit$meta$n_imputations, 2L, info = qualifier)
+  }
+})
+
+test_that("every logistic lm template prints the fit tables PROC LOGISTIC did", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
+  common <- c("tbl-fit-statistics", "tbl-global-tests", "tbl-type3")
+  binary <- c(common, "tbl-association", "tbl-hosmer-lemeshow", "tbl-hosmer-lemeshow-partition", "tbl-deciles")
+  ordinal <- c(common, "tbl-association", "tbl-proportional-odds")
+  cases <- list(
+    binary = list(labels = binary, choices = list(OUTCOME = "outcome", OUTCOME_LEVELS = c("none", "event"),
+                                                  EVENT_LEVEL = "event")),
+    ordinal = list(labels = ordinal, choices = list(OUTCOME = "ordinal", OUTCOME_LEVELS = c("low", "middle", "high"))),
+    nominal = list(labels = common, choices = list(OUTCOME = "nominal",
+                                                   OUTCOME_LEVELS = c("reference", "level_b", "level_c"),
+                                                   REFERENCE_LEVEL = "reference")),
+    propensity_binary = list(labels = binary, choices = list(TREATMENT = "treatment",
+                                                             TREATMENT_LEVELS = c("control", "treated"),
+                                                             TREATED_LEVEL = "treated")),
+    propensity_ordinal = list(labels = ordinal, choices = list(TREATMENT = "treatment_ordinal",
+                                                               TREATMENT_LEVELS = c("low", "middle", "high"))),
+    propensity_nominal = list(labels = common, choices = list(TREATMENT = "treatment_nominal",
+                                                              TREATMENT_LEVELS = c("reference", "level_b", "level_c"),
+                                                              REFERENCE_LEVEL = "reference"))
+  )
+  for (qualifier in names(cases)) {
+    case <- cases[[qualifier]]
+    # Every fit-table chunk the template has is one this test expects, and the reverse.
+    shipped <- intersect(lm_results(qualifier), c(binary, ordinal))
+    expect_setequal(shipped, case$labels)
+    env <- new.env(parent = globalenv())
+    env$d <- lm_mi_data()
+    lm_run(qualifier, c("edit-study-choices", "fit"), env,
+           c(case$choices, list(PREDICTORS = c("age", "female"), ID = "id", IMPUTATION = "imp")))
+    src <- readLines(template_path("lm", qualifier), warn = FALSE)
+    for (label in case$labels) {
+      shown <- paste(utils::capture.output(print(eval(parse(text = lm_chunk(src, label)), envir = env))),
+                     collapse = "\n")
+      expect_gt(nchar(shown), 0L)
+      expect_false(grepl("no proportional-odds assumption", shown), info = paste(qualifier, label))
+    }
+    # Two imputations: the global and Type 3 Wald tests carry a pooled D1 row.
+    expect_true("pooled" %in% env$fit$tables$global_tests$imputation, info = qualifier)
+    expect_true("pooled" %in% env$fit$tables$type3$imputation, info = qualifier)
+    expect_setequal(env$fit$tables$type3$effect, c("age", "female"))
   }
 })
