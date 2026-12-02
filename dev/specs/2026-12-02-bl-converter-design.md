@@ -74,6 +74,8 @@ and says why in the report.
   (`r/n`), a term that is not a plain name (an interaction, `|`, `@`, a macro variable), or
   options after `/`.
 - **A macro variable** in any setting read, or a positional argument beyond `RGMODEL`.
+- **A `SEED=` SAS would not accept** (2^31 - 1 or more), or **the outcome among the candidates**:
+  neither job could have run.
 - **A candidate or the outcome missing from the registered dataset**: it was made in the DATA
   steps, which the runner does not do. The model region keeps its markers.
 

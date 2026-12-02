@@ -95,7 +95,7 @@ test_that("a setting the runner cannot express refuses", {
     c("select=forward", "does not select stepwise"), c("include=2", "forces or limits"),
     c("start=1", "forces or limits"), c("maxstep=5", "forces or limits"), c("test=10", "is a test run"),
     c("order=ascending", "lower response level"), c("resampl=0", "RESAMPL="), c("sle=2", "SLE= or SLS="),
-    c("sls=&s", "macro variable"), c("seed=x", "SEED="), c("fraction=half", "FRACTION="),
+    c("sls=&s", "macro variable"), c("seed=x", "SEED="), c("seed=3000000000", "SEED="), c("fraction=half", "FRACTION="),
     c("resample=10", "does not take"), c("sle=0.1, sle=0.2", "twice"), c("dead", "second positional")
   )
   for (case in cases) {
@@ -112,6 +112,7 @@ test_that("a model the converter cannot read refuses", {
     c("%bootreg(model dead = age / link=probit, in=screen);", "not a plain column name"),
     c("%bootreg(model dead = &vars, in=screen);", "macro variable"),
     c("%bootreg(model dead/trials = age, in=screen);", "events/trials"),
+    c("%bootreg(model dead = age dead, in=screen);", "offers the outcome as a candidate"),
     c("%bootreg;", "no arguments")
   )
   for (case in cases) bl_refused(bl_migrate(bl_job(case[[1L]])), case[[2L]], info = case[[1L]])
@@ -168,6 +169,18 @@ test_that("DATASET is read only from a plain IN= or one plain SET", {
   out <- bl_migrate(c(bl_include, "data a; set built; run;", "data in; set other; run;", "%bootreg(model dead = age);"))
   expect_false(any(grepl("registered dataset the %BOOTREG", bl_region(out$runner, "bl-data"), fixed = TRUE)))
   expect_true(any(grepl("names a registered dataset", bl_section(out$report, "Unresolved"))))
+})
+
+test_that("the model takes each column as the registered dataset reads it", {
+  # read_built() lowercases a file's names, and the runner reads through it.
+  root <- migration_study_fixture(edit_built = function(d) {
+    names(d)[names(d) == "dead"] <- "Dead"
+    names(d)[names(d) == "age"] <- "AGE"
+    d
+  })
+  env <- bl_values(bl_migrate(bl_job("%bootreg(model DEAD = age female, in=screen);"), root = root))
+  expect_identical(env$OUTCOME, "dead")
+  expect_identical(env$POOL, c("age", "female"))
 })
 
 test_that("FRACTION= is noted and not carried over", {

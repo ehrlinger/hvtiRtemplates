@@ -55,7 +55,10 @@
   sle <- level(settings[["sle"]])
   sls <- level(settings[["sls"]])
   if (is.na(sle) || is.na(sls)) return("has an SLE= or SLS= that is not a level between 0 and 1")
-  if (!grepl("^-?[0-9]+$", settings[["seed"]])) return("has a SEED= that is not a whole number")
+  # SAS's random-number functions take a seed below 2^31 - 1, and so does set.seed().
+  if (!grepl("^-?[0-9]{1,10}$", settings[["seed"]]) || abs(as.numeric(settings[["seed"]])) > 2147483646) {
+    return("has a SEED= that is not a whole number SAS accepts")
+  }
   if (!grepl("^([0-9]*[.])?[0-9]+$", settings[["fraction"]])) return("has a FRACTION= that is not a number")
 
   model <- regmatches(pieces[[1L]], regexec("^model ([a-z_][a-z0-9_]*) ?= ?(.*)$", pieces[[1L]]))[[1L]]
@@ -64,6 +67,7 @@
   if (!length(terms) || any(!grepl("^[a-z_][a-z0-9_]*$", terms))) {
     return("offers a candidate that is not a plain column name: an interaction, a bar, an option or a list")
   }
+  if (model[[2L]] %in% terms) return("offers the outcome as a candidate, so no replicate could fit")
   list(outcome = model[[2L]], pool = unique(terms), n_rep = as.integer(settings[["resampl"]]), sle = sle, sls = sls,
        seed = as.numeric(settings[["seed"]]), fraction = as.numeric(settings[["fraction"]]), input = settings[["in"]])
 }
@@ -194,21 +198,23 @@
         "SEED <- 20260101")
     }
   ), collapse = "\n"))
-  model <- c(
-    "# Read from the SAS job's %BOOTREG model statement: the outcome, then every candidate it offered.",
-    paste0("OUTCOME <- ", q(s$outcome)), "",
-    paste0("POOL <- c(", paste(vapply(s$pool, q, ""), collapse = ", "), ")")
-  )
+  model <- function(outcome, pool) {
+    c("# Read from the SAS job's %BOOTREG model statement: the outcome, then every candidate it offered.",
+      paste0("OUTCOME <- ", q(outcome)), "",
+      paste0("POOL <- c(", paste(vapply(pool, q, ""), collapse = ", "), ")"))
+  }
   if (is.null(dataset)) {
-    model <- c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.", model)
-    runner[["bl-model"]] <- paste(model, collapse = "\n")
+    runner[["bl-model"]] <- paste(c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.",
+                                    model(s$outcome, s$pool)), collapse = "\n")
   } else {
     absent <- setdiff(c(s$outcome, s$pool), tolower(names(data)))
     if (length(absent)) {
       notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps made ",
                   "it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
     } else {
-      runner[["bl-model"]] <- paste(model, collapse = "\n")
+      # SAS names are not case-sensitive and R's are: write the dataset's own spelling.
+      column <- function(x) names(data)[match(x, tolower(names(data)))]
+      runner[["bl-model"]] <- paste(model(column(s$outcome), column(s$pool)), collapse = "\n")
     }
     runner[["bl-data"]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
                                    paste0("DATASET <- ", q(dataset))), collapse = "\n")
