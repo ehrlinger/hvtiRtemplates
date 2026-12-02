@@ -17,13 +17,7 @@
 
 # One call's settings, or a string saying why it does not read.
 .bl_call <- function(call) {
-  masked <- paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n")
-  body <- sub("^[^(]*\\((.*)\\)[^)]*$", "\\1", masked)
-  chars <- strsplit(body, "", fixed = TRUE)[[1L]]
-  depth <- cumsum((chars == "(") - (chars == ")"))
-  pieces <- trimws(strsplit(paste(replace(chars, chars == "," & depth == 0L, "\r"), collapse = ""), "\r",
-                            fixed = TRUE)[[1L]])
-  pieces <- gsub("\\s+", " ", tolower(pieces))
+  pieces <- .boot_args(call)
   keyed <- grepl("^[a-z_][a-z0-9_]*\\s*=", pieces)
   # RGMODEL is the one positional argument, and SAS binds it first.
   if (!length(pieces) || keyed[[1L]] || !nzchar(pieces[[1L]])) return("names no model (RGMODEL) first")
@@ -48,12 +42,8 @@
   if (settings[["test"]] != "0") return("is a test run (TEST=), which replaces RESAMPL= with a test count")
   if (settings[["order"]] != "descending") return("models the lower response level (ORDER=)")
   if (!grepl("^[1-9][0-9]{0,6}$", settings[["resampl"]])) return("has a RESAMPL= that is not a whole number above 0")
-  level <- function(x) {
-    v <- suppressWarnings(as.numeric(x))
-    if (grepl("^([0-9]*[.])?[0-9]+$", x) && !is.na(v) && v > 0 && v <= 1) v else NA_real_
-  }
-  sle <- level(settings[["sle"]])
-  sls <- level(settings[["sls"]])
+  sle <- .boot_level(settings[["sle"]])
+  sls <- .boot_level(settings[["sls"]])
   if (is.na(sle) || is.na(sls)) return("has an SLE= or SLS= that is not a level between 0 and 1")
   # SAS's random-number functions take a seed below 2^31 - 1, and so does set.seed().
   if (!grepl("^-?[0-9]{1,10}$", settings[["seed"]]) || abs(as.numeric(settings[["seed"]])) > 2147483646) {
@@ -83,22 +73,14 @@
   comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(text)) & !withheld
   text[comment] <- "[comment]"
 
-  calls <- .sas_calls(source$text, "bootreg")
-  scan <- strsplit(tolower(.sas_mask_macro_quote(.sas_mask_strings(paste(code, collapse = "\n")))), "\n",
-                   fixed = TRUE)[[1L]]
-  length(scan) <- length(text)
-  scan[is.na(scan)] <- ""
-  joined <- paste(scan, collapse = "\n")
-  m <- gregexpr("%bootreg\\s*\\(", joined, perl = TRUE)[[1L]]
-  offset <- if (m[[1L]] == -1L) integer() else as.integer(m)
-  unread <- length(offset) != length(calls)
-  if (unread) offset <- rep(1L, length(calls))
-  live <- !vapply(offset, function(at) .ac_conditional(joined, at), logical(1L))
-  call_lines <- function(cls) unique(unlist(lapply(cls, function(cl) seq.int(cl$start, cl$end))))
-  in_call <- seq_along(text) %in% call_lines(calls[live])
-  dormant <- seq_along(text) %in% call_lines(calls[!live]) & !in_call
+  found <- .boot_calls(source$text, code, "bootreg")
+  calls <- found$calls
+  live <- found$live
+  unread <- found$unread
+  in_call <- found$in_call
+  dormant <- found$dormant
   # A call written with no parentheses names no model, so it does not read.
-  bare <- grep("%bootreg\\s*;", scan)
+  bare <- found$bare
 
   # The library's own %BOOTREG, and nothing else: see .sas_macro_source().
   sourced <- .sas_macro_source(raw, "bootreg", "bootstrap[.]models",
@@ -164,27 +146,10 @@
                             "what the SAS did."))
   }
 
-  # The dataset: IN=, or the one plain SET, as in the ac converter. IN= with
-  # dataset options may carry a WHERE= filter, so it is not read.
-  dataset <- NULL
-  data <- NULL
-  if (grepl("(", s$input, fixed = TRUE)) {
-    notes <- c(notes, "IN= carries dataset options, a WHERE= filter among them perhaps; port them by hand. DATASET was not migrated.")
-  } else {
-    traced <- .boot_set_source(code, s$input, calls[[1L]]$start)
-    for (candidate in unique(c(sub("^.*[.]", "", s$input), traced[!is.na(traced)]))) {
-      selection <- .dc_tables_dataset(evidence$root, candidate)
-      if (!is.na(selection$dataset)) {
-        dataset <- selection$dataset
-        data <- selection$data
-        break
-      }
-    }
-    if (is.null(dataset)) {
-      notes <- c(notes, paste("Neither IN= nor the one plain SET of the DATA step that builds it before the call names a",
-                              "registered dataset, so DATASET was not migrated."))
-    }
-  }
+  found <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
+  dataset <- found$dataset
+  data <- found$data
+  notes <- c(notes, found$note)
 
   runner <- c(`bl-screen` = paste(c(
     "# Read from the SAS job's %BOOTREG RESAMPL=, SLE= and SLS=.",
@@ -229,6 +194,26 @@
          regions = regions, runner = runner)
 }
 
+# The dataset a bootstrap macro reads: IN=, or the plain SET of the DATA step
+# that builds IN= before the call (line `before`), as .boot_set_source() traces
+# it. IN= with dataset options may carry a WHERE= filter, so it is not read.
+# Returns the dataset's name and rows, or NULL and a note.
+.boot_dataset <- function(root, code, input, before) {
+  if (grepl("(", input, fixed = TRUE)) {
+    return(list(dataset = NULL, data = NULL, note = paste(
+      "IN= carries dataset options, a WHERE= filter among them perhaps; port them by hand. DATASET was not migrated."
+    )))
+  }
+  traced <- .boot_set_source(code, input, before)
+  for (candidate in unique(c(sub("^.*[.]", "", input), traced[!is.na(traced)]))) {
+    selection <- .dc_tables_dataset(root, candidate)
+    if (!is.na(selection$dataset)) return(list(dataset = selection$dataset, data = selection$data, note = character()))
+  }
+  list(dataset = NULL, data = NULL,
+       note = paste("Neither IN= nor the one plain SET of the DATA step that builds it before the call names a",
+                    "registered dataset, so DATASET was not migrated."))
+}
+
 # The dataset a bootstrap macro's IN= was built from: the last DATA step before
 # the call (line `before`) that creates IN=, when that step is exactly
 # `DATA <in>; SET <source>;`. Any other shape (options, MERGE, a second source,
@@ -245,4 +230,45 @@
   rest <- substring(text, steps[[last]] + attr(steps, "match.length")[[last]])
   source <- regmatches(rest, regexec("^\\s*set\\s+([a-z_][a-z0-9_.]*)\\s*;", rest))[[1L]]
   if (length(source)) sub("^.*[.]", "", source[[2L]]) else NA_character_
+}
+
+# A bootstrap macro's calls in the source: which are known to run (not inside a
+# %MACRO definition, a %DO block or after %THEN or %ELSE), the lines each covers,
+# and any written with no parentheses. `unread` is TRUE when the calls could not
+# be matched to their places in the masked source.
+.boot_calls <- function(source_text, code, name) {
+  calls <- .sas_calls(source_text, name)
+  scan <- strsplit(tolower(.sas_mask_macro_quote(.sas_mask_strings(paste(code, collapse = "\n")))), "\n",
+                   fixed = TRUE)[[1L]]
+  length(scan) <- length(code)
+  scan[is.na(scan)] <- ""
+  joined <- paste(scan, collapse = "\n")
+  m <- gregexpr(paste0("%", name, "\\s*\\("), joined, perl = TRUE)[[1L]]
+  offset <- if (m[[1L]] == -1L) integer() else as.integer(m)
+  unread <- length(offset) != length(calls)
+  if (unread) offset <- rep(1L, length(calls))
+  live <- !vapply(offset, function(at) .ac_conditional(joined, at), logical(1L))
+  call_lines <- function(cls) unique(unlist(lapply(cls, function(cl) seq.int(cl$start, cl$end))))
+  in_call <- seq_along(code) %in% call_lines(calls[live])
+  list(calls = calls, live = live, unread = unread, in_call = in_call,
+       dormant = seq_along(code) %in% call_lines(calls[!live]) & !in_call,
+       bare = grep(paste0("%", name, "\\s*;"), scan))
+}
+
+# A macro call's arguments, split on the commas outside parentheses, lowercased,
+# each with its runs of white space made one space.
+.boot_args <- function(call) {
+  masked <- paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n")
+  body <- sub("^[^(]*\\((.*)\\)[^)]*$", "\\1", masked)
+  chars <- strsplit(body, "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  pieces <- trimws(strsplit(paste(replace(chars, chars == "," & depth == 0L, "\r"), collapse = ""), "\r",
+                            fixed = TRUE)[[1L]])
+  gsub("\\s+", " ", tolower(pieces))
+}
+
+# A selection level written as a plain number in (0, 1], or NA.
+.boot_level <- function(x) {
+  v <- suppressWarnings(as.numeric(x))
+  if (grepl("^([0-9]*[.])?[0-9]+$", x) && !is.na(v) && v > 0 && v <= 1) v else NA_real_
 }

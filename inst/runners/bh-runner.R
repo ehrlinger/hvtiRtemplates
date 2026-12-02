@@ -47,15 +47,19 @@ if (utils::packageVersion("TemporalHazard") < "1.2.17") {
        call. = FALSE)
 }
 
+# MIGRATE-BEGIN: bh-pool
 # EDIT: the candidate pool, every form offered, before any is dropped. It sets
 # which columns are read and how many candidates each phase was offered; the
 # scope in the hzr_bootstrap() call below must name the same columns.
 POOL <- c("age", "female")
+# MIGRATE-END: bh-pool
 
 # EDIT: the rows to screen, as in any job. DATASET and ANALYSIS_SET name the
 # data, WHERE keeps rows (for example quote(age >= 18)), ID names the patient
 # identifier and KEY the columns a row is unique on.
+# MIGRATE-BEGIN: bh-data
 DATASET <- "built"
+# MIGRATE-END: bh-data
 ANALYSIS_SET <- NULL
 WHERE <- NULL
 ID <- "ccfid"
@@ -65,6 +69,7 @@ KEY <- ID
 # number: a screen is days of compute, and hzr_bootstrap() writes nothing until
 # its final replicate, so chunks are what make it restartable.
 CHUNK <- 1L
+# MIGRATE-BEGIN: bh-screen
 # EDIT: from YOUR .sas %hazboot call: replicates per chunk, slentry=, slstay=
 # and the step cap. Each chunk's seed differs, and the report refuses two that share one.
 N_BOOT <- 20L
@@ -72,6 +77,7 @@ SLENTRY <- 0.10
 SLSTAY <- 0.05
 MAX_STEPS <- 50L
 SEED <- 20260100L + CHUNK
+# MIGRATE-END: bh-screen
 
 # The data contract. read_job_data() reads the rows, leaves MRN and eMRN out,
 # and records the selection; the bag carries that selection to the report.
@@ -85,8 +91,11 @@ segmented <- hvtiRtemplates:::.repeats_patients(selection)
 
 # Only the model's columns are resampled, so the patient identifier never
 # reaches the screen.
+# MIGRATE-BEGIN: bh-columns
 d <- job$data[c("iv_dead", "dead", POOL)]
+# MIGRATE-END: bh-columns
 
+# MIGRATE-BEGIN: bh-model
 # EDIT: the shapes, from your hz job, held fixed as %hazboot does, and the time
 # and event columns. The model formula is written literally in the hazard()
 # call: the report's health check shows what a formula held in a variable does.
@@ -95,24 +104,30 @@ d <- job$data[c("iv_dead", "dead", POOL)]
 phases <- list(early = hzr_phase("cdf", t_half = 0.05, nu = 1, m = 1, fixed = "shapes"),
                constant = hzr_phase("constant"))
 base <- hazard(survival::Surv(iv_dead, dead) ~ 1, data = d, dist = "multiphase", phases = phases, fit = TRUE)
+# MIGRATE-END: bh-model
 # Segmented rows fitted without their start stop here, before the screen.
 hvtiRtemplates:::.check_segmented_fit(segmented, base)
 t0 <- Sys.time()
 # The generator the draws come from, recorded before the screen runs, as
 # hvtiRbootstrap::boot_bag() records it for the other runners.
 rng_kind <- RNGkind()
+# MIGRATE-BEGIN: bh-scope
 # EDIT: the scope, written literally per phase: the same columns as POOL.
 # id: the patient of each row, given as values rather than a column of `d`, so
 # the identifier still never reaches the screen's data. NULL resamples rows.
 bs <- hzr_bootstrap(base, n_boot = N_BOOT, seed = SEED, scope = list(early = ~ age + female, constant = ~ age + female),
                     slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,
                     id = if (segmented) job$data[[selection$id]])
+# MIGRATE-END: bh-scope
 
 # The bag is a plain list. `boot` takes four fields of the result and no more:
 # its `scope` holds formulas, and a formula saved whole carries the environment
 # it was written in, the data included. The first base parameter must be free:
 # the report's health check watches its spread.
+# MIGRATE-BEGIN: bh-offered
 offered <- c(early = length(POOL), constant = length(POOL))
+base_params <- c("early.log_mu", "constant.log_mu")
+# MIGRATE-END: bh-offered
 # The screen's definition, recorded as hvtiRbootstrap::boot_bag() records it for
 # the bc, bl and br runners, so boot_pool_chunks() checks that chunks ran the
 # same model rather than reading them as "hazard runner (unrecorded)". The
@@ -128,7 +143,7 @@ model_text <- paste0(deparse1(stats::formula(base)), "; ",
                      "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases))
 bag <- list(
   n_boot = bs$n_success, seed = SEED, slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,
-  base_params = c("early.log_mu", "constant.log_mu"), requested = offered, usable = offered, n_rows = nrow(d),
+  base_params = base_params, requested = offered, usable = offered, n_rows = nrow(d),
   elapsed_mins = as.numeric(difftime(Sys.time(), t0, units = "mins")),
   manifest = list(sha256 = job$provenance$sha256), th_version = format(utils::packageVersion("TemporalHazard")),
   th_sha = th_sha, method = "stepwise", fraction = 1, fitter = "TemporalHazard::hzr_bootstrap",
