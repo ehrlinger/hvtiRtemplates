@@ -151,9 +151,9 @@
   unresolved <- rbind(row(other, text[other], .lg_reasons[["other"]]),
                       row(which(dormant & listed), text[dormant & listed], .lg_reasons[["dormant"]]))
   result <- function(lines, translated, extra = NULL) {
-    unresolved <- rbind(unresolved, extra)
+    rows <- rbind(unresolved, extra)
     .sas_inline_result(list(regions = c("lg-choices" = paste(lines, collapse = "\n")), translated = translated,
-                            unresolved = unresolved[order(unresolved$line), ], ignored = ignored[order(ignored$line), ]),
+                            unresolved = rows[order(rows$line), ], ignored = ignored[order(ignored$line), ]),
                        inline)
   }
   read <- which(in_call & listed)
@@ -167,8 +167,8 @@
 
   if (length(bare)) return(refuse("A %LOGIT or %LOGITGR call has no arguments, so it names no covariate"))
   if (!any(live)) {
-    return(refuse(if (length(calls)) "No %LOGIT or %LOGITGR call known to run was found" else
-      "No %LOGIT or %LOGITGR call was found"))
+    found <- if (length(calls)) "No %LOGIT or %LOGITGR call known to run was found" else "No %LOGIT or %LOGITGR call was found"
+    return(refuse(found))
   }
   if (any(!live)) {
     return(refuse(paste("A %LOGIT or %LOGITGR call inside a %MACRO definition, a %DO block or after %THEN or %ELSE",
@@ -218,8 +218,8 @@
   }
   writes <- unlist(lapply(seq_len(n), function(i) {
     # A PROC that writes a dataset (RANK, STANDARD, SQL, DATASETS) may replace a column.
-    if (grepl("^proc\\b", head[[i]]) && (grepl("\\bout\\s*=", low[[i]]) ||
-                                             grepl("^proc\\s+(sql|datasets|fedsql|ds2|iml)\\b", head[[i]]))) {
+    writer <- grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+(sql|datasets|fedsql|ds2|iml)\\b", head[[i]])
+    if (grepl("^proc\\b", head[[i]]) && writer) {
       return("*")
     }
     if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())

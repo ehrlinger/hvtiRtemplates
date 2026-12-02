@@ -49,9 +49,9 @@ lg_job <- function(...) {
 lg_template <- function() lg_region(readLines(template_path("lg"), warn = FALSE))
 
 lg_refused <- function(out, reason, info = reason) {
-  expect_identical(lg_region(out$job), lg_template(), info = info)
-  expect_length(lg_lines(lg_section(out$report, "Translated")), 0L)
-  expect_true(any(grepl(reason, lg_reasons(out$report), fixed = TRUE)), info = info)
+  testthat::expect_identical(lg_region(out$job), lg_template(), info = info)
+  testthat::expect_length(lg_lines(lg_section(out$report, "Translated")), 0L)
+  testthat::expect_true(any(grepl(reason, lg_reasons(out$report), fixed = TRUE)), info = info)
 }
 
 test_that("the lg template carries the lg-choices region around the calibration choices", {
