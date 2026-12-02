@@ -37,11 +37,12 @@ is on disk to compare against.
 
 | open item (design section 8) | needed by | recommendation |
 |---|---|---|
-| 6, how a job leaves out an action | step 3 | **Named pieces a job composes** (the guide's shape 1). The guide already keeps the mean fill (V7) out of `vars()` and has a screening job add it, which is shape 1 in all but name, and section 10 point 2 asks for exactly that: the mean fill skippable on its own. A `skip` argument would make step names an interface every job depends on |
+| 6, how a job leaves out an action | step 3 | ✅ **Decided 2026-12-02: named pieces a job composes** (the guide's shape 1). The guide already keeps the mean fill (V7) out of `vars()` and has a screening job add it, which is shape 1 in all but name, and section 10 point 2 asks for exactly that: the mean fill skippable on its own. A `skip` argument would make step names an interface every job depends on |
 | 4, idempotence tolerance | step 4 | **Decide from the pilot's numbers, not before.** The pilot's datasets are `.sas7bdat`, not XPORT, so doubles should survive exactly; measure the largest difference and set the tolerance from it |
 | 7, imputation before or after transforms | not this slice | it bears on J1 only |
 
-Item 6 is the only decision that blocks a step. John decides it before step 3 starts.
+Item 6 was the only decision that blocked a step. John decided it on 2026-12-02, named pieces, so
+no decision blocks any step of this slice.
 
 ## 4. The steps, in PR order
 
@@ -92,8 +93,8 @@ step 3 follows 2; step 4 needs 1 and 2 merged and released.
 
 ### Step 3. The study's `R/vars.R` (hvtiRtemplates)
 
-- A template for the study file the guide shows, in the named-pieces shape if item 6 is
-  decided that way: `vars_transforms()` holding the `transform_ln()` calls, `vars()`
+- A template for the study file the guide shows, in the named-pieces shape item 6 settled:
+  `vars_transforms()` holding the `transform_ln()` calls, `vars()`
   composing the pieces that exist, `EDIT:` on each study line.
 - Read first how a study's `R/` is scaffolded today, and put the template where that code
   finds it.
