@@ -71,7 +71,9 @@ test_that("hz says so, rather than stopping, when the Hessian gives no standard 
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
   utils::capture.output(suppressWarnings(hazard_run("hz", "edit-estimates", env)))
+  # As a degenerate fit leaves them: vcov() a scalar NA, not a matrix.
   env$se_available <- FALSE
+  env$V <- NA
   utils::capture.output(hazard_run("hz", c("tbl-estimates-theta", "tbl-covariance", "tbl-correlation", "tbl-nomogram"),
                                    env))
   expect_identical(nrow(env$theta_sas), 0L)

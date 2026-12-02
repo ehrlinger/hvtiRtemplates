@@ -231,8 +231,9 @@ EXPECTED <- NULL
 
 # Optional: the times, in TIME's unit, at which the nomogram below gives survival
 # and hazard with their limits, as a SAS job's %hazpred step printed them. The
-# default is 30 days, 3 and 6 months, then yearly; a time past the longest
-# follow-up is left out, because the fit has no data there to speak for it.
+# default is 30 days, 3 and 6 months, then yearly, FOR TIME IN YEARS: rescale it
+# for another unit, as ONE_DAY is above. A time past the longest follow-up is
+# left out, because the fit has no data there to speak for it.
 HORIZONS <- c(30 / 365.2425, 3 / 12, 6 / 12, 1:10)
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
@@ -1171,7 +1172,7 @@ theta_sas <- data.frame(
   scale = ifelse(.to_log, paste0("ln(|", .par, "|)"),
                  ifelse(startsWith(.par, "log_"), paste0("ln(", sub("^log_", "", .par), ")"), .par)),
   estimate = unname(ifelse(.to_log, log(abs(cf[.free])), cf[.free])),
-  se = unname(abs(.jac) * sqrt(diag(V)[.free]))
+  se = if (length(.free)) unname(abs(.jac) * sqrt(diag(V)[.free])) else numeric(0)
 )
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
@@ -1187,9 +1188,14 @@ if (nrow(theta_sas)) {
 #| tbl-cap: "Asymptotic variance-covariance matrix of the free parameters, on the scale of the table above"
 # The listing's Asymptotic Variance-Covariance Matrix, J V J with J the
 # Jacobian above, labeled by the SAS names where a parameter has one.
-.lab <- ifelse(theta_sas$sas == "", theta_sas$parameter, theta_sas$sas)
-V_sas <- V[.free, .free, drop = FALSE] * outer(.jac, .jac)
-dimnames(V_sas) <- list(.lab, .lab)
+# Built only when there are standard errors: vcov() is a scalar NA otherwise,
+# and cannot be indexed as a matrix.
+V_sas <- matrix(numeric(0), 0L, 0L)
+if (nrow(theta_sas)) {
+  .lab <- ifelse(theta_sas$sas == "", theta_sas$parameter, theta_sas$sas)
+  V_sas <- V[.free, .free, drop = FALSE] * outer(.jac, .jac)
+  dimnames(V_sas) <- list(.lab, .lab)
+}
 if (nrow(theta_sas)) {
   knitr::kable(V_sas, digits = 6)
 } else {
@@ -1420,7 +1426,10 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard-log.png"), "figur
 .eps <- 1e-5
 .slope <- (.cum_dec(.lgrid$time * (1 + .eps)) - .cum_dec(.lgrid$time * (1 - .eps))) / (2 * .eps * .lgrid$time)
 .total_h <- unname(predict(fit_det, newdata = .lgrid, type = "hazard"))
-if (max(abs(.slope$total - .total_h) / .total_h) > 1e-4) {
+# Compared where the hazard is positive: one that underflows to zero at the
+# first time has no relative error to take.
+.pos <- is.finite(.total_h) & .total_h > 0
+if (any(abs(.slope$total[.pos] - .total_h[.pos]) / .total_h[.pos] > 1e-4)) {
   stop("Each phase's hazard, taken as the slope of its cumulative hazard, does not add up to the fit's hazard.",
        call. = FALSE)
 }
