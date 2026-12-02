@@ -160,8 +160,8 @@
   num <- function(x) format(x, scientific = FALSE, trim = TRUE)
   notes <- character()
   if (s$fraction != 1) {
-    notes <- c(notes, paste("FRACTION= is not 1, but the macro always draws the full sample, so the runner's full draw is what",
-               "the SAS did."))
+    notes <- c(notes, paste("FRACTION= is not 1, but the macro always draws the full sample, so the runner's full draw is",
+                            "what the SAS did."))
   }
 
   # The dataset: IN=, or the one plain SET, as in the ac converter. IN= with
@@ -182,7 +182,9 @@
         break
       }
     }
-    if (is.null(dataset)) notes <- c(notes, "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
+    if (is.null(dataset)) {
+      notes <- c(notes, "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
+    }
   }
 
   runner <- c(`bl-screen` = paste(c(
@@ -209,8 +211,8 @@
   } else {
     absent <- setdiff(c(s$outcome, s$pool), tolower(names(data)))
     if (length(absent)) {
-      notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps made ",
-                  "it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
+      notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
+                               "made it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
     } else {
       # SAS names are not case-sensitive and R's are: write the dataset's own spelling.
       column <- function(x) names(data)[match(x, tolower(names(data)))]
