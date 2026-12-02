@@ -64,6 +64,13 @@ test_that("the bundle must be the one that made the match: by digest, then by sc
   rewrite(no_estimand)
   expect_error(cox_eval(s$job), "does not record its propensity bundle.*upgrade_job")
 
+  # An estimand cm-match could not have written is named, and upgrading is not the advice.
+  bad <- ms
+  attr(bad, "ps_bundle")$estimand <- "att"
+  rewrite(bad)
+  err <- expect_error(cox_eval(s$job), "records the weights' estimand as \"att\", which is not ATT, ATE or ATC")
+  expect_no_match(conditionMessage(err), "upgrade_job", fixed = TRUE)
+
   # The captions name the estimand cm-match recorded, not one read from the weights.
   ate <- ms
   attr(ate, "ps_bundle")$estimand <- "ATE"

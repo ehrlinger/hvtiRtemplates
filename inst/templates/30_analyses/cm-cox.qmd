@@ -196,11 +196,18 @@ for (.col in c(TIME, EVENT)) {
 # SHA-256 of its bytes. Patient IDs cannot show which model made a match, since
 # two models score the same patients, so the bytes are compared.
 .made_by <- attr(d, "ps_bundle", exact = TRUE)
-if (is.null(.made_by$sha256) || !isTRUE(.made_by$estimand %in% c("ATT", "ATE", "ATC"))) {
+if (is.null(.made_by$sha256) || is.null(.made_by$estimand)) {
   stop(DATASET, " does not record its propensity bundle and the weights' estimand: it was written by a cm-match job ",
        "copied before they were recorded. Upgrade that job with hvtiRtemplates::upgrade_job() and review the ",
        "upgrade, render it with REGISTER <- FALSE, read the draft, then render it with REGISTER <- TRUE to register ",
        "the new set.", call. = FALSE)
+}
+# cm-match accepts only these three, so any other value was changed after it
+# wrote the record, and upgrading the job would not mend it.
+if (!isTRUE(.made_by$estimand %in% c("ATT", "ATE", "ATC"))) {
+  stop(DATASET, " records the weights' estimand as \"", toString(.made_by$estimand), "\", which is not ATT, ATE or ",
+       "ATC. cm-match writes only those, so the record was changed after it was written: render the cm-match job ",
+       "again to write the matched set afresh.", call. = FALSE)
 }
 if (!identical(.made_by$sha256, .model_read$record$sha256)) {
   stop("The match was made on ", .made_by$file, ", not on the bundle this job read (", basename(MODEL_PATH), "): ",
