@@ -144,7 +144,7 @@ old name with its new one is an error.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
 <code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
-templates and <code>lg</code>, each interpreting its own source
+templates, <code>lg</code> and <code>bl</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -202,6 +202,15 @@ taking the macros' defaults for an omitted argument. The window,
 <code>INTERVAL</code>, and each covariate's chosen scale keep their <code>EDIT:</code>
 markers. Calls that disagree, a Gompertz link, a <code>BY=</code> group, or a
 covariate the job derives before calibrating migrate nothing.
+A template with a companion runner (<code>bl</code>, <code>bh</code>, <code>br</code>, <code>bc</code>) gets its
+runner too, as from <code><a href="add_job.html">add_job()</a></code>, written with the job and refused with it
+if either already exists. The <code>bl</code> converter reads the job's one
+<code>%BOOTREG</code> call into the runner's <code>OUTCOME</code> and <code>POOL</code> (the model
+statement), <code>N_REP</code>, <code>SLE</code>, <code>SLS</code> and a positive <code>SEED</code>, and <code>DATASET</code> as
+<code>ac</code> reads it, and into the report's <code>EXPECT_BOOT</code>. A <code>PROC=</code> other than
+<code>LOGISTIC</code>, a selection the runner does not offer, a test run or a
+candidate the DATA steps make migrates nothing, or leaves the model's
+markers.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
