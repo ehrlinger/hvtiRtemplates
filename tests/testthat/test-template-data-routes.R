@@ -221,7 +221,7 @@ test_that("converted templates read a whole dataset without hvtiRdatabuild insta
 # The templates that model one row per patient, so refuse a JOIN without REDUCE.
 # Other descriptive templates and nb-boostmtree (repeated measures) take the long form.
 patient_level_templates <- c(
-  "ac.qmd", "hz.qmd", "dc-stddiff.qmd", "dc-gfup.qmd", "hs-concordance.qmd", "lg.qmd",
+  "ac.qmd", "hz.qmd", "cm-cox.qmd", "dc-stddiff.qmd", "dc-gfup.qmd", "hs-concordance.qmd", "lg.qmd",
   "rfc-fit.qmd", "rfr-fit.qmd", "rfs-fit.qmd", "vp-fit.qmd", "vp-dependence.qmd", "sid-fit.qmd", "vt-fit.qmd",
   "lm-balancing_count.qmd", "lm-binary.qmd", "lm-checkpred.qmd", "lm-nominal.qmd", "lm-ordinal.qmd",
   "lm-propensity_binary.qmd", "lm-propensity_nominal.qmd", "lm-propensity_ordinal.qmd",
@@ -264,7 +264,7 @@ test_that("every template that reads its own data offers the join and records th
                      info = basename(f))
   }
   # Every first job of a set reads its own data; a drop here means one stopped offering the join.
-  expect_identical(readers, 31L)
+  expect_identical(readers, 32L)
   # The refusal names the rest, read from the same templates.
   expect_identical(hvtiRtemplates:::.long_join_templates(normalizePath(template_root)),
                    c("dc-eda", "dc-general", "dc-tables", "dc-trends", "mm", "nb-boostmtree_fit", "rhf-fit"))
@@ -329,8 +329,10 @@ test_that("templates that model one row per patient refuse a long join; long-dat
   template_root <- system.file("templates", package = "hvtiRtemplates")
   if (!nzchar(template_root)) template_root <- testthat::test_path("..", "..", "inst", "templates")
   files <- list.files(normalizePath(template_root), pattern = "[.]qmd$", recursive = TRUE, full.names = TRUE)
-  refuse <- files[basename(files) %in% patient_level_templates]
-  expect_length(refuse, length(patient_level_templates))
+  # cm-cox takes its ID from the propensity bundle and offers no ANALYSIS_SET (a subset would break the pairs), so
+  # this runner cannot drive its read; test-cm-cox.R covers its refusal of a long join.
+  refuse <- files[basename(files) %in% setdiff(patient_level_templates, "cm-cox.qmd")]
+  expect_length(refuse, length(patient_level_templates) - 1L)
   # Repeated measures (nb-boostmtree's KEY includes TIME) and a descriptive figure keep the long form.
   accept <- files[basename(files) %in% c("nb-boostmtree.qmd", "nb-boostmtree_fit.qmd", "dc-trends.qmd")]
   expect_length(accept, 3L)

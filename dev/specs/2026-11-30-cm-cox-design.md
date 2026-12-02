@@ -137,6 +137,11 @@ on it with the instruction to upgrade the `cm-match` job (`upgrade_job()`, then 
 since a job copied before the change still runs its old write chunk, then render it with
 `REGISTER <- FALSE`, review the draft, and render with `REGISTER <- TRUE` to register the new set.
 
+**Added in the build (2026-12-01, decided by John Ehrlinger):** the list also carries `estimand`, the
+`ESTIMAND` the weights were made under, so the captions in section 2.2 name it from the record rather
+than infer it from the weights. A record without it stops `cm-cox` with the same upgrade instruction.
+#679 had not been released, so no study holds a record with a digest but no estimand.
+
 `cm-cox` then hashes the bundle `MODEL_FILE` / `MODEL_SET` resolves to and **stops if the
 digest differs** from the one `match_set` records, naming both file names. As a second check,
 it compares the bundle's score with `match_set$ps` for every patient (joined as `cm-match`
