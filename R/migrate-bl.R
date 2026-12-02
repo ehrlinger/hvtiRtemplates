@@ -196,7 +196,7 @@
       runner[[region("model")]] <- paste(model(column(s$outcome), column(s$pool)), collapse = "\n")
     }
     runner[[region("data")]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
-                                   paste0("DATASET <- ", q(dataset))), collapse = "\n")
+                                        paste0("DATASET <- ", q(dataset))), collapse = "\n")
   }
   regions <- stats::setNames(paste(c("# Read from the SAS job's %BOOTREG RESAMPL=, the valid models the runner asks for.",
                                      paste0("EXPECT_BOOT <- ", s$n_rep)), collapse = "\n"), region("expect"))
