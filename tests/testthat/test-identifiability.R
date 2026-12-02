@@ -161,7 +161,7 @@ test_that("dc-stddiff warns of a small group in each comparison and of no variab
 test_that("dc-trends counts each trend's thin years, by subgroup, and its outlying year", {
   d <- data.frame(year = c(1950, rep(2000:2003, each = 10L)), x = c(1, rep(c(1, NA), 20L)), age_gt = 95)
   f <- identifiability_chunk(template_path("dc", "trends"), list(
-    d = d, TRENDS = list(a = list(cols = "x"), b = list(cols = "age_gt")),
+    dc_data = d, TRENDS = list(a = list(cols = "x"), b = list(cols = "age_gt")),
     SUBGROUPS = list(all = function(d) rep(TRUE, nrow(d)), bad = function(d) TRUE)
   ))
   # x holds 5 of 10 in each year, so only 1950 is thin; the malformed filter is the figures chunk's to stop.
@@ -231,7 +231,7 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
   # figure's 365.2425-day year, so it joins 1992 and not the crowded 1991.
   panels <- list(a = list(data = data.frame(operation_year = c(rep(1991.5, 20L), 1991.9995, 1992.5))),
                  b = list(data = data.frame(operation_year = rep(1991.5, 20L))))
-  env <- list(d = d, EVENT = "dead", FOLLOWUP = "fu", CHECKS = list(), OPYRS = "op", .origin_year = 1990,
+  env <- list(dc_data = d, EVENT = "dead", FOLLOWUP = "fu", CHECKS = list(), OPYRS = "op", .origin_year = 1990,
               fp = list(data = data.frame(panel = c("a", "b"), type = "followup"), tables = list(panels = panels)),
               figure_drawn = TRUE)
   f <- identifiability_chunk(template_path("dc", "gfup"), env)

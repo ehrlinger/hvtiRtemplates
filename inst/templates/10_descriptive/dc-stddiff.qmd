@@ -225,7 +225,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -252,7 +254,7 @@ if (!is.null(job_data$attrition)) {
 # ps_stddiff().
 .id <- attr(job_data$record, "selection")$id
 .selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .selection$id, .selection$key)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key)
 hvtiRtemplates:::.refuse_display(c(GROUP, GAUSSIAN, NONG_ORD, BINARY, CATEGORICAL), .no_values, "GROUP or the variable lists")
 one_column <- function(x, setting) {
   if (!is.null(x) && !(is.character(x) && length(x) == 1L && !is.na(x))) {
@@ -276,7 +278,7 @@ twice <- unique(all_vars[duplicated(all_vars)])
 if (length(twice)) {
   stop("A variable may be listed under one type only: ", paste(twice, collapse = ", "), call. = FALSE)
 }
-unknown <- setdiff(unique(c(GROUP, MATCH, WEIGHT, all_vars)), names(d))
+unknown <- setdiff(unique(c(GROUP, MATCH, WEIGHT, all_vars)), names(dc_data))
 if (length(unknown)) stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
 # The identifier, the group and the design columns describe how rows were
 # chosen or weighted, not the patients, so none of them is a covariate.
@@ -295,30 +297,30 @@ if (!is.null(GROUP_1)) {
   if (length(GROUP_1) != 1L || is.na(GROUP_1)) {
     stop("GROUP_1 must be NULL or one value of ", GROUP, ", such as \"transcatheter\".", call. = FALSE)
   }
-  seen <- sort(unique(as.character(d[[GROUP]][!is.na(d[[GROUP]])])))
+  seen <- sort(unique(as.character(dc_data[[GROUP]][!is.na(dc_data[[GROUP]])])))
   if (length(seen) != 2L || !(as.character(GROUP_1) %in% seen)) {
     stop("GROUP_1 must be one of exactly two values of ", GROUP, "; the data hold ",
          length(seen), ": ", paste(utils::head(seen, 10L), collapse = ", "),
          ". With more than two, keep one pair with WHERE and run a job per pair.", call. = FALSE)
   }
   group_col <- ".stddiff_group"
-  d[[group_col]] <- as.integer(as.character(d[[GROUP]]) == as.character(GROUP_1))
+  dc_data[[group_col]] <- as.integer(as.character(dc_data[[GROUP]]) == as.character(GROUP_1))
   group_names <- c("0" = setdiff(seen, as.character(GROUP_1)), "1" = as.character(GROUP_1))
 }
 
 # The comparisons. Unadjusted always; Matched and Weighted when the study named
 # their columns. A matched row is MATCH == 1, and a missing MATCH is unmatched.
-comparisons <- list(Unadjusted = list(data = d, weight = NULL))
+comparisons <- list(Unadjusted = list(data = dc_data, weight = NULL))
 if (!is.null(MATCH)) {
-  m <- d[[MATCH]]
+  m <- dc_data[[MATCH]]
   if (!(is.logical(m) || (is.numeric(m) && all(m[!is.na(m)] %in% c(0, 1))))) {
     stop("MATCH must be a 0/1 or TRUE/FALSE column; ", MATCH, " is not.", call. = FALSE)
   }
   in_match <- !is.na(m) & m == 1
   if (!any(in_match)) stop("No row has ", MATCH, " == 1, so there is no matched set to compare.", call. = FALSE)
-  comparisons$Matched <- list(data = d[in_match, , drop = FALSE], weight = NULL)
+  comparisons$Matched <- list(data = dc_data[in_match, , drop = FALSE], weight = NULL)
 }
-if (!is.null(WEIGHT)) comparisons$Weighted <- list(data = d, weight = WEIGHT)
+if (!is.null(WEIGHT)) comparisons$Weighted <- list(data = dc_data, weight = WEIGHT)
 
 run_stddiff <- function(cmp) {
   hvtiRpropensity::ps_stddiff(cmp$data, treatment_col = group_col,

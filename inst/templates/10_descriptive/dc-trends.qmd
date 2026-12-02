@@ -227,7 +227,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -260,23 +262,23 @@ if (!is.null(job_data$attrition)) {
 # another, and a wrong one moves every figure along the x-axis, which is why
 # the range is checked and printed below.
 # MIGRATE-BEGIN: dc-trends-year
-d$year <- floor(d$iv_opyrs) + 1985
+dc_data$year <- floor(dc_data$iv_opyrs) + 1985
 # MIGRATE-END: dc-trends-year
 ```
 
 ```{r}
 #| label: tbl-year-check
 #| tbl-cap: "Operation years: patients, missing years, and the first and last year"
-if (!is.numeric(d$year)) {
-  stop("`year` is not numeric (", class(d$year)[1L], "). Build it from a ",
+if (!is.numeric(dc_data$year)) {
+  stop("`year` is not numeric (", class(dc_data$year)[1L], "). Build it from a ",
        "numeric column, such as years since an origin plus that origin.",
        call. = FALSE)
 }
-if (all(is.na(d$year))) {
+if (all(is.na(dc_data$year))) {
   stop("`year` is missing for every patient, so there is nothing to plot. ",
        "Check the column it is built from.", call. = FALSE)
 }
-if (any(d$year != round(d$year), na.rm = TRUE)) {
+if (any(dc_data$year != round(dc_data$year), na.rm = TRUE)) {
   stop("`year` must be a whole calendar year. hv_trends draws one summary ",
        "point per distinct value, so a fractional year draws one point per ",
        "patient. Use floor() on a years-since-origin interval, or a ",
@@ -285,17 +287,17 @@ if (any(d$year != round(d$year), na.rm = TRUE)) {
 # A plausible window, not a precise one. Its job is to catch the wrong-origin
 # mistake, which lands decades or centuries out, not to police real data.
 .this_year <- as.integer(format(Sys.Date(), "%Y"))
-.out <- which(d$year < 1900 | d$year > .this_year + 1)
+.out <- which(dc_data$year < 1900 | dc_data$year > .this_year + 1)
 if (length(.out)) {
   stop(length(.out), " patient(s) have an operation year outside 1900 to ",
-       .this_year + 1, " (for example ", d$year[.out[1L]], "). Check the ",
+       .this_year + 1, " (for example ", dc_data$year[.out[1L]], "). Check the ",
        "origin added to the years-since-origin column.", call. = FALSE)
 }
 
 knitr::kable(data.frame(
   quantity = c("patients", "year missing", "first year", "last year"),
-  value    = c(nrow(d), sum(is.na(d$year)),
-               min(d$year, na.rm = TRUE), max(d$year, na.rm = TRUE))
+  value    = c(nrow(dc_data), sum(is.na(dc_data$year)),
+               min(dc_data$year, na.rm = TRUE), max(dc_data$year, na.rm = TRUE))
 ))
 ```
 
@@ -361,16 +363,16 @@ trend_long <- function(d, spec) {
 # numerator cannot be read off and is not counted. The table above shows the first and last year.
 .year_cells <- list()
 for (sg in names(SUBGROUPS)) {
-  keep <- SUBGROUPS[[sg]](d)
+  keep <- SUBGROUPS[[sg]](dc_data)
   # The figures chunk stops on a malformed filter, with the message that says how to fix it.
-  if (!is.logical(keep) || length(keep) != nrow(d)) next
-  for (.col in intersect(unlist(lapply(TRENDS, `[[`, "cols"), use.names = FALSE), names(d))) {
-    .y <- d$year[keep %in% TRUE & !is.na(d[[.col]]) & !is.na(d$year)]
+  if (!is.logical(keep) || length(keep) != nrow(dc_data)) next
+  for (.col in intersect(unlist(lapply(TRENDS, `[[`, "cols"), use.names = FALSE), names(dc_data))) {
+    .y <- dc_data$year[keep %in% TRUE & !is.na(dc_data[[.col]]) & !is.na(dc_data$year)]
     .year_cells[[length(.year_cells) + 1L]] <- hvtiRtemplates:::.identifiability_counts(table(.y), paste0(.col, " by year, ", sg))
   }
 }
 cat(hvtiRtemplates:::.identifiability_notice(unique(rbind(
-  hvtiRtemplates:::.identifiability_check(d, extremes = "year"),
+  hvtiRtemplates:::.identifiability_check(dc_data, extremes = "year"),
   do.call(rbind, .year_cells)
 ))))
 ```
@@ -399,17 +401,17 @@ figure_link <- function(file) {
   xfun::relative_path(file, if (exists(".in") && !is.null(.in)) dirname(.in) else getwd(), error = FALSE)
 }
 for (sg in names(SUBGROUPS)) {
-  keep <- SUBGROUPS[[sg]](d)
+  keep <- SUBGROUPS[[sg]](dc_data)
   # One logical per patient, or the filter is wrong. R would silently recycle
-  # a length-1 or short vector through d[keep, ] and select the wrong patients,
+  # a length-1 or short vector through dc_data[keep, ] and select the wrong patients,
   # and a filter on a missing column returns logical(0).
-  if (!is.logical(keep) || length(keep) != nrow(d)) {
+  if (!is.logical(keep) || length(keep) != nrow(dc_data)) {
     stop("SUBGROUPS entry `", sg, "` must return one TRUE/FALSE per patient (",
-         nrow(d), "); it returned ", length(keep), " value(s) of type ",
+         nrow(dc_data), "); it returned ", length(keep), " value(s) of type ",
          typeof(keep), ".", call. = FALSE)
   }
   keep[is.na(keep)] <- FALSE
-  dd <- d[keep, , drop = FALSE]
+  dd <- dc_data[keep, , drop = FALSE]
   if (nrow(dd) == 0L) {
     stop("SUBGROUPS entry `", sg, "` selects no patients.", call. = FALSE)
   }
@@ -417,7 +419,7 @@ for (sg in names(SUBGROUPS)) {
   for (nm in names(TRENDS)) {
     spec <- TRENDS[[nm]]
     .selection <- attr(job_data$record, "selection")
-    hvtiRtemplates:::.refuse_display(spec$cols, hvtiRtemplates:::.no_values(d, .selection$id, .selection$key), "TRENDS")
+    hvtiRtemplates:::.refuse_display(spec$cols, hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key), "TRENDS")
     tr <- hv_trends(trend_long(dd, spec), x_col = "year", y_col = "value",
                     group_col = if (length(spec$cols) == 1L) NULL else "series",
                     summary_fn = if (is.null(spec$summary)) "mean" else spec$summary)
