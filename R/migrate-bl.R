@@ -1,7 +1,12 @@
-# The bl converter: a SAS job that screens a logistic model's candidates with
-# the library's %BOOTREG (bootstrap.models.sas) becomes the bl report and its
-# runner. Almost every setting lands in the runner, which screens; the report
-# only reads the bag. See dev/specs/2026-12-02-bl-converter-design.md.
+# The bl and br converters: a SAS job that screens a logistic (bl, PROC=LOGISTIC)
+# or linear (br, PROC=REG) model's candidates with the library's %BOOTREG
+# (bootstrap.models.sas) becomes the report and its runner. Almost every setting
+# lands in the runner, which screens; the report only reads the bag. See
+# dev/specs/2026-12-02-bl-converter-design.md and 2026-12-02-br-converter-design.md.
+
+# The PROC= each template's runner fits, and how the refusal names the others.
+.bootreg_procs <- c(bl = "logistic", br = "reg")
+.bootreg_other <- c(bl = "a linear screen is br and a Cox screen bc", br = "a logistic screen is bl and a Cox screen bc")
 
 # %BOOTREG's defaults, from its %MACRO statement in the library.
 .bl_defaults <- c(`in` = "in", order = "descending", seed = "-1", resampl = "1000", outboot = "outboot",
@@ -16,7 +21,7 @@
 )
 
 # One call's settings, or a string saying why it does not read.
-.bl_call <- function(call) {
+.bl_call <- function(call, prefix = "bl") {
   pieces <- .boot_args(call)
   keyed <- grepl("^[a-z_][a-z0-9_]*\\s*=", pieces)
   # RGMODEL is the one positional argument, and SAS binds it first.
@@ -32,7 +37,7 @@
   settings <- .bl_defaults
   settings[keys] <- values
 
-  if (settings[["proc"]] != "logistic") return("fits another model (PROC=); a linear screen is br and a Cox screen bc")
+  if (settings[["proc"]] != .bootreg_procs[[prefix]]) return(paste0("fits another model (PROC=); ", .bootreg_other[[prefix]]))
   if (settings[["fixed"]] != "0" || settings[["select"]] != "stepwise") {
     return("does not select stepwise (FIXED= or SELECT=), which the runner does not offer")
   }
@@ -40,7 +45,8 @@
     return("forces or limits the selection (INCLUDE=, START= or MAXSTEP=), which the runner does not offer")
   }
   if (settings[["test"]] != "0") return("is a test run (TEST=), which replaces RESAMPL= with a test count")
-  if (settings[["order"]] != "descending") return("models the lower response level (ORDER=)")
+  # The macro passes ORDER= to PROC LOGISTIC alone, and blanks it for any other PROC.
+  if (prefix == "bl" && settings[["order"]] != "descending") return("models the lower response level (ORDER=)")
   if (!grepl("^[1-9][0-9]{0,6}$", settings[["resampl"]])) return("has a RESAMPL= that is not a whole number above 0")
   sle <- .boot_level(settings[["sle"]])
   sls <- .boot_level(settings[["sls"]])
@@ -62,7 +68,10 @@
        seed = as.numeric(settings[["seed"]]), fraction = as.numeric(settings[["fraction"]]), input = settings[["in"]])
 }
 
-.migrate_bl <- function(evidence, template) {
+.migrate_br <- function(evidence, template) .migrate_bl(evidence, template, "br")
+
+.migrate_bl <- function(evidence, template, prefix = "bl") {
+  region <- function(name) paste0(prefix, "-", name)
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
   inline <- .sas_inline_data(evidence$source)
   source <- inline$source
@@ -99,9 +108,9 @@
   none <- row(integer(), character(), "")
   # Withheld source is marked in the report's first region, so one is always
   # returned: the template's own text when nothing was migrated.
-  begin <- match("# MIGRATE-BEGIN: bl-expect", trimws(template))
-  end <- match("# MIGRATE-END: bl-expect", trimws(template))
-  original <- c(`bl-expect` = paste(template[seq.int(begin + 1L, end - 1L)], collapse = "\n"))
+  begin <- match(paste0("# MIGRATE-BEGIN: ", region("expect")), trimws(template))
+  end <- match(paste0("# MIGRATE-END: ", region("expect")), trimws(template))
+  original <- stats::setNames(paste(template[seq.int(begin + 1L, end - 1L)], collapse = "\n"), region("expect"))
   result <- function(translated = none, extra = none, regions = original, runner = character()) {
     rows <- rbind(unresolved, extra)
     .sas_inline_result(list(regions = regions, runner_regions = runner, translated = translated,
@@ -135,7 +144,7 @@
   if (grepl("'[^']*[()][^']*'|\"[^\"]*[()][^\"]*\"", calls[[1L]]$text)) {
     return(refuse("A %BOOTREG argument holds a quoted parenthesis, which the converter cannot split safely"))
   }
-  s <- .bl_call(calls[[1L]])
+  s <- .bl_call(calls[[1L]], prefix)
   if (is.character(s)) return(refuse(paste("The %BOOTREG call", s)))
 
   q <- function(x) encodeString(x, quote = "\"")
@@ -151,7 +160,7 @@
   data <- found$data
   notes <- c(notes, found$note)
 
-  runner <- c(`bl-screen` = paste(c(
+  runner <- stats::setNames(paste(c(
     "# Read from the SAS job's %BOOTREG RESAMPL=, SLE= and SLS=.",
     paste0("N_REP <- ", s$n_rep),
     paste0("SLE <- ", num(s$sle)),
@@ -163,15 +172,15 @@
       c("# The SAS job drew a clock seed (SEED=-1), so it chose none; this one makes the R run reproducible.",
         "SEED <- 20260101")
     }
-  ), collapse = "\n"))
+  ), collapse = "\n"), region("screen"))
   model <- function(outcome, pool) {
     c("# Read from the SAS job's %BOOTREG model statement: the outcome, then every candidate it offered.",
       paste0("OUTCOME <- ", q(outcome)), "",
       paste0("POOL <- c(", paste(vapply(pool, q, ""), collapse = ", "), ")"))
   }
   if (is.null(dataset)) {
-    runner[["bl-model"]] <- paste(c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.",
-                                    model(s$outcome, s$pool)), collapse = "\n")
+    runner[[region("model")]] <- paste(c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.",
+                                         model(s$outcome, s$pool)), collapse = "\n")
   } else {
     absent <- setdiff(c(s$outcome, s$pool), tolower(names(data)))
     if (length(absent)) {
@@ -180,13 +189,13 @@
     } else {
       # SAS names are not case-sensitive and R's are: write the dataset's own spelling.
       column <- function(x) names(data)[match(x, tolower(names(data)))]
-      runner[["bl-model"]] <- paste(model(column(s$outcome), column(s$pool)), collapse = "\n")
+      runner[[region("model")]] <- paste(model(column(s$outcome), column(s$pool)), collapse = "\n")
     }
-    runner[["bl-data"]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
+    runner[[region("data")]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
                                    paste0("DATASET <- ", q(dataset))), collapse = "\n")
   }
-  regions <- c(`bl-expect` = paste(c("# Read from the SAS job's %BOOTREG RESAMPL=, the valid models the runner asks for.",
-                                     paste0("EXPECT_BOOT <- ", s$n_rep)), collapse = "\n"))
+  regions <- stats::setNames(paste(c("# Read from the SAS job's %BOOTREG RESAMPL=, the valid models the runner asks for.",
+                                     paste0("EXPECT_BOOT <- ", s$n_rep)), collapse = "\n"), region("expect"))
   for (name in names(runner)) parse(text = runner[[name]])
   parse(text = regions[[1L]])
   result(translated = row(read, text[read], "The %BOOTREG call, read for the runner's model and screen and the report's EXPECT_BOOT."),

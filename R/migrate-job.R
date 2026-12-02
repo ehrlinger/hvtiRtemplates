@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates, `lg`, `bl` and `bh`, each interpreting its own source
+#' templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -75,6 +75,8 @@
 #' `LOGISTIC`, a selection the runner does not offer, a test run or a
 #' candidate the DATA steps make migrates nothing, or leaves the model's
 #' markers.
+#' The `br` converter is `bl`'s for a `PROC=REG` call, which `bl` refuses, and
+#' ignores `ORDER=`, as the macro does for any PROC but LOGISTIC.
 #' The `bh` converter reads the job's one `%HAZBOOT` call and its
 #' `%MACRO HMMODEL`, the latter through TemporalHazard's translator, into the
 #' runner's `POOL`, phases, base fit, scope, `SLENTRY`, `SLSTAY`, `MAX_STEPS`,
@@ -464,7 +466,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lm\rpropensity_nominal" = ".migrate_lm",
     "lg\r" = ".migrate_lg",
     "bl\r" = ".migrate_bl",
-    "bh\r" = ".migrate_bh"
+    "bh\r" = ".migrate_bh",
+    "br\r" = ".migrate_br"
   )
 }
 
