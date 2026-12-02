@@ -3,7 +3,8 @@
 **Date:** 2026-10-14
 **Status:** design. Sections 3 to 5 were decided by John Ehrlinger on 2026-10-14, in the order
 they appear. The census (section 6) is staged on the share and has not been run; its numbers
-will be added here when it has, and may move items in section 4.
+will be added here when it has, and may move items in section 4. Section 10 records what the
+2026-12-02 training added; none of it overturns a decision in section 3.
 **Reads with:** `2026-10-13-dataset-creation-design.md` (the master, the study overlay, `bd`'s
 cut, sub-projects A to F); hvtiRdatabuild `dev/specs/2026-09-23-cardiac-master-view-design.md`
 (query, rename, correct, derive for the master); `2026-09-29-template-data-contract-design.md`
@@ -223,10 +224,67 @@ provenance records `vars applied by SAS` and the `keep` list as the study's firs
    "transforms")`), or all or nothing (`vars = NULL`). Whatever runs still runs before `WHERE`, so a
    skip changes which columns a job sees and never how the remaining aggregates are computed.
    Deferred by John Ehrlinger on 2026-10-14 until he has read the guide for `vars.sas` users,
-   `vignettes/articles/vars-sas-to-r.qmd`, which sets the three out with examples.
+   `vignettes/articles/vars-sas-to-r.qmd`, which sets the three out with examples. The
+   2026-12-02 training added a requirement, section 10, point 2.
+   ✅ **Decided by John Ehrlinger on 2026-12-02: named pieces a job composes** (the guide's
+   shape 1). A study's `R/vars.R` holds `vars_transforms()` and its siblings, and `vars()`
+   composes them; a job that needs less pipes the pieces it wants. No `skip` argument, so step
+   names never become an interface every job depends on. It also meets section 10, point 2:
+   the mean fill stays a piece of its own, skippable without touching the rest.
+   At the job's surface the pieces are **named, not passed as a function**: `read_job_data()`
+   takes `vars = c("vars_transforms", ...)`, names of functions in the study's `R/` applied in
+   order (John Ehrlinger, 2026-12-02). The selection saves the names, so a downstream job can
+   replay them and check the action record matches; a function value could not be replayed.
+7. **Whether multiple imputation (J1) runs before the transforms (V5) or after them, on the
+   imputed values.** Raised at the 2026-12-02 training and not answered there; section 10,
+   point 5.
 
 ## 9. Out of scope
 
 The master's own build (hvtiRdatabuild's cardiac master design), the overlay's format
 (dataset-creation section 7, item 2), and any change to the SAS workflow, which is being
 retired and is left as it is.
+
+## 10. Revisited at the 2026-12-02 training
+
+The 2026-12-02 Biostats Teams Training went back over `vars.sas`. It agreed with sections 2 to
+4: corrections and patient removals belong upstream in the build, transforms, dummies and
+missing flags stay with the analyst as functions applied where a job reads its data, and
+imputation, balancing scores and matching are jobs of their own. Five points are new. They are
+recorded as the team put them; the ones marked **open** are not decisions.
+
+1. **A dataset with `vars` applied is not registered for exploration.** The question raised was
+   whether a study needs a second registered dataset, `built` plus its `vars` columns, before it
+   can try anything. The answer is no: registration marks the dataset the programmer hands
+   over (B7), and exploration on top of it is not registered. This is decision 1 restated: the
+   `vars` actions run inside each job through the hook in 5.3, and nothing extra is written.
+2. **A job must be able to leave out screening fill (V7).** The team wants mean fill as a
+   function, since column means are fast, and does not want it to run every time a job
+   calls `vars`. That makes open item 6 a requirement rather than a preference: whichever shape
+   is chosen must let a job leave out V7 alone.
+3. **Transform scale and offset constants are fixed by the study, never computed from the
+   data.** A log or inverse transform takes its scale and offset as arguments the study sets.
+   A constant derived from the cohort, a mean of 50.73 say, changes when the data change and
+   moves every estimate with it. The standard constants cover most studies, and a study
+   with an older or younger cohort sets its own. This constrains the signatures of
+   `transform_ln()` and `transform_inv()` in 5.1: the constants are required or defaulted to
+   the standard values, never derived.
+4. **Informative fill (V9) runs before screening fill (V7).** A value that cannot exist for a
+   patient is set to its stated constant first, 0 rather than a mean, and the mean then fills
+   what is still missing. Run the other way round, the mean fills those cells and V9 finds
+   nothing to do. The order is fixed inside `vars`. Section 4's table lists V7 above V9, and
+   the order of its rows is not the order they run in.
+5. **Open: imputation and the transforms, which comes first.** The order the team works in
+   today is the build, then transforms and dummies, then screening fill, then a bootstrap
+   screen (`bh`) as a first look, and only once a variable set is settled, multiple imputation
+   for the final multivariable fit. Whether J1 imputes raw columns and the transforms are
+   recomputed on the completed data, or imputes the transformed columns, was raised and not
+   settled. It is open item 7 in section 8.
+
+Two remarks bear on items already in this design. The team asked for a path by which an
+analyst who finds a correction can apply it without waiting on a programmer, for example by
+rerunning the build with the correction added. That is the overlay (B3); the training did not
+change where corrections live. Combined variables whose definition differs by study, such as
+regurgitation across sources taken as a maximum, a minimum or one source filled from another,
+and pre-operative atrial fibrillation or dialysis blanking the post-operative indicator, are
+the rule rows of decision 3.
