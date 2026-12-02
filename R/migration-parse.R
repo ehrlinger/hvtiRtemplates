@@ -447,12 +447,12 @@
 # line. `include` marks a line whose every statement brings in the library's
 # file -- a FILENAME naming it or the library directory, an %INC of that path,
 # of such a fileref or of its members, one source to a statement -- or is
-# OPTIONS SOURCE2, so it can be ignored. `study` marks, up to `last_line`, any
-# other %INC, which may define the macro whatever its file is called; a %MACRO
-# definition of one of the macros; a FILENAME that points a trusted fileref
-# elsewhere or clears it; and a SASAUTOS=, MSTORED or SASMSTORE= setting, which
-# may find a compiled or autocall copy. After any of them
-# the macro the calls run is not known to be the library's.
+# OPTIONS SOURCE2, so it can be ignored. `study` marks, up to `last_line`,
+# anything after which the macro the calls run is not known to be the
+# library's: any other %INC, whatever its file is called, since it may define
+# the macro; a %MACRO definition of one of the macros; a FILENAME that points a
+# trusted fileref elsewhere or clears it; and a SASAUTOS=, MSTORED or SASMSTORE=
+# setting, which may find a compiled or autocall copy.
 .sas_macro_source <- function(raw, macros, files, in_call = rep(FALSE, length(raw)), last_line = length(raw)) {
   stem <- paste(macros, collapse = "|")
   dir <- "['\"]/programs/apps/sas/macro[.]library/?['\"]"
