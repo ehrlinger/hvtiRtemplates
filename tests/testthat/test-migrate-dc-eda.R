@@ -29,7 +29,7 @@ test_that("EDA migration selects registered data and explicit ordered EDA contro
   capture.output(eval(eda_chunk(job, "tbl-data"), env))
   expect_identical(env$DATASET, "built")
   expect_null(env$ANALYSIS_SET)
-  expect_equal(nrow(env$d), 40L)
+  expect_equal(nrow(env$dc_data), 40L)
   expect_identical(env$X_VAR, "iv_dead")
   expect_identical(env$VARIABLES, c("dead", "iv_dead", "iv_fup", "year", "female", "race_grp",
                                     "repair", "age", "bmi", "treatment", "hx_chf", "lvmassi",
@@ -121,7 +121,7 @@ test_that("EDA migration does not require databuild for registered data but vali
   eval(eda_chunk(job, "setup"), env)
   eval(eda_chunk(job, "edit-study-choices"), env)
   capture.output(eval(eda_chunk(job, "tbl-data"), env))
-  expect_equal(nrow(env$d), 40L)
+  expect_equal(nrow(env$dc_data), 40L)
   # The migrated job reads through read_job_data(), which checks every setting
   # before reading and asks for hvtiRdatabuild only for an analysis set.
   data <- eda_chunk(job, "tbl-data")

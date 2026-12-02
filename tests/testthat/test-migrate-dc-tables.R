@@ -185,7 +185,7 @@ test_that("dc-tables refuses a set cut from another dataset and reads a named re
   expect_error(eval(code, env), "written from the study dataset")
   env$ANALYSIS_SET <- NULL
   capture.output(eval(code, env))
-  expect_equal(nrow(env$d), 24L)
+  expect_equal(nrow(env$dc_data), 24L)
 })
 
 test_that("migrated dc-tables writes an editable structurally clean document in the logical documents folder", {
@@ -210,7 +210,7 @@ test_that("migrated dc-tables writes an editable structurally clean document in 
   env$TABLE_ORIENTATION <- "auto"
   env$DROP_CONSTANT <- TRUE
   env$study_dir <- hvtiRutilities::study_dir
-  env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   eval(parse(text = tables_region(out, "dc-tables-config")), env)
   eval(tables_chunk(out, "helpers"), env)
   invisible(eval_table(out, env))
@@ -563,7 +563,7 @@ test_that("the Word table is drawn in the manuscript style, under the study's ca
   env$SUBJECT <- "cohort"
   env$TYPE <- "eda"
   env$study_dir <- hvtiRutilities::study_dir
-  env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   env$GROUPS <- list(Demography = c("age", "female", "race_grp"), Procedure = "repair")
   env$BY <- "treatment"
   env$CONTINUOUS <- "age"
@@ -628,11 +628,11 @@ test_that("a row with one value for every patient is left out of the table and n
   root <- migration_study_fixture("dc-tables")
   template <- template_path("dc", "tables")
   env <- new.env()
-  env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   # Every patient has it by inclusion, as preoperative MR did in the study
   # that asked for this; one patient's value is missing, which is not a second value.
-  env$d$mr_preop <- "Yes"
-  env$d$mr_preop[1] <- NA
+  env$dc_data$mr_preop <- "Yes"
+  env$dc_data$mr_preop[1] <- NA
   env$GROUPS <- list(Demography = c("age", "female"), Procedure = c("repair", "mr_preop"))
   env$BY <- "treatment"
   env$CONTINUOUS <- "age"
@@ -697,11 +697,11 @@ test_that("the Word table prints the study's table labels and levels, says what 
   env$SUBJECT <- "cohort"
   env$TYPE <- "eda"
   env$study_dir <- hvtiRutilities::study_dir
-  env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   # Labels as a SAS dataset carries them for the analysis.
-  attr(env$d$bmi, "label") <- "Preoperative Body Mass Index (kg/m2)"
-  attr(env$d$repair, "label") <- "MV Repair (for analysis)"
-  attr(env$d$age, "label") <- "AGE AT SURGERY"
+  attr(env$dc_data$bmi, "label") <- "Preoperative Body Mass Index (kg/m2)"
+  attr(env$dc_data$repair, "label") <- "MV Repair (for analysis)"
+  attr(env$dc_data$age, "label") <- "AGE AT SURGERY"
   writeLines("age: \"Age (years)\"", file.path(root, "table_labels.yml"))
   writeLines(c("race_grp:", "  1: White", "  2: Black", "  3: Other",
                "treatment:", "  0: Medical", "  1: Surgical"), file.path(root, "value_labels.yml"))
@@ -741,8 +741,8 @@ test_that("the Word table prints the study's table labels and levels, says what 
   invisible(eval_table(template, env))
   invisible(eval_word(template, env))
   # The analysis data are untouched: only the table's copy is relabeled.
-  expect_identical(attr(env$d$bmi, "label"), "Preoperative Body Mass Index (kg/m2)")
-  expect_true(is.numeric(env$d$race_grp))
+  expect_identical(attr(env$dc_data$bmi, "label"), "Preoperative Body Mass Index (kg/m2)")
+  expect_true(is.numeric(env$dc_data$race_grp))
   word <- file.path(root, "documents", "cohort-eda", "dc-tables.docx")
   expect_identical(nrow(hvtiRtables::hv_check_docx(word, style = "manuscript")), 0L)
   doc <- officer::docx_summary(officer::read_docx(word))

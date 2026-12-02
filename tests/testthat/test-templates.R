@@ -1101,3 +1101,23 @@ test_that("template_list()'s print takes right = and an empty subset like any da
   expect_no_warning(out <- capture.output(print(tl[FALSE, ])))
   expect_match(out[[length(out)]], "# 0 templates.", fixed = TRUE)
 })
+
+test_that("the dc templates read their cohort into dc_data, never a bare d", {
+  templates <- template_list()
+  files <- templates$file[startsWith(templates$name, "dc.")]
+  expect_gte(length(files), 6L)
+  for (file in files) {
+    src <- readLines(file, warn = FALSE)
+    expect_true(any(src == "dc_data <- job_data$data"), info = basename(file))
+    expect_false(any(grepl("^\\s*d\\s*<-", src)), info = basename(file))
+  }
+})
+
+test_that("data_name() maps every spelling of a dc template to dc_data", {
+  for (x in c("dc", "dc.eda", "dc-eda", "dc-eda.qmd", "/x/10_descriptive/dc-tables.qmd")) {
+    expect_identical(data_name(x), "dc_data", info = x)
+  }
+  expect_identical(data_name("ac"), "ac_data")
+  expect_identical(data_name("hz"), "d")
+  expect_identical(data_name("hs-setup.qmd"), "d")
+})

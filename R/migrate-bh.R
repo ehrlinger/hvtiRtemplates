@@ -251,6 +251,7 @@
     return(refuse("The time, the event or a candidate in %HMMODEL is not a plain column name R can write"))
   }
   if (!length(pool)) return(refuse("%HMMODEL offers no candidates to screen"))
+  if (any(c(time, event) %in% pool)) return(refuse("%HMMODEL offers its time or event column as a candidate"))
 
   notes <- character()
   dataset <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
@@ -265,11 +266,18 @@
                  "# steps may have made some, and PROC HAZARD weights a row by an event count above 1.")
   } else {
     absent <- setdiff(c(time, event, pool), tolower(names(data)))
-    counts <- !length(absent) &&
-      any(suppressWarnings(as.numeric(data[[match(event, tolower(names(data)))]])) > 1, na.rm = TRUE)
+    status <- if (length(absent)) NULL else data[[match(event, tolower(names(data)))]]
+    # Surv() reads a factor event as several states, which hazard() refuses, so only a number or TRUE/FALSE is written.
+    coded <- is.numeric(status) || is.logical(status)
+    counts <- coded && any(status > 1, na.rm = TRUE)
     if (length(absent)) {
       notes <- c(notes, paste("The time, the event or a candidate is not a column of the registered dataset, so the SAS",
                               "DATA steps made it; the model was not migrated. Derive it before the screen."))
+      migrate_model <- FALSE
+    } else if (!coded) {
+      notes <- c(notes, paste("The event is not a number in the registered dataset (a factor or text), which",
+                              "survival::Surv() does not read as 0/1; the model was not migrated. Recode it to 0/1",
+                              "before the screen."))
       migrate_model <- FALSE
     } else if (counts) {
       notes <- c(notes, paste("The event counts more than one event on some rows, which PROC HAZARD weights by and the",
@@ -351,7 +359,8 @@
   }
   extra <- rbind(row(NA_integer_, "MOVE", .bh_reasons[["move"]]),
                  row(rep(NA_integer_, length(notes)), rep("%HAZBOOT", length(notes)), notes))
-  result(translated = row(read, text[read], paste("The %HAZBOOT call and %HMMODEL, read for the runner's model and",
-                                                  "screen and the report's EXPECT_BOOT.")),
+  done <- if (migrate_model) "model and screen" else "screen settings; the model was not written, see below,"
+  result(translated = row(read, text[read], paste("The %HAZBOOT call and %HMMODEL, read for the runner's", done,
+                                                  "and the report's EXPECT_BOOT.")),
          extra = extra, regions = regions, runner = runner)
 }

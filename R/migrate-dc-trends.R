@@ -37,14 +37,14 @@
 
   assigned <- unique(unlist(lapply(unquoted[!rows$comment], .gfup_assigned), use.names = FALSE))
   years <- which(!rows$comment & vapply(unquoted, function(x) "year" %in% .gfup_assigned(x), logical(1L)))
-  year <- c("# EDIT: resolve the calendar-year assignment from source evidence.", "d$year <- NA_real_")
+  year <- c("# EDIT: resolve the calendar-year assignment from source evidence.", "dc_data$year <- NA_real_")
   year_pattern <- paste0("^year\\s*=\\s*floor\\s*\\(\\s*(", plain, ")\\s*\\)\\s*\\+\\s*([0-9]{4})$")
   interval_pattern <- paste0("^year\\s*=\\s*floor\\s*\\(\\s*(", plain, ")\\s*\\)$")
   if (length(years) == 1L) {
     i <- years[[1L]]
     parts <- capture(year_pattern, code[i])
     if (length(parts) && !parts[1L] %in% assigned) {
-      year <- paste0("d$year <- floor(d$", quote_name(parts[1L]), ") + ", parts[2L])
+      year <- paste0("dc_data$year <- floor(dc_data$", quote_name(parts[1L]), ") + ", parts[2L])
       record(i, "translated", "Explicit whole-year assignment and origin.")
     } else {
       interval <- capture(interval_pattern, code[i])
@@ -52,7 +52,7 @@
       if (length(interval) && !interval %in% assigned && length(candidates) == 1L) {
         origin <- sub(".*year origin: *([0-9]{4}).*", "\\1", tolower(rows$text[candidates]))
         year <- c(paste0("# EDIT: confirm inferred origin from source line ", rows$line[candidates], "."),
-                  paste0("d$year <- floor(d$", quote_name(interval), ") + ", origin))
+                  paste0("dc_data$year <- floor(dc_data$", quote_name(interval), ") + ", origin))
         record(c(i, candidates), "unresolved", "Candidate origin occurs only in prose; original year review marker must remain.")
       }
     }
