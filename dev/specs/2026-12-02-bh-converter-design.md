@@ -67,6 +67,12 @@ Each keeps every region as the templates have it, with its `EDIT:` markers.
 - `%HMMODEL` holding a statement the translator does not carry, or a base fit with anything the runner's
   base does not write (a start time from `LCENSOR`, interval censoring, a covariate forced in).
 
+- A time, event or candidate that is not a name R can write (`_x`, `in`), or other code on the
+  `%MACRO HMMODEL` or `%MEND` line, which the report could not list for review.
+
+A phase with a PARMS entry and no phase statement is fitted and offered nothing: it is left out of the
+runner's scope and counted 0 in `offered`.
+
 Two cases keep only the model's regions (pool, columns, model, scope, offered) as the template has them,
 and migrate the rest: an event that counts more than one event on a row (`EVENT` weights, and the runner
 fits a 0/1 `Surv(time, event)`), and a time, event or candidate missing from the registered dataset, which

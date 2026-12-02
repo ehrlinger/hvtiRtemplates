@@ -171,6 +171,30 @@ test_that("a model the converter cannot read refuses", {
   bh_refused(bh_migrate(c(bh_include, "%hazboot(in=built);", head(bh_model(), -1L))), "never closes")
 })
 
+test_that("a name R cannot write, or code beside the macro's bounds, refuses rather than errors", {
+  skip_if_not(!is.null(.hz_translator()))
+  bh_refused(bh_migrate(bh_job(model = bh_model(early = "age, _ef"))), "R can write")
+  bh_refused(bh_migrate(bh_job(model = bh_model(time = "in"))), "R can write")
+  model <- bh_model()
+  model[[length(model)]] <- "%mend hmmodel; data screen; set built; where age > 50; run;"
+  bh_refused(bh_migrate(bh_job(model = model)), "other code on the %MACRO HMMODEL or %MEND line")
+  model <- bh_model()
+  model[[1L]] <- "data x; set built; run; %macro hmmodel;"
+  bh_refused(bh_migrate(bh_job(model = model)), "other code on the %MACRO HMMODEL or %MEND line")
+})
+
+test_that("a phase offered no candidates is fitted and screens nothing", {
+  skip_if_not(!is.null(.hz_translator()))
+  model <- bh_model()
+  model <- model[!grepl("^  constant ", model)]
+  out <- bh_migrate(bh_job(model = model))
+  scope <- bh_region(out$runner, "bh-scope")
+  expect_true(any(grepl("scope = list(early = ~ age + female + bmi),", scope, fixed = TRUE)))
+  expect_true("offered <- c(early = 3L, constant = 0L)" %in% bh_region(out$runner, "bh-offered"))
+  expect_true(any(grepl("constant = hzr_phase(\"constant\")", bh_region(out$runner, "bh-model"), fixed = TRUE)))
+  expect_silent(parse(text = out$runner))
+})
+
 test_that("only one %HAZBOOT call known to run is read", {
   call <- "%hazboot(in=screen);"
   bh_refused(bh_migrate(bh_job(c(call, call))), "more than once")

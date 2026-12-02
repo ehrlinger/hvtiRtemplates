@@ -27,7 +27,6 @@
 # One call's settings, or a string saying why it does not read.
 .bh_call <- function(call) {
   pieces <- .boot_args(call)
-  if (identical(pieces, "")) pieces <- character()
   keyed <- grepl("^[a-z_][a-z0-9_]*\\s*=", pieces)
   if (any(!keyed)) return("passes a positional argument, which the macro does not take")
   keys <- sub("\\s*=.*$", "", pieces)
@@ -76,6 +75,13 @@
   # A macro call, %IF or a macro variable in the body is a model the source does not state.
   if (grepl("[%&]", .sas_mask_strings(body))) {
     return("holds a macro call, a %IF or a macro variable in %HMMODEL, so its model is not in the source")
+  }
+  # Code sharing the %MACRO or %MEND line would be neither read nor listed for review.
+  end <- from + close + attr(close, "match.length") - 1L
+  before <- sub("^.*\n", "", substring(lower, 1L, as.integer(open) - 1L))
+  after <- sub("\n.*$", "", substring(lower, end))
+  if (nzchar(trimws(before)) || nzchar(trimws(after))) {
+    return("writes other code on the %MACRO HMMODEL or %MEND line, which the converter cannot list for review")
   }
   line_of <- function(at) 1L + lengths(regmatches(substring(joined, 1L, at - 1L), gregexpr("\n", substring(joined, 1L, at - 1L))))
   first <- line_of(as.integer(open))
@@ -215,7 +221,7 @@
   # The scope, per phase, each term a plain column.
   scope <- as.list(screen$scope)[-1L]
   at <- suppressWarnings(as.integer(sub("^phase_", "", names(scope))))
-  if (!length(scope) || anyNA(at) || any(at > length(phase_names))) {
+  if (!length(scope) || anyNA(at) || any(at < 1L | at > length(phase_names)) || anyDuplicated(at)) {
     return(refuse("The translated screen offers its candidates to phases the converter cannot name"))
   }
   # Each is an unevaluated `~ a + b`: its terms, or NA for anything but a sum of names. The translator
@@ -226,16 +232,25 @@
     if (is.call(x) && identical(x[[1L]], as.name("+")) && length(x) == 3L) return(c(plain(x[[2L]]), plain(x[[3L]])))
     NA_character_
   }
-  terms <- lapply(scope, function(f) if (is.call(f) && identical(f[[1L]], as.name("~")) && length(f) == 2L) plain(f[[2L]]) else NA)
-  if (anyNA(unlist(terms)) || any(!grepl("^[A-Za-z_][A-Za-z0-9_]*$", unlist(terms)))) {
-    return(refuse("A candidate in %HMMODEL is not a plain column name"))
-  }
+  # A phase offered no candidates translates to NULL: it is fitted, and screens nothing.
+  terms <- lapply(scope, function(f) {
+    if (is.null(f)) return(character())
+    if (is.call(f) && identical(f[[1L]], as.name("~")) && length(f) == 2L) plain(f[[2L]]) else NA_character_
+  })
   terms <- lapply(terms, tolower)
   names(terms) <- phase_names[at]
   pool <- unique(unlist(terms, use.names = FALSE))
+  if (!is.name(args$time) || length(all.vars(args$weights)) != 1L) {
+    return(refuse("The time or event column could not be read"))
+  }
   time <- tolower(as.character(args$time))
   event <- tolower(all.vars(args$weights))
-  if (!is.name(args$time) || length(event) != 1L) return(refuse("The time or event column could not be read"))
+  # Written into the runner as R names, so each must be one R reads as a name: not `_x`, `in` or `NA`.
+  columns <- c(time, event, unlist(terms))
+  if (anyNA(columns) || any(make.names(columns) != columns)) {
+    return(refuse("The time, the event or a candidate in %HMMODEL is not a plain column name R can write"))
+  }
+  if (!length(pool)) return(refuse("%HMMODEL offers no candidates to screen"))
 
   notes <- character()
   dataset <- .boot_dataset(evidence$root, code, s$input)
@@ -315,7 +330,8 @@
       "# id: the patient of each row, given as values rather than a column of `d`, so the identifier still never",
       "# reaches the screen's data. NULL resamples rows.",
       paste0("bs <- hzr_bootstrap(base, n_boot = N_BOOT, seed = SEED, scope = list(",
-             paste0(names(terms), " = ", vapply(terms, formula, character(1L)), collapse = ", "), "),"),
+             paste0(names(terms)[lengths(terms) > 0L], " = ", vapply(terms[lengths(terms) > 0L], formula, character(1L)),
+                    collapse = ", "), "),"),
       "                    slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,",
       "                    id = if (segmented) job$data[[selection$id]])"
     ), collapse = "\n")
@@ -329,8 +345,10 @@
       "PHASE_OF <- function(term) sub(\"[.].*$\", \"\", term)"
     ), collapse = "\n")
   }
-  for (name in names(runner)) parse(text = runner[[name]])
-  for (name in names(regions)) parse(text = regions[[name]])
+  written <- c(runner, regions)
+  if (!all(vapply(written, function(x) !inherits(tryCatch(parse(text = x), error = identity), "error"), logical(1L)))) {
+    return(refuse("The R written from %HMMODEL does not parse"))
+  }
   extra <- rbind(row(NA_integer_, "MOVE", .bh_reasons[["move"]]),
                  row(rep(NA_integer_, length(notes)), rep("%HAZBOOT", length(notes)), notes))
   result(translated = row(read, text[read], paste("The %HAZBOOT call and %HMMODEL, read for the runner's model and",
