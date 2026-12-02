@@ -1358,7 +1358,7 @@ if (se_available) {
 # An interval-censored response (Shape B) has no Nelson-Aalen estimate.
 if ("status" %in% names(resp)) {
   .fig <- .fig + ggplot2::geom_step(data = .km, ggplot2::aes(x = .data$time, y = .data$cumhaz),
-                                    inherit.aes = FALSE, color = "grey40")
+                                    inherit.aes = FALSE, color = "gray40")
 }
 .fig <- .fig +
   ggplot2::labs(x = .time_lab, y = "Cumulative hazard", color = NULL) +
