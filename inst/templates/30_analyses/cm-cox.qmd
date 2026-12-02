@@ -51,10 +51,10 @@ suppressPackageStartupMessages({
   library(hvtiRutilities)
   library(survival)
 })
-# The weighted Kaplan-Meier figure needs hv_survival()'s weights_col (hvtiPlotR#272).
-if (!"weights_col" %in% names(formals(hvtiPlotR::hv_survival))) {
-  stop("This job needs an hvtiPlotR whose hv_survival() takes weights_col, for the weighted Kaplan-Meier curves; ",
-       utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
+# The weighted Kaplan-Meier figure needs hv_survival()'s weights_col, new in hvtiPlotR 2.8.26.
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_survival()'s weights_col, which draws the weighted Kaplan-Meier ",
+       "curves; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
