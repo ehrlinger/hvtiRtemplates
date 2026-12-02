@@ -33,10 +33,13 @@ find the saved score with no path to type:
   dataset `match_set` once its draft has been read.
 - `dc-stddiff`, `add_job("dc", subject, type, qualifier = "stddiff")`: the
   balance table, standardized differences before matching, within the matched
-  set and under the weights. Point it at `match_set`.
+  set and under the weights. It reads the built dataset and reports the
+  unadjusted differences alone until, once `match_set` is registered, it is
+  given `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`.
 - `lp-mirror`, `add_job("lp", subject, type, qualifier = "mirror")`: the
-  mirrored histogram of the score, for all patients, under the weights and in
-  the matched set.
+  mirrored histogram of the score, for all patients and under the weights.
+  The matched figure needs `DATASET <- "match_set"` and `MATCH <- "match"`,
+  set once `match_set` is registered; with the defaults it is not drawn.
 
 The match is a job of its own so it can be read before anything depends on it:
 `cm-match` registers `match_set` only after a draft report has been checked.
