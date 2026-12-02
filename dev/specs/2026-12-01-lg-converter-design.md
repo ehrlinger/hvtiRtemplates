@@ -62,8 +62,11 @@ template's own default is 5.
   covariate the converter cannot see.
 - **A call takes only the macro's own keywords, and no positional argument.** SAS stops on
   either, so a call with one never ran. `GROUPS=` must be 2 or more, as the template requires.
-- **Only the library's macro files are trusted as includes**: a path ending in `logit`,
-  `logit.cases` or `logitgr`, with or without `.sas`. A study's own copy may change a default.
+- **Only the library's macro files are trusted as includes**: `logit`, `logit.cases` or
+  `logitgr`, with or without `.sas`, in the server library `/programs/apps/sas/macro.library/`.
+  A study's own copy, in any other directory, may change a default or the calculation, so it
+  refuses like any other include. So do a `%MACRO LOGIT` or `%MACRO LOGITGR` the job defines
+  itself and a `SASAUTOS=` option.
 - **A write the converter cannot name refuses**: a macro variable in a DATA step statement,
   PROC DATASETS, FEDSQL, DS2 or IML. A `FORMAT` statement writes its columns, since
   `%LOGITGR` groups by formatted values; an ordinal row carries a note saying so, because a

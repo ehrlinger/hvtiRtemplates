@@ -126,9 +126,10 @@
   bare <- grep("%logit(gr)?\\s*;", scan)
 
   # FILENAME <ref> '<path naming logit>' and the %INC that reads it.
-  # The path must name the library's file exactly: a study's own copy, or
-  # code that only has logit in its name, may derive columns or change a default.
-  file <- "['\"]([^'\"]*/)?(logit|logit[.]cases|logitgr)([.]sas)?['\"]"
+  # The path must name the library's own file, in the library's directory on
+  # the server: a study's copy of the macro, wherever it sits, may change a
+  # default or the calculation, and other code may derive columns.
+  file <- "['\"]/programs/apps/sas/macro[.]library/(logit|logit[.]cases|logitgr)([.]sas)?['\"]"
   filenames <- grep(paste0("^\\s*filename\\s+[a-z_][a-z0-9_]*\\s+", file), raw, value = TRUE)
   refs <- sub("^\\s*filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", filenames)
   inc <- paste0("^%inc(lude)?\\s+(", file, if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
@@ -186,6 +187,11 @@
   include_text <- paste(scan[include & line_start[seq_along(scan)] < last], collapse = "\n")
   includes <- regmatches(include_text, gregexpr("%inc(lude)?\\b", include_text))[[1L]]
   macros <- macros[!macros %in% .lg_macro_statements()]
+  # A %LOGIT the job defines itself, or one found through its own autocall
+  # path, is not the library's.
+  if (grepl("%macro\\s+logit(gr)?\\b", joined) || grepl("\\bsasautos\\b", before)) {
+    return(refuse("The job defines %LOGIT or %LOGITGR itself or sets its own macro search path"))
+  }
   if (length(macros) > length(includes) || any(!macros %in% c("inc", "include"))) {
     return(refuse("The job calls another macro or %INCLUDEs code before calibrating, which may derive a column"))
   }

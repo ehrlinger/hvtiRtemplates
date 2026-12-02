@@ -35,7 +35,7 @@ lg_reasons <- function(report) sub("^.*; reason=", "", grep("; reason=", report,
 
 lg_job <- function(...) {
   c("* A synthetic calibration job;",
-    "filename lgmac '/macros/logit.sas';",
+    "filename lgmac '/programs/apps/sas/macro.library/logit.sas';",
     "%inc lgmac;",
     "data a;",
     "  set lib.built;",
@@ -214,8 +214,8 @@ test_that("a write the converter cannot name refuses", {
 test_that("only the library's macro files are trusted as includes, and only before the last call", {
   lg_refused(lg_migrate(lg_job("%inc 'logit_prep.sas';", "%logit(var=age, event=dead);")), "calls another macro")
   lg_refused(lg_migrate(lg_job("%inc '/code/derive.sas';", "%logit(var=age, event=dead);",
-                               "%inc '/macros/logitgr.sas';")), "calls another macro")
-  out <- lg_migrate(lg_job("%inc '/macros/logit.cases';", "%logit(var=age, event=dead);"))
+                               "%inc '/programs/apps/sas/macro.library/logitgr.sas';")), "calls another macro")
+  out <- lg_migrate(lg_job("%inc '/programs/apps/sas/macro.library/logit.cases';", "%logit(var=age, event=dead);"))
   expect_identical(lg_choices(out$job)$VARIABLES$name, "age")
 })
 
@@ -235,4 +235,17 @@ test_that("an ordinal row carries a note that SAS grouped by formatted values", 
   expect_true(any(grepl("grouped by formatted values", lg_region(out$job), fixed = TRUE)))
   out <- lg_migrate(lg_job("%logit(var=age, event=dead);"))
   expect_false(any(grepl("grouped by formatted values", lg_region(out$job), fixed = TRUE)))
+})
+
+test_that("a study's own copy of the macro is not the library's", {
+  # The library's file name in any other directory is a study copy, which may
+  # change a default or the calculation.
+  lg_refused(lg_migrate(lg_job("%include '/study/custom/logit.sas';", "%logit(var=age, event=dead);")),
+             "calls another macro")
+  lg_refused(lg_migrate(lg_job("filename mine '/study/custom/logitgr.sas';", "%inc mine;",
+                               "%logitgr(var=nyha, groups=nyha, event=dead);")), "calls another macro")
+  lg_refused(lg_migrate(lg_job("%macro logit(var=, event=dead, groups=4);", "%mend;", "%logit(var=age);")),
+             "defines %LOGIT or %LOGITGR itself")
+  lg_refused(lg_migrate(lg_job("options sasautos = ('/study/macros' sasautos);", "%logit(var=age);")),
+             "sets its own macro search path")
 })
