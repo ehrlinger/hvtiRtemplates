@@ -786,6 +786,9 @@ km_views <- function(fit) {
 
 # The manuscript figure: the curve in the house theme, with patients at risk beneath it.
 km_figure <- function(strata = NULL, data = ac_data) {
+  if (!is.null(strata) && (!strata %in% names(data) || all(is.na(data[[strata]])))) {
+    stop("km_figure(): the grouping '", strata, "' is not a column of the data it was given.", call. = FALSE)
+  }
   dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
   # The strata in the order the tables list them; a grouping made in Exploration has
@@ -974,6 +977,27 @@ km_figure <- function(strata = NULL, data = ac_data) {
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
   out
 }
+
+# What an Exploration pair checks before it shows a subset: the grouping may not be an identifier,
+# and the notice names what the subset's table and figure let a reader learn about one patient, as
+# the standard sections do. It returns the notice for the pair's table chunk to print.
+explore_check <- function(data, by = NULL) {
+  .selection <- attr(job_data$record, "selection")
+  hvtiRtemplates:::.refuse_display(by, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), ".by")
+  .rows <- !is.na(data[[TIME]]) & !is.na(data[[EVENT]])
+  .times <- sort(unique(c(grid, risk_times(plot_max))))
+  .at_risk <- function(strata, column) {
+    hvtiRtemplates:::.identifiability_counts(
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+      column, check = "at_risk"
+    )
+  }
+  hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
+    list(hvtiRtemplates:::.identifiability_check(data[.rows, , drop = FALSE], by, cells = by, extremes = TIME, within = by),
+         .at_risk(NULL, "all patients")),
+    lapply(by, function(v) .at_risk(v, v))
+  )))
+}
 ```
 
 ```{r}
@@ -1030,15 +1054,19 @@ will report gets its own job, with its WHERE; ask the questions here first.
 # Change the grouping column: made here if the data lacks it, or NULL for one curve.
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
 km_figure(.by, data = .x)
 ```
 
 ```{r}
 #| label: explore-1-table
 #| eval: false
-# The horizons for the curve above, read from the same life table.
-as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                         strata_col = .by, conf_level = CLEVEL))
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 ```{r}
@@ -1050,15 +1078,19 @@ as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels =
 # Change the grouping column: made here if the data lacks it, or NULL for one curve.
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
 km_figure(.by, data = .x)
 ```
 
 ```{r}
 #| label: explore-2-table
 #| eval: false
-# The horizons for the curve above, read from the same life table.
-as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                         strata_col = .by, conf_level = CLEVEL))
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 ```{r}
@@ -1070,15 +1102,19 @@ as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels =
 # Change the grouping column: made here if the data lacks it, or NULL for one curve.
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
 km_figure(.by, data = .x)
 ```
 
 ```{r}
 #| label: explore-3-table
 #| eval: false
-# The horizons for the curve above, read from the same life table.
-as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                         strata_col = .by, conf_level = CLEVEL))
+#| results: asis
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 ```{r}

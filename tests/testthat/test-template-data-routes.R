@@ -1,7 +1,3 @@
-# The name a template reads its data into. ac moved to <prefix>_data first (2026-12-01);
-# the rest still use d until the family follows.
-data_name <- function(template) if (basename(template) == "ac.qmd") "ac_data" else "d"
-
 extract_chunk <- function(path, label) {
   lines <- readLines(path, warn = FALSE)
   # A chunk holding an EDIT: marker is labeled edit-<label>, and one that shows a

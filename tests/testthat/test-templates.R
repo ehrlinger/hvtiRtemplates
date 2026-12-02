@@ -404,7 +404,7 @@ test_that("endpoint-driven templates own explicit cohort definitions", {
     ac = "^EXPECTED <- NULL$",
     hz = "^EXPECTED <- NULL$"
   )
-  cohort <- c(ac = "ac_data", hz = "d")
+  cohort <- vapply(names(templates), data_name, "")
   asserted <- c(ac = "^if \\(!is.null\\(EXPECTED\\)\\) ", hz = "^if \\(!is.null\\(EXPECTED\\)\\) ")
   for (prefix in names(templates)) {
     src <- readLines(hazard_template(prefix), warn = FALSE)

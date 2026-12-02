@@ -639,9 +639,46 @@ test_that("km_figure draws the data it is given, and a grouping STRATA does not 
   # A grouping made here, absent from strata_fits, still draws, one curve per level.
   layers <- built_layers(env$km_figure("older", data = sub)[[1]])
   expect_setequal(unique(layers$GeomLine$group), 1:2)
+  # The curves keep the order the life table lists the strata in, which sorts "2" before "10",
+  # not the alphabetical order a bare factor would take.
+  sub$band <- ifelse(sub$age >= stats::quantile(sub$age, 0.75), "10", "2")
+  .levels <- levels(env$km_figure("band", data = sub)[[1]]$data$strata)
+  .lt <- hvtiRtemplates::life_table(sub, env$TIME, env$EVENT, strata_col = "band")
+  expect_identical(.levels, c("2", "10"))
+  expect_identical(.levels, as.character(attr(.lt, "counts")$stratum))
   # Without data the figure is the job's own.
   expect_identical(built_layers(env$km_figure()[[1]])$GeomLine,
                    built_layers(env$km_figure(data = env$ac_data)[[1]])$GeomLine)
+})
+
+test_that("km_figure names a grouping that is not in the data it was given", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  expect_error(env$km_figure("no_such_column", data = env$ac_data), "'no_such_column' is not a column")
+  none <- env$ac_data
+  none$empty <- NA_character_
+  expect_error(env$km_figure("empty", data = none), "'empty' is not a column")
+})
+
+test_that("an Exploration pair refuses an identifier grouping and flags a small subgroup", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  expect_error(env$explore_check(env$ac_data, "ccfid"), "identifies patients")
+  # A subset of three in one group lets a reader find those patients.
+  sub <- env$ac_data[seq_len(40L), ]
+  sub$older <- ifelse(seq_len(nrow(sub)) <= 3L, "few", "many")
+  note <- env$explore_check(sub, "older")
+  expect_match(note, "Before this goes in a manuscript", fixed = TRUE)
+  expect_match(note, "`older`", fixed = TRUE)
+  expect_match(note, "fewer than 5 patients", fixed = TRUE)
+  # A large subgroup and no grouping say nothing about the groups, and the notice is silent.
+  expect_no_match(env$explore_check(env$ac_data, NULL), "`older`", fixed = TRUE)
+  # The chunks hand the notice from the curve to the table, and the table prints it first.
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  from <- grep("^## Exploration", src)
+  to <- grep("#\\| label: methods", src)
+  expect_equal(sum(grepl("^\\.note <- explore_check\\(\\.x, \\.by\\)$", src[from:to])), 3L)
+  expect_equal(sum(grepl("^cat\\(\\.note\\)$", src[from:to])), 3L)
 })
 
 test_that("ac's Exploration chunks run and save nothing", {
