@@ -422,6 +422,15 @@ classify_buckets <- function(d, vars, overrides = list()) {
 # What an Exploration pair checks before it tabulates a subset: no row or grouping may identify a
 # patient, and the notice names what its table lets a reader learn about one patient, counted as
 # the identifiability chunk counts the standard table: by level for the binary and categorical rows.
+# The buckets an Exploration pair's rows fall in: the job's own, CONTINUOUS, BINARY and CATEGORICAL
+# as the table resolved them, and classify_buckets() for a row they do not name.
+explore_buckets <- function(data, rows) {
+  known <- list(continuous = CONTINUOUS, binary = BINARY, categorical = CATEGORICAL)
+  rest <- setdiff(rows, unlist(known, use.names = FALSE))
+  found <- if (length(rest)) classify_buckets(data, rest, OVERRIDES) else list()
+  lapply(stats::setNames(nm = names(known)), function(b) intersect(rows, c(known[[b]], found[[b]])))
+}
+
 explore_check <- function(data, rows, buckets, by = NULL) {
   .selection <- attr(job_data$record, "selection")
   hvtiRtemplates:::.refuse_display(c(rows, by), hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key),
@@ -826,7 +835,7 @@ first.
 .by <- BY
 # Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
 .rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
-.buckets <- lapply(classify_buckets(.x, .rows, OVERRIDES), intersect, y = .rows)
+.buckets <- explore_buckets(.x, .rows)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, .rows, .buckets, .by))
 ```
@@ -855,7 +864,7 @@ hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
 .by <- BY
 # Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
 .rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
-.buckets <- lapply(classify_buckets(.x, .rows, OVERRIDES), intersect, y = .rows)
+.buckets <- explore_buckets(.x, .rows)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, .rows, .buckets, .by))
 ```
@@ -884,7 +893,7 @@ hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
 .by <- BY
 # Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
 .rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
-.buckets <- lapply(classify_buckets(.x, .rows, OVERRIDES), intersect, y = .rows)
+.buckets <- explore_buckets(.x, .rows)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, .rows, .buckets, .by))
 ```

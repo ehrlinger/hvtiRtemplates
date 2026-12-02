@@ -457,21 +457,23 @@ ask the questions here first.
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
 # Change the column to count, by .by, and the continuous columns to summarize below.
-.var <- CATEGORICAL[[1L]][[1L]]
-.vars <- CONTINUOUS[[1L]]
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
 # A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
-knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
 ```
 
 ```{r}
 #| label: explore-1-table
 #| eval: false
 # The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
-knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
-                                        stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
-             row.names = FALSE, digits = 2)
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
 ```
 
 ```{r}
@@ -484,21 +486,23 @@ knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
 # Change the column to count, by .by, and the continuous columns to summarize below.
-.var <- CATEGORICAL[[1L]][[1L]]
-.vars <- CONTINUOUS[[1L]]
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
 # A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
-knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
 ```
 
 ```{r}
 #| label: explore-2-table
 #| eval: false
 # The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
-knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
-                                        stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
-             row.names = FALSE, digits = 2)
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
 ```
 
 ```{r}
@@ -511,21 +515,23 @@ knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
 #   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
 .by <- NULL
 # Change the column to count, by .by, and the continuous columns to summarize below.
-.var <- CATEGORICAL[[1L]][[1L]]
-.vars <- CONTINUOUS[[1L]]
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
 # A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
-knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
 ```
 
 ```{r}
 #| label: explore-3-table
 #| eval: false
 # The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
-knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
-                                        stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
-             row.names = FALSE, digits = 2)
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
 ```
 
 ```{r}

@@ -345,7 +345,9 @@ test_that("a date X_VAR spanning under three years is drawn in months, and X_UNI
   # The plotted axis keeps the empty March: the bars re-factor the month, so the
   # page carries the months as the axis limits, as draw_section() adds them.
   src <- readLines(template_path("dc", "eda"), warn = FALSE)
-  expect_length(grep("& scale_x_discrete(limits = levels(.x_bars))", src, fixed = TRUE), 1L)
+  # draw_section() carries it once, and each Exploration pair, which draws its pages the same way, once more.
+  expect_length(grep("& scale_x_discrete(limits = levels(.x_bars))", src[seq_len(grep("^## Exploration$", src))], fixed = TRUE), 1L)
+  expect_length(grep("& scale_x_discrete(limits = levels(.x_bars))", src, fixed = TRUE), 4L)
   for (section in c("percent", "count")) {
     sec <- hvtiPlotR::hv_eda_pages(env$.d_eda_bars, x_col = env$X_LABEL, section = section, var_cols = "valve")
     page <- plot(sec, ncol = 2L, nrow = 4L)[[1L]] & ggplot2::scale_x_discrete(limits = levels(months))

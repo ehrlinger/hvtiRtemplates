@@ -1009,8 +1009,13 @@ gets its own job, with its WHERE; ask the questions here first.
 })
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
-for (.sec in Filter(function(sec) sec$meta$n_vars > 0L, .drawn)) {
-  for (.page in plot(.sec, ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) print(.page)
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
 }
 ```
 
@@ -1045,8 +1050,13 @@ for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc
 })
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
-for (.sec in Filter(function(sec) sec$meta$n_vars > 0L, .drawn)) {
-  for (.page in plot(.sec, ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) print(.page)
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
 }
 ```
 
@@ -1081,8 +1091,13 @@ for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc
 })
 # Refuses an identifier, and finds what the subset lets a reader learn about one patient.
 cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
-for (.sec in Filter(function(sec) sec$meta$n_vars > 0L, .drawn)) {
-  for (.page in plot(.sec, ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) print(.page)
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
 }
 ```
 

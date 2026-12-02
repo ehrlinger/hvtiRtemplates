@@ -1112,3 +1112,12 @@ test_that("the dc templates read their cohort into dc_data, never a bare d", {
     expect_false(any(grepl("^\\s*d\\s*<-", src)), info = basename(file))
   }
 })
+
+test_that("data_name() maps every spelling of a dc template to dc_data", {
+  for (x in c("dc", "dc.eda", "dc-eda", "dc-eda.qmd", "/x/10_descriptive/dc-tables.qmd")) {
+    expect_identical(data_name(x), "dc_data", info = x)
+  }
+  expect_identical(data_name("ac"), "ac_data")
+  expect_identical(data_name("hz"), "d")
+  expect_identical(data_name("hs-setup.qmd"), "d")
+})

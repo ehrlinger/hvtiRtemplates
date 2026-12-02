@@ -54,3 +54,15 @@ test_that("a dc-tables Exploration pair refuses an identifier and flags a small 
   expect_match(note, "`few`", fixed = TRUE)
   expect_match(note, "fewer than 5 patients", fixed = TRUE)
 })
+
+test_that("a dc-tables Exploration pair takes the job's declared buckets, classifying only rows they do not name", {
+  env <- dc_tables_explore_env()
+  # male is 0/1, which the data rule reads as binary; a declared bucket says categorical.
+  env$CONTINUOUS <- "age"
+  env$BINARY <- character()
+  env$CATEGORICAL <- "male"
+  got <- env$explore_buckets(env$d_table, c("age", "male", "other"))
+  expect_identical(got$categorical, "male")
+  expect_identical(got$continuous, "age")
+  expect_identical(got$binary, "other")
+})

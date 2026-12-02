@@ -208,8 +208,13 @@ test_that("a dc-general Exploration pair switched on prints a crosstab and a sum
     .x$older <- ifelse(.x$age >= 60, "60 and older", "under 60")
     .by <- "older"
   }), env)
-  sm <- hvtiRutilities::proc_means(env$.x, var_cols = "creat", class_cols = env$.by)
-  expect_gte(nrow(sm), 2L)
+  grouped <- eval(explore_chunk("explore-1-table"), env)
+  expect_match(paste(grouped, collapse = "\n"), "60 and older", fixed = TRUE)
+  expect_match(paste(grouped, collapse = "\n"), "under 60", fixed = TRUE)
+  # A job with no categorical or continuous group still runs the pair, printing nothing for the empty side.
+  none <- run_derive(categorical = list(), corr_vars = character())
+  expect_no_error(utils::capture.output(for (lab in explore_labels[1:2]) eval(explore_chunk(lab), none)))
+  expect_length(none$.var, 0L)
 })
 
 test_that("a dc-general Exploration pair refuses an identifier and flags a small group", {
