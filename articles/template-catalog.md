@@ -29,9 +29,9 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (29): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (30): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
-- 🔴 **Not yet on the way** (11): waiting on a function in another
+- 🔴 **Not yet on the way** (10): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
   now, write it by hand.
 
@@ -75,6 +75,7 @@ places each one; you do not choose the folder.
 | 🟢 Shipped | `bh` | Bootstrap variable-selection screen for a hazard model: how often each candidate survives, and which to carry into hm. It screens; it does not fit the final model. | `add_job("bh", subject, type)` |
 | 🟢 Shipped | `bl` | Bootstrap variable-selection screen over a logistic model. | `add_job("bl", subject, type)` |
 | 🟢 Shipped | `br` | Bootstrap variable-selection screen over a linear model. | `add_job("br", subject, type)` |
+| 🟡 In progress | `cm-cox` | The Cox model on the matched set match_set: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check. | `add_job("cm", subject, type, qualifier = "cox")` |
 | 🟡 In progress | `cm-match` | The 1:1 propensity match and its weights, registered as the dataset match_set that the balance and outcome jobs read. | `add_job("cm", subject, type, qualifier = "match")` |
 | 🟢 Shipped | `hm` | Multivariable risk-factor model built on the shape parameters the hz job fitted. | `add_job("hm", subject, type)` |
 | 🟢 Shipped | `lm-balancing_count` | Poisson or negative-binomial balancing score for a count exposure, with the distribution as a reviewed study choice. | `add_job("lm", subject, type, qualifier = "balancing_count")` |
@@ -153,7 +154,6 @@ as zero.
 | 🔴 Not yet on the way | `ce` | Competing events | 128 | hvtiPlotR#134 |
 | 🔴 Not yet on the way | `bn` | Bootstrap non-linear | 108 |  |
 | 🔴 Not yet on the way | `gp` | Generalized model plot | 50 | hvtiPlotR#136 |
-| 🔴 Not yet on the way | `cm-cox` | The Cox model on the matched set match_set: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check. | 35 | hvtiRtemplates#675, hvtiPlotR#272 |
 | 🔴 Not yet on the way | `mi` | Multiple imputation | 18 | hvtiRimputation |
 | 🔴 Not yet on the way | `fp` | Forest plot | 11 | hvtiPlotR#133 |
 | 🔴 Not yet on the way | `dc-boxplot` | Descriptive plot: boxplot | 9 |  |
