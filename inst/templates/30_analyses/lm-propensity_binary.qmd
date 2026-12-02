@@ -102,11 +102,13 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lm-model
 TREATMENT <- "treatment"                   # EDIT: binary treatment column.
 PREDICTORS <- c("age", "female")           # EDIT: pre-treatment covariates.
 TREATMENT_LEVELS <- c("control", "treated") # EDIT: both accepted treatment values.
 TREATED_LEVEL <- "treated"                 # EDIT: treated value.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
+# MIGRATE-END: lm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
