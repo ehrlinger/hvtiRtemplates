@@ -38,6 +38,7 @@ test_that("a PROC=REG %BOOTREG call fills the br runner's model, data and screen
   expect_true(any(grepl("fit_linear", out$runner, fixed = TRUE)))
   expect_silent(parse(text = out$runner))
   expect_true(any(grepl("^Runner: br[.]bmi[.]screen[.]runner[.]R", out$report)))
+  expect_false(any(grepl("the model was not written", out$report, fixed = TRUE)))
 })
 
 test_that("br reads PROC=REG only, and the macro's ORDER= does not reach it", {
@@ -63,6 +64,7 @@ test_that("an outcome that is not a number keeps the model's markers, since lm()
   }))
   expect_identical(br_region(out$runner, "br-model"), template)
   expect_true(any(grepl("The outcome is not a number", out$report, fixed = TRUE)))
+  expect_true(any(grepl("the model was not written", out$report, fixed = TRUE)))
   # A factor of numbers, which read_built() of a CSV cannot return, so the registered dataset is given as one.
   root <- migration_study_fixture()
   built <- utils::read.csv(file.path(root, "datasets", "built.csv"))

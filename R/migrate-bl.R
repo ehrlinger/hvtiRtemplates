@@ -202,7 +202,9 @@
                                      paste0("EXPECT_BOOT <- ", s$n_rep)), collapse = "\n"), region("expect"))
   for (name in names(runner)) parse(text = runner[[name]])
   parse(text = regions[[1L]])
-  result(translated = row(read, text[read], "The %BOOTREG call, read for the runner's model and screen and the report's EXPECT_BOOT."),
+  done <- if (region("model") %in% names(runner)) "model and screen" else "screen; the model was not written, see below,"
+  reason <- paste0("The %BOOTREG call, read for the runner's ", done, " and the report's EXPECT_BOOT.")
+  result(translated = row(read, text[read], reason),
          extra = row(rep(NA_integer_, length(notes)), rep("%BOOTREG", length(notes)), notes),
          regions = regions, runner = runner)
 }
