@@ -231,6 +231,10 @@ provenance records `vars applied by SAS` and the `keep` list as the study's firs
    composes them; a job that needs less pipes the pieces it wants. No `skip` argument, so step
    names never become an interface every job depends on. It also meets section 10, point 2:
    the mean fill stays a piece of its own, skippable without touching the rest.
+   At the job's surface the pieces are **named, not passed as a function**: `read_job_data()`
+   takes `vars = c("vars_transforms", ...)`, names of functions in the study's `R/` applied in
+   order (John Ehrlinger, 2026-12-02). The selection saves the names, so a downstream job can
+   replay them and check the action record matches; a function value could not be replayed.
 7. **Whether multiple imputation (J1) runs before the transforms (V5) or after them, on the
    imputed values.** Raised at the 2026-12-02 training and not answered there; section 10,
    point 5.
