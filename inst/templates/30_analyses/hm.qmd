@@ -815,6 +815,11 @@ Q Statistics)". A small p is a variable the model may have missed. The model is 
 for any candidate, so the estimate is the one-step approximation of the coefficient it would
 take, and Q is the square of z.
 
+⚠️ **A candidate with a missing value is not scored here.** Its row reads `missing_values`.
+SAS fits its `%check` on the rows complete in every variable it lists, so it scores such a
+candidate on fewer patients, and the two tables differ on that row. To compare them, list in
+`CANDIDATES` columns the dataset build has filled, or fill them for screening first.
+
 ```{r}
 #| label: tbl-not-in-model
 #| tbl-cap: "Variables not in the final model, scored against it by phase, with Q statistics"
@@ -844,7 +849,12 @@ take, and Q is the square of z.
 if (length(.unknown)) {
   stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".", call. = FALSE)
 }
-.text <- setdiff(intersect(unlist(.offer), .pool), .numeric)
+.outside <- setdiff(unlist(.offer), .pool)
+if (length(.outside)) {
+  stop("CANDIDATES names the response, a death column, the patient identifier or the key, none of which is ",
+       "a candidate: ", paste(.outside, collapse = ", "), ".", call. = FALSE)
+}
+.text <- setdiff(unlist(.offer), .numeric)
 if (length(.text)) {
   stop("CANDIDATES names columns that are not numbers, which cannot be scored: ", paste(.text, collapse = ", "),
        ". Recode each into numeric indicators in the dataset build, and name those.", call. = FALSE)
@@ -856,8 +866,8 @@ if (length(.text)) {
 .scope <- .scope[!vapply(.scope, is.null, logical(1))]
 .cand <- unique(unlist(lapply(.scope, all.vars)))
 if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE)) {
-  not_in_model <- data.frame(note = paste("Scoring candidates needs hzr_score_candidates(), which TemporalHazard",
-                                          format(utils::packageVersion("TemporalHazard")), "does not have."))
+  not_in_model <- data.frame(note = paste("Scoring candidates needs hzr_score_candidates(), added to TemporalHazard",
+                                          "after its 1.3.1 release; the installed build does not have it."))
 } else if (!length(.cand)) {
   not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
 } else {

@@ -92,6 +92,9 @@ test_that("hm scores the variables left out of the final model, phase by phase, 
   # A candidate the cohort does not have stops the job, naming it.
   env$CANDIDATES <- list(late = "lvef")
   expect_error(hazard_run("hm", "tbl-not-in-model", env), "CANDIDATES names columns the cohort does not have: lvef")
+  # The patient identifier is never a candidate, named or not.
+  env$CANDIDATES <- list(late = "ccfid")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "none of which is a candidate: ccfid")
   # A text column named there stops the job, naming it, rather than in TemporalHazard.
   env$CANDIDATES <- list(late = "group")
   expect_error(hazard_run("hm", "tbl-not-in-model", env), "not numbers, which cannot be scored: group")
