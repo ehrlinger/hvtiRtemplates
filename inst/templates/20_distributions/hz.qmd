@@ -202,6 +202,17 @@ TIME   <- "iv_dead"
 EVENT  <- "dead"
 # MIGRATE-END: hz-response
 
+# EDIT: one day in TIME's unit: 1 / 365.2425 in years, 12 / 365.2425 in months,
+# 1 in days. An event at a time of zero, a death on the day of operation, is
+# fitted as interval-censored between 0 and ONE_DAY; hazard() would drop it.
+ONE_DAY <- 1 / 365.2425
+
+# EDIT: the death indicator and its time. When EVENT is not death (reoperation,
+# say), a death ends that event's follow-up, and the cohort section counts how
+# many censored patients the death censored. Ignored when EVENT is DEATH.
+DEATH      <- "dead"
+DEATH_TIME <- "iv_dead"
+
 # Optional: NULL for one row per patient. For SAS `lcensor <start>; time <stop>;`,
 # the time-varying covariate layout, name the start here and the stop as TIME:
 # each row is one segment of a patient's follow-up, and the fit takes
@@ -270,27 +281,54 @@ if (!is.null(job_data$attrition)) {
 cc <- cohort_counts(d, time_col = TIME, event_col = EVENT)
 if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, event_col = EVENT)
 
-# A time of zero, a death on the day of operation, leaves the hazard likelihood
-# undefined, and the fit below would stop on an optimizer error that names
-# neither the time nor the patient. The fix belongs in the dataset build, not
-# here: a job reshapes data and never corrects it, and every job reading the
-# cohort must see the same follow-up.
+# An EVENT at a time of zero, a death on the day of operation, is kept: the
+# response below fits it as interval-censored between 0 and ONE_DAY, because
+# hazard() drops a time of zero, as PROC HAZARD does, and the early hazard would
+# lose every such death. The data are left as read.
+# A censored time of zero (no follow-up) and a negative time are errors in the
+# data. Their fix belongs in the dataset build, not here: a job reshapes data and
+# never corrects it, and every job reading the cohort must see the same follow-up.
 # Only rows the cohort counts are checked: a row with no EVENT is not analyzed.
+.zero <- hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)
 .t <- as.numeric(d[[TIME]])[!is.na(d[[EVENT]])]
-.n_zero <- sum(.t == 0, na.rm = TRUE)
+.n_zero <- sum(.t == 0, na.rm = TRUE) - sum(.zero)
 .n_neg  <- sum(.t < 0, na.rm = TRUE)
 if (.n_zero + .n_neg > 0) {
-  stop(TIME, " has ", .n_zero, " time(s) of exactly zero and ", .n_neg, " negative time(s). ",
-       "Correct them in the dataset build, not in this job. Move only the zeros to a small positive ",
-       "value, such as 0.00025 years as the template gallery does; moving every time up to one day ",
-       "ties the early deaths together. A negative time is an error in the data: trace it to its source.",
+  stop(TIME, " has ", .n_zero, " censored time(s) of exactly zero and ", .n_neg, " negative time(s). ",
+       "Correct them in the dataset build, not in this job. A censored time of zero is a patient with no ",
+       "follow-up; a negative time is an error in the data: trace each to its source.",
        call. = FALSE)
+}
+if (any(.zero)) {
+  if (!is.null(START)) {
+    stop(sum(.zero), " event(s) at a ", TIME, " of zero, and START is set: this template does not combine ",
+         "interval censoring with start/stop rows. Correct them in the dataset build.", call. = FALSE)
+  }
+  hvtiRtemplates:::.zero_time_warning(sum(.zero), TIME, ONE_DAY)
 }
 
 knitr::kable(data.frame(
   quantity = c("n_analysable", "n_events", "n_censored"),
   n        = c(cc$n, cc$n_events, cc$n_censored)
 ))
+```
+
+```{r}
+#| label: death-censoring
+#| results: asis
+# unnumbered: its child chunk carries its own label and caption
+# When EVENT is not death, why each censored patient was censored. A death ends
+# follow-up for a reoperation, so a reader of the fit needs to know how much of
+# the censoring is death rather than the close of follow-up. Nothing when EVENT is death.
+.death_cens <- hvtiRtemplates:::.death_censoring(d, TIME, EVENT, DEATH, DEATH_TIME, ONE_DAY)
+if (!is.null(.death_cens)) {
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(
+    paste0(.fence, "{r}"), "#| label: tbl-death-censoring",
+    paste0("#| tbl-cap: ", encodeString(paste0("Why the patients censored for ", EVENT, " were censored"), quote = "\"")),
+    "knitr::kable(.death_cens)", .fence
+  ), envir = environment(), quiet = TRUE), sep = "\n")
+}
 ```
 
 A rendered report is itself evidence the gate passed. Report the counts anyway:
@@ -499,6 +537,23 @@ if (!is.null(START)) {
 # resp <- data.frame(lo = lo, hi = hi)
 # knitr::kable(as.data.frame(table(`SAS status` = status_sas)))
 # MIGRATE-END: hz-response-b
+
+# No edit here: an event at a time of zero, counted in the cohort section, is
+# fitted as interval-censored on (0, ONE_DAY]. Every other row stays exact or
+# right-censored. time and status keep the right-censored reading, with these
+# events at ONE_DAY, for the counts and the Kaplan-Meier overlay below.
+# Shape B builds its own interval response, and would make each of these an
+# exact event at zero, which hazard() drops: code them there as (0, ONE_DAY].
+if (any(.zero) && !"status" %in% names(resp)) {
+  if (!isTRUE(all(resp$hi[.zero] > 0))) {
+    stop(sum(.zero), " event(s) at a ", TIME, " of zero, and Shape B replaced the response with an upper bound ",
+         "of zero for some, which hazard() drops. Code each as lo = 0, hi = ONE_DAY in Shape B.", call. = FALSE)
+  }
+} else if (any(.zero)) {
+  resp$lo <- ifelse(.zero, 0, resp$time)
+  resp$hi <- ifelse(.zero, ONE_DAY, ifelse(resp$status == 1, resp$time, NA))
+  resp$time[.zero] <- ONE_DAY
+}
 
 # ONE source of truth for the response formula. Every hazard() call below uses
 # it, so the Shape A / Shape B choice above is made once and only once. Three
@@ -932,17 +987,40 @@ check_fit(fit_nc, "noconserve")
 # under BOTH settings is the only way a reader can tell "the control did
 # nothing" from "the control had almost nothing to do" -- the two are identical
 # in the likelihood column and mean opposite things.
+# An interval-censored row counts at its upper bound when it is an event and at
+# its lower bound when it is censored, as resp$time holds the events at time zero
+# (at ONE_DAY). predict() without newdata reads every row at its lower bound, 0
+# for an event at time zero. A Shape B response has no time column, so its
+# bounds give the time.
+.at_time <- if ("time" %in% names(resp)) resp$time else ifelse(is.na(resp$hi), resp$lo, resp$hi)
+.at <- if (any(.zero) || !"status" %in% names(resp)) list(newdata = data.frame(time = .at_time)) else list()
 sum_lambda <- c(
-  sum(predict(fit_det, type = "cumulative_hazard")),
-  sum(predict(fit_nc, type = "cumulative_hazard"))
+  sum(do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
+  sum(do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))
 )
+# Whether conservation was APPLIED, not only asked for: TemporalHazard turns it
+# off for a response it cannot conserve, such as one with an interval-censored
+# row, and says so only in the fit's control record.
+.applied <- function(f) {
+  a <- f$spec$control$conserve_applied
+  if (is.null(a)) isTRUE(f$spec$control$conserve) else isTRUE(a)
+}
 conservation <- data.frame(
   conserve   = c(TRUE, FALSE),
+  applied    = c(.applied(fit_det), .applied(fit_nc)),
   sum_lambda = sum_lambda,
   events     = cc$n_events
 )
 conservation$excess <- conservation$sum_lambda - conservation$events
 knitr::kable(conservation, digits = 6)
+if (!conservation$applied[[1L]]) {
+  warning("Conservation of Events was asked for and NOT applied to the reported fit (TemporalHazard: ",
+          fit_det$spec$control$conserve_disabled_reason, "). ",
+          if (any(.zero)) paste0("The ", sum(.zero), " event(s) at a time of zero are interval-censored rows, which it ",
+                                 "does not conserve. "),
+          "The fit is not the conserved fit a SAS reference makes, and the noconserve row above is no contrast.",
+          call. = FALSE)
+}
 ```
 
 ## Estimates
@@ -1045,14 +1123,15 @@ quantity that actually reaches a clinician.
 # early or late names the phase that is misspecified, which the log-likelihood
 # and the estimates above cannot. hp draws the same overlay against the ac life
 # table for publication; this one is drawn from the rows fitted here.
-# An interval-censored response has no Kaplan-Meier estimate, so its figure
-# shows the parametric curve alone.
+# An interval-censored response (Shape B) has no Kaplan-Meier estimate, so its
+# figure shows the parametric curve alone. Events at time zero, fitted on
+# (0, ONE_DAY], are drawn in the estimate at ONE_DAY.
 # The last finite time, as an interval-censored response may code an open upper bound as Inf.
 .times <- unlist(resp[intersect(c("time", "lo", "hi"), names(resp))], use.names = FALSE)
 .grid <- data.frame(time = seq(0, max(.times[is.finite(.times)]), length.out = 200))
 .grid$survival <- 100 * unname(predict(fit_det, newdata = .grid, type = "survival"))
 .fig <- ggplot2::ggplot(.grid, ggplot2::aes(x = .data$time, y = .data$survival))
-if (!all(c("lo", "hi") %in% names(resp))) {
+if ("status" %in% names(resp)) {
   # 68%, one standard error either side, as hp and the SAS plots draw it.
   # With START, the product-limit estimate over the segments' risk sets, so
   # each row is at risk from its start and not from zero.
@@ -1084,8 +1163,11 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-fit.png"), "figure")
 #| label: save
 # `hp` plots what this writes and `hm` fixes its shape parameters at these
 # values, both by set. A job that persists nothing cannot be chained from.
+# censoring: hm fits events at time zero on (0, one_day] as this job did, and
+# counts the deaths that censored EVENT from the same columns.
 hz_art <- list(deterministic = fit_det, noconserve = fit_nc,
-               phases = phases, theta0 = theta0)
+               phases = phases, theta0 = theta0,
+               censoring = list(one_day = ONE_DAY, death = DEATH, death_time = DEATH_TIME))
 hz_art <- hvtiRtemplates:::.attach_handoff_lineage(
   hz_art,
   data = .provenance_data,
