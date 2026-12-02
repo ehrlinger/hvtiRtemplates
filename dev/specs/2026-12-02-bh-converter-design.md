@@ -58,14 +58,26 @@ Each keeps every region as the templates have it, with its `EDIT:` markers.
 - A study copy of `%HAZBOOT` (`.sas_macro_source()`): only `bootstrap.hazard` in the server
   library is trusted; its many variants (`bootstrap.hazard_tvc.sas`, `_jr`, `_CP_2evnt` and the
   rest) are not.
-- `FIXED=1` or `TEST=` other than 0; `_TVC=1` until the start/stop path is designed (the runner
+- `FIXED=1` or `TEST=` other than 0; `FRACTION=` other than 1, which `%HAZBOOT`, unlike `%BOOTREG`, honors
+  (it draws `DS_SIZE * FRACTION` rows) and the runner does not; `_TVC=1` until the start/stop path is designed (the runner
   supports it, but the `Surv(start, stop, event)` rewrite is its own work); a macro variable in
   a setting read.
 - A translation that stops, refuses, yields other than one base fit and one stepwise screen, or
   phases that do not map onto the template's early, constant and late.
-- An event that is a count (`EVENT` weights): the runner fits `Surv(time, event)`.
-- A candidate missing from the registered dataset.
+- `%HMMODEL` holding a statement the translator does not carry, or a base fit with anything the runner's
+  base does not write (a start time from `LCENSOR`, interval censoring, a covariate forced in).
+
+Two cases keep only the model's regions (pool, columns, model, scope, offered) as the template has them,
+and migrate the rest: an event that counts more than one event on a row (`EVENT` weights, and the runner
+fits a 0/1 `Surv(time, event)`), and a time, event or candidate missing from the registered dataset, which
+the DATA steps made. With no registered dataset found, the model migrates with an `EDIT:` line asking to
+confirm the columns and that the event is 0/1.
+
+`%HAZBOOT` runs PROC HAZARD with `CONDITION=14`, `NOQ` and `ROBUST`, which choose its optimizer and
+printout; the synthesized step leaves them out. The translator reports PROC HAZARD's `MOVE` default, which
+`hzr_stepwise()` cannot reproduce, on every screen; the report lists it as unresolved, with a fixed reason.
 
 ## Status
 
-Spec only, 2026-12-02. To build after the `bl` pull request settles the runner plumbing.
+Built 2026-12-02 on the `bl` branch's runner plumbing. The dataset reader, the call locator and the
+argument splitter are shared with `bl` (`.boot_dataset()`, `.boot_calls()`, `.boot_args()`).
