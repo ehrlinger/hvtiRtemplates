@@ -1061,8 +1061,7 @@ test_that("dc-eda renders with X_VAR = NULL, leaving out the follow-up section w
 })
 
 test_that("dc-eda's Exploration ships six switched-off chunks that save nothing and carry no EDIT marker", {
-  src <- readLines(test_path("..", "..", "inst", "templates", "10_descriptive", "dc-eda.qmd"), warn = FALSE)
-  if (!length(src)) src <- readLines(system.file("templates", "10_descriptive", "dc-eda.qmd", package = "hvtiRtemplates"))
+  src <- readLines(template_path("dc", "eda"), warn = FALSE)
   from <- grep("^## Exploration$", src)
   to <- grep("^#\\| label: provenance$", src)
   expect_length(from, 1L)
