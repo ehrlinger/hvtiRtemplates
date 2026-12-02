@@ -292,9 +292,18 @@ test_that("hz stops on a start probe that moves a fixed parameter (#169)", {
 
 # ---- #175: a time of zero or below stops ac and hz at the cohort ---------------
 
-test_that("ac stops on times of zero or below, counting each and naming the fix (#175)", {
+test_that("ac keeps a time of zero and stops on a negative time, naming the fix (#175)", {
   withr::local_package("hvtiRutilities")
-  expect_time_guard("ac")
+  clean <- hazard_data()
+  zero <- clean
+  zero$iv_dead[1:3] <- 0
+  negative <- clean
+  negative$iv_dead[4] <- -0.1
+  # A death on the day of operation is data, not an error: hz fits it on (0, one day].
+  env <- expect_counts_warning(cohort_run("ac", zero))
+  expect_identical(env$cc$n, nrow(zero))
+  err <- expect_counts_warning(expect_error(cohort_run("ac", negative), "iv_dead has 1 negative time\\(s\\)"))
+  expect_match(conditionMessage(err), "Correct them in the dataset build")
 })
 
 test_that("hz stops on a censored time of zero or a negative time, and keeps an event at zero (#175)", {

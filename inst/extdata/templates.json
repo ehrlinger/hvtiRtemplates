@@ -316,7 +316,7 @@
       "workflows": [
         "propensity-matching"
       ],
-      "blocked_on": "hvtiPlotR#272",
+      "blocked_on": null,
       "spec": "dev/specs/2026-11-30-cm-cox-design.md",
       "note": null,
       "description": "The Cox model on the matched set match_set: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check.",
