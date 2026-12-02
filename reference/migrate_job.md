@@ -93,14 +93,14 @@ The migrated job path, invisibly. The report is written beside it.
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
 `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-templates, `lg` and `bl`, each interpreting its own source choices;
-choices the interpreter does not recognize remain for review. The `ac`
-converter reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
-(`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
-(`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
-and `DATASET` from `IN=` or the DATA step's one plain `SET`. The DATA
-steps themselves are left for review. The `hz` converter reads PROC
-HAZARD through
+templates, `lg`, `bl` and `bh`, each interpreting its own source
+choices; choices the interpreter does not recognize remain for review.
+The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
+`EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
+`EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
+`REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
+The DATA steps themselves are left for review. The `hz` converter reads
+PROC HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -159,18 +159,26 @@ written with the job and refused with it if either already exists. The
 positive `SEED`, and `DATASET` as `ac` reads it, and into the report's
 `EXPECT_BOOT`. A `PROC=` other than `LOGISTIC`, a selection the runner
 does not offer, a test run or a candidate the DATA steps make migrates
-nothing, or leaves the model's markers. Legacy EDA reports migrate into
-`dc-eda` with `SECTIONS <- c("continuous", "percent", "count")`, the
-pages they drew. Naming a deprecated template warns and writes the job
-from its replacement; the warning carries the catalog's note, which
-names any other template the old one's output moved to. Naming a
-template by its name before a rename, such as `dp-trends`, is an error
-naming the new one, `dc-trends`; a legacy source whose own file name
-carries the old name, such as `dp.trends.sas`, migrates into the renamed
-template without a warning, since that name is not the caller's to
-change. A template with no converter yet still migrates: it is
-scaffolded with every `EDIT:` marker kept, the evidence travels with it,
-and the report says the migration adapter is not yet available.
+nothing, or leaves the model's markers. The `bh` converter reads the
+job's one `%HAZBOOT` call and its `%MACRO HMMODEL`, the latter through
+TemporalHazard's translator, into the runner's `POOL`, phases, base fit,
+scope, `SLENTRY`, `SLSTAY`, `MAX_STEPS`, a positive `SEED` and
+`DATASET`, and into the report's `EXPECT_BOOT` and `PHASE_OF`. The
+replicates per chunk stay the author's. Start/stop rows (`_TVC=1`), a
+fraction of the rows, a test run, a model the translator does not carry
+whole or a study copy of the macro migrates nothing. Legacy EDA reports
+migrate into `dc-eda` with
+`SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
+Naming a deprecated template warns and writes the job from its
+replacement; the warning carries the catalog's note, which names any
+other template the old one's output moved to. Naming a template by its
+name before a rename, such as `dp-trends`, is an error naming the new
+one, `dc-trends`; a legacy source whose own file name carries the old
+name, such as `dp.trends.sas`, migrates into the renamed template
+without a warning, since that name is not the caller's to change. A
+template with no converter yet still migrates: it is scaffolded with
+every `EDIT:` marker kept, the evidence travels with it, and the report
+says the migration adapter is not yet available.
 
 Relative `path`, `lst_path`, `log_path` and `reference_path` paths
 resolve against the working directory, as in any R function; `root` only
