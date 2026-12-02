@@ -226,6 +226,11 @@ provenance records `vars applied by SAS` and the `keep` list as the study's firs
    Deferred by John Ehrlinger on 2026-10-14 until he has read the guide for `vars.sas` users,
    `vignettes/articles/vars-sas-to-r.qmd`, which sets the three out with examples. The
    2026-12-02 training added a requirement, section 10, point 2.
+   ✅ **Decided by John Ehrlinger on 2026-12-02: named pieces a job composes** (the guide's
+   shape 1). A study's `R/vars.R` holds `vars_transforms()` and its siblings, and `vars()`
+   composes them; a job that needs less pipes the pieces it wants. No `skip` argument, so step
+   names never become an interface every job depends on. It also meets section 10, point 2:
+   the mean fill stays a piece of its own, skippable without touching the rest.
 7. **Whether multiple imputation (J1) runs before the transforms (V5) or after them, on the
    imputed values.** Raised at the 2026-12-02 training and not answered there; section 10,
    point 5.
