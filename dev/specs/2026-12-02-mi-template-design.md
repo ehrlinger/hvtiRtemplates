@@ -182,7 +182,7 @@ outcome without the prediction-model comment, or if a predictor has a missing va
 
 ## Output contract
 
-- One file, `imputed_data(x, imputation = "all")`: M completed datasets stacked long, one row
+- One file, `imputed_data(x, imputation = "long")`: M completed datasets stacked long, one row
   per patient per imputation, with `mice`'s `.imp` column numbered 1 to M. `mice`'s `.id` row
   number is dropped; the patient ID column is already present. The incomplete data are not
   repeated as imputation 0; they are `bd`'s dataset.
