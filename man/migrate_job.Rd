@@ -73,8 +73,8 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd} and the six \code{lm} model
-templates, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
+templates and \code{lg}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -125,6 +125,13 @@ selection, \code{CLASS} term, weighting or derivation in the job. The levels
 keep their \verb{EDIT:} markers, since \verb{event=}, \verb{ref=} and \code{DESCENDING}
 name SAS formatted values. An \code{lm} SAS filename names no qualifier, so
 pass one.
+The \code{lg} converter reads the job's \verb{\%LOGIT} and \verb{\%LOGITGR} calls and
+fills \code{EVENT}, \code{LINK} (\verb{COX=}), \code{TIME} (\verb{INTERVAL=}, under \code{COX=1} only)
+and the \code{name}, \code{kind} and \code{groups} of each covariate in \code{VARIABLES},
+taking the macros' defaults for an omitted argument. The window,
+\code{INTERVAL}, and each covariate's chosen scale keep their \verb{EDIT:}
+markers. Calls that disagree, a Gompertz link, a \verb{BY=} group, or a
+covariate the job derives before calibrating migrate nothing.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

@@ -1,0 +1,177 @@
+# Events at time zero, fitted on (0, one day] by hz and hm, and the deaths that
+# censor a non-death event.
+
+test_that(".zero_time_events() marks events at time zero, and nothing censored or missing", {
+  d <- data.frame(t = c(0, 0, 0, 1, NA, 0), e = c(1, 0, NA, 1, 1, TRUE))
+  expect_identical(.zero_time_events(d, "t", "e"), c(TRUE, FALSE, FALSE, FALSE, FALSE, TRUE))
+})
+
+test_that(".right_censored_fit() places interval rows at their upper bound and leaves others alone", {
+  fit <- list(data = list(time = c(0, 2, 3), status = c(2, 1, 0), time_lower = c(0, 0, 0), time_upper = c(0.1, 2, 3)))
+  rc <- .right_censored_fit(fit)
+  expect_identical(rc$data$time, c(0.1, 2, 3))
+  expect_identical(rc$data$status, c(1, 1, 0))
+  expect_null(rc$data$time_lower)
+  expect_null(rc$data$time_upper)
+  plain <- list(data = list(time = c(1, 2), status = c(1, 0)))
+  expect_identical(.right_censored_fit(plain), plain)
+  left <- list(data = list(time = c(0, 2), status = c(2, -1), time_upper = c(0.1, 2)))
+  expect_error(.right_censored_fit(left), "left-censored")
+})
+
+test_that(".death_censoring() says why each censored patient was censored", {
+  day <- 1 / 365.2425
+  d <- data.frame(
+    reop_t = c(1, 2, 3, 4, 5, 6, 7),
+    reop   = c(1, 0, 0, 0, 0, 0, 0),
+    dead   = c(0, 1, 1, 0, 1, 1, NA),
+    # same time; within half a day; alive; later death; earlier death; missing
+    iv_dead = c(9, 2, 3 + day / 4, 9, 9, 5.5, 9)
+  )
+  tab <- .death_censoring(d, "reop_t", "reop", "dead", "iv_dead", day)
+  expect_identical(tab$reason, c("died: the death censored the event", "alive at the end of follow-up",
+                                 "alive when censored, died later", "died before the censoring time: check the data",
+                                 "death status or time missing"))
+  expect_identical(tab$n, c(2L, 1L, 1L, 1L, 1L))
+  expect_equal(sum(tab$percent), 100, tolerance = 0.2)
+  # The two leading rows show even at zero; the rest only when they occur.
+  tab2 <- .death_censoring(d[2:4, ], "reop_t", "reop", "dead", "iv_dead", day)
+  expect_identical(tab2$reason, c("died: the death censored the event", "alive at the end of follow-up"))
+  # Nothing when the event is the death.
+  expect_null(.death_censoring(d, "iv_dead", "dead", "dead", "iv_dead", day))
+  expect_null(.death_censoring(d, "iv_dead", "death", "dead", "iv_dead", day))
+  expect_error(.death_censoring(d, "reop_t", "reop", "died", "iv_dead", day), "not in the data: died")
+})
+
+test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run their diagnostics", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  data <- hazard_data()
+  data$iv_dead[which(data$dead == 1)[1:3]] <- 0
+  root <- hazard_study(data)
+  env <- hazard_env(root)
+  hazard_run("hz", c("set", "edit-study-choices"), env)
+  warned <- character()
+  keep <- function(w) {
+    warned <<- c(warned, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }
+  withCallingHandlers(utils::capture.output(
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "death-censoring", "tbl-phases", "edit-start", "edit-response",
+                       "tbl-response-check", "guard", "fit-deterministic", "noconserve", "tbl-conservation-binding",
+                       "save"), env)
+  ), warning = keep)
+  expect_true(any(grepl("^3 event\\(s\\) at a iv_dead of exactly zero are fitted as interval-censored", warned)))
+  # Nothing dropped: the three deaths are in the fit as (0, one day] rows.
+  expect_identical(sum(env$fit_det$data$status == 2), 3L)
+  expect_false(any(grepl("dropped before fitting", warned)))
+  expect_identical(as.integer(env$n_fitted), env$cc$n_events)
+  # TemporalHazard does not conserve a fit with an interval-censored row, and the report says so.
+  expect_identical(env$conservation$applied, c(FALSE, FALSE))
+  expect_true(any(grepl("Conservation of Events was asked for and NOT applied", warned)))
+  expect_identical(readRDS(hazard_set_path(root, "hz.rds"))$censoring,
+                   list(one_day = 1 / 365.2425, death = "dead", death_time = "iv_dead"))
+  # EVENT is the death, so there is no death-censoring table.
+  expect_null(env$.death_cens)
+
+  hm_env <- hazard_env(root)
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env, list(DECILE_TIME = 3))
+  hm_env$COVARIATES <- list(early = "x1", late = "x1")
+  warned <- character()
+  withCallingHandlers(utils::capture.output(
+    hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "death-censoring", "tbl-audit", "tbl-phases",
+                       "edit-fit", "edit-reported", "tbl-calibration", "tbl-gof"), hm_env)
+  ), warning = keep)
+  expect_true(any(grepl("^3 event\\(s\\) at a iv_dead of exactly zero", warned)))
+  expect_identical(sum(hm_env$stage1$data$status == 2), 3L)
+  expect_equal(sum(hm_env$dec$events), hm_env$cc$n_events)
+  expect_s3_class(hm_env$gof, "data.frame")
+})
+
+test_that("hz counts the deaths that censored a reoperation", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  data <- hazard_data()
+  # A reoperation before death in some, none in the rest: follow-up for it ends at death or the close.
+  withr::with_seed(1, data$reop <- as.integer(stats::runif(nrow(data)) < 0.2))
+  data$iv_reop <- ifelse(data$reop == 1, data$iv_dead / 2, data$iv_dead)
+  root <- hazard_study(data)
+  env <- hazard_env(root)
+  hazard_run("hz", c("set", "edit-study-choices"), env, list(TIME = "iv_reop", EVENT = "reop"))
+  out <- paste(utils::capture.output(hazard_run("hz", c("tbl-data", "tbl-cohort", "death-censoring"), env)),
+               collapse = "\n")
+  censored <- data$reop == 0
+  expect_identical(env$.death_cens$n[[1L]], sum(censored & data$dead == 1))
+  expect_identical(env$.death_cens$n[[2L]], sum(censored & data$dead == 0))
+  expect_match(out, "died: the death censored the event", fixed = TRUE)
+})
+
+# An hz template edited as a study author edits it for Shape B: a response with
+# its own interval bounds, built after the commented Shape B block. Events at
+# time zero get `zero_hi` as their upper bound; every other event is
+# interval-censored over the tenth of its time before it.
+# The hazard_* helpers live in helper-hazard.R, which the linter does not see.
+shape_b_src <- function(zero_hi = "ONE_DAY") {
+  src <- readLines(hazard_template("hz"), warn = FALSE)  # nolint: object_usage_linter.
+  at <- which(src == "# MIGRATE-END: hz-response-b")
+  c(src[seq_len(at)],
+    ".t <- as.numeric(d[[TIME]]); .e <- as.numeric(d[[EVENT]])",
+    paste0("resp <- data.frame(lo = ifelse(.e == 1 & .t > 0, 0.9 * .t, .t),"),
+    paste0("                   hi = ifelse(.e == 1, ifelse(.t == 0, ", zero_hi, ", .t), NA))"),
+    src[-seq_len(at)])
+}
+
+shape_b_run <- function(src, labels, .local_envir = parent.frame()) {
+  data <- hazard_data()  # nolint: object_usage_linter.
+  data$iv_dead[which(data$dead == 1)[1:2]] <- 0
+  root <- hazard_study(data, .local_envir = .local_envir)  # nolint: object_usage_linter.
+  env <- hazard_env(root)  # nolint: object_usage_linter.
+  hazard_run("hz", c("set", "edit-study-choices"), env, src = src)  # nolint: object_usage_linter.
+  suppressWarnings(utils::capture.output(hazard_run("hz", labels, env, src = src)))  # nolint: object_usage_linter.
+  list(env = env, root = root)
+}
+
+test_that("hz under Shape B with events at time zero conserves on each row's bounds, and hm refuses it", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  run <- shape_b_run(shape_b_src(), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response",
+                                      "tbl-response-check", "guard", "fit-deterministic", "noconserve",
+                                      "tbl-conservation-binding", "save"))
+  env <- run$env
+  # Shape B's response stands: no time column, its own bounds, the two zero-time events on (0, ONE_DAY].
+  expect_false("time" %in% names(env$resp))
+  expect_identical(env$resp$hi[env$.zero], rep(1 / 365.2425, 2L))
+  # One prediction per row, each at its upper bound for an event and its lower for a censored row.
+  expect_length(env$.at$newdata$time, nrow(env$resp))
+  expect_identical(env$.at$newdata$time, ifelse(is.na(env$resp$hi), env$resp$lo, env$resp$hi))
+  expect_true(all(is.finite(env$conservation$sum_lambda)))
+  expect_gt(sum(env$fit_det$data$status == 2), 2L)
+
+  # hm rebuilds its response from TIME and EVENT, which cannot carry Shape B's bounds.
+  hm_env <- hazard_env(run$root)
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env)
+  expect_error(
+    suppressWarnings(utils::capture.output(hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort"), hm_env))),
+    "hz used Shape B, which this template does not carry forward"
+  )
+})
+
+test_that("hz stops when Shape B leaves an event at time zero with an upper bound of zero", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  expect_error(shape_b_run(shape_b_src(zero_hi = "0"), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start",
+                                                         "edit-response")),
+               "Shape B replaced the response with an upper bound of zero")
+})
