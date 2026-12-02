@@ -1,0 +1,223 @@
+# The bl converter: a SAS job that screens a logistic model's candidates with
+# the library's %BOOTREG (bootstrap.models.sas) becomes the bl report and its
+# runner. Almost every setting lands in the runner, which screens; the report
+# only reads the bag. See dev/specs/2026-12-02-bl-converter-design.md.
+
+# %BOOTREG's defaults, from its %MACRO statement in the library.
+.bl_defaults <- c(`in` = "in", order = "descending", seed = "-1", resampl = "1000", outboot = "outboot",
+                  fraction = "1.0", proc = "logistic", fixed = "0", select = "stepwise", sle = "0.1", sls = "0.05",
+                  include = "0", start = "0", maxstep = "0", test = "0")
+
+.bl_reasons <- c(
+  other = paste("Outside the %BOOTREG call and not translated. A DATA step that derives a candidate or filters the",
+                "rows must be ported by hand: a derived column before the runner reads it, a filter into WHERE."),
+  dormant = paste("A %BOOTREG call inside a %MACRO definition, a %DO block or after %THEN or %ELSE, which may never",
+                  "run, so it was not read.")
+)
+
+# One call's settings, or a string saying why it does not read.
+.bl_call <- function(call) {
+  masked <- paste(.sas_mask_comments(strsplit(call$text, "\n", fixed = TRUE)[[1L]]), collapse = "\n")
+  body <- sub("^[^(]*\\((.*)\\)[^)]*$", "\\1", masked)
+  chars <- strsplit(body, "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  pieces <- trimws(strsplit(paste(replace(chars, chars == "," & depth == 0L, "\r"), collapse = ""), "\r",
+                            fixed = TRUE)[[1L]])
+  pieces <- gsub("\\s+", " ", tolower(pieces))
+  keyed <- grepl("^[a-z_][a-z0-9_]*\\s*=", pieces)
+  # RGMODEL is the one positional argument, and SAS binds it first.
+  if (!length(pieces) || keyed[[1L]] || !nzchar(pieces[[1L]])) return("names no model (RGMODEL) first")
+  if (any(!keyed[-1L])) return("passes a second positional argument, which the macro does not take")
+  keys <- sub("\\s*=.*$", "", pieces[keyed])
+  values <- trimws(sub("^[^=]*=", "", pieces[keyed]))
+  if (any(!keys %in% names(.bl_defaults))) return("passes an argument the macro does not take, so it never ran")
+  if (anyDuplicated(keys)) return("passes an argument twice")
+  if (any(grepl("&", c(pieces[[1L]], values), fixed = TRUE))) {
+    return("uses a macro variable, whose value is not in the source")
+  }
+  settings <- .bl_defaults
+  settings[keys] <- values
+
+  if (settings[["proc"]] != "logistic") return("fits another model (PROC=); a linear screen is br and a Cox screen bc")
+  if (settings[["fixed"]] != "0" || settings[["select"]] != "stepwise") {
+    return("does not select stepwise (FIXED= or SELECT=), which the runner does not offer")
+  }
+  if (any(settings[c("include", "start", "maxstep")] != "0")) {
+    return("forces or limits the selection (INCLUDE=, START= or MAXSTEP=), which the runner does not offer")
+  }
+  if (settings[["test"]] != "0") return("is a test run (TEST=), which replaces RESAMPL= with a test count")
+  if (settings[["order"]] != "descending") return("models the lower response level (ORDER=)")
+  if (!grepl("^[1-9][0-9]{0,6}$", settings[["resampl"]])) return("has a RESAMPL= that is not a whole number above 0")
+  level <- function(x) {
+    v <- suppressWarnings(as.numeric(x))
+    if (grepl("^([0-9]*[.])?[0-9]+$", x) && !is.na(v) && v > 0 && v <= 1) v else NA_real_
+  }
+  sle <- level(settings[["sle"]])
+  sls <- level(settings[["sls"]])
+  if (is.na(sle) || is.na(sls)) return("has an SLE= or SLS= that is not a level between 0 and 1")
+  if (!grepl("^-?[0-9]+$", settings[["seed"]])) return("has a SEED= that is not a whole number")
+  if (!grepl("^([0-9]*[.])?[0-9]+$", settings[["fraction"]])) return("has a FRACTION= that is not a number")
+
+  model <- regmatches(pieces[[1L]], regexec("^model ([a-z_][a-z0-9_]*) ?= ?(.*)$", pieces[[1L]]))[[1L]]
+  if (!length(model)) return("has a model that is not MODEL <outcome> = <candidates>, an events/trials response among them")
+  terms <- strsplit(trimws(model[[3L]]), " ", fixed = TRUE)[[1L]]
+  if (!length(terms) || any(!grepl("^[a-z_][a-z0-9_]*$", terms))) {
+    return("offers a candidate that is not a plain column name: an interaction, a bar, an option or a list")
+  }
+  list(outcome = model[[2L]], pool = unique(terms), n_rep = as.integer(settings[["resampl"]]), sle = sle, sls = sls,
+       seed = as.numeric(settings[["seed"]]), fraction = as.numeric(settings[["fraction"]]), input = settings[["in"]])
+}
+
+.migrate_bl <- function(evidence, template) {
+  row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
+  inline <- .sas_inline_data(evidence$source)
+  source <- inline$source
+  code <- .sas_mask_comments(source$text)
+  text <- sub("\\s+$", "", .sas_mask_literals(code))
+  raw <- tolower(code)
+  withheld <- seq_along(text) %in% inline$withheld$line
+  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(text)) & !withheld
+  text[comment] <- "[comment]"
+
+  calls <- .sas_calls(source$text, "bootreg")
+  scan <- strsplit(tolower(.sas_mask_macro_quote(.sas_mask_strings(paste(code, collapse = "\n")))), "\n",
+                   fixed = TRUE)[[1L]]
+  length(scan) <- length(text)
+  scan[is.na(scan)] <- ""
+  joined <- paste(scan, collapse = "\n")
+  m <- gregexpr("%bootreg\\s*\\(", joined, perl = TRUE)[[1L]]
+  offset <- if (m[[1L]] == -1L) integer() else as.integer(m)
+  unread <- length(offset) != length(calls)
+  if (unread) offset <- rep(1L, length(calls))
+  live <- !vapply(offset, function(at) .ac_conditional(joined, at), logical(1L))
+  call_lines <- function(cls) unique(unlist(lapply(cls, function(cl) seq.int(cl$start, cl$end))))
+  in_call <- seq_along(text) %in% call_lines(calls[live])
+  dormant <- seq_along(text) %in% call_lines(calls[!live]) & !in_call
+  # A call written with no parentheses names no model, so it does not read.
+  bare <- grep("%bootreg\\s*;", scan)
+
+  # The library's own %BOOTREG, and nothing else: see .sas_macro_source().
+  sourced <- .sas_macro_source(raw, "bootreg", "bootstrap[.]models",
+                               "bootstrap[.]models[.](asa|test)|bootstrap[.]logistic[.]prediction|bootstrap_models_asahp",
+                               in_call, max(c(0L, which(in_call))))
+  include <- sourced$include
+
+  listed <- nzchar(trimws(text)) & !withheld & !comment
+  ignored <- rbind(
+    row(which(comment), text[comment], "Comment."),
+    row(which(include), text[include], "Brings in the %BOOTREG macro; the runner screens in R.")
+  )
+  other <- which(listed & !in_call & !dormant & !include)
+  unresolved <- rbind(row(other, text[other], .bl_reasons[["other"]]),
+                      row(which(dormant & listed), text[dormant & listed], .bl_reasons[["dormant"]]))
+  none <- row(integer(), character(), "")
+  # Withheld source is marked in the report's first region, so one is always
+  # returned: the template's own text when nothing was migrated.
+  begin <- match("# MIGRATE-BEGIN: bl-expect", trimws(template))
+  end <- match("# MIGRATE-END: bl-expect", trimws(template))
+  original <- c(`bl-expect` = paste(template[seq.int(begin + 1L, end - 1L)], collapse = "\n"))
+  result <- function(translated = none, extra = none, regions = original, runner = character()) {
+    rows <- rbind(unresolved, extra)
+    .sas_inline_result(list(regions = regions, runner_regions = runner, translated = translated,
+                            unresolved = rows[order(rows$line), ], ignored = ignored[order(ignored$line), ]),
+                       inline)
+  }
+  read <- which(in_call & listed)
+  refuse <- function(reason) {
+    result(extra = rbind(
+      row(read, text[read], "A %BOOTREG call; not migrated, see below."),
+      row(NA_integer_, "%BOOTREG", paste0(reason, ", so the screen's settings keep the templates' values and their ",
+                                          "EDIT: markers in the runner and the report."))
+    ))
+  }
+
+  if (length(bare)) return(refuse("A %BOOTREG call has no arguments, so it names no model"))
+  if (!any(live)) {
+    return(refuse(if (length(calls)) "No %BOOTREG call known to run was found" else "No %BOOTREG call was found"))
+  }
+  if (any(!live)) {
+    return(refuse(paste("A %BOOTREG call inside a %MACRO definition, a %DO block or after %THEN or %ELSE may screen",
+                        "a model the converter cannot see")))
+  }
+  if (length(calls) > 1L) return(refuse("The job calls %BOOTREG more than once, and each call is a screen of its own"))
+  if (unread) return(refuse("The %BOOTREG call could not be located in the source"))
+  if (any(sourced$study)) {
+    return(refuse(paste("The job defines %BOOTREG itself, %INCLUDEs code other than the server library's file before",
+                        "calling it or sets its own macro search path")))
+  }
+  # The argument reader counts parentheses without regard to quotes.
+  if (grepl("'[^']*[()][^']*'|\"[^\"]*[()][^\"]*\"", calls[[1L]]$text)) {
+    return(refuse("A %BOOTREG argument holds a quoted parenthesis, which the converter cannot split safely"))
+  }
+  s <- .bl_call(calls[[1L]])
+  if (is.character(s)) return(refuse(paste("The %BOOTREG call", s)))
+
+  q <- function(x) encodeString(x, quote = "\"")
+  num <- function(x) format(x, scientific = FALSE, trim = TRUE)
+  notes <- character()
+  if (s$fraction != 1) {
+    notes <- c(notes, paste("FRACTION= is not 1, but the macro always draws the full sample, so the runner's full draw is what",
+               "the SAS did."))
+  }
+
+  # The dataset: IN=, or the one plain SET, as in the ac converter. IN= with
+  # dataset options may carry a WHERE= filter, so it is not read.
+  dataset <- NULL
+  data <- NULL
+  if (grepl("(", s$input, fixed = TRUE)) {
+    notes <- c(notes, "IN= carries dataset options, a WHERE= filter among them perhaps; port them by hand. DATASET was not migrated.")
+  } else {
+    lower <- tolower(code)
+    sets <- unlist(regmatches(lower, gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", lower, perl = TRUE)))
+    sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
+    for (candidate in unique(c(sub("^.*[.]", "", s$input), if (length(sets) == 1L) sets))) {
+      selection <- .dc_tables_dataset(evidence$root, candidate)
+      if (!is.na(selection$dataset)) {
+        dataset <- selection$dataset
+        data <- selection$data
+        break
+      }
+    }
+    if (is.null(dataset)) notes <- c(notes, "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
+  }
+
+  runner <- c(`bl-screen` = paste(c(
+    "# Read from the SAS job's %BOOTREG RESAMPL=, SLE= and SLS=.",
+    paste0("N_REP <- ", s$n_rep),
+    paste0("SLE <- ", num(s$sle)),
+    paste0("SLS <- ", num(s$sls)),
+    if (s$seed > 0) {
+      c("# SEED= from the SAS job. R draws differently from SAS, so the same seed does not repeat its replicates.",
+        paste0("SEED <- ", num(s$seed)))
+    } else {
+      c("# The SAS job drew a clock seed (SEED=-1), so it chose none; this one makes the R run reproducible.",
+        "SEED <- 20260101")
+    }
+  ), collapse = "\n"))
+  model <- c(
+    "# Read from the SAS job's %BOOTREG model statement: the outcome, then every candidate it offered.",
+    paste0("OUTCOME <- ", q(s$outcome)), "",
+    paste0("POOL <- c(", paste(vapply(s$pool, q, ""), collapse = ", "), ")")
+  )
+  if (is.null(dataset)) {
+    model <- c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.", model)
+    runner[["bl-model"]] <- paste(model, collapse = "\n")
+  } else {
+    absent <- setdiff(c(s$outcome, s$pool), tolower(names(data)))
+    if (length(absent)) {
+      notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps made ",
+                  "it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
+    } else {
+      runner[["bl-model"]] <- paste(model, collapse = "\n")
+    }
+    runner[["bl-data"]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
+                                   paste0("DATASET <- ", q(dataset))), collapse = "\n")
+  }
+  regions <- c(`bl-expect` = paste(c("# Read from the SAS job's %BOOTREG RESAMPL=, the valid models the runner asks for.",
+                                     paste0("EXPECT_BOOT <- ", s$n_rep)), collapse = "\n"))
+  for (name in names(runner)) parse(text = runner[[name]])
+  parse(text = regions[[1L]])
+  result(translated = row(read, text[read], "The %BOOTREG call, read for the runner's model and screen and the report's EXPECT_BOOT."),
+         extra = row(rep(NA_integer_, length(notes)), rep("%BOOTREG", length(notes)), notes),
+         regions = regions, runner = runner)
+}
