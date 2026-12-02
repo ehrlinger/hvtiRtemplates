@@ -141,7 +141,9 @@ Edit these values for this study before rendering.
 #
 # For a single unchunked run, set EXPECT_CHUNKS to 1.
 EXPECT_CHUNKS <- 25     # EDIT: how many chunks you launched
+# MIGRATE-BEGIN: bh-expect
 EXPECT_BOOT   <- 500    # EDIT: %hazboot(resampl=) -- total replicates wanted
+# MIGRATE-END: bh-expect
 
 # EDIT: the file-name prefix your runner wrote its chunks under. It must match
 # the runner exactly: boot_chunk_files() quotes this literally and a prefix that
@@ -165,6 +167,7 @@ KEY <- NULL
 # often a variable must survive to be worth carrying forward.
 RETAIN_PCT <- 50
 
+# MIGRATE-BEGIN: bh-phase
 # EDIT: how a term's name splits into phase and variable. Terms are named
 # `<phase>.<variable>`, so one variable offered to two phases is two independent
 # screening decisions and must not be pooled into one row.
@@ -175,6 +178,7 @@ RETAIN_PCT <- 50
 # reports a multiphase hazard screen, and every table and the figure below
 # assume a phase column throughout. PHASE_OF must name a real rule here.
 PHASE_OF <- function(term) sub("[.].*$", "", term)
+# MIGRATE-END: bh-phase
 
 # Concept groups to report. Empty by default, because a cluster may name only
 # terms some replicate carried, and which rare terms a small run reaches cannot
