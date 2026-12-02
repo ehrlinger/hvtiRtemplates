@@ -233,6 +233,24 @@ test_that("a column the DATA steps make, or an event count, keeps the model's ma
   expect_true(any(grepl("The event is not a number", bh_section(out$report, "Unresolved"), fixed = TRUE)))
 })
 
+test_that("a 0/1 factor event, which hazard() refuses as a multistate response, keeps the model's markers", {
+  skip_if_not(!is.null(.hz_translator()))
+  root <- migration_study_fixture()
+  built <- utils::read.csv(file.path(root, "datasets", "built.csv"))
+  built$dead <- factor(built$dead, levels = c(0L, 1L))
+  # The premise: the runner's base fit, given this column, stops.
+  withr::local_package("TemporalHazard")
+  expect_error(suppressWarnings(hazard(survival::Surv(iv_dead, dead) ~ 1, data = built, dist = "multiphase",
+                                       phases = list(constant = hzr_phase("constant")), fit = TRUE)))
+  # read_built() of a CSV cannot return a factor, so the registered dataset is given as one.
+  testthat::local_mocked_bindings(.dc_tables_dataset = function(root, input) {
+    list(dataset = "built", data = built, reason = "")
+  })
+  out <- bh_migrate(bh_job(), root = root)
+  for (name in bh_model_regions) expect_identical(bh_region(out$runner, name), bh_template_region(name), info = name)
+  expect_true(any(grepl("The event is not a number", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
 test_that("a candidate that is the time or event column is left for review", {
   skip_if_not(!is.null(.hz_translator()))
   bh_refused(bh_migrate(bh_job(model = bh_model(early = "age, dead"))), "its time or event column as a candidate")
