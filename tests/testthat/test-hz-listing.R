@@ -83,3 +83,44 @@ test_that("hz says so, rather than stopping, when the Hessian gives no standard 
   expect_identical(dim(env$V_sas), c(0L, 0L))
   expect_identical(dim(env$R_sas), c(0L, 0L))
 })
+
+test_that("hz gives an empty nomogram and a note, rather than stopping, when no horizon remains (#696 review)", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("noconserve")
+  utils::capture.output(suppressWarnings(hazard_run("hz", "edit-estimates", env)))
+  max_t <- max(env$d[[env$TIME]])
+  for (se in c(TRUE, FALSE)) {
+    env$se_available <- se
+    for (h in list(NULL, max_t + 1:2)) {
+      env$HORIZONS <- h
+      # Each pass records tbl-nomogram again, as one render never does.
+      run_state <- hvtiRtemplates:::.run_state
+      run_state$exhibits <- NULL
+      out <- utils::capture.output(hazard_run("hz", c("tbl-nomogram", "nomogram-note"), env))
+      expect_identical(nrow(env$nomogram), 0L)
+      expect_true(any(grepl("No horizon to report", out, fixed = TRUE)))
+    }
+  }
+})
+
+test_that("hz labels its figures in the unit ONE_DAY names, not always years (#696 review)", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("tbl-data")
+  # The default horizons are 30 days, 3 and 6 months and whole years, in TIME's unit.
+  expect_equal(env$HORIZONS, c(30 / 365.2425, 0.25, 0.5, 1:10))
+  labels <- list(c(1 / 365.2425, "Years", "%/year"), c(12 / 365.2425, "Months", "%/month"), c(1, "Days", "%/day"),
+                 c(7, "Time", "% per unit of time"))
+  for (l in labels) {
+    env$ONE_DAY <- as.numeric(l[[1L]])
+    utils::capture.output(suppressWarnings(hazard_run("hz", "tbl-cohort", env)))
+    expect_identical(c(env$.time_lab, env$.rate_lab), l[2:3])
+  }
+})

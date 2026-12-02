@@ -231,10 +231,10 @@ EXPECTED <- NULL
 
 # Optional: the times, in TIME's unit, at which the nomogram below gives survival
 # and hazard with their limits, as a SAS job's %hazpred step printed them. The
-# default is 30 days, 3 and 6 months, then yearly, FOR TIME IN YEARS: rescale it
-# for another unit, as ONE_DAY is above. A time past the longest follow-up is
-# left out, because the fit has no data there to speak for it.
-HORIZONS <- c(30 / 365.2425, 3 / 12, 6 / 12, 1:10)
+# default is 30 days, 3 and 6 months, then yearly to 10 years, written in days
+# and multiplied by ONE_DAY, so it holds whatever TIME's unit is. A time past the
+# longest follow-up is left out, because the fit has no data there to speak for it.
+HORIZONS <- c(30, 365.2425 / 4, 365.2425 / 2, 365.2425 * 1:10) * ONE_DAY
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -297,6 +297,12 @@ if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, e
 # never corrects it, and every job reading the cohort must see the same follow-up.
 # Only rows the cohort counts are checked: a row with no EVENT is not analyzed.
 .zero <- hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)
+# The unit the figures label time and hazard with, read from ONE_DAY so it cannot
+# disagree with it: a fit in days must not be drawn as though it were in years.
+.unit <- c(years = 1 / 365.2425, months = 12 / 365.2425, days = 1)
+.unit <- names(.unit)[abs(ONE_DAY / .unit - 1) < 0.01]
+.time_lab <- if (length(.unit)) tools::toTitleCase(.unit) else "Time"
+.rate_lab <- if (length(.unit)) paste0("%/", sub("s$", "", .unit)) else "% per unit of time"
 .t <- as.numeric(d[[TIME]])[!is.na(d[[EVENT]])]
 .n_zero <- sum(.t == 0, na.rm = TRUE) - sum(.zero)
 .n_neg  <- sum(.t < 0, na.rm = TRUE)
@@ -1063,6 +1069,26 @@ if ("status" %in% names(resp)) {
 knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
 ```
 
+```{r}
+#| label: expected-events-note
+#| results: asis
+# unnumbered: a callout, not a table
+# An event at time zero is fitted on (0, ONE_DAY], and this table and the
+# expected-minus-observed figure below count it as an exact event at ONE_DAY,
+# as a SAS job counts it at the small positive time it gives it. That is close
+# to the fitted likelihood, not the same, so the report says so beside them.
+if (any(.zero) && "status" %in% names(resp)) {
+  callout("note", "Events at time zero are counted at one day", sprintf(paste(
+    "The %s event(s) at a time of zero were fitted as interval-censored on (0, %s], and this table and the",
+    "expected-minus-observed figure count them as exact events at %s, the upper bound of that interval.",
+    "The counts approximate the fitted likelihood rather than reproduce it.%s"),
+    sum(.zero), format(ONE_DAY, digits = 4), format(ONE_DAY, digits = 4),
+    if (conservation$applied[[1L]]) "" else
+      " Conservation was not applied to this fit, so the expected total need not equal the observed count."
+  ))
+}
+```
+
 ## Estimates
 
 ```{r}
@@ -1268,7 +1294,7 @@ if ("status" %in% names(resp)) {
 .fig <- .fig +
   ggplot2::geom_line() +
   ggplot2::scale_y_continuous(limits = c(0, 100)) +
-  ggplot2::labs(x = "Years", y = "Survival (%)") +
+  ggplot2::labs(x = .time_lab, y = "Survival (%)") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-fit")
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-fit.png"), "figure")
@@ -1290,7 +1316,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-fit.png"), "figure")
 .fig <- ggplot2::ggplot(.haz, ggplot2::aes(x = .data$time, y = .data$hazard)) +
   ggplot2::geom_line() +
   ggplot2::coord_cartesian(ylim = c(0, .top)) +
-  ggplot2::labs(x = "Years", y = "Hazard (%/year)") +
+  ggplot2::labs(x = .time_lab, y = paste0("Hazard (", .rate_lab, ")")) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-hazard")
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard.png"), "figure")
@@ -1335,7 +1361,7 @@ if ("status" %in% names(resp)) {
                                     inherit.aes = FALSE, color = "grey40")
 }
 .fig <- .fig +
-  ggplot2::labs(x = "Years", y = "Cumulative hazard", color = NULL) +
+  ggplot2::labs(x = .time_lab, y = "Cumulative hazard", color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +
   # The manuscript theme hides the legend; the phases need it to be read.
   ggplot2::theme(legend.position = "bottom")
@@ -1383,7 +1409,7 @@ if ("status" %in% names(resp)) {
 .fig <- .fig +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
-  ggplot2::labs(x = "Years (log scale)", y = "Cumulative hazard (log scale)") +
+  ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = "Cumulative hazard (log scale)") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-cumhaz-log")
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-log.png"), "figure")
@@ -1404,7 +1430,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-log.png"), "figur
   ggplot2::geom_line(ggplot2::aes(y = .data$fit)) +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
-  ggplot2::labs(x = "Years (log scale)", y = "Hazard (%/year, log scale)") +
+  ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = paste0("Hazard (", .rate_lab, ", log scale)")) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-hazard-log")
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard-log.png"), "figure")
@@ -1443,7 +1469,8 @@ if (any(abs(.slope$total[.pos] - .total_h[.pos]) / .total_h[.pos] > 1e-4)) {
   ggplot2::scale_linetype_manual(values = c(`TRUE` = "solid", `FALSE` = "dashed"), guide = "none") +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
-  ggplot2::labs(x = "Years (log scale)", y = "Hazard (%/year, log scale)", color = NULL) +
+  ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = paste0("Hazard (", .rate_lab, ", log scale)"),
+                color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +
   ggplot2::theme(legend.position = "bottom")
 save_figure(.fig, "hz-phase-hazard")
@@ -1480,7 +1507,7 @@ if ("status" %in% names(resp)) {
     ggplot2::facet_wrap(~phase, scales = "free_y") +
     ggplot2::scale_x_log10() +
     ggplot2::scale_y_log10() +
-    ggplot2::labs(x = "Years (log scale)", y = "Cumulative hazard (log scale)") +
+    ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = "Cumulative hazard (log scale)") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   save_figure(.fig, "hz-phase-components")
   hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-components.png"), "figure")
@@ -1514,7 +1541,7 @@ if ("status" %in% names(resp)) {
   .fig <- ggplot2::ggplot(.running, ggplot2::aes(x = .data$time, y = .data$expected - .data$observed)) +
     ggplot2::geom_hline(yintercept = 0, linetype = "dashed") +
     ggplot2::geom_step() +
-    ggplot2::labs(x = "Years", y = "Expected minus observed events") +
+    ggplot2::labs(x = .time_lab, y = "Expected minus observed events") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   save_figure(.fig, "hz-conservation")
   hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-conservation.png"), "figure")
@@ -1537,9 +1564,12 @@ if ("status" %in% names(resp)) {
 .horizons <- HORIZONS[HORIZONS > 0 & HORIZONS <= .max_t]
 .dropped <- setdiff(HORIZONS, .horizons)
 .newd <- data.frame(time = .horizons)
-# A fit whose Hessian could not be inverted gives estimates with no limits.
+# A fit whose Hessian could not be inverted gives estimates with no limits; no
+# horizon at all (HORIZONS NULL, or every one past follow-up) gives an empty table.
 .limits <- function(type, ...) {
-  if (se_available) {
+  if (!length(.horizons)) {
+    data.frame(fit = numeric(0), lower = numeric(0), upper = numeric(0))
+  } else if (se_available) {
     predict(fit_det, newdata = .newd, type = type, se.fit = TRUE, level = 0.68268948, ...)
   } else {
     data.frame(fit = unname(predict(fit_det, newdata = .newd, type = type)), lower = NA_real_, upper = NA_real_)
@@ -1564,7 +1594,12 @@ knitr::kable(nomogram, digits = c(4, 1, 1, 1, 2, 2, 2), row.names = FALSE)
 #| label: nomogram-note
 #| results: asis
 # unnumbered: a callout, not a table
-if (length(.dropped)) {
+if (!length(.horizons)) {
+  callout("note", "No horizon to report", if (length(HORIZONS)) sprintf(
+    "The longest follow-up is %s, and every horizon in `HORIZONS` lies past it, so the nomogram is empty.",
+    format(.max_t, digits = 4)
+  ) else "`HORIZONS` is NULL, so the nomogram is empty.")
+} else if (length(.dropped)) {
   callout("note", "Horizons past the end of follow-up are left out", sprintf(
     "The longest follow-up is %s, so %s of the horizons in `HORIZONS` (%s) would be extrapolation and are not shown.",
     format(.max_t, digits = 4), length(.dropped), paste(format(.dropped, digits = 4), collapse = ", ")
