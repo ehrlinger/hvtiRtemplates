@@ -93,6 +93,9 @@ DATASET <- "match_set"
 # are dropped and counted in the data table.
 #   JOIN_VARS: the matched-set columns each joined row carries; NULL carries
 #     all, and a column both datasets have stops, so list only those needed.
+#     This job needs ps, match, pair_id, weight and the treatment column from
+#     the matched set, and TIME and EVENT from whichever dataset holds them;
+#     leaving one out stops at the next chunk, naming the column.
 #   REDUCE: list(rule = "last", by = "fu_date") keeps one record per patient
 #     ("first", or "nearest" with to = a cohort date column). A tie stops.
 #     This job needs one row per patient, so a long JOIN without REDUCE stops here.

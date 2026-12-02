@@ -131,9 +131,15 @@ test_that("an unmatched treated patient with no outcome is still counted as unma
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cox_fixture()
   ms <- readRDS(s$match_set)
+  # Unmatch one whole pair, so the case exists whatever the fixture's caliper left out.
+  pair <- ms$pair_id[which(ms$match == 1L)[1]]
+  in_pair <- which(ms$pair_id == pair)
+  ms$match[in_pair] <- 0L
+  ms$pair_id[in_pair] <- NA
+  saveRDS(ms, s$match_set)
   before <- cox_eval(s$job)$.n_unmatched_treated
-  skip_if(before == 0L, "the fixture's match left no treated patient unmatched")
-  ms$iv_dead[which(ms$match == 0L & ms$treatment == "treated")[1]] <- NA
+  expect_gte(before, 1L)
+  ms$iv_dead[in_pair[ms$treatment[in_pair] == "treated"]] <- NA
   saveRDS(ms, s$match_set)
   expect_identical(cox_eval(s$job)$.n_unmatched_treated, before)
 })
@@ -149,6 +155,24 @@ test_that("a long JOIN without REDUCE stops, since the job models one row per pa
     root = s$root, file = "echo.csv", dataset = "echo", role = "named", kind = "ancillary", key_cols = c("ccfid", "echo_day")
   )))
   expect_error(cox_eval(s$job), "this job models one row per patient")
+})
+
+test_that("a wide JOIN keeps every patient and the bundle record, so the fits run", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  skip_if_not_installed("arrow")
+  s <- cox_fixture('JOIN <- "extra"')
+  ms <- readRDS(s$match_set)
+  extra <- data.frame(ccfid = ms$ccfid[1:5], bmi = 25)
+  utils::write.csv(extra, file.path(hvtiRutilities::study_dir("datasets", s$root), "extra.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = s$root, file = "extra.csv", dataset = "extra", role = "named", kind = "ancillary", key_cols = "ccfid"
+  )))
+  env <- cox_eval(s$job)
+  # read_job_data() re-attaches ps_bundle after the join, so the bundle check reads cm-match's record.
+  expect_identical(env$.made_by, attr(ms, "ps_bundle", exact = TRUE))
+  expect_true("bmi" %in% names(env$d))
+  expect_identical(nrow(env$d), nrow(ms))
+  expect_identical(env$hr_table$n_control[1] + env$hr_table$n_treated[1], nrow(ms))
 })
 
 test_that("a group with no events among the matched patients stops", {
