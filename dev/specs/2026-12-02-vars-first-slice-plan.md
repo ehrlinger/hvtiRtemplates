@@ -59,8 +59,10 @@ step 3 follows 2; step 4 needs 1 and 2 merged and released.
   default>, into = <macro's naming>)`. Scale and offset are arguments, never computed from
   `d` (design section 10, point 3).
 - **The action record:** appended to an attribute on the returned data frame, working name
-  `"vars_actions"`, one list per action: the action, its input and output columns, its
-  arguments, and how many values it set. An aggregate action (later ones) adds the statistics
+  `"vars_actions"`, one list per action: the action, its input columns, the columns it
+  creates (`into`) and the existing columns it fills (`fills`, empty for a transform), its
+  arguments, and how many values it set. `into` and `fills` are the only columns an action may
+  write, and the hook enforces that (step 2). An aggregate action (later ones) adds the statistics
   it used. The attribute is the whole contract between an action and the hook, so step 2 can
   be written against a stub before step 1 lands.
 - **The refusal:** if `into` already exists, compare; equal within the tolerance does
@@ -87,30 +89,43 @@ step 3 follows 2; step 4 needs 1 and 2 merged and released.
   - **With `ANALYSIS_SET`, the read returns the subset** (`.read_job_source()` reads the analysis
     set's parquet in place of the study dataset), so running there would compute a screening mean
     or a missingness rate on the subset. Instead the hook reads the whole study dataset as well,
-    runs the pieces on it, and carries only the columns they added onto the analysis set's rows,
-    matched on the study's registered key. An analysis-set row with no built row stops, naming the
+    runs the pieces on it, and carries the columns they wrote onto the analysis set's rows,
+    matched on the study's registered key: each `into` column added, each `fills` column replaced
+    by its filled whole-build values. An analysis-set row with no built row stops, naming the
     count. **Read first** whether an analysis set's parquet keeps the registered key; if it does
     not, this slice refuses `vars` with `ANALYSIS_SET` (an error saying so, and a test) and the
     carry waits for hvtiRdatabuild to keep the key.
 - **The record:** the actions move from the data's attribute into the selection record as
-  `vars`, with the piece names beside them, and the attribute is removed from the data. "About
+  `vars`, with the piece names beside them, and the attribute is removed from the data. **The
+  hook adds a digest per piece** of the whole-build values of every column the piece wrote
+  (`into` and `fills`), rows ordered by the study key. The action record alone cannot show a
+  changed result: a piece whose arithmetic changed reports the same action, columns, arguments
+  and counts. The digest is of values, not code, so a comment edit in `R/vars.R` does not force a
+  rerun and a changed result always does. It is taken on the whole build, so it is the same
+  whatever a job's `WHERE` or analysis set. "About
   this run" prints one line per action.
 - **Downstream replay.** `.read_upstream_job_data()` passes the saved piece names to
   `read_job_data()`, so a downstream job rebuilds the transformed columns its upstream fit used,
-  from the study's `R/` as it stands. It then compares the action record it produced with the
-  saved one, and a difference stops: "The study's vars pieces changed since the upstream job ran;
+  from the study's `R/` as it stands. It then compares the action record and the digests it
+  produced with the saved ones, and a difference in either stops: "The study's vars pieces changed since the upstream job ran;
   rerun the upstream job." Without this the row, patient and key-hash checks all pass while the
   transformed columns are missing or different.
 - **Refused:** a piece that is not a function in the study's `R/`; a piece that adds or removes
   rows (design rule 2, `vars` never filters), or returns something that is not a data frame; a
-  piece that overwrites a column it did not create. Each stops, saying which piece.
+  piece that changes a column its record does not name in `into` or `fills`; and a fill that
+  changes a value that was not missing, since a fill only replaces missing values. Each stops,
+  saying which piece and which column.
 - **Tests,** with stub pieces and no dependency on hvtiRdatabuild: an aggregate computed by a
   stub sees every built row though `WHERE` keeps few; **the same with `ANALYSIS_SET`**, where the
   stub's mean is the whole build's and not the subset's (or the refusal, if the key is absent); a
   join after `vars` carries its columns; the record round-trips; `vars = NULL` leaves the
   selection identical; **upstream to downstream end to end**: an upstream job with `vars` saves
   its output, a downstream job rereads it and holds the same transformed columns, and editing the
-  stub between the two stops the downstream read; and each refusal.
+  stub between the two stops the downstream read, **including an edit that changes the values
+  and leaves the action record identical**, which only the digest catches; **a fill stub**
+  replaces missing values in an existing column, without and with `ANALYSIS_SET`, where the
+  filled values are the whole build's; and each refusal, a fill touching a non-missing value
+  among them.
 
 ### Step 3. The study's `R/vars.R` (hvtiRtemplates)
 
