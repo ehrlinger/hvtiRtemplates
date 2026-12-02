@@ -438,16 +438,26 @@ make_phases <- function(hold_shapes) {
   # computed, and may not be named in `fixed`); cdf and hazard hold t_half, nu
   # and m; constant has none. A phase object has no `par` field to read them
   # from, and reading one held nothing, so stage 1 was stage 2.
-  lapply(p, function(ph) {
+  # A held shape is held at the value its phase declares, and hz saved its phases
+  # as specified, with their STARTING values. Each held shape therefore takes
+  # hz's estimate here; naming it in `fixed` alone held the starting value.
+  est <- coef(hz_fit)
+  for (nm in names(p)) {
+    ph <- p[[nm]]
     derived <- switch(if (is.null(ph$constraint)) "none" else ph$constraint,
                       alpha_gamma_eta = "alpha", eta_gamma = "eta", character(0))
     shapes <- switch(ph$type,
                      g3 = setdiff(c("tau", "gamma", "alpha", "eta"), derived),
                      cdf = , hazard = c("t_half", "nu", "m"),
                      character(0))
+    for (s in shapes) {
+      log_name <- paste0(nm, ".log_", s)
+      ph[[s]] <- if (log_name %in% names(est)) exp(est[[log_name]]) else est[[paste0(nm, ".", s)]]
+    }
     ph$fixed <- union(ph$fixed, shapes)
-    ph
-  })
+    p[[nm]] <- ph
+  }
+  p
 }
 knitr::kable(data.frame(
   parameter = names(coef(hz_fit)),
