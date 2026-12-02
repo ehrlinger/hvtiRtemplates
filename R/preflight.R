@@ -17,6 +17,21 @@
                 error = function(e) NA_character_)
   if (is.character(v) && length(v) == 1L && !is.na(v)) v else NA_character_
 }
+# What renv::record() should be given for an installed package: the GitHub remote it was installed from
+# ("user/repo@sha"), or "package@version" for one from a package repository. A GitHub package recorded as
+# "package@version" would be written to the lock as a repository package, which a restore then cannot find.
+.installed_remote <- function(p) {
+  tryCatch(suppressWarnings(utils::packageDescription(p, lib.loc = .libPaths(),
+                                                      fields = c("RemoteType", "RemoteUsername", "RemoteRepo",
+                                                                 "RemoteSha"))),
+           error = function(e) NULL)
+}
+.record_spec <- function(p, h) {
+  d <- .installed_remote(p)
+  gh <- is.list(d) && identical(d$RemoteType, "github") &&
+    all(vapply(d[c("RemoteUsername", "RemoteRepo", "RemoteSha")], function(x) is.character(x) && !is.na(x), NA))
+  if (gh) sprintf("%s/%s@%s", d$RemoteUsername, d$RemoteRepo, d$RemoteSha) else sprintf("%s@%s", p, h)
+}
 .renv_project <- function() Sys.getenv("RENV_PROJECT")
 .always_needed <- function() c("quarto", "knitr", "rmarkdown", "hvtiRtemplates", "hvtiRutilities")
 
@@ -84,8 +99,10 @@
   vapply(lock$Packages, function(p) if (is.character(p$Version) && length(p$Version) == 1L) p$Version else NA_character_, "")
 }
 
-# hvtiR::update() installs and records the family, which hvtiR::members() lists. hvtiR is not a dependency of this
-# package, so the family is named here. Any other package it leaves alone, so naming it there was a no-op (#612).
+# hvtiR::update() installs the family, which hvtiR::members() lists. hvtiR is not a dependency of this package, so the
+# family is named here. Any other package it leaves alone, so naming it there was a no-op (#612). It installs only a
+# member that is missing or behind GitHub, and does nothing for one already installed and current, so it is named only
+# for a member that is not installed.
 .family_member <- function(p) grepl("^hvti", p) || p %in% c("ggRandomForests", "TemporalHazard", "ggBoostedTrees")
 
 # The command that brings a package's library copy and its renv.lock record into step. h is the installed version and
@@ -98,12 +115,12 @@
 # one-package record avoids.
 .package_fix <- function(p, h, l, declare = TRUE) {
   newer <- !is.na(h) && !is.na(l) && numeric_version(h) > numeric_version(l)
-  if (.family_member(p) && (is.na(l) || newer)) return("hvtiR::update()")
+  if (.family_member(p) && is.na(h) && is.na(l)) return("hvtiR::update()")
   if (!is.na(l) && (is.na(h) || !newer)) return(sprintf('renv::restore(packages = "%s")', p))
   record <- if (is.na(h)) {
     sprintf('renv::install("%s"); renv::record(paste0("%s@", packageVersion("%s")))', p, p, p)
   } else {
-    sprintf('renv::record("%s@%s")', p, h)
+    sprintf('renv::record("%s")', .record_spec(p, h))
   }
   if (declare) paste0(sprintf('hvtiRutilities::study_declare("%s"); ', p), record) else record
 }
