@@ -140,7 +140,7 @@ window_table <- function(n_negative) {
                close_source = "estimated")
   meta$n_opyrs_negative <- n_negative
   testthat::local_mocked_bindings(hv_followup_panels = function(...) list(meta = meta), .package = "hvtiPlotR")
-  env <- list2env(list(d = data.frame(), OPYRS = "iv_opyrs", OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = NULL,
+  env <- list2env(list(dc_data = data.frame(), OPYRS = "iv_opyrs", OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = NULL,
                        PANELS = list(), EVENTS = list()))
   eval(parse(text = chunk("window")), env)
   paste(utils::capture.output(eval(parse(text = chunk("tbl-window")), env)), collapse = "\n")
@@ -160,7 +160,7 @@ test_that("dc-eda's window table carries the same row", {
   expect_true(any(grepl(".before <- fp$meta$n_opyrs_negative", lines, fixed = TRUE)))
   # and dc-gfup's count of patients whose origin no operation date confirms
   expect_true(any(grepl("origin not checked (no operation date)", lines, fixed = TRUE)))
-  expect_true(any(grepl("sum(!is.na(d[[OPYRS]]) & is.na(d[[OPDATE]]))", lines, fixed = TRUE)))
+  expect_true(any(grepl("sum(!is.na(dc_data[[OPYRS]]) & is.na(dc_data[[OPDATE]]))", lines, fixed = TRUE)))
 })
 
 test_dc_gfup_window <- function(close_date) {
@@ -168,7 +168,7 @@ test_dc_gfup_window <- function(close_date) {
   lines <- readLines(job, warn = FALSE)
   start <- match("#| label: window", lines)
   end <- start + match("```", lines[-seq_len(start)])
-  env <- list2env(list(d = hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3), OPYRS = "iv_opyrs",
+  env <- list2env(list(dc_data = hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3), OPYRS = "iv_opyrs",
                        OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = close_date, EVENTS = list(), ECHO = NULL,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
@@ -184,7 +184,7 @@ gfup_origin_window <- function(origin_year) {
   end <- start + match("```", lines[-seq_len(start)])
   d <- hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3)
   d$dt_surg <- as.Date("1990-01-01") + d$iv_opyrs * 365.2425
-  env <- list2env(list(d = d, OPYRS = "iv_opyrs", OPDATE = "dt_surg", ORIGIN_YEAR = origin_year,
+  env <- list2env(list(dc_data = d, OPYRS = "iv_opyrs", OPDATE = "dt_surg", ORIGIN_YEAR = origin_year,
                        CLOSE_DATE = NULL, EVENTS = list(), ECHO = NULL,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
@@ -243,7 +243,7 @@ gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_t
   env <- new.env(parent = globalenv())
   # The factor tbl-qc-group builds, which needs the job's record to run.
   if (!is.null(group)) env$group_values <- factor(d[[group]])
-  list2env(list(d = d, EVENT = "dead", OPYRS = "iv_opyrs", OPDATE = opdate,
+  list2env(list(dc_data = d, EVENT = "dead", OPYRS = "iv_opyrs", OPDATE = opdate,
                 ORIGIN_YEAR = if (is.null(opdate)) 1990 else NULL, CLOSE_DATE = NULL,
                 ECHO = echo, EVENTS = events,
                 PANELS = list(all = list(status = "dead", time = "iv_dead", title = "All deaths")),

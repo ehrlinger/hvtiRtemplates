@@ -286,7 +286,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -328,7 +330,7 @@ before sharing a report that contains an identifier.
 # The checks are hvtiRutilities::followup_check(), the function the EDA report
 # calls too, so the two reports cannot disagree. It checks every choice above
 # before computing anything, and names every missing column at once.
-fc <- hvtiRutilities::followup_check(d, time_cols = FOLLOWUP, event_col = EVENT, id_col = IDENTIFIER,
+fc <- hvtiRutilities::followup_check(dc_data, time_cols = FOLLOWUP, event_col = EVENT, id_col = IDENTIFIER,
                                      max_rows = MAX_REVIEW_ROWS, stats = .followup_stats)
 cohort_counts <- fc$cohort
 review_rows <- fc$review
@@ -359,7 +361,7 @@ if (!is.null(IDENTIFIER)) {
   out <- do.call(rbind, rows)
   out[order(match(out$interval, unique(out$interval))), , drop = FALSE]
 }
-followup_table <- .followup_table(fc, d, EVENT)
+followup_table <- .followup_table(fc, dc_data, EVENT)
 ```
 
 ```{r}
@@ -402,8 +404,8 @@ above. The event and censored split stays in that table.
 #| eval: !expr '!is.null(GROUP)'
 #| include: !expr '!is.null(GROUP)'
 .selection <- attr(job_data$record, "selection")
-hvtiRtemplates:::.refuse_display(GROUP, hvtiRtemplates:::.no_values(d, .selection$id, .selection$key), "GROUP")
-if (!is.character(GROUP) || length(GROUP) != 1L || !GROUP %in% names(d)) {
+hvtiRtemplates:::.refuse_display(GROUP, hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key), "GROUP")
+if (!is.character(GROUP) || length(GROUP) != 1L || !GROUP %in% names(dc_data)) {
   stop("GROUP names ", toString(GROUP), ", which the data does not have. Name one column, or set GROUP <- NULL.",
        call. = FALSE)
 }
@@ -411,7 +413,7 @@ if (!is.character(GROUP) || length(GROUP) != 1L || !GROUP %in% names(d)) {
 # and every patient is counted. A study whose column already holds that value gets the
 # next free label, so no patient joins a group that is not theirs. A factor keeps its own
 # level order. The figures facet by these.
-group_values <- d[[GROUP]]
+group_values <- dc_data[[GROUP]]
 .group_levels <- as.character(if (is.factor(group_values)) levels(group_values) else sort(unique(group_values[!is.na(group_values)])))
 if (anyNA(group_values)) {
   .no_group <- setdiff(c("(missing)", "(no value)", "(NA)"), .group_levels)
@@ -427,7 +429,7 @@ if (anyNA(group_values)) {
 # proc_means() returns the class column under its own name, beside n, mean, variable and
 # the rest, so the group goes in under a name no study column has; the heading is
 # restored below, and marked "(group)" where it would repeat a column of this table.
-.gd <- d[FOLLOWUP]
+.gd <- dc_data[FOLLOWUP]
 .gd$.gfup_group <- group_values
 .gm <- hvtiRutilities::proc_means(.gd, var_cols = FOLLOWUP, class_cols = ".gfup_group", stats = .followup_stats)
 group_table <- data.frame(interval = .gm$variable, group = as.character(.gm$.gfup_group), n = .gm$n, missing = .gm$nmiss,
@@ -458,7 +460,7 @@ itself.
 # render says so too.
 panel_counts <- list()
 fp <- tryCatch(
-  hvtiPlotR::hv_followup_panels(d, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
+  hvtiPlotR::hv_followup_panels(dc_data, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
                                 panels = PANELS, events = EVENTS, close_date = CLOSE_DATE,
                                 echo_time_col = ECHO),
   error = function(e) e
@@ -474,7 +476,7 @@ if (figure_drawn) {
   # A patient with an operation year but no operation date is drawn at the origin above,
   # which nothing about that patient confirms. Count them, so the window table and a
   # warning say how many points rest on an unchecked origin.
-  .unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(d[[OPYRS]]) & is.na(d[[OPDATE]]))
+  .unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(dc_data[[OPYRS]]) & is.na(dc_data[[OPDATE]]))
   if (isTRUE(.unchecked > 0)) {
     warning(.unchecked, " patient(s) have ", OPYRS, " but no ", OPDATE, ", so their origin is not ",
             "checked against the operation date.", call. = FALSE)
@@ -515,7 +517,7 @@ if (figure_drawn) {
   hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
 })
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
-  list(hvtiRtemplates:::.identifiability_check(d, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
+  list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
   .positions
 ))))
 ```
@@ -558,10 +560,10 @@ and the table says how many patients have any.
 # days, the arithmetic hv_followup() draws its diagonal with, so the table and
 # the diagonal agree.
 .potential_row <- function(title, status, time) {
-  op <- as.Date(paste0(.origin_year, "-01-01")) + d[[OPYRS]] * 365.2425
+  op <- as.Date(paste0(.origin_year, "-01-01")) + dc_data[[OPYRS]] * 365.2425
   calendar <- pmax(as.numeric(close_date - op) / 365.2425, 0)
-  st <- d[[status]]
-  observed <- d[[time]]
+  st <- dc_data[[status]]
+  observed <- dc_data[[time]]
   keep <- !is.na(st) & !is.na(observed) & !is.na(calendar)
   st <- st[keep]
   observed <- observed[keep]
@@ -719,7 +721,7 @@ group_plots <- list()
 group_refused <- character()
 if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
-    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(d[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
+    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
                                                   close_date = close_date, echo_time_col = ECHO),
                     error = function(e) e)
@@ -815,9 +817,9 @@ if (length(group_refused)) {
 #| results: asis
 # unnumbered: each child chunk below carries its own label and caption
 .selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .selection$id, .selection$key)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key)
 hvtiRtemplates:::.refuse_display(CHECKS, .no_values, "CHECKS")
-unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(d))
+unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(dc_data))
 if (length(unknown_checks)) {
   stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), call. = FALSE)
 }
@@ -832,7 +834,7 @@ if (length(unknown_checks)) {
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
 }
 for (cc in CHECKS) {
-  .check <- as.data.frame(table(d[cc], useNA = "ifany"))
+  .check <- as.data.frame(table(dc_data[cc], useNA = "ifany"))
   .child("tbl", paste(cc, collapse = " by "), paste(cc, collapse = " by "), "knitr::kable(.check)")
   cat("\n")
 }

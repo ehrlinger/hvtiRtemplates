@@ -33,7 +33,7 @@ run_derive <- function(d = synthetic(),
   record <- structure(data.frame(step = character(), value = character()), selection = list(id = id, key = id))
   env <- list2env(
     list(
-      d = d, CATEGORICAL = categorical, CONTINUOUS = continuous,
+      dc_data = d, CATEGORICAL = categorical, CONTINUOUS = continuous,
       CORR_VARS = corr_vars, ID_COL = id_col, job_data = list(record = record)
     ),
     parent = baseenv()
@@ -169,4 +169,61 @@ test_that("an empty CORR_VARS skips the sweep without error", {
   corrs <- run_derive(corr_vars = character())$corrs
   expect_identical(nrow(corrs), 0L)
   expect_named(corrs, c("var1", "var2", "r", "n"))
+})
+
+# The Exploration chunks, parsed by label from the template, as derive_code is.
+explore_chunk <- function(label) {
+  at <- grep(paste0("^#\\| label: ", label, "$"), template_lines)
+  end <- at + which(template_lines[-seq_len(at)] == "```")[[1L]]
+  parse(text = template_lines[(at + 1L):(end - 1L)])
+}
+explore_labels <- c(rbind(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table")))
+
+test_that("dc-general's Exploration ships six switched-off chunks that save nothing and carry no EDIT marker", {
+  from <- grep("^## Exploration$", template_lines)
+  to <- grep("^#\\| label: provenance$", template_lines)
+  expect_length(from, 1L)
+  section <- template_lines[from:to]
+  expect_false(any(grepl("save_figure\\(|record_exhibit\\(|EDIT:|label: (tbl|fig)-", section)))
+  for (lab in explore_labels) {
+    at <- grep(paste0("^#\\| label: ", lab, "$"), template_lines)
+    expect_length(at, 1L)
+    expect_identical(template_lines[at + 1L], "#| eval: false", info = lab)
+  }
+  # The slot it replaces is gone.
+  expect_false(any(grepl("Other investigations", template_lines)))
+})
+
+test_that("a dc-general Exploration pair switched on prints a crosstab and a summary by group", {
+  env <- run_derive()
+  out <- utils::capture.output(for (lab in explore_labels[1:2]) print(eval(explore_chunk(lab), env)))
+  # Untouched, the pair counts the first categorical column and summarizes the first continuous ones.
+  expect_identical(env$.var, "female")
+  expect_identical(env$.vars, "age")
+  expect_true(any(grepl("female", out)))
+  expect_true(any(grepl("age", out)))
+  # With a grouping, the summary has a row per group.
+  eval(quote({
+    .x <- dc_data
+    .x$older <- ifelse(.x$age >= 60, "60 and older", "under 60")
+    .by <- "older"
+  }), env)
+  grouped <- eval(explore_chunk("explore-1-table"), env)
+  expect_match(paste(grouped, collapse = "\n"), "60 and older", fixed = TRUE)
+  expect_match(paste(grouped, collapse = "\n"), "under 60", fixed = TRUE)
+  # A job with no categorical or continuous group still runs the pair, printing nothing for the empty side.
+  none <- run_derive(categorical = list(), corr_vars = character())
+  expect_no_error(utils::capture.output(for (lab in explore_labels[1:2]) eval(explore_chunk(lab), none)))
+  expect_length(none$.var, 0L)
+})
+
+test_that("a dc-general Exploration pair refuses an identifier and flags a small group", {
+  env <- run_derive()
+  expect_error(env$explore_check(env$dc_data, cells = "female", by = "ccfid"), "identif")
+  expect_error(env$explore_check(env$dc_data, cells = "ccfid"), "identif")
+  sub <- env$dc_data
+  sub$few <- ifelse(seq_len(nrow(sub)) <= 2L, "few", "many")
+  note <- env$explore_check(sub, cells = "female", by = "few")
+  expect_match(note, "`few`", fixed = TRUE)
+  expect_match(note, "fewer than 5 patients", fixed = TRUE)
 })

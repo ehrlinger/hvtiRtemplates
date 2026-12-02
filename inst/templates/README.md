@@ -19,11 +19,11 @@ refuses to overwrite an existing job.
 | `40_graphs/lp-mirror.qmd` | mirrored histogram of a saved propensity score: all patients, under the matching weights, and matched | `40_graphs/` or `graphs/` |
 | `30_analyses/cm-cox.qmd` | the Cox model on `match_set`: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check | `30_analyses/` or `analyses/` |
 | `30_analyses/cm-match.qmd` | the 1:1 propensity match and its weights, registered as the dataset `match_set` | `30_analyses/` or `analyses/` |
-| `10_descriptive/dc-tables.qmd` | CORR Word tables and optional correlations: the statistician's formatted table, not the data check (that is `dc-eda`) | `10_descriptive/` or `descriptive/` |
+| `10_descriptive/dc-tables.qmd` | every `dc` template reads its cohort into `dc_data`. CORR Word tables and optional correlations: the statistician's formatted table, not the data check (that is `dc-eda`); its Exploration section tabulates a subset or a new grouping, ships switched off, and renders and saves nothing once turned on | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-gfup.qmd` | follow-up interval checks, potential follow-up and the goodness-of-follow-up figure, optionally summarized and drawn by a `GROUP` column | `10_descriptive/` or `descriptive/` |
-| `10_descriptive/dc-general.qmd` | general descriptive checks (base procedures) | `10_descriptive/` or `descriptive/` |
+| `10_descriptive/dc-general.qmd` | general descriptive checks (base procedures); its Exploration section holds crosstabs and summaries by group for a subset, switched off and saved nowhere | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-stddiff.qmd` | balance table: standardized differences between two groups, unadjusted, matched and weighted | `10_descriptive/` or `descriptive/` |
-| `10_descriptive/dc-eda.qmd` | the whole EDA report: overview, follow-up, then the continuous, percent and count sections, each with its table; the data check the SAS ODS tables were | `10_descriptive/` or `descriptive/` |
+| `10_descriptive/dc-eda.qmd` | the whole EDA report: overview, follow-up, then the continuous, percent and count sections, each with its table; the data check the SAS ODS tables were. Its Exploration section draws a subset's pages, switched off and saved nowhere | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-trends.qmd` | trends over operation year (EDA) | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/lg.qmd` | logit calibration: an event's group rates against six scales of a covariate, and the scale chosen for an `lm` job | `10_descriptive/` or `descriptive/` |
 | `30_analyses/hm.qmd` | multivariable hazard model | `30_analyses/` or `analyses/` |
