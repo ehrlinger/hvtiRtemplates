@@ -1015,9 +1015,9 @@ for (v in names(strata_fits)) {
 ## Not part of the standard analysis
 The curves below are a place to look at the data: a subgroup, a grouping the study
 choices do not name, a cutpoint to try. All six chunks ship with `#| eval: false`, so an
-untouched report shows nothing here. Turn a pair on by removing that line from both its
-chunks (the table reads the curve chunk's `.x` and `.by`); it then renders with the report
-and is saved nowhere, so none can reach a manuscript without a decision. A subgroup you
+untouched report shows only their folded code. Turn a pair on by removing that line from
+both its chunks (the table reads the curve chunk's `.x` and `.by`); it then renders with
+the report and is saved nowhere, so none can reach a manuscript without a decision. A subgroup you
 will report gets its own job, with its WHERE; ask the questions here first.
 :::
 
@@ -1034,9 +1034,8 @@ km_figure(.by, data = .x)
 ```
 
 ```{r}
-#| label: tbl-explore-1
+#| label: explore-1-table
 #| eval: false
-#| tbl-cap: "Exploration 1: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
                                          strata_col = .by, conf_level = CLEVEL))
@@ -1055,9 +1054,8 @@ km_figure(.by, data = .x)
 ```
 
 ```{r}
-#| label: tbl-explore-2
+#| label: explore-2-table
 #| eval: false
-#| tbl-cap: "Exploration 2: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
                                          strata_col = .by, conf_level = CLEVEL))
@@ -1076,9 +1074,8 @@ km_figure(.by, data = .x)
 ```
 
 ```{r}
-#| label: tbl-explore-3
+#| label: explore-3-table
 #| eval: false
-#| tbl-cap: "Exploration 3: survival at the horizons"
 # The horizons for the curve above, read from the same life table.
 as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
                                          strata_col = .by, conf_level = CLEVEL))

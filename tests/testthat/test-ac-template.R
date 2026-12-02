@@ -648,7 +648,7 @@ test_that("ac's Exploration chunks run and save nothing", {
   skip_ac()
   env <- ac_run(ac_cohort())
   before <- list.files(env$.root, recursive = TRUE)
-  utils::capture.output(hazard_run("ac", c(rbind(paste0("explore-", 1:3), paste0("tbl-explore-", 1:3))), env))
+  utils::capture.output(hazard_run("ac", c(rbind(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table"))), env))
   expect_identical(list.files(env$.root, recursive = TRUE), before)
   src <- readLines(hazard_template("ac"), warn = FALSE)
   from <- grep("^## Exploration", src)
@@ -656,7 +656,7 @@ test_that("ac's Exploration chunks run and save nothing", {
   to <- grep("#\\| label: methods", src)
   expect_false(any(grepl("save_figure\\(|record_exhibit\\(", src[from:to])))
   # They ship switched off, so an untouched report renders no exploration; hazard_run() ignores the option.
-  for (lab in c(paste0("explore-", 1:3), paste0("tbl-explore-", 1:3))) {
+  for (lab in c(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table"))) {
     at <- grep(paste0("^#\\| label: ", lab, "$"), src)
     expect_length(at, 1L)
     expect_identical(src[at + 1L], "#| eval: false", info = lab)
