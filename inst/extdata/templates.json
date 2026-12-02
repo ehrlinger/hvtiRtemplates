@@ -309,6 +309,7 @@
       "r_exemplars": 2,
       "r_jobs": 2,
       "upstream": [
+        "lm-propensity_binary",
         "cm-match"
       ],
       "downstream": [],

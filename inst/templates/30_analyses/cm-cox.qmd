@@ -33,7 +33,7 @@ every job reads the same pairs. Balance is not repeated here: run `dc-stddiff`
 with `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`.
 
 One outcome per job. `SUBJECT` names the outcome, so a second outcome is a
-second job, `add_job("cm.cox", "<outcome>", "matched")`.
+second job, scaffolded with that outcome as its subject.
 
 <!-- EDIT: scaffold this job with the outcome as its subject,
      add_job("cm.cox", "death", "matched"), and point MODEL_SET at the set of
@@ -86,6 +86,21 @@ save_figure <- function(plot, name, width = 6, height = 4) {
 # read the file it wrote, DATASET <- "match_set.rds"; a final render refuses
 # an unregistered file.
 DATASET <- "match_set"
+
+# Optional, and needs no edit: NULL reads the matched set alone. To bring the
+# outcome in from a registered ancillary dataset, name it in JOIN. The matched
+# set decides the patients, one row each; the joined records of other patients
+# are dropped and counted in the data table.
+#   JOIN_VARS: the matched-set columns each joined row carries; NULL carries
+#     all, and a column both datasets have stops, so list only those needed.
+#   REDUCE: list(rule = "last", by = "fu_date") keeps one record per patient
+#     ("first", or "nearest" with to = a cohort date column). A tie stops.
+#     This job needs one row per patient, so a long JOIN without REDUCE stops here.
+#   JOIN_KEY: overrides the joined dataset's registered key.
+JOIN <- NULL
+JOIN_VARS <- NULL
+REDUCE <- NULL
+JOIN_KEY <- NULL
 
 # EDIT: the lm-propensity_binary bundle the match was made on: its file, and
 # its set, "<subject>-<type>" as that job was scaffolded. This job's SUBJECT
@@ -154,9 +169,11 @@ if (!inherits(bundle, "ps_logistic") || !all(c(.meta$id_col, .meta$treatment_col
 # An unregistered match_set (cm-match rendered with REGISTER <- FALSE) is read
 # as a draft: this job's draft renders, and its final render refuses it.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, id_col = .id, one_row_per_patient = TRUE)
+job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, id_col = .id, join = JOIN, join_cols = JOIN_VARS,
+                                          reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
 d <- job_data$data
-.provenance_data <- c(.provenance_data, list(job_data$provenance))
+.provenance_data <- c(.provenance_data, list(job_data$provenance),
+                      if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
@@ -303,7 +320,7 @@ hr_table <- do.call(rbind, lapply(names(fits), function(nm) {
 }))
 .shown <- hr_table
 .shown$ci <- sprintf("%.2f to %.2f", .shown$lower, .shown$upper)
-.shown$p <- format.pval(.shown$p, digits = 2, eps = 0.001)
+.shown$p <- hvtiRtemplates:::.format_p(.shown$p)
 knitr::kable(
   .shown[, c("analysis", "n_control", "events_control", "n_treated", "events_treated", "hr", "ci", "p", "variance")],
   digits = 2, row.names = FALSE,
@@ -340,12 +357,13 @@ cat("\n")
 
 ```{r}
 #| label: km-figure
+# unnumbered: defines the drawing; the two figures below call it
 # One drawing for both figures, so the matched and weighted curves look alike.
 # The at-risk counts are patients under observation, unweighted, in both.
 km_figure <- function(x, weights = NULL) {
   km <- hvtiPlotR::hv_survival(x, time_col = "time", event_col = "event", group_col = "arm",
                                report_times = REPORT_TIMES, weights_col = weights)
-  curve <- plot(km) + hvtiPlotR::theme_hv_manuscript() +
+  curve <- plot(km) + hvtiPlotR::theme_hv_manuscript(base_size = 12) +
     ggplot2::labs(x = paste0("Time (", TIME_UNIT, ")"), y = "Freedom from event", color = NULL, fill = NULL) +
     ggplot2::theme(legend.position = "top")
   hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(km))
@@ -405,7 +423,7 @@ if (isTRUE(.ph_p < 0.05)) {
   ggplot2::geom_line(data = .smooth, ggplot2::aes(.data$x, .data$y)) +
   ggplot2::geom_hline(yintercept = stats::coef(fits$Matched)[[1L]], linetype = "dashed") +
   ggplot2::labs(x = "Time (Kaplan-Meier scale)", y = "Beta(t) for treatment") +
-  hvtiPlotR::theme_hv_manuscript()
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "cm-cox-schoenfeld", width = 6, height = 4)
 .fig
 ```

@@ -138,6 +138,19 @@ test_that("an unmatched treated patient with no outcome is still counted as unma
   expect_identical(cox_eval(s$job)$.n_unmatched_treated, before)
 })
 
+test_that("a long JOIN without REDUCE stops, since the job models one row per patient", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  skip_if_not_installed("arrow")
+  s <- cox_fixture('JOIN <- "echo"')
+  ids <- readRDS(s$match_set)$ccfid[1:3]
+  echo <- data.frame(ccfid = rep(ids, each = 2L), echo_day = rep(c(5, 9), 3L), ef = 50)
+  utils::write.csv(echo, file.path(hvtiRutilities::study_dir("datasets", s$root), "echo.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = s$root, file = "echo.csv", dataset = "echo", role = "named", kind = "ancillary", key_cols = c("ccfid", "echo_day")
+  )))
+  expect_error(cox_eval(s$job), "this job models one row per patient")
+})
+
 test_that("a group with no events among the matched patients stops", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cox_fixture()
