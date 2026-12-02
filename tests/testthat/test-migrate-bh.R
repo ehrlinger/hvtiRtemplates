@@ -216,12 +216,18 @@ test_that("a column the DATA steps make, or an event count, keeps the model's ma
   out <- bh_migrate(bh_job(model = bh_model(early = "age, made_here")))
   for (name in bh_model_regions) expect_identical(bh_region(out$runner, name), bh_template_region(name), info = name)
   expect_true(any(grepl("made it; the model was not migrated", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+  expect_true(any(grepl("the model was not written", bh_section(out$report, "Translated"), fixed = TRUE)))
   expect_true("DATASET <- \"built\"" %in% bh_region(out$runner, "bh-data"))
   expect_true(any(grepl("EDIT:", bh_region(out$job, "bh-phase"), fixed = TRUE)))
   # race_grp counts to three: PROC HAZARD weights by it, the runner does not.
   out <- bh_migrate(bh_job(model = bh_model(event = "race_grp")))
   for (name in bh_model_regions) expect_identical(bh_region(out$runner, name), bh_template_region(name), info = name)
   expect_true(any(grepl("counts more than one event", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
+test_that("a candidate that is the time or event column is left for review", {
+  skip_if_not(!is.null(.hz_translator()))
+  bh_refused(bh_migrate(bh_job(model = bh_model(early = "age, dead"))), "its time or event column as a candidate")
 })
 
 test_that("an unknown dataset asks to confirm the columns, and the model takes the columns as read_built() reads them", {

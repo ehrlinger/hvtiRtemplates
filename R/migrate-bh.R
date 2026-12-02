@@ -251,6 +251,7 @@
     return(refuse("The time, the event or a candidate in %HMMODEL is not a plain column name R can write"))
   }
   if (!length(pool)) return(refuse("%HMMODEL offers no candidates to screen"))
+  if (any(c(time, event) %in% pool)) return(refuse("%HMMODEL offers its time or event column as a candidate"))
 
   notes <- character()
   dataset <- .boot_dataset(evidence$root, code, s$input, calls[[1L]]$start)
@@ -266,7 +267,7 @@
   } else {
     absent <- setdiff(c(time, event, pool), tolower(names(data)))
     counts <- !length(absent) &&
-      any(suppressWarnings(as.numeric(data[[match(event, tolower(names(data)))]])) > 1, na.rm = TRUE)
+      any(suppressWarnings(as.numeric(as.character(data[[match(event, tolower(names(data)))]]))) > 1, na.rm = TRUE)
     if (length(absent)) {
       notes <- c(notes, paste("The time, the event or a candidate is not a column of the registered dataset, so the SAS",
                               "DATA steps made it; the model was not migrated. Derive it before the screen."))
@@ -351,7 +352,8 @@
   }
   extra <- rbind(row(NA_integer_, "MOVE", .bh_reasons[["move"]]),
                  row(rep(NA_integer_, length(notes)), rep("%HAZBOOT", length(notes)), notes))
-  result(translated = row(read, text[read], paste("The %HAZBOOT call and %HMMODEL, read for the runner's model and",
-                                                  "screen and the report's EXPECT_BOOT.")),
+  done <- if (migrate_model) "model and screen" else "screen settings; the model was not written, see below,"
+  result(translated = row(read, text[read], paste("The %HAZBOOT call and %HMMODEL, read for the runner's", done,
+                                                  "and the report's EXPECT_BOOT.")),
          extra = extra, regions = regions, runner = runner)
 }
