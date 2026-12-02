@@ -202,7 +202,7 @@ test_that("GROUPS NULL reports the ODS list's columns the data has, in the data'
   expect_length(to, 1L)
   resolve <- parse(text = template_lines[from:(to - 1L)])
   run <- function(d, groups = NULL, by = NULL) {
-    env <- list2env(list(d = d, GROUPS = groups, BY = by), parent = baseenv())
+    env <- list2env(list(dc_data = d, GROUPS = groups, BY = by), parent = baseenv())
     out <- utils::capture.output(eval(resolve, env))
     list(groups = env$GROUPS, out = out)
   }

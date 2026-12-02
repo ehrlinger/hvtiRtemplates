@@ -34,7 +34,7 @@ test_that("dc-trends migrates explicit year and ordered trend intent into execut
   root <- migration_study_fixture("dc-trends")
   out <- migrate_job(file.path(root, "graphs", "dp.trends.sas"), "cohort", "eda", "dc", "trends", root = root)
   txt <- readLines(out, warn = FALSE)
-  expect_true("d$year <- floor(d$iv_opyrs) + 1985" %in% txt)
+  expect_true("dc_data$year <- floor(dc_data$iv_opyrs) + 1985" %in% txt)
   expect_true("XBREAKS <- seq(1985, 2025, 5)" %in% txt)
   env <- list2env(list(.root = root, read_built = hvtiRutilities::read_built, study_config = hvtiRutilities::study_config))
   eval(trends_chunk(out, "edit-study-choices"), env)
@@ -43,16 +43,16 @@ test_that("dc-trends migrates explicit year and ordered trend intent into execut
   capture.output(eval(trends_chunk(out, "tbl-year-check"), env))
   eval(trends_chunk(out, "helpers"), env)
   expect_identical(env$DATASET, "built")
-  expect_equal(env$d$year, 1986:2025)
+  expect_equal(env$dc_data$year, 1986:2025)
   expect_identical(names(env$TRENDS), c("hx_chf", "lvmassi"))
   expect_identical(env$TRENDS$hx_chf$kind, "percent")
   expect_identical(env$TRENDS$lvmassi$kind, "continuous")
   expect_equal(env$TRENDS$hx_chf$ylim, c(0, 100))
   expect_equal(env$TRENDS$lvmassi$ybreaks, seq(80, 140, 10))
   expect_equal(env$XBREAKS, seq(1985, 2025, 5))
-  expect_identical(env$trend_long(env$d, env$TRENDS$hx_chf)$value, 100 * env$d$hx_chf)
-  expect_identical(env$trend_long(env$d, env$TRENDS$lvmassi)$value, env$d$lvmassi)
-  expect_identical(levels(env$trend_long(env$d, env$TRENDS$hx_chf)$series), "Heart failure")
+  expect_identical(env$trend_long(env$dc_data, env$TRENDS$hx_chf)$value, 100 * env$dc_data$hx_chf)
+  expect_identical(env$trend_long(env$dc_data, env$TRENDS$lvmassi)$value, env$dc_data$lvmassi)
+  expect_identical(levels(env$trend_long(env$dc_data, env$TRENDS$hx_chf)$series), "Heart failure")
   result <- hvtiRtemplates:::.migrate_dc_trends(trends_evidence(root), txt)
   expect_true(all(c(3:11, 21:22) %in% result$translated$line))
   expect_true(all(c(13:20) %in% result$ignored$line))
@@ -123,14 +123,14 @@ test_that("dc-trends executes its plotting engine and retains long-data and subg
   expect_true(all(file.exists(file.path(root, "graphs", "cohort-eda",
                                         c("dc-trends-hx_chf-all.png", "dc-trends-lvmassi-all.png")))))
   expect_true(any(grepl("40 of 40 rows drawn; 0 missing", output, fixed = TRUE)))
-  bad <- env$d
+  bad <- env$dc_data
   bad$hx_chf[1L] <- 2
   expect_error(env$trend_long(bad, env$TRENDS$hx_chf), "0/1")
   bad$hx_chf <- NULL
   expect_error(env$trend_long(bad, env$TRENDS$hx_chf), "not in the data")
   spec <- env$TRENDS$hx_chf
   spec$summary <- "median"
-  expect_error(env$trend_long(env$d, spec), "not a prevalence")
+  expect_error(env$trend_long(env$dc_data, spec), "not a prevalence")
   env$SUBGROUPS <- list(short = function(d) TRUE)
   expect_error(capture.output(eval(trends_chunk(out, "figures"), env)), "one TRUE/FALSE per patient")
   env$SUBGROUPS <- list(empty = function(d) rep(FALSE, nrow(d)))
@@ -155,7 +155,7 @@ test_that("dc-trends leaves inferred origins and ambiguous or absent definitions
   lines <- trends_evidence(root)$source$text
   lines[4L] <- "year=floor(iv_opyrs); /* year origin: 1985 */"
   result <- hvtiRtemplates:::.migrate_dc_trends(trends_evidence(root, lines), character())
-  expect_match(result$regions[["dc-trends-year"]], "floor(d$iv_opyrs) + 1985", fixed = TRUE)
+  expect_match(result$regions[["dc-trends-year"]], "floor(dc_data$iv_opyrs) + 1985", fixed = TRUE)
   expect_match(result$regions[["dc-trends-year"]], "EDIT:", fixed = TRUE)
   expect_true(4L %in% result$unresolved$line)
   for (extra in c("year=floor(iv_opyrs)+2000;", "%let continuous=hx_chf;", "hx_chf=1-hx_chf;")) {
@@ -231,9 +231,9 @@ test_that("dc-trends generates executable R for SAS names reserved or nonsyntact
     result <- hvtiRtemplates:::.migrate_dc_trends(trends_evidence(root, lines), character())
     expect_no_error(lapply(result$regions, function(x) parse(text = x)))
     env <- trends_config(result)
-    env$d <- setNames(data.frame(c(1.25, 2.75)), field)
+    env$dc_data <- setNames(data.frame(c(1.25, 2.75)), field)
     eval(parse(text = result$regions[["dc-trends-year"]]), env)
-    expect_equal(env$d$year, c(1986, 1987))
+    expect_equal(env$dc_data$year, c(1986, 1987))
     expect_identical(names(env$TRENDS), c(field, "lvmassi"))
     expect_identical(env$TRENDS[[field]]$cols, field)
   }
@@ -247,9 +247,9 @@ test_that("dc-trends returns parseable candidate origins from multiline prose", 
   expect_no_error(lapply(result$regions, function(x) parse(text = x)))
   expect_match(result$regions[["dc-trends-year"]], "EDIT:", fixed = TRUE)
   env <- new.env()
-  env$d <- data.frame(iv_opyrs = c(1.25, 2.75))
+  env$dc_data <- data.frame(iv_opyrs = c(1.25, 2.75))
   eval(parse(text = result$regions[["dc-trends-year"]]), env)
-  expect_equal(env$d$year, c(1986, 1987))
+  expect_equal(env$dc_data$year, c(1986, 1987))
 })
 
 test_that("dc-trends inventories else branches for axis label and plot definitions", {
