@@ -223,6 +223,14 @@ test_that("a column the DATA steps make, or an event count, keeps the model's ma
   out <- bh_migrate(bh_job(model = bh_model(event = "race_grp")))
   for (name in bh_model_regions) expect_identical(bh_region(out$runner, name), bh_template_region(name), info = name)
   expect_true(any(grepl("counts more than one event", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+  # An event stored as text (or a factor) is not a 0/1 Surv() reads; hazard() refuses a multistate response.
+  root <- migration_study_fixture(edit_built = function(b) {
+    b$dead <- ifelse(b$dead == 1L, "yes", "no")
+    b
+  })
+  out <- bh_migrate(bh_job(), root = root)
+  for (name in bh_model_regions) expect_identical(bh_region(out$runner, name), bh_template_region(name), info = name)
+  expect_true(any(grepl("The event is not a number", bh_section(out$report, "Unresolved"), fixed = TRUE)))
 })
 
 test_that("a candidate that is the time or event column is left for review", {

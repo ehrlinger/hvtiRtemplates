@@ -266,11 +266,18 @@
                  "# steps may have made some, and PROC HAZARD weights a row by an event count above 1.")
   } else {
     absent <- setdiff(c(time, event, pool), tolower(names(data)))
-    counts <- !length(absent) &&
-      any(suppressWarnings(as.numeric(as.character(data[[match(event, tolower(names(data)))]]))) > 1, na.rm = TRUE)
+    status <- if (length(absent)) NULL else data[[match(event, tolower(names(data)))]]
+    # Surv() reads a factor event as several states, which hazard() refuses, so only a number or TRUE/FALSE is written.
+    coded <- is.numeric(status) || is.logical(status)
+    counts <- coded && any(status > 1, na.rm = TRUE)
     if (length(absent)) {
       notes <- c(notes, paste("The time, the event or a candidate is not a column of the registered dataset, so the SAS",
                               "DATA steps made it; the model was not migrated. Derive it before the screen."))
+      migrate_model <- FALSE
+    } else if (!coded) {
+      notes <- c(notes, paste("The event is not a number in the registered dataset (a factor or text), which",
+                              "survival::Surv() does not read as 0/1; the model was not migrated. Recode it to 0/1",
+                              "before the screen."))
       migrate_model <- FALSE
     } else if (counts) {
       notes <- c(notes, paste("The event counts more than one event on some rows, which PROC HAZARD weights by and the",
