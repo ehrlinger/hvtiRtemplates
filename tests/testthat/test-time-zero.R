@@ -70,9 +70,17 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   expect_identical(sum(env$fit_det$data$status == 2), 3L)
   expect_false(any(grepl("dropped before fitting", warned)))
   expect_identical(as.integer(env$n_fitted), env$cc$n_events)
-  # TemporalHazard does not conserve a fit with an interval-censored row, and the report says so.
-  expect_identical(env$conservation$applied, c(FALSE, FALSE))
-  expect_true(any(grepl("Conservation of Events was asked for and NOT applied", warned)))
+  # Whether a fit with an interval-censored row is conserved is TemporalHazard's to say: it did not
+  # before TemporalHazard#750 (2026-12-02), and it does after, as HAZARD does. The report must agree
+  # with the fit either way, so read the fit rather than assume either.
+  applied <- isTRUE(env$fit_det$spec$control$conserve_applied)
+  expect_identical(env$conservation$applied, c(applied, FALSE))
+  expect_identical(any(grepl("Conservation of Events was asked for and NOT applied", warned)), !applied)
+  # The expected-events table counts those deaths at one day, and a note beside it says so (#696 review).
+  out <- utils::capture.output(hazard_run("hz", c("tbl-expected-events", "expected-events-note"), env))
+  expect_identical(env$expected_events$count[[1L]], as.numeric(env$cc$n_events))
+  expect_true(any(grepl("Events at time zero are counted at one day", out, fixed = TRUE)))
+  expect_identical(any(grepl("Conservation was not applied to this fit", out, fixed = TRUE)), !applied)
   expect_identical(readRDS(hazard_set_path(root, "hz.rds"))$censoring,
                    list(one_day = 1 / 365.2425, death = "dead", death_time = "iv_dead"))
   # EVENT is the death, so there is no death-censoring table.

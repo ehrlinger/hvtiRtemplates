@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates and `lg`, each interpreting its own source
+#' templates, `lg` and `bl`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -66,6 +66,15 @@
 #' `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
 #' markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
 #' covariate the job derives before calibrating migrate nothing.
+#' A template with a companion runner (`bl`, `bh`, `br`, `bc`) gets its
+#' runner too, as from [add_job()], written with the job and refused with it
+#' if either already exists. The `bl` converter reads the job's one
+#' `%BOOTREG` call into the runner's `OUTCOME` and `POOL` (the model
+#' statement), `N_REP`, `SLE`, `SLS` and a positive `SEED`, and `DATASET` as
+#' `ac` reads it, and into the report's `EXPECT_BOOT`. A `PROC=` other than
+#' `LOGISTIC`, a selection the runner does not offer, a test run or a
+#' candidate the DATA steps make migrates nothing, or leaves the model's
+#' markers.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -344,11 +353,24 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
            "write a second copy: ", .canonical_path(renamed), call. = FALSE)
     }
   }
+  # A job with a companion runner gets it too, as from add_job(): a report
+  # with nothing to produce what it reads is not a migrated job.
+  staged_runner <- sub("[.]qmd$", ".runner.R", staged)
+  runner <- if (file.exists(staged_runner)) {
+    out <- file.path(folder, basename(staged_runner))
+    legacy_runner <- sub("[.]qmd$", "-runner.R", legacy)
+    if (.migration_target_exists(legacy_runner)) {
+      stop("Migration output already exists: this job's runner under its name before 2026-10; refusing to write ",
+           "a second runner: ", .canonical_path(legacy_runner), call. = FALSE)
+    }
+    list(lines = readLines(staged_runner, warn = FALSE), out = out)
+  }
   list(
     lines = readLines(staged, warn = FALSE),
     out = file.path(folder, basename(staged)),
     name = row$name[[1L]],
-    root = root
+    root = root,
+    runner = runner
   )
 }
 
@@ -358,9 +380,20 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   if (any(evidence$log$severity == "error")) {
     lines <- c(lines, "", "<!-- EDIT: resolve SAS log errors before interpreting this job. -->")
   }
-  report <- .migration_report(evidence, result, template$name, converter = !isFALSE(result$converter))
+  runner_regions <- if (is.null(result$runner_regions)) character() else result$runner_regions
+  if (is.null(template$runner) && length(runner_regions)) {
+    stop("Invalid migration adapter result: runner regions for a job with no runner.", call. = FALSE)
+  }
+  report <- .migration_report(evidence, result, template$name, converter = !isFALSE(result$converter),
+                              runner = if (!is.null(template$runner)) basename(template$runner$out))
   report_path <- sub("[.]qmd$", "-migration.md", template$out)
-  outputs <- .write_migration_pair(lines, report, template$out, report_path)
+  outputs <- if (is.null(template$runner)) {
+    .write_migration_pair(lines, report, template$out, report_path)
+  } else {
+    .write_migration_files(list(lines, .replace_regions(template$runner$lines, runner_regions), report),
+                           c(template$out, template$runner$out, report_path),
+                           c("migration job", "migration runner", "migration report"))
+  }
   tryCatch(
     .install_provenance_hooks(template$root),
     error = function(e) {
@@ -422,7 +455,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lm\rpropensity_binary" = ".migrate_lm",
     "lm\rpropensity_ordinal" = ".migrate_lm",
     "lm\rpropensity_nominal" = ".migrate_lm",
-    "lg\r" = ".migrate_lg"
+    "lg\r" = ".migrate_lg",
+    "bl\r" = ".migrate_bl"
   )
 }
 
@@ -511,6 +545,12 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
         (length(result$regions) && (is.null(names(result$regions)) || anyNA(names(result$regions)) ||
                                       any(!nzchar(names(result$regions))) || anyDuplicated(names(result$regions))))) {
     stop("Invalid migration adapter result: expected named character regions and decision data frames.", call. = FALSE)
+  }
+  runner <- result$runner_regions
+  if (!is.null(runner) && (!is.character(runner) || anyNA(runner) ||
+                             (length(runner) && (is.null(names(runner)) || anyNA(names(runner)) ||
+                                                   any(!nzchar(names(runner))) || anyDuplicated(names(runner)))))) {
+    stop("Invalid migration adapter result: expected named character runner regions.", call. = FALSE)
   }
   invisible(result)
 }
@@ -663,7 +703,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
 
 .migration_report <- function(evidence, result, template,
                               version = as.character(utils::packageVersion("hvtiRtemplates")),
-                              converter = TRUE) {
+                              converter = TRUE, runner = NULL) {
   .check_migration_result(result)
   log <- evidence$log[intersect(c("line", "severity", "category", "error_code", "observations", "variables", "path"),
                                 names(evidence$log))]
@@ -683,6 +723,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   c(
     "# Migration report", "",
     paste0("Template: hvtiRtemplates ", version, " / ", template), "",
+    if (!is.null(runner)) c(paste0("Runner: ", runner, ", written beside the job and migrated with it."), "") else character(),
     if (!converter) c("**No converter: every choice is manual.** This template has no migration adapter yet; ",
                       "the job is the plain scaffold and the evidence below is for porting by hand.", "") else character(),
     section("Evidence (SHA-256)", evidence$files, redact = FALSE),
@@ -705,9 +746,13 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
 }
 
 .write_migration_pair <- function(job, report, out, report_path) {
-  targets <- c(out, report_path)
-  labels <- c("migration job", "migration report")
-  if (identical(out, report_path)) stop("Migration outputs must have distinct paths.", call. = FALSE)
+  .write_migration_files(list(job, report), c(out, report_path), c("migration job", "migration report"))
+}
+
+# Every output of one migration is placed or none is: each is prepared in full
+# first, and only a file this call placed is removed on a later failure.
+.write_migration_files <- function(values, targets, labels) {
+  if (anyDuplicated(targets)) stop("Migration outputs must have distinct paths.", call. = FALSE)
   if (any(vapply(targets, .migration_target_exists, logical(1L)))) {
     existing <- targets[vapply(targets, .migration_target_exists, logical(1L))]
     stop("Migration output already exists; refusing to overwrite: ",
@@ -720,7 +765,6 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     unlink(staged)
     if (!complete) unlink(placed)
   }, add = TRUE)
-  values <- list(job, report)
   for (i in seq_along(targets)) {
     parent <- dirname(targets[[i]])
     if (!dir.exists(parent) && !suppressWarnings(dir.create(parent, recursive = TRUE))) {
@@ -737,7 +781,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
          call. = FALSE)
   }
   for (i in seq_along(targets)) {
-    # Both files are complete before publication, and the refusal is checked
+    # Every file is complete before publication, and the refusal is checked
     # again immediately before each placement. A hard link creates a new
     # directory entry atomically and cannot replace another writer's file.
     if (.migration_target_exists(targets[[i]])) refuse(i)
