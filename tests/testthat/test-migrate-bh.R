@@ -164,6 +164,9 @@ test_that("a model the converter cannot read refuses", {
   bh_refused(bh_migrate(bh_job(model = bh_model(extra = "  %if &x %then %do; %end;"))), "macro call")
   bh_refused(bh_migrate(bh_job(model = bh_model(early = "&early"))), "macro call")
   bh_refused(bh_migrate(bh_job(model = bh_model(extra = "  lcensor iv_fup;"))), "a start time")
+  # STRATIFY translates around itself; only its being uncarried stops it.
+  bh_refused(bh_migrate(bh_job(model = bh_model(extra = "  stratify female;"))), "does not carry")
+  bh_refused(bh_migrate(bh_job(model = bh_model(early = "age*female, bmi"))), "does not carry")
   # Called before the definition, so the call is not swallowed by the unclosed macro.
   bh_refused(bh_migrate(c(bh_include, "%hazboot(in=built);", head(bh_model(), -1L))), "never closes")
 })
@@ -203,6 +206,9 @@ test_that("an unknown dataset asks to confirm the columns, and the model takes t
   expect_identical(bh_region(out$runner, "bh-data"), bh_template_region("bh-data"))
   expect_true(any(grepl("^# EDIT: confirm each column", bh_region(out$runner, "bh-pool"))))
   expect_true(any(grepl("names a registered dataset", bh_section(out$report, "Unresolved"), fixed = TRUE)))
+  # A registered dataset other than the template's default is written.
+  out <- bh_migrate(bh_job("%hazboot(in=complete_cases);"))
+  expect_true("DATASET <- \"complete_cases\"" %in% bh_region(out$runner, "bh-data"))
   # read_built() lowercases a file's names, and the runner reads through it.
   root <- migration_study_fixture(edit_built = function(d) stats::setNames(d, toupper(names(d))))
   out <- bh_migrate(bh_job(model = toupper(bh_model())), root = root)

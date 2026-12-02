@@ -195,7 +195,6 @@
     return(refuse(paste("%HMMODEL fits more than the runner's base model: a start time (LCENSOR), interval censoring,",
                         "or a covariate in every replicate")))
   }
-  if (!identical(screen$direction, "both")) return(refuse("The translated screen does not run both ways"))
 
   # The phases, named as the template names them.
   phase_calls <- as.list(args$phases)[-1L]
@@ -219,7 +218,9 @@
   if (!length(scope) || anyNA(at) || any(at > length(phase_names))) {
     return(refuse("The translated screen offers its candidates to phases the converter cannot name"))
   }
-  # Each is an unevaluated `~ a + b`: its terms, or NA for anything but a sum of names.
+  # Each is an unevaluated `~ a + b`: its terms, or NA for anything but a sum of names. The translator
+  # emits only names today (an interaction or FIXMUE is a construct it does not carry, refused above);
+  # this guard keeps anything else out of the code written into the runner.
   plain <- function(x) {
     if (is.name(x)) return(as.character(x))
     if (is.call(x) && identical(x[[1L]], as.name("+")) && length(x) == 3L) return(c(plain(x[[2L]]), plain(x[[3L]])))
@@ -291,7 +292,6 @@
   if (migrate_model) {
     one_line <- function(x) paste(deparse(x, width.cutoff = 500L), collapse = " ")
     formula <- function(t) paste("~", paste(column(t), collapse = " + "))
-    free <- vapply(phases, function(p) !"mu" %in% p$fixed, logical(1L))
     runner[["bh-pool"]] <- paste(c(
       confirm,
       "# Read from the SAS job's %HMMODEL: every candidate its phase statements offered, in order.",
@@ -321,7 +321,7 @@
     ), collapse = "\n")
     runner[["bh-offered"]] <- paste(c(
       paste0("offered <- c(", paste0(names(terms), " = ", lengths(terms), "L", collapse = ", "), ")"),
-      paste0("base_params <- c(", paste(q(paste0(names(phases)[free], ".log_mu")), collapse = ", "), ")")
+      paste0("base_params <- c(", paste(q(paste0(names(phases), ".log_mu")), collapse = ", "), ")")
     ), collapse = "\n")
     regions[["bh-phase"]] <- paste(c(
       "# The runner's scope names each phase as the SAS job's phase statements did, so a term is",
