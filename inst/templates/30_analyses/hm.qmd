@@ -712,6 +712,93 @@ est <- data.frame(
 knitr::kable(est[order(-abs(est$estimate)), ], digits = 6, row.names = FALSE)
 ```
 
+### As the SAS listing prints them
+
+The three tables a `%final` step's listing printed for the final model: its Parameter Estimate
+Summary, then the asymptotic covariance and correlation matrices. They are how a fit is checked
+against the SAS one, parameter by parameter, and the correlations say which estimates the data
+cannot separate.
+
+```{r}
+#| label: tbl-estimates-theta
+#| tbl-cap: "Free parameters of the reported fit, by phase, on the scale PROC HAZARD estimates them, with Wald Z and p"
+# PROC HAZARD prints its tests on its own fitting scale: E0 = ln(muE),
+# E2 = ln(THALF), E3 = ln(|NU|), E4 = ln(|M|), L0 = ln(muL), L4 = ln(ETA), and
+# each covariate's coefficient as it is. TemporalHazard logs mu, t_half and tau
+# too, but fits nu, m and eta as they are, so those three move onto SAS's scale
+# here and their standard errors with them, exactly, by the Jacobian at the
+# optimum. A free gamma or alpha stays on R's scale: no listing read so far shows
+# how SAS prints one. Rows follow the listing: each phase's shapes, its 0 (mu)
+# last among them, then its covariates. Only free parameters appear; a shape
+# held at its hz value is not estimated, and the listing leaves it out too.
+.sas_letter <- c(early = "E", constant = "C", late = "L")
+.sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
+                eta = "4")
+# A shape is a parameter SHAPE_PARAMS names, as tbl-estimates above reads it,
+# or a phase's log_mu, which SHAPE_PARAMS may leave out for a constant phase.
+# The bare name cannot say: a covariate may be called m, and a factor's
+# coefficient carries its level, so COVARIATES does not list it either.
+.split <- function(free) {
+  phase <- sub("[.].*$", "", free)
+  par <- sub("^[^.]*[.]", "", free)
+  list(phase = phase, par = par, shape = free %in% SHAPE_PARAMS | par == "log_mu")
+}
+.free <- free_of(reported)
+.s <- .split(.free)
+.idx <- ifelse(.s$shape, .sas_index[.s$par], NA_character_)
+.free <- .free[order(match(.s$phase, unique(.s$phase)), !.s$shape, ifelse(.idx == "0", "9", .idx))]
+.s <- .split(.free)
+.phase <- .s$phase
+.par <- .s$par
+.shape <- .s$shape
+.to_log <- .shape & .par %in% c("nu", "m", "eta")
+.jac <- ifelse(.to_log, 1 / cf[.free], 1)
+# A covariate's label, as SAS printed it from the dataset, where the column carries one.
+.label <- vapply(seq_along(.par), function(i) {
+  l <- if (.shape[[i]]) NULL else attr(dd[[.par[[i]]]], "label", exact = TRUE)
+  if (is.null(l)) "" else as.character(l)[[1L]]
+}, character(1))
+theta_sas <- data.frame(
+  phase = .phase,
+  parameter = ifelse(.shape & !is.na(.sas_letter[.phase]) & !is.na(.sas_index[.par]),
+                     paste0(.sas_letter[.phase], .sas_index[.par]), .par),
+  label = .label,
+  scale = ifelse(!.shape, "coefficient",
+                 ifelse(.to_log, paste0("ln(|", .par, "|)"),
+                        ifelse(startsWith(.par, "log_"), paste0("ln(", sub("^log_", "", .par), ")"), .par))),
+  estimate = unname(ifelse(.to_log, log(abs(cf[.free])), cf[.free])),
+  se = unname(abs(.jac) * se[.free])
+)
+theta_sas$z <- theta_sas$estimate / theta_sas$se
+theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
+knitr::kable(theta_sas, digits = c(0, 0, 0, 0, 6, 6, 3, 4), row.names = FALSE)
+```
+
+```{r}
+#| label: tbl-covariance
+#| tbl-cap: "Asymptotic variance-covariance matrix of the free parameters, on the scale of the table above"
+# The listing's Asymptotic Variance-Covariance Matrix, J V J with J the Jacobian
+# above, in the table's order and labeled phase.parameter, since a covariate in
+# two phases is two parameters with one name. guard-variance has already stopped
+# a fit with no variance for a free parameter, so V is a matrix here.
+.lab <- paste(theta_sas$phase, theta_sas$parameter, sep = ".")
+V_sas <- vcov(reported)[.free, .free, drop = FALSE] * outer(.jac, .jac)
+dimnames(V_sas) <- list(.lab, .lab)
+knitr::kable(V_sas, digits = 6)
+```
+
+```{r}
+#| label: tbl-correlation
+#| tbl-cap: "Asymptotic correlation matrix of the free parameters"
+# The listing's Asymptotic Correlation Matrix. Two estimates correlated near +1
+# or -1 are one quantity the data cannot separate: a phase's mu and its shapes
+# often are, and so are a covariate and its transform or interaction in one
+# phase. It is why each alone can have a wide standard error while the model's
+# predictions are tight, and it is the table to read before dropping one of them.
+R_sas <- stats::cov2cor(V_sas)
+knitr::kable(R_sas, digits = 4)
+```
+
 ## Selection
 
 The covariates above were taken as given. The SAS job's `%model` macro derives
