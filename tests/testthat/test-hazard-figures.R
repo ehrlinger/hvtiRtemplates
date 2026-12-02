@@ -36,6 +36,94 @@ test_that("hz draws its fit over the Kaplan-Meier estimate, with no warning", {
   expect_identical(grDevices::dev.cur(), c("null device" = 1L))
 })
 
+test_that("hz draws the hazard and the cumulative hazard by phase, as the SAS listing plots them", {
+  skip_on_cran()
+  skip_if_not_installed("ragg")
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("noconserve")
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
+                                           "fig-hazard", "fig-cumhaz"), env),
+                   character(0))
+  expect_true(all(figure_files(env, "hz-hazard")))
+  expect_true(all(figure_files(env, "hz-cumhaz")))
+  # The hazard is drawn past time zero, where a falling early phase is unbounded.
+  expect_gt(min(env$.haz$time), 0)
+  expect_true(all(is.finite(env$.haz$hazard)))
+  # One curve per phase plus the total, and the phases add up to it.
+  expect_setequal(unique(env$.cum$component), c(names(env$phases), "total"))
+  .wide <- tapply(env$.cum$cumhaz, list(env$.cum$time, env$.cum$component), sum)
+  expect_equal(unname(rowSums(.wide[, names(env$phases), drop = FALSE])), unname(.wide[, "total"]), tolerance = 1e-8)
+  # The total carries 68% limits that bracket it past time zero.
+  .cl <- env$.cum_cl
+  .tot <- env$.cum[env$.cum$component == "total", ]
+  .in <- .cl$time > 0
+  expect_true(all(is.finite(.cl$lower[.in]) & is.finite(.cl$upper[.in])))
+  expect_true(all(.cl$lower[.in] <= .tot$cumhaz[.in] + 1e-12 & .tot$cumhaz[.in] <= .cl$upper[.in] + 1e-12))
+  # The Nelson-Aalen step is drawn from the same rows as the Kaplan-Meier estimate.
+  expect_identical(nrow(env$.km), length(unique(env$resp$time)) + 1L)
+  expect_true(all(diff(env$.km$cumhaz) >= 0))
+  expect_identical(grDevices::dev.cur(), c("null device" = 1L))
+})
+
+test_that("hz draws the log-scale and per-phase plots %hazplot drew with ploti and pdetail", {
+  skip_on_cran()
+  skip_if_not_installed("ragg")
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("noconserve")
+  labels <- c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit", "fig-cumhaz-log",
+              "fig-hazard-log", "fig-phase-hazard", "fig-phase-components")
+  expect_identical(figure_warnings("hz", labels, env), character(0))
+  for (f in c("hz-cumhaz-log", "hz-hazard-log", "hz-phase-hazard", "hz-phase-components")) {
+    expect_true(all(figure_files(env, f)), label = f)
+  }
+  # The log grid runs from the first positive time to the last, where a log axis can draw.
+  expect_gt(min(env$.lgrid$time), 0)
+  expect_equal(max(env$.lgrid$time), max(env$resp$time))
+  # Each phase's hazard is the slope of its cumulative hazard, and they add up to the fit's hazard.
+  ph <- env$.phase_h
+  expect_setequal(unique(ph$component), c(names(env$phases), "total"))
+  wide <- tapply(ph$hazard, list(ph$time, ph$component), sum)
+  total <- 100 * unname(predict(env$fit_det, newdata = data.frame(time = as.numeric(rownames(wide))), type = "hazard"))
+  expect_equal(unname(rowSums(wide[, names(env$phases), drop = FALSE])), total, tolerance = 1e-4)
+  expect_equal(unname(wide[, "total"]), total, tolerance = 1e-4)
+  # Each phase's nonparametric component is the Nelson-Aalen estimate less the other phases.
+  pc <- env$.phase_np
+  expect_setequal(unique(pc$phase), names(env$phases))
+  expect_true(all(pc$time > 0))
+  expect_identical(grDevices::dev.cur(), c("null device" = 1L))
+})
+
+test_that("hz reports observed against expected events, in total and by phase, as %hazplot did", {
+  skip_on_cran()
+  skip_if_not_installed("ragg")
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("noconserve")
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "tbl-expected-events", "fig-conservation"), env),
+                   character(0))
+  ee <- env$expected_events
+  expect_identical(ee$count[ee$quantity == "observed"], as.numeric(sum(env$resp$status)))
+  # The phases add up to the total, and a conserved fit expects as many events as were observed.
+  .phase_rows <- ee$quantity %in% paste("expected,", names(env$phases))
+  expect_identical(sum(.phase_rows), length(env$phases))
+  expect_equal(sum(ee$count[.phase_rows]), ee$count[ee$quantity == "expected, all phases"], tolerance = 1e-8)
+  expect_equal(ee$count[ee$quantity == "expected, all phases"], ee$count[ee$quantity == "observed"], tolerance = 1e-3)
+  # The running count: one point per distinct event time, ending where the totals do.
+  .run <- env$.running
+  expect_identical(nrow(.run), length(unique(env$resp$time[env$resp$status == 1])))
+  expect_identical(.run$observed[nrow(.run)], ee$count[ee$quantity == "observed"])
+  expect_true(all(figure_files(env, "hz-conservation")))
+  expect_identical(grDevices::dev.cur(), c("null device" = 1L))
+})
+
 test_that("hm and hs-setup draw calibration and expected survival, with no warning", {
   skip_on_cran()
   skip_if_not_installed("ragg")
