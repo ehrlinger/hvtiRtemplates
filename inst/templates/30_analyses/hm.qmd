@@ -845,6 +845,18 @@ candidate on fewer patients, and the two tables differ on that row. To compare t
 .num <- covariates_to_numeric(d[.pool], .pool)
 .numeric <- .pool[vapply(.num, function(x) is.numeric(x) || is.logical(x), logical(1))]
 .offer <- if (is.null(CANDIDATES)) stats::setNames(rep(list(.numeric), length(.phases)), .phases) else CANDIDATES
+# Each entry names one phase, once, as COVARIATES must: a misspelled phase would
+# otherwise drop its candidates without a word.
+.names <- names(.offer)
+if (!is.list(.offer) || is.null(.names) || anyNA(.names) || !all(nzchar(.names)) || anyDuplicated(.names)) {
+  stop("Name every CANDIDATES entry by its phase, once each, e.g. list(early = c(\"age\"), late = c(\"age\")).",
+       call. = FALSE)
+}
+.unknown <- setdiff(.names, .phases)
+if (length(.unknown)) {
+  stop("CANDIDATES names phases the hz fit does not have: ", paste(.unknown, collapse = ", "),
+       ". Its phases are ", paste(.phases, collapse = ", "), ".", call. = FALSE)
+}
 .unknown <- setdiff(unlist(.offer), names(d))
 if (length(.unknown)) {
   stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".", call. = FALSE)
@@ -859,7 +871,7 @@ if (length(.text)) {
   stop("CANDIDATES names columns that are not numbers, which cannot be scored: ", paste(.text, collapse = ", "),
        ". Recode each into numeric indicators in the dataset build, and name those.", call. = FALSE)
 }
-.scope <- lapply(stats::setNames(nm = intersect(names(.offer), .phases)), function(p) {
+.scope <- lapply(stats::setNames(nm = names(.offer)), function(p) {
   v <- setdiff(.offer[[p]], COVARIATES[[p]])
   if (length(v)) stats::as.formula(paste("~", paste0("`", v, "`", collapse = " + ")))
 })

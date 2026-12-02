@@ -89,6 +89,15 @@ test_that("hm scores the variables left out of the final model, phase by phase, 
   env$CANDIDATES <- list(late = c("male", "x1"))
   utils::capture.output(suppressWarnings(hazard_run("hm", "tbl-not-in-model", env)))
   expect_identical(paste(env$not_in_model$phase, env$not_in_model$variable), "late male")
+  # A phase name that is misspelled, missing or repeated stops the job rather than drop its candidates.
+  env$CANDIDATES <- list(eraly = "age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "CANDIDATES names phases the hz fit does not have: eraly")
+  env$CANDIDATES <- list("age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
+  env$CANDIDATES <- list(late = "age", late = "male")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
+  env$CANDIDATES <- c(late = "age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
   # A candidate the cohort does not have stops the job, naming it.
   env$CANDIDATES <- list(late = "lvef")
   expect_error(hazard_run("hm", "tbl-not-in-model", env), "CANDIDATES names columns the cohort does not have: lvef")
