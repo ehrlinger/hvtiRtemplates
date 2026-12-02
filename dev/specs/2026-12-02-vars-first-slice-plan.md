@@ -74,22 +74,43 @@ step 3 follows 2; step 4 needs 1 and 2 merged and released.
 
 ### Step 2. The hook (hvtiRtemplates)
 
-- **Where it runs:** in `read_job_data()`, on the cohort's own rows **after identifiers are
-  dropped and before any join or `WHERE`** (`R/job-data.R`, after `.drop_identifiers()`).
-  Before the join, so an aggregate sees one row per built row and not the joined repeats;
-  before `WHERE`, which is decision 5.
-- **The argument:** `vars = NULL`, a function of one data frame returning one. `NULL` leaves
-  the read exactly as it is today, and the selection record gains no field, so a selection
-  saved before this compares identical, the convention `join` and `imputation` follow.
+- **What a job passes:** `vars = NULL`, or a character vector naming functions in the study's
+  `R/`, applied in order: `VARS <- c("vars_transforms")`. Names, not a function value, for two
+  reasons. A name can be saved in the selection and replayed by a downstream job (below), which a
+  closure cannot. And it is item 6's named pieces at the job's surface: a job lists the pieces it
+  wants. `NULL` leaves the read exactly as it is today and the selection gains no field, so a
+  selection saved before this compares identical, the convention `join` and `imputation` follow.
+- **What it runs on: always the whole `built`, never the rows a job selects** (decision 5).
+  - Without `ANALYSIS_SET`, in `read_job_data()` on the cohort's own rows after
+    `.drop_identifiers()` and before any join or `WHERE` (`R/job-data.R`). Before the join, so an
+    aggregate sees one row per built row and not the joined repeats.
+  - **With `ANALYSIS_SET`, the read returns the subset** (`.read_job_source()` reads the analysis
+    set's parquet in place of the study dataset), so running there would compute a screening mean
+    or a missingness rate on the subset. Instead the hook reads the whole study dataset as well,
+    runs the pieces on it, and carries only the columns they added onto the analysis set's rows,
+    matched on the study's registered key. An analysis-set row with no built row stops, naming the
+    count. **Read first** whether an analysis set's parquet keeps the registered key; if it does
+    not, this slice refuses `vars` with `ANALYSIS_SET` (an error saying so, and a test) and the
+    carry waits for hvtiRdatabuild to keep the key.
 - **The record:** the actions move from the data's attribute into the selection record as
-  `vars`, and the attribute is removed from the data. "About this run" prints one line per
-  action.
-- **Refused:** a `vars` that adds or removes rows (design rule 2, `vars` never filters), or
-  returns something that is not a data frame. Both stop, saying which.
-- **Tests,** with a stub `vars` and no dependency on hvtiRdatabuild: an aggregate computed by
-  the stub sees every built row though `WHERE` keeps few; a join after `vars` carries its
-  columns; the record round-trips; `vars = NULL` leaves the selection identical; the two
-  refusals.
+  `vars`, with the piece names beside them, and the attribute is removed from the data. "About
+  this run" prints one line per action.
+- **Downstream replay.** `.read_upstream_job_data()` passes the saved piece names to
+  `read_job_data()`, so a downstream job rebuilds the transformed columns its upstream fit used,
+  from the study's `R/` as it stands. It then compares the action record it produced with the
+  saved one, and a difference stops: "The study's vars pieces changed since the upstream job ran;
+  rerun the upstream job." Without this the row, patient and key-hash checks all pass while the
+  transformed columns are missing or different.
+- **Refused:** a piece that is not a function in the study's `R/`; a piece that adds or removes
+  rows (design rule 2, `vars` never filters), or returns something that is not a data frame; a
+  piece that overwrites a column it did not create. Each stops, saying which piece.
+- **Tests,** with stub pieces and no dependency on hvtiRdatabuild: an aggregate computed by a
+  stub sees every built row though `WHERE` keeps few; **the same with `ANALYSIS_SET`**, where the
+  stub's mean is the whole build's and not the subset's (or the refusal, if the key is absent); a
+  join after `vars` carries its columns; the record round-trips; `vars = NULL` leaves the
+  selection identical; **upstream to downstream end to end**: an upstream job with `vars` saves
+  its output, a downstream job rereads it and holds the same transformed columns, and editing the
+  stub between the two stops the downstream read; and each refusal.
 
 ### Step 3. The study's `R/vars.R` (hvtiRtemplates)
 
