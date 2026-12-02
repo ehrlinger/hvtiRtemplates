@@ -171,10 +171,8 @@
   if (grepl("(", s$input, fixed = TRUE)) {
     notes <- c(notes, "IN= carries dataset options, a WHERE= filter among them perhaps; port them by hand. DATASET was not migrated.")
   } else {
-    lower <- tolower(code)
-    sets <- unlist(regmatches(lower, gregexpr("(?:^|;)\\s*set\\s+[a-z_][a-z0-9_.]*\\s*;", lower, perl = TRUE)))
-    sets <- unique(sub("^.*[.]", "", sub("\\s*;$", "", sub("^.*set\\s+", "", sets))))
-    for (candidate in unique(c(sub("^.*[.]", "", s$input), if (length(sets) == 1L) sets))) {
+    traced <- .boot_set_source(code, s$input, calls[[1L]]$start)
+    for (candidate in unique(c(sub("^.*[.]", "", s$input), traced[!is.na(traced)]))) {
       selection <- .dc_tables_dataset(evidence$root, candidate)
       if (!is.na(selection$dataset)) {
         dataset <- selection$dataset
@@ -183,7 +181,8 @@
       }
     }
     if (is.null(dataset)) {
-      notes <- c(notes, "Neither IN= nor a single plain SET names a registered dataset, so DATASET was not migrated.")
+      notes <- c(notes, paste("Neither IN= nor the one plain SET of the DATA step that builds it before the call names a",
+                              "registered dataset, so DATASET was not migrated."))
     }
   }
 
@@ -228,4 +227,22 @@
   result(translated = row(read, text[read], "The %BOOTREG call, read for the runner's model and screen and the report's EXPECT_BOOT."),
          extra = row(rep(NA_integer_, length(notes)), rep("%BOOTREG", length(notes)), notes),
          regions = regions, runner = runner)
+}
+
+# The dataset a bootstrap macro's IN= was built from: the last DATA step before
+# the call (line `before`) that creates IN=, when that step is exactly
+# `DATA <in>; SET <source>;`. Any other shape (options, MERGE, a second source,
+# no such step, or one only after the call) is NA, and DATASET is left for review.
+.boot_set_source <- function(code, input, before) {
+  name <- sub("^work[.]", "", tolower(input))
+  if (!grepl("^[a-z_][a-z0-9_]*$", name)) return(NA_character_)
+  text <- tolower(paste(code[seq_len(before - 1L)], collapse = "\n"))
+  steps <- gregexpr(paste0("(?:^|;)\\s*data\\s+(?:work[.])?", name, "\\b[^;]*;"), text, perl = TRUE)[[1L]]
+  if (steps[[1L]] == -1L) return(NA_character_)
+  last <- length(steps)
+  statement <- substring(text, steps[[last]], steps[[last]] + attr(steps, "match.length")[[last]] - 1L)
+  if (!grepl(paste0("data\\s+(?:work[.])?", name, "\\s*;$"), statement, perl = TRUE)) return(NA_character_)
+  rest <- substring(text, steps[[last]] + attr(steps, "match.length")[[last]])
+  source <- regmatches(rest, regexec("^\\s*set\\s+([a-z_][a-z0-9_.]*)\\s*;", rest))[[1L]]
+  if (length(source)) sub("^.*[.]", "", source[[2L]]) else NA_character_
 }

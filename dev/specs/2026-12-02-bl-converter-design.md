@@ -49,7 +49,7 @@ runner at all, so a migrated `bh` job had a report and nothing to produce what i
 | `N_REP` | runner | `RESAMPL=`, default 1000 | yes |
 | `SLE`, `SLS` | runner | `SLE=`, `SLS=`, defaults 0.10 and 0.05 | yes |
 | `SEED` | runner | `SEED=`; -1 or 0 asks SAS for a clock seed | a positive seed is carried over, with a note that R's draws differ from SAS's; otherwise the template's fixed seed stays, since the SAS run chose none |
-| `DATASET` | runner | `IN=`, or the job's one plain `SET` | yes when it names a registered dataset, as in `ac` |
+| `DATASET` | runner | `IN=`, or the plain `SET` of the last DATA step before the call that builds `IN=` (`DATA <in>; SET <x>;` exactly) | yes when it names a registered dataset; any other shape leaves it for review |
 | `WHERE`, `ANALYSIS_SET`, `ID`, `KEY` | runner | DATA step filters, if any | no: the DATA steps are listed for review |
 | `EXPECT_BOOT` | report | `RESAMPL=` | yes, equal to `N_REP` |
 | `RETAIN_PCT`, `CLUSTERS`, `BOOT_PREFIX` | report | never in the call | no |

@@ -169,6 +169,20 @@ test_that("DATASET is read only from a plain IN= or one plain SET", {
   out <- bl_migrate(c(bl_include, "data a; set built; run;", "data in; set other; run;", "%bootreg(model dead = age);"))
   expect_false(any(grepl("registered dataset the %BOOTREG", bl_region(out$runner, "bl-data"), fixed = TRUE)))
   expect_true(any(grepl("names a registered dataset", bl_section(out$report, "Unresolved"))))
+  # A SET that does not build IN=, or builds it only after the call, is not the screen's data.
+  unrelated <- function(...) bl_migrate(c(bl_include, ...))
+  for (out in list(unrelated("data other; set built; run;", "%bootreg(model dead = age, in=screen);"),
+                   unrelated("%bootreg(model dead = age, in=screen);", "data screen; set built; run;"),
+                   unrelated("data screen; set built; run;", "data screen; merge screen extra; by ccfid; run;",
+                             "%bootreg(model dead = age, in=screen);"),
+                   unrelated("data screen(keep=dead age); set built; run;", "%bootreg(model dead = age, in=screen);"))) {
+    expect_false(any(grepl("registered dataset the %BOOTREG", bl_region(out$runner, "bl-data"), fixed = TRUE)))
+    expect_true(any(grepl("names a\\s+registered dataset", bl_section(out$report, "Unresolved"))))
+  }
+  # The last step that builds IN= before the call is the one read, through a library name too.
+  out <- unrelated("data work.screen; set other; run;", "data screen; set mylib.built; run;",
+                   "%bootreg(model dead = age, in=work.screen);")
+  expect_true(any(grepl("registered dataset the %BOOTREG", bl_region(out$runner, "bl-data"), fixed = TRUE)))
 })
 
 test_that("the model takes each column as the registered dataset reads it", {
