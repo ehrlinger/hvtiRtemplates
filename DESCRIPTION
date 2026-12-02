@@ -64,7 +64,7 @@ Suggests:
     hvtiRdatabuild (>= 0.3.5),
     hvtiRbootstrap (>= 0.9.8),
     hvtiRlifetables (>= 0.1.2),
-    hvtiRpropensity (>= 0.2.5),
+    hvtiRpropensity (>= 0.2.6),
     isotree,
     knitr,
     MASS,

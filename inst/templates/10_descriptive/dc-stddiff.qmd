@@ -52,8 +52,8 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.5") {
-  stop("This job needs hvtiRpropensity >= 0.2.5, the floor hvtiRtemplates declares; ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.6") {
+  stop("This job needs hvtiRpropensity >= 0.2.6, the floor hvtiRtemplates declares; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.0") {

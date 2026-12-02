@@ -11,7 +11,9 @@
 
   With imputed data each table appears once per imputation. The global and
   Type 3 Wald tests add a pooled row.
-* `DESCRIPTION` now asks for `hvtiRpropensity` 0.2.5, the first release with
-  these tables. So do the templates whose guard is held to that floor: the
+* `DESCRIPTION` now asks for `hvtiRpropensity` 0.2.6. 0.2.5 first carried
+  these tables, but its proportional-odds score test and, with few imputations,
+  its pooled D1 p-values were wrong, and the templates print both; 0.2.6 fixes
+  them against SAS. So do the templates whose guard is held to that floor: the
   eight `lm` templates, `rm-linear`, `rm-balancing_continuous` and
   `dc-stddiff`. The others keep the older floor they need.
