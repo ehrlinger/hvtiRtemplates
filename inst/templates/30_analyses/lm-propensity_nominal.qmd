@@ -31,7 +31,7 @@ suppressPackageStartupMessages({
   library(hvtiRpropensity)
   library(hvtiRutilities)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.3") stop("This template needs hvtiRpropensity >= 0.2.3.", call. = FALSE)
+if (utils::packageVersion("hvtiRpropensity") < "0.2.5") stop("This template needs hvtiRpropensity >= 0.2.5.", call. = FALSE)
 # To render a job you have not finished, leave a chunk out with the chunk
 # option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
 # in a chunk to leave out everything below it. A draft lists each one in a
@@ -200,6 +200,36 @@ knitr::kable(fit$tables$smd)
 #| label: tbl-group-counts
 #| tbl-cap: "Patients in each group"
 knitr::kable(fit$tables$group_counts)
+```
+
+## How well the model fits
+
+These are the tables SAS `PROC LOGISTIC` printed for a fit, the ones an analyst reads before trusting
+the coefficients above. With imputed data each appears once per imputation, and the global and Type 3
+Wald tests add a `pooled` row: an F test that combines the imputations (`df_den` is its denominator
+degrees of freedom), which is the test to quote.
+
+```{r}
+#| label: tbl-fit-statistics
+#| tbl-cap: "Model fit statistics: the intercept-only model against the fitted model"
+# The drop in -2 Log L, AIC or SC from `intercept_only` to `intercept_and_covariates` is what the
+# predictors buy. `intercept_only` is NA where the package cannot compute it: see the "Fit tables"
+# section of ?hvtiRpropensity::fit_logistic.
+knitr::kable(fit$tables$fit_statistics)
+```
+
+```{r}
+#| label: tbl-global-tests
+#| tbl-cap: "Tests that every slope is zero"
+knitr::kable(fit$tables$global_tests)
+```
+
+```{r}
+#| label: tbl-type3
+#| tbl-cap: "Type 3 tests, one per effect"
+# Each effect tested as a whole: a factor on all its levels at once, and in a nominal model across
+# every response level. This is the table to read when deciding whether a variable stays in.
+knitr::kable(fit$tables$type3)
 ```
 
 ```{r}
