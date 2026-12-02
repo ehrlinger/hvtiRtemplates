@@ -90,13 +90,22 @@
 
 # The command that brings a package's library copy and its renv.lock record into step. h is the installed version and
 # l the locked one, NA when absent. renv::restore() installs only what the lock records, so a package the lock lacks is
-# installed and then recorded at the version installed.
-.package_fix <- function(p, h, l) {
+# installed and then recorded at the version installed. A study snapshots in renv's explicit mode, which locks only
+# what its DESCRIPTION declares, so a bare renv::record() lasted only until the next snapshot dropped the package
+# again. Where there is a lock (`declare`), the record is preceded by hvtiRutilities::study_declare(), which adds the
+# name to DESCRIPTION. Not study_need(): it records through a whole-study snapshot, which moves every other locked
+# version, stops on any snapshot validation failure and is refused across an R minor version, all of which this
+# one-package record avoids.
+.package_fix <- function(p, h, l, declare = TRUE) {
   newer <- !is.na(h) && !is.na(l) && numeric_version(h) > numeric_version(l)
   if (.family_member(p) && (is.na(l) || newer)) return("hvtiR::update()")
   if (!is.na(l) && (is.na(h) || !newer)) return(sprintf('renv::restore(packages = "%s")', p))
-  if (is.na(h)) return(sprintf('renv::install("%s"); renv::record(paste0("%s@", packageVersion("%s")))', p, p, p))
-  sprintf('renv::record("%s@%s")', p, h)
+  record <- if (is.na(h)) {
+    sprintf('renv::install("%s"); renv::record(paste0("%s@", packageVersion("%s")))', p, p, p)
+  } else {
+    sprintf('renv::record("%s@%s")', p, h)
+  }
+  if (declare) paste0(sprintf('hvtiRutilities::study_declare("%s"); ', p), record) else record
 }
 
 .check_packages <- function(path, root) {
@@ -176,7 +185,8 @@
   if (!.quarto_pkg()) {
     lock <- if (!is.null(root)) .lock_read(root)
     l <- if (is.null(lock)) NA_character_ else .locked_versions(lock)["quarto"]
-    return(.check("quarto", FALSE, "the quarto R package is not installed.", .package_fix("quarto", NA_character_, unname(l))))
+    return(.check("quarto", FALSE, "the quarto R package is not installed.",
+                  .package_fix("quarto", NA_character_, unname(l), declare = !is.null(lock))))
   }
   if (!.quarto_found()) {
     return(.check("quarto", FALSE, "the Quarto command line tool cannot be found.",

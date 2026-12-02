@@ -30,8 +30,9 @@ test_that("packages refuses a needed package missing from the lock (failure 3)",
   ck <- .check_packages(job, root)
   expect_false(ck$ok)
   expect_match(ck$message, "^packages: .*quarto.*not recorded in renv.lock")
-  # quarto is not in the family, so hvtiR::update() would leave it alone (#612).
-  expect_match(ck$fix, 'renv::record("quarto@1.4.4")', fixed = TRUE)
+  # quarto is not in the family, so hvtiR::update() would leave it alone (#612). It is declared before it is
+  # recorded: a study snapshots in explicit mode, so an undeclared record is dropped by the next snapshot.
+  expect_match(ck$fix, 'hvtiRutilities::study_declare("quarto"); renv::record("quarto@1.4.4")', fixed = TRUE)
 })
 
 test_that("packages refuses a locked package missing from the library", {
@@ -129,7 +130,8 @@ test_that("packages: neither installed nor recorded", {
   expect_false(ck$ok)
   expect_match(ck$message, "quarto is neither installed nor recorded", fixed = TRUE)
   # renv::restore() installs only what the lock records, so the fix installs, then records (#612).
-  expect_match(ck$fix, 'renv::install("quarto"); renv::record(paste0("quarto@", packageVersion("quarto")))', fixed = TRUE)
+  expect_match(ck$fix, paste0('hvtiRutilities::study_declare("quarto"); ',
+                              'renv::install("quarto"); renv::record(paste0("quarto@", packageVersion("quarto")))'), fixed = TRUE)
   expect_no_match(ck$fix, "restore|hvtiR::update")
 })
 
@@ -148,9 +150,14 @@ test_that("packages: hvtiR::update() is named for a family member only", {
 test_that(".package_fix gives each state its own command", {
   expect_identical(.package_fix("sf", NA_character_, "1.0"), 'renv::restore(packages = "sf")')
   expect_identical(.package_fix("sf", "0.9", "1.0"), 'renv::restore(packages = "sf")')
-  expect_identical(.package_fix("sf", "1.1", "1.0"), 'renv::record("sf@1.1")')
-  expect_identical(.package_fix("sf", "1.1", NA_character_), 'renv::record("sf@1.1")')
-  expect_match(.package_fix("sf", NA_character_, NA_character_), 'renv::install("sf")', fixed = TRUE)
+  expect_identical(.package_fix("sf", "1.1", "1.0"), 'hvtiRutilities::study_declare("sf"); renv::record("sf@1.1")')
+  expect_identical(.package_fix("sf", "1.1", NA_character_), 'hvtiRutilities::study_declare("sf"); renv::record("sf@1.1")')
+  expect_match(.package_fix("sf", NA_character_, NA_character_), 'hvtiRutilities::study_declare("sf"); renv::install("sf")',
+               fixed = TRUE)
+  # With no lock there is no study DESCRIPTION to declare in, and study_declare() would stop.
+  expect_identical(.package_fix("sf", "1.1", NA_character_, declare = FALSE), 'renv::record("sf@1.1")')
+  # Never study_need(): its whole-study snapshot is refused across an R minor version and moves every locked version.
+  expect_no_match(.package_fix("sf", "1.1", NA_character_), "study_need|snapshot")
   expect_identical(.package_fix("hvtiPlotR", "2.0", "1.0"), "hvtiR::update()")
   expect_identical(.package_fix("ggRandomForests", NA_character_, NA_character_), "hvtiR::update()")
   expect_identical(.package_fix("TemporalHazard", NA_character_, "1.3.1"), 'renv::restore(packages = "TemporalHazard")')
@@ -159,8 +166,10 @@ test_that(".package_fix gives each state its own command", {
 test_that("quarto's own check names the fix that fits the lock (#612)", {
   testthat::local_mocked_bindings(.quarto_pkg = function() FALSE)
   expect_match(.check_quarto(lock_study())$fix, 'renv::restore(packages = "quarto")', fixed = TRUE)
-  expect_match(.check_quarto(lock_study(pkgs = list(knitr = "1.48")))$fix, 'renv::install("quarto")', fixed = TRUE)
-  expect_match(.check_quarto()$fix, 'renv::install("quarto")', fixed = TRUE)
+  expect_match(.check_quarto(lock_study(pkgs = list(knitr = "1.48")))$fix,
+               'hvtiRutilities::study_declare("quarto"); renv::install("quarto")', fixed = TRUE)
+  # No root, so no lock: install without declaring.
+  expect_match(.check_quarto()$fix, '^renv::install\\("quarto"\\)')
 })
 
 test_that("packages: installed newer than locked records, older restores", {
@@ -168,7 +177,7 @@ test_that("packages: installed newer than locked records, older restores", {
   job <- job_with_setup(root)
   testthat::local_mocked_bindings(.installed_version = function(p) if (p == "knitr") "1.50" else "1.4.4",
                                   .always_needed = function() c("quarto", "knitr"))
-  expect_match(.check_packages(job, root)$fix, 'renv::record("knitr@1.50")', fixed = TRUE)
+  expect_match(.check_packages(job, root)$fix, 'hvtiRutilities::study_declare("knitr"); renv::record("knitr@1.50")', fixed = TRUE)
   testthat::local_mocked_bindings(.installed_version = function(p) if (p == "knitr") "1.40" else "1.4.4",
                                   .always_needed = function() c("quarto", "knitr"))
   expect_match(.check_packages(job, root)$fix, 'renv::restore(packages = "knitr")', fixed = TRUE)
