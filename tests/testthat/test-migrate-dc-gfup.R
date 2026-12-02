@@ -17,7 +17,7 @@ gfup_chunk <- function(job, label) {
 }
 
 gfup_env <- function(d) {
-  list2env(list(d = d, EVENT = "dead", FOLLOWUP = c("iv_dead", "iv_fup"),
+  list2env(list(dc_data = d, EVENT = "dead", FOLLOWUP = c("iv_dead", "iv_fup"),
                 IDENTIFIER = NULL, MAX_REVIEW_ROWS = 2L), parent = globalenv())
 }
 
@@ -47,7 +47,7 @@ test_that("dc-gfup extracts agreed fields with source evidence and keeps identif
   eval(gfup_chunk(out, "edit-study-choices"), env)
   capture.output(eval(gfup_chunk(out, "tbl-data"), env))
   capture.output(eval(gfup_chunk(out, "qc"), env))
-  expect_identical(nrow(env$d), 40L)
+  expect_identical(nrow(env$dc_data), 40L)
   expect_identical(env$cohort_counts, data.frame(full = 40L, event = 20L, censored = 20L, missing_event = 0L))
   tab <- env$followup_table
   expect_identical(tab$interval, rep(c("iv_dead", "iv_fup"), each = 3L))
@@ -242,7 +242,7 @@ test_that("dc-gfup dataset selection refuses a set cut from another dataset and 
   expect_error(eval(code, env), "written from the study dataset")
   env$ANALYSIS_SET <- NULL
   capture.output(eval(code, env))
-  expect_identical(nrow(env$d), 24L)
+  expect_identical(nrow(env$dc_data), 24L)
   evidence <- gfup_evidence(root)
   evidence$source$text <- sub("set built;", "set complete_cases;", evidence$source$text, fixed = TRUE)
   result <- hvtiRtemplates:::.migrate_dc_gfup(evidence, character())
@@ -265,7 +265,7 @@ test_that("dc-gfup reports empty and missing-only cohorts without fictitious sub
 test_that("dc-gfup retains optional event-coding cross-tabs with field checks", {
   local_child_chunks()
   code <- gfup_chunk(template_path("dc", "gfup"), "checks")
-  env <- list2env(list(d = data.frame(dead = c(0, 1, NA), event_source = c(0, 1, NA)),
+  env <- list2env(list(dc_data = data.frame(dead = c(0, 1, NA), event_source = c(0, 1, NA)),
                        CHECKS = list(c("dead", "event_source")),
                        job_data = list(record = structure(list(), selection = list(id = "ccfid", key = "ccfid")))))
   output <- capture.output(eval(code, env))

@@ -45,7 +45,10 @@ session.
      switched-off optional chunks);
    - no chunk is labeled `tbl-` or `fig-`, since a switched-off `tbl-` chunk still prints an
      empty numbered caption;
-   - every pair starts from `.x <- dc_data`.
+   - every pair starts from the cohort: `dc_data` in dc-general; in dc-eda, the rows of
+     `.d_eda` (`dc_data` with the reference column the pages draw against) a `.rows` test
+     keeps; in dc-tables, `d_table` (`dc_data` with the table's labels and levels).
+     Amended during implementation, 2026-12-02: the drawing and the table read those copies.
 6. **dc-general's `## Other investigations` slot is removed.** Exploration replaces it as the
    one place for ad hoc work, and a finished job no longer has to delete a marker it never
    used.

@@ -63,7 +63,7 @@ test_that("migrate_job() refuses an old name the caller passes, and maps one a l
   expect_length(Filter(function(w) inherits(w, "hvtiRtemplates_deprecated"), got$warnings), 0L)
   expect_identical(normalizePath(got$value), normalizePath(file.path(root, "descriptive", "dc.trends.cohort.eda.qmd")))
   # The converter that ran is dc-trends's: the source's year rule reached the job.
-  expect_true("d$year <- floor(d$iv_opyrs) + 1985" %in% readLines(got$value))
+  expect_true("dc_data$year <- floor(dc_data$iv_opyrs) + 1985" %in% readLines(got$value))
   # Naming only the qualifier leaves the prefix to the source's name, so it maps silently too.
   root <- migration_study_fixture("dc-trends")
   source <- file.path(root, "graphs", "dp.trends.sas")

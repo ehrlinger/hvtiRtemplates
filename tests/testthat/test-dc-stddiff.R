@@ -40,7 +40,7 @@ run_stddiff <- function(..., d = stddiff_data()) {
   testthat::skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
   record <- structure(data.frame(step = character(), value = character()),
                       selection = list(id = "ccfid", key = "ccfid"))
-  env <- list2env(list(d = d, job_data = list(record = record)), parent = globalenv())
+  env <- list2env(list(dc_data = d, job_data = list(record = record)), parent = globalenv())
   eval(stddiff_chunk("edit-study-choices"), envir = env)
   overrides <- list(...)
   for (nm in names(overrides)) assign(nm, overrides[[nm]], envir = env)
@@ -76,7 +76,7 @@ test_that("GROUP_1 recodes a two-valued group, and three values are refused", {
   pair <- d[d$arm != "medical", ]
   env <- run_stddiff(GROUP = "arm", GROUP_1 = "transcatheter", d = pair)
   expect_identical(unname(env$group_names), c("surgical", "transcatheter"))
-  expect_identical(env$d$.stddiff_group, as.integer(pair$arm == "transcatheter"))
+  expect_identical(env$dc_data$.stddiff_group, as.integer(pair$arm == "transcatheter"))
   expect_error(run_stddiff(GROUP = "arm", GROUP_1 = "transcatheter"),
                "exactly two values.*the data hold 3.*keep one pair with WHERE")
   # A malformed choice is named, not left to R's generic length error.

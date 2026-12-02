@@ -40,7 +40,7 @@ test_that("numbered migrated jobs save and embed figures in their logical folder
       capture.output(eval(numbered_output_chunk(job, "tbl-year-check"), env))
       eval(numbered_output_chunk(job, "helpers"), env)
     } else {
-      env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+      env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
       env$CORR <- list(vars = "age", with = "bmi", by = NULL)
       env$job_data <- list(record = structure(list(), selection = list(id = "ccfid", key = "ccfid")))
       env$SAVE_FIGURES <- TRUE

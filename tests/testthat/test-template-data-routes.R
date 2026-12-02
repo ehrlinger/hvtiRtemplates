@@ -300,11 +300,11 @@ test_that("descriptive templates join an ancillary dataset, long and one row per
       eval(code, envir = env)
       utils::capture.output(eval(chunks$data, envir = env))
       info <- paste(basename(template), if (is.null(reduce)) "long" else "reduced")
-      expect_identical(nrow(env$d), 3L, info = info)
+      expect_identical(nrow(env[[data_name(template)]]), 3L, info = info)
       if (is.null(reduce)) {
-        expect_identical(sort(unique(env$d$ccfid)), 1:2, info = info)
+        expect_identical(sort(unique(env[[data_name(template)]]$ccfid)), 1:2, info = info)
       } else {
-        expect_equal(env$d$ef, c(55, 45, NA), info = info)
+        expect_equal(env[[data_name(template)]]$ef, c(55, 45, NA), info = info)
       }
       steps <- env$job_data$record$step
       expect_true(all(c("Joined", "Joined records outside the cohort", "Cohort patients with no joined record") %in%

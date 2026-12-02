@@ -120,7 +120,7 @@ test_that("dc-eda colors every point of an event panel, by the house rule or fro
     env <- new.env(parent = globalenv())
     env$.root <- root
     env$.provenance_data <- list()
-    env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+    env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
     env$.cfg <- hvtiRutilities::study_config(root)
     env$job_data <- eda_job_data("ccfid")
     for (label in c("set", "edit-study-choices")) eval(chunk(label), env)
@@ -203,10 +203,10 @@ test_that("dc-eda never draws the job's ID or KEY, which read_job_data() keeps",
     env
   }
   env <- run()
-  expect_true("ccfid" %in% names(env$d))
-  expect_false("mrn" %in% tolower(names(env$d)))
+  expect_true("ccfid" %in% names(env$dc_data))
+  expect_false("mrn" %in% tolower(names(env$dc_data)))
   # An SSN never reaches the report, whether its name or its values give it away.
-  expect_false(any(c("ssn", "ssdi_ref", "last_name") %in% names(env$d)))
+  expect_false(any(c("ssn", "ssdi_ref", "last_name") %in% names(env$dc_data)))
   expect_false("ccfid" %in% env$VARIABLES)
   expect_false("study_id" %in% env$VARIABLES)
   # An id token after a separator is an identifier too, by the generic name rule.
@@ -216,10 +216,10 @@ test_that("dc-eda never draws the job's ID or KEY, which read_job_data() keeps",
 
   # An ID the name rule cannot recognize is left out because it is the ID.
   env <- run(id = "randid")
-  expect_true("randid" %in% names(env$d))
+  expect_true("randid" %in% names(env$dc_data))
   expect_false("randid" %in% env$VARIABLES)
   # ccfid is dropped at read when it is not the ID.
-  expect_false("ccfid" %in% names(env$d))
+  expect_false("ccfid" %in% names(env$dc_data))
 
   # Named in VARIABLES, the ID stops the job.
   expect_error(run(id = "randid", variables = c("age", "randid")), "VARIABLES names randid")
@@ -252,7 +252,7 @@ eda_chunk <- function(label) {
 # The choices the spec chunk reads, with a stand-in label_map(); `...` replaces
 # any of them, NULL included.
 eda_spec_env <- function(d, ...) {
-  env <- list2env(list(d = d, X_VAR = "year", X_LABEL = "Year of operation", X_UNIT = "auto", VARIABLES = NULL,
+  env <- list2env(list(dc_data = d, X_VAR = "year", X_LABEL = "Year of operation", X_UNIT = "auto", VARIABLES = NULL,
                        VARIABLE_SET = "all", TRANSFORMS = FALSE,
                        EXCLUDE = character(),
                        GRID_NCOL = 4L, GRID_NROW = 4L, UNIQUE_LIMIT = 6L,
@@ -317,7 +317,7 @@ test_that("a date X_VAR is drawn as a decimal year under X_LABEL: whole-year bar
   expect_equal(x[c(1L, 2L, 6L)], c(2001, 2001 + 182 / 365, 2004 + 182 / 366))
   # The date itself is never drawn as a variable, and the data as read are left alone.
   expect_identical(env$VARIABLES, c("age", "valve"))
-  expect_false("Year of operation" %in% names(env$d))
+  expect_false("Year of operation" %in% names(env$dc_data))
   bars <- eda_first_panel(env, "percent", "valve")
   expect_identical(bars$labels$x, "Year of operation")
   expect_identical(ggplot2::ggplot_build(bars)$layout$panel_params[[1L]]$x$get_labels(), as.character(2001:2006))
@@ -336,7 +336,7 @@ test_that("a date X_VAR spanning under three years is drawn in months, and X_UNI
   eval(eda_chunk("spec"), env)
   # The template's default label follows the unit; the data as read are left alone.
   expect_identical(env$X_LABEL, "Month of operation")
-  expect_false("Month of operation" %in% names(env$d))
+  expect_false("Month of operation" %in% names(env$dc_data))
   expect_s3_class(env$.d_eda[["Month of operation"]], "Date")
   months <- env$.d_eda_bars[["Month of operation"]]
   # Every calendar month from the first to the last, in order, March included though empty.
@@ -571,7 +571,7 @@ test_that("dc-eda VARIABLES = NULL leaves out identifiers written without a sepa
   expect_match(paste(out, collapse = " "), "ccfid, patientid, mrn, eMRN, surgeon_note")
   # Below ten values a distinct character column is kept: a small check frame
   # is not a register.
-  env$d <- env$d[1:9, ]
+  env$dc_data <- env$dc_data[1:9, ]
   env$VARIABLES <- NULL
   capture.output(eval(spec, env))
   expect_true("surgeon_note" %in% env$VARIABLES)
@@ -589,10 +589,11 @@ test_that("dc-eda's overview leaves out identifiers but keeps dates", {
     chunk_expression(lines[seq.int(start + 1L, end - 1L)], label)
   }
   n <- 12L
-  env <- list2env(list(d = data.frame(year = seq_len(n), age = 40 + seq_len(n), ccfid = 1000L + seq_len(n),
-                                      patientid = sprintf("P%03d", seq_len(n)), carotid = rep(0:1, 6), eMRN = 5000L + seq_len(n),
-                                      mrn_num = rep(0:1, 6),
-                                      bnp_mrna = 0.5 * seq_len(n), dt_surg = as.Date("2020-01-01") + seq_len(n)),
+  d <- data.frame(year = seq_len(n), age = 40 + seq_len(n), ccfid = 1000L + seq_len(n),
+                  patientid = sprintf("P%03d", seq_len(n)), carotid = rep(0:1, 6), eMRN = 5000L + seq_len(n),
+                  mrn_num = rep(0:1, 6),
+                  bnp_mrna = 0.5 * seq_len(n), dt_surg = as.Date("2020-01-01") + seq_len(n))
+  env <- list2env(list(dc_data = d,
                        X_VAR = "year", X_LABEL = "Year of operation", X_UNIT = "auto", VARIABLES = "age",
                        VARIABLE_SET = "all", TRANSFORMS = FALSE, EXCLUDE = character(),
                        GRID_NCOL = 4L, GRID_NROW = 4L, UNIQUE_LIMIT = 6L,
@@ -827,13 +828,13 @@ test_that("dc-eda gives each event its own follow-up table, as each death panel 
     env <- new.env(parent = globalenv())
     env$.root <- root
     env$.provenance_data <- list()
-    env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+    env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
     # A second event for the competing panel: every other repair, a year earlier.
-    env$d$redo <- ifelse(seq_len(nrow(env$d)) %% 2L == 0L, env$d$repair, 0)
-    env$d$iv_redo <- pmax(env$d$iv_fup - 1, 0)
+    env$dc_data$redo <- ifelse(seq_len(nrow(env$dc_data)) %% 2L == 0L, env$dc_data$repair, 0)
+    env$dc_data$iv_redo <- pmax(env$dc_data$iv_fup - 1, 0)
     # Two names that differ only in punctuation, as R allows.
-    env$d$ev_x <- env$d$repair
-    env$d$ev.x <- env$d$redo
+    env$dc_data$ev_x <- env$dc_data$repair
+    env$dc_data$ev.x <- env$dc_data$redo
     env$.cfg <- hvtiRutilities::study_config(root)
     env$job_data <- eda_job_data("ccfid")
     for (label in c("set", "edit-study-choices")) eval(chunk(label), env)
@@ -864,7 +865,7 @@ test_that("dc-eda gives each event its own follow-up table, as each death panel 
   expect_identical(one$captions, c("Follow-up, All deaths, by patient group", "Follow-up, Repair, by patient group"))
   # The table is the event's own: its Event row counts the repaired patients
   # with an interval, counted here from the data rather than by the template.
-  d <- one$env$d
+  d <- one$env$dc_data
   tab <- one$env$.followup
   expect_identical(unique(tab$interval), "iv_fup")
   expect_gt(sum(d$repair == 1, na.rm = TRUE), 0L)
@@ -907,7 +908,7 @@ test_that("dc-eda's page captions name each variable beside its label", {
   env <- new.env(parent = globalenv())
   env$.root <- root
   env$.provenance_data <- list()
-  env$d <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   env$.cfg <- hvtiRutilities::study_config(root)
   env$job_data <- eda_job_data("ccfid")
   for (label in c("set", "edit-study-choices")) eval(chunk(label), env)
@@ -1055,4 +1056,64 @@ test_that("dc-eda renders with X_VAR = NULL, leaving out the follow-up section w
   expect_false(grepl("<h2[^>]*>[^<]*Goodness of follow-up", text))
   expect_match(text, "X_VAR is NULL, so the goodness of follow-up section is left out", fixed = TRUE)
   expect_match(text, "<h2[^>]*>[^<]*Continuous variables")
+})
+
+test_that("dc-eda's Exploration ships six switched-off chunks that save nothing and carry no EDIT marker", {
+  src <- readLines(test_path("..", "..", "inst", "templates", "10_descriptive", "dc-eda.qmd"), warn = FALSE)
+  if (!length(src)) src <- readLines(system.file("templates", "10_descriptive", "dc-eda.qmd", package = "hvtiRtemplates"))
+  from <- grep("^## Exploration$", src)
+  to <- grep("^#\\| label: provenance$", src)
+  expect_length(from, 1L)
+  expect_false(any(grepl("save_figure\\(|record_exhibit\\(|EDIT:|label: (tbl|fig)-", src[from:to])))
+  for (lab in c(rbind(paste0("explore-", 1:3), paste0("explore-", 1:3, "-table")))) {
+    at <- grep(paste0("^#\\| label: ", lab, "$"), src)
+    expect_length(at, 1L)
+    expect_identical(src[at + 1L], "#| eval: false", info = lab)
+  }
+})
+
+test_that("a dc-eda Exploration pair switched on draws and summarizes a subset, saves nothing, and refuses an identifier", {
+  withr::local_package("ggplot2")
+  withr::local_package("hvtiPlotR")
+  withr::local_package("hvtiRutilities")
+  withr::local_pdf(withr::local_tempfile(fileext = ".pdf"))
+  root <- migration_study_fixture(NULL)
+  job <- add_job("dc", "cohort", "eda", root = root, qualifier = "eda")
+  chunk <- function(label) {
+    lines <- readLines(job, warn = FALSE)
+    start <- match(paste0("#| label: ", setup_label(label)), lines)
+    end <- start + match("```", lines[-seq_len(start)])
+    chunk_expression(lines[seq.int(start + 1L, end - 1L)], label)
+  }
+  env <- new.env(parent = globalenv())
+  env$.root <- root
+  env$.provenance_data <- list()
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$.cfg <- hvtiRutilities::study_config(root)
+  env$job_data <- eda_job_data("ccfid")
+  for (label in c("set", "edit-study-choices")) eval(chunk(label), env)
+  env$X_VAR <- "year"
+  env$ORIGIN_YEAR <- 1980
+  env$OPDATE <- NULL
+  env$VARIABLES <- c("age", "female")
+  before <- list.files(root, recursive = TRUE)
+  out <- withCallingHandlers(
+    utils::capture.output({
+      eval(chunk("spec"), env)
+      eval(chunk("sections"), env)
+      for (label in c("explore-1", "explore-1-table")) eval(chunk(label), env)
+    }),
+    warning = function(w) if (grepl("lack descriptive labels", conditionMessage(w))) invokeRestart("muffleWarning")
+  )
+  expect_identical(list.files(root, recursive = TRUE), before)
+  expect_identical(env$.drawn$continuous$data$variable, "age")
+  expect_identical(env$.drawn$percent$data$variable, "female")
+  expect_true(any(grepl("median", out)))
+  expect_true(any(grepl("Frequency", out)))
+  # The standard pages' month factor is the pair's to read, not to overwrite.
+  expect_null(env$.x_bars)
+  expect_error(env$explore_check(env$dc_data, extremes = "ccfid"), "identif")
+  few <- env$dc_data[seq_len(30L), ]
+  few$female[1:2] <- 7
+  expect_match(env$explore_check(few, cells = "female"), "fewer than 5 patients", fixed = TRUE)
 })
