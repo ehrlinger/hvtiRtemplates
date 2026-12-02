@@ -427,7 +427,9 @@ classify_buckets <- function(d, vars, overrides = list()) {
 explore_buckets <- function(data, rows) {
   known <- list(continuous = CONTINUOUS, binary = BINARY, categorical = CATEGORICAL)
   rest <- setdiff(rows, unlist(known, use.names = FALSE))
-  found <- if (length(rest)) classify_buckets(data, rest, OVERRIDES) else list()
+  # Only the overrides for the rows classified here: classify_buckets() refuses one outside them.
+  overrides <- Filter(length, lapply(OVERRIDES, intersect, y = rest))
+  found <- if (length(rest)) classify_buckets(data, rest, overrides) else list()
   lapply(stats::setNames(nm = names(known)), function(b) intersect(rows, c(known[[b]], found[[b]])))
 }
 

@@ -66,3 +66,20 @@ test_that("a dc-tables Exploration pair takes the job's declared buckets, classi
   expect_identical(got$continuous, "age")
   expect_identical(got$binary, "other")
 })
+
+test_that("a dc-tables Exploration pair can add a row when the standard table carries an override", {
+  env <- dc_tables_explore_env()
+  # The standard table forces male categorical; the pair asks for x1, which no override names.
+  env$OVERRIDES <- list(categorical = "male")
+  env$CONTINUOUS <- "age"
+  env$BINARY <- character()
+  env$CATEGORICAL <- "male"
+  got <- env$explore_buckets(env$d_table, c("male", "x1"))
+  expect_identical(got$categorical, "male")
+  expect_identical(got$continuous, "x1")
+  # An override for a row the pair does classify still applies.
+  env$CATEGORICAL <- character()
+  env$OVERRIDES <- list(categorical = "male", continuous = "age")
+  got <- env$explore_buckets(env$d_table, c("male", "x1"))
+  expect_identical(got$categorical, "male")
+})
