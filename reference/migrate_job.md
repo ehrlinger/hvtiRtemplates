@@ -92,9 +92,9 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd` and the six `lm`
-model templates, each interpreting its own source choices; choices the
-interpreter does not recognize remain for review. The `ac` converter
+`dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
+templates and `lg`, each interpreting its own source choices; choices
+the interpreter does not recognize remain for review. The `ac` converter
 reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
 (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
 (`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
@@ -143,7 +143,14 @@ fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
 selection, `CLASS` term, weighting or derivation in the job. The levels
 keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING` name
 SAS formatted values. An `lm` SAS filename names no qualifier, so pass
-one. Legacy EDA reports migrate into `dc-eda` with
+one. The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls
+and fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1`
+only) and the `name`, `kind` and `groups` of each covariate in
+`VARIABLES`, taking the macros' defaults for an omitted argument. The
+window, `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
+markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
+covariate the job derives before calibrating migrate nothing. Legacy EDA
+reports migrate into `dc-eda` with
 `SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
 Naming a deprecated template warns and writes the job from its
 replacement; the warning carries the catalog's note, which names any

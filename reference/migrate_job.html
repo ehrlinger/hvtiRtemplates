@@ -143,8 +143,8 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code> and the six <code>lm</code> model
-templates, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
+templates and <code>lg</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -195,6 +195,13 @@ selection, <code>CLASS</code> term, weighting or derivation in the job. The leve
 keep their <code>EDIT:</code> markers, since <code>event=</code>, <code>ref=</code> and <code>DESCENDING</code>
 name SAS formatted values. An <code>lm</code> SAS filename names no qualifier, so
 pass one.
+The <code>lg</code> converter reads the job's <code>%LOGIT</code> and <code>%LOGITGR</code> calls and
+fills <code>EVENT</code>, <code>LINK</code> (<code>COX=</code>), <code>TIME</code> (<code>INTERVAL=</code>, under <code>COX=1</code> only)
+and the <code>name</code>, <code>kind</code> and <code>groups</code> of each covariate in <code>VARIABLES</code>,
+taking the macros' defaults for an omitted argument. The window,
+<code>INTERVAL</code>, and each covariate's chosen scale keep their <code>EDIT:</code>
+markers. Calls that disagree, a Gompertz link, a <code>BY=</code> group, or a
+covariate the job derives before calibrating migrate nothing.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
