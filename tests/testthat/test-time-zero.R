@@ -111,3 +111,67 @@ test_that("hz counts the deaths that censored a reoperation", {
   expect_identical(env$.death_cens$n[[2L]], sum(censored & data$dead == 0))
   expect_match(out, "died: the death censored the event", fixed = TRUE)
 })
+
+# An hz template edited as a study author edits it for Shape B: a response with
+# its own interval bounds, built after the commented Shape B block. Events at
+# time zero get `zero_hi` as their upper bound; every other event is
+# interval-censored over the tenth of its time before it.
+# The hazard_* helpers live in helper-hazard.R, which the linter does not see.
+shape_b_src <- function(zero_hi = "ONE_DAY") {
+  src <- readLines(hazard_template("hz"), warn = FALSE)  # nolint: object_usage_linter.
+  at <- which(src == "# MIGRATE-END: hz-response-b")
+  c(src[seq_len(at)],
+    ".t <- as.numeric(d[[TIME]]); .e <- as.numeric(d[[EVENT]])",
+    paste0("resp <- data.frame(lo = ifelse(.e == 1 & .t > 0, 0.9 * .t, .t),"),
+    paste0("                   hi = ifelse(.e == 1, ifelse(.t == 0, ", zero_hi, ", .t), NA))"),
+    src[-seq_len(at)])
+}
+
+shape_b_run <- function(src, labels, .local_envir = parent.frame()) {
+  data <- hazard_data()  # nolint: object_usage_linter.
+  data$iv_dead[which(data$dead == 1)[1:2]] <- 0
+  root <- hazard_study(data, .local_envir = .local_envir)  # nolint: object_usage_linter.
+  env <- hazard_env(root)  # nolint: object_usage_linter.
+  hazard_run("hz", c("set", "edit-study-choices"), env, src = src)  # nolint: object_usage_linter.
+  suppressWarnings(utils::capture.output(hazard_run("hz", labels, env, src = src)))  # nolint: object_usage_linter.
+  list(env = env, root = root)
+}
+
+test_that("hz under Shape B with events at time zero conserves on each row's bounds, and hm refuses it", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  run <- shape_b_run(shape_b_src(), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response",
+                                      "tbl-response-check", "guard", "fit-deterministic", "noconserve",
+                                      "tbl-conservation-binding", "save"))
+  env <- run$env
+  # Shape B's response stands: no time column, its own bounds, the two zero-time events on (0, ONE_DAY].
+  expect_false("time" %in% names(env$resp))
+  expect_identical(env$resp$hi[env$.zero], rep(1 / 365.2425, 2L))
+  # One prediction per row, each at its upper bound for an event and its lower for a censored row.
+  expect_length(env$.at$newdata$time, nrow(env$resp))
+  expect_identical(env$.at$newdata$time, ifelse(is.na(env$resp$hi), env$resp$lo, env$resp$hi))
+  expect_true(all(is.finite(env$conservation$sum_lambda)))
+  expect_gt(sum(env$fit_det$data$status == 2), 2L)
+
+  # hm rebuilds its response from TIME and EVENT, which cannot carry Shape B's bounds.
+  hm_env <- hazard_env(run$root)
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env)
+  expect_error(
+    suppressWarnings(utils::capture.output(hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort"), hm_env))),
+    "hz used Shape B, which this template does not carry forward"
+  )
+})
+
+test_that("hz stops when Shape B leaves an event at time zero with an upper bound of zero", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  expect_error(shape_b_run(shape_b_src(zero_hi = "0"), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start",
+                                                         "edit-response")),
+               "Shape B replaced the response with an upper bound of zero")
+})

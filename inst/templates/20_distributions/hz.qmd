@@ -987,9 +987,13 @@ check_fit(fit_nc, "noconserve")
 # under BOTH settings is the only way a reader can tell "the control did
 # nothing" from "the control had almost nothing to do" -- the two are identical
 # in the likelihood column and mean opposite things.
-# Each event at time zero, fitted on (0, ONE_DAY], is counted at ONE_DAY, as
-# resp$time holds it: predict() without newdata would read the lower bound, 0.
-.at <- if (any(.zero)) list(newdata = data.frame(time = resp$time)) else list()
+# An interval-censored row counts at its upper bound when it is an event and at
+# its lower bound when it is censored, as resp$time holds the events at time zero
+# (at ONE_DAY). predict() without newdata reads every row at its lower bound, 0
+# for an event at time zero. A Shape B response has no time column, so its
+# bounds give the time.
+.at_time <- if ("time" %in% names(resp)) resp$time else ifelse(is.na(resp$hi), resp$lo, resp$hi)
+.at <- if (any(.zero) || !"status" %in% names(resp)) list(newdata = data.frame(time = .at_time)) else list()
 sum_lambda <- c(
   sum(do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
   sum(do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))

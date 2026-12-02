@@ -238,13 +238,24 @@ knitr::kable(data.frame(
 # hz fitted an event at a time of zero on (0, one day], and so does this job: its
 # fit is hz's model with covariates, on the same response. hz.rds records the day.
 .censoring <- hz_art$censoring
-if (any(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))) {
+.n_zero <- sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))
+# This job rebuilds its response from TIME and EVENT, and can rebuild an interval
+# only for an event at time zero. An hz fit with any other interval-censored row
+# used Shape B, whose bounds are not in TIME and EVENT: a fit here would be on a
+# different response, and would converge without saying so.
+.hz_status <- hz_art$deterministic$data$status
+.n_interval <- sum(.hz_status == 2, na.rm = TRUE)
+if (.n_interval != .n_zero) {
+  stop("hz fitted ", .n_interval, " interval-censored row(s), and this job can rebuild ", .n_zero, " from ", TIME,
+       " and ", EVENT, ", the events at a time of zero. hz used Shape B, which this template does not carry ",
+       "forward: it fits Surv(", TIME, ", ", EVENT, ") and would fit a different response.", call. = FALSE)
+}
+if (.n_zero > 0) {
   if (is.null(.censoring)) {
     stop("The data have events at a ", TIME, " of zero, and hz.rds does not record how hz fitted them. ",
          "Render the hz job again with this version of hvtiRtemplates, then this one.", call. = FALSE)
   }
-  hvtiRtemplates:::.zero_time_warning(sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)), TIME,
-                                      .censoring$one_day)
+  hvtiRtemplates:::.zero_time_warning(.n_zero, TIME, .censoring$one_day)
 }
 ```
 
