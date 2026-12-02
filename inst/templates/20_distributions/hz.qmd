@@ -1078,13 +1078,13 @@ knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
 # as a SAS job counts it at the small positive time it gives it. That is close
 # to the fitted likelihood, not the same, so the report says so beside them.
 if (any(.zero) && "status" %in% names(resp)) {
-  callout("note", "Events at time zero are counted at one day", sprintf(paste(
-    "The %s event(s) at a time of zero were fitted as interval-censored on (0, %s], and this table and the",
-    "expected-minus-observed figure count them as exact events at %s, the upper bound of that interval.",
-    "The counts approximate the fitted likelihood rather than reproduce it.%s"),
-    sum(.zero), format(ONE_DAY, digits = 4), format(ONE_DAY, digits = 4),
-    if (conservation$applied[[1L]]) "" else
-      " Conservation was not applied to this fit, so the expected total need not equal the observed count."
+  .day <- format(ONE_DAY, digits = 4)
+  .unconserved <- if (conservation$applied[[1L]]) "" else
+    " Conservation was not applied to this fit, so the expected total need not equal the observed count."
+  callout("note", "Events at time zero are counted at one day", paste0(
+    "The ", sum(.zero), " event(s) at a time of zero were fitted as interval-censored on (0, ", .day, "], and this ",
+    "table and the expected-minus-observed figure count them as exact events at ", .day, ", the upper bound of ",
+    "that interval. The counts approximate the fitted likelihood rather than reproduce it.", .unconserved
   ))
 }
 ```
