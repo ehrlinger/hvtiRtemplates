@@ -229,6 +229,12 @@ START  <- NULL
 # NULL reports the counts the job finds and checks them against nothing.
 EXPECTED <- NULL
 
+# Optional: the times, in TIME's unit, at which the nomogram below gives survival
+# and hazard with their limits, as a SAS job's %hazpred step printed them. The
+# default is 30 days, 3 and 6 months, then yearly; a time past the longest
+# follow-up is left out, because the fit has no data there to speak for it.
+HORIZONS <- c(30 / 365.2425, 3 / 12, 6 / 12, 1:10)
+
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
@@ -1023,6 +1029,39 @@ if (!conservation$applied[[1L]]) {
 }
 ```
 
+```{r}
+#| label: tbl-expected-events
+#| tbl-cap: "Observed events against the events the reported fit expects, in total and by phase"
+# The table %hazplot printed (PROC MEANS SUM, PLOTG=1): each row's cumulative
+# hazard over the time it was at risk, summed over the rows, is the number of
+# events the model expects. Conservation pins the total to the observed count,
+# so the total row checks the fit and the phase rows say how many events each
+# phase accounts for. A phase expecting almost none has left the model.
+# With START each row is at risk from its start, so it adds H(stop) - H(start).
+# An interval-censored response (Shape B) has no observed event times to count,
+# as %hazplot ran for no weighted or repeated-event fit; the table says so.
+.cum_at <- function(t) {
+  .d <- predict(fit_det, newdata = data.frame(time = t), type = "cumulative_hazard", decompose = TRUE)
+  .d[setdiff(names(.d), "time")]
+}
+if ("status" %in% names(resp)) {
+  .stop <- .cum_at(resp$time)
+  .start <- if (is.null(START)) 0 * .stop else .cum_at(resp$start)
+  .expected <- colSums(.stop - .start)
+  .ph <- setdiff(names(.expected), "total")
+  expected_events <- data.frame(
+    quantity = c("observed", "expected, all phases", paste("expected,", .ph)),
+    count = c(sum(resp$status), .expected[["total"]], unname(.expected[.ph]))
+  )
+  expected_events$share <- expected_events$count / .expected[["total"]]
+  expected_events$share[1L] <- NA_real_
+} else {
+  expected_events <- data.frame(quantity = "not computed", count = NA_real_,
+                                share = NA_real_)
+}
+knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
+```
+
 ## Estimates
 
 ```{r}
@@ -1102,6 +1141,78 @@ if (!se_available) {
 }
 ```
 
+### As the SAS listing prints them
+
+```{r}
+#| label: tbl-estimates-theta
+#| tbl-cap: "Free parameters on the scale PROC HAZARD estimates them, with Wald Z and p, as its Parameter Estimate Summary
+#|   prints them"
+# PROC HAZARD prints its tests on its own fitting scale: E0 = ln(muE),
+# E2 = ln(THALF), E3 = ln(|NU|), E4 = ln(|M|), L0 = ln(muL), L4 = ln(ETA).
+# TemporalHazard logs mu, t_half and tau too, but fits nu, m and eta as they
+# are. At the optimum the scales describe one fit, and the standard errors carry
+# across exactly by the Jacobian, so nu, m and eta are moved onto SAS's scale
+# here. A free gamma or alpha stays on R's scale: no listing read so far shows
+# how SAS prints one. `scale` names
+# what each row is. A Z unlike the listing's is then a different fit, not a
+# different scale. Only free parameters appear: a held one is not estimated.
+.sas_letter <- c(early = "E", constant = "C", late = "L")
+.sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
+                eta = "4")
+.free <- if (se_available) names(cf)[is.finite(diag(V))] else character(0)
+.phase <- sub("\\..*$", "", .free)
+.par <- sub("^[^.]*\\.", "", .free)
+.to_log <- .par %in% c("nu", "m", "eta")
+.jac <- ifelse(.to_log, 1 / cf[.free], 1)
+theta_sas <- data.frame(
+  parameter = .free,
+  sas = ifelse(is.na(.sas_letter[.phase]) | is.na(.sas_index[.par]), "",
+               paste0(.sas_letter[.phase], .sas_index[.par])),
+  scale = ifelse(.to_log, paste0("ln(|", .par, "|)"),
+                 ifelse(startsWith(.par, "log_"), paste0("ln(", sub("^log_", "", .par), ")"), .par)),
+  estimate = unname(ifelse(.to_log, log(abs(cf[.free])), cf[.free])),
+  se = unname(abs(.jac) * sqrt(diag(V)[.free]))
+)
+theta_sas$z <- theta_sas$estimate / theta_sas$se
+theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
+if (nrow(theta_sas)) {
+  knitr::kable(theta_sas, digits = c(0, 0, 0, 6, 6, 3, 4), row.names = FALSE)
+} else {
+  knitr::kable(data.frame(note = "The Hessian could not be inverted: no standard errors, so no tests."))
+}
+```
+
+```{r}
+#| label: tbl-covariance
+#| tbl-cap: "Asymptotic variance-covariance matrix of the free parameters, on the scale of the table above"
+# The listing's Asymptotic Variance-Covariance Matrix, J V J with J the
+# Jacobian above, labeled by the SAS names where a parameter has one.
+.lab <- ifelse(theta_sas$sas == "", theta_sas$parameter, theta_sas$sas)
+V_sas <- V[.free, .free, drop = FALSE] * outer(.jac, .jac)
+dimnames(V_sas) <- list(.lab, .lab)
+if (nrow(theta_sas)) {
+  knitr::kable(V_sas, digits = 6)
+} else {
+  knitr::kable(data.frame(note = "The Hessian could not be inverted: no standard errors, so no covariance."))
+}
+```
+
+```{r}
+#| label: tbl-correlation
+#| tbl-cap: "Asymptotic correlation matrix of the free parameters"
+# The listing's Asymptotic Correlation Matrix. Read it before holding a
+# parameter: two estimates correlated near +1 or -1 are one quantity the data
+# cannot separate, as a late phase's mu and eta often are, and holding one of
+# them is the usual remedy. It is also why the standard errors of each alone
+# can be large while the curve is tight.
+R_sas <- if (nrow(theta_sas)) stats::cov2cor(V_sas) else V_sas
+if (nrow(theta_sas)) {
+  knitr::kable(R_sas, digits = 4)
+} else {
+  knitr::kable(data.frame(note = "The Hessian could not be inverted: no standard errors, so no correlation."))
+}
+```
+
 **A caveat that must travel with these standard errors.** Under a near-singular
 Hessian (check `rcond` above) the marginal standard errors on weakly
 identified shape parameters are unstable while the fitted curve is not. The data
@@ -1141,7 +1252,8 @@ if ("status" %in% names(resp)) {
     survival::survfit(survival::Surv(time, status) ~ 1, data = resp, conf.int = 0.68268948)
   }
   .km <- data.frame(time = c(0, .km$time), survival = 100 * c(1, .km$surv),
-                    lower = 100 * c(1, .km$lower), upper = 100 * c(1, .km$upper))
+                    lower = 100 * c(1, .km$lower), upper = 100 * c(1, .km$upper),
+                    cumhaz = c(0, .km$cumhaz))
   .fig <- .fig +
     ggplot2::geom_step(data = .km, ggplot2::aes(y = .data$lower), linetype = "dotted", na.rm = TRUE) +
     ggplot2::geom_step(data = .km, ggplot2::aes(y = .data$upper), linetype = "dotted", na.rm = TRUE) +
@@ -1155,6 +1267,300 @@ if ("status" %in% names(resp)) {
 save_figure(.fig, "hz-fit")
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-fit.png"), "figure")
 .fig
+```
+
+```{r}
+#| label: fig-hazard
+#| fig-cap: "Hazard of the reported fit, in percent per unit of time."
+# The shape the phases add up to, as the SAS listing plots it: an early phase
+# falling from the operation, a late phase rising, and the constant between.
+# A hazard falling from time zero is unbounded there, so the curve starts at
+# the first grid point past zero, and the top of the axis is read past the
+# first 5% of follow-up so that peak does not flatten the rest.
+.haz <- .grid[.grid$time > 0, "time", drop = FALSE]
+.haz$hazard <- 100 * unname(predict(fit_det, newdata = .haz, type = "hazard"))
+.late <- .haz$hazard[.haz$time >= 0.05 * max(.haz$time)]
+.top <- max(pretty(c(0, max(if (length(.late)) .late else .haz$hazard))))
+.fig <- ggplot2::ggplot(.haz, ggplot2::aes(x = .data$time, y = .data$hazard)) +
+  ggplot2::geom_line() +
+  ggplot2::coord_cartesian(ylim = c(0, .top)) +
+  ggplot2::labs(x = "Years", y = "Hazard (%/year)") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig, "hz-hazard")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard.png"), "figure")
+.fig
+```
+
+```{r}
+#| label: fig-cumhaz
+#| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% confidence limits (dotted), and each phase's share
+#|   of it (dashed, one color per phase), over the Nelson-Aalen estimate (stepped)."
+# The figure to read when the survival overlay above leaves its band: the
+# phase whose curve rises where the Nelson-Aalen step pulls away from the total
+# is the one misspecified. Decomposition is supported on the CUMULATIVE hazard
+# only, and the phases add up to the total, which is checked here.
+.dec <- predict(fit_det, newdata = .grid["time"], type = "cumulative_hazard", decompose = TRUE)
+.parts <- setdiff(names(.dec), c("time", "total"))
+if (max(abs(rowSums(.dec[, .parts, drop = FALSE]) - .dec$total)) > 1e-8) {
+  stop("The phase components do not sum to the total: that is not a decomposition.", call. = FALSE)
+}
+.cum <- do.call(rbind, lapply(c(.parts, "total"), function(p) {
+  data.frame(time = .grid$time, component = p, cumhaz = .dec[[p]])
+}))
+.fig <- ggplot2::ggplot(.cum, ggplot2::aes(x = .data$time, y = .data$cumhaz, color = .data$component,
+                                           linetype = .data$component == "total")) +
+  ggplot2::geom_line() +
+  ggplot2::scale_linetype_manual(values = c(`TRUE` = "solid", `FALSE` = "dashed"), guide = "none")
+# The total's limits, 68% as %hazplot drew them. A fit whose Hessian could not
+# be inverted has none: the Estimates section says so, and the curve is drawn alone.
+.cum_cl <- NULL
+if (se_available) {
+  .pr <- predict(fit_det, newdata = .grid["time"], type = "cumulative_hazard", se.fit = TRUE, level = 0.68268948)
+  .cum_cl <- data.frame(time = .grid$time, lower = .pr$lower, upper = .pr$upper)
+  .fig <- .fig +
+    ggplot2::geom_line(data = .cum_cl, ggplot2::aes(x = .data$time, y = .data$lower), inherit.aes = FALSE,
+                       linetype = "dotted", na.rm = TRUE) +
+    ggplot2::geom_line(data = .cum_cl, ggplot2::aes(x = .data$time, y = .data$upper), inherit.aes = FALSE,
+                       linetype = "dotted", na.rm = TRUE)
+}
+# An interval-censored response (Shape B) has no Nelson-Aalen estimate.
+if ("status" %in% names(resp)) {
+  .fig <- .fig + ggplot2::geom_step(data = .km, ggplot2::aes(x = .data$time, y = .data$cumhaz),
+                                    inherit.aes = FALSE, color = "grey40")
+}
+.fig <- .fig +
+  ggplot2::labs(x = "Years", y = "Cumulative hazard", color = NULL) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) +
+  # The manuscript theme hides the legend; the phases need it to be read.
+  ggplot2::theme(legend.position = "bottom")
+save_figure(.fig, "hz-cumhaz")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
+.fig
+```
+
+### On logarithmic scales, and phase by phase
+
+```{r}
+#| label: fig-cumhaz-log
+#| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% limits (dotted), over the Nelson-Aalen estimate
+#|   (points), both axes logarithmic."
+# %hazplot's log-log plot, the one to read when choosing phases. A Weibull phase
+# is a straight line here, its slope the shape, so the bends in the points say
+# how many phases the data carry and where each takes over. The curve should
+# follow the points from the first event to the last; on linear axes the early
+# months are a few pixels wide.
+# A log axis cannot draw zero, so the grid runs from the first positive time.
+.tt <- unlist(resp[intersect(c("time", "lo", "hi"), names(resp))], use.names = FALSE)
+.tt <- .tt[is.finite(.tt) & .tt > 0]
+.lgrid <- data.frame(time = exp(seq(log(min(.tt)), log(max(.tt)), length.out = 200)))
+.lgrid$time[nrow(.lgrid)] <- max(.tt)
+# A curve and its 68% limits; a fit with no usable Hessian has no limits.
+.band <- function(newd, type, ...) {
+  if (se_available) {
+    p <- predict(fit_det, newdata = newd, type = type, se.fit = TRUE, level = 0.68268948, ...)
+    data.frame(time = newd$time, fit = p$fit, lower = p$lower, upper = p$upper)
+  } else {
+    data.frame(time = newd$time, fit = unname(predict(fit_det, newdata = newd, type = type)),
+               lower = NA_real_, upper = NA_real_)
+  }
+}
+.lcum <- .band(.lgrid, "cumulative_hazard")
+.fig <- ggplot2::ggplot(.lcum, ggplot2::aes(x = .data$time)) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$lower), linetype = "dotted", na.rm = TRUE) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$upper), linetype = "dotted", na.rm = TRUE) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$fit))
+# An interval-censored response (Shape B) has no Nelson-Aalen estimate.
+if ("status" %in% names(resp)) {
+  .fig <- .fig + ggplot2::geom_point(data = .km[.km$time > 0 & .km$cumhaz > 0, ],
+                                     ggplot2::aes(x = .data$time, y = .data$cumhaz), shape = 1)
+}
+.fig <- .fig +
+  ggplot2::scale_x_log10() +
+  ggplot2::scale_y_log10() +
+  ggplot2::labs(x = "Years (log scale)", y = "Cumulative hazard (log scale)") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig, "hz-cumhaz-log")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-log.png"), "figure")
+.fig
+```
+
+```{r}
+#| label: fig-hazard-log
+#| fig-cap: "Hazard of the reported fit, in percent per unit of time, with its 68% limits (dotted), both axes logarithmic."
+# The hazard above, where the early phase's fall from the operation and the
+# late phase's rise both show as straight runs rather than a spike and a
+# flat line. %hazplot drew it on log time and log hazard both.
+.lhaz <- .band(.lgrid, "hazard")
+.lhaz[c("fit", "lower", "upper")] <- 100 * .lhaz[c("fit", "lower", "upper")]
+.fig <- ggplot2::ggplot(.lhaz, ggplot2::aes(x = .data$time)) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$lower), linetype = "dotted", na.rm = TRUE) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$upper), linetype = "dotted", na.rm = TRUE) +
+  ggplot2::geom_line(ggplot2::aes(y = .data$fit)) +
+  ggplot2::scale_x_log10() +
+  ggplot2::scale_y_log10() +
+  ggplot2::labs(x = "Years (log scale)", y = "Hazard (%/year, log scale)") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig, "hz-hazard-log")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard-log.png"), "figure")
+.fig
+```
+
+```{r}
+#| label: fig-phase-hazard
+#| fig-cap: "Hazard of each phase (dashed, one color per phase) and their total (solid), in percent per unit of time, both
+#|   axes logarithmic."
+# %hazplot's E, C and L plot: what each phase contributes, moment by moment.
+# TemporalHazard splits only the cumulative hazard by phase, so each phase's
+# hazard is taken as its slope, by a central difference on the log grid. The
+# phases must add up to the fit's own hazard, which is checked.
+.cum_dec <- function(t) {
+  .d <- predict(fit_det, newdata = data.frame(time = t), type = "cumulative_hazard", decompose = TRUE)
+  .d[setdiff(names(.d), "time")]
+}
+.eps <- 1e-5
+.slope <- (.cum_dec(.lgrid$time * (1 + .eps)) - .cum_dec(.lgrid$time * (1 - .eps))) / (2 * .eps * .lgrid$time)
+.total_h <- unname(predict(fit_det, newdata = .lgrid, type = "hazard"))
+if (max(abs(.slope$total - .total_h) / .total_h) > 1e-4) {
+  stop("Each phase's hazard, taken as the slope of its cumulative hazard, does not add up to the fit's hazard.",
+       call. = FALSE)
+}
+.phase_h <- do.call(rbind, lapply(names(.slope), function(p) {
+  data.frame(time = .lgrid$time, component = p, hazard = 100 * .slope[[p]])
+}))
+.fig <- ggplot2::ggplot(.phase_h[.phase_h$hazard > 0, ],
+                        ggplot2::aes(x = .data$time, y = .data$hazard, color = .data$component,
+                                     linetype = .data$component == "total")) +
+  ggplot2::geom_line() +
+  ggplot2::scale_linetype_manual(values = c(`TRUE` = "solid", `FALSE` = "dashed"), guide = "none") +
+  ggplot2::scale_x_log10() +
+  ggplot2::scale_y_log10() +
+  ggplot2::labs(x = "Years (log scale)", y = "Hazard (%/year, log scale)", color = NULL) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) +
+  ggplot2::theme(legend.position = "bottom")
+save_figure(.fig, "hz-phase-hazard")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-hazard.png"), "figure")
+.fig
+```
+
+```{r}
+#| label: fig-phase-components
+#| fig-cap: "Each phase's cumulative hazard (line) against its nonparametric component, the Nelson-Aalen estimate less the
+#|   other phases (points), both axes logarithmic."
+# %hazplot's phase-by-phase check (PLOTI, PDETAIL): subtract the other phases'
+# fitted cumulative hazard from the Nelson-Aalen estimate, and what is left is
+# what the data say this phase must carry. A phase whose line misses its points
+# is misspecified, and the panel says which. A component at or below zero
+# cannot be drawn on a log axis and is left out.
+# Needs the Nelson-Aalen estimate, so none for an interval-censored response (Shape B).
+if ("status" %in% names(resp)) {
+  .na <- .km[.km$time > 0, c("time", "cumhaz")]
+  .dec_na <- .cum_dec(.na$time)
+  .ph <- setdiff(names(.dec_na), "total")
+  .phase_np <- do.call(rbind, lapply(.ph, function(p) {
+    data.frame(time = .na$time, phase = p, component = .na$cumhaz - (.dec_na$total - .dec_na[[p]]))
+  }))
+  .phase_np <- .phase_np[.phase_np$component > 0, ]
+  .dec_l <- .cum_dec(.lgrid$time)
+  .phase_fit <- do.call(rbind, lapply(.ph, function(p) {
+    data.frame(time = .lgrid$time, phase = p, cumhaz = .dec_l[[p]])
+  }))
+  .phase_fit <- .phase_fit[.phase_fit$cumhaz > 0, ]
+  .fig <- ggplot2::ggplot(.phase_fit, ggplot2::aes(x = .data$time, y = .data$cumhaz)) +
+    ggplot2::geom_line() +
+    ggplot2::geom_point(data = .phase_np, ggplot2::aes(y = .data$component), shape = 1) +
+    ggplot2::facet_wrap(~phase, scales = "free_y") +
+    ggplot2::scale_x_log10() +
+    ggplot2::scale_y_log10() +
+    ggplot2::labs(x = "Years (log scale)", y = "Cumulative hazard (log scale)") +
+    hvtiPlotR::theme_hv_manuscript(base_size = 12)
+  save_figure(.fig, "hz-phase-components")
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-components.png"), "figure")
+  .fig
+}
+```
+
+```{r}
+#| label: fig-conservation
+#| fig-cap: "Expected minus observed events, accumulated to each event time. The dashed line is perfect agreement."
+# The goodness-of-fit plot %hazplot drew from Conservation of Events: by time
+# tau, the rows have accrued sum_i H(min(t_i, tau)) expected events against the
+# observed count to tau. Conservation makes the two agree at the end of
+# follow-up; between, a run above zero is a stretch where the model expects too
+# many events, a run below one where it expects too few, and either names the
+# phase to revisit. The total uses the fit's cumulative hazard alone, so
+# the curve reads the same whatever the phases are called.
+# Needs observed event times, so none for an interval-censored response (Shape B).
+if ("status" %in% names(resp)) {
+  .start_t <- if (is.null(START)) rep(0, nrow(resp)) else resp$start
+  .tau <- sort(unique(resp$time[resp$status == 1]))
+  .times_at <- sort(unique(c(0, resp$time, .start_t, .tau)))
+  .h <- unname(predict(fit_det, newdata = data.frame(time = .times_at), type = "cumulative_hazard"))
+  .h[.times_at == 0] <- 0
+  .H <- function(t) .h[match(t, .times_at)]
+  .running <- data.frame(
+    time = .tau,
+    expected = vapply(.tau, function(tau) sum(.H(pmin(resp$time, tau)) - .H(pmin(.start_t, tau))), numeric(1)),
+    observed = vapply(.tau, function(tau) sum(resp$status[resp$time <= tau]), numeric(1))
+  )
+  .fig <- ggplot2::ggplot(.running, ggplot2::aes(x = .data$time, y = .data$expected - .data$observed)) +
+    ggplot2::geom_hline(yintercept = 0, linetype = "dashed") +
+    ggplot2::geom_step() +
+    ggplot2::labs(x = "Years", y = "Expected minus observed events") +
+    hvtiPlotR::theme_hv_manuscript(base_size = 12)
+  save_figure(.fig, "hz-conservation")
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-conservation.png"), "figure")
+  .fig
+}
+```
+
+## Nomogram
+
+```{r}
+#| label: tbl-nomogram
+#| tbl-cap: "Survival and hazard of the reported fit at each horizon, with 68% confidence limits (plus or minus 1 SD), not
+#|   95%"
+# The table a SAS job printed from %hazpred after its fit, and the numbers an
+# analyst checks the fit against: survival at 30 days or 5 years is what a
+# reader will quote. The limits are 68%, the SAS convention, so label them
+# wherever they are published; a 95% band is about twice as wide. hp draws
+# these over the ac life table for publication.
+.max_t <- max(as.numeric(d[[TIME]]), na.rm = TRUE)
+.horizons <- HORIZONS[HORIZONS > 0 & HORIZONS <= .max_t]
+.dropped <- setdiff(HORIZONS, .horizons)
+.newd <- data.frame(time = .horizons)
+# A fit whose Hessian could not be inverted gives estimates with no limits.
+.limits <- function(type, ...) {
+  if (se_available) {
+    predict(fit_det, newdata = .newd, type = type, se.fit = TRUE, level = 0.68268948, ...)
+  } else {
+    data.frame(fit = unname(predict(fit_det, newdata = .newd, type = type)), lower = NA_real_, upper = NA_real_)
+  }
+}
+.s <- .limits("survival", conf.type = "logit")
+.h <- .limits("hazard")
+nomogram <- data.frame(
+  time         = .horizons,
+  survival_pct = 100 * .s$fit,
+  surv_lower   = 100 * .s$lower,
+  surv_upper   = 100 * .s$upper,
+  hazard_pct   = 100 * .h$fit,
+  haz_lower    = 100 * .h$lower,
+  haz_upper    = 100 * .h$upper
+)
+hvtiRtemplates:::.save_exhibit(nomogram, "table", set_path("documents", "tbl-nomogram.rds"))
+knitr::kable(nomogram, digits = c(4, 1, 1, 1, 2, 2, 2), row.names = FALSE)
+```
+
+```{r}
+#| label: nomogram-note
+#| results: asis
+# unnumbered: a callout, not a table
+if (length(.dropped)) {
+  callout("note", "Horizons past the end of follow-up are left out", sprintf(
+    "The longest follow-up is %s, so %s of the horizons in `HORIZONS` (%s) would be extrapolation and are not shown.",
+    format(.max_t, digits = 4), length(.dropped), paste(format(.dropped, digits = 4), collapse = ", ")
+  ))
+}
 ```
 
 ## Save
