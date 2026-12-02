@@ -667,6 +667,19 @@ test_that("km_figure takes a recoded STRATA column's levels from the data, not t
                    as.character(attr(env$strata_fits$grp, "counts")$stratum))
 })
 
+test_that("km_figure draws one curve, and says so, when the grouping has one level left", {
+  skip_ac()
+  env <- ac_run(ac_cohort(), list(STRATA = NULL))
+  # grp alternates a and b by row, so its even rows hold b alone (and the first five none).
+  one <- env$ac_data[seq_len(nrow(env$ac_data)) %% 2L == 0L, ]
+  expect_message(curve <- env$km_figure("grp", data = one)[[1]], "'grp' has one level here, b")
+  expect_identical(built_layers(curve)$GeomLine,
+                   built_layers(env$km_figure(data = one[!is.na(one$grp), ])[[1]])$GeomLine)
+  # The pair's table and its identifiability check take the same grouping.
+  expect_no_error(env$explore_check(one, "grp"))
+  expect_no_error(hvtiRtemplates::life_table_at(one, env$TIME, env$EVENT, times = env$grid, strata_col = "grp"))
+})
+
 test_that("km_figure names a grouping that is not in the data it was given", {
   skip_ac()
   env <- ac_run(ac_cohort(), list(STRATA = NULL))

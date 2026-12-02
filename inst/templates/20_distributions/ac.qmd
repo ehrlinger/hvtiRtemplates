@@ -790,6 +790,14 @@ km_figure <- function(strata = NULL, data = ac_data) {
     stop("km_figure(): the grouping '", strata, "' is not a column of the data it was given.", call. = FALSE)
   }
   dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
+  # A subset can leave a grouping with one level, which is one curve; drawn as strata it
+  # fails inside the survival fit. The patients with no level are left out, as a grouping leaves them.
+  .left <- if (is.null(strata)) NULL else unique(as.character(dd[[strata]]))
+  if (length(.left) == 1L) {
+    message("km_figure(): the grouping '", strata, "' has one level here, ", .left, ", so it is drawn as one curve.")
+    data <- dd
+    strata <- NULL
+  }
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
   # The strata in the order the tables list them. A grouping made in Exploration has no
   # table above, and one recoded there has values the table does not list, which as its
