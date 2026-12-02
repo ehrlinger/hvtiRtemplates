@@ -68,22 +68,9 @@
   calls <- calls[!dormant]
   in_call <- seq_along(text) %in% unlist(lapply(calls, function(cl) seq.int(cl$start, cl$end)))
   dormant_lines <- setdiff(dormant_lines, which(in_call))
-  # FILENAME <ref> '<path naming usmatchd>' and the %INC that reads it.
-  filenames <- grep("^\\s*filename\\s+[a-z_][a-z0-9_]*\\b.*usmatchd", raw, value = TRUE)
-  refs <- sub("^\\s*filename\\s+([a-z_][a-z0-9_]*).*$", "\\1", filenames)
-  include <- grepl("^\\s*filename\\b.*usmatchd", raw) |
-    grepl(paste0("%inc(lude)?\\s+(['\"][^'\"]*usmatchd", if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")"), raw)
-  include <- include & !in_call
-  # An include line that also holds another statement is not ignored: the
-  # statement is left for review with the rest of the job.
-  inc_statement <- paste0("^%inc(lude)?\\s+(['\"][^'\"]*usmatchd", if (length(refs)) paste0("|", refs, "\\b", collapse = ""), ")")
-  for (l in which(include)) {
-    statements <- trimws(strsplit(raw[[l]], ";", fixed = TRUE)[[1L]])
-    statements <- statements[nzchar(statements)]
-    known <- grepl("^filename\\b.*usmatchd", statements) | grepl(inc_statement, statements) |
-      grepl("^options\\s+(no)?source2?$", statements)
-    if (!all(known)) include[[l]] <- FALSE
-  }
+  # The library's own %USMATCHD, and nothing else: see .sas_macro_source().
+  sourced <- .sas_macro_source(raw, "usmatchd", "usmatchd", in_call, max(c(0L, which(in_call))))
+  include <- sourced$include
 
   ignored <- rbind(
     row(which(comment), text[comment], "Comment."),
@@ -132,6 +119,13 @@
     return(refuse(paste(
       "A %USMATCHD argument holds a quoted parenthesis, which the converter cannot split safely, so the population",
       "matching settings keep the template's values and their EDIT: markers."
+    )))
+  }
+  if (any(sourced$study)) {
+    return(refuse(paste(
+      "The job defines %USMATCHD itself, %INCLUDEs code other than the server library's file before calling it or",
+      "sets its own macro search path, so its defaults are not known and the population matching settings keep the template's values",
+      "and their EDIT: markers."
     )))
   }
   settings <- lapply(calls, function(cl) {

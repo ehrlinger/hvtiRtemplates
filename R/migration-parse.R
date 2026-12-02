@@ -433,3 +433,65 @@
   out[is.na(out)] <- ""
   out
 }
+
+# Where a job's macro comes from. `raw` is the job's lines, lowercased, with
+# comments masked and string literals kept, since the paths are literals.
+# `macros` are the macro names, `files` the library files that define them, as
+# regular expressions, `in_call` marks the lines a read call covers, and
+# `last_line` is the line of the last read call: code after it cannot change
+# the macro the calls ran.
+#
+# Only the server library's own file is trusted: a study's copy of the macro,
+# wherever it sits, or the library's older variants beside it, may change a
+# default or the calculation. Returns list(include, study), each one flag per
+# line. `include` marks a line whose every statement brings in the library's
+# file -- a FILENAME naming it or the library directory, an %INC of that path,
+# of such a fileref or of its members, one source to a statement -- or is
+# OPTIONS SOURCE2, so it can be ignored. `study` marks, up to `last_line`, any
+# other %INC, which may define the macro whatever its file is called; a %MACRO
+# definition of one of the macros; a FILENAME that points a trusted fileref
+# elsewhere or clears it; and a SASAUTOS=, MSTORED or SASMSTORE= setting, which
+# may find a compiled or autocall copy. After any of them
+# the macro the calls run is not known to be the library's.
+.sas_macro_source <- function(raw, macros, files, in_call = rep(FALSE, length(raw)), last_line = length(raw)) {
+  stem <- paste(macros, collapse = "|")
+  dir <- "['\"]/programs/apps/sas/macro[.]library/?['\"]"
+  file <- paste0("(", paste(files, collapse = "|"), ")([.]sas)?")
+  library <- paste0("['\"]/programs/apps/sas/macro[.]library/", file, "['\"]")
+  # Statements are read across lines, so one split over two lines, or written
+  # after %THEN, is still seen.
+  joined <- paste(raw, collapse = "\n")
+  chars <- strsplit(joined, "", fixed = TRUE)[[1L]]
+  line_of <- 1L + c(0L, cumsum(chars == "\n"))[seq_along(chars)]
+  ends <- c(which(chars == ";"), length(chars) + 1L)
+  starts <- c(1L, utils::head(ends, -1L) + 1L)
+  statements <- substring(joined, starts, ends - 1L)
+  # A statement starts at its first word, not at the line break before it.
+  lead <- nchar(statements) - nchar(sub("^\\s+", "", statements))
+  statements <- trimws(statements)
+  first <- line_of[pmin(starts + lead, length(chars))]
+  last <- line_of[pmin(ends, length(chars))]
+  named <- function(target) {
+    refs <- sub("^filename\\s+([a-z_][a-z0-9_]*).*$", "\\1",
+                grep(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+", target, "(\\s[^;]*)?$"), statements, value = TRUE))
+    if (length(refs)) paste(refs, collapse = "|") else "(?!)"
+  }
+  refs <- named(library)
+  dirs <- named(dir)
+  option <- "(\\s*/[^;]*)?$"
+  brings <- grepl(paste0("^filename\\s+[a-z_][a-z0-9_]*\\s+(", library, "|", dir, ")(\\s[^;]*)?$"), statements) |
+    grepl(paste0("^%inc(lude)?\\s+(", library, "|(", refs, ")|(", dirs, ")\\s*\\(\\s*", file,
+                 "(\\s*,\\s*", file, ")*\\s*\\))", option), statements, perl = TRUE)
+  quiet <- grepl("^options\\s+(no)?source2?$", statements)
+  include <- vapply(seq_along(raw), function(l) {
+    on <- nzchar(statements) & first <= l & last >= l
+    any(brings & on) && all((brings | quiet)[on])
+  }, logical(1L)) & !in_call
+  other <- (grepl("%inc(lude)?\\b", statements) & !brings) |
+    grepl(paste0("%macro\\s+(", stem, ")\\b"), statements) | grepl("\\b(sasautos|mstored|sasmstore)\\b", statements) |
+    # A trusted fileref pointed elsewhere, or cleared, may bring in anything.
+    (grepl(paste0("^filename\\s+(", refs, "|", dirs, ")\\b"), statements, perl = TRUE) & !brings)
+  other <- other & first <= last_line
+  study <- vapply(seq_along(raw), function(l) any(other & first <= l & last >= l), logical(1L))
+  list(include = include, study = study)
+}

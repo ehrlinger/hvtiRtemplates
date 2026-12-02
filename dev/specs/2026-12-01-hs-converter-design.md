@@ -85,7 +85,8 @@ whatever table its copy of the macro carried on the day the job ran. The migrate
   with it, and the report says no `%USMATCHD` call was found.
 - **Report rows.** The `%USMATCHD` call's lines are translated, unless a line also holds
   another statement, which makes it unresolved. The `FILENAME` and `%INC` lines that bring
-  the macro in are ignored; an `%INC` of anything else is unresolved. Comments are ignored. Everything else is
+  the macro in are ignored when they name the server library's own `usmatchd` file (see
+  `2026-12-02-macro-library-path-design.md`); an `%INC` of anything else is unresolved. Comments are ignored. Everything else is
   unresolved: the DATA step, `PROC HAZPRED` and the sums are what the template's own
   chunks replace, and a derived covariate the `hm` job did not also derive is the one
   thing a hand port must catch. Reasons are fixed sentences and never quote the source.

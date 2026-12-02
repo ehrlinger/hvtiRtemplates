@@ -41,7 +41,7 @@ hs_job <- c(
   "  data risk; set est.built;",
   "  wt_ht = weight / height;",
   "  proc hazpred data=risk inhaz=est.hmdead out=pred; time iv_dead;",
-  "  filename usmatchd '/macros/usmatchd.sas';",
+  "  filename usmatchd '/programs/apps/sas/macro.library/usmatchd.sas';",
   "  options nosource; %inc usmatchd; options source;",
   "  %usmatchd(in=pred, out=matched, age=age_op, male=sex_m,",
   "            other=nonwhite, table='SEX', scale='MONTHS');",
@@ -225,7 +225,8 @@ test_that("a bare call is found in masked text: a comment does not hide it, macr
 })
 
 test_that("an include line holding another statement is unresolved, not ignored", {
-  out <- hs_migrate(c("filename usmatchd '/m/usmatchd.sas';", "%inc usmatchd; where dead = 1;", "%usmatchd(age=age_op);"))
+  out <- hs_migrate(c("filename usmatchd '/programs/apps/sas/macro.library/usmatchd.sas';", "%inc usmatchd; where dead = 1;",
+                      "%usmatchd(age=age_op);"))
   expect_identical(hs_lines(hs_section(out$report, "Ignored")), 1L)
   expect_true(2L %in% hs_lines(hs_section(out$report, "Unresolved")))
 })
@@ -247,4 +248,34 @@ test_that("a call that may not run is not read, as in the ac converter", {
   expect_identical(hs_choices(out$job)$AGE_COL, "age_op")
   expect_identical(hs_lines(hs_section(out$report, "Translated")), 4L)
   expect_true(2L %in% hs_lines(hs_section(out$report, "Unresolved")))
+})
+
+test_that("a study's own copy of %USMATCHD is left for review, and only the library's file is ignored", {
+  # The library's file in any other directory, an older variant beside it in
+  # the library, a %MACRO definition or the job's own autocall path may each
+  # change a default, so the settings keep the template's values and markers.
+  copies <- list(
+    c("%inc '/study/custom/usmatchd.sas';", "%usmatchd(age=age_op);"),
+    c("filename mine '/study/custom/usmatchd.sas';", "%inc mine;", "%usmatchd(age=age_op);"),
+    c("%inc '/programs/apps/sas/macro.library/usmatchd84.sas';", "%usmatchd(age=age_op);"),
+    c("%inc macros(usmatchd);", "%usmatchd(age=age_op);"),
+    c("%macro usmatchd(age=age);", "%mend;", "%usmatchd(age=age_op);"),
+    c("options sasautos = ('/study/macros' sasautos);", "%usmatchd(age=age_op);"),
+    # %INCLUDE takes several sources; the second is not the library's.
+    c("%inc '/programs/apps/sas/macro.library/usmatchd.sas' '/code/derive.sas';", "%usmatchd(age=age_op);")
+  )
+  for (sas in copies) {
+    out <- hs_migrate(sas)
+    expect_identical(hs_choices(out$job)$AGE_COL, "age", info = sas[[1L]])
+    expect_true(any(grepl("EDIT: population survival matching", out$job)), info = sas[[1L]])
+    expect_true(any(grepl("other than the server library's file", hs_section(out$report, "Unresolved"))),
+                info = sas[[1L]])
+  }
+  # The library's own file, by path or through a FILENAME, is ignored and read.
+  for (sas in list(c("%inc '/programs/apps/sas/macro.library/usmatchd.sas';", "%usmatchd(age=age_op);"),
+                   c("filename u '/programs/apps/sas/macro.library/usmatchd';", "%inc u;", "%usmatchd(age=age_op);"))) {
+    out <- hs_migrate(sas)
+    expect_identical(hs_choices(out$job)$AGE_COL, "age_op", info = sas[[1L]])
+    expect_true(1L %in% hs_lines(hs_section(out$report, "Ignored")), info = sas[[1L]])
+  }
 })

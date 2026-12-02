@@ -65,8 +65,9 @@ template's own default is 5.
 - **Only the library's macro files are trusted as includes**: `logit`, `logit.cases` or
   `logitgr`, with or without `.sas`, in the server library `/programs/apps/sas/macro.library/`.
   A study's own copy, in any other directory, may change a default or the calculation, so it
-  refuses like any other include. So do a `%MACRO LOGIT` or `%MACRO LOGITGR` the job defines
-  itself and a `SASAUTOS=` option.
+  refuses. So do a `%MACRO LOGIT` or `%MACRO LOGITGR` the job defines itself and a `SASAUTOS=`
+  option. The check is shared with `hs-setup` and `ac`; see
+  `2026-12-02-macro-library-path-design.md`.
 - **A write the converter cannot name refuses**: a macro variable in a DATA step statement,
   PROC DATASETS, FEDSQL, DS2 or IML. A `FORMAT` statement writes its columns, since
   `%LOGITGR` groups by formatted values; an ordinal row carries a note saying so, because a

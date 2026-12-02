@@ -287,3 +287,51 @@ test_that("ac marks a choice the calls make but that was not migrated", {
     expect_false(any(grepl("EDIT:", ac_region(out$job, name))), info = name)
   }
 })
+
+test_that("a study's own copy of %KAPLAN is left for review, and only the library's file is ignored", {
+  call <- "%kaplan(in=ac, interval=iv_dead, event=dead, stratify=female);"
+  # Any of these may change a default, so nothing is migrated.
+  copies <- list(
+    c("%inc '/study/custom/kaplan.sas';", call),
+    c("filename mine '/study/custom/kaplan.int';", "%inc mine;", call),
+    c("%inc '/programs/apps/sas/macro.library/kaplan_jr.sas';", call),
+    c("%inc macros(kaplan);", call),
+    c("%macro kaplan(interval=interval, event=event);", "%mend;", call),
+    c("options sasautos = ('/study/macros' sasautos);", call),
+    # Any other %INCLUDE may define %KAPLAN, whatever its file is called, and
+    # however the statement is written.
+    c("%inc '/programs/apps/sas/macro.library/kaplan' '/code/derive.sas';", call),
+    c("%inc \"&mac.kaplan.sas\";", call),
+    c("%inc '/study/my_km.sas';", call),
+    c("%if &redo %then %inc '/study/km.sas';", call),
+    c("%inc", "  '/study/km.sas';", call),
+    c("filename lib '/programs/apps/sas/macro.library';", "%inc lib(kaplan, mykm);", call),
+    # A trusted fileref pointed at another file, and a stored compiled macro.
+    c("filename k '/programs/apps/sas/macro.library/kaplan';", "%inc k;", "filename k '/study/km.sas';", "%inc k;", call),
+    c("options mstored sasmstore=mymac;", call)
+  )
+  for (sas in copies) {
+    out <- ac_migrate(sas)
+    expect_false(ac_migrated(out$job, "ac-response"), info = sas[[1L]])
+    expect_false(ac_migrated(out$job, "ac-strata"), info = sas[[1L]])
+    unresolved <- ac_section(out$report, "Unresolved")
+    expect_true(any(grepl("other than the server library's file", unresolved)), info = sas[[1L]])
+    expect_true(any(grepl("A %KAPLAN call; not migrated", unresolved, fixed = TRUE)), info = sas[[1L]])
+    expect_false(any(grepl("^- line=", ac_section(out$report, "Translated"))), info = sas[[1L]])
+  }
+  # The library's own file, %KAPLAN or kaplan.int, is ignored and the call read.
+  for (sas in list(c("%inc '/programs/apps/sas/macro.library/kaplan';", call),
+                   c("filename k '/programs/apps/sas/macro.library/kaplan.int.sas';", "%inc k;", call),
+                   c("filename lib '/programs/apps/sas/macro.library/';", "%inc lib(kaplan);", call))) {
+    out <- ac_migrate(sas)
+    expect_identical(ac_choices(out$job)$STRATA, "female", info = sas[[1L]])
+    expect_true(any(grepl("^- line=1;", ac_section(out$report, "Ignored"))), info = sas[[1L]])
+    expect_false(any(grepl("^- line=1;", ac_section(out$report, "Unresolved"))), info = sas[[1L]])
+  }
+})
+
+test_that("an %INCLUDE after the last %KAPLAN call cannot change it, and is only listed", {
+  out <- ac_migrate(c("%kaplan(in=ac, interval=iv_dead, event=dead, stratify=female);", "%inc '/study/plots.sas';"))
+  expect_identical(ac_choices(out$job)$STRATA, "female")
+  expect_true(any(grepl("^- line=2;", ac_section(out$report, "Unresolved"))))
+})
