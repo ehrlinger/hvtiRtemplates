@@ -169,7 +169,7 @@ analysis_templates <- function() {
 
 test_that("every shipped template ends with one embedded provenance chunk", {
   templates <- analysis_templates()
-  expect_equal(nrow(templates), 52L)
+  expect_equal(nrow(templates), 53L)
 
   for (path in templates$file) {
     source <- readLines(path, warn = FALSE)
@@ -245,7 +245,7 @@ test_that("only templates with a local dataset choice override the dataset", {
     "ac", "hz", "hm", "hp", "hs-concordance", "hs-score", "hs-setup",
     "dc-general", "dc-gfup", "dc-stddiff", "dc-tables", "dc-eda", "dc-trends",
     "lm-balancing_count", "lm-binary", "lm-checkpred", "lm-nominal", "lm-ordinal",
-    "lm-propensity_binary", "lm-propensity_nominal", "lm-propensity_ordinal", "lp-mirror", "lg",
+    "lm-propensity_binary", "lm-propensity_nominal", "lm-propensity_ordinal", "lp-mirror", "lg", "cm-cox",
     "rfs-fit", "rfc-fit", "rfr-fit", "vp-fit", "vp-dependence", "sid-fit", "vt-fit", "rm-balancing_continuous", "rm-linear",
     "mm", "nb-boostmtree", "nb-boostmtree_fit", "rhf-fit"
   )

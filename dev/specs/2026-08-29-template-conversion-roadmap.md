@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**78 templates in scope**, of which 53 exist on disk.
+**78 templates in scope**, of which 54 exist on disk.
 
 ## By family
 
@@ -135,7 +135,7 @@ row has no template on disk.
 
 | template | status | breadth | jobs | R exemplars | blocked on |
 |---|---|---|---|---|---|
-| `cm-cox` | queued | 35 | 35 | 2 | hvtiRtemplates#675, hvtiPlotR#272 |
+| `cm-cox` | *in flight* | 35 | 35 | 2 | hvtiPlotR#272 |
 | `cm-match` | *in flight* | 35 | 35 | 2 | — |
 | `gm` | queued | 77 | 73 | 0 | — |
 | `lm-balancing_count` | shipped | — | 549 | 0 | — |
@@ -186,11 +186,11 @@ Members: `ac`, `hm`, `hp`, `hs-concordance`, `hs-score`, `hs-setup`, `hz`
 
 **Complete.**
 
-### propensity-matching — 12/14
+### propensity-matching — 13/14
 
 Members: `bd`, `bl`, `cm-cox`, `cm-match`, `dc-stddiff`, `hp`, `lm-balancing_count`, `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`, `lp-mirror`, `rm-balancing_continuous`, `rm-linear`, `rp`
 
-Outstanding: `cm-cox`, `rp`.
+Outstanding: `rp`.
 
 <!-- END GENERATED -->
 

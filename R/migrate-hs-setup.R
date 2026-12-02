@@ -69,7 +69,8 @@
   in_call <- seq_along(text) %in% unlist(lapply(calls, function(cl) seq.int(cl$start, cl$end)))
   dormant_lines <- setdiff(dormant_lines, which(in_call))
   # The library's own %USMATCHD, and nothing else: see .sas_macro_source().
-  sourced <- .sas_macro_source(raw, "usmatchd", "usmatchd", in_call, max(c(0L, which(in_call))))
+  sourced <- .sas_macro_source(raw, "usmatchd", "usmatchd", "usmatchd84|usmatchd10172003", in_call,
+                               max(c(0L, which(in_call))))
   include <- sourced$include
 
   ignored <- rbind(

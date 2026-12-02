@@ -1,15 +1,16 @@
 # The whole chain in one study: lm-propensity_binary scores, cm-match matches and registers, and the two readers
-# (dc-stddiff, lp-mirror) read the registered match_set as FINAL reports. Each render is a Quarto render, so this
+# (dc-stddiff, lp-mirror, cm-cox) read the registered match_set as FINAL reports. Each render is a Quarto render, so this
 # is slow and skips on CRAN. Renders use the library this session resolves packages from (R_LIBS), so install the
 # branch into a private library first.
 
-test_that("lm-propensity_binary, cm-match, dc-stddiff and lp-mirror chain through the registered match_set", {
+test_that("lm-propensity_binary, cm-match, dc-stddiff, lp-mirror and cm-cox chain through the registered match_set", {
   skip_on_cran()
   skip_if_not(quarto::quarto_available(), "Quarto is not installed")
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
 
-  fit <- lm_render_fixture("propensity_binary", data = within(lp_data(), rm(match)), render = FALSE)
+  # cox_data() is the same cohort with a synthetic outcome, for cm-cox at the end.
+  fit <- lm_render_fixture("propensity_binary", data = cox_data(), render = FALSE)
   root <- fit$root
   work <- function(job, lines = character()) {
     src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
@@ -91,4 +92,13 @@ test_that("lm-propensity_binary, cm-match, dc-stddiff and lp-mirror chain throug
   expect_final(lp)
   graphs <- hvtiRutilities::study_dir("graphs", root)
   expect_true(any(grepl("lp-mirror-matched[.]png$", list.files(graphs, recursive = TRUE))))
+
+  # 4. cm-cox: the outcome model on the registered match_set, checked against the bundle it was made on.
+  cox <- work(add_job("cm", "death", "matched", root = root, qualifier = "cox"), 'MODEL_SET <- "outcome-analysis"')
+  render_job(cox, final = TRUE, quiet = TRUE)
+  expect_final(cox)
+  expect_match(html(cox), "clustered on pair", fixed = TRUE)
+  expect_true(all(c("cm-cox-km-matched.png", "cm-cox-km-weighted.png", "cm-cox-schoenfeld.png") %in%
+                    basename(list.files(graphs, recursive = TRUE))))
+  expect_true(file.exists(file.path(hvtiRutilities::study_dir("estimates", root), "death-matched", "cm-cox-report.rds")))
 })

@@ -303,9 +303,11 @@ test_that("a study's own copy of %KAPLAN is left for review, and only the librar
     c("%inc '/programs/apps/sas/macro.library/kaplan' '/code/derive.sas';", call),
     c("%inc \"&mac.kaplan.sas\";", call),
     c("%inc '/study/my_km.sas';", call),
+    c("%inc mac;", "filename mac '/programs/apps/sas/macro.library/kaplan';", call),
+    c("filename jr '/programs/apps/sas/macro.library/kaplan_jr.sas';", "%inc jr;", call),
     c("%if &redo %then %inc '/study/km.sas';", call),
     c("%inc", "  '/study/km.sas';", call),
-    c("filename lib '/programs/apps/sas/macro.library';", "%inc lib(kaplan, mykm);", call),
+    c("filename lib '/programs/apps/sas/macro.library';", "%inc lib(kaplan, kaplan_jr);", call),
     # A trusted fileref pointed at another file, and a stored compiled macro.
     c("filename k '/programs/apps/sas/macro.library/kaplan';", "%inc k;", "filename k '/study/km.sas';", "%inc k;", call),
     c("options mstored sasmstore=mymac;", call)
@@ -327,6 +329,19 @@ test_that("a study's own copy of %KAPLAN is left for review, and only the librar
     expect_identical(ac_choices(out$job)$STRATA, "female", info = sas[[1L]])
     expect_true(any(grepl("^- line=1;", ac_section(out$report, "Ignored"))), info = sas[[1L]])
     expect_false(any(grepl("^- line=1;", ac_section(out$report, "Unresolved"))), info = sas[[1L]])
+  }
+})
+
+test_that("another library macro, or text that only mentions an include, does not refuse", {
+  call <- "%kaplan(in=ac, interval=iv_dead, event=dead, stratify=female);"
+  for (sas in list(c("%inc '/programs/apps/sas/macro.library/hazpred.sas';", call),
+                   c("filename hp '/programs/apps/sas/macro.library/hazpred';", "%inc hp;", call),
+                   c("filename lib '/programs/apps/sas/macro.library/';", "%inc lib(hazpred, plot);", call),
+                   c("%inc'/programs/apps/sas/macro.library/kaplan';", call),
+                   c("title 'see %include and %macro kaplan';", call),
+                   c("title 'one; %include two';", call))) {
+    out <- ac_migrate(sas)
+    expect_identical(ac_choices(out$job)$STRATA, "female", info = sas[[1L]])
   }
 })
 
