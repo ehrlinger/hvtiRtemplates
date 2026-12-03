@@ -30,6 +30,30 @@
   is.call(p) && identical(p[[1L]], as.name("hzr_phase")) && all(vapply(as.list(p)[-1L], literal, logical(1L)))
 }
 
+# The EVENT and WEIGHT variables, from the `weights` hzr_translate_sas() writes
+# for a job with EVENT and no ICENSOR: ifelse(<event> > 0, <event>, <c2>), the
+# event branch `<event> * <weight>` under a WEIGHT statement, and <c2> the
+# literal 1 unless RCENSOR names a count. list(event, weight, rcensor), as
+# character names and a flag; event NULL for any other shape, so a translator
+# that writes something else is not read as one with no WEIGHT.
+.hz_read_weights <- function(w) {
+  none <- list(event = NULL, weight = NULL, rcensor = FALSE)
+  is_op <- function(x, op) is.call(x) && length(x) == 3L && identical(x[[1L]], as.name(op))
+  if (!is.call(w) || length(w) != 4L || !identical(w[[1L]], as.name("ifelse"))) return(none)
+  cond <- w[[2L]]
+  if (!is_op(cond, ">") || !is.name(cond[[2L]]) || !identical(cond[[3L]], 0)) return(none)
+  event <- cond[[2L]]
+  branch <- w[[3L]]
+  weight <- if (identical(branch, event)) {
+    NULL
+  } else if (is_op(branch, "*") && identical(branch[[2L]], event) && is.name(branch[[3L]])) {
+    as.character(branch[[3L]])
+  } else {
+    return(none)
+  }
+  list(event = as.character(event), weight = weight, rcensor = !identical(w[[4L]], 1))
+}
+
 .migrate_hz <- function(evidence, template) {
   none <- data.frame(line = integer(), text = character(), reason = character())
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
@@ -232,13 +256,19 @@
   # objective = "sas" and resolves degenerate intervals as PROC HAZARD does,
   # and the template's Shape B does neither, so a filled Shape B would not
   # reproduce the SAS fit.
-  event <- all.vars(args$weights)
+  resp_vars <- .hz_read_weights(args$weights)
+  event <- resp_vars$event
   if ("objective" %in% names(args)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "ICENSOR", paste(
       "The response was not migrated: the template's interval-censored Shape B does not fit with",
       "objective = \"sas\" as PROC HAZARD does, so it would not reproduce the SAS fit. Port it by hand."
     )))
-  } else if (!is.name(args$time) || length(event) != 1L) {
+  } else if (isTRUE(resp_vars$rcensor)) {
+    unresolved <- rbind(unresolved, row(NA_integer_, "RCENSOR", paste(
+      "The response was not migrated: RCENSOR names a count of right-censored observations on each row, which",
+      "the template's 0/1 response cannot carry. Port it by hand."
+    )))
+  } else if (!is.name(args$time) || is.null(event)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "TIME/EVENT",
                                         "The time or event variable could not be read, so the response was not migrated."))
   } else {
@@ -262,10 +292,27 @@
       c("# EDIT: confirm EVENT is 0/1. PROC HAZARD weights a row by an EVENT count above 1, which",
         "# this template's response does not; the data was not read, so this was not checked.")
     }
+    # A WEIGHT the resolved data does not hold would stop hz at its first fit; say so here.
+    if (!is.null(resp_vars$weight) && !is.null(data) && !tolower(resp_vars$weight) %in% tolower(names(data))) {
+      unresolved <- rbind(unresolved, row(NA_integer_, "WEIGHT", paste0(
+        "WEIGHT names ", tolower(resp_vars$weight), ", which is not a column of the data; set WEIGHT to the column ",
+        "that holds the weights."
+      )))
+      weighting <- c(weighting, paste0("# EDIT: WEIGHT names ", tolower(resp_vars$weight), ", which is not a column of ",
+                                       "the data. Set it to the column that holds the weights."))
+    }
     regions[["hz-response"]] <- c("# Migrated from the SAS job's TIME and EVENT statements.", weighting,
                                   paste0("TIME   <- ", quote_r(as.character(args$time))),
                                   "",
-                                  paste0("EVENT  <- ", quote_r(event)))
+                                  paste0("EVENT  <- ", quote_r(event)),
+                                  "",
+                                  if (is.null(resp_vars$weight)) {
+                                    c("# The SAS job has no WEIGHT statement.", "WEIGHT <- NULL")
+                                  } else {
+                                    c("# Migrated from the SAS job's WEIGHT statement, applied as PROC HAZARD applies it:",
+                                      "# an event row weighs its WEIGHT, and a censored row weighs 1.",
+                                      paste0("WEIGHT <- ", quote_r(resp_vars$weight)))
+                                  })
     if (is.name(args$time_lower)) {
       regions[["hz-start"]] <- c("# Migrated from the SAS job's LCENSOR statement.",
                                  paste0("START  <- ", quote_r(as.character(args$time_lower))))

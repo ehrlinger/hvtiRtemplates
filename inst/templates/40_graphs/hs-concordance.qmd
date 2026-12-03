@@ -362,6 +362,8 @@ for (m in .mn) {
   hvtiRtemplates:::.check_upstream_selection(.rec, list(time = TIME, event = EVENT))
   # A start/stop model has no single covariate row per patient to predict from.
   hvtiRtemplates:::.stop_start_stop_prediction(.rec$start, paste0("the hm model for ", m))
+  # A model weighted by the SAS job's WEIGHT predicts weighted events, not patients.
+  hvtiRtemplates:::.stop_weighted_prediction(.rec$weight, paste0("the hm model for ", m))
   .times[[m]] <- .rec$time
   .events[[m]] <- .rec$event
   models[[m]] <- .read$value

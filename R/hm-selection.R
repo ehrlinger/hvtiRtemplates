@@ -36,7 +36,8 @@
 # for line, where an author can see and edit the formula; a change there belongs here too.
 # An event at a time of zero is fitted on (0, one_day], as hz fitted it, since
 # hazard() would drop a time of zero; `dd` then gains the interval's bounds.
-.hz_response <- function(dd, start, time, event, one_day) {
+# `weights` is WEIGHT as hz applied it (.sas_event_weights()), NULL without one.
+.hz_response <- function(dd, start, time, event, one_day, weight = NULL) {
   form <- stats::as.formula(paste0("Surv(", paste(c(start, time, event), collapse = ", "), ") ~ 1"))
   .check_surv_start(form, start, time, event)
   zero <- .zero_time_events(dd, time, event)
@@ -46,5 +47,5 @@
     dd$.ic_hi <- ifelse(zero, one_day, ifelse(as.numeric(dd[[event]]) == 1, t, NA))
     form <- stats::as.formula("Surv(.ic_lo, .ic_hi, type = \"interval2\") ~ 1")
   }
-  list(form = form, data = dd)
+  list(form = form, data = dd, weights = .sas_event_weights(dd, event, weight))
 }
