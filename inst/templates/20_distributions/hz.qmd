@@ -1048,7 +1048,7 @@ if (!is.null(wts) || !is.null(START)) {
   .cw <- if (is.null(wts)) rep(1, nrow(resp)) else wts
   .exposure <- function(f) {
     .h <- function(t) unname(predict(f, newdata = data.frame(time = t), type = "cumulative_hazard"))
-    .h(resp$time) - (if (is.null(START)) 0 else .h(resp$start))
+    .h(.at_time) - (if (is.null(START)) 0 else .h(resp$start))
   }
   conservation$sum_lambda <- c(sum(.cw * .exposure(fit_det)), sum(.cw * .exposure(fit_nc)))
   if (!is.null(wts)) conservation$events <- sum(wts * resp$status)
