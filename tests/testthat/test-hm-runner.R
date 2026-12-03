@@ -85,4 +85,8 @@ test_that("the hm report prints the two tables PROC HAZARD prints at each step o
   expect_true(any(grepl("late.x1", out, fixed = TRUE)))
   expect_identical(env$summary_tbl$direction, "both")
   expect_identical(env$crowding$selected, 1L)
+  # A screen run at other levels than this job names is not its screen, and says so.
+  env$SLENTRY <- 0.2
+  expect_warning(utils::capture.output(hazard_run("hm", "selection", env)),
+                 "The selection ran at slentry 0.1, slstay 0.07 and max_steps 50, and this job names 0.2")
 })

@@ -798,7 +798,7 @@ printed below, and must be the SAS job's.
 
 The runner screens on the score (Q) statistic, as PROC HAZARD does. A candidate
 the score test cannot evaluate at zero, typically a strong one, is refitted and
-tested by Wald instead, and its row in the step's table says so.
+tested by Wald instead; its row in the step's table reads `fallback` TRUE.
 
 ```{r}
 #| label: selection
@@ -853,6 +853,14 @@ if (!file.exists(sel_rds)) {
   .path <- sel$steps[, keep]
   if ("p_value" %in% keep) .path$p_value <- hvtiRtemplates:::.format_p(.path$p_value)
   .child("tbl selection summary", "Selection, from the companion runner", "knitr::kable(summary_tbl)")
+  # The levels this job names are the SAS job's; a screen run at others is not its screen.
+  .levels <- c(slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS)
+  .ran <- c(slentry = sel$slentry, slstay = sel$slstay, max_steps = sel$max_steps)
+  if (!isTRUE(all.equal(.levels, .ran))) {
+    warning("The selection ran at slentry ", sel$slentry, ", slstay ", sel$slstay, " and max_steps ", sel$max_steps,
+            ", and this job names ", SLENTRY, ", ", SLSTAY, " and ", MAX_STEPS,
+            ". Set the runner's levels to the SAS job's and run it again.", call. = FALSE)
+  }
   .child("tbl selection path", "Selection path", "knitr::kable(.path, row.names = FALSE, digits = 6)")
   # At each step, the two tables PROC HAZARD prints. A selection saved before the
   # runner kept them has none, and shows the path alone.
@@ -864,8 +872,10 @@ if (!file.exists(sel_rds)) {
            "knitr::kable(.in_model, row.names = FALSE, digits = 6)")
     # NULL where no forward step was scored against this model, as after the last step.
     if (!is.null(.st$not_in_model) && nrow(.st$not_in_model)) {
+      # `fallback` marks a row the score test could not evaluate, refitted and
+      # tested by Wald, and `stat_type` says which statistic `stat` is.
       .not_in <- .st$not_in_model[intersect(c("phase", "variable", "estimate", "std_error", "z_stat", "p_value", "stat",
-                                               "reason"), names(.st$not_in_model))]
+                                               "stat_type", "fallback", "reason"), names(.st$not_in_model))]
       .not_in$p_value <- hvtiRtemplates:::.format_p(.not_in$p_value)
       .child(paste("tbl selection step", .st$step, "out"),
              paste0("Step ", .st$step, ", ", .what, ": variables not in the model (Q statistics)"),

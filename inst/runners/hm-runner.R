@@ -48,7 +48,9 @@ if (utils::packageVersion("TemporalHazard") < "1.3.2") {
 CANDIDATES <- list(early = c("age", "x1"), late = c("age", "x1"))
 
 # EDIT: the variables each phase starts with and keeps, SAS's /I. An empty
-# list starts every phase with no covariate.
+# list starts every phase with no covariate. A variable named here is kept in
+# every phase it is in, not only the phase that names it: hzr_stepwise() pins
+# a variable by name, not by phase.
 FORCE_IN <- list()
 
 # EDIT: from YOUR .sas selection statement: sle=, sls= and maxsteps=. The hm
@@ -90,6 +92,20 @@ d <- up$job_data$data
 time_col <- up$selection$time
 event_col <- up$selection$event
 start_col <- up$selection$start
+# The rows hz fitted, by the counts hz.rds records; a mismatch names both.
+invisible(hvtiRtemplates:::.check_upstream_cohort(d, hz_read$lineage, event = event_col, time = time_col,
+                                                  source = "hz.rds"))
+# The response is rebuilt from the time and event, which can rebuild an interval
+# only for an event at time zero. An hz fit with any other interval-censored row
+# used Shape B, whose bounds are not in the data: the screen would be on another
+# response, and would say nothing.
+n_interval <- sum(hz_art$deterministic$data$status == 2, na.rm = TRUE)
+n_zero <- sum(hvtiRtemplates:::.zero_time_events(d, time_col, event_col))
+if (n_interval != n_zero) {
+  stop("hz fitted ", n_interval, " interval-censored row(s), and this runner can rebuild ", n_zero, " from ", time_col,
+       " and ", event_col, ", the events at a time of zero. hz used Shape B, which the hm report does not carry ",
+       "forward either.", call. = FALSE)
+}
 
 # Each entry names one phase, once, as the report's COVARIATES must.
 for (what in c("CANDIDATES", "FORCE_IN")) {
@@ -169,7 +185,9 @@ selection_rds <- list(
 )
 selection_rds <- hvtiRtemplates:::.attach_handoff_lineage(
   selection_rds,
-  data = c(hz_read$lineage$data, list(up$job_data$provenance)),
+  # The rows this runner read; hz's own lineage is in the artifacts, and the
+  # report reads hz's data from hz.rds itself.
+  data = list(up$job_data$provenance),
   artifacts = c(hz_read$lineage$artifacts, list(hz_read$record)),
   analysis = list(time = list(variable = time_col), event = list(variable = event_col, event = 1L, censored = 0L)),
   cohort = NULL,
