@@ -76,6 +76,8 @@ test_that("the hm report prints the two tables PROC HAZARD prints at each step o
   hm_run_runner(e$root)
   env <- hazard_env(e$root)
   local_child_chunks()  # nolint: object_usage_linter.
+  # The model this job fits is the one the screen selected: x1 in the late phase.
+  env$COVARIATES <- list(early = character(0), late = "x1")
   out <- utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices", "selection"), env)))
   # Both tables at the base and after the one step: the screen stopped on the
   # entry level, so the final model's candidates were scored too.
@@ -85,8 +87,27 @@ test_that("the hm report prints the two tables PROC HAZARD prints at each step o
   expect_true(any(grepl("late.x1", out, fixed = TRUE)))
   expect_identical(env$summary_tbl$direction, "both")
   expect_identical(env$crowding$selected, 1L)
+  expect_null(env$selection_differs)
+  expect_false("tbl-selection-differs" %in% ls(env$.seen))
   # A screen run at other levels than this job names is not its screen, and says so.
   env$SLENTRY <- 0.2
   expect_warning(utils::capture.output(hazard_run("hm", "selection", env)),
                  "The selection ran at slentry 0.1, slstay 0.07 and max_steps 50, and this job names 0.2")
+})
+
+test_that("the hm report says, phase by phase, where the model it fits is not the model the selection chose", {
+  skip_hm_runner()
+  e <- hm_runner_estate()
+  hm_run_runner(e$root)
+  env <- hazard_env(e$root)
+  local_child_chunks()  # nolint: object_usage_linter.
+  utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices"), env)))
+  # The screen chose x1 in the late phase alone; this job fits x1 early and age late.
+  env$COVARIATES <- list(early = "x1", late = "age")
+  expect_warning(utils::capture.output(hazard_run("hm", "selection", env)),
+                 "The selection chose other covariates than COVARIATES fits, in phase[(]s[)] early, late")
+  expect_true("tbl-selection-differs" %in% ls(env$.seen))
+  expect_identical(env$selection_differs$phase, c("early", "late"))
+  expect_identical(env$selection_differs$selected_only, c("", "x1"))
+  expect_identical(env$selection_differs$fitted_only, c("x1", "age"))
 })

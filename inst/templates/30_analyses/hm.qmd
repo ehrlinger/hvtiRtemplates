@@ -952,6 +952,30 @@ if (!file.exists(sel_rds)) {
             ", and this job names ", SLENTRY, ", ", SLSTAY, " and ", MAX_STEPS,
             ". Set the runner's levels to the SAS job's and run it again.", call. = FALSE)
   }
+  # The model this job fits is COVARIATES, and the path below is the runner's. Where
+  # the runner's final model holds other covariates in some phase, the path is not
+  # this model's, and the table says where. A covariate is a parameter named
+  # <phase>.<variable> whose variable the runner offered or forced in; the rest are shapes.
+  if (length(sel$step_tables)) {
+    .final <- sel$step_tables[[length(sel$step_tables)]]$in_model
+    .offered <- unique(c(unlist(sel$candidates), unlist(sel$force_in)))
+    .var <- substring(.final$parameter, nchar(.final$phase) + 2L)
+    selection_differs <- do.call(rbind, lapply(union(names(COVARIATES), unique(.final$phase)), function(p) {
+      chose <- sort(intersect(.var[.final$phase == p], .offered))
+      fits <- sort(as.character(COVARIATES[[p]]))
+      if (setequal(chose, fits)) return(NULL)
+      data.frame(phase = p, selected = paste(chose, collapse = ", "), fitted = paste(fits, collapse = ", "),
+                 selected_only = paste(setdiff(chose, fits), collapse = ", "),
+                 fitted_only = paste(setdiff(fits, chose), collapse = ", "))
+    }))
+    if (!is.null(selection_differs)) {
+      warning("The selection chose other covariates than COVARIATES fits, in phase(s) ",
+              paste(selection_differs$phase, collapse = ", "), ": the selection path printed is not this model's. ",
+              "Set COVARIATES to the selected model, or say in the report why it departs.", call. = FALSE)
+      .child("tbl selection differs", "The selected model and the model this job fits differ",
+             "knitr::kable(selection_differs, row.names = FALSE)")
+    }
+  }
   .child("tbl selection path", "Selection path", "knitr::kable(.path, row.names = FALSE, digits = 6)")
   # At each step, the two tables PROC HAZARD prints. A selection saved before the
   # runner kept them has none, and shows the path alone.

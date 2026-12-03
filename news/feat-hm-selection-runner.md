@@ -11,3 +11,7 @@
   the section no longer warns of the score criterion's defect
   (temporal_hazard#130), closed on 2026-08-31: a candidate the score test
   cannot evaluate is now tested by Wald.
+  Where the runner's final model holds other covariates than `COVARIATES` in
+  any phase, the report warns and prints a table naming, phase by phase, what
+  the selection chose and what the job fits, since the path printed is then
+  not the fitted model's.
