@@ -151,6 +151,8 @@ if (is.null(.hm_read$lineage$selection$start)) {
   stop("The fit in hm.rds has one row per patient, not start/stop segments: hz was run without START. ",
        "This job scores each segment at its start. For one row per patient, use hs-setup.", call. = FALSE)
 }
+# A model weighted by the SAS job's WEIGHT predicts weighted events, not patients.
+hvtiRtemplates:::.stop_weighted_prediction(.hm_read$lineage$selection$weight, "hm.rds")
 .provenance_data <- c(.hm_read$lineage$data, .provenance_data)
 .provenance_artifacts <- c(.hm_read$lineage$artifacts, list(.hm_read$record))
 ```

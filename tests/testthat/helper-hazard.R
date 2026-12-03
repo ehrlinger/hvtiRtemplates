@@ -414,8 +414,7 @@ start_stop_hm <- function(root, env, data) {
 # ---- hm's companion selection runner -------------------------------------------
 
 # A study holding an hz fit, saved as hz.rds in the dead-hz set the runner reads.
-hm_runner_estate <- function(.local_envir = parent.frame()) {
-  data <- hazard_data()
+hm_runner_estate <- function(.local_envir = parent.frame(), data = hazard_data(), choices = list()) {
   root <- hazard_study(data, .local_envir = .local_envir)
   cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
   env <- globalenv()
@@ -424,7 +423,7 @@ hm_runner_estate <- function(.local_envir = parent.frame()) {
   list2env(as.list(hazard_env(root), all.names = TRUE), envir = env)
   suppressWarnings(utils::capture.output({
     hazard_run("hz", c("set", "edit-study-choices"), env,
-               list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)))
+               c(list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)), choices))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                        "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)

@@ -200,6 +200,12 @@ theta0 <- c(log(1), log(1), 1, 1,
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
+
+# Optional: the SAS job's WEIGHT variable, NULL for none. It is applied as PROC
+# HAZARD applies it, as the value of an event: an event row weighs its WEIGHT,
+# and a censored row weighs 1 whatever its WEIGHT. That is not a case weight,
+# which would weight the censored rows too and fit a different model.
+WEIGHT <- NULL
 # MIGRATE-END: hz-response
 
 # EDIT: one day in TIME's unit: 1 / 365.2425 in years, 12 / 365.2425 in months,
@@ -576,12 +582,21 @@ if (any(.zero) && !"status" %in% names(resp)) {
 surv_formula <- if (all(c("lo", "hi") %in% names(resp))) {
   if (!is.null(START)) stop("START is set and Shape B replaced the response: this template does not combine ",
                             "interval censoring with start/stop rows.", call. = FALSE)
+  if (!"status" %in% names(resp) && !is.null(WEIGHT)) {
+    stop("WEIGHT is set and Shape B replaced the response: PROC HAZARD weights an interval-censored row too, ",
+         "and this template reads the weight from EVENT alone. Port the weighting by hand.", call. = FALSE)
+  }
   Surv(lo, hi, type = "interval2") ~ 1
 } else if (!is.null(START)) {
   Surv(start, time, status) ~ 1
 } else {
   Surv(time, status) ~ 1
 }
+
+# No edit here: WEIGHT, as PROC HAZARD applies it. NULL without one, and every
+# hazard() call below then fits unit weights. An event at a time of zero is an
+# event, so it keeps its weight on (0, ONE_DAY].
+wts <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
 ```
 
 ```{r}
@@ -644,7 +659,7 @@ the file alone.
 # No `condition` in control: SAS's CONDITION= option has no equivalent in
 # hazard(), which ignores the element with a warning in the report. The fit
 # reports the conditioning of its Hessian afterwards instead, as rcond below.
-fit_det <- hazard(surv_formula, data = resp, dist = "multiphase",
+fit_det <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                   phases = phases, theta = theta0, fit = TRUE,
                   control = list(conserve = TRUE,
                                  n_starts = 1, maxit = 2000))
@@ -721,7 +736,7 @@ if (length(.moved)) {
 # The fits are kept, not only their log-likelihoods: a probe that beats the
 # reported fit is where the next theta0 comes from.
 probe_fits <- lapply(seq_len(nrow(probes)), function(i) {
-  f <- try(hazard(surv_formula, data = resp, dist = "multiphase",
+  f <- try(hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                   phases = phases, theta = probes[i, ], fit = TRUE,
                   control = list(conserve = TRUE,
                                  n_starts = 1, maxit = 2000)), silent = TRUE)
@@ -893,7 +908,7 @@ if (!is.null(ALT_PHASES)) {
   # Held at the values ALT_PHASES declares, as theta0 is at those of `phases`, so
   # the model compared here is the one that adopting it would fit.
   alt_theta <- if (is.null(ALT_THETA)) NULL else fill_fixed(ALT_THETA, ALT_PHASES)$theta
-  fit_alt <- hazard(surv_formula, data = resp, dist = "multiphase",
+  fit_alt <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                     phases = ALT_PHASES, theta = alt_theta, fit = TRUE,
                     control = list(conserve = TRUE, n_starts = 1, maxit = 2000))
   check_fit(fit_alt, "alternative")
@@ -986,7 +1001,7 @@ confounds the two changes.
 
 ```{r}
 #| label: noconserve
-fit_nc <- hazard(surv_formula, data = resp, dist = "multiphase",
+fit_nc <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                  phases = phases, theta = theta0, fit = TRUE,
                  control = list(conserve = FALSE,
                                 n_starts = 1, maxit = 2000))
@@ -1011,9 +1026,13 @@ sum_lambda <- c(
   sum(do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
   sum(do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))
 )
-# Whether conservation was APPLIED, not only asked for: TemporalHazard turns it
-# off for a response it cannot conserve, such as one with an interval-censored
-# row, and says so only in the fit's control record.
+# Whether conservation was APPLIED, not only asked for, which TemporalHazard
+# records only in the fit's control record. From 1.3.2, which this template
+# requires, it conserves interval- and left-censored rows too (TemporalHazard#750),
+# each as one event at its upper bound, as HAZARD counts an ICENSOR row, so the
+# events at a time of zero no longer turn it off. Under hazard()'s default
+# objective such a conserved fit is constrained, a little below the likelihood's
+# maximum, as in HAZARD. It is still off for a single-phase model or no events.
 .applied <- function(f) {
   a <- f$spec$control$conserve_applied
   if (is.null(a)) isTRUE(f$spec$control$conserve) else isTRUE(a)
@@ -1024,13 +1043,25 @@ conservation <- data.frame(
   sum_lambda = sum_lambda,
   events     = cc$n_events
 )
+# The fit conserves each row's hazard over the time it was at risk, as the
+# expected-events table below counts it. With START a row enters at its start,
+# so it adds H(stop) - H(start), not H(stop). With WEIGHT the fit conserves
+# weighted events, so both sides carry the weights: sum(w * (H(stop) - H(start)))
+# against sum(w * status), which need not be whole numbers.
+if (!is.null(wts) || !is.null(START)) {
+  .cw <- if (is.null(wts)) rep(1, nrow(resp)) else wts
+  .exposure <- function(f) {
+    .h <- function(t) unname(predict(f, newdata = data.frame(time = t), type = "cumulative_hazard"))
+    .h(.at_time) - (if (is.null(START)) 0 else .h(resp$start))
+  }
+  conservation$sum_lambda <- c(sum(.cw * .exposure(fit_det)), sum(.cw * .exposure(fit_nc)))
+  if (!is.null(wts)) conservation$events <- sum(wts * resp$status)
+}
 conservation$excess <- conservation$sum_lambda - conservation$events
 knitr::kable(conservation, digits = 6)
 if (!conservation$applied[[1L]]) {
   warning("Conservation of Events was asked for and NOT applied to the reported fit (TemporalHazard: ",
           fit_det$spec$control$conserve_disabled_reason, "). ",
-          if (any(.zero)) paste0("The ", sum(.zero), " event(s) at a time of zero are interval-censored rows, which it ",
-                                 "does not conserve. "),
           "The fit is not the conserved fit a SAS reference makes, and the noconserve row above is no contrast.",
           call. = FALSE)
 }
@@ -1047,18 +1078,21 @@ if (!conservation$applied[[1L]]) {
 # With START each row is at risk from its start, so it adds H(stop) - H(start).
 # An interval-censored response (Shape B) has no observed event times to count,
 # as %hazplot ran for no weighted or repeated-event fit; the table says so.
+# With WEIGHT both sides carry each row's weight, as the fit conserves them:
+# the observed count is the weighted events, so it need not be a whole number.
 .cum_at <- function(t) {
   .d <- predict(fit_det, newdata = data.frame(time = t), type = "cumulative_hazard", decompose = TRUE)
   .d[setdiff(names(.d), "time")]
 }
+.w <- if (is.null(wts)) rep(1, nrow(resp)) else wts
 if ("status" %in% names(resp)) {
   .stop <- .cum_at(resp$time)
   .start <- if (is.null(START)) 0 * .stop else .cum_at(resp$start)
-  .expected <- colSums(.stop - .start)
+  .expected <- colSums(.w * (.stop - .start))
   .ph <- setdiff(names(.expected), "total")
   expected_events <- data.frame(
     quantity = c("observed", "expected, all phases", paste("expected,", .ph)),
-    count = c(sum(resp$status), .expected[["total"]], unname(.expected[.ph]))
+    count = c(sum(.w * resp$status), .expected[["total"]], unname(.expected[.ph]))
   )
   expected_events$share <- expected_events$count / .expected[["total"]]
   expected_events$share[1L] <- NA_real_
@@ -1260,12 +1294,19 @@ quantity that actually reaches a clinician.
 
 ```{r}
 #| label: fig-fit
-#| fig-cap: "Parametric survival from the reported fit (solid) over the Kaplan-Meier estimate (dashed) and its 68% band (dotted)."
+#| fig-cap: "Parametric survival from the reported fit (solid) over the Kaplan-Meier estimate (dashed) and its 68% band (dotted).
+#|   With WEIGHT, the estimate carries the fit's weights."
 # The check to make before hp or hm reads this fit: the curve should run through
 # the step function for the whole of follow-up. A curve that leaves the band
 # early or late names the phase that is misspecified, which the log-likelihood
 # and the estimates above cannot. hp draws the same overlay against the ac life
 # table for publication; this one is drawn from the rows fitted here.
+# With WEIGHT the estimate is weighted as the fit is, an event row by its WEIGHT
+# and a censored row by 1, so it estimates the model fitted rather than the
+# unweighted data; its cumulative hazard, which the log-scale figures below
+# draw, is the weighted Nelson-Aalen estimate. Its band is the robust one,
+# by patient, since a WEIGHT is a value and not a count of patients. hp's
+# life table is not weighted, and hp stops on a weighted fit.
 # An interval-censored response (Shape B) has no Kaplan-Meier estimate, so its
 # figure shows the parametric curve alone. Events at time zero, fitted on
 # (0, ONE_DAY], are drawn in the estimate at ONE_DAY.
@@ -1278,10 +1319,14 @@ if ("status" %in% names(resp)) {
   # 68%, one standard error either side, as hp and the SAS plots draw it.
   # With START, the product-limit estimate over the segments' risk sets, so
   # each row is at risk from its start and not from zero.
+  .km_w <- wts
+  .km_id <- if (is.null(wts)) NULL else d[[ID]]
   .km <- if (!is.null(START)) {
-    survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, conf.int = 0.68268948)
+    survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
+                      robust = !is.null(wts), conf.int = 0.68268948)
   } else {
-    survival::survfit(survival::Surv(time, status) ~ 1, data = resp, conf.int = 0.68268948)
+    survival::survfit(survival::Surv(time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
+                      robust = !is.null(wts), conf.int = 0.68268948)
   }
   .km <- data.frame(time = c(0, .km$time), survival = 100 * c(1, .km$surv),
                     lower = 100 * c(1, .km$lower), upper = 100 * c(1, .km$upper),
@@ -1375,7 +1420,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
 ```{r}
 #| label: fig-cumhaz-log
 #| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% limits (dotted), over the Nelson-Aalen estimate
-#|   (points), both axes logarithmic."
+#|   (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
 # %hazplot's log-log plot, the one to read when choosing phases. A Weibull phase
 # is a straight line here, its slope the shape, so the bends in the points say
 # how many phases the data carry and where each takes over. The curve should
@@ -1481,7 +1526,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-hazard.png"), "fig
 ```{r}
 #| label: fig-phase-components
 #| fig-cap: "Each phase's cumulative hazard (line) against its nonparametric component, the Nelson-Aalen estimate less the
-#|   other phases (points), both axes logarithmic."
+#|   other phases (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
 # %hazplot's phase-by-phase check (PLOTI, PDETAIL): subtract the other phases'
 # fitted cumulative hazard from the Nelson-Aalen estimate, and what is left is
 # what the data say this phase must carry. A phase whose line misses its points
@@ -1535,8 +1580,8 @@ if ("status" %in% names(resp)) {
   .H <- function(t) .h[match(t, .times_at)]
   .running <- data.frame(
     time = .tau,
-    expected = vapply(.tau, function(tau) sum(.H(pmin(resp$time, tau)) - .H(pmin(.start_t, tau))), numeric(1)),
-    observed = vapply(.tau, function(tau) sum(resp$status[resp$time <= tau]), numeric(1))
+    expected = vapply(.tau, function(tau) sum(.w * (.H(pmin(resp$time, tau)) - .H(pmin(.start_t, tau)))), numeric(1)),
+    observed = vapply(.tau, function(tau) sum((.w * resp$status)[resp$time <= tau]), numeric(1))
   )
   .fig <- ggplot2::ggplot(.running, ggplot2::aes(x = .data$time, y = .data$expected - .data$observed)) +
     ggplot2::geom_hline(yintercept = 0, linetype = "dashed") +
@@ -1628,9 +1673,9 @@ hz_art <- hvtiRtemplates:::.attach_handoff_lineage(
   cohort = cc,
   # hm, hp and hs rebuild exactly these rows from this record, and take TIME
   # and EVENT from it, so the chain cannot drift from the fit it builds on.
-  # START only when set: a selection without one compares identical to ac's.
+  # START and WEIGHT only when set: a selection without them compares identical to ac's.
   selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT),
-                if (!is.null(START)) list(start = START))
+                if (!is.null(START)) list(start = START), if (!is.null(WEIGHT)) list(weight = WEIGHT))
 )
 saveRDS(hz_art, set_path("estimates", "hz.rds"))
 ```
@@ -1652,11 +1697,12 @@ hvtiRtemplates:::.save_exhibit(list(n = .n, segments = .segments, events = .even
                                set_path("estimates", "hz-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   paste("The hazard of the event recorded in %s was modeled as a parametric multiphase hazard with %d phase%s",
-        "(TemporalHazard %s), fitted by maximum likelihood to %d patients%s%s."),
+        "(TemporalHazard %s), fitted by maximum likelihood to %d patients%s%s%s."),
   EVENT, length(phases), if (length(phases) == 1L) "" else "s",
   as.character(utils::packageVersion("TemporalHazard")), .n,
   if (is.null(START)) "" else sprintf(" (%d follow-up segments)", .segments),
-  sprintf(" with %d events", .events)
+  sprintf(" with %d events", .events),
+  if (is.null(WEIGHT)) "" else sprintf(", each event weighted by its value of %s", WEIGHT)
 ))
 ```
 

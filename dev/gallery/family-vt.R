@@ -1,4 +1,4 @@
-# Virtual twins family, in flight: vt-survival_fit grows a survival forest on each arm
+# Virtual twins family, in flight: vt-eligibility judges who each arm can speak for, vt-survival_fit grows a survival forest on each arm
 # and predicts every patient under both, and vt-survival_explain shows what the twins
 # say. The decision is mitral repair against replacement, and the outcome
 # reintervention, censored at death or last contact.
@@ -35,7 +35,26 @@ gallery_family(
   columns = vt_columns,
   jobs = list(
     # Eligibility by Gower distance and by the echo-phenotype set's SID
-    # distance. 500 trees an arm, not 1000, keep the render short.
+    # distance, judged first, on the variables the forests then use.
+    "vt-eligibility" = list(subject = "eligible", type = "vt", choices = list(
+      "^<!-- EDIT: say what this eligibility judgment is for" = paste0(
+        "Gallery job on the synthetic cohort: which patients mitral repair and replacement can each ",
+        "speak for.\n\n<!--"
+      ),
+      "^DATASET <- " = "DATASET <- \"built\"",
+      "^ID <- \"ccfid\"" = "ID <- \"patient_id\"",
+      "^ARM <- " = "ARM <- \"mv_procedure\"",
+      "^ARMS <- c\\(" = "ARMS <- c(\"repair\", \"replace\")",
+      "^ELIGIBILITY_VARS <- " = paste0(
+        "ELIGIBILITY_VARS <- c(\"age\", \"female\", \"bmi\", \"hx_chf\", \"hx_dm\", \"nyha_pr\", \"lvef\", ",
+        "\"creat_pr\", \"lvedd\", \"lvesd\", \"la_diam\", \"rvsp\", \"e_e\")"
+      ),
+      "^ELIGIBILITY <- " = "ELIGIBILITY <- c(\"gower\", \"sid\")",
+      "^SID_SET <- " = "SID_SET <- \"echo-sid\"",
+      "^KEY_VARS <- " = "KEY_VARS <- c(\"age\", \"lvef\", \"nyha_pr\")"
+    )),
+    # 500 trees an arm, not 1000, keep the render short. ELIG_SET's default,
+    # "eligible-vt", is the set the job above saves.
     "vt-survival_fit" = list(subject = "reint", type = "vt", choices = list(
       "^<!-- EDIT: say what this analysis is for" = paste0(
         "Gallery job on the synthetic cohort: mitral repair against replacement, and freedom from ",
@@ -51,8 +70,6 @@ gallery_family(
         "PREDICTORS <- c(\"age\", \"female\", \"bmi\", \"hx_chf\", \"hx_dm\", \"nyha_pr\", \"lvef\", ",
         "\"creat_pr\", \"lvedd\", \"lvesd\", \"la_diam\", \"rvsp\", \"e_e\")"
       ),
-      "^ELIGIBILITY <- " = "ELIGIBILITY <- c(\"gower\", \"sid\")",
-      "^SID_SET <- " = "SID_SET <- \"echo-sid\"",
       "^HORIZON <- " = "HORIZON <- 8",
       "^NTREE <- " = "NTREE <- 500",
       # 800 synthetic patients give each arm about five events per predictor,

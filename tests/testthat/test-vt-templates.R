@@ -10,7 +10,8 @@ test_that("the predictor contract refuses the arm, the outcome and the ID", {
   skip_on_cran()
   for (leak in c("arm", "time", "event", "ccfid")) {
     ch <- utils::modifyList(vt_choices, list(PREDICTORS = c("xs", leak)))
-    expect_error(vt_fit_first(choices = ch), "PREDICTORS", info = leak)
+    # The eligibility set judges the clean variables, so the refusal is vt-survival_fit's own.
+    expect_error(vt_fit_first(choices = ch, elig = vt_elig_choices), "PREDICTORS", info = leak)
   }
 })
 
@@ -18,7 +19,8 @@ test_that("an arm with fewer than 2 patients stops, naming the arm and its count
   skip_on_cran()
   d <- vt_data()
   d$arm[which(d$arm == "B")[-1L]] <- "A"
-  expect_error(vt_fit_first(data = d), "B has 1 patient\\(s\\)")
+  # vt-eligibility refuses the arm first, since it judges the same patients.
+  expect_error(vt_fit_first(data = d), "B has 1")
 })
 
 test_that("na.omit that leaves an arm with 1 patient stops, naming the arm", {
@@ -311,12 +313,11 @@ test_that("ELIGIBILITY_VARS judges eligibility on its own set and the forests ke
   planted <- vt_digest(env, which(vt_data()$arm == "A")[1:5])
   expect_true(all(env$.elig$elig_gower[match(planted, env$.elig$ID)]))
   # Support judges on the eligibility set; the saved propensity model, which weights vt-survival_explain's betas, keeps the predictors.
-  expect_setequal(all.vars(env$.ps_elig$meta$formula)[-1L], c("x1", "g1"))
+  expect_setequal(all.vars(env$.elig_env$.ps_elig$meta$formula)[-1L], c("x1", "g1"))
   expect_setequal(all.vars(env$.ps$meta$formula)[-1L], c("xs", "x1", "g1"))
-  expect_true(all(c("propensity", "gower") %in% names(env$.flags)))
 })
 
-test_that("an eligibility-only column leaves the saved propensity scores as they were", {
+test_that("an eligibility-only column leaves vt-survival_fit's propensity scores as they were", {
   skip_on_cran()
   d <- vt_data()
   d$x1[c(20, 40, 60)] <- NA
@@ -332,7 +333,7 @@ test_that("an eligibility-only column leaves the saved propensity scores as they
   }
   expect_false(anyNA(score(base)))
   expect_identical(score(with_m1), score(base))
-  expect_setequal(all.vars(with_m1$.ps_elig$meta$formula)[-1L], c("xs", "x1", "g1", "m1"))
+  expect_setequal(all.vars(with_m1$.elig_env$.ps_elig$meta$formula)[-1L], c("xs", "x1", "g1", "m1"))
 })
 
 test_that("a treated patient with no propensity score is not judged by it in the overlap", {
@@ -342,7 +343,8 @@ test_that("a treated patient with no propensity score is not judged by it in the
   lost <- which(!is.na(d$arm))[1L]
   d$x1[lost] <- NA
   d$m1[lost] <- NA
-  env <- vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(ELIGIBILITY_VARS = c("x1", "m1"))))
+  env <- vt_elig_first(data = d, choices = utils::modifyList(vt_elig_choices, list(ELIGIBILITY_VARS = c("x1", "m1"))),
+                       labels = c(vt_elig_core[-7], "tbl-overlap"))
   id <- vt_digest(env, d$ccfid[lost])
   expect_true(is.na(env$.flags$propensity[env$.elig$ID == id]))
   expect_false(env$.elig$elig_propensity[env$.elig$ID == id])
@@ -350,6 +352,7 @@ test_that("a treated patient with no propensity score is not judged by it in the
   expect_equal(env$.overlap$pairs$judged[env$.overlap$pairs$rules == "gower vs propensity"], treated - 1L)
   combos <- env$.overlap$combinations
   expect_true(any(grepl("not judged by propensity", combos$flagged_by[combos[[d$arm[lost]]] > 0L])))
+  expect_true(all(c("propensity", "gower") %in% names(env$.flags)))
 })
 
 test_that("each method's flags are explained by that method's own variables", {
@@ -366,18 +369,22 @@ test_that("each method's flags are explained by that method's own variables", {
   expect_match(h$vt_flag_features(rows[2L, ], d, "id", arm_of, list(sid = NULL)), "records no variables")
 })
 
-test_that("ELIGIBILITY_VARS refuses the outcome and a column the data lacks", {
+test_that("ELIGIBILITY_VARS refuses the arm, the ID and a column the data lacks, and needs a source", {
   skip_on_cran()
-  expect_error(vt_fit_first(choices = utils::modifyList(vt_choices, list(ELIGIBILITY_VARS = c("x1", "time")))),
-               "ELIGIBILITY_VARS includes")
-  expect_error(vt_fit_first(choices = utils::modifyList(vt_choices, list(ELIGIBILITY_VARS = "absent"))),
-               "ELIGIBILITY_VARS not in the data: absent")
+  run <- function(...) {
+    vt_elig_first(choices = utils::modifyList(vt_elig_choices, list(...), keep.null = TRUE),
+                  labels = c("setup", "edit-study-choices", "tbl-data", "eligibility-vars"))
+  }
+  expect_error(run(ELIGIBILITY_VARS = c("x1", "arm")), "ELIGIBILITY_VARS (or the screen) includes", fixed = TRUE)
+  expect_error(run(ELIGIBILITY_VARS = c("x1", "ccfid")), "ELIGIBILITY_VARS (or the screen) includes", fixed = TRUE)
+  expect_error(run(ELIGIBILITY_VARS = "absent"), "ELIGIBILITY_VARS not in the data: absent")
+  expect_error(run(ELIGIBILITY_VARS = NULL, VP_SET = NULL), "Name the variables to judge on")
 })
 
 test_that("an arm with too few events per predictor warns, naming the arm", {
   skip_on_cran()
   ch <- utils::modifyList(vt_choices, list(MIN_EVENTS_PER_FEATURE = 30))
-  expect_warning(vt_fit_first(choices = ch, labels = c("setup", "edit-study-choices", "tbl-data", "predictors")),
+  expect_warning(vt_fit_first(choices = ch, labels = c("setup", "edit-study-choices", "tbl-data", "elig-read", "predictors")),
                  "B has 74 event\\(s\\) for 3 feature\\(s\\)")
 })
 
@@ -408,8 +415,8 @@ test_that("the sid method checks the key fingerprint of a set", {
 })
 
 # The tests above feed vt_elig_sid() files built by hand. This one runs the morphology-paper chain in one
-# study: sid-fit, sid-clusters, vt-survival_fit judging eligibility on the sid set, and vt-survival_explain stratifying by
-# its clusters. Each set's path and the ID digests on both sides are therefore the templates' own.
+# study: sid-fit, sid-clusters, vt-eligibility judging on the sid set, vt-survival_fit reading it, and
+# vt-survival_explain stratifying by its clusters. Each set's path and the ID digests on both sides are therefore the templates' own.
 test_that("sid-fit and sid-clusters feed vt-survival_fit's eligibility and vt-survival_explain's strata", {
   skip_on_cran()
   d <- vt_data()
@@ -423,14 +430,17 @@ test_that("sid-fit and sid-clusters feed vt-survival_fit's eligibility and vt-su
   sid_set <- paste0(sid$SUBJECT, "-", sid$TYPE)
   expect_true(file.exists(file.path(hvtiRutilities::study_dir("estimates", sid$.root), sid_set, "sid-clusters.rds")))
 
-  rf_skip_unless_stack(rf_template_packages("vt", "survival_fit"))  # nolint: object_usage_linter.
+  # nolint next: object_usage_linter.
+  rf_skip_unless_stack(union(rf_template_packages("vt", "survival_fit"), rf_template_packages("vt", "eligibility")))
+  vt_ch <- utils::modifyList(vt_choices, list(ELIGIBILITY = "sid", SID_SET = sid_set))
+  el <- vt_elig_into(sid$.root, vt_elig_for_fit(vt_ch))
+  expect_false(is.null(el$.sid_read))
+  expect_setequal(el$.sid_vars, c("xs", "x1", "g1"))
   vt <- new.env(parent = globalenv())
   vt$.root <- sid$.root
   vt$.provenance_data <- list()
-  rf_run("vt", "survival_fit", vt_fit_labels_all, vt,  # nolint: object_usage_linter.
-         utils::modifyList(vt_choices, list(ELIGIBILITY = "sid", SID_SET = sid_set)))
-  expect_false(is.null(vt$.sid_read))
-  expect_setequal(vt$.sid_vars, c("xs", "x1", "g1"))
+  rf_run("vt", "survival_fit", vt_fit_labels_all, vt, vt_ch)  # nolint: object_usage_linter.
+  expect_setequal(vt$.elig_set$sid_variables, c("xs", "x1", "g1"))
   # The rows are judged under the study key's digests, never the raw ccfid.
   expect_true(all(vt$.elig_rows$ID %in% vt_digest(vt, d$ccfid)))
   expect_false(any(as.character(d$ccfid) %in% vt$.elig_rows$ID))
@@ -827,7 +837,7 @@ test_that("a screen that saw the arm is refused", {
 
 # Keyed on an MRN (no ccfid, so read_job_data() falls back to it): the job
 # digests it, and no file it writes holds one.
-test_that("no MRN reaches any file vt-survival_fit or vt-survival_explain generates", {
+test_that("no MRN reaches any file vt-eligibility, vt-survival_fit or vt-survival_explain generates", {
   skip_on_cran()
   d <- vt_data()
   # Realistic ten-digit values: a short one such as 00000001 reads as the number 1,
@@ -840,113 +850,97 @@ test_that("no MRN reaches any file vt-survival_fit or vt-survival_explain genera
   # under datasets/ holds the MRNs on purpose.
   set_dir <- dirname(env$set_path("estimates", "vt.rds"))
   expect_identical(rf_files_holding(set_dir, d$MRN), character())  # nolint: object_usage_linter.
+  elig_dir <- dirname(env$.elig_env$set_path("estimates", "elig.rds"))
+  expect_true(file.exists(file.path(elig_dir, "elig.rds")))
+  expect_identical(rf_files_holding(elig_dir, d$MRN), character())  # nolint: object_usage_linter.
 })
 
-test_that("vt-survival_fit and vt-survival_explain render end to end", {
+test_that("vt-eligibility, vt-survival_fit and vt-survival_explain render end to end", {
   skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
   # nolint start: object_usage_linter.
-  rf_skip_unless_stack(unique(c(rf_template_packages("vt", "survival_fit"), rf_template_packages("vt", "survival_explain"))))
+  rf_skip_unless_stack(unique(c(rf_template_packages("vt", "eligibility"), rf_template_packages("vt", "survival_fit"),
+                                rf_template_packages("vt", "survival_explain"))))
   # nolint end
   out <- vt_render_fixture()
   expect_true(all(file.exists(out$outputs)))
 })
 
-test_that("TIME <- NULL judges eligibility on a cohort with no outcome and saves the flags alone", {
+test_that("vt-eligibility judges a cohort with no outcome, as it judges one with", {
   skip_on_cran()
   d <- vt_data()
   d$time <- NULL
   d$event <- NULL
-  env <- vt_fit_first(data = d, choices = vt_elig_only_choices,
-                      labels = c(setdiff(vt_fit_labels, c("tbl-km", "fig-km")), "save"))
-  expect_true(env$.elig_only)
-  expect_false("Events" %in% names(env$.counts))
-  expect_false(exists(".epf", envir = env, inherits = FALSE))
-  vt <- readRDS(env$set_path("estimates", "vt.rds"))
-  expect_true(vt$settings$eligibility_only)
-  expect_null(vt$rmst)
-  expect_null(vt$forests)
-  expect_null(vt$curves)
-  expect_null(attr(vt, "hvti_provenance")$analysis)
-  expect_identical(vt$eligibility$rows, env$.elig_rows)
-  expect_identical(vt$eligibility$decision, env$.elig)
-  expect_identical(vt$eligibility$decision$elig, !vapply(split(!env$.elig_rows$in_distribution, env$.elig_rows$ID), any,
-                                                         logical(1L))[as.character(env$.elig$ID)], ignore_attr = TRUE)
+  env <- vt_elig_first(data = d, labels = vt_elig_core)
+  set <- readRDS(env$set_path("estimates", "elig.rds"))
+  expect_null(attr(set, "hvti_provenance")$analysis)
+  expect_identical(set$rows, env$.elig_rows)
+  expect_identical(set$decision, env$.elig)
+  expect_identical(set$decision$elig, !vapply(split(!env$.elig_rows$in_distribution, env$.elig_rows$ID), any,
+                                              logical(1L))[as.character(env$.elig$ID)], ignore_attr = TRUE)
   # Eligibility never reads the outcome: the same cohort with one is judged the same, patient by patient. Each
   # fixture study digests the IDs under its own key, so the rows are compared without them.
-  with_outcome <- vt_fit_first()
+  with_outcome <- vt_elig_first(labels = vt_elig_core)
   judged <- function(x) x[setdiff(names(x), c("ID", "nn_id"))]
   expect_identical(judged(env$.elig_rows), judged(with_outcome$.elig_rows))
   expect_gt(sum(!env$.elig_rows$in_distribution), 0L)
-  expect_error(vt_explain(env), "eligibility only", fixed = TRUE)
 })
 
-test_that("TIME and STATUS are NULL together or not at all", {
+test_that("vt-survival_fit with no outcome stops, naming the vt-eligibility job", {
   skip_on_cran()
-  expect_error(vt_fit_first(choices = utils::modifyList(vt_choices, list(STATUS = NULL), keep.null = TRUE),
-                            labels = c("setup", "edit-study-choices", "tbl-data")),
-               "TIME and STATUS are set together", fixed = TRUE)
+  ch <- utils::modifyList(vt_choices, list(TIME = NULL, STATUS = NULL), keep.null = TRUE)
+  expect_error(vt_fit_first(choices = ch, labels = c("setup", "edit-study-choices", "tbl-data"), elig = NULL),
+               "Eligibility with no outcome is the vt-eligibility job", fixed = TRUE)
+  ch <- utils::modifyList(vt_choices, list(STATUS = NULL), keep.null = TRUE)
+  expect_error(vt_fit_first(choices = ch, labels = c("setup", "edit-study-choices", "tbl-data"), elig = NULL),
+               "vt-survival_fit needs the outcome in TIME and STATUS", fixed = TRUE)
 })
 
-test_that("an eligibility-only arm needs two patients, not an event", {
+test_that("an eligibility arm needs two patients, not an event", {
   skip_on_cran()
   d <- vt_data()
   d$time <- NULL
   d$event <- NULL
   d$arm[which(d$arm == "B")[-1L]] <- "A"
-  expect_error(vt_fit_first(data = d, choices = vt_elig_only_choices, labels = c("setup", "edit-study-choices", "tbl-data")),
+  expect_error(vt_elig_first(data = d, labels = c("setup", "edit-study-choices", "tbl-data")),
                "at least 2 treated patients; B has 1", fixed = TRUE)
 })
 
-test_that("an eligibility-only fit still checks its printed counts for small cells", {
+test_that("vt-eligibility checks its printed counts for small cells", {
   skip_on_cran()
   d <- vt_data()
-  d$time <- NULL
-  d$event <- NULL
   d$arm[which(d$arm == "B")[-(1:3)]] <- "A"
   old <- hvtiRtemplates:::.run_state$identifiability
   withr::defer(assign("identifiability", old, envir = hvtiRtemplates:::.run_state))
   assign("identifiability", NULL, envir = hvtiRtemplates:::.run_state)
   out <- utils::capture.output(
-    vt_fit_first(data = d, choices = vt_elig_only_choices,
-                 labels = c(setdiff(vt_fit_labels, c("tbl-km", "fig-km")), "identifiability"))
+    vt_elig_first(data = d, labels = c(vt_elig_core[-7], "tbl-ood", "tbl-overlap", "plot-helpers", "identifiability"))
   )
   expect_true(any(grepl("Before this goes in a manuscript", out, fixed = TRUE)))
   expect_true("patients by arm" %in% hvtiRtemplates:::.run_state$identifiability$column)
 })
 
-test_that("the outcome gates switch the outcome chunks off for TIME <- NULL, and the next gate back on", {
-  src <- readLines(template_path("vt", "survival_fit"), warn = FALSE)
-  old <- knitr::opts_chunk$get("eval")
-  withr::defer(knitr::opts_chunk$set(eval = old))
-  env <- new.env()
-  env$.elig_only <- TRUE
-  utils::capture.output(eval(parse(text = rf_chunk(src, "gate-forests")), envir = env))  # nolint: object_usage_linter.
-  expect_false(knitr::opts_chunk$get("eval"))
-  expect_identical(c(env$.cap_oe, env$.cap_oe_km, env$.cap_spaghetti), c("", "", ""))
-  eval(parse(text = rf_chunk(src, "gate-handoff")), envir = env)  # nolint: object_usage_linter.
-  expect_true(knitr::opts_chunk$get("eval"))
-  env$.elig_only <- FALSE
-  eval(parse(text = rf_chunk(src, "gate-outcome")), envir = env)  # nolint: object_usage_linter.
-  expect_true(knitr::opts_chunk$get("eval"))
-})
-
-test_that("vt-survival_fit renders eligibility only with TIME <- NULL", {
+test_that("vt-eligibility renders alone, with its figures and the ID file", {
   skip_on_cran()
   skip_if_not_installed("quarto")
+  skip_if_not_installed("isotree")
   skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
-  rf_skip_unless_stack(rf_template_packages("vt", "survival_fit"))  # nolint: object_usage_linter.
-  out <- vt_render_fixture(fit_values = list(TIME = "NULL", STATUS = "NULL"), which = "survival_fit")
+  rf_skip_unless_stack(rf_template_packages("vt", "eligibility"))  # nolint: object_usage_linter.
+  out <- vt_render_fixture(which = "eligibility", elig_values = list(ELIGIBILITY = 'c("gower", "isolation")',
+                                                                     KEY_VARS = 'c("xs", "g1")', EXPORT_IDS = "TRUE"))
   expect_true(file.exists(out$outputs))
+  set <- file.path(hvtiRutilities::study_dir("estimates", out$root), "eligible-vt")
+  expect_true(file.exists(file.path(set, "elig.rds")))
+  ids <- utils::read.csv(file.path(set, "eligibility-ids.csv"))
+  expect_named(ids, c("ccfid", "arm", "elig", "elig_gower", "elig_isolation"))
+  expect_setequal(ids$ccfid, vt_data()$ccfid)
+  graphs <- list.files(file.path(hvtiRutilities::study_dir("graphs", out$root), "eligible-vt"), pattern = "[.]png$")
+  expect_setequal(sub("[.]png$", "", graphs),
+                  paste0("vt-eligibility-", c("ranked", "gower-density", "isolation-density", "gower-isolation",
+                                              "distance-strip", "mds", "propensity", "key-vars", "key-levels")))
   html <- paste(readLines(out$outputs, warn = FALSE), collapse = "\n")
-  expect_match(html, "no forest is grown", fixed = TRUE)
-  # The folded source echoes every chunk, so absent output is checked in vt.rds, not the HTML.
-  vt <- readRDS(file.path(hvtiRutilities::study_dir("estimates", out$root), "dead-vt", "vt.rds"))
-  expect_true(vt$settings$eligibility_only)
-  expect_null(vt$forests)
-  expect_null(vt$rmst)
-  expect_gt(nrow(vt$eligibility$rows), 0L)
+  expect_match(html, "holds 300 patients\\S{1,8} real study IDs")
 })
 
 test_that("a level carried only by the rest of the arm still shows, at 0% for the other group", {

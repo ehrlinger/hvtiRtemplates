@@ -225,6 +225,9 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # NULL unless hz was fitted on start/stop rows, when it names the segment start.
 START <- .up$selection$start
+# NULL unless hz weighted its events by the SAS job's WEIGHT, as PROC HAZARD does;
+# this job weights them the same way, so the screen and the fit stay on hz's model.
+WEIGHT <- .up$selection$weight
 # Start/stop calibration needs an hzr_deciles() that subtracts H(start).
 hvtiRtemplates:::.check_start_engine(START)
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
@@ -523,7 +526,10 @@ ph2 <- with_covariates(make_phases(FALSE))
 # the environment of its formula and of its call, and hm.rds would then carry
 # every object there, `d` and its patient IDs included, whenever these chunks
 # run anywhere but the global environment.
-fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2),
+# WEIGHT as hz applied it: an event row weighs its WEIGHT, a censored row 1. NULL
+# without one. d and dd hold the same rows in the same order.
+wts <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, wts = wts),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
 # The phase formulas too: each would otherwise keep this chunk's environment.
@@ -534,6 +540,7 @@ local({
   stage1 <- suppressWarnings(
     hazard(form,
            data = dd,
+           weights = wts,
            dist = "multiphase",
            phases = ph1,
            fit = TRUE,
@@ -543,6 +550,7 @@ local({
   stage2 <- suppressWarnings(
     hazard(form,
            data = dd,
+           weights = wts,
            dist = "multiphase",
            phases = ph2,
            theta = stage1$fit$theta,

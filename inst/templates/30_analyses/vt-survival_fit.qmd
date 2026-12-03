@@ -40,8 +40,9 @@ treatment.
 
 A patient's twin curve for the arm they did not receive is an extrapolation
 from patients who did. Where no such patients resemble them, the prediction
-says nothing, so the job also judges eligibility: which patients have
-comparable patients in the other arm.
+says nothing. Which patients have comparable patients in the other arm is judged
+before this job, by a `vt-eligibility` job, and read here from its set
+(`ELIG_SET`).
 
 This template is **in flight**: it is built from one study, and a second study
 running it through to `vt-survival_explain` is what moves it to shipped.
@@ -54,7 +55,6 @@ TYPE    <- "vt"
 .in <- knitr::current_input(dir = TRUE)
 suppressPackageStartupMessages({
   library(randomForestSRC)
-  library(cluster)
   library(hvtiRpropensity)
   library(hvtiPlotR)
   library(hvtiRutilities)
@@ -156,10 +156,8 @@ JOIN <- NULL
 JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
-# EDIT: the outcome, follow-up time and its 0/1 event. NULL for both runs the
-# eligibility sections alone, for a cohort that has no outcome yet or whose
-# outcomes someone else will analyze: no outcome is read and no forest is grown.
-# vt.rds then carries the eligibility flags, which vt-survival_explain cannot explain.
+# EDIT: the outcome, follow-up time and its 0/1 event. A cohort with no outcome
+# yet, or whose outcomes someone else will model, needs the vt-eligibility job alone.
 TIME <- "iv_dead"
 STATUS <- "dead"
 ARM <- "treatment"                          # EDIT: the treatment arm.
@@ -178,49 +176,14 @@ PREDICTORS <- c("age", "sex")               # EDIT: used when VP_SET is NULL.
 # when a variable was measured, and a later procedure flag predicts the outcome
 # because it is part of the path to it.
 EXCLUDE <- character()
-# EDIT: eligibility methods, one or more of "gower", "sid" and "isolation". "sid"
-# reads the SID distance of the sid set named in SID_SET. "isolation" grows an
-# isolation forest (the isotree package) on each arm: Gower asks whether the arm
-# holds a patient like this one, the forest whether the arm rarely produces this
-# combination of values. They catch different kinds of unusual.
-ELIGIBILITY <- "gower"
-# EDIT: "any" flags a patient any method flags, so with two methods a patient is
-# eligible only when both keep them; "all" flags only when every method does. To
-# decide by one method alone, name only that one in ELIGIBILITY.
-COMBINE <- "any"
-# EDIT: the Gower line. "max" is the arm's own largest nearest-neighbor gap, the
-# rule with no tuning. A number in (0, 1) is that quantile of the gaps instead
-# (stats::quantile()), which flags more patients: one isolated patient in an arm
-# sets its largest gap, and a quantile keeps that one gap from deciding the line.
-# A SID distance keeps the largest gap.
-GOWER_REFERENCE <- "max"
-SID_SET <- NULL                             # EDIT: a sid set ("<subject>-<type>") when ELIGIBILITY has "sid".
-# EDIT: the isolation-forest cutoff, a quantile of the arm's own cross-fitted
-# scores. A patient the arm's forest isolates more readily than this share of
-# the arm's own patients is flagged. There is no "largest" as with Gower: the
-# arm's single most unusual score is mostly noise from the random cuts. The 95th
-# and 99.5th percentiles are reported beside it.
-ISOLATION_CUTOFF <- 0.99
-# EDIT: when one arm's ages were capped for de-identification (HIPAA caps at
-# 90), the age column and the cap, as one named number: c(age = 90). Both arms
-# are capped, so an uncapped 95 does not look out of range against an arm that
-# can only say 90. NULL leaves ages as read.
-AGE_CAP <- NULL
-# EDIT: the variables eligibility is judged on, or NULL to use the forests'
-# predictors. Eligibility asks whether an arm holds patients like this one in
-# what the treatment acts on, which need not be what predicts death: a repair
-# chosen by anatomy can be judged on the anatomy alone, while the forests still
-# adjust for everything else. Set here, these drive the Gower distance and the
-# propensity comparison; a sid set keeps the variables it was clustered on.
-ELIGIBILITY_VARS <- NULL
+# EDIT: the vt-eligibility set ("<subject>-<type>") that judged these patients.
+# Render that job first. Every patient this job models must be in it, in the same
+# arm; its methods, rule, variables and AGE_CAP are this job's eligibility.
+ELIG_SET <- "eligible-vt"
 # EDIT: the fewest events per candidate feature an arm's forest may have before
 # the report is marked draft (a final render stops). 20 is a guess, the low end
 # of a 20 to 30 rule of thumb with no study behind it; 0 reports the ratio only.
 MIN_EVENTS_PER_FEATURE <- 20
-# EDIT: graded predictors coded as numbers (a 0 to 3 degree, say). The Gower
-# distance ranks them, so 0 against 3 is farther than 0 against 1; unnamed, every
-# mismatched grade counts the same. Names the predictors do not include are ignored.
-ORDINAL <- character()
 # EDIT: "na.impute" imputes missing predictors inside each forest; "na.omit"
 # drops the patient. The outcome is required either way.
 NA_ACTION <- "na.impute"
@@ -313,35 +276,23 @@ if (any(.other)) {
 # here, and every list below is keyed by that text. A missing arm stays NA.
 ARMS <- as.character(ARMS)
 d[[ARM]] <- as.character(d[[ARM]])
-# Eligibility only: the sections that need an outcome are skipped from here to the handoff.
-.elig_only <- is.null(TIME)
-if (.elig_only != is.null(STATUS)) {
-  stop("TIME and STATUS are set together: both name the outcome, or both are NULL for eligibility only.", call. = FALSE)
+if (is.null(TIME) || is.null(STATUS)) {
+  stop("vt-survival_fit needs the outcome in TIME and STATUS. Eligibility with no outcome is the vt-eligibility job; ",
+       "upgrade_job() turns an eligibility-only vt-survival_fit job into one.", call. = FALSE)
 }
-if (!.elig_only) {
-  .no_outcome <- .treated & (is.na(d[[TIME]]) | is.na(d[[STATUS]]))
-  if (any(.no_outcome)) {
-    stop(sum(.no_outcome), " treated patient(s) have no outcome. A forest cannot learn from them, and imputing one ",
-         "would invent follow-up. Resolve them in the dataset build.", call. = FALSE)
-  }
-  if (!all(d[[STATUS]][.treated] %in% c(0, 1))) stop(STATUS, " must be coded 0 and 1.", call. = FALSE)
+.no_outcome <- .treated & (is.na(d[[TIME]]) | is.na(d[[STATUS]]))
+if (any(.no_outcome)) {
+  stop(sum(.no_outcome), " treated patient(s) have no outcome. A forest cannot learn from them, and imputing one ",
+       "would invent follow-up. Resolve them in the dataset build.", call. = FALSE)
 }
+if (!all(d[[STATUS]][.treated] %in% c(0, 1))) stop(STATUS, " must be coded 0 and 1.", call. = FALSE)
 NA_ACTION <- match.arg(NA_ACTION, c("na.impute", "na.omit"))
 # Run again after na.omit drops patients (predictors chunk): the guard must hold for the patients the forests see.
 .arm_counts <- function(d, when = "") {
   counts <- do.call(base::rbind, lapply(ARMS, function(a) {
     i <- d[[ARM]] %in% a
-    data.frame(Arm = a, Patients = sum(i), Events = if (.elig_only) NA_integer_ else sum(d[[STATUS]][i] == 1, na.rm = TRUE))
+    data.frame(Arm = a, Patients = sum(i), Events = sum(d[[STATUS]][i] == 1, na.rm = TRUE))
   }))
-  # Eligibility compares an arm's patients with each other, so it needs two of them; only a forest needs an event.
-  if (.elig_only) {
-    thin <- counts$Patients < 2
-    if (any(thin)) {
-      stop("Each arm needs at least 2 treated patients", when, "; ",
-           paste0(counts$Arm[thin], " has ", counts$Patients[thin], collapse = "; "), ".", call. = FALSE)
-    }
-    return(counts)
-  }
   thin <- counts$Patients < 2 | counts$Events < 1
   if (any(thin)) {
     stop("Each arm needs at least 2 treated patients and 1 event", when, "; ",
@@ -352,8 +303,56 @@ NA_ACTION <- match.arg(NA_ACTION, c("na.impute", "na.omit"))
 }
 .counts <- .arm_counts(d)
 .counts <- base::rbind(.counts, data.frame(Arm = "No arm", Patients = sum(.no_arm), Events = NA_integer_))
-if (.elig_only) .counts$Events <- NULL
 knitr::kable(.counts)
+```
+
+```{r}
+#| label: elig-read
+# The eligibility set this job's patients were judged in. Read, never recomputed,
+# and refused when it cannot be the judgment of these patients: digested under
+# another study key, read from other data, or putting a patient in another arm.
+if (is.null(ELIG_SET)) stop("Name the vt-eligibility set in ELIG_SET; render that job first.", call. = FALSE)
+.elig_path <- file.path(dirname(dirname(set_path("estimates", "vt.rds"))), ELIG_SET, "elig.rds")
+if (!file.exists(.elig_path)) {
+  stop("No eligibility set at ", .elig_path, ". Render the vt-eligibility job first.", call. = FALSE)
+}
+.elig_read <- hvtiRtemplates:::.read_handoff(.elig_path, "eligibility", .cfg, "the vt-eligibility job")
+.elig_set <- .elig_read$value
+if (!identical(.elig_set$settings$id_key, hvtiRtemplates:::.id_key_fingerprint(.id_key))) {
+  stop("The eligibility set ", ELIG_SET, " was digested under a different study key. Re-render it.", call. = FALSE)
+}
+# A stacked imputed file holds every completed dataset under one hash, so the hash check below cannot tell
+# imputation 1 from imputation 2: compare the completed dataset itself, or the flags were judged on other values.
+.imp_set <- .elig_set$settings[c("imputation", "imputation_use")]
+.imp_now <- list(imputation = IMPUTATION, imputation_use = if (!is.null(IMPUTATION)) IMPUTATION_USE)
+if (is.null(.imp_set$imputation)) .imp_set$imputation_use <- NULL
+if (!identical(.imp_set$imputation, .imp_now$imputation) ||
+      !identical(as.character(.imp_set$imputation_use), as.character(.imp_now$imputation_use))) {
+  .imp_say <- function(x) if (is.null(x$imputation)) "no imputation" else paste0(x$imputation, " = ", x$imputation_use)
+  stop("The eligibility set ", ELIG_SET, " was judged on ", .imp_say(.imp_set), ", and this job reads ",
+       .imp_say(.imp_now), ". Set IMPUTATION and IMPUTATION_USE alike in both jobs.", call. = FALSE)
+}
+.sha_now <- c(job_data$provenance$sha256, job_data$provenance_join$sha256)
+.sha_set <- unlist(lapply(.elig_read$lineage$data, function(x) x$sha256))
+if (length(setdiff(.sha_now, .sha_set))) {
+  stop("The data this job read are not the data ", ELIG_SET, " judged. Re-render the vt-eligibility job.", call. = FALSE)
+}
+.provenance_data <- c(.provenance_data, .elig_read$lineage$data)
+.set_arm <- .elig_set$arm$arm[match(d[[ID]], .elig_set$arm$ID)]
+.absent <- !d[[ID]] %in% .elig_set$decision$ID
+if (any(.absent)) {
+  stop(sum(.absent), " patient(s) this job models are not in the eligibility set ", ELIG_SET,
+       ". Judge the same cohort there (its DATASET, ANALYSIS_SET and WHERE).", call. = FALSE)
+}
+.moved <- !(is.na(.set_arm) & .no_arm) & !(!is.na(.set_arm) & !.no_arm & .set_arm == d[[ARM]])
+if (any(.moved)) {
+  stop(sum(.moved), " patient(s) are in another arm in the eligibility set ", ELIG_SET, " than here. ",
+       "Check ARM, ARMS and NO_ARM in both jobs.", call. = FALSE)
+}
+.unmodeled <- sum(!.elig_set$decision$ID %in% d[[ID]])
+cat("Eligibility from ", ELIG_SET, ": ", paste(.elig_set$methods, collapse = ", "), " combined by \"", .elig_set$combine,
+    "\", on ", paste(.elig_set$variables, collapse = ", "), ".",
+    if (.unmodeled) paste0(" The set judged ", .unmodeled, " patient(s) this job does not model."), "\n", sep = "")
 ```
 
 ## Predictors
@@ -383,31 +382,17 @@ if (length(.leaks)) {
 .missing <- setdiff(.predictors, names(d))
 if (length(.missing)) stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
 if (!length(.predictors)) stop("No predictors are left after EXCLUDE.", call. = FALSE)
-.elig_vars <- if (is.null(ELIGIBILITY_VARS)) .predictors else ELIGIBILITY_VARS
-.leaks <- intersect(tolower(.elig_vars), tolower(c(ARM, TIME, STATUS, ID, EXCLUDE)))
-if (length(.leaks)) {
-  stop("ELIGIBILITY_VARS includes the arm, outcome, ID or an EXCLUDE column: ", paste(.leaks, collapse = ", "), ".",
-       call. = FALSE)
+# The eligibility set's age cap, when it had one: the forests see the ages it judged,
+# and vt-survival_explain caps the age it re-reads by the same number (eligibility$age_cap).
+.age_cap <- .elig_set$age_cap
+if (!is.null(.age_cap) && names(.age_cap) %in% names(d)) {
+  .age <- names(.age_cap)
+  .capped <- !is.na(d[[.age]]) & d[[.age]] > .age_cap
+  cat(sum(.capped), " patient(s) with ", .age, " above ", .age_cap, " capped at ", .age_cap,
+      " (the eligibility set's AGE_CAP), in every arm.\n", sep = "")
+  d[[.age]] <- pmin(d[[.age]], unname(.age_cap))
 }
-.missing <- setdiff(.elig_vars, names(d))
-if (length(.missing)) stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
-if (!is.null(AGE_CAP)) {
-  if (!is.numeric(AGE_CAP) || length(AGE_CAP) != 1L || !is.finite(AGE_CAP) || is.null(names(AGE_CAP)) ||
-        !names(AGE_CAP) %in% names(d) || !is.numeric(d[[names(AGE_CAP)]])) {
-    stop("AGE_CAP must be one named number, a numeric age column and its cap, e.g. c(age = 90).", call. = FALSE)
-  }
-  # Capping the follow-up time would truncate it with the event left as recorded.
-  if (tolower(names(AGE_CAP)) %in% tolower(c(ID, ARM, TIME, STATUS))) {
-    stop("AGE_CAP names ", names(AGE_CAP), ", the ID, arm or outcome; name the age column.", call. = FALSE)
-  }
-  .age <- names(AGE_CAP)
-  .capped <- !is.na(d[[.age]]) & d[[.age]] > AGE_CAP
-  cat(sum(.capped), " patient(s) with ", .age, " above ", AGE_CAP, " capped at ", AGE_CAP, " (AGE_CAP), in every arm.\n",
-      sep = "")
-  d[[.age]] <- pmin(d[[.age]], unname(AGE_CAP))
-}
-.chr <- union(.predictors, .elig_vars)
-.chr <- .chr[vapply(d[.chr], is.character, logical(1L))]
+.chr <- .predictors[vapply(d[.predictors], is.character, logical(1L))]
 d[.chr] <- lapply(d[.chr], factor)
 if (NA_ACTION == "na.omit") {
   .kept <- stats::complete.cases(d[.predictors])
@@ -417,37 +402,18 @@ if (NA_ACTION == "na.omit") {
   .no_arm <- .no_arm[.kept]
   .treated <- .treated[.kept]
 }
-# Every column read, kept for explaining a sid set's flags: its variables are known only once the set is read.
-.d_read <- d
-d <- d[, c(ID, ARM, TIME, STATUS, union(.predictors, .elig_vars)), drop = FALSE]
+d <- d[, c(ID, ARM, TIME, STATUS, .predictors), drop = FALSE]
 cat("Predictors:", paste(.predictors, collapse = ", "), "\n")
-if (!is.null(ELIGIBILITY_VARS)) cat("Eligibility variables:", paste(.elig_vars, collapse = ", "), "\n")
 # Each arm's forest is grown on that arm alone, so each arm's events are what its splits have.
-if (!.elig_only) {
-  .epf <- hvtiRtemplates:::.check_events_per_feature(
-    vapply(ARMS, function(a) sum(d[[STATUS]][d[[ARM]] %in% a & .treated] == 1), numeric(1L)),
-    length(.predictors), MIN_EVENTS_PER_FEATURE
-  )
-  cat("Events per candidate feature:",
-      paste0(.epf$group, " ", .epf$events_per_feature, " (", .epf$events, " events)", collapse = "; "), "\n")
-}
+.epf <- hvtiRtemplates:::.check_events_per_feature(
+  vapply(ARMS, function(a) sum(d[[STATUS]][d[[ARM]] %in% a & .treated] == 1), numeric(1L)),
+  length(.predictors), MIN_EVENTS_PER_FEATURE
+)
+cat("Events per candidate feature:",
+    paste0(.epf$group, " ", .epf$events_per_feature, " (", .epf$events, " events)", collapse = "; "), "\n")
 ```
 
 ## The observed outcome
-
-```{r}
-#| label: gate-outcome
-#| eval: true
-#| results: asis
-# With TIME <- NULL every chunk from here to the next gate is skipped: each needs the outcome. A chunk
-# option is evaluated even when its chunk is not, so the captions written by skipped chunks get a value here.
-knitr::opts_chunk$set(eval = !.elig_only)
-if (.elig_only) {
-  .cap_oe <- .cap_oe_km <- .cap_spaghetti <- ""
-  cat("::: {.callout-note}\nEligibility only (`TIME <- NULL`): there is no outcome, so this section is not computed.\n",
-      ":::\n", sep = "")
-}
-```
 
 What happened in each arm, before any model: Kaplan-Meier, with 70% confidence limits (about one standard
 error). The twins below predict each patient under both arms, so this is the check that each arm's
@@ -495,256 +461,29 @@ save_figure(.fig, "vt-fit-km", height = 5)
 .fig
 ```
 
-```{r}
-#| label: gate-eligibility
-#| eval: true
-#| results: asis
-knitr::opts_chunk$set(eval = TRUE)
-```
-
 ## Eligibility
 
-A patient's twin curve for the arm they did not receive is only as good as the
-patients it was learned from. **Out of distribution** means a patient has no
-close counterpart in an arm, so that arm's forest would be extrapolating for
-them. The rule is the same for every distance this job can use. For each arm,
-each patient's nearest neighbor in that arm (never themself) is compared with
-the largest nearest-neighbor distance among the arm's own patients. That
-reference is the arm's own largest gap: a patient farther from the arm than its
-own members are from each other is outside what the arm covers. For Gower,
-`GOWER_REFERENCE` can set the line at a quantile of those gaps instead, a
-stricter rule that one isolated patient in the arm cannot loosen. A treated
-patient is judged against the other arm; a patient with no arm is judged against
-both and must pass both.
-
-The isolation forest (`"isolation"` in `ELIGIBILITY`) asks the same question
-by a different route. It grows random trees on one arm's patients, each split
-on one variable at a random cut, until a patient stands alone. A patient the
-arm rarely produces, an odd mix of values, stands alone after few cuts and
-scores high. The arm's own patients are scored cross-fitted, in five folds, each
-by the forest grown on the other four, because a forest isolates a patient it was
-grown on more easily and an in-sample reference would set the line too high. A
-judged patient is dealt one of the five folds too and scored by that fold's
-forest, so both sides are scored the same way: by one forest, grown on four
-fifths of the arm, that never saw them. The line is `ISOLATION_CUTOFF`, a quantile of the arm's own scores.
-
-Patients are **flagged, not dropped**. The flags are saved with the fit and the
-effect estimates carry them, so a report can show the effect with and without
-the flagged patients.
+Whether the other arm holds patients like each patient was judged by the
+`vt-eligibility` job, and is read from its set (`ELIG_SET`): its methods, rule
+and variables, each patient's verdict, and the tables that explain them, which
+its report shows. Patients are **flagged, not dropped**: the forests learn from
+every treated patient, and the effect estimates carry the flags, so a report can
+show the effect with and without the flagged patients.
 
 ```{r}
-#| label: ood
-# One rule, applied to any patient-by-patient distance. For each arm, each
-# patient's nearest neighbor in that arm (never themself) is compared with the
-# largest nearest-neighbor distance among the arm's own patients. Farther than
-# that, STRICTLY, and the arm's forest would be extrapolating. A treated patient
-# is judged against the other arm; a row with no arm against both.
-#
-# A distance can be unavailable: Gower gives NA for two patients who share no
-# observed predictor. An unavailable distance is no evidence of nearness, so it
-# counts as infinitely far. A patient with no finite distance to any patient in
-# an arm has no comparable neighbor there and is out of distribution for it,
-# with that reason; an arm member with no finite within-arm neighbor does not
-# set the arm's reference. Every judged patient therefore gets TRUE or FALSE,
-# never NA.
-# `rule` sets the line: "max", the arm's largest gap, or a quantile of the gaps in (0, 1).
-vt_ood <- function(dist, ids, arm, arms, rule = "max") {
-  dist <- as.matrix(dist)[ids, ids, drop = FALSE]
-  dist[is.na(dist)] <- Inf
-  diag(dist) <- Inf
-  rows <- lapply(arms, function(a) {
-    members <- which(arm %in% a)
-    nn_within <- apply(dist[members, members, drop = FALSE], 1L, min)
-    nn_within <- nn_within[is.finite(nn_within)]
-    # An arm whose members have no finite neighbor has no reference gap, so nobody can be shown
-    # to sit inside it: they are flagged with that reason, and the eligibility chunk stops on it.
-    reference <- if (!length(nn_within)) NA_real_ else if (identical(rule, "max")) max(nn_within) else
-      unname(stats::quantile(nn_within, rule))
-    line <- if (identical(rule, "max")) "largest gap" else paste0(signif(100 * rule, 3), "th-percentile gap")
-    judged <- which(is.na(arm) | !arm %in% c(a, NA))
-    if (!length(judged)) return(NULL)
-    sub <- dist[judged, members, drop = FALSE]
-    nn <- apply(sub, 1L, which.min)
-    distance <- sub[cbind(seq_along(judged), nn)]
-    none <- !is.finite(distance)
-    out <- none | is.na(reference) | distance > reference
-    reason <- ifelse(none, sprintf("no comparable %s patient (no predictor observed in common)", a), "")
-    if (is.na(reference)) {
-      reason[!none] <- sprintf("arm %s has no reference gap", a)
-    } else {
-      reason[out & !none] <- sprintf("nearest %s patient at %.3f, beyond that arm's %s %.3f",
-                                     a, distance[out & !none], line, reference)
-    }
-    data.frame(ID = ids[judged], method = NA_character_, arm = a, nn_id = ifelse(none, NA, ids[members][nn]),
-               distance = distance, reference = reference,
-               ratio = if (length(nn_within)) distance / stats::median(nn_within) else NA_real_,
-               in_distribution = !out, reason = reason)
-  })
-  do.call(base::rbind, rows)
-}
-
-# Gower over the eligibility variables only (the model predictors unless
-# ELIGIBILITY_VARS names others): mixed types, no model, bounded in [0, 1].
-# A 0/1 column is declared symmetric binary. daisy() would otherwise treat it as
-# interval scaled, which gives the same distance, and warn in every report.
-# daisy() scores any mismatch of an unordered factor as 1, so a grade of 0
-# against 3 would count the same as 0 against 1. The `ordinal` predictors become
-# ordered factors, levels sorted by their numeric codes, which daisy ranks and
-# scales to [0, 1]. Only the distance sees this; the forests keep the data as read.
-vt_elig_gower <- function(d, predictors, id, ordinal = character()) {
-  x <- d[predictors]
-  for (v in intersect(ordinal, predictors)) {
-    lv <- levels(factor(x[[v]]))
-    num <- suppressWarnings(as.numeric(lv))
-    if (anyNA(num)) {
-      stop("ORDINAL predictor ", v, " has levels that are not numeric codes: ", paste(lv[is.na(num)], collapse = ", "),
-           ".", call. = FALSE)
-    }
-    x[[v]] <- factor(as.character(x[[v]]), levels = lv[order(num)], ordered = TRUE)
-  }
-  binary <- predictors[vapply(x, function(col) {
-    col <- stats::na.omit(col)
-    is.numeric(col) && length(unique(col)) == 2L && all(col %in% c(0, 1))
-  }, logical(1L))]
-  m <- as.matrix(cluster::daisy(x, metric = "gower", type = if (length(binary)) list(symm = binary) else list()))
-  dimnames(m) <- list(d[[id]], d[[id]])
-  m
-}
-
-# Which predictors put an out-of-distribution patient outside the arm they were
-# judged against: a number outside the range the arm's patients span, or a level
-# that at most `rare` of them share. A distance says how far; this says why, in
-# terms a clinician can check against the chart. At most `n` are named; a patient
-# with none is unusual only in combination.
-vt_ood_features <- function(out_rows, d, id, arm_of, predictors, n = 3L, rare = 2L) {
-  vapply(seq_len(nrow(out_rows)), function(i) {
-    p <- d[match(out_rows$ID[i], d[[id]]), , drop = FALSE]
-    members <- d[arm_of %in% out_rows$arm[i], , drop = FALSE]
-    why <- character()
-    for (v in predictors) {
-      a <- p[[v]]
-      u <- members[[v]]
-      if (is.na(a)) next
-      if (is.numeric(u) && !all(stats::na.omit(u) %in% c(0, 1))) {
-        rg <- range(u, na.rm = TRUE)
-        if (a < rg[1] || a > rg[2]) {
-          why <- c(why, sprintf("%s %s outside %s's range [%s, %s]", v, format(signif(a, 3)), out_rows$arm[i],
-                                format(signif(rg[1], 3)), format(signif(rg[2], 3))))
-        }
-      } else {
-        k <- sum(as.character(u) == as.character(a), na.rm = TRUE)
-        if (k <= rare) why <- c(why, sprintf("%s = %s (%d of %d in %s)", v, as.character(a), k, nrow(members), out_rows$arm[i]))
-      }
-    }
-    if (!length(why)) "none alone; unusual in combination" else paste(utils::head(why, n), collapse = "; ")
-  }, character(1L))
-}
-
-# Each method's flags explained by the variables that method's distance used:
-# the eligibility set for Gower, the sid set's own for SID. Explaining a SID flag
-# by variables the distance never saw would name a cause it did not have, so
-# when a method's variables are unknown or absent from the data, say so.
-vt_flag_features <- function(out_rows, d, id, arm_of, vars_by_method) {
-  out <- character(nrow(out_rows))
-  for (m in unique(out_rows$method)) {
-    at <- which(out_rows$method == m)
-    vars <- vars_by_method[[m]]
-    absent <- setdiff(vars, names(d))
-    out[at] <- if (!length(vars)) {
-      sprintf("not computed: the %s set records no variables", m)
-    } else if (length(absent)) {
-      sprintf("not computed: %s used %s, not in this job's data", m, paste(absent, collapse = ", "))
-    } else {
-      vt_ood_features(out_rows[at, , drop = FALSE], d, id, arm_of, vars)
-    }
-  }
-  out
-}
-
-# The SID distance a sid job saved. Read, never refit, and refused when it does
-# not cover every patient here.
-# Returns the distance with the whole reader result as attribute "read", so the
-# eligibility chunk can carry the sid set's record and lineage into vt.rds.
-vt_elig_sid <- function(path, ids, cfg, key = NULL,
-                        read = function(p) hvtiRtemplates:::.read_handoff(p, "SID fit", cfg, "the sid job")) {
-  if (!file.exists(path)) stop("No sid clustering at ", path, ". Render that job first.", call. = FALSE)
-  got <- read(path)
-  # A sid set's distance is labeled by ID digests under the study key, with the
-  # key's fingerprint saved beside it. A different fingerprint means the key
-  # changed since, and every digest would miss.
-  if (!is.null(key) && !identical(got$value$id_key, hvtiRtemplates:::.id_key_fingerprint(key))) {
-    stop("The sid set at ", path, " was digested under a different study key. Re-render it.", call. = FALSE)
-  }
-  m <- as.matrix(got$value$dist)
-  absent <- setdiff(ids, rownames(m))
-  if (length(absent)) {
-    stop(length(absent), " patient(s) in this job are not in the sid distance at ", path, ".", call. = FALSE)
-  }
-  structure(m[ids, ids, drop = FALSE], read = got)
-}
-
-# The isolation-forest judgment, in vt_ood()'s row shape so the methods combine
-# alike: `distance` holds the score (higher is more unusual) and `reference` the
-# arm's line, the `cutoff` quantile of its own scores. Each arm's patients are
-# split into `folds` folds; a member is scored by the forest grown on the other
-# folds. A judged patient is dealt a fold the same way and scored by that fold's
-# forest alone, so both sides get one forest that never saw them, grown on the same
-# share of the arm. A mean over all the forests would be a less noisy score than
-# the one the line is a quantile of, and would be judged against the wrong line.
-# Missing values are handled inside the trees. Returns the rows with the
-# flag counts at each quantile in `sensitivity` as attribute "sensitivity".
-vt_elig_isolation <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivity = c(0.95, 0.995),
-                              folds = 5L, seed = 1L, ntrees = 500L, sample_size = 256L) {
-  if (!requireNamespace("isotree", quietly = TRUE)) {
-    stop("ELIGIBILITY includes \"isolation\", which needs the isotree package. Install it, then re-render.", call. = FALSE)
-  }
-  if (!is.numeric(cutoff) || length(cutoff) != 1L || is.na(cutoff) || cutoff <= 0 || cutoff >= 1) {
-    stop("ISOLATION_CUTOFF must be one number between 0 and 1, such as 0.99.", call. = FALSE)
-  }
-  x <- d[vars]
-  probs <- sort(unique(c(sensitivity, cutoff)))
-  sens <- list()
-  rows <- lapply(arms, function(a) {
-    members <- which(arm %in% a)
-    judged <- which(is.na(arm) | !arm %in% c(a, NA))
-    if (!length(judged)) return(NULL)
-    # Cross-fitting holds a fold out of each forest, and a forest needs two patients to grow on.
-    if (length(members) < 3L) {
-      stop("Arm ", a, " has ", length(members), " patient(s); the isolation forest needs at least 3. ",
-           "Leave \"isolation\" out of ELIGIBILITY.", call. = FALSE)
-    }
-    k <- min(folds, length(members))
-    set.seed(seed)
-    fold <- sample(rep_len(seq_len(k), length(members)))
-    fold_judged <- sample(rep_len(seq_len(k), length(judged)))
-    own <- numeric(length(members))
-    score <- numeric(length(judged))
-    for (f in seq_len(k)) {
-      train <- members[fold != f]
-      fit <- isotree::isolation.forest(x[train, , drop = FALSE], ntrees = ntrees, ndim = 1L, nthreads = 1L,
-                                       sample_size = min(sample_size, length(train)), seed = seed + f)
-      own[fold == f] <- stats::predict(fit, x[members[fold == f], , drop = FALSE])
-      if (any(fold_judged == f)) score[fold_judged == f] <- stats::predict(fit, x[judged[fold_judged == f], , drop = FALSE])
-    }
-    lines <- stats::quantile(own, probs, names = FALSE)
-    reference <- lines[probs == cutoff]
-    sens[[a]] <<- data.frame(arm = a, quantile = probs, cutoff = lines, judged = length(judged),
-                             flagged = vapply(lines, function(l) sum(score > l), integer(1L)))
-    out <- score > reference
-    data.frame(ID = ids[judged], method = NA_character_, arm = a, nn_id = NA_character_, distance = score,
-               reference = reference, ratio = score / stats::median(own), in_distribution = !out,
-               reason = ifelse(out, sprintf("isolation score %.3f, above %s's %s quantile %.3f", score, a,
-                                            format(cutoff), reference), ""))
-  })
-  structure(do.call(base::rbind, rows), sensitivity = do.call(base::rbind, unname(sens)))
-}
-
+#| label: eligibility
+# The verdicts this job's patients were given. A patient the set judged and this
+# job does not model (dropped by NA_ACTION = "na.omit", say) is left out here.
+.ids <- d[[ID]]
+.arm <- ifelse(.no_arm, NA_character_, as.character(d[[ARM]]))
+.elig <- .elig_set$decision[.elig_set$decision$ID %in% .ids, , drop = FALSE]
+.elig_rows <- .elig_set$rows[.elig_set$rows$ID %in% .ids, , drop = FALSE]
+# Values outside what the arm shows, for the forests' predictors the set did not
+# judge on: the arm's forest extrapolates on them too. The set's own table covers
+# its variables (`outside_range` in elig.rds).
 # Eligible patients with a value the arm they were judged against never shows: a
 # number outside the arm's observed range, or a level none of its patients has.
-# Gower and the isolation forest each fold every variable into one number, so one extreme value
-# among many can leave a patient eligible while the arm's forest extrapolates on
-# that variable for them. They stay eligible; this lists them for review. `pairs`
-# holds the ID and arm of each eligible patient's judgments.
+# `pairs` holds the ID and arm of each eligible patient's judgments.
 vt_outside_range <- function(pairs, d, id, arm_of, vars) {
   hits <- lapply(vars, function(v) {
     do.call(base::rbind, lapply(unique(pairs$arm), function(a) {
@@ -752,7 +491,7 @@ vt_outside_range <- function(pairs, d, id, arm_of, vars) {
       x <- d[[v]][match(p, d[[id]])]
       u <- stats::na.omit(d[[v]][arm_of %in% a])
       if (!length(u)) return(NULL)
-      # Binary is a property of the column, as in vt_elig_gower(), not of one arm's values.
+      # Binary is a property of the column, not of one arm's values.
       if (is.numeric(u) && !all(stats::na.omit(d[[v]]) %in% c(0, 1))) {
         rg <- range(u)
         side <- ifelse(x < rg[1], "below", ifelse(x > rg[2], "above", NA_character_))
@@ -773,117 +512,17 @@ vt_outside_range <- function(pairs, d, id, arm_of, vars) {
   }
   out
 }
-
-# A patient is eligible when every arm they were judged against passed, per
-# method; then methods combine: "any" flag excludes, or "all" must.
-vt_combine <- function(rows, combine = c("any", "all")) {
-  combine <- match.arg(combine)
-  per <- stats::aggregate(in_distribution ~ ID + method, rows, all)
-  flagged <- stats::aggregate(!in_distribution ~ ID, per, if (combine == "any") any else all)
-  data.frame(ID = flagged$ID, elig = !flagged[[2]])
-}
-
-# How far eligibility rules overlap. `flags` holds one column per rule, TRUE
-# where the patient is eligible and NA where the rule did not judge them;
-# `group` is each patient's arm. Returns the count of patients under each exact
-# set of flagging rules by group, with the rules that did not judge them named,
-# and, for each pair of rules, their agreement
-# over the patients both judged, with Cohen's kappa (NA when both rules give
-# everyone the same answer, so chance agreement is total).
-vt_overlap <- function(flags, group) {
-  combo <- apply(flags, 1L, function(x) {
-    hit <- names(flags)[!is.na(x) & !x]
-    unjudged <- names(flags)[is.na(x)]
-    paste0(if (length(hit)) paste(hit, collapse = " + ") else "none",
-           if (length(unjudged)) paste0("; not judged by ", paste(unjudged, collapse = ", ")))
-  })
-  tab <- table(combo, group)
-  combinations <- data.frame(flagged_by = rownames(tab), unclass(tab)[, , drop = FALSE], check.names = FALSE,
-                             row.names = NULL)
-  combinations <- combinations[order(!startsWith(combinations$flagged_by, "none"), combinations$flagged_by), , drop = FALSE]
-  pairs <- if (ncol(flags) > 1L) {
-    do.call(base::rbind, lapply(utils::combn(names(flags), 2L, simplify = FALSE), function(p) {
-      a <- flags[[p[1]]]
-      b <- flags[[p[2]]]
-      ok <- !is.na(a) & !is.na(b)
-      a <- a[ok]
-      b <- b[ok]
-      po <- mean(a == b)
-      pe <- mean(a) * mean(b) + mean(!a) * mean(!b)
-      data.frame(rules = paste(p, collapse = " vs "), judged = sum(ok), both_eligible = sum(a & b),
-                 both_flagged = sum(!a & !b), only_first = sum(!a & b), only_second = sum(a & !b),
-                 kappa = if (sum(ok) && pe < 1) round((po - pe) / (1 - pe), 2) else NA_real_)
-    }))
-  }
-  list(combinations = combinations, pairs = pairs)
-}
-```
-
-```{r}
-#| label: eligibility
-.methods <- match.arg(ELIGIBILITY, c("gower", "sid", "isolation"), several.ok = TRUE)
-.ids <- d[[ID]]
-.arm <- ifelse(.no_arm, NA_character_, as.character(d[[ARM]]))
-.sid_read <- NULL
-.dist <- list(
-  gower = function() vt_elig_gower(d, .elig_vars, ID, ORDINAL),
-  sid = function() {
-    if (is.null(SID_SET)) stop("ELIGIBILITY includes \"sid\"; name the sid set in SID_SET.", call. = FALSE)
-    m <- vt_elig_sid(file.path(dirname(dirname(set_path("estimates", "vt.rds"))), SID_SET, "sid.rds"), .ids, .cfg,
-                     key = .id_key)
-    # The sid set decided some flags, so its record and data lineage travel
-    # into vt.rds with the vp screen's (see `save`).
-    .sid_read <<- attr(m, "read")
-    .provenance_data <<- c(.provenance_data, .sid_read$lineage$data)
-    m
-  }
-)
-if (!identical(GOWER_REFERENCE, "max") &&
-      !(is.numeric(GOWER_REFERENCE) && length(GOWER_REFERENCE) == 1L && isTRUE(GOWER_REFERENCE > 0 & GOWER_REFERENCE < 1))) {
-  stop("GOWER_REFERENCE must be \"max\" or one number strictly between 0 and 1, a quantile of the arm's gaps.", call. = FALSE)
-}
-.judged <- lapply(stats::setNames(.methods, .methods), function(m) {
-  if (m == "isolation") return(vt_elig_isolation(d, .elig_vars, .ids, .arm, ARMS, cutoff = ISOLATION_CUTOFF, seed = SEED))
-  vt_ood(.dist[[m]](), .ids, .arm, ARMS, rule = if (m == "gower") GOWER_REFERENCE else "max")
-})
-.iso_sens <- attr(.judged$isolation, "sensitivity")
-.elig_rows <- do.call(base::rbind, unname(lapply(.methods, function(m) transform(.judged[[m]], method = m))))
-if (anyNA(.elig_rows$reference)) {
-  .bad <- unique(.elig_rows$method[is.na(.elig_rows$reference)])
-  stop("An arm has no two patients with a finite distance by ", paste(.bad, collapse = ", "),
-       ", so its reference gap is undefined. Check the predictors' missingness.", call. = FALSE)
-}
-.elig_rows$features <- ""
-.ood_at <- which(!.elig_rows$in_distribution)
-.sid_vars <- if (!is.null(.sid_read)) .sid_read$value$vars
-.elig_rows$features[.ood_at] <- vt_flag_features(.elig_rows[.ood_at, ], .d_read, ID, .arm,
-                                                 list(gower = .elig_vars, sid = .sid_vars, isolation = .elig_vars))
-# With no finite distance there is no comparison to explain; vt_ood()'s reason says why.
-.nofin <- .ood_at[!is.finite(.elig_rows$distance[.ood_at])]
-.elig_rows$features[.nofin] <- .elig_rows$reason[.nofin]
-.elig <- vt_combine(.elig_rows, COMBINE)
-for (m in .methods) {
-  .one <- vt_combine(.elig_rows[.elig_rows$method == m, ], "any")
-  .elig[[paste0("elig_", m)]] <- .one$elig[match(.elig$ID, .one$ID)]
-}
-# The forests' predictors too, not only the eligibility set: when ELIGIBILITY_VARS
-# leaves a predictor out, the arm's forest still extrapolates on it.
+.unjudged_vars <- setdiff(.predictors, .elig_set$variables)
 .outside <- vt_outside_range(unique(.elig_rows[.elig_rows$ID %in% .elig$ID[.elig$elig], c("ID", "arm")]), d, ID, .arm,
-                             union(.predictors, .elig_vars))
-# Sensitivity only, never part of the combined rule: forest propensity common support.
-# ps_forest() refuses missing predictors, while the arm forests impute them
-# (NA_ACTION = "na.impute"). So the propensity model gets a forest-imputed copy
-# of the treated patients' predictors, seeded, and the arm forests keep the
-# data as read. The arm is left out of the imputation, so the treatment does not
-# shape the predictors that then predict it. Under "na.omit" nothing is missing and the copy equals d.
-# Two propensity models when ELIGIBILITY_VARS is set, one otherwise. The
-# common-support flag judges on the eligibility variables, as Gower does. The
-# saved `ps` stays on the predictors, because vt-survival_explain weights the betas with
-# it, and weights from the eligibility set alone would leave the other
-# confounders unbalanced.
-# Each model imputes and fits on its own variables, so a column only the
-# eligibility set names cannot change how the predictors are filled in, nor the
-# saved model's scores.
+                             .unjudged_vars)
+# The propensity model vt-survival_explain weights the betas with, on the forests'
+# predictors: weights from the eligibility variables alone would leave the other
+# confounders unbalanced. ps_forest() refuses missing predictors, while the arm
+# forests impute them (NA_ACTION = "na.impute"). So the propensity model gets a
+# forest-imputed copy of the treated patients' predictors, seeded, and the arm
+# forests keep the data as read. The arm is left out of the imputation, so the
+# treatment does not shape the predictors that then predict it. Under "na.omit"
+# nothing is missing and the copy equals d.
 vt_ps <- function(vars) {
   x <- d[.treated, c(ID, ARM, vars), drop = FALSE]
   if (anyNA(x[vars])) {
@@ -894,10 +533,6 @@ vt_ps <- function(vars) {
     set.seed(SEED)
     imputed <- randomForestSRC::impute(data = imp, ntree = 100L, seed = -abs(SEED), verbose = FALSE)
     back <- match(x[[ID]], rownames(imputed))
-    if (anyNA(back)) {
-      cat(sum(is.na(back)), " treated patient(s) could not be scored for the propensity sensitivity ",
-          "(no predictor observed); they are not eligible under it.\n", sep = "")
-    }
     x <- x[!is.na(back), , drop = FALSE]
     x[vars] <- imputed[back[!is.na(back)], vars, drop = FALSE]
   }
@@ -908,81 +543,35 @@ vt_ps <- function(vars) {
             treated_level = ARMS[1], ntree = NTREE, seed = -abs(SEED))
 }
 .ps <- vt_ps(.predictors)
-.ps_elig <- if (setequal(.elig_vars, .predictors)) .ps else vt_ps(.elig_vars)
-# ps_support() adds weak_common (outside the range both arms occupy) to $data.
-# Patients with no arm have no propensity score and are not judged by it.
-.support <- ps_support(.ps_elig)$data
-.elig$elig_propensity <- .elig$ID %in% .support[[ID]][!.support$weak_common]
-.elig$elig_none <- TRUE
-```
-
-### Who is out of distribution
-
-```{r}
-#| label: tbl-ood
-#| tbl-cap: "Patients out of distribution, by method and the arm they were judged against"
-# Counts only. A row here would describe one patient, so the rows, with each patient's
-# distance and the features behind it, stay in vt.rds under eligibility$rows.
-.out <- .elig_rows[!.elig_rows$in_distribution, c("method", "arm")]
-cat(nrow(.out), "patient-by-arm judgments are out of distribution; each is in `vt.rds`, under `eligibility$rows`.\n")
-# Factors, so a job with no patient out of distribution still prints its table of zeros.
-.ood_counts <- table(method = factor(.out$method, unique(.elig_rows$method)), arm = factor(.out$arm, unique(.elig_rows$arm)))
-knitr::kable(as.data.frame(.ood_counts, responseName = "patients"), row.names = FALSE)
 ```
 
 ```{r}
-#| label: fig-ood
-#| fig-cap: "Distance to the nearest patient of the arm judged against (for the isolation forest, the score), patients ranked
-#|   within each panel. The dashed line is that arm's line, its largest nearest-neighbor gap among its own patients (for Gower,
-#|   the GOWER_REFERENCE quantile of those gaps when one is set; for the isolation forest, the ISOLATION_CUTOFF quantile of its
-#|   own scores): points above it are out of distribution."
-.plot <- .elig_rows[is.finite(.elig_rows$distance), ]
-.plot <- do.call(base::rbind, lapply(split(.plot, list(.plot$method, .plot$arm), drop = TRUE), function(x) {
-  x$rank <- rank(x$distance, ties.method = "first")
-  x
-}))
-.ref <- unique(.plot[c("method", "arm", "reference")])
-.fig <- ggplot2::ggplot(.plot, ggplot2::aes(x = rank, y = distance, color = in_distribution)) +
-  ggplot2::geom_point() +
-  ggplot2::geom_hline(data = .ref, ggplot2::aes(yintercept = reference), linetype = "dashed") +
-  ggplot2::facet_grid(method ~ arm, scales = "free") +
-  ggplot2::scale_color_manual(values = c(`TRUE` = "gray60", `FALSE` = "black")) +
-  ggplot2::labs(x = "Patient rank", y = "Distance to nearest patient in the arm, or isolation score",
-                color = "In distribution") +
-  hvtiPlotR::theme_hv_manuscript(base_size = 12)
-save_figure(.fig, "vt-fit-eligibility")
-.fig
+#| label: tbl-eligible
+#| tbl-cap: "Patients in distribution under the eligibility set's combined rule, by arm"
+.elig_arm <- .arm[match(.elig$ID, .ids)]
+.elig_counts <- as.data.frame(table(arm = factor(ifelse(is.na(.elig_arm), "No arm", .elig_arm), c(ARMS, "No arm")),
+                                    eligible = factor(.elig$elig, c(TRUE, FALSE), c("eligible", "flagged"))),
+                              responseName = "patients")
+knitr::kable(stats::reshape(.elig_counts, idvar = "arm", timevar = "eligible", direction = "wide"), row.names = FALSE,
+             col.names = c("Arm", "Eligible", "Flagged"))
 ```
 
-```{r}
-#| label: tbl-isolation-sensitivity
-#| tbl-cap: "Isolation forest: patients flagged against each arm at the cutoff in use and at the quantiles beside it"
-# Only with "isolation" in ELIGIBILITY. The cutoff in use is ISOLATION_CUTOFF; the
-# rest show how many patients sit between the lines, so a reader can see how much
-# the eligible count depends on the choice.
-if (is.null(.iso_sens)) {
-  cat("The isolation forest is not among the ELIGIBILITY methods.\n")
-} else {
-  knitr::kable(transform(.iso_sens, in_use = quantile == ISOLATION_CUTOFF), digits = 3, row.names = FALSE)
-}
-```
+### Eligible, with a predictor value the arm does not cover
 
-### Eligible, with a value the arm does not cover
-
-Gower and the isolation forest each fold every eligibility variable into one
-number, so one extreme value among many can leave a patient in distribution. The arm's forest
-still extrapolates on that variable for them. These patients stay eligible;
-this counts them for review, and a value outside the arm is often a data error
-or a unit mix-up, worth checking against the chart.
+The eligibility set checks its own variables for values an arm never shows. A
+forest predictor it did not judge on can still put a patient outside what the
+arm covers, and the arm's forest extrapolates on it. These patients stay
+eligible; this counts them for review.
 
 ```{r}
 #| label: tbl-outside-range
-#| tbl-cap: "Eligible patients with a value outside what the arm judged against shows, by variable"
-# Counts only, as above. The arm's range or levels are not shown either: an age
-# range can carry an age over 89, and a level an identifier. Each patient, with the
-# value and the arm's range, is in vt.rds under eligibility$outside_range.
-if (!nrow(.outside)) {
-  cat("No eligible patient has a value outside the arm they were judged against.\n")
+#| tbl-cap: "Eligible patients with a value of a predictor the eligibility set did not judge on, outside what the arm
+#|   judged against shows"
+# Counts only. Each patient, with the value and the arm's range, is in vt.rds under eligibility$outside_range.
+if (!length(.unjudged_vars)) {
+  cat("The eligibility set judged on every predictor; its own report lists the values outside an arm.\n")
+} else if (!nrow(.outside)) {
+  cat("No eligible patient has a value of", paste(.unjudged_vars, collapse = ", "), "outside the arm judged against.\n")
 } else {
   .outside_counts <- stats::aggregate(ID ~ variable + arm + side, .outside, length)
   names(.outside_counts)[names(.outside_counts) == "ID"] <- "patients"
@@ -990,51 +579,7 @@ if (!nrow(.outside)) {
 }
 ```
 
-### How far the rules overlap
-
-Each rule asks the same question by a different route, and rules that answer it
-alike flag the same patients. Where they flag different patients, the combined
-rule depends on which were chosen, and so does the effect estimated on the
-patients it keeps. The propensity rule (common support) is shown beside the
-rules in `ELIGIBILITY` for comparison only; it judges treated patients alone.
-
-```{r}
-#| label: tbl-overlap
-#| tbl-cap: "Patients by the rules that flag them, in each arm. A patient appears once, under the exact set of rules
-#|   that flag them."
-.rules <- c(stats::setNames(.methods, .methods), propensity = "propensity")
-.flags <- as.data.frame(lapply(.rules, function(m) .elig[[paste0("elig_", m)]]))
-.elig_arm <- .arm[match(.elig$ID, .ids)]
-# A patient with no arm, or a treated patient the propensity model could not
-# score (every eligibility variable missing), has no propensity score: not
-# judged, rather than flagged. elig_propensity, vt-survival_explain's sensitivity, still counts them ineligible.
-.flags$propensity[is.na(.elig_arm) | !.elig$ID %in% .support[[ID]]] <- NA
-.overlap <- vt_overlap(.flags, ifelse(is.na(.elig_arm), "No arm", .elig_arm))
-knitr::kable(.overlap$combinations, row.names = FALSE)
-```
-
-```{r}
-#| label: tbl-agreement
-#| tbl-cap: "Agreement between each pair of rules, over the patients both judged. Kappa is agreement beyond chance:
-#|   1 is the same patients, 0 no more alike than chance."
-knitr::kable(.overlap$pairs, row.names = FALSE)
-```
-
 ## The arm forests
-
-```{r}
-#| label: gate-forests
-#| eval: true
-#| results: asis
-# With TIME <- NULL every chunk from here to the next gate is skipped: each needs the outcome. A chunk
-# option is evaluated even when its chunk is not, so the captions written by skipped chunks get a value here.
-knitr::opts_chunk$set(eval = !.elig_only)
-if (.elig_only) {
-  .cap_oe <- .cap_oe_km <- .cap_spaghetti <- ""
-  cat("::: {.callout-note}\nEligibility only (`TIME <- NULL`): no forest is grown, so the sections from here to the ",
-      "handoff are not computed.\n:::\n", sep = "")
-}
-```
 
 One survival forest per arm, grown on the patients who received that arm. A patient's own-arm curve
 comes from their forest out of bag, so no one is predicted by trees grown on them.
@@ -1176,11 +721,11 @@ save_figure(.fig, "vt-fit-calibration")
 #| results: asis
 # Flags what a reader could learn about one patient, by column and count. It changes no number.
 # What this report counts: patients and events by arm, the longest follow-up and the numbers at risk
-# of the observed outcome, the patients each rule flags, and each calibration fifth's patients and
-# events. The rows behind them stay in vt.rds. It runs in an eligibility-only fit too, since the
-# cohort and eligibility tables still print; only the outcome and forest counts are left out.
-.never_oob <- if (!.elig_only) vapply(ARMS, function(a) .forests[[a]]$n - sum(.cal$patients[.cal$arm == a]), numeric(1L))
-.outcome_findings <- if (!.elig_only) rbind(
+# of the observed outcome, the patients eligible and flagged by arm, and each calibration fifth's
+# patients and events. The rows behind them stay in vt.rds; the eligibility tables' counts are checked
+# in the vt-eligibility report that prints them.
+.never_oob <- vapply(ARMS, function(a) .forests[[a]]$n - sum(.cal$patients[.cal$arm == a]), numeric(1L))
+.outcome_findings <- rbind(
   hvtiRtemplates:::.identifiability_check(.km_data, extremes = TIME, within = ARM, upper_only = TRUE, tables = list(c(ARM, STATUS))),
   hvtiRtemplates:::.identifiability_counts(.km$tables$risk$n.risk, "each arm's observed outcome", check = "at_risk"),
   hvtiRtemplates:::.identifiability_counts(c(.cal$patients, .cal$events, .cal$patients - .cal$events), "calibration fifths"),
@@ -1189,8 +734,7 @@ save_figure(.fig, "vt-fit-calibration")
 cat(hvtiRtemplates:::.identifiability_notice(rbind(
   .outcome_findings,
   hvtiRtemplates:::.identifiability_counts(.counts$Patients, "patients by arm"),
-  hvtiRtemplates:::.identifiability_counts(.ood_counts, "out of distribution, by method and arm"),
-  hvtiRtemplates:::.identifiability_counts(as.matrix(.overlap$combinations[-1L]), "patients by the rules that flag them")
+  hvtiRtemplates:::.identifiability_counts(.elig_counts$patients, "patients eligible and flagged, by arm")
 )))
 ```
 
@@ -1566,32 +1110,28 @@ if (!.npanel) {
 }
 ```
 
-```{r}
-#| label: gate-handoff
-#| eval: true
-#| results: asis
-knitr::opts_chunk$set(eval = TRUE)
-```
-
 ## Handoff
 
 ```{r}
 #| label: save
 # The product of this job, and what vt-survival_explain reads, in one file so its parts
-# cannot drift apart. The forests are kept so vt-survival_explain grows none. An
-# eligibility-only fit saves the flags and leaves every outcome part NULL. `decision` is each patient's
-# combined verdict (`elig`) beside each rule's (`elig_<rule>`): the result an eligibility-only fit exists to give.
-.fitted <- !.elig_only
+# cannot drift apart. The forests are kept so vt-survival_explain grows none. `eligibility` is
+# the set's, for this job's patients, in the shape vt-survival_explain reads: `decision` is each
+# patient's combined verdict (`elig`) beside each rule's (`elig_<rule>`), and `ps` is
+# this job's propensity model on the forests' predictors. The outside-range rows are the
+# set's for the variables it judged, and this job's for the predictors it did not.
+.outside_all <- base::rbind(.elig_set$outside_range[.elig_set$outside_range$ID %in% .ids, , drop = FALSE], .outside)
 vt_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
-  list(rmst = if (.fitted) .rmst, curves = if (.fitted) .curves[c("ID", "arm_of_curve", "time", "surv")],
-       forests = if (.fitted) .forests, oe = if (.fitted) oe,
-       eligibility = list(rows = .elig_rows, decision = .elig, methods = .methods, combine = COMBINE,
-                          gower_reference = GOWER_REFERENCE, sid_set = SID_SET, ordinal = ORDINAL,
-                          variables = .elig_vars, sid_variables = .sid_vars, ps = .ps,
-                          isolation = list(cutoff = ISOLATION_CUTOFF, sensitivity = .iso_sens), age_cap = AGE_CAP,
-                          outside_range = .outside),
+  list(rmst = .rmst, curves = .curves[c("ID", "arm_of_curve", "time", "surv")],
+       forests = .forests, oe = oe,
+       eligibility = list(rows = .elig_rows, decision = .elig, methods = .elig_set$methods, combine = .elig_set$combine,
+                          gower_reference = .elig_set$gower_reference, sid_set = .elig_set$sid_set,
+                          ordinal = .elig_set$ordinal, variables = .elig_set$variables,
+                          sid_variables = .elig_set$sid_variables, ps = .ps, isolation = .elig_set$isolation,
+                          age_cap = .elig_set$age_cap, elig_set = ELIG_SET,
+                          outside_range = .outside_all),
        predictors = list(names = .predictors, vp_set = VP_SET),
-       settings = list(eligibility_only = .elig_only, performance = if (.fitted) .perf, calibration = if (.fitted) .cal,
+       settings = list(performance = .perf, calibration = .cal,
                        arms = ARMS, horizon = HORIZON, tau = TAU, test_level = TEST_LEVEL,
                        ntree = NTREE, seed = SEED,
                        time = TIME, status = STATUS,
@@ -1601,12 +1141,12 @@ vt_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
                        # Everything read_job_data() was given, so vt-survival_explain reads the same patients and values.
                        read = list(dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE, key = KEY,
                                    join = JOIN, join_vars = JOIN_VARS, reduce = REDUCE, join_key = JOIN_KEY))),
-  # .provenance_data already holds the vp and sid sets' data lineage (appended
+  # .provenance_data already holds the vp and eligibility sets' data lineage (appended
   # where each was read); their handoff records go in as artifacts.
   data = .provenance_data,
   artifacts = c(list(), if (!is.null(.vp_read)) c(.vp_read$lineage$artifacts, list(.vp_read$record)),
-                if (!is.null(.sid_read)) c(.sid_read$lineage$artifacts, list(.sid_read$record))),
-  analysis = if (.fitted) list(time = list(variable = TIME), event = list(variable = STATUS, event = 1L, censored = 0L)),
+                c(.elig_read$lineage$artifacts, list(.elig_read$record))),
+  analysis = list(time = list(variable = TIME), event = list(variable = STATUS, event = 1L, censored = 0L)),
   selection = attr(job_data$record, "selection")
 )
 saveRDS(vt_handoff, set_path("estimates", "vt.rds"))

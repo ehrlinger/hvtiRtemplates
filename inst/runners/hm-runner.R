@@ -92,6 +92,8 @@ d <- up$job_data$data
 time_col <- up$selection$time
 event_col <- up$selection$event
 start_col <- up$selection$start
+# NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
+weight_col <- up$selection$weight
 # The rows hz fitted, by the counts hz.rds records; a mismatch names both.
 invisible(hvtiRtemplates:::.check_upstream_cohort(d, hz_read$lineage, event = event_col, time = time_col,
                                                   source = "hz.rds"))
@@ -137,8 +139,8 @@ if (any(grepl("^ERROR", audit$action))) {
 invisible(hvtiRtemplates:::.missing_cases(d, START = start_col, TIME = time_col, EVENT = event_col, COVARIATES = pool,
                                           action = "stop"))
 # Only the model's columns, so the patient identifier never reaches the screen.
-dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, pool))], pool)
-resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day)
+dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)
+resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col)
 
 # ---- the screen ------------------------------------------------------------------
 # The base model is hz's, shapes held at hz's estimates, with FORCE_IN in each
@@ -152,7 +154,7 @@ scope <- lapply(CANDIDATES, function(v) stats::as.formula(paste("~", paste(v, co
 # The fits run in an environment holding only what they use, so nothing they
 # keep refers to `d` and its patient identifiers.
 fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, control = CONTROL,
-                         force_in = unique(unlist(FORCE_IN)), direction = DIRECTION, criterion = CRITERION,
+                         wts = resp$weights, force_in = unique(unlist(FORCE_IN)), direction = DIRECTION, criterion = CRITERION,
                          slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
@@ -162,7 +164,7 @@ t0 <- Sys.time()
 old_seed <- if (exists(".Random.seed", globalenv())) get(".Random.seed", globalenv()) else NULL
 set.seed(SEED)
 local({
-  base <- hazard(form, data = dd, dist = "multiphase", phases = phases, fit = TRUE, control = control)
+  base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE, control = control)
   sw <- hzr_stepwise(base, scope = scope, data = dd, direction = direction, criterion = criterion,
                      slentry = slentry, slstay = slstay, max_steps = max_steps, force_in = force_in, trace = FALSE)
 }, envir = fit_env)
