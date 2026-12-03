@@ -15,6 +15,11 @@
 - [Migrate a legacy SAS
   study](https://ehrlinger.github.io/hvtiRtemplates/articles/legacy-study-migration.md):
 
+### Analysis pipelines
+
+- [The propensity pipeline: score, match, balance,
+  outcome](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-propensity.md):
+
 ### Reference
 
 - [The template
