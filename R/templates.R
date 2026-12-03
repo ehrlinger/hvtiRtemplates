@@ -238,6 +238,32 @@ template_path <- function(prefix, qualifier = NULL) {
   if (nrow(hit) == 1L) hit else NULL
 }
 
+# The catalog's `removed` list: one row per template taken out of the package,
+# with the version that removed it and the note its error ends with, which
+# names what replaced it. Names are the file spelling, "dp-gfup". Empty when
+# the catalog is absent or lists none.
+.template_removals <- function() {
+  path <- system.file("extdata", "templates.json", package = "hvtiRtemplates")
+  none <- data.frame(name = character(0), version = character(0), note = character(0), stringsAsFactors = FALSE)
+  if (!nzchar(path)) return(none)
+  rows <- jsonlite::fromJSON(path, simplifyVector = FALSE)$removed
+  if (!length(rows)) return(none)
+  field <- function(f) vapply(rows, function(r) as.character(r[[f]]), character(1))
+  data.frame(name = field("name"), version = field("version"), note = field("note"), stringsAsFactors = FALSE)
+}
+
+# The removal of (prefix, qualifier), as a one-row data frame, or NULL. As for a
+# rename, a name still on disk is never treated as removed.
+.template_removal <- function(tl, prefix, qualifier) {
+  name <- paste0(prefix, if (!is.null(qualifier) && !is.na(qualifier)) paste0("-", qualifier))
+  on_disk <- !is.na(tl$prefix) & tl$prefix == prefix &
+    if (is.null(qualifier) || is.na(qualifier)) is.na(tl$qualifier) else !is.na(tl$qualifier) & tl$qualifier == qualifier
+  if (any(on_disk)) return(NULL)
+  removals <- .template_removals()
+  hit <- removals[removals$name == name, , drop = FALSE]
+  if (nrow(hit) == 1L) hit else NULL
+}
+
 # A job's own file name keeps the template's name from before a rename, as a
 # legacy SAS source does, and that name is the job's, not the caller's: it maps
 # to the renamed template without a word, so an old job still upgrades and
@@ -318,6 +344,11 @@ template_path <- function(prefix, qualifier = NULL) {
 # rename; the catalog's `renamed` list stays, so a job already written under
 # the old name is still found (.job_paths_renamed()) and a legacy SAS source
 # that carries it still migrates (.infer_template()).
+#
+# A removed template's name is refused with the catalog's note, which says what
+# replaced it. The `removed` list is kept apart from `renamed` on purpose: a
+# rename maps an old job to the new template, and a removed template's jobs
+# must never be rewritten from a replacement that holds only part of them.
 .select_template <- function(tl, prefix, qualifier = NULL) {
   .check_scalar_string("prefix", prefix)
   parts <- .split_template_name(prefix, qualifier)
@@ -325,6 +356,11 @@ template_path <- function(prefix, qualifier = NULL) {
   if (!is.null(renamed)) {
     stop(sub("-", ".", renamed$from, fixed = TRUE), " was renamed ", sub("-", ".", renamed$to, fixed = TRUE),
          ". ", renamed$note, call. = FALSE)
+  }
+  removed <- .template_removal(tl, parts$prefix, parts$qualifier)
+  if (!is.null(removed)) {
+    stop(sub("-", ".", removed$name, fixed = TRUE), " was removed in ", removed$version, "; ", removed$note,
+         call. = FALSE)
   }
   .select_template_row(tl, parts$prefix, parts$qualifier)
 }

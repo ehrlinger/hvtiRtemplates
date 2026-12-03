@@ -2233,5 +2233,17 @@
       "from_folder": "graphs",
       "note": "Renamed on 2026-10-10, and a new job is written to descriptive/ rather than graphs/. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job()."
     }
+  ],
+  "removed": [
+    {
+      "name": "dp-gfup",
+      "version": "1.3.1",
+      "note": "use dc.gfup, which draws the same goodness-of-follow-up panels beside the follow-up tables (see NEWS)."
+    },
+    {
+      "name": "nb-boostmtree",
+      "version": "1.7.0",
+      "note": "use nb.boostmtree_fit for the fit and nb.boostmtree_explain for its importance, partial effects and trajectories (see NEWS). A job already scaffolded from it still renders as it stands."
+    }
   ]
 }

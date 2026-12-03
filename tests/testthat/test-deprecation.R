@@ -128,8 +128,8 @@ test_that("dp-gfup is removed, and asking for it names dc.gfup", {
                 quote(template_path("dp", "gfup")),
                 quote(template_path("dp-gfup")))
   for (call in calls) {
-    expect_error(eval(call), "unknown template: dp[.]gfup[.] Qualified 'gfup': dc[.]gfup[.] Available: ",
-                 info = deparse(call))
+    expect_error(eval(call), "dp.gfup was removed in 1.3.1; use dc.gfup, which draws the same goodness-of-follow-up panels",
+                 fixed = TRUE, info = deparse(call))
   }
   expect_length(list.files(root, "gfup", recursive = TRUE), 0L)
   expect_false("dp.gfup" %in% template_list()$name)
@@ -172,7 +172,7 @@ test_that("a rename follows the catalog's renamed list, whichever name it retire
   expect_error(template_path("dp.trends"), "unknown template: dp[.]trends[.] Qualified 'trends': dc[.]trends")
 })
 
-test_that("nb-boostmtree is removed, and asking for it lists the nb templates", {
+test_that("nb-boostmtree is removed, and asking for it names what replaced it", {
   root <- migration_study_fixture(NULL)
   calls <- list(quote(add_job("nb.boostmtree", "lvef", "boost", root = root)),
                 quote(add_job("nb", "lvef", "boost", root = root, qualifier = "boostmtree")),
@@ -180,12 +180,51 @@ test_that("nb-boostmtree is removed, and asking for it lists the nb templates", 
                 quote(template_path("nb", "boostmtree")),
                 quote(template_path("nb-boostmtree")))
   for (call in calls) {
-    expect_error(eval(call), "no template qualified 'boostmtree'. Available for this prefix: nb.boostmtree_explain, nb.boostmtree_fit",
+    expect_error(eval(call), "nb.boostmtree was removed in 1.7.0; use nb.boostmtree_fit for the fit and nb.boostmtree_explain",
                  fixed = TRUE, info = deparse(call))
   }
   expect_length(list.files(root, "boostmtree", recursive = TRUE), 0L)
   expect_false("nb.boostmtree" %in% template_list()$name)
   expect_false(file.exists(file.path(system.file("templates", package = "hvtiRtemplates"), "30_analyses", "nb-boostmtree.qmd")))
+})
+
+test_that("every removed name in the catalog errors with its own note", {
+  removals <- hvtiRtemplates:::.template_removals()
+  expect_setequal(removals$name, c("dp-gfup", "nb-boostmtree"))
+  expect_true(all(nzchar(removals$note)))
+  expect_true(all(grepl("^[0-9]+[.][0-9]+[.][0-9]+$", removals$version)))
+  for (i in seq_len(nrow(removals))) {
+    name <- sub("-", ".", removals$name[[i]], fixed = TRUE)
+    expect_error(template_path(removals$name[[i]]),
+                 paste0(name, " was removed in ", removals$version[[i]], "; ", removals$note[[i]]),
+                 fixed = TRUE, info = name)
+  }
+})
+
+test_that("the removal error follows the catalog, and a removed name is never a rename", {
+  removals <- data.frame(name = "zz-gfup", version = "9.9.9", note = "use dc.gfup (a test note).", stringsAsFactors = FALSE)
+  local_mocked_bindings(.template_removals = function() removals)
+  expect_error(template_path("zz.gfup"), "zz.gfup was removed in 9.9.9; use dc.gfup (a test note).", fixed = TRUE)
+  # Without its entry the name is merely unknown: the note is what tells an author where to go.
+  local_mocked_bindings(.template_removals = function() removals[0, ])
+  expect_error(template_path("zz.gfup"), "unknown template: zz[.]gfup")
+  # A removed name maps to nothing, so a job carrying it is never read as another template's.
+  expect_false(any(hvtiRtemplates:::.template_renames()$from %in% hvtiRtemplates:::.template_removals()$name))
+  # A name on disk is never refused as removed.
+  on_disk <- data.frame(name = "dc-gfup", version = "9.9.9", note = "x", stringsAsFactors = FALSE)
+  local_mocked_bindings(.template_removals = function() on_disk)
+  expect_no_error(template_path("dc.gfup"))
+})
+
+test_that("upgrade_job() on a job from a removed template stops with the note and leaves the job alone", {
+  root <- migration_study_fixture(NULL)
+  dir.create(file.path(root, "analyses"), showWarnings = FALSE)
+  job <- file.path(root, "analyses", "nb.boostmtree.lvef.boost.qmd")
+  writeLines(c("---", "title: x", "---", "", "<!-- hvtiRtemplates: nb.boostmtree 1.6.3 -->", "", "a study's edits"), job)
+  before <- unname(tools::md5sum(job))
+  expect_error(upgrade_job(job), "nb.boostmtree was removed in 1.7.0", fixed = TRUE)
+  expect_identical(unname(tools::md5sum(job)), before)
+  expect_identical(list.files(dirname(job)), basename(job))
 })
 
 test_that("migrate_job() writes a deprecated template's source from its replacement, with the note", {

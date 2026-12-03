@@ -198,7 +198,10 @@ a warning for the releases after the rename, and are now an error that names the
 (`.select_template()` in `R/templates.R`); the list stays so a job already written under an old name
 is still found and a legacy SAS source carrying it still migrates. A rename is not a deprecation:
 `check-roadmap-counts.py` requires a `deprecated_by` row to be on disk, and a renamed template's
-old file is not.
+old file is not. A template taken out without a rename goes under `removed`, with the version that
+removed it and a note naming its replacement, which is the error `.select_template()` gives for the
+old name. It stays apart from `renamed` so that `upgrade_job()` never rewrites a removed template's
+job from a replacement holding only part of it.
 
 ⚠️ **A prefix may hold SEVERAL ledger rows, keyed on `(prefix, qualifier)`.**
 `check-roadmap-counts.py` enforces the pair, and also enforces that a prefix is **wholly
