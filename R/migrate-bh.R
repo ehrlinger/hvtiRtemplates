@@ -240,11 +240,18 @@
   terms <- lapply(terms, tolower)
   names(terms) <- phase_names[at]
   pool <- unique(unlist(terms, use.names = FALSE))
-  if (!is.name(args$time) || length(all.vars(args$weights)) != 1L) {
+  resp_vars <- .hz_read_weights(args$weights)
+  # Read before the time and event, which a WEIGHT or RCENSOR job has too: either
+  # needs a weight the runner's 0/1 response does not carry.
+  if (!is.null(resp_vars$event) && (!is.null(resp_vars$weight) || resp_vars$rcensor)) {
+    return(refuse(paste("The SAS job has a", if (resp_vars$rcensor) "RCENSOR" else "WEIGHT", "statement, which the",
+                        "runner's 0/1 response does not carry")))
+  }
+  if (!is.name(args$time) || is.null(resp_vars$event)) {
     return(refuse("The time or event column could not be read"))
   }
   time <- tolower(as.character(args$time))
-  event <- tolower(all.vars(args$weights))
+  event <- tolower(resp_vars$event)
   # Written into the runner as R names, so each must be one R reads as a name: not `_x`, `in` or `NA`.
   columns <- c(time, event, unlist(terms))
   if (anyNA(columns) || any(make.names(columns) != columns)) {

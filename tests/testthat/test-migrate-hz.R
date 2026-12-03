@@ -236,12 +236,43 @@ test_that("hz refuses a %repeat job and keeps the translator's quoted step out o
   expect_false(any(grepl("SENTINEL", out$report)))
 })
 
-test_that("hz refuses WEIGHT and RCENSOR, which the template's response cannot carry", {
+test_that("hz carries WEIGHT into the template's WEIGHT, and writes NULL for a job without one", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
-  for (stmt in c("weight w;", "rcensor rc;")) {
+  sas <- function(stmt) c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;")
+  # The translator writes weights = ifelse(DEAD > 0, DEAD * WT, 1): two variables,
+  # which an earlier converter reported as "time or event could not be read".
+  out <- hz_migrate(sas("weight wt;"), name = "hz.weight.sas")
+  env <- hz_choices(out$job)
+  expect_identical(c(env$TIME, env$EVENT, env$WEIGHT), c("iv_dead", "dead", "wt"))
+  expect_false("# EDIT: time and event for the rows this job analyses." %in% out$job)
+  expect_false(any(grepl("could not be read|WEIGHT", hz_report_section(out$report, "Unresolved"))))
+  out <- hz_migrate(sas(""), name = "hz.unweighted.sas")
+  env <- hz_choices(out$job)
+  expect_true(exists("WEIGHT", envir = env, inherits = FALSE))
+  expect_null(env$WEIGHT)
+})
+
+test_that("hz refuses RCENSOR, which the template's 0/1 response cannot carry, and says so", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  for (stmt in c("rcensor rc;", "weight wt; rcensor rc;")) {
     out <- hz_migrate(c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;"),
-                      name = paste0("hz.", sub(" .*", "", stmt), ".sas"))
+                      name = paste0("hz.", gsub("[^a-z]", "", stmt), ".sas"))
     expect_true("# EDIT: time and event for the rows this job analyses." %in% out$job, info = stmt)
+    unresolved <- hz_report_section(out$report, "Unresolved")
+    expect_true(any(grepl("RCENSOR names a count", unresolved)), info = stmt)
+    expect_false(any(grepl("could not be read", unresolved)), info = stmt)
+  }
+})
+
+test_that(".hz_read_weights() reads each shape the translator writes, and nothing else", {
+  read <- hvtiRtemplates:::.hz_read_weights
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD, 1))), list(event = "DEAD", weight = NULL, rcensor = FALSE))
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, 1))), list(event = "DEAD", weight = "WT", rcensor = FALSE))
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, RC)))$rcensor, TRUE)
+  # Another shape is not read as an unweighted job.
+  for (w in list(NULL, quote(DEAD), quote(ifelse(DEAD > 0, OTHER * WT, 1)), quote(ifelse(DEAD > 1, DEAD, 1)),
+                 quote(ifelse(DEAD > 0, DEAD * WT * 2, 1)))) {
+    expect_null(read(w)$event, info = paste(deparse(w), collapse = ""))
   }
 })
 

@@ -290,3 +290,13 @@ test_that("DATALINES are withheld and marked in the report's region", {
   out <- bh_migrate(bh_job(model = c("data extra; input x; datalines;", "1", ";", bh_model())))
   expect_true(any(grepl("withheld SAS source", bh_region(out$job, "bh-expect"), fixed = TRUE)))
 })
+
+test_that("bh refuses a WEIGHT or RCENSOR %HMMODEL by name, not as an unreadable time or event", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  for (stmt in c("weight wt;", "rcensor rc;")) {
+    out <- bh_migrate(bh_job(model = bh_model(extra = paste0("  ", stmt))))
+    what <- toupper(sub(" .*", "", stmt))
+    bh_refused(out, paste("The SAS job has a", what, "statement"), info = stmt)
+    expect_false(any(grepl("could not be read", bh_section(out$report, "Unresolved"))), info = stmt)
+  }
+})
