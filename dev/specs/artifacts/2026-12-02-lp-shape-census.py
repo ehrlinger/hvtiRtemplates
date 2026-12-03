@@ -21,7 +21,17 @@ from datetime import date
 from pathlib import Path
 
 
-SHAPES = ("mirror_histogram", "propensity_other", "logistic_prediction", "manual_review", "other")
+# A mirror candidate is not a finding: the classifier cannot read a plot, so every candidate is read by hand.
+SHAPES = ("mirror_named", "mirror_candidate", "propensity_other", "logistic_prediction", "other")
+# Negating a variable, the way one arm is drawn below the axis: `y = -freq`, `y = 0 - freq`, `freq * -1`,
+# `freq * (-1)`, `-1 * freq`. A negative constant (`seed = -1`) is not one.
+NEGATION_RE = re.compile(
+    r"=\s*(?:0\s*)?-\s*\(?\s*[a-z_]"
+    r"|\*\s*\(?\s*-\s*1(?![0-9.])"
+    r"|(?<![a-z0-9_.])-\s*1\s*\*"
+)
+# What draws a bar, a needle, a histogram or a band, in SG procedures, SAS/GRAPH or the library's %PLOT.
+BARS_RE = re.compile(r"\b(?:vbar|vbarparm|hbar|hbarparm|needle|histogram|band|step|highlow|vbox)\b|\bproc\s+g(?:plot|chart)\b|%plot\s*\(")
 PROGRAM_SUFFIXES = {".sas", ".r", ".rmd", ".rnw", ".qmd"}
 R_SUFFIXES = {".r", ".rmd", ".rnw", ".qmd"}
 PREFIX_RE = re.compile(r"(?:^|[._-])(lp)(?:[._-]|$)", re.IGNORECASE)
@@ -60,11 +70,10 @@ def signals(path, text):
     lower = strip_comments(text.lower(), path.suffix)
     name = path.name.lower()
     return {
-        # A mirrored histogram names itself, or negates one group's counts or percents to draw it below the axis.
-        "mirror": bool(re.search(r"mirror", name + "\n" + lower))
-        or bool(re.search(r"\b(?:count|freq|percent|pct|n)\w*\s*=\s*-\s*(?:1\s*\*\s*)?\w", lower)),
+        "mirror_named": bool(re.search(r"mirror|butterfly", name + "\n" + lower)),
+        "negation": bool(NEGATION_RE.search(lower)),
+        "bars": bool(BARS_RE.search(lower)),
         "propensity": bool(re.search(r"propen|pscore|p_score|prob_t\b|\bmt_wt\b|_ps\b|\bps_", name + "\n" + lower)),
-        "histogram": bool(re.search(r"\bhistogram\b|\bvbar\b|\bhbar\b|\bneedle\b|\bhist\s*\(|geom_histogram|hv_mirror_hist", lower)),
         "logistic_macro": bool(re.search(r"%(?:logistc|ord_ci|lgt_nom|probest)\b", lower)),
         "logistic_fit": bool(re.search(r"\bproc\s+logistic\b|(?<![._a-z])glm\s*\(", lower)),
         "drawers": [key for key, pattern in DRAWERS.items() if re.search(pattern, lower, re.DOTALL)],
@@ -72,12 +81,11 @@ def signals(path, text):
 
 
 def classify(found):
-    mirror = found["mirror"] and (found["histogram"] or found["propensity"])
     prediction = found["logistic_macro"] or (found["logistic_fit"] and not found["propensity"])
-    if mirror and prediction:
-        return "manual_review"
-    if mirror:
-        return "mirror_histogram"
+    if found["mirror_named"]:
+        return "mirror_named"
+    if found["negation"] and found["bars"]:
+        return "mirror_candidate"
     if found["propensity"]:
         return "propensity_other"
     if prediction:
@@ -129,6 +137,8 @@ def main():
             "shape": classify(found),
             "drawers": " ".join(found["drawers"]),
             "logistic_macro": found["logistic_macro"],
+            "negation": found["negation"],
+            "bars": found["bars"],
         })
     if not rows:
         if candidates:
