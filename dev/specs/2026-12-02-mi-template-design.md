@@ -232,6 +232,77 @@ freedom), as the avsd SAS jobs did with `PROC MIANALYZE`. **That is a separate c
 `hm`, not part of `mi`**, and `hm`'s ledger row should gain `mi` upstream when it lands.
 `lm-*` and `rm-linear` pool already.
 
+## Downstream: which templates can read `mi`'s output
+
+Surveyed from `inst/templates/` and `R/job-data.R` on `origin/main`, 2026-12-02. The reviewer
+who prompted this asked about hazard models (`hz`, `hm`) and the bootstrap screen; both fall in
+the last two groups.
+
+1. **Pool by Rubin's rules through `IMPUTATION`:** `lm-binary`, `lm-nominal`, `lm-ordinal`,
+   `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`,
+   `lm-balancing_count`, `rm-linear` and `rm-balancing_continuous`.
+2. **Have the setting but do not pool:** `vt-fit` keeps one imputation
+   (`IMPUTATION_USE <- 1`); `mm` says its `IMPUTATION` "must stay NULL".
+3. **Fill missing values themselves, not from `mi`:** `sid-fit` (`IMPUTE <- "mice"`),
+   `vp-fit` (`NA_ACTION` `na.impute`), `rfs-fit`, `rfc-fit` and `rfr-fit` (`NA_ACTION`).
+4. **No imputation support, and stacked data is refused:** every template that calls
+   `read_job_data()` with `one_row_per_patient = TRUE`, such as `ac`, `lg`, `dc-gfup`,
+   `dc-stddiff`, `lm-checkpred`, `cm-cox`, `hs-concordance` and `lp-mirror`, and `hz` without
+   `START`. Without `IMPUTATION`, that check counts rows against patients and refuses the
+   stack **even when the author adds `.imp` to `KEY`**. `hm` reads its data through `hz`'s
+   selection, so it inherits the refusal. `cm-match` refuses repeated patients itself.
+5. **No imputation support, and nothing refuses stacked data:** `bd`, `dc-eda`, `dc-general`,
+   `dc-tables`, `dc-trends`, the bootstrap reports `bl`, `bh`, `br` and `bc`, `mm`,
+   `nb-boostmtree`, `nb-boostmtree_fit`, `rhf-fit` and `sid-clusters` (none sets
+   `one_row_per_patient`), and `hz` with `START`, whose start-stop rows repeat a patient by
+   design. A job here whose author writes `KEY <- c(ID, ".imp")` passes the key check and
+   treats the M copies of each patient as M patients: n is inflated M-fold and every standard
+   error shrinks. Nothing warns. **This change adds a guard** (below).
+
+Whether the bootstrap runners (`inst/runners/*-runner.R`, `boot_select()`) can screen imputed
+data was not checked; with the guard they are refused it, which is the safe default.
+
+### The guard: stacked imputations need `IMPUTATION`
+
+`read_job_data()` refuses data carrying an `.imp` column with more than one distinct value,
+after `WHERE`, when the job names no `imputation_col`. The message says to set `IMPUTATION`
+in a template that pools, or to keep one imputation with `WHERE` (`.imp == 1`), which is what
+`vt-fit` does. The test is on the column name `.imp`, the name `mi`'s output contract fixes,
+so a stack written another way is not caught; that is stated in the help rather than guessed
+at. It lives in `read_job_data()` rather than in each template, so the fourteen templates in
+group 5, and any added later, are covered without edits.
+
+### Propensity matching is out of scope for the first cut
+
+Decided by the maintainer, 2026-12-02.
+
+`lm-propensity_binary` pools its coefficients over `IMPUTATION`, but `cm-match` refuses a patient
+on more than one row (`cm-match.qmd`, chunk `join`), because matching stacked rows could pair a
+patient with themselves. So a score fitted on `mi`'s output cannot be matched today. Three
+routes were weighed:
+
+- **Across:** average each patient's score over the imputations and match once. No change to
+  `cm-match`. Mitra and Reiter (2016) found it the less biased of the two in their simulations;
+  Leyrat et al. (2019) and Granger, Sergeant and Lunt (2019) found it can be biased, and favor
+  the within approach.
+- **Within:** match within each imputation and pool the outcome estimates by Rubin's rules.
+  The approach Leyrat et al. and Granger et al. recommend; it needs changes to `cm-match` and
+  `cm-cox`.
+- **Out of scope for the first cut.** Chosen.
+
+The literature does not settle between the two, so `mi` does not pick one by building it.
+**The within approach is the planned follow-up**, in its own pull request against `cm-match`
+and `cm-cox`; nothing in `cm-match` changes in this one. Until then the `mi` template says its
+output feeds the `lm-*` jobs but cannot be matched, and that matching means fitting the score on
+a single imputation (`WHERE .imp == 1`). The pipeline article (#706,
+`vignettes/articles/pipeline-propensity.qmd`) already tells readers to fit a score on one row
+per patient if it will be matched, so it stands as written; it gains a pointer to the follow-up
+when that lands.
+
+The three references are checked against Crossref (DOIs below). The summaries of their findings
+are from the abstracts as remembered, not reread for this spec; the follow-up's design reads
+them in full before choosing its pooling.
+
 ## Ledger and records
 
 - `inst/extdata/templates.json`, row `mi`: `status` to `in-flight` when the template merges;
@@ -280,6 +351,8 @@ freedom), as the avsd SAS jobs did with `PROC MIANALYZE`. **That is a separate c
   1999;86(4):948-955. doi:10.1093/biomet/86.4.948
 - Bodner TE. What improves with increased missing data imputations? *Struct Equ Modeling*
   2008;15(4):651-675. doi:10.1080/10705510802339072
+- Granger E, Sergeant JC, Lunt M. Avoiding pitfalls when combining multiple imputation and
+  propensity scores. *Stat Med* 2019;38(26):5120-5132. doi:10.1002/sim.8355
 - Groenwold RHH, White IR, Donders ART, Carpenter JR, Altman DG, Moons KGM. Missing covariate
   data in clinical research: when and when not to use the missing-indicator method for
   analysis. *CMAJ* 2012;184(11):1265-1269. doi:10.1503/cmaj.110977
@@ -288,8 +361,14 @@ freedom), as the avsd SAS jobs did with `PROC MIANALYZE`. **That is a separate c
 - Knol MJ, Janssen KJM, Donders ART, et al. Unpredictable bias when using the missing
   indicator method or complete case analysis for missing confounder values: an empirical
   example. *J Clin Epidemiol* 2010;63(7):728-736. doi:10.1016/j.jclinepi.2009.08.028
+- Leyrat C, Seaman SR, White IR, et al. Propensity score analysis with partially observed
+  covariates: how should multiple imputation be used? *Stat Methods Med Res*
+  2019;28(1):3-19. doi:10.1177/0962280217713032
 - Meng XL. Multiple-imputation inferences with uncongenial sources of input. *Stat Sci*
   1994;9(4):538-558. doi:10.1214/ss/1177010269
+- Mitra R, Reiter JP. A comparison of two methods of estimating propensity scores after
+  multiple imputation. *Stat Methods Med Res* 2016;25(1):188-204.
+  doi:10.1177/0962280212445945
 - Moons KGM, Donders RART, Stijnen T, Harrell FE Jr. Using the outcome for imputation of
   missing predictor values was preferred. *J Clin Epidemiol* 2006;59(10):1092-1101.
   doi:10.1016/j.jclinepi.2006.01.009

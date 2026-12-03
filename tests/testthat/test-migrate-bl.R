@@ -221,12 +221,12 @@ test_that("a runner already on disk refuses, and nothing is written", {
 
 test_that("a prefix with a runner and no converter still gets its runner", {
   root <- migration_study_fixture()
-  path <- file.path(root, "analyses", "br.dead.screen.sas")
+  path <- file.path(root, "analyses", "bc.dead.screen.sas")
   writeLines("* a synthetic job;", path)
-  job <- suppressMessages(migrate_job(path, "dead", "screen", prefix = "br", root = root))
+  job <- suppressMessages(migrate_job(path, "dead", "screen", prefix = "bc", root = root))
   runner <- sub("[.]qmd$", ".runner.R", job)
   expect_true(file.exists(runner))
-  expect_identical(readLines(runner), readLines(.runner_template("br")) |>
+  expect_identical(readLines(runner), readLines(.runner_template("bc")) |>
                      sub(pattern = "^SUBJECT <- .*$", replacement = "SUBJECT <- \"dead\"") |>
                      sub(pattern = "^TYPE    <- .*$", replacement = "TYPE    <- \"screen\""))
 })

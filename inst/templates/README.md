@@ -459,7 +459,7 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`,
-`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl` and `bh` from their supported legacy source shapes. `ac` reads the job's
+`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
 TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
 the same translator and points the job at its file and macro, `hp` reads the
@@ -468,7 +468,7 @@ the population matching from the job's `%USMATCHD` call, `bd` reads the
 `if ... then delete` statements of the master's DATA step into `EXCLUDE`, `lm` reads
 one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`, and `lg`
 reads the covariates, event and link from the job's `%LOGIT` and `%LOGITGR` calls, and `bl` reads the
-model and screen settings of the job's `%BOOTREG` call into its runner, and `bh` reads its `%HAZBOOT` call
+model and screen settings of the job's `%BOOTREG` call into its runner (`br` the same for `PROC=REG`), and `bh` reads its `%HAZBOOT` call
 and `%HMMODEL` the same way. A template with a runner gets the
 runner too, as from `add_job()`. It writes a report
 beside the job with evidence checksums, source lines, translated values, and

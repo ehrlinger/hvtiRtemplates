@@ -40,6 +40,9 @@ articles:
       - study-setup
       - sas-to-r-descriptive
       - legacy-study-migration
+  - title: Analysis pipelines
+    contents:
+      - articles/pipeline-propensity
   - title: Reference
     contents:
       - template-catalog

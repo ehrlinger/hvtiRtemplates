@@ -74,7 +74,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
 \code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
-templates, \code{lg}, \code{bl} and \code{bh}, each interpreting its own source
+templates, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -142,6 +142,8 @@ statement), \code{N_REP}, \code{SLE}, \code{SLS} and a positive \code{SEED}, and
 \code{LOGISTIC}, a selection the runner does not offer, a test run or a
 candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
+The \code{br} converter is \code{bl}'s for a \code{PROC=REG} call, which \code{bl} refuses, and
+ignores \verb{ORDER=}, as the macro does for any PROC but LOGISTIC.
 The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call and its
 \verb{\%MACRO HMMODEL}, the latter through TemporalHazard's translator, into the
 runner's \code{POOL}, phases, base fit, scope, \code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS},
