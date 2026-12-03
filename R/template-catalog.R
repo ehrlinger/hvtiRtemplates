@@ -10,7 +10,7 @@
 #'   the ones a reader should know about, not every function it calls.
 #'   `description` is a one-sentence summary, given for every template on
 #'   disk and `NA` for most queued ones. `deprecated_by` names the
-#'   template replacing a deprecated one, such as `"dc-gfup"`, and
+#'   template replacing a deprecated one, such as `"nb-boostmtree_fit"`, and
 #'   `deprecation_note` says how to move to it; both are `NA` for a
 #'   supported template. A deprecated template still ships, and
 #'   [add_job()] warns when it is used.
