@@ -222,3 +222,26 @@ test_that(".sas_event_weights() reads a factor WEIGHT by its labels, not its lev
   # Level codes would be 1 and 2 ("10" sorts before "2"); the labels are 10 and 2.
   expect_identical(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), c(10, 2, 1))
 })
+
+test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weighted fit conserves it", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  data <- weight_data()
+  zero <- which(data$dead == 1 & data$wt == 3)[1:3]
+  data$iv_dead[zero] <- 0
+  env <- suppressWarnings(hz_fit_run("noconserve", data = data, choices = list(WEIGHT = "wt")))
+  utils::capture.output(hazard_run("hz", "tbl-conservation-binding", env))
+  rows <- env$d
+  at <- which(rows$iv_dead == 0 & rows$dead == 1)
+  expect_length(at, 3L)
+  # The three are interval rows, each weighted 3, not 1.
+  expect_identical(env$fit_det$data$status[at], rep(2, 3L))
+  expect_identical(env$fit_det$data$weights[at], rep(3, 3L))
+  expect_identical(env$fit_det$data$weights, sas_form(rows))
+  # Conservation counts them at their upper bound, with their weight, on both sides.
+  expect_true(env$conservation$applied[[1L]])
+  expect_identical(env$conservation$events[[1L]], sum(sas_form(rows) * rows$dead))
+  expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3)
+})
