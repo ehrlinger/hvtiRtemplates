@@ -79,26 +79,48 @@ on them, and the other arm with `predict()`. Both curves are then out of sample,
 difference between them is fair. The ST1267 study had an in-bag version of this bias before
 it was fixed (see `2026-10-22-vt-virtual-twins-templates-design.md`).
 
-boostmtree 2.0.13 cross-validates (`cv.flag = TRUE`) and keeps the out-of-bag **error**
-per iteration (`err.rate`), `m.opt`, and how often each patient was out of bag
-(`oob.subject.count`). It does **not** keep each patient's out-of-bag **prediction**: the
-object's fitted values, `mu`, are in sample (read from `boostmtree.build.object()`,
-2026-12-03). An own-arm trajectory taken from `mu` or from `predict()` on the training rows
-is therefore fitted closer to the patient's observed values than the other-arm trajectory
-is, and the twin difference is biased toward whatever the patient actually did.
+The CCF fork of boostmtree (2.0.13) has most of what this needs. Read from its source on
+`master` and tested on a small `simLong()` fit, 2026-12-03:
 
-Three ways out, in order of preference:
+- Under `cv.flag = TRUE` the fit keeps per-patient out-of-bag coefficients
+  (`gamma.i.list`), and `boostmtree.finalize.fit()` sets the returned `mu` to the
+  out-of-bag predictions at `m.opt`. **The fit's `mu` is out of bag, not in sample.**
+  (This note's first draft said the opposite, read from `boostmtree.build.object()`, which
+  only copies `mu` through.)
+- `predict(fit, use.cv.flag = TRUE)` walks the boosting path with those coefficients and
+  returns out-of-bag `mu` for the training patients, **at each patient's own visit times
+  only**.
+- It returns no out-of-bag predictions on a time grid. `predict()` builds the grid
+  predictions (`muhat`, at `time.grid`) in `boostmtree.predict.extrapolate()`, and it skips
+  that step whenever `use.cv.flag` is set; `muhat` comes back `NULL`. It also refuses
+  `use.cv.flag` when `x` is supplied, so there is no other way to get a grid.
 
-- **a. Out-of-bag predictions from boostmtree itself.** The data it needs are computed
-  already, since the out-of-bag error is. The CCF fork (`v2.0.6-ccf` onward) is ours, so
-  this is a change we can make; it moves the `boostmtree=` pin, which
-  `dev/check-boostmtree-pin.py` holds to `ggBoostedTrees` and the `nb-boostmtree*`
-  install lines in one PR.
-- **b. Cross-fitting.** Split each arm into folds, fit on all but one, predict the held-out
-  fold. Out of sample by construction, at about the number of folds times the cost. With
-  5 folds that undoes the saving in choice 1 several times over.
-- **c. Predict both arms from fits that exclude the patient** (cross-fit both arms). The
-  cleanest comparison and the most expensive.
+The twin comparison needs both arms on one grid (choice 3). The other arm's trajectory comes
+from an ordinary `predict()`, which has `muhat`. The own arm's trajectory does not, unless
+the job reads `mu` at the observed visits and interpolates, which predicts the visit times
+and not the curve. Taking it from the ordinary `muhat` instead would fit it closer to the
+patient's observed values than the other arm's, biasing the twin difference toward what the
+patient actually did.
+
+**Decided 2026-12-03 (maintainer): add the missing branch to the fork.** That is, let
+`boostmtree.predict.extrapolate()` run under `use.cv.flag = TRUE`, taking each patient's
+coefficients from `gamma.i.list`, the way `predict()`'s `accumulate()` already does for the
+visit times. Points the change has to settle:
+
+- the scale. Under cross-validation each patient is standardized by the mean and SD of the
+  others' responses (`y.mean.i`, `y.sd.i`); the grid path uses `object$y.mean` and
+  `object$y.sd`. In the test above, `fit$mu` and `predict(fit, use.cv.flag = TRUE)$mu`
+  differed by up to 0.82, against 9.4 between `fit$mu` and the in-sample
+  `predict(fit)$mu`, so check which scale each uses
+  before matching them;
+- a test that the out-of-bag `muhat`, evaluated at a patient's own visit times, equals
+  `predict(fit, use.cv.flag = TRUE)$mu`, and differs from the ordinary `muhat`;
+- the pin: a new fork tag moves the `boostmtree=` pin, which `dev/check-boostmtree-pin.py`
+  holds to `ggBoostedTrees` and the `nb-boostmtree*` install lines, in one pull request.
+
+Cross-fitting (splitting each arm into folds and predicting the held-out fold) was the
+alternative. It is out of sample by construction, but costs about the number of folds times
+as much, which undoes the saving in choice 1 several times over.
 
 Using in-sample own-arm predictions and saying so in the report is not offered: it is
 the kind of choice that fails quietly, which the templates exist to prevent.
@@ -166,7 +188,8 @@ qualified, for example `vt-boostmtree_fit` and `vt-boostmtree_explain`, matching
 
 ## Open questions for the maintainer
 
-1. Add out-of-bag predictions to the boostmtree fork (2a), or cross-fit (2b)?
+1. ~~Add out-of-bag predictions to the boostmtree fork, or cross-fit?~~ The fork, decided
+   2026-12-03 (choice 2).
 2. Which per-patient effect does Andrew's study need: the mean difference over the window,
    the difference at fixed times, or both?
 3. Which study is Andrew's, so the gate can be read correctly?
