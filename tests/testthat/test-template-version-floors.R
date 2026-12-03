@@ -43,8 +43,7 @@ test_that("no template checks a package below its DESCRIPTION floor", {
   checks <- template_version_checks(system.file("templates", package = "hvtiRtemplates"))
   # The scan must find the checks it exists to guard, or it passes on nothing.
   expect_gt(sum(checks$package %in% names(floors)), 50L)
-  # The vt templates are aligned in the pull request that renames them.
-  low <- below_floor(checks[!grepl("^vt-", checks$file), , drop = FALSE], floors)
+  low <- below_floor(checks, floors)
   expect_identical(nrow(low), 0L,
                    label = paste(sprintf("%s checks %s %s", low$file, low$package, low$version), collapse = "; "))
 })

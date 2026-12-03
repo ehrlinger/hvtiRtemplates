@@ -63,10 +63,10 @@ suppressPackageStartupMessages({
 # randomForestSRC runs on every core its OpenMP build can see, and the forests
 # changed with the thread count with every seed held fixed.
 options(rf.cores = 1L, mc.cores = 1L)
-# The oldest versions this template works with; hvtiPlotR has
+# The floors hvtiRtemplates declares for these packages; hvtiPlotR has
 # its own check, below. Below them a call here can fail or change meaning, and
 # the message would arrive mid-render rather than here.
-for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.3"))) {
+for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.7"))) {
   if (utils::packageVersion(.floor[1]) < .floor[2]) {
     stop("This job needs ", .floor[1], " >= ", .floor[2], "; ", utils::packageVersion(.floor[1]),
          " is installed.\nUpdate it, then re-render.", call. = FALSE)
@@ -74,8 +74,8 @@ for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.3")
 }
 # 2.8.20 for hv_group_palette(), which colors the observed-against-expected figure, and
 # 2.8.23 for hv_rmst_curves(facet_col =, arm_col =).
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_group_palette() and hv_rmst_curves(facet_col =); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_group_palette() and hv_rmst_curves(facet_col =); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
