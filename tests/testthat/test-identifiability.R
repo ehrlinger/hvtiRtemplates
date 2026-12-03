@@ -272,8 +272,8 @@ test_that("vt-fit counts its arms, events, numbers at risk and eligible patients
 test_that("vt-eligibility counts its arms, the patients each method flags, each set of rules and each figure's table", {
   # The tables under the figures, kept by vt_fig_keep() as they print: only the numeric columns are counts.
   fig_counts <- new.env()
-  assign("counts under the map", data.frame(`Judged against` = c("x", "y"), `In distribution` = c(40L, 50L),
-                                            `Out of distribution` = c(2L, 0L), check.names = FALSE), envir = fig_counts)
+  fig_counts[["counts under the map"]] <- data.frame(`Judged against` = c("x", "y"), `In distribution` = c(40L, 50L),
+                                                     `Out of distribution` = c(2L, 0L), check.names = FALSE)
   env <- list(
     .counts = data.frame(Patients = c(15L, 16L, 3L)),
     .ood_counts = table(c("g", "g"), c("x", "y")),
