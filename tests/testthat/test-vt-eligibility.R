@@ -156,8 +156,16 @@ test_that("vt-eligibility gives the flags vt-fit gave before the split, under ru
   expect_equal(dec[names(before$decision)], `rownames<-`(before$decision, NULL))
   rows <- env$.elig_rows[names(before$rows)]
   rows$ID <- raw[match(rows$ID, vt_digest(env, raw))]
-  rows <- rows[order(rows$method, rows$arm, rows$ID), ]
-  expect_equal(`rownames<-`(rows, NULL), `rownames<-`(before$rows, NULL))
+  rows <- `rownames<-`(rows[order(rows$method, rows$arm, rows$ID), ], NULL)
+  pinned <- `rownames<-`(before$rows, NULL)
+  # The fixture was pinned on macOS. isotree 0.6.1-5 grows the same seeded forests on Linux and scores them about 1%
+  # apart (family-floors, 2026-12-03), so the isolation scores and their cutoffs are compared to a tolerance. Every
+  # verdict, and every Gower number, is compared exactly: the flags are what the split must not change.
+  iso <- rows$method == "isolation"
+  num <- c("distance", "reference")
+  expect_equal(rows[setdiff(names(rows), num)], pinned[setdiff(names(pinned), num)])
+  expect_equal(rows[!iso, num], pinned[!iso, num])
+  expect_equal(rows[iso, num], pinned[iso, num], tolerance = 0.05)
 })
 
 test_that("vt-eligibility reports eligible patients outside the arm's range, and the set keeps them", {
