@@ -197,9 +197,12 @@ The useful step now is for Andrew's job to be written as the first exemplar: to 
 `estimates/`) and to record its choices 1 to 6 explicitly, so a second study can be compared
 against it. That also makes the work reusable beyond one paper.
 
-Naming, when it comes: `vt` is wholly qualified (`fit`, `explain`), so a new pair stays
-qualified, for example `vt-boostmtree_fit` and `vt-boostmtree_explain`, matching
-`nb-boostmtree_fit`.
+Naming, decided 2026-12-03: `vt` qualifiers name the method and the stage, as
+`nb-boostmtree_fit` does. This job is `vt-boostmtree_fit`, queued in the ledger, with a
+`vt-boostmtree_explain` row added when it is designed. The other queued paths are
+`vt-hazard_fit`, `vt-mixed_model_fit`, `vt-categorical_fit` and `vt-regression_fit`, and
+`vt-fit`/`vt-explain` are renamed `vt-survival_fit`/`vt-survival_explain` in their own pull
+request.
 
 ## Out of scope
 
