@@ -19,8 +19,10 @@ template_version_checks <- function(dir) {
   out <- lapply(files, function(f) {
     src <- readLines(f, warn = FALSE)
     direct <- regmatches(src, gregexpr('packageVersion\\("[A-Za-z0-9.]+"\\) < "[0-9.-]+"', src))
-    loops <- regmatches(src[grepl(".floor in list(", src, fixed = TRUE)],
-                        gregexpr('c\\("[A-Za-z0-9.]+", *"[0-9.-]+"\\)', src[grepl(".floor in list(", src, fixed = TRUE)]))
+    # The whole list(...) call, however many lines it is wrapped over.
+    blocks <- regmatches(paste(src, collapse = "\n"),
+                         gregexpr("\\.floor in list\\((?:[^()]|\\([^()]*\\))*\\)", paste(src, collapse = "\n"), perl = TRUE))
+    loops <- regmatches(unlist(blocks), gregexpr('c\\("[A-Za-z0-9.]+", *"[0-9.-]+"\\)', unlist(blocks)))
     hits <- c(unlist(direct), unlist(loops))
     if (length(hits) == 0L) return(NULL)
     data.frame(file = basename(f),
@@ -50,7 +52,8 @@ test_that("no template checks a package below its DESCRIPTION floor", {
 test_that("the floor check fires on a template below the floor", {
   dir <- withr::local_tempdir()
   writeLines(c('if (utils::packageVersion("hvtiPlotR") < "2.0.0") stop("old")',
-               'for (.floor in list(c("varPro", "1.0.0"), c("hvtiRtemplates", "0.0.1"))) {}',
+               'for (.floor in list(c("hvtiRtemplates", "0.0.1"),',
+               '                   c("varPro", "1.0.0"))) {}',
                'if (utils::packageVersion("cluster") < "99.0.0") stop("above")'),
              file.path(dir, "xx.qmd"))
   low <- below_floor(template_version_checks(dir),

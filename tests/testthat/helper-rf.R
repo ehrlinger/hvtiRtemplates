@@ -105,8 +105,8 @@ environment(rf_gg_partial_varpro) <- baseenv()
 rf_pkg_floors <- c(
   randomForestSRC  = "3.7.0",
   randomForestRHF  = "2.1.0",
-  varPro           = "3.2.0",
-  ggRandomForests  = "4.0.0",
+  varPro           = "3.3.0",
+  ggRandomForests  = "4.0.1",
   hvtiRutilities   = "1.3.0",
   cluster          = "2.1.8",
   mice             = "3.19.0"
