@@ -19,6 +19,8 @@
 
 - [The propensity pipeline: score, match, balance,
   outcome](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-propensity.md):
+- [The hazard pipeline: life table, shape, risk factors,
+  predictions](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-hazard.md):
 
 ### Reference
 
