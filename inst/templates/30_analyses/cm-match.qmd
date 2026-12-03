@@ -37,7 +37,7 @@ can render final reports: an unregistered file is read as a draft, and a final
 render downstream refuses one. It is registered only after a draft has been
 read (`REGISTER` below), so the match registered is the match someone checked.
 Point `dc-stddiff` and `lp-mirror` at it with `DATASET <- "match_set"`,
-`MATCH <- "match"` and `WEIGHT <- "weight"`, and, in `dc-stddiff`, add
+`MATCH <- "match"` and `WEIGHT <- "weight"`, and in both add
 `MATCH_WEIGHT <- "match_wt"` when `RATIO` is above 1. The set also carries
 `pair_id`, the match set each patient belongs to, because the outcome model,
 `cm-cox`, must account for the matching.
