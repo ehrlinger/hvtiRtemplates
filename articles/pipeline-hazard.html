@@ -115,7 +115,7 @@ is dashed because it runs beside <code>hm</code>, not before it.</figcaption></f
 <tr class="even">
 <td><code>hm</code></td>
 <td>
-<code>hz.rds</code>, and the data <code>hz</code> read</td>
+<code>hz.rds</code>, the data <code>hz</code> read, and <code>hm-selection.rds</code> from its runner</td>
 <td>
 <code>hm.rds</code>, the risk-factor model</td>
 </tr>
@@ -181,6 +181,9 @@ is dashed because it runs beside <code>hm</code>, not before it.</figcaption></f
 <code>SLENTRY</code>, <code>SLSTAY</code> and <code>MAX_STEPS</code>, the selection settings, from the SAS job’s <code>sle=</code>, <code>sls=</code> and <code>maxsteps=</code> when there is one.</li>
 <li>Optionally <code>CANDIDATES</code>: the variables to score against the final model, the SAS <code>%check</code> step.</li>
 </ul>
+<p><strong><code>hm</code>’s selection runs from its own runner.</strong> The SAS <code>%model</code> macro derives the covariates by selection, which is a long job, so <code>hm</code> does not run it inline. <code>add_job("hm", ...)</code> writes a companion runner beside the report, <code>hm.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, which runs after <code>hz</code> and before the <code>hm</code> report. It reads the rows and shapes from <code>hz.rds</code>, holds the shapes as stage 1 does, runs <code><a href="https://ehrlinger.github.io/TemporalHazard/reference/hzr_stepwise.html" class="external-link">TemporalHazard::hzr_stepwise()</a></code> over the candidates it names for each phase, and saves <code>hm-selection.rds</code> in the set’s estimates folder. The report prints that file’s selection path and, step by step, the variables in the model and those not in it. Until the runner has run, the report’s selection section says so and names the runner.</p>
+<p>Set the runner’s <code>CANDIDATES</code>, the pool the selection draws from, and its <code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code> and <code>DIRECTION</code>, from the SAS <code>selection</code> statement. The report’s own <code>CANDIDATES</code>, above, is a different setting: the variables scored against the final model. <code>hzr_stepwise()</code>’s own defaults are not SAS’s, and accepting them runs a different screen without an error. The report warns when the runner’s levels differ from its own, and when the covariates the runner selected differ from the <code>COVARIATES</code> it fits.</p>
+<p>⚠️ <strong><code>hm-selection.rds</code> comes from <code>hm</code>’s runner and nothing else.</strong> <code>bh</code>’s runner also screens candidates by stepwise selection, but it saves bootstrap chunks for the <code>bh</code> report, and pointing <code>hm</code> at one of those files does not give it a selection.</p>
 <p>⚠️ <strong>The hazard chain does not use multiply imputed data yet.</strong> Neither <code>hz</code> nor <code>hm</code> pools stacked imputations, and with the default one row per patient (<code>KEY &lt;- ID</code> in <code>hz</code>) a stacked dataset stops at <code>hz</code>. The SAS jobs filled missing values by mean imputation with a missingness indicator (<code>%vars(missing=1, impute=1)</code>); <code>hm</code> documents that but does not reproduce it. Pooling is planned after the <code>mi</code> template ships.</p>
 </section><section class="level3"><h3 id="predictions-the-hs-jobs">4. Predictions: the <code>hs</code> jobs<a class="anchor" aria-label="anchor" href="#predictions-the-hs-jobs"></a>
 </h3>
