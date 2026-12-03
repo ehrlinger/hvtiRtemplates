@@ -144,7 +144,7 @@ old name with its new one is an error.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
 <code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
-templates, <code>lg</code>, <code>bl</code> and <code>bh</code>, each interpreting its own source
+templates, <code>lg</code>, <code>bl</code>, <code>br</code> and <code>bh</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -211,6 +211,8 @@ statement), <code>N_REP</code>, <code>SLE</code>, <code>SLS</code> and a positiv
 <code>LOGISTIC</code>, a selection the runner does not offer, a test run or a
 candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
+The <code>br</code> converter is <code>bl</code>'s for a <code>PROC=REG</code> call, which <code>bl</code> refuses, and
+ignores <code>ORDER=</code>, as the macro does for any PROC but LOGISTIC.
 The <code>bh</code> converter reads the job's one <code>%HAZBOOT</code> call and its
 <code>%MACRO HMMODEL</code>, the latter through TemporalHazard's translator, into the
 runner's <code>POOL</code>, phases, base fit, scope, <code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code>,

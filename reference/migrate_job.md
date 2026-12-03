@@ -93,7 +93,7 @@ The migrated job path, invisibly. The report is written beside it.
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
 `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-templates, `lg`, `bl` and `bh`, each interpreting its own source
+templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -159,8 +159,10 @@ written with the job and refused with it if either already exists. The
 positive `SEED`, and `DATASET` as `ac` reads it, and into the report's
 `EXPECT_BOOT`. A `PROC=` other than `LOGISTIC`, a selection the runner
 does not offer, a test run or a candidate the DATA steps make migrates
-nothing, or leaves the model's markers. The `bh` converter reads the
-job's one `%HAZBOOT` call and its `%MACRO HMMODEL`, the latter through
+nothing, or leaves the model's markers. The `br` converter is `bl`'s for
+a `PROC=REG` call, which `bl` refuses, and ignores `ORDER=`, as the
+macro does for any PROC but LOGISTIC. The `bh` converter reads the job's
+one `%HAZBOOT` call and its `%MACRO HMMODEL`, the latter through
 TemporalHazard's translator, into the runner's `POOL`, phases, base fit,
 scope, `SLENTRY`, `SLSTAY`, `MAX_STEPS`, a positive `SEED` and
 `DATASET`, and into the report's `EXPECT_BOOT` and `PHASE_OF`. The
