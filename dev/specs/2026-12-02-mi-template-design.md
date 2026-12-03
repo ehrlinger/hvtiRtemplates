@@ -232,6 +232,70 @@ freedom), as the avsd SAS jobs did with `PROC MIANALYZE`. **That is a separate c
 `hm`, not part of `mi`**, and `hm`'s ledger row should gain `mi` upstream when it lands.
 `lm-*` and `rm-linear` pool already.
 
+## Downstream: which templates can read `mi`'s output
+
+Surveyed from `inst/templates/` and `R/job-data.R` on `origin/main`, 2026-12-02. The reviewer
+who prompted this asked about hazard models (`hz`, `hm`) and the bootstrap screen; both fall in
+the last two groups.
+
+1. **Pool by Rubin's rules through `IMPUTATION`:** `lm-binary`, `lm-nominal`, `lm-ordinal`,
+   `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`,
+   `lm-balancing_count`, `rm-linear` and `rm-balancing_continuous`.
+2. **Have the setting but do not pool:** `vt-fit` keeps one imputation
+   (`IMPUTATION_USE <- 1`); `mm` says its `IMPUTATION` "must stay NULL".
+3. **Fill missing values themselves, not from `mi`:** `sid-fit` (`IMPUTE <- "mice"`),
+   `vp-fit` (`NA_ACTION` `na.impute`), `rfs-fit`, `rfc-fit` and `rfr-fit` (`NA_ACTION`).
+4. **No imputation support, and stacked data is refused:** every template that calls
+   `read_job_data()` with `one_row_per_patient = TRUE`, such as `ac`, `lg`, `dc-gfup`,
+   `dc-stddiff`, `lm-checkpred`, `cm-cox`, `hs-concordance` and `lp-mirror`, and `hz` without
+   `START`. Without `IMPUTATION`, that check counts rows against patients and refuses the
+   stack **even when the author adds `.imp` to `KEY`**. `hm` reads its data through `hz`'s
+   selection, so it inherits the refusal. `cm-match` refuses repeated patients itself.
+5. **No imputation support, and nothing refuses stacked data:** `bd`, `dc-eda`, `dc-general`,
+   `dc-tables`, `dc-trends`, the bootstrap reports `bl`, `bh`, `br` and `bc`, `mm`,
+   `nb-boostmtree`, `nb-boostmtree_fit`, `rhf-fit` and `sid-clusters` (none sets
+   `one_row_per_patient`), and `hz` with `START`, whose start-stop rows repeat a patient by
+   design. A job here whose author writes `KEY <- c(ID, ".imp")` passes the key check and
+   treats the M copies of each patient as M patients: n is inflated M-fold and every standard
+   error shrinks. Nothing warns. **This change adds a guard** (below).
+
+Whether the bootstrap runners (`inst/runners/*-runner.R`, `boot_select()`) can screen imputed
+data was not checked; with the guard they are refused it, which is the safe default.
+
+### The guard: stacked imputations need `IMPUTATION`
+
+`read_job_data()` refuses data carrying an `.imp` column with more than one distinct value,
+after `WHERE`, when the job names no `imputation_col`. The message says to set `IMPUTATION`
+in a template that pools, or to keep one imputation with `WHERE` (`.imp == 1`), which is what
+`vt-fit` does. The test is on the column name `.imp`, the name `mi`'s output contract fixes,
+so a stack written another way is not caught; that is stated in the help rather than guessed
+at. It lives in `read_job_data()` rather than in each template, so the fourteen templates in
+group 5, and any added later, are covered without edits.
+
+### Propensity matching: recommended route, awaiting the maintainer's decision
+
+`lm-propensity_binary` pools its coefficients over `IMPUTATION`, but `cm-match` refuses a patient
+on more than one row (`cm-match.qmd`, chunk `join`), because matching stacked rows could pair a
+patient with themselves. So a score fitted on `mi`'s output cannot be matched today. The
+options are:
+
+- **Across:** average each patient's score over the imputations and match once. It needs no
+  change to `cm-match`, but simulation studies report it biased.
+- **Within:** match within each imputation and pool the outcome estimates. It is the approach
+  those studies favor, and it needs changes to `cm-match` and `cm-cox`.
+- **Out of scope for the first cut.**
+
+The recommendation is **out of scope now, with the within approach named as the planned
+follow-up**, not the across approach. The literature behind that (Mitra and Reiter 2016;
+Leyrat et al. 2019; Granger, Sergeant and Lunt 2019) is cited **from memory and must be
+checked against Crossref before this paragraph is final**, like the other references. The
+`mi` template then says its output feeds the `lm-*` jobs but cannot be matched yet, and that
+matching for now means fitting the score on a single imputation (`WHERE .imp == 1`). No
+change to `cm-match` is part of `mi`. If the maintainer chooses the across approach instead,
+the pipeline article (#706, `vignettes/articles/pipeline-propensity.qmd`), which tells readers
+to fit a score on one row per patient if it will be matched, needs a section on building that
+averaged row.
+
 ## Ledger and records
 
 - `inst/extdata/templates.json`, row `mi`: `status` to `in-flight` when the template merges;

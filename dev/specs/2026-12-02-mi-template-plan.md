@@ -748,6 +748,75 @@ git add DESCRIPTION inst/extdata/templates.json inst/templates/README.md news/fe
 git commit -m "mi: registration, ledger row, Suggests floors and news"
 ```
 
+### Task B3a: `read_job_data()` refuses stacked imputations without `IMPUTATION`
+
+Spec, "Downstream: which templates can read `mi`'s output", group 5. Fourteen templates call
+`read_job_data()` without `one_row_per_patient`, so a `KEY <- c(ID, ".imp")` there reads the M
+copies of each patient as M patients, with nothing to warn. Test first.
+
+**Files:**
+- Modify: `R/job-data.R` (`read_job_data()`, right after the line that resolves
+  `imputation_col <- if (!is.null(imputation)) .match_imputation(...)`; and the
+  `@param imputation_col` help)
+- Test: `tests/testthat/test-job-data.R` (beside the `stacked_study()` tests)
+- Modify: `news/feat-mi-template.md` (one more bullet)
+
+- [ ] **Step 1: Write the failing tests**
+
+```r
+test_that("an mi stack read without IMPUTATION is refused, whatever KEY says", {
+  d <- data.frame(ccfid = rep(1:4, 2L), .imp = rep(1:2, each = 4L), age = c(50, 60, 70, 80, 51, 61, 71, 81))
+  cfg <- stacked_study(d, key = c("ccfid", ".imp"))
+  # The hole: no one_row_per_patient, and .imp in KEY, so the key check passes.
+  expect_error(read_job_data(cfg, id_col = "ccfid", key_cols = c("ccfid", ".imp")),
+               "stacked imputations.*IMPUTATION")
+  # Named, it reads as before.
+  expect_identical(nrow(read_job_data(cfg, id_col = "ccfid", key_cols = c("ccfid", ".imp"),
+                                      imputation_col = ".imp")$data), 8L)
+  # One imputation kept by WHERE is one row per patient, and passes.
+  expect_identical(nrow(read_job_data(cfg, id_col = "ccfid", key_cols = c("ccfid", ".imp"),
+                                      where = .imp == 1)$data), 4L)
+})
+```
+
+Before running, confirm a `.imp` header survives the round trip: `stacked_study()` writes
+with `utils::write.csv()`, and a reader using `check.names = TRUE` turns `.imp` into `X.imp`.
+If it does, the test must say so and the guard must match what a job actually sees (the
+`write` chunk of `mi.qmd` writes the real file); do not rename the column to make it pass.
+
+- [ ] **Step 2: Run it and confirm the first `expect_error()` fails** (the read succeeds).
+
+Run: `R_LIBS=$LIB Rscript -e 'devtools::test(filter = "job-data")'`
+
+- [ ] **Step 3: The guard**, after `imputation_col` is resolved and before the
+  `one_row_per_patient` block, so its message, not the row-count one, is what a stacked read sees:
+
+```r
+  # mi writes stacked imputations with an .imp column. A job that names no imputation column
+  # would read the M copies of each patient as M patients, shrinking every standard error, and
+  # a KEY of c(ID, ".imp") gets that past the key check. One imputation kept by WHERE is fine.
+  if (is.null(imputation_col) && ".imp" %in% names(kept$data) &&
+        length(unique(kept$data[[".imp"]][!is.na(kept$data[[".imp"]])])) > 1L) {
+    stop("This dataset holds stacked imputations (an .imp column with more than one value). ",
+         "Set IMPUTATION <- \".imp\" in a template that pools them, or keep one imputation ",
+         "with WHERE, for example .imp == 1.", call. = FALSE)
+  }
+```
+
+Add one sentence to `@param imputation_col`: data with an `.imp` column holding more than one
+imputation is refused when this is `NULL`. Run `devtools::document()`.
+
+- [ ] **Step 4: Run the job-data tests, then the whole suite**, since a template test that
+  feeds stacked data without `IMPUTATION` would now fail, and that failure is the guard working:
+  read it before changing anything.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add R/job-data.R man/read_job_data.Rd tests/testthat/test-job-data.R news/feat-mi-template.md
+git commit -m "read_job_data() refuses stacked imputations a job does not pool"
+```
+
 ### Task B4: render, full gates, PR
 
 - [ ] **Step 1: End-to-end render test**, `skip_on_cran()`, in `test-mi-template.R`, following
@@ -771,5 +840,9 @@ git commit -m "mi: registration, ledger row, Suggests floors and news"
 ## Follow-ups, not in this plan
 
 - `hm` pools stacked imputations by Rubin's rules (spec, "Downstream").
+- Propensity matching on imputed data: the maintainer's choice of route is pending (spec,
+  "Propensity matching"); the recommended within approach changes `cm-match` and `cm-cox` in
+  their own PR. The `mi.qmd` narration says until then that its output cannot be matched.
+- Whether the bootstrap runners (`boot_select()`) should screen imputed data, and how.
 - An `imputed` dataset kind in hvtiRutilities.
 - A seed drawn per job by `add_job()`.
