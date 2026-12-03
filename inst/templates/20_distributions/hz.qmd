@@ -1026,9 +1026,13 @@ sum_lambda <- c(
   sum(do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
   sum(do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))
 )
-# Whether conservation was APPLIED, not only asked for: TemporalHazard turns it
-# off for a response it cannot conserve, such as one with an interval-censored
-# row, and says so only in the fit's control record.
+# Whether conservation was APPLIED, not only asked for, which TemporalHazard
+# records only in the fit's control record. From 1.3.2, which this template
+# requires, it conserves interval- and left-censored rows too (TemporalHazard#750),
+# each as one event at its upper bound, as HAZARD counts an ICENSOR row, so the
+# events at a time of zero no longer turn it off. Under hazard()'s default
+# objective such a conserved fit is constrained, a little below the likelihood's
+# maximum, as in HAZARD. It is still off for a single-phase model or no events.
 .applied <- function(f) {
   a <- f$spec$control$conserve_applied
   if (is.null(a)) isTRUE(f$spec$control$conserve) else isTRUE(a)
@@ -1058,8 +1062,6 @@ knitr::kable(conservation, digits = 6)
 if (!conservation$applied[[1L]]) {
   warning("Conservation of Events was asked for and NOT applied to the reported fit (TemporalHazard: ",
           fit_det$spec$control$conserve_disabled_reason, "). ",
-          if (any(.zero)) paste0("The ", sum(.zero), " event(s) at a time of zero are interval-censored rows, which it ",
-                                 "does not conserve. "),
           "The fit is not the conserved fit a SAS reference makes, and the noconserve row above is no contrast.",
           call. = FALSE)
 }
