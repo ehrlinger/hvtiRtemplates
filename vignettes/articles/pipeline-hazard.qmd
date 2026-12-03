@@ -134,10 +134,17 @@ start/stop fit.
 
 ### 3. The risk factors: `hm`
 
-`hm` builds the multivariable model **on top of** the shape `hz` fitted. It does not re-derive
-the shape. It holds each shape parameter at the estimate `hz` reached, whatever number that is,
-and spends its fits on the covariates: which transform of each candidate enters, and whether it is
-significant.
+`hm` builds the multivariable model **on top of** the shape `hz` fitted, in two stages, as the
+SAS job does. Stage 1 holds each shape parameter at the estimate `hz` reached, whatever number
+that is, and spends its fits on the covariates: which transform of each candidate enters, and
+whether it is significant. Stage 2 frees the shapes again, starting from stage 1, for the final
+fit.
+
+The report sets the two stages side by side, and `reported` chooses which one is the model. Prefer
+stage 2 when every free parameter has a standard error and its covariance is positive definite.
+Report stage 1 only when freeing the shapes gains nothing and costs the covariance, and say so,
+because the SAS `%final` frees them. Either way the shapes start from `hz`; neither stage fits
+them from scratch.
 
 Its data settings, `DATASET` through `EVENT`, are `NULL`, and `NULL` means *the value `hz` used*.
 Leave them that way. A value set here only confirms `hz`'s, and one that differs stops the job,
