@@ -75,7 +75,8 @@
     "the MODEL lists no effects"
   } else if (!all(plain)) {
     "the MODEL holds an effect that is not a plain column name: an interaction, a nested effect or a macro variable"
-  } else if (grepl("\\b(selection|include|start|stop|slentry|sle|slstay|sls|groups)\\s*=", options)) {
+  } else if (grepl("\\b(include|start|stop|slentry|sle|slstay|sls|groups)\\s*=", options) ||
+               grepl("\\bselection\\s*=\\s*(?!none\\b)", options, perl = TRUE)) {
     "the MODEL selects its effects (SELECTION= and the like), so its list is the candidates, not the model"
   } else if (grepl("\\bnoint\\b", options) || any(grepl("^(weight|freq)\\b", others))) {
     "the step fits a model the template does not: NOINT, WEIGHT or FREQ"
@@ -92,10 +93,12 @@
 }
 
 # The response the template models, from the SAS one: list(outcome, scale), or
-# a string saying why it does not migrate. A response no step assigns is the
+# a string saying why it does not migrate, from the writes of the statements
+# before the fit. A response no step assigns is the
 # master's column; one assigned once as log() of a master column is that column
 # on the log scale.
 .rm_response <- function(response, low, writes) {
+  low <- low[seq_along(writes)]
   derived <- unlist(writes)
   if ("*" %in% derived) {
     return(paste("a DATA step reads another dataset, renames or writes through an array, so the response may not be",
@@ -170,8 +173,8 @@
   refuse <- function(reason) {
     result(region, model_rows[0L, ], rbind(
       row(model_rows$line, model_rows$text, "A PROC REG or PROC GLM MODEL or BY statement; not migrated, see below."),
-      row(NA_integer_, "PROC REG", paste0(reason, ", so the model choices keep the template's values and their ",
-                                          "EDIT: markers."))
+      row(NA_integer_, "PROC REG or PROC GLM", paste0(reason, ", so the model choices keep the template's values and ",
+                                                      "their EDIT: markers."))
     ))
   }
   if (!length(steps)) {
@@ -215,7 +218,8 @@
   hold <- function(region, name, reason) {
     append(region, paste0("# EDIT: ", name, " keeps the template's value: ", reason, "."), choice(name)[[1L]] - 1L)
   }
-  response <- .rm_response(fit$response, low, walk$writes)
+  # Only a step that runs before the fit can make the response it models.
+  response <- .rm_response(fit$response, low, walk$writes[seq_len(min(starts) - 1L)])
   if (is.character(response)) {
     region <- hold(region, "OUTCOME", response)
     unresolved <- rbind(unresolved, row(NA_integer_, "OUTCOME", paste0(

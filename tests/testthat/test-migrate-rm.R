@@ -70,7 +70,8 @@ test_that("any other derived response keeps OUTCOME and RESPONSE_SCALE for revie
     shifted = c("data built; set built;", "  l_los = log(los + 1);", "run;"),
     conditional = c("data built; set built;", "  if los > 0 then l_los = log(los);", "run;"),
     twice = c("data built; set built;", "  l_los = log(los);", "  l_los = min(l_los, 5);", "run;"),
-    merged = c("data built; merge built extra; by ccfid;", "  l_los = log(los);", "run;")
+    merged = c("data built; merge built extra; by ccfid;", "  l_los = log(los);", "run;"),
+    in_place = c("data built; set built;", "  l_los = log(l_los);", "run;")
   )
   template <- rm_template_region()
   for (name in names(derived)) {
@@ -84,6 +85,17 @@ test_that("any other derived response keeps OUTCOME and RESPONSE_SCALE for revie
     expect_true(any(grepl("OUTCOME and RESPONSE_SCALE were not migrated", rm_reasons(out$report), fixed = TRUE)),
                 info = name)
   }
+})
+
+test_that("a PROC GLM with no CLASS migrates, a later step's log() is not the response, and SELECTION=NONE is exact", {
+  out <- rm_migrate(c("* A synthetic rm job;", "proc glm data=built;", "  model los = age female / solution;", "run;",
+                      "data plot; set built;", "  los = log(los);", "run;"))
+  env <- rm_choices(out$job)
+  expect_identical(env$OUTCOME, "los")
+  expect_identical(env$RESPONSE_SCALE, "identity")
+  expect_identical(env$PREDICTORS, c("age", "female"))
+  out <- rm_migrate(rm_job(model = "  model los = age female / selection=none;"))
+  expect_identical(rm_choices(out$job)$PREDICTORS, c("age", "female"))
 })
 
 test_that("PREDICTORS keeps its marker when the MODEL is not an exact list of master columns", {
