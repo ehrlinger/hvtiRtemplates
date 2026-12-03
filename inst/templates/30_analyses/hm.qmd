@@ -441,31 +441,11 @@ hz_fit <- hz_art$deterministic
 make_phases <- function(hold_shapes) {
   p <- hz_art$phases
   if (!hold_shapes) return(p)
-  # Every shape the phase's family has, as hzr_phase() expands fixed = "shapes":
-  # g3 holds tau, gamma, alpha and eta, less one a `constraint` derives (it is
-  # computed, and may not be named in `fixed`); cdf and hazard hold t_half, nu
-  # and m; constant has none. A phase object has no `par` field to read them
-  # from, and reading one held nothing, so stage 1 was stage 2.
-  # A held shape is held at the value its phase declares, and hz saved its phases
-  # as specified, with their STARTING values. Each held shape therefore takes
-  # hz's estimate here; naming it in `fixed` alone held the starting value.
-  est <- coef(hz_fit)
-  for (nm in names(p)) {
-    ph <- p[[nm]]
-    derived <- switch(if (is.null(ph$constraint)) "none" else ph$constraint,
-                      alpha_gamma_eta = "alpha", eta_gamma = "eta", character(0))
-    shapes <- switch(ph$type,
-                     g3 = setdiff(c("tau", "gamma", "alpha", "eta"), derived),
-                     cdf = , hazard = c("t_half", "nu", "m"),
-                     character(0))
-    for (s in shapes) {
-      log_name <- paste0(nm, ".log_", s)
-      ph[[s]] <- if (log_name %in% names(est)) exp(est[[log_name]]) else est[[paste0(nm, ".", s)]]
-    }
-    ph$fixed <- union(ph$fixed, shapes)
-    p[[nm]] <- ph
-  }
-  p
+  # Every shape held at hz's estimate. hz saved its phases with their STARTING
+  # values, so naming a shape in `fixed` alone would hold the start. The
+  # companion selection runner holds them with the same function, so the screen
+  # and stage 1 fit the same model.
+  hvtiRtemplates:::.hold_hz_shapes(p, coef(hz_fit))
 }
 knitr::kable(data.frame(
   parameter = names(coef(hz_fit)),
@@ -499,6 +479,7 @@ set.seed(20260827)   # any fixed value; it must not change between renders
 # estimates would then not be comparable with the SAS model this replaces. A
 # phase with no entry in COVARIATES is offered none.
 # With START, the response is hz's start/stop one, Surv(START, TIME, EVENT).
+# The companion selection runner builds the same response, from the same rows.
 form <- stats::as.formula(paste0("Surv(", paste(c(START, TIME, EVENT), collapse = ", "), ") ~ 1"))
 # Stops on a response that drops the start hz fitted with, or names one it did not.
 hvtiRtemplates:::.check_surv_start(form, START, TIME, EVENT)
@@ -893,18 +874,22 @@ knitr::kable(not_in_model, digits = 6, row.names = FALSE)
 ## Selection
 
 The covariates above were taken as given. The SAS job's `%model` macro derives
-them by forward selection, which is a long job and is run from a companion
-script rather than inline.
+them by selection, which is a long job and is run from the companion runner
+`add_job()` wrote beside this job, `hm.<subject>.<type>.runner.R`, rather than
+inline. The runner reads the rows and shapes this job reads from `hz.rds`, holds
+the shapes as stage 1 does, and saves `hm-selection.rds`, which the tables below
+print: the path, then at each step the two tables PROC HAZARD prints, the
+variables in the model and the variables not in it with their Q statistics.
 
 ⚠️ **`hzr_stepwise()`'s defaults are not SAS's.** `slentry = 0.3` and
 `slstay = 0.2` against a typical `sle = 0.1`, `sls = 0.07`. Accepting the R
 defaults runs a **different screen** from the job being reproduced, admits more
-variables, and does not error.
+variables, and does not error. The runner sets the levels itself; they are
+printed below, and must be the SAS job's.
 
-⚠️ **The default `criterion = "score"` has a known defect**
-([temporal_hazard#130](https://github.com/ehrlinger/temporal_hazard/issues/130)):
-it declines the strongest candidates, because the observed information goes
-indefinite at `beta = 0`. Consider `"wald"`, and say which you used.
+The runner screens on the score (Q) statistic, as PROC HAZARD does. A candidate
+the score test cannot evaluate at zero, typically a strong one, is refitted and
+tested by Wald instead; its row in the step's table reads `fallback` TRUE.
 
 ```{r}
 #| label: selection
@@ -928,13 +913,13 @@ sel_rds   <- set_path("estimates", "hm-selection.rds")
 if (!file.exists(sel_rds)) {
   not_run <- data.frame(
     selection = "not run",
-    how       = paste("Run the companion selection script, which writes",
-                      basename(sel_rds)),
+    how       = paste0("Run hm.", SUBJECT, ".", TYPE, ".runner.R, the companion selection runner, which writes ",
+                       basename(sel_rds)),
     slentry   = SLENTRY,
     slstay    = SLSTAY,
     max_steps = MAX_STEPS
   )
-  .child("tbl selection not run", "Forward selection has not been run", "knitr::kable(not_run)")
+  .child("tbl selection not run", "Selection has not been run", "knitr::kable(not_run)")
 } else {
   .selection_read <- hvtiRtemplates:::.read_handoff(
     sel_rds, "selection", hvtiRutilities::study_config(start = .root), "the companion hm selection runner"
@@ -947,6 +932,8 @@ if (!file.exists(sel_rds)) {
     slentry        = sel$slentry,
     slstay         = sel$slstay,
     max_steps      = sel$max_steps,
+    direction      = if (is.null(sel$direction)) "not recorded" else sel$direction,
+    criterion      = if (is.null(sel$criterion)) "not recorded" else sel$criterion,
     steps_taken    = nrow(sel$steps),
     stopped_on_cap = sel$hit_cap
   )
@@ -956,8 +943,60 @@ if (!file.exists(sel_rds)) {
   # auto-printed, and a child chunk is how each table gets its own number.
   .path <- sel$steps[, keep]
   if ("p_value" %in% keep) .path$p_value <- hvtiRtemplates:::.format_p(.path$p_value)
-  .child("tbl selection summary", "Forward selection, from the companion runner", "knitr::kable(summary_tbl)")
+  .child("tbl selection summary", "Selection, from the companion runner", "knitr::kable(summary_tbl)")
+  # The levels this job names are the SAS job's; a screen run at others is not its screen.
+  .levels <- c(slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS)
+  .ran <- c(slentry = sel$slentry, slstay = sel$slstay, max_steps = sel$max_steps)
+  if (!isTRUE(all.equal(.levels, .ran))) {
+    warning("The selection ran at slentry ", sel$slentry, ", slstay ", sel$slstay, " and max_steps ", sel$max_steps,
+            ", and this job names ", SLENTRY, ", ", SLSTAY, " and ", MAX_STEPS,
+            ". Set the runner's levels to the SAS job's and run it again.", call. = FALSE)
+  }
+  # The model this job fits is COVARIATES, and the path below is the runner's. Where
+  # the runner's final model holds other covariates in some phase, the path is not
+  # this model's, and the table says where. A covariate is a parameter named
+  # <phase>.<variable> whose variable the runner offered or forced in; the rest are shapes.
+  if (length(sel$step_tables)) {
+    .final <- sel$step_tables[[length(sel$step_tables)]]$in_model
+    .offered <- unique(c(unlist(sel$candidates), unlist(sel$force_in)))
+    .var <- substring(.final$parameter, nchar(.final$phase) + 2L)
+    selection_differs <- do.call(rbind, lapply(union(names(COVARIATES), unique(.final$phase)), function(p) {
+      chose <- sort(intersect(.var[.final$phase == p], .offered))
+      fits <- sort(as.character(COVARIATES[[p]]))
+      if (setequal(chose, fits)) return(NULL)
+      data.frame(phase = p, selected = paste(chose, collapse = ", "), fitted = paste(fits, collapse = ", "),
+                 selected_only = paste(setdiff(chose, fits), collapse = ", "),
+                 fitted_only = paste(setdiff(fits, chose), collapse = ", "))
+    }))
+    if (!is.null(selection_differs)) {
+      warning("The selection chose other covariates than COVARIATES fits, in phase(s) ",
+              paste(selection_differs$phase, collapse = ", "), ": the selection path printed is not this model's. ",
+              "Set COVARIATES to the selected model, or say in the report why it departs.", call. = FALSE)
+      .child("tbl selection differs", "The selected model and the model this job fits differ",
+             "knitr::kable(selection_differs, row.names = FALSE)")
+    }
+  }
   .child("tbl selection path", "Selection path", "knitr::kable(.path, row.names = FALSE, digits = 6)")
+  # At each step, the two tables PROC HAZARD prints. A selection saved before the
+  # runner kept them has none, and shows the path alone.
+  for (.st in sel$step_tables) {
+    .what <- if (identical(.st$action, "base")) "the base model" else paste(.st$variable, .st$action, "in", .st$phase)
+    .in_model <- .st$in_model
+    .in_model$p_value <- hvtiRtemplates:::.format_p(.in_model$p_value)
+    .child(paste("tbl selection step", .st$step, "in"), paste0("Step ", .st$step, ", ", .what, ": variables in the model"),
+           "knitr::kable(.in_model, row.names = FALSE, digits = 6)")
+    # NULL where no forward step was scored against this model, as after the last step.
+    if (!is.null(.st$not_in_model) && nrow(.st$not_in_model)) {
+      # `fallback` marks a row the score test could not evaluate, refitted and
+      # tested by Wald, and `stat_type` says which statistic `stat` is.
+      .not_in <- .st$not_in_model[intersect(c("phase", "variable", "estimate", "std_error", "z_stat", "p_value", "stat",
+                                              "stat_type", "fallback", "reason"), names(.st$not_in_model))]
+      .not_in$p_value <- hvtiRtemplates:::.format_p(.not_in$p_value)
+      .child(paste("tbl selection step", .st$step, "out"),
+             paste0("Step ", .st$step, ", ", .what, ": variables not in the model (Q statistics)"),
+             "knitr::kable(.not_in, row.names = FALSE, digits = 6)")
+    }
+  }
 }
 ```
 

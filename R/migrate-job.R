@@ -66,9 +66,10 @@
 #' `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
 #' markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
 #' covariate the job derives before calibrating migrate nothing.
-#' A template with a companion runner (`bl`, `bh`, `br`, `bc`) gets its
+#' A template with a companion runner (`bl`, `bh`, `br`, `bc`, `hm`) gets its
 #' runner too, as from [add_job()], written with the job and refused with it
-#' if either already exists. The `bl` converter reads the job's one
+#' if either already exists. The `hm` runner is written as the template ships
+#' it, with its `EDIT:` markers; the `hm` converter fills the report only. The `bl` converter reads the job's one
 #' `%BOOTREG` call into the runner's `OUTCOME` and `POOL` (the model
 #' statement), `N_REP`, `SLE`, `SLS` and a positive `SEED`, and `DATASET` as
 #' `ac` reads it, and into the report's `EXPECT_BOOT`. A `PROC=` other than

@@ -268,8 +268,16 @@ and the report pools what the chunks wrote. `bl`, `br` and `bc`'s runner calls
 `hvtiRbootstrap::boot_select()` with the fitter for its model and converts the
 result with `boot_bag()`. It supplies the four facts the screen cannot know:
 which terms are the base model, how many candidates were offered before any
-were dropped, the dataset manifest, and what was dropped. `hm`'s companion
-selection script is still not templated.
+were dropped, the dataset manifest, and what was dropped.
+
+**`hm`'s selection runner ships too.** `add_job("hm", ...)` writes
+`hm.<subject>.<type>.runner.R` beside the report. It runs after the `hz` job
+and before the `hm` report: it reads the rows and shapes `hz.rds` records, holds
+the shapes at `hz`'s estimates as SAS does while it screens, runs
+`TemporalHazard::hzr_stepwise()` over the candidates named for each phase, and
+saves `hm-selection.rds`. That file holds the path, the settings and, for each
+step, the two tables PROC HAZARD prints, the variables in the model and the
+variables not in it, and no row of data. It needs TemporalHazard 1.3.2.
 
 ⚠️ **None of `bl`, `br` and `bc` has been rendered against a screen a study ran.** No R
 job in the corpus calls `boot_select()` yet, so all three were gated on a

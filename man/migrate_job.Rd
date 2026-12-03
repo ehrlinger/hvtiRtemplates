@@ -132,9 +132,10 @@ taking the macros' defaults for an omitted argument. The window,
 \code{INTERVAL}, and each covariate's chosen scale keep their \verb{EDIT:}
 markers. Calls that disagree, a Gompertz link, a \verb{BY=} group, or a
 covariate the job derives before calibrating migrate nothing.
-A template with a companion runner (\code{bl}, \code{bh}, \code{br}, \code{bc}) gets its
+A template with a companion runner (\code{bl}, \code{bh}, \code{br}, \code{bc}, \code{hm}) gets its
 runner too, as from \code{\link[=add_job]{add_job()}}, written with the job and refused with it
-if either already exists. The \code{bl} converter reads the job's one
+if either already exists. The \code{hm} runner is written as the template ships
+it, with its \verb{EDIT:} markers; the \code{hm} converter fills the report only. The \code{bl} converter reads the job's one
 \verb{\%BOOTREG} call into the runner's \code{OUTCOME} and \code{POOL} (the model
 statement), \code{N_REP}, \code{SLE}, \code{SLS} and a positive \code{SEED}, and \code{DATASET} as
 \code{ac} reads it, and into the report's \code{EXPECT_BOOT}. A \verb{PROC=} other than
