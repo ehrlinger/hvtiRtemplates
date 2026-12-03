@@ -74,7 +74,7 @@
 
 
 
-    <p>A propensity analysis is five jobs, not one. One job fits the score. One matches on it. Two show whether the match worked, and the last fits the outcome on the matched patients. Each job reads what an earlier one saved, so no job refits the model, and every job downstream of the match reads the same pairs.</p>
+    <p>A propensity analysis is five jobs, not one. One job fits the score. One matches on it. Two show whether the match worked, and the last fits the outcome on the matched patients. Each job reads what an earlier one saved, so no job refits the model, and every job downstream of the match reads the same match.</p>
 <p>This article is the order to run them in and the settings that join one to the next. Each template’s own text explains its choices. What no single template can tell you is what the <em>next</em> job needs from it, and that is where a chain breaks: a job that renders cleanly but reads the wrong dataset, or draws no matched figure because nobody told it there was a match.</p>
 <section class="level2"><h2 id="the-chain">The chain<a class="anchor" aria-label="anchor" href="#the-chain"></a>
 </h2>
@@ -102,8 +102,7 @@ score, to check that the match it is handed was made on it.</figcaption></figure
 <tr class="even">
 <td><code>cm-match</code></td>
 <td>the score bundle, and the data the propensity job read, read again and checked against it</td>
-<td>the dataset <code>match_set</code>: the cohort plus <code>ps</code>, <code>ps_logit</code>, <code>match</code>, <code>pair_id</code> and <code>weight</code>
-</td>
+<td>the dataset <code>match_set</code>: the cohort plus <code>ps</code>, <code>ps_logit</code>, <code>match</code>, <code>pair_id</code> and <code>weight</code>, and <code>match_wt</code> when <code>RATIO</code> is above 1</td>
 </tr>
 <tr class="odd">
 <td><code>dc-stddiff</code></td>
@@ -147,7 +146,9 @@ score, to check that the match it is handed was made on it.</figcaption></figure
 </section><section class="level3"><h3 id="match-and-weight-cm-match">2. Match and weight: <code>cm-match</code>
 <a class="anchor" aria-label="anchor" href="#match-and-weight-cm-match"></a>
 </h3>
-<p><code>cm-match</code> reads the saved score and makes a greedy 1:1 match without replacement. The caliper defaults to 0.2 standard deviations of the logit of the score (<code>CALIPER_SD</code>); set <code>CALIPER</code> instead, with <code>CALIPER_SD &lt;- NULL</code>, to reproduce an older job’s absolute caliper on the probability scale. <code>SEED</code> fixes the order treated patients are taken in, so the pairs are the same at every render. <code>ESTIMAND</code> chooses the question the weights answer, <code>"ATT"</code> by default, to match what a 1:1 match estimates.</p>
+<p><code>cm-match</code> reads the saved score and makes a greedy match without replacement: one control per treated patient by default, or up to <code>RATIO</code> of them. The caliper defaults to 0.2 standard deviations of the logit of the score (<code>CALIPER_SD</code>); set <code>CALIPER</code> instead, with <code>CALIPER_SD &lt;- NULL</code>, to reproduce an older job’s absolute caliper on the probability scale. <code>SEED</code> fixes the order treated patients are taken in, so the matched sets are the same at every render. <code>ESTIMAND</code> chooses the question the weights answer, <code>"ATT"</code> by default, to match what the match itself estimates.</p>
+<p><strong>More than one control per treated patient.</strong> Set <code>RATIO</code> above 1, as the SAS greedy macros’ ratio does, and the controls are taken in rounds: every treated patient, in the seeded order, takes its nearest control inside the caliper before any takes a second. A treated patient that finds fewer than <code>RATIO</code> keeps the ones it found, and the report counts them. More controls use more of the control group and narrow the interval, at the price that a set’s later controls sit further from their treated patient.</p>
+<p>A 1:k match is not a pair match, so <code>match_set</code> then carries <code>match_wt</code>: 1 for a treated patient, and 1/m for each of the m controls in its set, so each set’s controls count as one patient. Every matched comparison of a 1:k match must be weighted by it, and the jobs below say how. <code>RATIO</code> above 1 needs hvtiRpropensity 0.2.7 or later.</p>
 <p><strong>It takes two renders, on purpose.</strong> Render first with <code>REGISTER &lt;- FALSE</code>. That writes the matched set and registers nothing. Read the report: how many treated patients found no control, and what the caliper cost. Then set <code>REGISTER &lt;- TRUE</code> and render again. The set is registered as <code>match_set</code> only if the draft report beside the job names the same file, so the match every later job reads is the match someone checked.</p>
 <p>Until it is registered, a later job can read the file as a draft with <code>DATASET &lt;- "match_set.rds"</code>. A final render refuses an unregistered file.</p>
 </section><section class="level3"><h3 id="check-the-balance-dc-stddiff">3. Check the balance: <code>dc-stddiff</code>
@@ -155,10 +156,12 @@ score, to check that the match it is handed was made on it.</figcaption></figure
 </h3>
 <p><code>dc-stddiff</code> does not read the score bundle, so it needs to be told about the match. Its defaults read the built dataset and report the unadjusted differences alone. Once <code>match_set</code> is registered, set:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">DATASET</span> <span class="op">&lt;-</span> <span class="st">"match_set"</span></span>
-<span><span class="va">MATCH</span>   <span class="op">&lt;-</span> <span class="st">"match"</span>     <span class="co"># adds the matched comparison</span></span>
-<span><span class="va">WEIGHT</span>  <span class="op">&lt;-</span> <span class="st">"weight"</span>    <span class="co"># adds the weighted comparison</span></span>
-<span><span class="va">GROUP</span>   <span class="op">&lt;-</span> <span class="st">"tavr"</span>      <span class="co"># the treatment column, as the propensity job named it</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">DATASET</span>      <span class="op">&lt;-</span> <span class="st">"match_set"</span></span>
+<span><span class="va">MATCH</span>        <span class="op">&lt;-</span> <span class="st">"match"</span>     <span class="co"># adds the matched comparison</span></span>
+<span><span class="va">MATCH_WEIGHT</span> <span class="op">&lt;-</span> <span class="cn">NULL</span>        <span class="co"># "match_wt" when cm-match's RATIO is above 1</span></span>
+<span><span class="va">WEIGHT</span>       <span class="op">&lt;-</span> <span class="st">"weight"</span>    <span class="co"># adds the weighted comparison</span></span>
+<span><span class="va">GROUP</span>        <span class="op">&lt;-</span> <span class="st">"tavr"</span>      <span class="co"># the treatment column, as the propensity job named it</span></span></code></pre></div>
+<p>For a 1:k match, set <code>MATCH_WEIGHT &lt;- "match_wt"</code>. The job stops on a set that carries <code>match_wt</code> without it, because an unweighted matched comparison would count each control as a whole patient.</p>
 <p>If the treatment column is not coded 0/1, also set <code>GROUP_1</code> to its treated value. List the propensity model’s predictors under <code>GAUSSIAN</code>, <code>NONG_ORD</code>, <code>BINARY</code> and <code>CATEGORICAL</code>. The type chooses the formula, so it is given, not guessed.</p>
 </section><section class="level3"><h3 id="draw-the-mirror-lp-mirror">4. Draw the mirror: <code>lp-mirror</code>
 <a class="anchor" aria-label="anchor" href="#draw-the-mirror-lp-mirror"></a>
@@ -167,12 +170,12 @@ score, to check that the match it is handed was made on it.</figcaption></figure
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">DATASET</span> <span class="op">&lt;-</span> <span class="st">"match_set"</span></span>
 <span><span class="va">MATCH</span>   <span class="op">&lt;-</span> <span class="st">"match"</span></span></code></pre></div>
-<p>With <code>MATCH &lt;- NULL</code>, the default, the matched figure is not drawn.</p>
+<p>With <code>MATCH &lt;- NULL</code>, the default, the matched figure is not drawn. The matched figure counts patients unweighted: for a 1:k match its control side holds up to <code>RATIO</code> controls per treated patient, so read it for overlap, and read balance from <code>dc-stddiff</code>.</p>
 <p>The weighted figure uses the matching weights saved in the score bundle, not <code>cm-match</code>’s <code>weight</code> column. The two can differ, because <code>cm-match</code>’s weights answer the <code>ESTIMAND</code> it was given.</p>
 </section><section class="level3"><h3 id="fit-the-outcome-cm-cox">5. Fit the outcome: <code>cm-cox</code>
 <a class="anchor" aria-label="anchor" href="#fit-the-outcome-cm-cox"></a>
 </h3>
-<p><code>cm-cox</code> reads <code>match_set</code> by default and fits three models side by side: crude on every scored patient, matched on the pairs (the primary result) and weighted on every weighted patient. Its variance accounts for the pairing through <code>pair_id</code>.</p>
+<p><code>cm-cox</code> reads <code>match_set</code> by default and fits three models side by side: crude on every scored patient, matched on the matched sets (the primary result) and weighted on every weighted patient. Its variance accounts for the matching through <code>pair_id</code>, which names each patient’s set. For a 1:k match it weights the matched model and its curves by <code>match_wt</code> itself, with no setting to change.</p>
 <p>Because its subject is the outcome, it needs to be told where the score is:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">MODEL_SET</span> <span class="op">&lt;-</span> <span class="st">"treatment-propensity"</span>   <span class="co"># the propensity job's &lt;subject&gt;-&lt;type&gt;</span></span>

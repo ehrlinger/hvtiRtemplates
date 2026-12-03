@@ -4,7 +4,7 @@ A propensity analysis is five jobs, not one. One job fits the score. One
 matches on it. Two show whether the match worked, and the last fits the
 outcome on the matched patients. Each job reads what an earlier one
 saved, so no job refits the model, and every job downstream of the match
-reads the same pairs.
+reads the same match.
 
 This article is the order to run them in and the settings that join one
 to the next. Each template’s own text explains its choices. What no
@@ -23,7 +23,7 @@ reads the score, to check that the match it is handed was made on it.
 | job | reads | writes |
 |----|----|----|
 | `lm-propensity_binary` | the built dataset | `estimates/lm-propensity_binary.rds`, the score bundle |
-| `cm-match` | the score bundle, and the data the propensity job read, read again and checked against it | the dataset `match_set`: the cohort plus `ps`, `ps_logit`, `match`, `pair_id` and `weight` |
+| `cm-match` | the score bundle, and the data the propensity job read, read again and checked against it | the dataset `match_set`: the cohort plus `ps`, `ps_logit`, `match`, `pair_id` and `weight`, and `match_wt` when `RATIO` is above 1 |
 | `dc-stddiff` | `match_set` | the balance table and its figures |
 | `lp-mirror` | the score bundle, and `match_set` for the match flag | the mirrored histograms |
 | `cm-cox` | `match_set`, and the score bundle to check it | the hazard ratios, crude, matched and weighted |
@@ -71,14 +71,30 @@ on several rows could be paired with themselves, or twice.
 
 ### 2. Match and weight: `cm-match`
 
-`cm-match` reads the saved score and makes a greedy 1:1 match without
-replacement. The caliper defaults to 0.2 standard deviations of the
+`cm-match` reads the saved score and makes a greedy match without
+replacement: one control per treated patient by default, or up to
+`RATIO` of them. The caliper defaults to 0.2 standard deviations of the
 logit of the score (`CALIPER_SD`); set `CALIPER` instead, with
 `CALIPER_SD <- NULL`, to reproduce an older job’s absolute caliper on
 the probability scale. `SEED` fixes the order treated patients are taken
-in, so the pairs are the same at every render. `ESTIMAND` chooses the
-question the weights answer, `"ATT"` by default, to match what a 1:1
-match estimates.
+in, so the matched sets are the same at every render. `ESTIMAND` chooses
+the question the weights answer, `"ATT"` by default, to match what the
+match itself estimates.
+
+**More than one control per treated patient.** Set `RATIO` above 1, as
+the SAS greedy macros’ ratio does, and the controls are taken in rounds:
+every treated patient, in the seeded order, takes its nearest control
+inside the caliper before any takes a second. A treated patient that
+finds fewer than `RATIO` keeps the ones it found, and the report counts
+them. More controls use more of the control group and narrow the
+interval, at the price that a set’s later controls sit further from
+their treated patient.
+
+A 1:k match is not a pair match, so `match_set` then carries `match_wt`:
+1 for a treated patient, and 1/m for each of the m controls in its set,
+so each set’s controls count as one patient. Every matched comparison of
+a 1:k match must be weighted by it, and the jobs below say how. `RATIO`
+above 1 needs hvtiRpropensity 0.2.7 or later.
 
 **It takes two renders, on purpose.** Render first with
 `REGISTER <- FALSE`. That writes the matched set and registers nothing.
@@ -100,11 +116,16 @@ unadjusted differences alone. Once `match_set` is registered, set:
 
 ``` r
 
-DATASET <- "match_set"
-MATCH   <- "match"     # adds the matched comparison
-WEIGHT  <- "weight"    # adds the weighted comparison
-GROUP   <- "tavr"      # the treatment column, as the propensity job named it
+DATASET      <- "match_set"
+MATCH        <- "match"     # adds the matched comparison
+MATCH_WEIGHT <- NULL        # "match_wt" when cm-match's RATIO is above 1
+WEIGHT       <- "weight"    # adds the weighted comparison
+GROUP        <- "tavr"      # the treatment column, as the propensity job named it
 ```
+
+For a 1:k match, set `MATCH_WEIGHT <- "match_wt"`. The job stops on a
+set that carries `match_wt` without it, because an unweighted matched
+comparison would count each control as a whole patient.
 
 If the treatment column is not coded 0/1, also set `GROUP_1` to its
 treated value. List the propensity model’s predictors under `GAUSSIAN`,
@@ -123,7 +144,10 @@ DATASET <- "match_set"
 MATCH   <- "match"
 ```
 
-With `MATCH <- NULL`, the default, the matched figure is not drawn.
+With `MATCH <- NULL`, the default, the matched figure is not drawn. The
+matched figure counts patients unweighted: for a 1:k match its control
+side holds up to `RATIO` controls per treated patient, so read it for
+overlap, and read balance from `dc-stddiff`.
 
 The weighted figure uses the matching weights saved in the score bundle,
 not `cm-match`’s `weight` column. The two can differ, because
@@ -132,9 +156,11 @@ not `cm-match`’s `weight` column. The two can differ, because
 ### 5. Fit the outcome: `cm-cox`
 
 `cm-cox` reads `match_set` by default and fits three models side by
-side: crude on every scored patient, matched on the pairs (the primary
-result) and weighted on every weighted patient. Its variance accounts
-for the pairing through `pair_id`.
+side: crude on every scored patient, matched on the matched sets (the
+primary result) and weighted on every weighted patient. Its variance
+accounts for the matching through `pair_id`, which names each patient’s
+set. For a 1:k match it weights the matched model and its curves by
+`match_wt` itself, with no setting to change.
 
 Because its subject is the outcome, it needs to be told where the score
 is:
