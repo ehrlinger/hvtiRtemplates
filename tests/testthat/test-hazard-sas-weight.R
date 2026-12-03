@@ -15,6 +15,14 @@ weight_data <- function() {
 
 sas_form <- function(d) ifelse(d$dead == 0, 1, d$wt)
 
+# Run hz on from tbl-convergence through fig-fit, whose `.km` the log-scale figures reuse.
+hz_overlay <- function(env) {
+  labels <- c("edit-multistart", "tbl-multistart", "noconserve", "tbl-conservation-binding", "edit-estimates",
+              "tbl-estimates", "fig-fit")
+  suppressWarnings(utils::capture.output(hazard_run("hz", labels, env)))  # nolint: object_usage_linter.
+  invisible(env)
+}
+
 test_that("the data can tell the SAS form from a case weight", {
   d <- weight_data()
   expect_gt(sum(d$dead == 0 & d$wt != 1), 10L)
@@ -71,6 +79,20 @@ test_that("hz fits WEIGHT as PROC HAZARD does, not as a case weight, and conserv
   expect_identical(observed, sum(data$wt[data$dead == 1]))
   expect_gt(observed, sum(data$dead) + 10)
   expect_equal(expected / observed, 1, tolerance = 1e-3)
+
+  # The nonparametric overlays carry the same weights: the cumulative hazard the
+  # log-scale figures draw is the weighted Nelson-Aalen, sum(w dN) / sum(w Y).
+  hz_overlay(env)
+  # From the rows the job read, which it reads back from the registered dataset.
+  rows <- env$d
+  w <- sas_form(rows)
+  tt <- sort(unique(rows$iv_dead[rows$dead == 1]))
+  na <- cumsum(vapply(tt, function(x) sum(w[rows$iv_dead == x & rows$dead == 1]) / sum(w[rows$iv_dead >= x]), 0))
+  at <- match(tt, env$.km$time)
+  expect_false(anyNA(at))
+  expect_equal(env$.km$cumhaz[at], na, tolerance = 1e-10)
+  plain <- survival::survfit(survival::Surv(iv_dead, dead) ~ 1, data = rows)
+  expect_gt(max(abs(env$.km$survival[-1L] / 100 - plain$surv)), 0.05)
 })
 
 test_that("hz with no WEIGHT fits unit weights, as before", {
@@ -78,10 +100,16 @@ test_that("hz with no WEIGHT fits unit weights, as before", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  env <- hz_fit_run("fit-deterministic", data = weight_data())
+  data <- weight_data()
+  env <- hz_fit_run("tbl-convergence", data = data)
   expect_null(env$WEIGHT)
   expect_null(env$wts)
   expect_true(is.null(env$fit_det$data$weights) || all(env$fit_det$data$weights == 1))
+  # The overlay is the unweighted Kaplan-Meier estimate and its band, as before.
+  hz_overlay(env)
+  plain <- survival::survfit(survival::Surv(iv_dead, dead) ~ 1, data = data, conf.int = 0.68268948)
+  expect_identical(env$.km$survival, 100 * c(1, plain$surv))
+  expect_identical(env$.km$lower, 100 * c(1, plain$lower))
 })
 
 test_that("WEIGHT travels in hz's selection, and hm and its runner weight the events as hz did", {
@@ -109,4 +137,26 @@ test_that("WEIGHT travels in hz's selection, and hm and its runner weight the ev
   # hzr_stepwise() returns the final fit itself. It stepped, so this is a refit's.
   expect_gt(nrow(run$fit_env$sw$steps), 0L)
   expect_identical(run$fit_env$sw$data$weights, sas_form(data))
+})
+
+test_that("hp stops on a weighted hz fit by its weight, not as rows that differ from ac's", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  hazard_save(list(overall = data.frame(time = 1)), lineage, hazard_set_path(root, "ac.rds"))
+  weighted <- lineage
+  weighted$selection$weight <- "wt"
+  hazard_save(list(deterministic = list(ok = TRUE)), weighted, hazard_set_path(root, "hz.rds"))
+  msg <- tryCatch({
+    hazard_downstream("hp", root)
+    "no error"
+  }, error = conditionMessage)
+  expect_match(msg, "weights each event by WEIGHT (\"wt\")", fixed = TRUE)
+  expect_false(grepl("read different data", msg, fixed = TRUE))
+  # The same hand-offs without the weight raise neither message: the stop is the weight's.
+  hazard_save(list(deterministic = list(ok = TRUE)), lineage, hazard_set_path(root, "hz.rds"))
+  msg <- tryCatch({
+    hazard_downstream("hp", root)
+    "no error"
+  }, error = conditionMessage)
+  expect_false(grepl("WEIGHT|read different data", msg))
 })

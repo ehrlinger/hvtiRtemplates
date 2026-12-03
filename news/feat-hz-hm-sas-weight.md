@@ -5,6 +5,9 @@
   too, and fit a different model. `hz` records `WEIGHT` in `hz.rds`, so `hm` and its selection runner
   weight the events as `hz` did with no edit. With `WEIGHT` set, the Conservation of Events table and
   figure count weighted events on both sides, and the Methods paragraph says the events were weighted.
+  The Kaplan-Meier and Nelson-Aalen overlays in `hz`'s fit figures carry the same weights, with a robust
+  band by patient, so they estimate the model fitted. `hp` stops on a weighted `hz` fit and says why:
+  `ac`'s life table is not weighted, so drawing it over that fit would not check it.
   A job without `WEIGHT` fits as before.
 - `migrate_job()` carries a PROC HAZARD `WEIGHT` statement into an `hz` job's `WEIGHT`. Before, a job with
   one was reported as "The time or event variable could not be read". An `RCENSOR` job is still not

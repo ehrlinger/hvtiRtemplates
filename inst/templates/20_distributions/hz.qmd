@@ -1278,12 +1278,19 @@ quantity that actually reaches a clinician.
 
 ```{r}
 #| label: fig-fit
-#| fig-cap: "Parametric survival from the reported fit (solid) over the Kaplan-Meier estimate (dashed) and its 68% band (dotted)."
+#| fig-cap: "Parametric survival from the reported fit (solid) over the Kaplan-Meier estimate (dashed) and its 68% band (dotted).
+#|   With WEIGHT, the estimate carries the fit's weights."
 # The check to make before hp or hm reads this fit: the curve should run through
 # the step function for the whole of follow-up. A curve that leaves the band
 # early or late names the phase that is misspecified, which the log-likelihood
 # and the estimates above cannot. hp draws the same overlay against the ac life
 # table for publication; this one is drawn from the rows fitted here.
+# With WEIGHT the estimate is weighted as the fit is, an event row by its WEIGHT
+# and a censored row by 1, so it estimates the model fitted rather than the
+# unweighted data; its cumulative hazard, which the log-scale figures below
+# draw, is the weighted Nelson-Aalen estimate. Its band is the robust one,
+# by patient, since a WEIGHT is a value and not a count of patients. hp's
+# life table is not weighted, and hp stops on a weighted fit.
 # An interval-censored response (Shape B) has no Kaplan-Meier estimate, so its
 # figure shows the parametric curve alone. Events at time zero, fitted on
 # (0, ONE_DAY], are drawn in the estimate at ONE_DAY.
@@ -1296,10 +1303,14 @@ if ("status" %in% names(resp)) {
   # 68%, one standard error either side, as hp and the SAS plots draw it.
   # With START, the product-limit estimate over the segments' risk sets, so
   # each row is at risk from its start and not from zero.
+  .km_w <- wts
+  .km_id <- if (is.null(wts)) NULL else d[[ID]]
   .km <- if (!is.null(START)) {
-    survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, conf.int = 0.68268948)
+    survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
+                      robust = !is.null(wts), conf.int = 0.68268948)
   } else {
-    survival::survfit(survival::Surv(time, status) ~ 1, data = resp, conf.int = 0.68268948)
+    survival::survfit(survival::Surv(time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
+                      robust = !is.null(wts), conf.int = 0.68268948)
   }
   .km <- data.frame(time = c(0, .km$time), survival = 100 * c(1, .km$surv),
                     lower = 100 * c(1, .km$lower), upper = 100 * c(1, .km$upper),
@@ -1393,7 +1404,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
 ```{r}
 #| label: fig-cumhaz-log
 #| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% limits (dotted), over the Nelson-Aalen estimate
-#|   (points), both axes logarithmic."
+#|   (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
 # %hazplot's log-log plot, the one to read when choosing phases. A Weibull phase
 # is a straight line here, its slope the shape, so the bends in the points say
 # how many phases the data carry and where each takes over. The curve should
@@ -1499,7 +1510,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-hazard.png"), "fig
 ```{r}
 #| label: fig-phase-components
 #| fig-cap: "Each phase's cumulative hazard (line) against its nonparametric component, the Nelson-Aalen estimate less the
-#|   other phases (points), both axes logarithmic."
+#|   other phases (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
 # %hazplot's phase-by-phase check (PLOTI, PDETAIL): subtract the other phases'
 # fitted cumulative hazard from the Nelson-Aalen estimate, and what is left is
 # what the data say this phase must carry. A phase whose line misses its points
