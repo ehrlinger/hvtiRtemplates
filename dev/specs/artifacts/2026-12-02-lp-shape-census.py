@@ -31,7 +31,10 @@ NEGATION_RE = re.compile(
     r"|(?<![a-z0-9_.])-\s*1\s*\*"
 )
 # What draws a bar, a needle, a histogram or a band, in SG procedures, SAS/GRAPH or the library's %PLOT.
-BARS_RE = re.compile(r"\b(?:vbar|vbarparm|hbar|hbarparm|needle|histogram|band|step|highlow|vbox)\b|\bproc\s+g(?:plot|chart)\b|%plot\s*\(")
+BARS_RE = re.compile(
+    r"\b(?:vbar|vbarparm|hbar|hbarparm|needle|histogram|band|step|highlow|vbox)\b"
+    r"|\bproc\s+g(?:plot|chart)\b|%plot\s*\("
+)
 PROGRAM_SUFFIXES = {".sas", ".r", ".rmd", ".rnw", ".qmd"}
 R_SUFFIXES = {".r", ".rmd", ".rnw", ".qmd"}
 PREFIX_RE = re.compile(r"(?:^|[._-])(lp)(?:[._-]|$)", re.IGNORECASE)
