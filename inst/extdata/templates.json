@@ -2130,15 +2130,13 @@
       "from": "vt-fit",
       "to": "vt-survival_fit",
       "from_folder": "analyses",
-      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds.",
-      "warn": true
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
     },
     {
       "from": "vt-explain",
       "to": "vt-survival_explain",
       "from_folder": "analyses",
-      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds.",
-      "warn": true
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
     }
   ]
 }

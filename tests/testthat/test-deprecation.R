@@ -17,13 +17,11 @@ caught_warnings <- function(expr) {
   list(value = value, warnings = caught)
 }
 
-test_that("the catalog lists the four renames, and marks only nb-boostmtree deprecated", {
+test_that("the catalog lists the two renames, and marks only nb-boostmtree deprecated", {
   renames <- hvtiRtemplates:::.template_renames()
-  expect_identical(renames$from, c("dp-eda", "dp-trends", "vt-fit", "vt-explain"))
-  expect_identical(renames$to, c("dc-eda", "dc-trends", "vt-survival_fit", "vt-survival_explain"))
-  expect_identical(renames$from_folder, c("descriptive", "graphs", "analyses", "analyses"))
-  # Only the vt renames still warn; the dp names are an error.
-  expect_identical(renames$warn, c(FALSE, FALSE, TRUE, TRUE))
+  expect_identical(renames$from, c("dp-eda", "dp-trends"))
+  expect_identical(renames$to, c("dc-eda", "dc-trends"))
+  expect_identical(renames$from_folder, c("descriptive", "graphs"))
   shipped <- sub(".", "-", template_list()$name, fixed = TRUE)
   expect_true(all(renames$to %in% shipped))
   expect_false(any(renames$from %in% shipped))
@@ -174,30 +172,6 @@ test_that("a rename follows the catalog's renamed list, whichever name it retire
   local_mocked_bindings(.template_renames = function() renames)
   expect_error(template_path("zz.gfup"), "zz.gfup was renamed dc.gfup. A test note.", fixed = TRUE)
   expect_error(template_path("dp.trends"), "unknown template: dp[.]trends[.] Qualified 'trends': dc[.]trends")
-})
-
-test_that("a rename that still warns selects the new template, and one that does not is an error", {
-  renames <- data.frame(from = c("zz-gfup", "zz-eda"), to = c("dc-gfup", "dc-eda"), from_folder = "graphs",
-                        note = "A test note.", warn = c(TRUE, FALSE), stringsAsFactors = FALSE)
-  local_mocked_bindings(.template_renames = function() renames)
-  expect_warning(path <- template_path("zz", "gfup"),
-                 "template_path(): zz.gfup is deprecated in favor of dc.gfup. A test note.", fixed = TRUE,
-                 class = "hvtiRtemplates_deprecated")
-  expect_identical(path, template_path("dc", "gfup"))
-  expect_error(template_path("zz.eda"), "zz.eda was renamed dc.eda. A test note.", fixed = TRUE)
-})
-
-test_that("vt.fit and vt.explain warn for a release and scaffold the survival templates", {
-  for (stage in c("fit", "explain")) {
-    new <- paste0("vt.survival_", stage)
-    expect_warning(path <- template_path("vt", stage), paste0("vt.", stage, " is deprecated in favor of ", new),
-                   fixed = TRUE, class = "hvtiRtemplates_deprecated")
-    expect_identical(path, template_path("vt", paste0("survival_", stage)))
-    root <- migration_study_fixture(NULL)
-    expect_warning(job <- add_job("vt", "dead", "vt", root = root, qualifier = stage, open = FALSE),
-                   paste0("add_job(): vt.", stage, " is deprecated"), fixed = TRUE, class = "hvtiRtemplates_deprecated")
-    expect_identical(basename(job), paste0(new, ".dead.vt.qmd"))
-  }
 })
 
 test_that("nb-boostmtree warns from add_job() and still scaffolds", {

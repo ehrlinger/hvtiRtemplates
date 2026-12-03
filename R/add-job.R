@@ -82,9 +82,6 @@
 #' was written to `graphs`. A job scaffolded under the old name keeps it
 #' and keeps rendering; `add_job()` refuses to write a second copy of it
 #' under the new name, and [open_job()] opens it.
-#' `vt.fit` and `vt.explain` were renamed `vt.survival_fit` and
-#' `vt.survival_explain` on 2026-12-03; for one release the old names still
-#' scaffold the new templates, with a warning, into the same folder.
 #'
 #' @param qualifier Job type within the prefix, e.g. `"trends"` for
 #'   `dc`. Required only where a prefix carries more than one template;
