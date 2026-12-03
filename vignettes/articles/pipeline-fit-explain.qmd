@@ -197,8 +197,10 @@ forest changes, the explain job's importance and partial caches no longer match,
 
 Every report then says where it came from, in three places:
 
-- **The box under the title**: final or draft, the dataset and its dated version, who rendered it,
-  on which host, and the hvtiRtemplates version.
+- **The box under the title**: final or draft, who rendered it, on which host, and the
+  hvtiRtemplates version. A fit report's box also names the dataset and its dated version, read
+  from its `DATASET` setting. An explain job declares no `DATASET`, so its box says
+  "data: see About this run" instead: the dataset version is in the handoff row of that table.
 - **The "About this run" table**, the last section: the run's start, end and status; the job and
   its template; each dataset read, with its version, rows, `WHERE` and the first 12 characters of
   its SHA-256; **each upstream handoff, with the set it was saved in, its role, when it was saved
