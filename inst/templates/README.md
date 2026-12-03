@@ -9,7 +9,7 @@ refuses to overwrite an existing job.
 
 | template | job type | a job scaffolds into |
 |---|---|---|
-| `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) | `00_datasets/` or `datasets/` |
+| `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) (in flight) | `00_datasets/` or `datasets/` |
 | `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on | `20_distributions/` or `distributions/` |
 | `20_distributions/hz.qmd` | multiphase parametric hazard fit | `20_distributions/` or `distributions/` |
 | `40_graphs/hp.qmd` | nomogram and hazard figures | `40_graphs/` or `graphs/` |
@@ -17,8 +17,8 @@ refuses to overwrite an existing job.
 | `40_graphs/hs-concordance.qmd` | every patient through every treatment group's model, observed against expected deaths with a test, and an optional best-treatment table | `40_graphs/` or `graphs/` |
 | `40_graphs/hs-score.qmd` | each start/stop segment scored at its own start with a time-varying model | `40_graphs/` or `graphs/` |
 | `40_graphs/lp-mirror.qmd` | mirrored histogram of a saved propensity score: all patients, under the matching weights, and matched | `40_graphs/` or `graphs/` |
-| `30_analyses/cm-cox.qmd` | the Cox model on `match_set`: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check | `30_analyses/` or `analyses/` |
-| `30_analyses/cm-match.qmd` | the 1:1 propensity match and its weights, registered as the dataset `match_set` | `30_analyses/` or `analyses/` |
+| `30_analyses/cm-cox.qmd` | the Cox model on `match_set`: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check (in flight) | `30_analyses/` or `analyses/` |
+| `30_analyses/cm-match.qmd` | the propensity match, 1:1 or 1:k (`RATIO`), and its weights, registered as the dataset `match_set` (in flight) | `30_analyses/` or `analyses/` |
 | `10_descriptive/dc-tables.qmd` | every `dc` template reads its cohort into `dc_data`. CORR Word tables and optional correlations: the statistician's formatted table, not the data check (that is `dc-eda`); its Exploration section tabulates a subset or a new grouping, ships switched off, and renders and saves nothing once turned on | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-gfup.qmd` | follow-up interval checks, potential follow-up and the goodness-of-follow-up figure, optionally summarized and drawn by a `GROUP` column | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-general.qmd` | general descriptive checks (base procedures); its Exploration section holds crosstabs and summaries by group for a subset, switched off and saved nowhere | `10_descriptive/` or `descriptive/` |
@@ -114,7 +114,7 @@ decade gaps are room to insert without renumbering.
 
 The qualifier exists because one prefix can name several jobs. The current
 qualified templates are `dc-general`, `dc-tables`, `dc-gfup`, `dc-stddiff`, `dc-trends`,
-`dc-eda`, `hs-setup`, `hs-concordance`, `hs-score`, `lp-mirror`, the paired `rfs`/`rfc`/`rfr`, `rhf` and `vp` fit and explain jobs, `vp-dependence`, `vp-individual`, `sid-fit`, `sid-clusters`, `sid-stability`, the `vt` fit
+`dc-eda`, `hs-setup`, `hs-concordance`, `hs-score`, `lp-mirror`, `cm-match`, `cm-cox`, the paired `rfs`/`rfc`/`rfr`, `rhf` and `vp` fit and explain jobs, `vp-dependence`, `vp-individual`, `sid-fit`, `sid-clusters`, `sid-stability`, the `vt` fit
 and explain jobs, the two `rm` jobs and the eight `lm` jobs described below. `hs-setup` was `hs` until a second `hs` job, `hs-concordance`, was added;
 jobs scaffolded under the old name keep it. `open_job("hs", ..., qualifier = "setup")` looks for the new name, so
 in a study that already has `<subject>-<type>-hs.qmd` (or `hs.<subject>.<type>.qmd`) it scaffolds a fresh `hs-setup` job beside it: open the
@@ -216,7 +216,7 @@ only "some `dc` job", which is what splitting the templates exists to fix.
 The template's own name says the same thing in one argument:
 `add_job("dc.trends", "cohort", "eda")` is the same call, and so is the
 dash spelling of the template's file, `"dc-trends"`. A bare qualifier is
-not accepted, because `fit` and `explain` each name three templates.
+not accepted, because `fit` and `explain` each name several templates.
 An EDA job's set key is `(subject, eda)`: the subject names what is described,
 and the type is always `eda`.
 
@@ -440,6 +440,7 @@ as on a Mac without XQuartz.
 | hs-setup | `hs-setup-expected` |
 | hs-concordance | `hs-concordance-expected-km`, `hs-concordance-spaghetti` |
 | lg | `lg-<covariate>`, one for each covariate in `VARIABLES`, such as `lg-age` |
+| cm-cox | `cm-cox-km-matched`, `cm-cox-km-weighted`, `cm-cox-schoenfeld` |
 | lp-mirror | `lp-mirror-unmatched`, `lp-mirror-weighted`, and `lp-mirror-matched` when `MATCH` is set |
 | bc, bh, bl, br | `<prefix>-frequencies` |
 | nb-boostmtree_fit | `nb-boostmtree_fit-error`, `-path`, `-calibration` |
