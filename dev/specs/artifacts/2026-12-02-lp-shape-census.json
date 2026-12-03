@@ -7,22 +7,32 @@
   "traversal_errors": 0,
   "unreadable_candidates": 0,
   "shapes": {
-    "mirror_histogram": {
+    "mirror_named": {
       "sas_programs": 0,
       "sas_studies": 0,
-      "r_jobs": 186,
-      "r_studies": 105,
+      "r_jobs": 203,
+      "r_studies": 114,
       "sas_drawers": {}
     },
+    "mirror_candidate": {
+      "sas_programs": 2,
+      "sas_studies": 2,
+      "r_jobs": 0,
+      "r_studies": 0,
+      "sas_drawers": {
+        "plot_macro": 1,
+        "gplot": 1,
+        "gchart": 1
+      }
+    },
     "propensity_other": {
-      "sas_programs": 58,
-      "sas_studies": 40,
+      "sas_programs": 56,
+      "sas_studies": 38,
       "r_jobs": 268,
       "r_studies": 136,
       "sas_drawers": {
-        "plot_macro": 51,
-        "gplot": 7,
-        "gchart": 1
+        "plot_macro": 50,
+        "gplot": 6
       }
     },
     "logistic_prediction": {
@@ -36,18 +46,11 @@
         "gplot": 1
       }
     },
-    "manual_review": {
-      "sas_programs": 0,
-      "sas_studies": 0,
-      "r_jobs": 0,
-      "r_studies": 0,
-      "sas_drawers": {}
-    },
     "other": {
       "sas_programs": 174,
       "sas_studies": 86,
-      "r_jobs": 97,
-      "r_studies": 41,
+      "r_jobs": 80,
+      "r_studies": 32,
       "sas_drawers": {
         "gplot": 96,
         "plot_macro": 62,

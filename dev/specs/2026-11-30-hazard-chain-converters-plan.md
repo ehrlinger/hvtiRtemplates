@@ -57,7 +57,7 @@ out of this series until they are templated.
 | 8 | `lg` | 362 |
 | 9 | `bl` | 352 |
 | 10 | `bh` | 320 |
-| 11 | `lp-mirror` | 310; **0** draw what it draws, see below |
+| 11 | `lp-mirror` | 310; **1** draws what it draws, see below |
 | 12 | `rm-*` | 170 |
 | 13 | `br` | 103 |
 | 14 | `mm` | 56 |
@@ -73,13 +73,16 @@ per qualifier, since the 2026-09-02 numbers are per prefix.
 
 **`lp-mirror` has no converter, decided 2026-12-03.** Its 310 are SAS `lp` jobs of any kind. An lp shape
 census (`dev/specs/artifacts/2026-12-02-lp-shape-census.py`, run on the server; counts in its `.json`) read
-803 SAS `lp` programs in 215 studies and found **none** that draws a mirrored histogram: 571, in 152 studies,
-are the taxonomy's logistic plot, predictions from the library's `%LOGISTC`, `%ORD_CI` or `%LGT_NOM` drawn with
-`%PLOT`, and the rest are density, balance and other plots. The mirrored histogram is an R shape (186 jobs in
-105 studies), and an R-to-template converter is the different problem named above. A converter would also
-have nothing to fill: `lp-mirror` reads its scores, groups and weights from the `lm-propensity_binary`
-bundle and leaves only `BINWIDTH` and `MATCH` to the study author. The logistic plot is untemplated, so it has
-no converter either.
+803 SAS `lp` programs in 215 studies. It flags as a mirror candidate any job that names a mirror or negates a
+variable and draws bars, needles, a histogram or a `%PLOT`, and each candidate was read: of the two, **one**
+draws a mirrored propensity histogram (one arm's `_FREQ_` negated, drawn as needles in `PROC GPLOT`), and the
+other negates a time axis. 571 programs, in 152 studies, are the taxonomy's logistic plot, predictions from the
+library's `%LOGISTC`, `%ORD_CI` or `%LGT_NOM` drawn with `%PLOT`. The mirrored histogram is an R shape (203 jobs in
+114 studies), and an R-to-template converter is the different problem named above. One SAS job in one study
+would not pay for a converter, which would have little to fill anyway: `lp-mirror` reads its scores, groups
+and weights from the `lm-propensity_binary` bundle and leaves only `BINWIDTH` and `MATCH` to the study author.
+The logistic plot is untemplated, so it has no converter either. A first run of the census matched only
+`count = -x` and its kin, found none, and was corrected on review.
 
 The two-studies rule in `AGENTS.md` governs adding a **template**. A converter adds none,
 so the rule is not engaged; every template in this series already passed it.
