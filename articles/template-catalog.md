@@ -29,7 +29,7 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (30): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (31): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
 - 🔴 **Not yet on the way** (10): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
@@ -107,8 +107,9 @@ places each one; you do not choose the folder.
 | 🟡 In progress | `vp-explain` | VarPro partial dependence for the variables a vp-fit screen selected. It never fits varPro. | `add_job("vp", subject, type, qualifier = "explain")` |
 | 🟡 In progress | `vp-fit` | A VarPro variable screen that says which variables were tested, judges selection against permuted noise of the same kind, and checks the selection across subsamples. | `add_job("vp", subject, type, qualifier = "fit")` |
 | 🟡 In progress | `vp-individual` | Individual VarPro: each patient’s local gradient for each predictor, from the fit a vp-fit screen saved. It never fits varPro. | `add_job("vp", subject, type, qualifier = "individual")` |
+| 🟡 In progress | `vt-eligibility` | Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-fit. | `add_job("vt", subject, type, qualifier = "eligibility")` |
 | 🟡 In progress | `vt-explain` | The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest. | `add_job("vt", subject, type, qualifier = "explain")` |
-| 🟡 In progress | `vt-fit` | Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, with eligibility judged by a choice of methods. | `add_job("vt", subject, type, qualifier = "fit")` |
+| 🟡 In progress | `vt-fit` | Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible. | `add_job("vt", subject, type, qualifier = "fit")` |
 
 ### graphs
 

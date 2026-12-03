@@ -86,7 +86,7 @@
 <p>Each template carries a light.</p>
 <ul>
 <li>🟢 <strong>Shipped</strong> (38): on disk and supported. Scaffold it and use it.</li>
-<li>🟡 <strong>In progress</strong> (30): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
+<li>🟡 <strong>In progress</strong> (31): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
 <li>🔴 <strong>Not yet on the way</strong> (10): waiting on a function in another package, or not yet scheduled. The job type is known and counted; for now, write it by hand.</li>
 </ul></section><section class="level2"><h2 id="available-now">Available now<a class="anchor" aria-label="anchor" href="#available-now"></a>
 </h2>
@@ -434,14 +434,20 @@
 </tr>
 <tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
+<td style="text-align: left;"><code>vt-eligibility</code></td>
+<td style="text-align: left;">Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-fit.</td>
+<td style="text-align: left;"><code>add_job("vt", subject, type, qualifier = "eligibility")</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vt-explain</code></td>
 <td style="text-align: left;">The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.</td>
 <td style="text-align: left;"><code>add_job("vt", subject, type, qualifier = "explain")</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vt-fit</code></td>
-<td style="text-align: left;">Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, with eligibility judged by a choice of methods.</td>
+<td style="text-align: left;">Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible.</td>
 <td style="text-align: left;"><code>add_job("vt", subject, type, qualifier = "fit")</code></td>
 </tr>
 </tbody>

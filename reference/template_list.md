@@ -114,15 +114,16 @@ tl
 #> 44 vp.explain              analyses      VarPro: explain                       
 #> 45 vp.fit                  analyses      VarPro: fit                           
 #> 46 vp.individual           analyses      VarPro: individual                    
-#> 47 vt.explain              analyses      Virtual twins: explain                
-#> 48 vt.fit                  analyses      Virtual twins: fit                    
-#> 49 hp                      graphs        Hazard plot                           
-#> 50 hs.concordance          graphs        Hazard concordance                    
-#> 51 hs.score                graphs        Hazard segment score                  
-#> 52 hs.setup                graphs        Hazard setup                          
-#> 53 lp.mirror               graphs        Logistic plot: mirrored propensity ...
-#> 54 ar                      documents     Analysis report                       
-#> # 54 templates. Read any column with $, such as $description or $call.
+#> 47 vt.eligibility          analyses      Virtual twins: eligibility            
+#> 48 vt.explain              analyses      Virtual twins: explain                
+#> 49 vt.fit                  analyses      Virtual twins: fit                    
+#> 50 hp                      graphs        Hazard plot                           
+#> 51 hs.concordance          graphs        Hazard concordance                    
+#> 52 hs.score                graphs        Hazard segment score                  
+#> 53 hs.setup                graphs        Hazard setup                          
+#> 54 lp.mirror               graphs        Logistic plot: mirrored propensity ...
+#> 55 ar                      documents     Analysis report                       
+#> # 55 templates. Read any column with $, such as $description or $call.
 
 # Every template, where its job is written, and the call that scaffolds it.
 tl[, c("name", "folder", "call")]
@@ -173,14 +174,15 @@ tl[, c("name", "folder", "call")]
 #> 44              vp.explain      analyses
 #> 45                  vp.fit      analyses
 #> 46           vp.individual      analyses
-#> 47              vt.explain      analyses
-#> 48                  vt.fit      analyses
-#> 49                      hp        graphs
-#> 50          hs.concordance        graphs
-#> 51                hs.score        graphs
-#> 52                hs.setup        graphs
-#> 53               lp.mirror        graphs
-#> 54                      ar     documents
+#> 47          vt.eligibility      analyses
+#> 48              vt.explain      analyses
+#> 49                  vt.fit      analyses
+#> 50                      hp        graphs
+#> 51          hs.concordance        graphs
+#> 52                hs.score        graphs
+#> 53                hs.setup        graphs
+#> 54               lp.mirror        graphs
+#> 55                      ar     documents
 #>                                                                            call
 #> 1                              add_job("bd", subject = "study", type = "build")
 #> 2                           add_job("dc.eda", subject = "cohort", type = "eda")
@@ -228,14 +230,15 @@ tl[, c("name", "folder", "call")]
 #> 44                         add_job("vp.explain", subject = "dead", type = "vp")
 #> 45                             add_job("vp.fit", subject = "dead", type = "vp")
 #> 46                      add_job("vp.individual", subject = "dead", type = "vp")
-#> 47                         add_job("vt.explain", subject = "dead", type = "vt")
-#> 48                             add_job("vt.fit", subject = "dead", type = "vt")
-#> 49                                 add_job("hp", subject = "dead", type = "hz")
-#> 50                     add_job("hs.concordance", subject = "dead", type = "hz")
-#> 51                           add_job("hs.score", subject = "dead", type = "hz")
-#> 52                           add_job("hs.setup", subject = "dead", type = "hz")
-#> 53             add_job("lp.mirror", subject = "treatment", type = "propensity")
-#> 54                           add_job("ar", subject = "dead", type = "question")
+#> 47                 add_job("vt.eligibility", subject = "eligible", type = "vt")
+#> 48                         add_job("vt.explain", subject = "dead", type = "vt")
+#> 49                             add_job("vt.fit", subject = "dead", type = "vt")
+#> 50                                 add_job("hp", subject = "dead", type = "hz")
+#> 51                     add_job("hs.concordance", subject = "dead", type = "hz")
+#> 52                           add_job("hs.score", subject = "dead", type = "hz")
+#> 53                           add_job("hs.setup", subject = "dead", type = "hz")
+#> 54             add_job("lp.mirror", subject = "treatment", type = "propensity")
+#> 55                           add_job("ar", subject = "dead", type = "question")
 
 # Find a template by its qualifier, then copy its call: the follow-up jobs.
 subset(tl, qualifier == "gfup", c(name, folder, call))
