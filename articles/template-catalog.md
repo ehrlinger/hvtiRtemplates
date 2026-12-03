@@ -107,9 +107,9 @@ places each one; you do not choose the folder.
 | 🟡 In progress | `vp-explain` | VarPro partial dependence for the variables a vp-fit screen selected. It never fits varPro. | `add_job("vp", subject, type, qualifier = "explain")` |
 | 🟡 In progress | `vp-fit` | A VarPro variable screen that says which variables were tested, judges selection against permuted noise of the same kind, and checks the selection across subsamples. | `add_job("vp", subject, type, qualifier = "fit")` |
 | 🟡 In progress | `vp-individual` | Individual VarPro: each patient’s local gradient for each predictor, from the fit a vp-fit screen saved. It never fits varPro. | `add_job("vp", subject, type, qualifier = "individual")` |
-| 🟡 In progress | `vt-eligibility` | Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-fit. | `add_job("vt", subject, type, qualifier = "eligibility")` |
-| 🟡 In progress | `vt-explain` | The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest. | `add_job("vt", subject, type, qualifier = "explain")` |
-| 🟡 In progress | `vt-fit` | Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible. | `add_job("vt", subject, type, qualifier = "fit")` |
+| 🟡 In progress | `vt-eligibility` | Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit. | `add_job("vt", subject, type, qualifier = "eligibility")` |
+| 🟡 In progress | `vt-survival_explain` | The twin contrast a vt-survival_fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest. | `add_job("vt", subject, type, qualifier = "survival_explain")` |
+| 🟡 In progress | `vt-survival_fit` | Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible. | `add_job("vt", subject, type, qualifier = "survival_fit")` |
 
 ### graphs
 

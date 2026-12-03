@@ -115,8 +115,8 @@ tl
 #> 45 vp.fit                  analyses      VarPro: fit                           
 #> 46 vp.individual           analyses      VarPro: individual                    
 #> 47 vt.eligibility          analyses      Virtual twins: eligibility            
-#> 48 vt.explain              analyses      Virtual twins: explain                
-#> 49 vt.fit                  analyses      Virtual twins: fit                    
+#> 48 vt.survival_explain     analyses      Virtual twins: survival explain       
+#> 49 vt.survival_fit         analyses      Virtual twins: survival fit           
 #> 50 hp                      graphs        Hazard plot                           
 #> 51 hs.concordance          graphs        Hazard concordance                    
 #> 52 hs.score                graphs        Hazard segment score                  
@@ -175,8 +175,8 @@ tl[, c("name", "folder", "call")]
 #> 45                  vp.fit      analyses
 #> 46           vp.individual      analyses
 #> 47          vt.eligibility      analyses
-#> 48              vt.explain      analyses
-#> 49                  vt.fit      analyses
+#> 48     vt.survival_explain      analyses
+#> 49         vt.survival_fit      analyses
 #> 50                      hp        graphs
 #> 51          hs.concordance        graphs
 #> 52                hs.score        graphs
@@ -231,8 +231,8 @@ tl[, c("name", "folder", "call")]
 #> 45                             add_job("vp.fit", subject = "dead", type = "vp")
 #> 46                      add_job("vp.individual", subject = "dead", type = "vp")
 #> 47                 add_job("vt.eligibility", subject = "eligible", type = "vt")
-#> 48                         add_job("vt.explain", subject = "dead", type = "vt")
-#> 49                             add_job("vt.fit", subject = "dead", type = "vt")
+#> 48                add_job("vt.survival_explain", subject = "dead", type = "vt")
+#> 49                    add_job("vt.survival_fit", subject = "dead", type = "vt")
 #> 50                                 add_job("hp", subject = "dead", type = "hz")
 #> 51                     add_job("hs.concordance", subject = "dead", type = "hz")
 #> 52                           add_job("hs.score", subject = "dead", type = "hz")

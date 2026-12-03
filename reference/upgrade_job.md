@@ -98,15 +98,15 @@ One upgrade writes a second job. A `vt-fit` job from before 2026-12-02
 judged eligibility itself; that judgment is now the `vt-eligibility`
 job's. Such a job, one holding `ELIGIBILITY` and no `ELIG_SET`, is
 split: its eligibility choices, with the data, arm and seed choices they
-need, go to a new `vt-eligibility` job beside it, and the upgraded
-`vt-fit` job reads that job's set through `ELIG_SET`, under an `EDIT:`
-marker. Where the old job named no `ELIGIBILITY_VARS`, its `PREDICTORS`,
-or its `VP_SET`, become the variables judged on, also under a marker,
-and its `NTREE` becomes `PS_NTREE`, so the new job flags the patients
-the old one did. A job that judged eligibility alone, with
-`TIME <- NULL`, becomes the `vt-eligibility` job and no `vt-fit` job is
-written. The split refuses when a `vt-eligibility` job of that name
-exists.
+need, go to a new `vt-eligibility` job beside it, and the upgraded job,
+now `vt-survival_fit`, reads that job's set through `ELIG_SET`, under an
+`EDIT:` marker. Where the old job named no `ELIGIBILITY_VARS`, its
+`PREDICTORS`, or its `VP_SET`, become the variables judged on, also
+under a marker, and its `NTREE` becomes `PS_NTREE`, so the new job flags
+the patients the old one did. A job that judged eligibility alone, with
+`TIME <- NULL`, becomes the `vt-eligibility` job and no
+`vt-survival_fit` job is written. The split refuses when a
+`vt-eligibility` job of that name exists.
 
 A message says what happened and, after an upgrade, names both archived
 files. A job the upgrade would not change is left alone: the message
