@@ -167,7 +167,8 @@
 # is the producer for every template whose .read_handoff() reads that file in the
 # same set. A read whose path the template does not state (a model file chosen
 # at an EDIT: marker, say) takes its producers from the consumer's catalog
-# `upstream`, a prefix or a template's full name; one with neither is an error,
+# `upstream`, a prefix or a template's full name, narrowed to the one its rebuild
+# text names, if it names one; one with neither is an error,
 # because a sheet that silently drops a prerequisite is worse than none. A
 # literal read no template writes (a companion runner's file) has route "none".
 # One row per read and producer.
@@ -199,6 +200,10 @@
           stop("Template ", f$name, "'s catalog upstream (", toString(up), ") names no template on disk that saves ",
                "a hand-off.", call. = FALSE)
         }
+        # A read whose rebuild text names one of them, "the vt-eligibility job", is that
+        # job's alone: otherwise every upstream would be a prerequisite of every read.
+        named <- producers[!is.na(rebuild) & vapply(paste0("the ", producers, " job"), grepl, NA, rebuild, fixed = TRUE)]
+        if (length(named) == 1L) producers <- named
         route <- "catalog"
       }
       rows[[length(rows) + 1L]] <- data.frame(consumer = f$name, producer = if (length(producers)) producers else NA,
@@ -374,6 +379,10 @@
   literal <- unique(up$producer[up$route == "literal"])
   # A catalog value is a template's name, or a prefix standing for any of its templates.
   from <- if (any(up$route == "catalog")) unlist(catalog$upstream[.catalog_names(catalog) == facts$name]) else character()
+  # Only the upstream values these reads take producers from: a read the graph narrowed to the job its rebuild
+  # text names does not make the row's other upstream jobs prerequisites of it.
+  prods <- unique(up$producer[up$route == "catalog"])
+  from <- from[from %in% prods | from %in% sub("-.*$", "", prods)]
   from <- ifelse(from %in% .catalog_names(catalog), paste0("**", from, "**"), paste0("one of the **", from, "** jobs"))
   n <- length(literal) + length(from)
   final <- paste0("For a final render, render ", if (n == 1L) "it" else "them", " final too: a final render refuses a ",

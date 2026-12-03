@@ -308,6 +308,11 @@ exclusions: list(
       commented_code_linter = Inf,
       object_usage_linter = Inf
     ),
+    "inst/templates/30_analyses/vt-eligibility.qmd" = list(
+      object_name_linter = Inf,
+      commented_code_linter = Inf,
+      object_usage_linter = Inf
+    ),
     "inst/templates/30_analyses/vt-explain.qmd" = list(
       object_name_linter = Inf,
       commented_code_linter = Inf,
@@ -338,5 +343,7 @@ exclusions: list(
     # A frozen copy of rfs-fit as released in v1.3.0, the job upgrade_job() is
     # tested against. It must stay byte for byte what that release shipped, so
     # it is excluded whole: its findings belong to the release, not this tree.
-    "tests/testthat/fixtures-upgrade/rfs-fit-v1.3.0.qmd" = Inf
+    "tests/testthat/fixtures-upgrade/rfs-fit-v1.3.0.qmd" = Inf,
+    # The same for vt-fit as main shipped it before eligibility had a job of its own (1.6.3).
+    "tests/testthat/fixtures-upgrade/vt-fit-v1.6.3.qmd" = Inf
   )

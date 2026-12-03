@@ -1,6 +1,7 @@
 # The isolation-forest eligibility method, the eligible-but-outside-range table
-# and AGE_CAP in vt-fit. Helpers are run from the template's `ood` chunk
-# (vt_helpers(), helper-vt.R); the template tests run its chunks on vt_data().
+# and AGE_CAP in vt-eligibility, and what vt-fit takes from its set. Helpers are run
+# from the template's `ood` chunk (vt_helpers(), helper-vt.R); the template tests
+# run its chunks on vt_data().
 
 # Two arms on three variables, with one arm B patient far outside arm A in x.
 iso_data <- function(n = 240L, seed = 3L) {
@@ -113,14 +114,14 @@ test_that("vt_outside_range lists an eligible patient's values the arm judged ag
   expect_named(none, names(o))
 })
 
-test_that("vt-fit judges by gower and isolation together, and any flag excludes", {
+test_that("vt-eligibility judges by gower and isolation together, and any flag excludes", {
   skip_on_cran()
   skip_if_not_installed("isotree")
   # 0.95, not the default 0.99: arm B has about 100 patients, so its 99th percentile is its one or two most
   # unusual scores, mostly noise, and sits above the planted outliers (0.61 to 0.63 against 0.67, measured
   # 2026-11-10). Gower flags them at either setting. That gap is why the sensitivity table exists.
-  ch <- utils::modifyList(vt_choices, list(ELIGIBILITY = c("gower", "isolation"), ISOLATION_CUTOFF = 0.95))
-  env <- vt_fit_first(choices = ch)
+  ch <- utils::modifyList(vt_elig_choices, list(ELIGIBILITY = c("gower", "isolation"), ISOLATION_CUTOFF = 0.95))
+  env <- vt_elig_first(choices = ch, labels = vt_elig_core)
   expect_setequal(unique(env$.elig_rows$method), c("gower", "isolation"))
   expect_false(anyNA(env$.elig$elig_isolation))
   expect_identical(env$.elig$elig, env$.elig$elig_gower & env$.elig$elig_isolation)
@@ -133,12 +134,46 @@ test_that("vt-fit judges by gower and isolation together, and any flag excludes"
   expect_true(all(nzchar(iso$features)))
 })
 
-test_that("vt-fit reports eligible patients outside the arm's range, and the handoff keeps them", {
+test_that("vt-eligibility gives the flags vt-fit gave before the split, under rule B", {
+  skip_on_cran()
+  skip_if_not_installed("isotree")
+  # Pinned from vt-fit on main at c20b0eb by dev/vt/make-elig-fixture.R: Gower at the 0.99 quantile and the
+  # isolation forest at 0.975, combined by "any", on vt-fit's predictors with its NTREE as PS_NTREE.
+  before <- readRDS(test_path("fixtures", "vt-elig-before-split.rds"))
+  ch <- utils::modifyList(vt_elig_choices, list(ELIGIBILITY = before$choices$ELIGIBILITY,
+                                                GOWER_REFERENCE = before$choices$GOWER_REFERENCE,
+                                                ISOLATION_CUTOFF = before$choices$ISOLATION_CUTOFF,
+                                                ELIGIBILITY_VARS = before$choices$PREDICTORS,
+                                                PS_NTREE = before$choices$NTREE, SEED = before$choices$SEED))
+  env <- vt_elig_first(choices = ch, labels = vt_elig_core)
+  raw <- vt_data()$ccfid
+  dec <- env$.elig
+  dec$ID <- raw[match(dec$ID, vt_digest(env, raw))]
+  dec <- dec[order(dec$ID), ]
+  rownames(dec) <- NULL
+  # Every verdict the split's fixture pinned, unchanged; elig_caliper, added after it, is a comparison column of its own.
+  expect_identical(setdiff(names(dec), names(before$decision)), "elig_caliper")
+  expect_equal(dec[names(before$decision)], `rownames<-`(before$decision, NULL))
+  rows <- env$.elig_rows[names(before$rows)]
+  rows$ID <- raw[match(rows$ID, vt_digest(env, raw))]
+  rows <- `rownames<-`(rows[order(rows$method, rows$arm, rows$ID), ], NULL)
+  pinned <- `rownames<-`(before$rows, NULL)
+  # The fixture was pinned on macOS. isotree 0.6.1-5 grows the same seeded forests on Linux and scores them about 1%
+  # apart (family-floors, 2026-12-03), so the isolation scores and their cutoffs are compared to a tolerance. Every
+  # verdict, and every Gower number, is compared exactly: the flags are what the split must not change.
+  iso <- rows$method == "isolation"
+  num <- c("distance", "reference")
+  expect_equal(rows[setdiff(names(rows), num)], pinned[setdiff(names(pinned), num)])
+  expect_equal(rows[!iso, num], pinned[!iso, num])
+  expect_equal(rows[iso, num], pinned[iso, num], tolerance = 0.05)
+})
+
+test_that("vt-eligibility reports eligible patients outside the arm's range, and the set keeps them", {
   skip_on_cran()
   d <- vt_data()
   # One arm A patient just past arm B's largest x1 (2.65), inside the pooled range, so Gower keeps them.
   d$x1[which(d$arm == "A")[10]] <- 2.8
-  env <- vt_fit_first(data = d)
+  env <- vt_elig_first(data = d, labels = c(vt_elig_core[-7], "tbl-outside-range", "save"))
   id <- vt_digest(env, which(d$arm == "A")[10])
   expect_true(env$.elig$elig[env$.elig$ID == id])
   o <- env$.outside[env$.outside$ID == id & env$.outside$variable == "x1", ]
@@ -146,37 +181,49 @@ test_that("vt-fit reports eligible patients outside the arm's range, and the han
   expect_equal(o$arm, "B")
   # Only eligible patients are listed.
   expect_true(all(env$.outside$ID %in% env$.elig$ID[env$.elig$elig]))
-  # The report counts by variable, arm and side; the arm's range stays in the handoff.
+  # The report counts by variable, arm and side; the arm's range stays in the set.
   expect_named(env$.outside_counts, c("variable", "arm", "side", "patients"))
+  expect_equal(readRDS(env$set_path("estimates", "elig.rds"))$outside_range, env$.outside)
 })
 
-test_that("the outside-range table checks the forests' predictors when ELIGIBILITY_VARS leaves one out", {
+test_that("vt-fit checks the forests' predictors the eligibility set did not judge on", {
   skip_on_cran()
   d <- vt_data()
   d$x1[which(d$arm == "A")[10]] <- 2.8
   env <- vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(ELIGIBILITY_VARS = "g1")))
   id <- vt_digest(env, which(d$arm == "A")[10])
   expect_true(env$.elig$elig[env$.elig$ID == id])
+  expect_equal(env$.unjudged_vars, c("xs", "x1"))
   expect_equal(env$.outside$side[env$.outside$ID == id & env$.outside$variable == "x1"], "above")
+  expect_false("g1" %in% env$.outside$variable)
 })
 
 test_that("AGE_CAP caps the named age in every arm, and refuses an unnamed cap", {
   skip_on_cran()
   d <- vt_data()
   withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))
-  ch <- utils::modifyList(vt_choices, list(AGE_CAP = c(age = 90)))
-  env <- vt_fit_first(data = d, choices = ch)
+  ch <- utils::modifyList(vt_elig_choices, list(AGE_CAP = c(age = 90)))
+  env <- vt_elig_first(data = d, choices = ch, labels = vt_elig_core)
   expect_equal(max(env$.d_read$age), 90)
   expect_equal(sum(env$.d_read$age == 90), sum(d$age >= 90))
-  expect_error(vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(AGE_CAP = 90))),
-               "AGE_CAP must be one named number")
-  expect_error(vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(AGE_CAP = c(years = 90)))),
-               "AGE_CAP must be one named number")
-  expect_error(vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(AGE_CAP = c(age = Inf)))),
-               "AGE_CAP must be one named number")
-  # Capping the follow-up time would truncate it with the event left as recorded.
-  expect_error(vt_fit_first(data = d, choices = utils::modifyList(vt_choices, list(AGE_CAP = c(time = 2)))),
-               "AGE_CAP names time, the ID, arm or outcome")
+  run <- function(cap) {
+    vt_elig_first(data = d, choices = utils::modifyList(vt_elig_choices, list(AGE_CAP = cap)), labels = vt_elig_core)
+  }
+  expect_error(run(90), "AGE_CAP must be one named number")
+  expect_error(run(c(years = 90)), "AGE_CAP must be one named number")
+  expect_error(run(c(age = Inf)), "AGE_CAP must be one named number")
+})
+
+test_that("vt-fit caps ages by the eligibility set's AGE_CAP, so the forests see what was judged", {
+  skip_on_cran()
+  d <- vt_data()
+  withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))
+  # A fourth feature puts arm B under the default floor of 20; the floor is not under test.
+  ch <- utils::modifyList(vt_choices, list(AGE_CAP = c(age = 90), PREDICTORS = c("xs", "x1", "g1", "age"),
+                                           MIN_EVENTS_PER_FEATURE = 10))
+  env <- vt_fit_first(data = d, choices = ch)
+  expect_equal(max(env$d$age), 90)
+  expect_equal(env$.age_cap, c(age = 90))
 })
 
 test_that("the isolation forest refuses an arm too small to cross-fit, naming the arm", {
@@ -187,7 +234,7 @@ test_that("the isolation forest refuses an arm too small to cross-fit, naming th
                "Arm B has 2 patient\\(s\\); the isolation forest needs at least 3")
 })
 
-test_that("vt-explain caps the age it re-reads, as vt-fit did", {
+test_that("vt-explain caps the age it re-reads, as the eligibility set did", {
   skip_on_cran()
   d <- vt_data()
   withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))
@@ -209,4 +256,76 @@ test_that("judged against an arm drawn from the same distribution, the isolation
                            seed = 2L, ntrees = 100L)
   share <- tapply(!r$in_distribution, r$arm, mean)
   expect_true(all(share > 0.05 & share < 0.15), info = paste(round(share, 3), collapse = ", "))
+})
+
+test_that("every template assigns .in once, in setup, so provenance still reads the job's path", {
+  # .in is the render input .embed_provenance() reads in the last chunk. A figure chunk in vt-eligibility once reused
+  # the name for a logical vector, and every render then failed at provenance, after the set was saved.
+  dir <- system.file("templates", package = "hvtiRtemplates")
+  files <- list.files(dir, pattern = "[.]qmd$", recursive = TRUE, full.names = TRUE)
+  expect_gt(length(files), 0L)
+  for (f in files) {
+    lines <- readLines(f, warn = FALSE)
+    at <- grep("^\\s*\\.in\\s*(<-|=)", lines)
+    expect_identical(lines[at], ".in <- knitr::current_input(dir = TRUE)", info = basename(f))
+  }
+})
+
+test_that("the caliper flag is the matching caliper, judged against the other arm, and the figure fills only matches", {
+  skip_on_cran()
+  env <- vt_elig_first(labels = c(vt_elig_core[-7], "tbl-overlap", "plot-helpers", "fig-propensity"))
+  s <- env$.support
+  arm <- as.character(s$arm)
+  half <- 1 / (2 * env$PS_NTREE)
+  lg <- stats::qlogis(pmin(pmax(s$prob_t, half), 1 - half))
+  # Austin (2011), as hvtiRpropensity::ps_match(caliper_sd = 0.2, scale = "logit") computes it.
+  cal <- 0.2 * sqrt((stats::var(lg[arm == "A"]) + stats::var(lg[arm == "B"])) / 2)
+  expect_equal(env$.caliper, cal)
+  brute <- vapply(seq_along(lg), function(i) min(abs(lg[arm != arm[i]] - lg[i])) > cal, logical(1L))
+  expect_identical(s$weak_caliper, brute)
+  expect_true(any(brute))
+  expect_identical(env$.elig$elig_caliper[match(s$ccfid, env$.elig$ID)], !brute)
+  expect_true("caliper" %in% names(env$.flags))
+  # The first arm, whose chance the score is, sits above the axis; every patient is white behind the matched ones.
+  b <- ggplot2::ggplot_build(env$.fig)
+  bars <- do.call(rbind, lapply(b$data[vapply(b$data, function(x) "fill" %in% names(x) && "ymax" %in% names(x),
+                                              logical(1L))], function(x) x[c("ymax", "ymin", "fill")]))
+  expect_setequal(unique(bars$fill), c("white", unname(hvtiPlotR::hv_group_palette(c("A", "B")))))
+  up <- sum(pmax(bars$ymax, 0)[bars$fill == "white"])
+  expect_equal(up, sum(arm == "A"))
+})
+
+test_that("every figure colors patients by their own arm, flagged in black, and a counts table follows each", {
+  skip_on_cran()
+  skip_if_not_installed("isotree")
+  # The figure chunks draw (fig-key-vars prints its first figure), so give them a device of their own.
+  withr::local_pdf(NULL)
+  ch <- utils::modifyList(vt_elig_choices, list(ELIGIBILITY = c("gower", "isolation"), KEY_VARS = c("xs", "g1")))
+  env <- vt_elig_first(choices = ch, labels = setdiff(vt_elig_labels, c("save", "export-ids")))
+  src <- readLines(template_path("vt", "eligibility"))
+  counts <- grep("^tbl-.*-counts$", vt_elig_labels, value = TRUE)
+  # Each figure chunk is followed by its counts chunk, and each counts chunk prints a table.
+  expect_identical(sub("^tbl-(.*)-counts$", "\\1", counts),
+                   sub("^fig-", "", vt_elig_labels[match(counts, vt_elig_labels) - 1L]))
+  for (l in counts) expect_s3_class(eval(parse(text = rf_chunk(src, l)), env), "knitr_kable")
+  # The ranked figure: one point per judgment, black exactly where the judgment is out of distribution.
+  p <- eval(parse(text = rf_chunk(src, "fig-ood")), env)
+  pts <- ggplot2::layer_data(p, 1L)
+  expect_identical(nrow(pts), nrow(env$.elig_rows))
+  expect_identical(sum(pts$colour == "black"), sum(!env$.elig_rows$in_distribution))
+  expect_true(all(unname(hvtiPlotR::hv_group_palette(c("A", "B"))) %in% pts$colour))
+})
+
+test_that("vt-fit refuses an eligibility set judged on another imputation of the same stacked file", {
+  skip_on_cran()
+  d1 <- vt_data()
+  d1$imp <- 1L
+  d2 <- vt_data()
+  d2$imp <- 2L
+  d2$xs <- d2$xs + 100
+  # One file, so its hash, the patients and their arms all match: only the completed dataset differs.
+  ch <- utils::modifyList(vt_choices, list(IMPUTATION = "imp", IMPUTATION_USE = 2L))
+  elig <- vt_elig_for_fit(utils::modifyList(ch, list(IMPUTATION_USE = 1L)))
+  expect_error(vt_fit_first(data = rbind(d1, d2), choices = ch, elig = elig),
+               "judged on imp = 1, and this job reads imp = 2", fixed = TRUE)
 })

@@ -45,7 +45,8 @@ refuses to overwrite an existing job.
 | `30_analyses/sid-fit.qmd` | SID clustering forest on the clustering variables, after mice or forest imputation pooled over M, or on data completed upstream (`IMPUTE = "none"`), with further `sidClustering()` arguments in `SID_ARGS` (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/sid-clusters.qmd` | PAM over K on a `sid-fit` distance, or a complete-linkage tree of it cut at each K: K metrics, letters stable across K or matched to an earlier `REFERENCE` assignment, Sankey, registered assignments (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/sid-stability.qmd` | SID refits over many seeds on `sid-fit`'s imputed data: agreement with the `sid-clusters` groups, how often each is found, where a lost group goes, co-association and PAC, an optional tracked share and a refit without named variables (in flight) | `30_analyses/` or `analyses/` |
-| `30_analyses/vt-fit.qmd` | virtual twins: one survival forest per arm, out-of-bag own-arm and swapped-arm curves, a per-patient RMST difference, each arm's deaths against the other arm's forest with a test, eligibility by Gower, SID and an isolation forest combined by a stated rule; with `TIME <- NULL`, eligibility alone (in flight) | `30_analyses/` or `analyses/` |
+| `30_analyses/vt-eligibility.qmd` | virtual twins: which patients each arm can speak for, by Gower distance, SID distance and an isolation forest combined by a stated rule, before any outcome is read; propensity common support and the matching caliper beside them for comparison; figures of the judgment, an eligibility set for vt-fit and, on request, the verdicts mapped back to study IDs (in flight) | `30_analyses/` or `analyses/` |
+| `30_analyses/vt-fit.qmd` | virtual twins: one survival forest per arm, out-of-bag own-arm and swapped-arm curves, a per-patient RMST difference and each arm's deaths against the other arm's forest with a test, for the patients a vt-eligibility set judged eligible (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/vt-explain.qmd` | the virtual-twins contrast by arm, eligibility rule and stratum, standardized betas and who might benefit (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/rhf-fit.qmd` | random hazard forest on counting-process rows with time-varying predictors: the rows checked, tree size tuned, forest grown (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/rhf-explain.qmd` | AUC over follow-up, hazard curves and VarPro importance over time for an `rhf` forest (in flight) | `30_analyses/` or `analyses/` |
@@ -445,7 +446,8 @@ as on a Mac without XQuartz.
 | vp-individual | `vp-individual-beeswarm`, `vp-individual-gradient-page-<NN>` |
 | sid-clusters | `sid-clusters-metrics`, `-sankey`, `-silhouette`, `-mds` |
 | sid-stability | `sid-stability-agreement`, `-coassociation` |
-| vt-fit | `vt-fit-km`, `-eligibility`, `-calibration`, `-curves`, `-expected-km`, `-spaghetti` |
+| vt-eligibility | `vt-eligibility-ranked`, `-gower-density`, `-isolation-density`, `-gower-isolation`, `-distance-strip`, `-mds`, `-propensity`, `-key-vars`, `-key-levels` |
+| vt-fit | `vt-fit-km`, `-calibration`, `-curves`, `-expected-km`, `-spaghetti` |
 | vt-explain | `vt-explain-contrast`, `-ranking`, `-twin-curves`, `-received-best`, `-components`, `-distance`, `-stratum`, `-stratum-curves`, `-betas` |
 | rm-linear | `rm-linear-residuals`, `rm-linear-qq` |
 
