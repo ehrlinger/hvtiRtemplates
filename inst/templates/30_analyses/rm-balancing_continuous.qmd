@@ -104,6 +104,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: rm-model
 # EDIT: the continuous exposure, named as the column.
 OUTCOME <- "continuous_exposure"
 # EDIT: the scale the exposure is modeled on. "identity" models it as measured;
@@ -113,6 +114,7 @@ RESPONSE_SCALE <- "identity"
 PREDICTORS <- c("age", "female")           # EDIT: pre-exposure covariates only.
 N_STRATA <- 10                             # EDIT: balancing-score stratum count.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
+# MIGRATE-END: rm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```

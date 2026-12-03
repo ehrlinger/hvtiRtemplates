@@ -114,22 +114,14 @@
   out
 }
 
-.migrate_lm <- function(evidence, template) {
-  row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
-  inline <- .sas_inline_data(evidence$source)
-  code <- .sas_mask_comments(inline$source$text)
-  text <- sub("\\s+$", "", .sas_mask_literals(code))
-  withheld <- seq_along(text) %in% inline$withheld$line
-  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(text)) & !withheld
-  text[comment] <- "[comment]"
-  begin <- match("# MIGRATE-BEGIN: lm-model", trimws(template))
-  end <- match("# MIGRATE-END: lm-model", trimws(template))
-  region <- template[seq.int(begin + 1L, end - 1L)]
-  choice <- function(name) grep(paste0("^", name, " <- "), region)
-  response_name <- if (length(choice("TREATMENT"))) "TREATMENT" else "OUTCOME"
-  nominal_template <- length(choice("REFERENCE_LEVEL")) > 0L
-  ordinal_template <- !nominal_template && !length(choice("EVENT_LEVEL")) && !length(choice("TREATED_LEVEL"))
-
+# The statements of a SAS job, each with the DATA or PROC step it belongs to,
+# for a converter that reads one kind of fit (`proc`, a regular expression for
+# the PROC's name). Returns the statements, their lowercase text, each one's step
+# (its first statement's index, 0 outside a step) and that step's head, which
+# statements belong to a fitting step, the fitting steps' starts and whether
+# each can be seen to run, and every column a DATA step or a dataset-writing PROC
+# may assign ("*" for any).
+.sas_proc_walk <- function(code, proc) {
   st <- .bd_statements(code)
   low <- tolower(st$text)
   n <- nrow(st)
@@ -150,13 +142,13 @@
     }
   }
   joined <- paste(code, collapse = "\n")
-  logistic <- grepl("^proc\\s+logistic\\b", head)
-  starts <- unique(step[logistic])
+  fits <- grepl(paste0("^proc\\s+(", proc, ")\\b"), head)
+  starts <- unique(step[fits])
   live <- !vapply(starts, function(s) .ac_conditional(joined, st$offset[[s]]), logical(1L))
   # A DATA step's first SET is its source; any other write may change a column.
   writes <- lapply(seq_len(n), function(i) {
     # A PROC that writes a dataset (RANK, STANDARD, SQL) may replace a column.
-    if (grepl("^proc\\b", head[[i]]) && !grepl("^proc\\s+(logistic|mianalyze)\\b", head[[i]]) &&
+    if (grepl("^proc\\b", head[[i]]) && !fits[[i]] && !grepl("^proc\\s+mianalyze\\b", head[[i]]) &&
           (grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+sql\\b", head[[i]]))) {
       return("*")
     }
@@ -165,7 +157,37 @@
     if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
     .bd_writes(low[[i]])
   })
-  derived <- unlist(writes)
+  list(st = st, low = low, step = step, head = head, joined = joined, fits = fits, starts = starts, live = live,
+       writes = writes, derived = unlist(writes))
+}
+
+.migrate_lm <- function(evidence, template) {
+  row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
+  inline <- .sas_inline_data(evidence$source)
+  code <- .sas_mask_comments(inline$source$text)
+  text <- sub("\\s+$", "", .sas_mask_literals(code))
+  withheld <- seq_along(text) %in% inline$withheld$line
+  comment <- nzchar(trimws(evidence$source$text)) & !nzchar(trimws(text)) & !withheld
+  text[comment] <- "[comment]"
+  begin <- match("# MIGRATE-BEGIN: lm-model", trimws(template))
+  end <- match("# MIGRATE-END: lm-model", trimws(template))
+  region <- template[seq.int(begin + 1L, end - 1L)]
+  choice <- function(name) grep(paste0("^", name, " <- "), region)
+  response_name <- if (length(choice("TREATMENT"))) "TREATMENT" else "OUTCOME"
+  nominal_template <- length(choice("REFERENCE_LEVEL")) > 0L
+  ordinal_template <- !nominal_template && !length(choice("EVENT_LEVEL")) && !length(choice("TREATED_LEVEL"))
+
+  walk <- .sas_proc_walk(code, "logistic")
+  st <- walk$st
+  low <- walk$low
+  n <- nrow(st)
+  step <- walk$step
+  head <- walk$head
+  joined <- walk$joined
+  logistic <- walk$fits
+  starts <- walk$starts
+  live <- walk$live
+  derived <- walk$derived
   steps <- lapply(starts[live], function(s) {
     at <- which(step == s & !grepl("^(run|quit)$", low))
     .lm_read_step(st$text[at], low[at], derived)

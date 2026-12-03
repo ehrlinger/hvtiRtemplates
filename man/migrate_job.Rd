@@ -74,7 +74,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
 \code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
-templates, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
+templates, the two \code{rm} templates, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -125,6 +125,11 @@ selection, \code{CLASS} term, weighting or derivation in the job. The levels
 keep their \verb{EDIT:} markers, since \verb{event=}, \verb{ref=} and \code{DESCENDING}
 name SAS formatted values. An \code{lm} SAS filename names no qualifier, so
 pass one.
+The \code{rm} converter, for \code{rm-linear} and \code{rm-balancing_continuous}, reads one
+\verb{PROC REG} or \verb{PROC GLM} as the \code{lm} converter reads \verb{PROC LOGISTIC}, and
+fills \code{OUTCOME} and \code{RESPONSE_SCALE} from a response the job's DATA step makes
+as \code{log()} of a column in one plain assignment, with \code{RESPONSE_SCALE} \code{"log"}.
+Any other derived response keeps its \verb{EDIT:} marker. Pass the qualifier.
 The \code{lg} converter reads the job's \verb{\%LOGIT} and \verb{\%LOGITGR} calls and
 fills \code{EVENT}, \code{LINK} (\verb{COX=}), \code{TIME} (\verb{INTERVAL=}, under \code{COX=1} only)
 and the \code{name}, \code{kind} and \code{groups} of each covariate in \code{VARIABLES},

@@ -553,7 +553,7 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`,
-`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `dc-general` reads the
+`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `dc-general` reads the
 `/* banner */`-grouped lists of the job's `PROC FREQ`, `PROC UNIVARIATE` and `PROC CORR` into
 `CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, each only when its PROC ran, `dc-stddiff` reads the
 group, the variable lists and the matched, weighted and permutation choices from the job's
@@ -564,7 +564,8 @@ the same translator and points the job at its file and macro, `hp` reads the
 prediction grids of a PROC HAZPRED job through the same translator, and `hs-setup` reads
 the population matching from the job's `%USMATCHD` call, `bd` reads the
 `if ... then delete` statements of the master's DATA step into `EXCLUDE`, `lm` reads
-one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`, and `lg`
+one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`, `rm` the same from
+`PROC REG` or `PROC GLM`, with a response made as `log()` of a column read as `RESPONSE_SCALE` `"log"`, and `lg`
 reads the covariates, event and link from the job's `%LOGIT` and `%LOGITGR` calls, and `bl` reads the
 model and screen settings of the job's `%BOOTREG` call into its runner (`br` the same for `PROC=REG`), and `bh` reads its `%HAZBOOT` call
 the same way and lists `%HMMODEL`'s candidates for review, since its runner reads the model from `hz` and `hm`. A template with a runner gets the
