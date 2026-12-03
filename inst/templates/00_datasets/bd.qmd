@@ -65,8 +65,8 @@ TYPE    <- "build"
 # which takes the identifier as id_col = from 0.3.5.
 # register_data() and declare_data() take file = from 1.5.20 (built = before), and
 # followup_check(), proc_print() and declare_data() take the *_col(s) names from 1.5.24.
-if (utils::packageVersion("hvtiRutilities") < "1.5.24") {
-  .bd_stop("setup", "this job needs hvtiRutilities >= 1.5.24 for register_data(file =) and declare_data(key_cols =); ",
+if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
+  .bd_stop("setup", "this job needs hvtiRutilities >= 1.5.27 for register_data(file =) and declare_data(key_cols =); ",
            utils::packageVersion("hvtiRutilities"), " is installed.")
 }
 if (!requireNamespace("hvtiRdatabuild", quietly = TRUE) || utils::packageVersion("hvtiRdatabuild") < "0.3.5") {

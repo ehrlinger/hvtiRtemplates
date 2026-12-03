@@ -52,13 +52,13 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_eda_pages(var_cols =), hv_followup_panels() ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_eda_pages(var_cols =), hv_followup_panels() ",
        "and the red and blue its captions name; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiRutilities") < "1.5.24") {
-  stop("This job needs hvtiRutilities >= 1.5.24 for followup_check()'s 15th and 85th percentiles and the *_col(s) names ",
+if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
+  stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names ",
        "and study_abbreviations(); ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }

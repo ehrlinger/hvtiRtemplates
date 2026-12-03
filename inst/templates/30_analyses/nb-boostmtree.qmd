@@ -81,8 +81,8 @@ if (!requireNamespace("boostmtree", quietly = TRUE) || utils::packageVersion("bo
        "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.13-ccf\")\n",
        "then re-render.", call. = FALSE)
 }
-if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.9.0") {
-  stop("This job needs ggBoostedTrees >= 0.9.0. Install it with\n",
+if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.10.3") {
+  stop("This job needs ggBoostedTrees >= 0.10.3. Install it with\n",
        "  remotes::install_github(\"ehrlinger/ggBoostedTrees\")\nthen re-render.", call. = FALSE)
 }
 suppressPackageStartupMessages({

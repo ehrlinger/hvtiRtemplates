@@ -395,8 +395,8 @@ the parameter block, because a phase that contributed nothing still prints nothi
 # hzr_theta_names() is exported from TemporalHazard 1.2.8 on. This job once
 # reached the internal it replaced, which later changed shape and stopped every
 # render here, so the floor is checked with a sentence a study author can act on.
-if (utils::packageVersion("TemporalHazard") < "1.2.8") {
-  stop("This job needs TemporalHazard 1.2.8 or later for hzr_theta_names(), ",
+if (utils::packageVersion("TemporalHazard") < "1.3.2") {
+  stop("This job needs TemporalHazard 1.3.2 or later for hzr_theta_names(), ",
        "which states the order and count of `theta` below. Installed: ",
        utils::packageVersion("TemporalHazard"), ".", call. = FALSE)
 }
