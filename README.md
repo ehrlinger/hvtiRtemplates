@@ -176,8 +176,8 @@ and any cohort definition. Dataset registration records the data, not a
 study-wide endpoint or cohort.
 
 `qualifier` names a job type within a prefix. The current qualified families
-are `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`, `rfs`, `rhf`, `rm`, `sid`, `vp`,
-and `vt`. The `lm` choices are `binary`,
+are `cm`, `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`, `rfs`, `rhf`, `rm`, `sid`,
+`vp`, and `vt`. The `lm` choices are `binary`,
 `ordinal`, `nominal`, `propensity_binary`, `propensity_ordinal`,
 `propensity_nominal`, `checkpred`, and `balancing_count`. It is `NULL` and the
 column is `NA` for an unqualified prefix. A prefix is qualified or not as a
@@ -213,7 +213,11 @@ Use your study's source and evidence filenames. `lst_path`, `log_path`, and
 `descriptive/dc.tables.cohort.eda-migration.md` in a study with bare folders.
 It preserves the evidence files and refuses to overwrite either output.
 
-Migration supports `dc-tables`, `dc-gfup`, `dc-trends`, and `dc-eda`.
+Migration supports the four descriptive jobs `dc-tables`, `dc-gfup`, `dc-trends`
+and `dc-eda`, and `ac`, `bd`, `bh`, `bl`, `br`, `hm`, `hp`, `hs-setup`, `hz`,
+`lg` and the six `lm` outcome and propensity jobs. Any other template still
+migrates as its scaffold, every `EDIT:` marker kept, with the evidence beside it
+for the port by hand.
 Each adapter reads a defined source shape. Only deterministic extraction can
 remove an `EDIT:` marker; uncertain choices remain in the job and report for
 you to resolve before rendering. Logs, listings, and RTF/DOCX references help
@@ -239,6 +243,10 @@ The articles are on the [package site](https://ehrlinger.github.io/hvtiRtemplate
 | [From SAS descriptive jobs to R](https://ehrlinger.github.io/hvtiRtemplates/articles/sas-to-r-descriptive.html) | each descriptive SAS job beside the template that replaces it |
 | [Migrate a legacy SAS study](https://ehrlinger.github.io/hvtiRtemplates/articles/legacy-study-migration.html) | `migrate_job()` and its evidence report |
 | [The template catalog](https://ehrlinger.github.io/hvtiRtemplates/articles/template-catalog.html) | every template, supported and queued |
+| [The propensity pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-propensity.html) | score, match, balance and outcome, job by job |
+| [The hazard pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-hazard.html) | life table, shape, risk factors and predictions |
+| [The fit and explain pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-fit-explain.html) | grow a forest once, then explain what was checked |
+| [From vars.sas to R](https://ehrlinger.github.io/hvtiRtemplates/articles/vars-sas-to-r.html) | study-build and variable actions |
 
 `inst/templates/README.md` is the contract for the templates themselves: what each one does, its figures, and the rules every job follows.
 

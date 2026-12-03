@@ -43,11 +43,11 @@ suppressPackageStartupMessages({
 })
 # The bundle records its declared treatment levels from hvtiRpropensity 0.1.10.
 if (utils::packageVersion("hvtiRpropensity") < "0.2.0") {
-  stop("This job needs hvtiRpropensity >= 0.2.0, the package's floor (bundles record their treatment levels from 0.1.10); ",
+  stop("This job needs hvtiRpropensity >= 0.2.0 (bundles record their treatment levels from 0.1.10); ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
-  stop("This job needs hvtiPlotR >= 2.8.20, the version hvtiRtemplates requires; ",
+  stop("This job needs hvtiPlotR >= 2.8.20; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -101,6 +101,13 @@ GROUP_LABELS <- NULL
 # A cm-match job registers its match as "match_set": DATASET <- "match_set", MATCH <- "match". The weighted
 # figure still draws the matching weights from the score bundle, not cm-match's weight column.
 MATCH <- NULL
+# Optional, and needs no edit for a 1:1 match: the weight of a match with several controls per
+# treated patient, read from the same dataset as MATCH. A cm-match job with RATIO above 1 writes
+# match_wt, 1 for a treated patient and 1/m for each of the m controls in its set: MATCH_WEIGHT <-
+# "match_wt". The matched figure then sums it, so each set's controls count as one patient, as they
+# do in dc-stddiff and cm-cox. Unweighted, a 1:3 match draws three controls under every treated
+# patient, and the job stops on a dataset that carries match_wt without it.
+MATCH_WEIGHT <- NULL
 # A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
 DATASET <- "built"
 ID <- "ccfid"
@@ -151,19 +158,33 @@ mirror_limit <- function(y) {
 }
 
 # One hv_mirror_hist() object. `scores` has one row per patient: score, group,
-# weight and matched. The unmatched figure keeps only the all-patient bars.
+# weight and matched, and match_wt when MATCH_WEIGHT is set. The unmatched
+# figure keeps only the all-patient bars.
 mirror_hist <- function(scores, kind = c("unmatched", "weighted", "matched"), groups, binwidth) {
   kind <- match.arg(kind)
+  # A 1:k match is drawn as hv_mirror_hist()'s weighted figure, under a weight
+  # that is match_wt for a matched patient and 0 for the rest, then relabeled
+  # as the matched figure: the weighted mode sums a weight, which the matched
+  # mode cannot.
+  match_weighted <- identical(kind, "matched") && !is.null(scores$match_wt)
+  if (match_weighted) scores$match_weight <- ifelse(scores$matched == 1L, scores$match_wt, 0)
   args <- list(scores, score_col = "score", group_col = "group", group_levels = groups$levels,
                group_labels = groups$labels, binwidth = binwidth)
   if (identical(kind, "weighted")) {
     args$weight_col <- "weight"
+  } else if (match_weighted) {
+    args$weight_col <- "match_weight"
   } else {
     args$match_col <- "matched"
     args$matched_value <- 1L
   }
   mh <- suppressMessages(do.call(hvtiPlotR::hv_mirror_hist, args))
   if (identical(kind, "unmatched")) mh$data <- mh$data[mh$data$layer == "Before", , drop = FALSE]
+  if (match_weighted) {
+    mh$data$fill_key <- sub("^weighted_", "matched_", mh$data$fill_key)
+    mh$data$layer[mh$data$layer == "Weighted"] <- "Matched"
+  }
+  mh$meta$match_weighted <- match_weighted
   # Treated must be above the axis. A different hvtiPlotR may draw the first
   # level below it, and a figure with the groups swapped reads as the opposite.
   if (any(mh$data$y[mh$data$group == groups$labels[1L]] < 0, na.rm = TRUE) ||
@@ -197,10 +218,13 @@ mirror_figure <- function(mh, kind = c("unmatched", "weighted", "matched")) {
     weighted = c("All patients", paste(labels, "(weighted)")),
     matched = c("All patients", paste(labels, "(matched)"))
   )
+  y_label <- "Patients"
+  if (identical(kind, "weighted")) y_label <- "Patients, or sum of matching weights"
+  if (isTRUE(mh$meta$match_weighted)) y_label <- "Patients, or sum of match_wt"
   plot(mh) +
     ggplot2::scale_fill_manual(values = fill, breaks = shown, labels = names_shown, name = NULL) +
     ggplot2::labs(x = "Propensity score (%)",
-                  y = if (identical(kind, "weighted")) "Patients, or sum of matching weights" else "Patients") +
+                  y = y_label) +
     hvtiPlotR::theme_hv_manuscript(base_size = 12) +
     ggplot2::theme(legend.position = "top")
 }
@@ -216,7 +240,11 @@ mirror_counts <- function(mh, kind = c("unmatched", "weighted", "matched")) {
   if (identical(kind, "weighted")) {
     out$weighted <- vapply(levels, function(g) sum(w$weight[w$group == g]), numeric(1L), USE.NAMES = FALSE)
   }
-  if (identical(kind, "matched")) {
+  if (identical(kind, "matched") && isTRUE(mh$meta$match_weighted)) {
+    # Drawn in the weighted mode, a matched patient is one with a weight: match_wt is above 0 for each.
+    out$matched <- vapply(levels, function(g) sum(w$group == g & w$weight > 0), integer(1L), USE.NAMES = FALSE)
+    out$match_wt <- vapply(levels, function(g) sum(w$weight[w$group == g]), numeric(1L), USE.NAMES = FALSE)
+  } else if (identical(kind, "matched")) {
     out$matched <- vapply(levels, function(g) sum(w$group == g & w$matched == 1L), integer(1L), USE.NAMES = FALSE)
   }
   out
@@ -228,7 +256,7 @@ mirror_counts <- function(mh, kind = c("unmatched", "weighted", "matched")) {
 # and the two counts the job reports; stops when fewer than half of the
 # bundle's patients are in the dataset, when the flag is not coded 0 and 1, or
 # when no scored patient has a 1.
-mirror_join <- function(bundle_ids, ids, flag) {
+mirror_join <- function(bundle_ids, ids, flag, weight = NULL) {
   if (anyDuplicated(ids[!is.na(ids)])) {
     stop("The dataset holds a patient more than once, so the match flag cannot be joined one to one: set ",
          "DATASET to a dataset with one row per patient.", call. = FALSE)
@@ -252,14 +280,29 @@ mirror_join <- function(bundle_ids, ids, flag) {
     stop("MATCH flags no scored patient as matched (none has a 1): check that MATCH names the pair-match ",
          "flag, with 1 for a matched patient, and that DATASET and ID read the right file.", call. = FALSE)
   }
+  matched <- as.integer(!is.na(value) & value == 1)
+  # match_wt is 1 for a treated patient and 1/m for each of a set's m controls, so it is above 0 and
+  # at most 1 for every matched patient; anything else is not a cm-match weight.
+  wt <- NULL
+  if (!is.null(weight)) {
+    wt <- weight[at]
+    bad <- matched == 1L & (is.na(wt) | !is.numeric(wt) | !(wt > 0 & wt <= 1))
+    if (!is.numeric(weight) || any(bad)) {
+      stop("MATCH_WEIGHT must be above 0 and at most 1 for every matched patient, as cm-match's match_wt is: ",
+           sum(bad), " matched patients have another value or none. Check that MATCH_WEIGHT names match_wt.",
+           call. = FALSE)
+    }
+  }
   # A dataset row with no flag is not a flagged patient, so it is left out of the second count.
-  list(
-    matched = as.integer(!is.na(value) & value == 1),
+  out <- list(
+    matched = matched,
     counts = data.frame(
       count = c("Patients with a score and no match flag", "Patients with a match flag and no score"),
       patients = c(sum(is.na(value)), sum(!is.na(ids) & !is.na(flag) & !ids %in% bundle_ids))
     )
   )
+  if (!is.null(wt)) out <- c(out["matched"], list(match_wt = wt), out["counts"])
+  out
 }
 ```
 
@@ -338,6 +381,9 @@ if (anyDuplicated(scores$id)) {
 # bundle holds, so this job keeps and prints no identifier. A scored patient
 # with no flag is drawn as unmatched and counted, never dropped.
 .join <- NULL
+if (is.null(MATCH) && !is.null(MATCH_WEIGHT)) {
+  stop("MATCH_WEIGHT needs MATCH: it weights the matched figure, so name the match column too.", call. = FALSE)
+}
 if (!is.null(MATCH)) {
   if (!is.character(MATCH) || length(MATCH) != 1L || is.na(MATCH)) {
     stop("MATCH must be NULL or one column name.", call. = FALSE)
@@ -353,13 +399,29 @@ if (!is.null(MATCH)) {
          call. = FALSE)
   }
   hvtiRtemplates:::.check_job_columns(match_data$data, MATCH = MATCH)
+  if (!is.null(MATCH_WEIGHT)) {
+    if (!is.character(MATCH_WEIGHT) || length(MATCH_WEIGHT) != 1L || is.na(MATCH_WEIGHT)) {
+      stop("MATCH_WEIGHT must be NULL or one column name.", call. = FALSE)
+    }
+    if (!MATCH_WEIGHT %in% names(match_data$data)) {
+      stop("MATCH_WEIGHT names a column this dataset does not have: ", MATCH_WEIGHT,
+           ". Change MATCH_WEIGHT in edit-study-choices.", call. = FALSE)
+    }
+  } else if ("match_wt" %in% names(match_data$data)) {
+    # A cm-match set with several controls per treated patient carries match_wt; drawn unweighted, its
+    # matched figure counts each control as a whole patient.
+    stop("The data carry match_wt, the weight of a match with several controls per treated patient. ",
+         "Set MATCH_WEIGHT <- \"match_wt\" so the matched figure uses it.", call. = FALSE)
+  }
   if (!identical(tolower(.id), tolower(.meta$id_col))) {
     stop("The dataset read for MATCH identifies patients by `", .id, "`, the bundle by `", .meta$id_col,
          "`: set ID so both use the same identifier.", call. = FALSE)
   }
   .join <- mirror_join(scores$id, hvtiRtemplates:::.bundle_ids(bundle, match_data$data[[.id]], .root),
-                       match_data$data[[MATCH]])
+                       match_data$data[[MATCH]],
+                       if (!is.null(MATCH_WEIGHT)) match_data$data[[MATCH_WEIGHT]])
   scores$matched <- .join$matched
+  if (!is.null(MATCH_WEIGHT)) scores$match_wt <- .join$match_wt
   .fence <- strrep("`", 3)
   cat(knitr::knit_child(text = c(
     paste0(.fence, "{r}"), "#| label: tbl-match-join",
@@ -430,16 +492,19 @@ if (!is.null(MATCH)) {
   mh_matched <- mirror_hist(scores, "matched", groups, BINWIDTH)
   file <- save_figure(mirror_figure(mh_matched, "matched"), "lp-mirror-matched", linked = TRUE)
   .link <- xfun::relative_path(file, if (!is.null(.in)) dirname(.in) else getwd(), error = FALSE)
+  .matched_cols <- c("Group", "Patients", "Matched", if (isTRUE(mh_matched$meta$match_weighted)) "Sum of match_wt")
   .fence <- strrep("`", 3)
   cat(knitr::knit_child(text = c(
     paste0(.fence, "{r}"), "#| label: fig-mirror-matched",
     "#| fig-cap: \"Propensity score of the matched patients in each group, over all patients in gray. Gray bars with a",
     "#|   black outline mark all patients, blue bars the matched treated patients above the axis and vermillion",
-    "#|   bars the matched controls below it.\"",
+    if (is.null(MATCH_WEIGHT)) "#|   bars the matched controls below it.\"" else
+      "#|   bars the matched controls below it, each weighted by match_wt so a set's controls count as one patient.\"",
     "knitr::include_graphics(.link, error = FALSE)", .fence, "",
     paste0(.fence, "{r}"), "#| label: tbl-mirror-matched",
-    "#| tbl-cap: \"Patients in each group, and those matched\"",
-    "knitr::kable(mirror_counts(mh_matched, \"matched\"), col.names = c(\"Group\", \"Patients\", \"Matched\"))",
+    if (is.null(MATCH_WEIGHT)) "#| tbl-cap: \"Patients in each group, and those matched\"" else
+      "#| tbl-cap: \"Patients in each group, those matched, and the sum of their match_wt\"",
+    "knitr::kable(mirror_counts(mh_matched, \"matched\"), col.names = .matched_cols, digits = 1)",
     .fence
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
@@ -459,7 +524,7 @@ cat(hvtiRtemplates:::.embed_provenance(
     analysis = .model_read$lineage$analysis, cohort = .model_read$lineage$cohort,
     mirror = Filter(Negate(is.null), list(
       model_set = if (is.null(MODEL_SET)) paste0(SUBJECT, "-", TYPE) else MODEL_SET,
-      model_file = MODEL_FILE, binwidth = BINWIDTH, match = MATCH,
+      model_file = MODEL_FILE, binwidth = BINWIDTH, match = MATCH, match_weight = MATCH_WEIGHT,
       join = if (!is.null(.join)) stats::setNames(as.list(.join$counts$patients), c("no_flag", "no_score"))
     ))
   )
