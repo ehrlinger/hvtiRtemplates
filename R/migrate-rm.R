@@ -115,6 +115,53 @@
   list(outcome = source, scale = "log")
 }
 
+# What each source line is to a converter that reads one kind of fit: "model"
+# for a fitting step's statements the converter reads (`read`, a regular
+# expression), "proc" for its others, "subset" for a WHERE in it, "dormant" for
+# a fitting step that may not run, "pooling" for PROC MIANALYZE and "other" for
+# the rest. A line holding several statements takes the most telling kind.
+.sas_fit_lines <- function(walk, n_lines, read) {
+  st <- walk$st
+  low <- walk$low
+  kind <- rep("other", nrow(st))
+  kind[walk$fits] <- "proc"
+  kind[walk$fits & grepl(read, low)] <- "model"
+  kind[walk$fits & (grepl("^where\\b", low) | grepl("\\(\\s*where\\s*=", low))] <- "subset"
+  kind[walk$step %in% walk$starts[!walk$live]] <- "dormant"
+  kind[grepl("^proc\\s+mianalyze\\b", walk$head)] <- "pooling"
+  line_kind <- rep("", n_lines)
+  rank <- c(pooling = 1L, model = 2L, proc = 3L, other = 4L, subset = 5L, dormant = 6L)
+  for (i in seq_len(nrow(st))) {
+    for (l in seq.int(st$first[[i]], st$last[[i]])) {
+      if (!nzchar(line_kind[[l]]) || rank[[kind[[i]]]] > rank[[line_kind[[l]]]]) line_kind[[l]] <- kind[[i]]
+    }
+  }
+  line_kind
+}
+
+# A study choice in a migrated region, set to `value` with `note` beside it. An
+# EDIT: marker in the comment above the choice is met by it, so the comment
+# stays as its description without the marker.
+.region_set <- function(region, name, value, note) {
+  at <- grep(paste0("^", name, " <- "), region)
+  region[[at]] <- paste0(formatC(paste(name, "<-", value), width = -42L), " # ", note)
+  j <- at - 1L
+  while (j >= 1L && startsWith(region[[j]], "#")) {
+    if (startsWith(region[[j]], "# EDIT: ")) {
+      rest <- substring(region[[j]], 9L)
+      region[[j]] <- paste0("# ", toupper(substr(rest, 1L, 1L)), substring(rest, 2L))
+    }
+    j <- j - 1L
+  }
+  region
+}
+
+# A study choice left at the template's value, with a marker above it saying why.
+.region_hold <- function(region, name, reason) {
+  at <- grep(paste0("^", name, " <- "), region)[[1L]]
+  append(region, paste0("# EDIT: ", name, " keeps the template's value: ", reason, "."), at - 1L)
+}
+
 .migrate_rm <- function(evidence, template) {
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
   inline <- .sas_inline_data(evidence$source)
@@ -126,15 +173,11 @@
   begin <- match("# MIGRATE-BEGIN: rm-model", trimws(template))
   end <- match("# MIGRATE-END: rm-model", trimws(template))
   region <- template[seq.int(begin + 1L, end - 1L)]
-  choice <- function(name) grep(paste0("^", name, " <- "), region)
 
   walk <- .sas_proc_walk(code, "reg|glm")
   st <- walk$st
   low <- walk$low
-  n <- nrow(st)
   step <- walk$step
-  head <- walk$head
-  fits <- walk$fits
   starts <- walk$starts
   live <- walk$live
   steps <- lapply(starts[live], function(s) {
@@ -143,19 +186,7 @@
   })
 
   # The report: the read steps' MODEL and BY lines, the pooling step ignored.
-  kind <- rep("other", n)
-  kind[fits] <- "proc"
-  kind[fits & grepl("^(model|by)\\b", low)] <- "model"
-  kind[fits & (grepl("^where\\b", low) | grepl("\\(\\s*where\\s*=", low))] <- "subset"
-  kind[step %in% starts[!live]] <- "dormant"
-  kind[grepl("^proc\\s+mianalyze\\b", head)] <- "pooling"
-  line_kind <- rep("", length(text))
-  rank <- c(pooling = 1L, model = 2L, proc = 3L, other = 4L, subset = 5L, dormant = 6L)
-  for (i in seq_len(n)) {
-    for (l in seq.int(st$first[[i]], st$last[[i]])) {
-      if (!nzchar(line_kind[[l]]) || rank[[kind[[i]]]] > rank[[line_kind[[l]]]]) line_kind[[l]] <- kind[[i]]
-    }
-  }
+  line_kind <- .sas_fit_lines(walk, length(text), "^(model|by)\\b")
   listed <- nzchar(trimws(text)) & !withheld & !comment
   pick <- function(k) which(listed & line_kind %in% k)
   ignored <- rbind(row(which(comment), text[comment], "Comment."),
@@ -201,50 +232,33 @@
   }
   fit <- steps[[1L]]
 
-  set_line <- function(region, name, value, note) {
-    at <- grep(paste0("^", name, " <- "), region)
-    region[[at]] <- paste0(formatC(paste(name, "<-", value), width = -42L), " # ", note)
-    # An EDIT: marker in the comment above a filled choice is met; the comment stays as its description.
-    j <- at - 1L
-    while (j >= 1L && startsWith(region[[j]], "#")) {
-      if (startsWith(region[[j]], "# EDIT: ")) {
-        rest <- substring(region[[j]], 9L)
-        region[[j]] <- paste0("# ", toupper(substr(rest, 1L, 1L)), substring(rest, 2L))
-      }
-      j <- j - 1L
-    }
-    region
-  }
-  hold <- function(region, name, reason) {
-    append(region, paste0("# EDIT: ", name, " keeps the template's value: ", reason, "."), choice(name)[[1L]] - 1L)
-  }
   # Only a step that runs before the fit can make the response it models.
   response <- .rm_response(fit$response, low, walk$writes[seq_len(min(starts) - 1L)])
   if (is.character(response)) {
-    region <- hold(region, "OUTCOME", response)
+    region <- .region_hold(region, "OUTCOME", response)
     unresolved <- rbind(unresolved, row(NA_integer_, "OUTCOME", paste0(
       "OUTCOME and RESPONSE_SCALE were not migrated: ", response, "."
     )))
   } else {
     note <- if (response$scale == "log") paste0("the SAS MODEL response ", fit$response, ", log() of this.") else
       "from the SAS MODEL response."
-    region <- set_line(region, "OUTCOME", encodeString(response$outcome, quote = '"'), note)
+    region <- .region_set(region, "OUTCOME", encodeString(response$outcome, quote = '"'), note)
     scale_note <- if (response$scale == "log") paste0("the SAS DATA step made ", fit$response, " as log().") else
       "the SAS modeled the response as it was read."
-    region <- set_line(region, "RESPONSE_SCALE", encodeString(response$scale, quote = '"'), scale_note)
+    region <- .region_set(region, "RESPONSE_SCALE", encodeString(response$scale, quote = '"'), scale_note)
   }
   if (nzchar(fit$inexact)) {
-    region <- hold(region, "PREDICTORS", fit$inexact)
+    region <- .region_hold(region, "PREDICTORS", fit$inexact)
     unresolved <- rbind(unresolved, row(NA_integer_, "PREDICTORS", paste0(
       "PREDICTORS was not migrated: ", fit$inexact, "."
     )))
   } else {
     predictors <- paste0("c(", paste(encodeString(fit$effects, quote = '"'), collapse = ", "), ")")
-    region <- set_line(region, "PREDICTORS", predictors, "from the SAS MODEL statement.")
+    region <- .region_set(region, "PREDICTORS", predictors, "from the SAS MODEL statement.")
   }
   imputation <- if (fit$imputation) "\"_imputation_\"" else "NULL"
   source_note <- if (fit$imputation) "from the SAS BY _IMPUTATION_." else "the SAS fit one dataset, with no BY _IMPUTATION_."
-  region <- set_line(region, "IMPUTATION", imputation, source_note)
+  region <- .region_set(region, "IMPUTATION", imputation, source_note)
   tryCatch(parse(text = region), error = function(e) {
     stop("Generated rm-model region is not valid R: ", conditionMessage(e), call. = FALSE)
   })
