@@ -19,8 +19,10 @@
     stop("WEIGHT names ", paste(format(weight), collapse = ", "), ", which is not one column of the data.",
          call. = FALSE)
   }
-  ev <- suppressWarnings(as.numeric(data[[event]]))
-  wt <- suppressWarnings(as.numeric(data[[weight]]))
+  # A factor is read by its labels: as.numeric() alone would give its level codes.
+  num <- function(x) suppressWarnings(as.numeric(if (is.factor(x)) as.character(x) else x))
+  ev <- num(data[[event]])
+  wt <- num(data[[weight]])
   scored <- !is.na(ev) & ev != 0
   # Only an event row reads its weight, so only there must it be a weight.
   bad <- scored & !(is.finite(wt) & wt >= 0)
@@ -29,4 +31,18 @@
          "multiply into the likelihood. Correct them in the data, or exclude the rows.", call. = FALSE)
   }
   ifelse(scored, ev * wt, 1)
+}
+
+# A job that predicts from hm's model stops when that model is weighted. Under
+# WEIGHT its cumulative hazard counts weighted events, a value per event rather
+# than patients, so exp(-H) is not a patient's survival and its expected deaths
+# are not comparable with deaths counted once each. `weight` is the WEIGHT the
+# hand-off's selection records, NULL for none; `source` names the hand-off.
+.stop_weighted_prediction <- function(weight, source) {
+  if (!is.null(weight)) {
+    stop("The model in ", source, " weights each event by WEIGHT (\"", weight, "\"), as PROC HAZARD's WEIGHT ",
+         "does. Its cumulative hazard counts weighted events, not patients, so its predicted survival is not a ",
+         "patient's survival and its expected deaths cannot be set against deaths counted once each.", call. = FALSE)
+  }
+  invisible(TRUE)
 }

@@ -165,3 +165,60 @@ test_that("hp stops on a weighted hz fit by its weight, not as rows that differ 
   }, error = conditionMessage)
   expect_false(grepl("WEIGHT|read different data", msg))
 })
+
+test_that("hz's conservation table counts start/stop rows from their start, weighted or not", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  data <- start_stop_data()  # nolint: object_usage_linter.
+  data$wt <- rep_len(c(1, 2, 3), nrow(data))
+  expect_gt(sum(data$iv_start > 0), 50L)
+  for (weighted in c(TRUE, FALSE)) {
+    choices <- c(start_stop_choices, if (weighted) list(WEIGHT = "wt"))  # nolint: object_usage_linter.
+    env <- hz_fit_run("noconserve", data = data, choices = choices)
+    utils::capture.output(hazard_run("hz", "tbl-conservation-binding", env))
+    rows <- env$d
+    w <- if (weighted) sas_form(rows) else rep(1, nrow(rows))
+    expect_true(env$conservation$applied[[1L]], info = weighted)
+    expect_equal(env$conservation$events[[1L]], sum(w * rows$dead), info = weighted)
+    # Conserved over the time at risk: each row adds w * (H(stop) - H(start)), so
+    # the excess is near zero. Counting H(stop) alone would add every row's
+    # hazard before its start.
+    expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3, label = weighted)
+    h <- function(t) unname(predict(env$fit_det, newdata = data.frame(time = t), type = "cumulative_hazard"))
+    expect_gt(sum(w * h(rows$iv_dead)) - env$conservation$events[[1L]], 1)
+  }
+})
+
+test_that("hs stops on a weighted hm model by its weight", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  lineage$selection$weight <- "wt"
+  hazard_upstream(root, lineage)
+  expect_error(hazard_downstream("hs-setup", root), "weights each event by WEIGHT (\"wt\")", fixed = TRUE)
+  # hs-score scores start/stop segments, so its weighted model is a start/stop one.
+  lineage$selection$start <- "iv_start"
+  hazard_upstream(root, lineage)
+  expect_error(hazard_downstream("hs-score", root), "weights each event by WEIGHT (\"wt\")", fixed = TRUE)
+  # The same model without the weight passes the guard: the stop is the weight's.
+  lineage$selection$weight <- NULL
+  hazard_upstream(root, lineage)
+  msg <- tryCatch({
+    hazard_downstream("hs-score", root)
+    "no error"
+  }, error = conditionMessage)
+  expect_false(grepl("WEIGHT", msg, fixed = TRUE))
+  expect_error(hvtiRtemplates:::.stop_weighted_prediction("wt", "the hm model for a"),
+               "^The model in the hm model for a weights each event")
+  expect_true(hvtiRtemplates:::.stop_weighted_prediction(NULL, "hm.rds"))
+  # hs-concordance reads each model's selection in a loop; its guard is on that record.
+  conc <- readLines(hazard_template("hs-concordance"), warn = FALSE)
+  expect_length(grep(".stop_weighted_prediction(.rec$weight,", conc, fixed = TRUE), 1L)
+})
+
+test_that(".sas_event_weights() reads a factor WEIGHT by its labels, not its level codes", {
+  d <- data.frame(dead = c(1, 1, 0), wt = factor(c("10", "2", "5")))
+  # Level codes would be 1 and 2 ("10" sorts before "2"); the labels are 10 and 2.
+  expect_identical(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), c(10, 2, 1))
+})

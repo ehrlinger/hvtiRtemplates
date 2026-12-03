@@ -241,11 +241,20 @@ test_that("hz carries WEIGHT into the template's WEIGHT, and writes NULL for a j
   sas <- function(stmt) c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;")
   # The translator writes weights = ifelse(DEAD > 0, DEAD * WT, 1): two variables,
   # which an earlier converter reported as "time or event could not be read".
-  out <- hz_migrate(sas("weight wt;"), name = "hz.weight.sas")
+  out <- hz_migrate(sas("weight wt;"), name = "hz.weight.sas", edit_built = function(d) {
+    d$wt <- 2
+    d
+  })
   env <- hz_choices(out$job)
   expect_identical(c(env$TIME, env$EVENT, env$WEIGHT), c("iv_dead", "dead", "wt"))
   expect_false("# EDIT: time and event for the rows this job analyses." %in% out$job)
   expect_false(any(grepl("could not be read|WEIGHT", hz_report_section(out$report, "Unresolved"))))
+  expect_false(any(grepl("# EDIT: WEIGHT", out$job, fixed = TRUE)))
+  # A WEIGHT the data does not hold is carried, and reported, rather than left to stop hz's first fit.
+  out <- hz_migrate(sas("weight wt;"), name = "hz.weight.sas")
+  expect_identical(hz_choices(out$job)$WEIGHT, "wt")
+  expect_true(any(grepl("WEIGHT names wt, which is not a column", hz_report_section(out$report, "Unresolved"))))
+  expect_true(any(grepl("# EDIT: WEIGHT names wt", out$job, fixed = TRUE)))
   out <- hz_migrate(sas(""), name = "hz.unweighted.sas")
   env <- hz_choices(out$job)
   expect_true(exists("WEIGHT", envir = env, inherits = FALSE))

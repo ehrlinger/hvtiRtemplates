@@ -292,6 +292,15 @@
       c("# EDIT: confirm EVENT is 0/1. PROC HAZARD weights a row by an EVENT count above 1, which",
         "# this template's response does not; the data was not read, so this was not checked.")
     }
+    # A WEIGHT the resolved data does not hold would stop hz at its first fit; say so here.
+    if (!is.null(resp_vars$weight) && !is.null(data) && !tolower(resp_vars$weight) %in% tolower(names(data))) {
+      unresolved <- rbind(unresolved, row(NA_integer_, "WEIGHT", paste0(
+        "WEIGHT names ", tolower(resp_vars$weight), ", which is not a column of the data; set WEIGHT to the column ",
+        "that holds the weights."
+      )))
+      weighting <- c(weighting, paste0("# EDIT: WEIGHT names ", tolower(resp_vars$weight), ", which is not a column of ",
+                                       "the data. Set it to the column that holds the weights."))
+    }
     regions[["hz-response"]] <- c("# Migrated from the SAS job's TIME and EVENT statements.", weighting,
                                   paste0("TIME   <- ", quote_r(as.character(args$time))),
                                   "",
