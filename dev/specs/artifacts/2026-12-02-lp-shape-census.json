@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-03",
+  "sas_programs": 803,
+  "sas_studies": 215,
+  "r_jobs": 551,
+  "template_copies_skipped": 14212,
+  "traversal_errors": 0,
+  "unreadable_candidates": 0,
+  "shapes": {
+    "mirror_histogram": {
+      "sas_programs": 0,
+      "sas_studies": 0,
+      "r_jobs": 186,
+      "r_studies": 105,
+      "sas_drawers": {}
+    },
+    "propensity_other": {
+      "sas_programs": 58,
+      "sas_studies": 40,
+      "r_jobs": 268,
+      "r_studies": 136,
+      "sas_drawers": {
+        "plot_macro": 51,
+        "gplot": 7,
+        "gchart": 1
+      }
+    },
+    "logistic_prediction": {
+      "sas_programs": 571,
+      "sas_studies": 152,
+      "r_jobs": 0,
+      "r_studies": 0,
+      "sas_drawers": {
+        "plot_macro": 548,
+        "none": 23,
+        "gplot": 1
+      }
+    },
+    "manual_review": {
+      "sas_programs": 0,
+      "sas_studies": 0,
+      "r_jobs": 0,
+      "r_studies": 0,
+      "sas_drawers": {}
+    },
+    "other": {
+      "sas_programs": 174,
+      "sas_studies": 86,
+      "r_jobs": 97,
+      "r_studies": 41,
+      "sas_drawers": {
+        "gplot": 96,
+        "plot_macro": 62,
+        "sgplot": 13,
+        "none": 5
+      }
+    }
+  }
+}
