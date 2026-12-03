@@ -416,3 +416,80 @@ test_that("the job renders two figures without MATCH and three with it, naming n
     }
   }
 })
+
+test_that("a 1:k match's matched bars sum match_wt, so each set's controls count as one patient", {
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  h <- lp_helpers()
+  s <- lp_scores()
+  # Treated 1, controls 1/2 or 1/3: the weights of a 1:k match.
+  s$match_wt <- ifelse(s$group == "treated", 1, ifelse(seq_len(nrow(s)) %% 2L == 0L, 1 / 2, 1 / 3))
+  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
+  mh <- h$mirror_hist(s, "matched", groups, 10)
+  expect_true(mh$meta$match_weighted)
+  expect_setequal(unique(mh$data$layer), c("Before", "Matched"))
+  expect_true(all(grepl("^(before|matched)_g[01]$", mh$data$fill_key)))
+  bins <- cut(100 * s$score, seq(0, 100, 10), right = TRUE, include.lowest = TRUE)
+  for (g in groups$levels) {
+    label <- groups$labels[groups$levels == g]
+    keep <- s$group == g & s$matched == 1L
+    want <- tapply(s$match_wt[keep], bins[keep], sum)
+    want[is.na(want)] <- 0
+    got <- mh$data$y[mh$data$layer == "Matched" & mh$data$group == label]
+    expect_equal(abs(got), as.numeric(want), info = g)
+  }
+  counts <- h$mirror_counts(mh, "matched")
+  expect_named(counts, c("group", "patients", "matched", "match_wt"))
+  for (g in groups$levels) {
+    keep <- s$group == g & s$matched == 1L
+    expect_identical(counts$matched[counts$group == groups$labels[groups$levels == g]], sum(keep), info = g)
+    expect_equal(counts$match_wt[counts$group == groups$labels[groups$levels == g]], sum(s$match_wt[keep]), info = g)
+  }
+  # Without match_wt the matched figure is the unweighted one, as before.
+  s$match_wt <- NULL
+  plain <- h$mirror_hist(s, "matched", groups, 10)
+  expect_false(plain$meta$match_weighted)
+  expect_named(h$mirror_counts(plain, "matched"), c("group", "patients", "matched"))
+})
+
+test_that("the join carries match_wt and stops on one that is not a cm-match weight", {
+  h <- lp_helpers()
+  bundle_ids <- paste0("d", 1:10)
+  flag <- rep(c(1, 0), 5L)
+  out <- h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(0.5, 10L))
+  expect_identical(out$match_wt, rep(0.5, 10L))
+  expect_null(h$mirror_join(bundle_ids, bundle_ids, flag)$match_wt)
+  # An unmatched patient's weight is never read.
+  expect_silent(h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(c(1, NA), 5L)))
+  for (bad in list(rep(c(0, 1), 5L), rep(c(2, 1), 5L), rep(c(NA, 1), 5L))) {
+    expect_error(h$mirror_join(bundle_ids, bundle_ids, flag, weight = bad), "^MATCH_WEIGHT must be above 0 and at most 1")
+  }
+})
+
+test_that("a MATCH dataset carrying match_wt stops without MATCH_WEIGHT, and draws weighted with it", {
+  local_child_chunks()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  d <- lp_data()
+  m <- d[, c("ccfid", "match")]
+  m$match_wt <- ifelse(m$match == 1L & d$treatment == "control", 1 / 2, ifelse(m$match == 1L, 1, NA))
+  s <- lp_fixture(c("MATCH <- \"match\"", "DATASET <- \"match_file\""))
+  utils::write.csv(m, file.path(s$root, "00_datasets", "match_file.csv"), row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(root = s$root, file = "match_file.csv", dataset = "match_file",
+                                                 role = "named", key_cols = "ccfid"))
+  expect_error(lm_eval_job(s$job), "Set MATCH_WEIGHT <- \"match_wt\" so the matched figure uses it")
+  src <- readLines(s$job, warn = FALSE)
+  writeLines(sub("^MATCH_WEIGHT <- .*$", "MATCH_WEIGHT <- \"match_wt\"", src), s$job)
+  env <- lm_eval_job(s$job)
+  counts <- env$mirror_counts(env$mh_matched, "matched")
+  ctl <- d$match == 1L & d$treatment == "control"
+  trt <- d$match == 1L & d$treatment == "treated"
+  expect_equal(counts$match_wt, c(sum(trt), sum(ctl) / 2))
+  expect_identical(counts$matched, c(sum(trt), sum(ctl)))
+})
+
+test_that("MATCH_WEIGHT without MATCH stops, naming MATCH", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  s <- lp_fixture("MATCH_WEIGHT <- \"match_wt\"")
+  expect_error(lm_eval_job(s$job), "^MATCH_WEIGHT needs MATCH")
+})
