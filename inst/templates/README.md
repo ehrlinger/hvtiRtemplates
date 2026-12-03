@@ -268,8 +268,16 @@ and the report pools what the chunks wrote. `bl`, `br` and `bc`'s runner calls
 `hvtiRbootstrap::boot_select()` with the fitter for its model and converts the
 result with `boot_bag()`. It supplies the four facts the screen cannot know:
 which terms are the base model, how many candidates were offered before any
-were dropped, the dataset manifest, and what was dropped. `hm`'s companion
-selection script is still not templated.
+were dropped, the dataset manifest, and what was dropped.
+
+**`hm`'s selection runner ships too.** `add_job("hm", ...)` writes
+`hm.<subject>.<type>.runner.R` beside the report. It runs after the `hz` job
+and before the `hm` report: it reads the rows and shapes `hz.rds` records, holds
+the shapes at `hz`'s estimates as SAS does while it screens, runs
+`TemporalHazard::hzr_stepwise()` over the candidates named for each phase, and
+saves `hm-selection.rds`. That file holds the path, the settings and, for each
+step, the two tables PROC HAZARD prints, the variables in the model and the
+variables not in it, and no row of data. It needs TemporalHazard 1.3.2.
 
 ⚠️ **None of `bl`, `br` and `bc` has been rendered against a screen a study ran.** No R
 job in the corpus calls `boot_select()` yet, so all three were gated on a
@@ -451,7 +459,7 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`,
-`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl` and `bh` from their supported legacy source shapes. `ac` reads the job's
+`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
 TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
 the same translator and points the job at its file and macro, `hp` reads the
@@ -460,7 +468,7 @@ the population matching from the job's `%USMATCHD` call, `bd` reads the
 `if ... then delete` statements of the master's DATA step into `EXCLUDE`, `lm` reads
 one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`, and `lg`
 reads the covariates, event and link from the job's `%LOGIT` and `%LOGITGR` calls, and `bl` reads the
-model and screen settings of the job's `%BOOTREG` call into its runner, and `bh` reads its `%HAZBOOT` call
+model and screen settings of the job's `%BOOTREG` call into its runner (`br` the same for `PROC=REG`), and `bh` reads its `%HAZBOOT` call
 and `%HMMODEL` the same way. A template with a runner gets the
 runner too, as from `add_job()`. It writes a report
 beside the job with evidence checksums, source lines, translated values, and

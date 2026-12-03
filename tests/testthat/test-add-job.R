@@ -362,13 +362,13 @@ test_that("template artifact paths follow a numbered study layout", {
   }
 })
 
-test_that("add_job writes the companion runner beside a bootstrap job, and only there", {
+test_that("add_job writes the companion runner beside a bootstrap or hm job, and only there", {
   # The runner is a job of its own that runs first; the report reads its bag.
   expect_setequal(list.files(system.file("runners", package = "hvtiRtemplates")),
-                  paste0(c("bl", "br", "bc", "bh"), "-runner.R"))
+                  paste0(c("bl", "br", "bc", "bh", "hm"), "-runner.R"))
   dir <- tempfile("newjob-")
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
-  for (prefix in c("bl", "br", "bc", "bh")) {
+  for (prefix in c("bl", "br", "bc", "bh", "hm")) {
     job <- add_job(prefix = prefix, subject = "dead_pa", type = "boot", root = dir)
     runner <- sub("[.]qmd$", ".runner.R", job)
     expect_identical(basename(runner), paste0(prefix, ".dead_pa.boot.runner.R"))
@@ -379,7 +379,7 @@ test_that("add_job writes the companion runner beside a bootstrap job, and only 
   }
   job <- add_job(prefix = "ac", subject = "dead_pa", type = "boot", root = dir)
   expect_false(any(grepl("[.]runner[.]R$", list.files(dirname(job)))))
-  expect_length(list.files(dir, pattern = "[.]runner[.]R$", recursive = TRUE), 4L)
+  expect_length(list.files(dir, pattern = "[.]runner[.]R$", recursive = TRUE), 5L)
 })
 
 test_that("add_job refuses to overwrite an existing runner, and writes nothing", {
