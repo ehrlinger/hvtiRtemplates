@@ -116,8 +116,8 @@ test_that("dc-tables stops when GROUPS names a record number under a name nobody
   expect_false(any(grepl("5500001", out, fixed = TRUE)))
 })
 
-test_that("vt-fit's out-of-distribution table shows counts, and survives a job with none", {
-  lines <- readLines(template_path("vt", "fit"), warn = FALSE)
+test_that("vt-eligibility's out-of-distribution table shows counts, and survives a job with none", {
+  lines <- readLines(template_path("vt", "eligibility"), warn = FALSE)
   start <- match("#| label: tbl-ood", lines)
   end <- start + match("```", lines[(start + 1L):length(lines)])
   code <- chunk_expression(lines[seq.int(start, end - 1L)], "tbl-ood")

@@ -1715,9 +1715,9 @@
     },
     {
       "prefix": "vt",
-      "qualifier": "fit",
-      "name": "Virtual twins: fit",
-      "description": "Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, with eligibility judged by a choice of methods.",
+      "qualifier": "eligibility",
+      "name": "Virtual twins: eligibility",
+      "description": "Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-fit.",
       "folder": "analyses",
       "family": "machine-learning",
       "kind": "job",
@@ -1733,13 +1733,42 @@
       "downstream": [],
       "workflows": [],
       "blocked_on": null,
+      "spec": "dev/specs/2026-12-02-vt-eligibility-design.md",
+      "note": "Released for review in a real study. Split out of vt-fit on 2026-12-02, so eligibility can be judged before the outcomes are built; upgrade_job() splits a vt-fit job written before then. The method helpers live in the template until hvtiRforests#1 gives them a package.",
+      "sas_breadth_jobs": null,
+      "disposition": "scaffold",
+      "uses": [
+        "hvtiRpropensity::ps_forest",
+        "hvtiRpropensity::ps_support",
+        "hvtiPlotR::hv_mirror_hist"
+      ]
+    },
+    {
+      "prefix": "vt",
+      "qualifier": "fit",
+      "name": "Virtual twins: fit",
+      "description": "Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible.",
+      "folder": "analyses",
+      "family": "machine-learning",
+      "kind": "job",
+      "status": "in-flight",
+      "batch": null,
+      "sas_breadth": null,
+      "r_exemplars": null,
+      "r_jobs": null,
+      "upstream": [
+        "vp-fit",
+        "vt-eligibility"
+      ],
+      "downstream": [],
+      "workflows": [],
+      "blocked_on": null,
       "spec": "dev/specs/2026-10-22-vt-virtual-twins-templates-design.md",
       "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-fit through vt-explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": [
         "hvtiRpropensity::ps_forest",
-        "hvtiRpropensity::ps_support",
         "hvtiPlotR::hv_rmst_curves",
         "hvtiRutilities::cache_fit"
       ]

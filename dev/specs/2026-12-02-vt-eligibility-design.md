@@ -215,3 +215,49 @@ only), and a callout in the report saying the file carries real IDs and how it m
 **E. Names (still open).** *Proposed:* qualifier `eligibility` (file `vt-eligibility.qmd`, job
 `vt.eligibility.<subject>.<type>.qmd`), default `SUBJECT <- "eligible"`, `TYPE <- "vt"`, saved file
 `elig.rds`, choice `ELIG_SET`.
+
+## As built, 2026-12-02
+
+Where the implementation differs from the sections above, and why. The sections above are left as
+agreed.
+
+- **The split keeps the set folder.** `upgrade_job()` names the new `vt-eligibility` job with the old
+  `vt-fit` job's subject and type, so its set is the folder `vt.rds` already sits in, and the
+  upgraded `vt-fit` reads `ELIG_SET <- "<subject>-<type>"`. A new study still defaults to
+  `SUBJECT <- "eligible"`. The old job's `NTREE` becomes `PS_NTREE`, so the propensity comparison is
+  the one it fitted.
+- **`vt-fit` applies the set's `AGE_CAP`.** Section 3 left the cap with eligibility. The forests
+  must see the ages that were judged, so `vt-fit` reads `age_cap` from the set and caps its own
+  data the same way.
+- **`KEY_VARS` draws two figures.** Numeric covariates are densities (`-key-vars`); factors are
+  shares by arm, saved apart (`-key-levels`), because one facet grid cannot hold both scales.
+- **`ps_support` is trimmed** to the ID, arm, `prob_t`, `weak_common` and `weak_caliper`.
+- **A second comparison rule, the matching caliper** (decided with the maintainer the same day).
+  Beside common support, `elig_caliper` flags a patient with no one in the other arm within 0.2
+  pooled standard deviations of the logit propensity score: the group's matching caliper (Austin
+  2011; the COMMENCE rule), computed as `hvtiRpropensity::ps_match(caliper_sd = 0.2, scale = "logit")`
+  does. It asks whether a partner exists, not whether 1:1 matching would pair them, since matching
+  without replacement leaves most of a larger arm unpaired whatever the overlap. A forest score of 0
+  or 1 is held half a tree's vote from the end before the logit. Like common support it never enters
+  the combined rule; it shows in the overlap and agreement tables, is saved as
+  `ps_caliper` and `ps_support$weak_caliper`, and reaches `vt-explain`'s sensitivity rules as any
+  `elig_*` column does.
+- **Figure 7 shades by the caliper.** The mirror histogram draws every patient white and the
+  patients with a partner within the caliper in the arm's color, the first arm above the axis.
+  `hv_mirror_hist()` draws the first of `group_levels` on top, the reverse of its help page; the
+  template sets its own fill scale until hvtiPlotR fixes both (a separate pull request).
+- **The run sheet narrows a catalog read to the job its rebuild text names.** `vt-fit` reads its
+  set through a path the sheet cannot see, so the catalog route had made every upstream job,
+  `vp-fit` included, a prerequisite of that read. A read whose `rebuild` names one candidate,
+  "the vt-eligibility job", now takes that one.
+- **Every figure colors a patient by the patient's own arm**, in `hv_group_palette()`'s colors,
+  with an out-of-distribution judgment in black and a patient in no arm in gray, so a reader
+  sees whose patients a rule flags without reading a legend. The density figures color each
+  curve by the arm being judged and rug the patients in their own arm's color. The map dims the
+  arm judged against. Asked for after the ST1319 render, as COMMENCE's figures were.
+- **A counts table follows every figure**: the judged patients each rule keeps and flags, by the
+  arm judged against, or, under the propensity and covariate figures, by arm. A figure shows
+  where the patients sit and the table says how many, so neither is read off the other.
+- **Checked on a real study.** On ST1319 (703 patients, gower and isolation), `vt-eligibility`
+  agreed with the old `vt-fit` on every patient, method and row, and its ID file matched the
+  one-off script's row for row.
