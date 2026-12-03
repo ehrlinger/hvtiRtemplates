@@ -410,3 +410,59 @@ start_stop_hm <- function(root, env, data) {
   }))
   invisible(env)
 }
+
+# ---- hm's companion selection runner -------------------------------------------
+
+# A study holding an hz fit, saved as hz.rds in the dead-hz set the runner reads.
+hm_runner_estate <- function(.local_envir = parent.frame()) {
+  data <- hazard_data()
+  root <- hazard_study(data, .local_envir = .local_envir)
+  cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
+  env <- globalenv()
+  before <- ls(env, all.names = TRUE)
+  withr::defer(rm(list = setdiff(ls(env, all.names = TRUE), before), envir = env), envir = .local_envir)
+  list2env(as.list(hazard_env(root), all.names = TRUE), envir = env)
+  suppressWarnings(utils::capture.output({
+    hazard_run("hz", c("set", "edit-study-choices"), env,
+               list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)))
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+                       "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
+                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+  }))
+  list(root = root, data = data)
+}
+
+hm_runner_settings <- function(...) {
+  utils::modifyList(list(FINISHED = TRUE, CANDIDATES = list(early = c("age", "x1", "male"),
+                                                            late = c("age", "x1", "male", "other"))),
+                    list(...))
+}
+
+# Run the runner add_job() writes beside an hm job, with `settings`. The job is
+# scaffolded once: add_job() refuses to overwrite it, so a second run reuses it.
+hm_run_runner <- function(root, settings = hm_runner_settings()) {
+  env <- new.env(parent = globalenv())
+  path <- sub("[.]qmd$", ".runner.R", hvtiRtemplates:::.job_path(
+    hvtiRtemplates:::.select_template(template_list(), "hm", NULL), "dead", "hz", root
+  ))
+  if (!file.exists(path)) suppressMessages(add_job("hm", "dead", "hz", root = root))
+  code <- parse(file = path, keep.source = FALSE)
+  withr::local_dir(root)
+  for (expr in code) {
+    name <- if (is.call(expr) && identical(expr[[1L]], quote(`<-`)) && is.name(expr[[2L]])) as.character(expr[[2L]]) else ""
+    if (name %in% names(settings)) {
+      assign(name, settings[[name]], envir = env)
+    } else {
+      suppressWarnings(suppressPackageStartupMessages(eval(expr, envir = env)))
+    }
+  }
+  env
+}
+
+skip_hm_runner <- function() {
+  testthat::skip_on_cran()
+  testthat::skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  testthat::skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard", .local_envir = parent.frame())
+  withr::local_package("hvtiRutilities", .local_envir = parent.frame())
+}

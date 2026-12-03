@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates, `lg` and `bl`, each interpreting its own source
+#' templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -66,15 +66,25 @@
 #' `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
 #' markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
 #' covariate the job derives before calibrating migrate nothing.
-#' A template with a companion runner (`bl`, `bh`, `br`, `bc`) gets its
+#' A template with a companion runner (`bl`, `bh`, `br`, `bc`, `hm`) gets its
 #' runner too, as from [add_job()], written with the job and refused with it
-#' if either already exists. The `bl` converter reads the job's one
+#' if either already exists. The `hm` runner is written as the template ships
+#' it, with its `EDIT:` markers; the `hm` converter fills the report only. The `bl` converter reads the job's one
 #' `%BOOTREG` call into the runner's `OUTCOME` and `POOL` (the model
 #' statement), `N_REP`, `SLE`, `SLS` and a positive `SEED`, and `DATASET` as
 #' `ac` reads it, and into the report's `EXPECT_BOOT`. A `PROC=` other than
 #' `LOGISTIC`, a selection the runner does not offer, a test run or a
 #' candidate the DATA steps make migrates nothing, or leaves the model's
 #' markers.
+#' The `br` converter is `bl`'s for a `PROC=REG` call, which `bl` refuses, and
+#' ignores `ORDER=`, as the macro does for any PROC but LOGISTIC.
+#' The `bh` converter reads the job's one `%HAZBOOT` call and its
+#' `%MACRO HMMODEL`, the latter through TemporalHazard's translator, into the
+#' runner's `POOL`, phases, base fit, scope, `SLENTRY`, `SLSTAY`, `MAX_STEPS`,
+#' a positive `SEED` and `DATASET`, and into the report's `EXPECT_BOOT` and
+#' `PHASE_OF`. The replicates per chunk stay the author's. Start/stop rows
+#' (`_TVC=1`), a fraction of the rows, a test run, a model the translator does
+#' not carry whole or a study copy of the macro migrates nothing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -456,7 +466,9 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lm\rpropensity_ordinal" = ".migrate_lm",
     "lm\rpropensity_nominal" = ".migrate_lm",
     "lg\r" = ".migrate_lg",
-    "bl\r" = ".migrate_bl"
+    "bl\r" = ".migrate_bl",
+    "bh\r" = ".migrate_bh",
+    "br\r" = ".migrate_br"
   )
 }
 

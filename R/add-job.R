@@ -59,7 +59,8 @@
 #' A template whose job runs from a companion script also writes that script
 #' beside the job, from `inst/runners/<name>-runner.R`: today the
 #' bootstrap reports `bl`, `br`, `bc` and `bh`, whose
-#' runner screens and saves the bag the report reads. The runner is named
+#' runner screens and saves the bag the report reads, and `hm`, whose runner
+#' runs the covariate selection the report prints. The runner is named
 #' `<prefix>[.<qualifier>].<subject>.<type>.runner.R`, gets the same `SUBJECT` and
 #' `TYPE` substitution, and is refused, like the job, if it already
 #' exists. Its study choices carry `EDIT:` markers for the author to

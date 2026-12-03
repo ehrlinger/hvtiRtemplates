@@ -323,7 +323,7 @@ exclusions: list(
       commented_code_linter = Inf,
       object_usage_linter = Inf
     ),
-    # The bootstrap runners add_job() writes beside bl, br, bc and bh are R
+    # The runners add_job() writes beside bl, br, bc, bh and hm are R
     # scripts, not templates, but their study choices are SCREAMING_CASE for the
     # same reason a template's are. Only object_name_linter is excluded: they
     # hold no commented code and call no function lintr cannot see.
@@ -331,6 +331,7 @@ exclusions: list(
     "inst/runners/br-runner.R" = list(object_name_linter = Inf),
     "inst/runners/bc-runner.R" = list(object_name_linter = Inf),
     "inst/runners/bh-runner.R" = list(object_name_linter = Inf),
+    "inst/runners/hm-runner.R" = list(object_name_linter = Inf),
     # A design article whose chunks are not run. Its study choices are
     # SCREAMING_CASE as a template's are, and it calls functions that are not
     # built yet (hvtiRdatabuild's vars primitives, join_artifact()), so

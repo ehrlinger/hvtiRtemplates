@@ -37,7 +37,7 @@ test_that("every study choice in a runner is marked EDIT", {
   # markers a template's do. Every setting assigned in capitals, other than the
   # set markers add_job() writes, sits under a comment block holding one.
   tok <- paste0("ED", "IT", ":")
-  for (prefix in boot_all) {
+  for (prefix in c(boot_all, "hm")) {
     src <- readLines(hvtiRtemplates:::.runner_template(prefix), warn = FALSE)
     settings <- setdiff(grep("^[A-Z_]+ +<- ", src), grep("^(SUBJECT|TYPE) +<- ", src))
     expect_gt(length(settings), 0L)
