@@ -258,6 +258,10 @@ agreed.
 - **A counts table follows every figure**: the judged patients each rule keeps and flags, by the
   arm judged against, or, under the propensity and covariate figures, by arm. A figure shows
   where the patients sit and the table says how many, so neither is read off the other.
+- **Review fixes (2026-12-03).** `vt-fit` compares the set's `IMPUTATION` and `IMPUTATION_USE` with its own and
+  refuses a mismatch: a stacked imputed file has one hash for every completed dataset, so the hash, ID and arm
+  checks all pass for imputation 1 against imputation 2. The identifiability check moved after the last counts table
+  and reads each one, kept by `vt_fig_keep()` as it prints, so a small cell under a figure is flagged.
 - **Checked on a real study.** On ST1319 (703 patients, gower and isolation), `vt-eligibility`
   agreed with the old `vt-fit` on every patient, method and row, and its ID file matched the
   one-off script's row for row.

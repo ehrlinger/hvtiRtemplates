@@ -307,3 +307,17 @@ test_that("every figure colors patients by their own arm, flagged in black, and 
   expect_identical(sum(pts$colour == "black"), sum(!env$.elig_rows$in_distribution))
   expect_true(all(unname(hvtiPlotR::hv_group_palette(c("A", "B"))) %in% pts$colour))
 })
+
+test_that("vt-fit refuses an eligibility set judged on another imputation of the same stacked file", {
+  skip_on_cran()
+  d1 <- vt_data()
+  d1$imp <- 1L
+  d2 <- vt_data()
+  d2$imp <- 2L
+  d2$xs <- d2$xs + 100
+  # One file, so its hash, the patients and their arms all match: only the completed dataset differs.
+  ch <- utils::modifyList(vt_choices, list(IMPUTATION = "imp", IMPUTATION_USE = 2L))
+  elig <- vt_elig_for_fit(utils::modifyList(ch, list(IMPUTATION_USE = 1L)))
+  expect_error(vt_fit_first(data = rbind(d1, d2), choices = ch, elig = elig),
+               "judged on imp = 1, and this job reads imp = 2", fixed = TRUE)
+})

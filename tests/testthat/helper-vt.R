@@ -49,10 +49,11 @@ vt_elig_choices <- list(
 # Every chunk of vt-eligibility, in order. Not "provenance": that chunk refuses to run outside a render.
 vt_elig_labels <- c("setup", "edit-study-choices", "tbl-data", "eligibility-vars", "ood", "eligibility", "tbl-ood",
                     "plot-helpers", "fig-ood", "tbl-ood-counts", "tbl-isolation-sensitivity", "tbl-outside-range", "tbl-overlap",
-                    "tbl-agreement", "identifiability", "fig-gower-density", "tbl-gower-density-counts", "fig-isolation-density",
+                    "tbl-agreement", "fig-gower-density", "tbl-gower-density-counts", "fig-isolation-density",
                     "tbl-isolation-density-counts", "fig-gower-isolation", "tbl-gower-isolation-counts", "fig-distance-strip",
                     "tbl-distance-strip-counts", "fig-mds", "tbl-mds-counts", "fig-propensity", "tbl-propensity-counts",
-                    "fig-key-vars", "tbl-key-vars-counts", "save", "export-ids")
+                    "fig-key-vars", "tbl-key-vars-counts", "identifiability", "save",
+                    "export-ids")
 
 # vt-eligibility run on `data` in a fixture study, through `labels`.
 vt_elig_first <- function(data = vt_data(), choices = vt_elig_choices, labels = vt_elig_labels,

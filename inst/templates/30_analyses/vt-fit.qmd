@@ -321,6 +321,17 @@ if (!file.exists(.elig_path)) {
 if (!identical(.elig_set$settings$id_key, hvtiRtemplates:::.id_key_fingerprint(.id_key))) {
   stop("The eligibility set ", ELIG_SET, " was digested under a different study key. Re-render it.", call. = FALSE)
 }
+# A stacked imputed file holds every completed dataset under one hash, so the hash check below cannot tell
+# imputation 1 from imputation 2: compare the completed dataset itself, or the flags were judged on other values.
+.imp_set <- .elig_set$settings[c("imputation", "imputation_use")]
+.imp_now <- list(imputation = IMPUTATION, imputation_use = if (!is.null(IMPUTATION)) IMPUTATION_USE)
+if (is.null(.imp_set$imputation)) .imp_set$imputation_use <- NULL
+if (!identical(.imp_set$imputation, .imp_now$imputation) ||
+      !identical(as.character(.imp_set$imputation_use), as.character(.imp_now$imputation_use))) {
+  .imp_say <- function(x) if (is.null(x$imputation)) "no imputation" else paste0(x$imputation, " = ", x$imputation_use)
+  stop("The eligibility set ", ELIG_SET, " was judged on ", .imp_say(.imp_set), ", and this job reads ",
+       .imp_say(.imp_now), ". Set IMPUTATION and IMPUTATION_USE alike in both jobs.", call. = FALSE)
+}
 .sha_now <- c(job_data$provenance$sha256, job_data$provenance_join$sha256)
 .sha_set <- unlist(lapply(.elig_read$lineage$data, function(x) x$sha256))
 if (length(setdiff(.sha_now, .sha_set))) {

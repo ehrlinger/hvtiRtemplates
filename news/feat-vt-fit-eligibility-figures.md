@@ -8,7 +8,8 @@
   against), the propensity comparison as a mirror histogram, and chosen
   covariates by arm (`KEY_VARS`). Every figure colors a patient by the
   patient's own arm, flagged in black, and a table under each counts the
-  patients its rule keeps and flags. It saves an eligibility set, `elig.rds`, with
+  patients its rule keeps and flags. The report's identifiability check reads
+  those tables too. It saves an eligibility set, `elig.rds`, with
   each patient's verdict. With `EXPORT_IDS <- TRUE` it also writes
   `eligibility-ids.csv` beside the set, mapping each verdict back to the study
   ID. It refuses an MRN or eMRN ID and stops when the study key has changed or
@@ -22,8 +23,9 @@
   `vt-explain` shows the contrast under it as it does under each `elig_*` rule.
 - `vt-fit` reads its eligibility from that set, named in `ELIG_SET`, and no
   longer judges it. It stops when a patient it models is missing from the set
-  or sits in the other arm there, and counts the set's patients it does not
-  model. `TIME <- NULL` now stops and names `vt-eligibility`, the job that runs
+  or sits in the other arm there, or when the set was judged on another
+  imputation (`IMPUTATION`, `IMPUTATION_USE`) than the one it reads, and counts
+  the set's patients it does not model. `TIME <- NULL` now stops and names `vt-eligibility`, the job that runs
   eligibility alone.
 - `upgrade_job()` splits a `vt-fit` job from before this change: its
   eligibility choices go to a new `vt-eligibility` job beside it, and the

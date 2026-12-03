@@ -834,7 +834,7 @@ vt_judged <- function(against_arm) {
 .judged_colors <- stats::setNames(rev(hvtiPlotR::hv_group_palette(ARMS)), vt_judged(ARMS))
 # The table under a figure, as the data frame its tbl- chunk prints: the judged patients its rule keeps and flags,
 # by the arm judged against, and by the rule when the figure draws several. Counts only. The identifiability check
-# runs before these tables and does not read them, so a small cell in one is not flagged there.
+# reads them after the last one; see vt_fig_keep().
 vt_fig_counts <- function(against, in_dist, rule = NULL) {
   out <- data.frame(Rule = character(), `Judged against` = character(), `In distribution` = integer(),
                     `Out of distribution` = integer(), Patients = integer(), check.names = FALSE)
@@ -850,6 +850,13 @@ vt_fig_counts <- function(against, in_dist, rule = NULL) {
   }
   if (is.null(rule)) out$Rule <- NULL
   out
+}
+# Each counts table is kept as it is printed, so the identifiability check, which runs after the last of them,
+# reads every count the report shows.
+.fig_counts <- new.env()
+vt_fig_keep <- function(name, x) {
+  assign(name, x, envir = .fig_counts)
+  x
 }
 # The combined verdict for each patient against each arm: under "any" a patient is
 # in distribution for an arm only when every method keeps them, under "all" when any does.
@@ -885,8 +892,8 @@ save_figure(.fig, "vt-eligibility-ranked")
 ```{r}
 #| label: tbl-ood-counts
 #| tbl-cap: "The figure above, counted: judged patients in and out of distribution by each method."
-knitr::kable(vt_fig_counts(paste("Judged against", .plot$arm), .plot$in_distribution, rule = .plot$method),
-             row.names = FALSE)
+.n <- vt_fig_counts(paste("Judged against", .plot$arm), .plot$in_distribution, rule = .plot$method)
+knitr::kable(vt_fig_keep("counts under the ranked figure", .n), row.names = FALSE)
 ```
 
 ```{r}
@@ -958,20 +965,6 @@ knitr::kable(.overlap$combinations, row.names = FALSE)
 knitr::kable(.overlap$pairs, row.names = FALSE)
 ```
 
-```{r}
-#| label: identifiability
-#| eval: true
-#| results: asis
-# Flags what a reader could learn about one patient, by column and count. It changes no number.
-# What this report counts: patients by arm, the patients each method flags against each arm, and the
-# patients under each set of flagging rules. The rows behind them stay in elig.rds.
-cat(hvtiRtemplates:::.identifiability_notice(rbind(
-  hvtiRtemplates:::.identifiability_counts(.counts$Patients, "patients by arm"),
-  hvtiRtemplates:::.identifiability_counts(.ood_counts, "out of distribution, by method and arm"),
-  hvtiRtemplates:::.identifiability_counts(as.matrix(.overlap$combinations[-1L]), "patients by the rules that flag them")
-)))
-```
-
 ### The judgment, drawn
 
 The figures below draw what the tables count, in the forms the virtual-twins
@@ -1011,7 +1004,10 @@ if (!"gower" %in% .methods) {
 ```{r}
 #| label: tbl-gower-density-counts
 #| tbl-cap: "The figure above, counted: judged patients in and out of distribution by Gower."
-if ("gower" %in% .methods) knitr::kable(vt_fig_counts(.g$against, .g$in_distribution), row.names = FALSE)
+if ("gower" %in% .methods) {
+  .n <- vt_fig_counts(.g$against, .g$in_distribution)
+  knitr::kable(vt_fig_keep("counts under the Gower density figure", .n), row.names = FALSE)
+}
 ```
 
 ```{r}
@@ -1046,7 +1042,10 @@ if (!"isolation" %in% .methods) {
 ```{r}
 #| label: tbl-isolation-density-counts
 #| tbl-cap: "The figure above, counted: judged patients in and out of distribution by the isolation forest."
-if ("isolation" %in% .methods) knitr::kable(vt_fig_counts(.g$against, .g$in_distribution), row.names = FALSE)
+if ("isolation" %in% .methods) {
+  .n <- vt_fig_counts(.g$against, .g$in_distribution)
+  knitr::kable(vt_fig_keep("counts under the isolation density figure", .n), row.names = FALSE)
+}
 ```
 
 ```{r}
@@ -1084,7 +1083,8 @@ if (!all(c("gower", "isolation") %in% .methods)) {
 #| label: tbl-gower-isolation-counts
 #| tbl-cap: !expr 'paste0("The figure above, counted: judged patients the combined rule (", COMBINE, ") keeps and flags.")'
 if (all(c("gower", "isolation") %in% .methods)) {
-  knitr::kable(vt_fig_counts(.gi$against, .gi$in_distribution), row.names = FALSE)
+  .n <- vt_fig_counts(.gi$against, .gi$in_distribution)
+  knitr::kable(vt_fig_keep("counts under the Gower against isolation figure", .n), row.names = FALSE)
 }
 ```
 
@@ -1116,7 +1116,10 @@ if (!"gower" %in% .methods) {
 ```{r}
 #| label: tbl-distance-strip-counts
 #| tbl-cap: "The figure above, counted: judged patients in and out of distribution by Gower."
-if ("gower" %in% .methods) knitr::kable(vt_fig_counts(.g$against, .g$in_distribution), row.names = FALSE)
+if ("gower" %in% .methods) {
+  .n <- vt_fig_counts(.g$against, .g$in_distribution)
+  knitr::kable(vt_fig_keep("counts under the distance strip", .n), row.names = FALSE)
+}
 ```
 
 ```{r}
@@ -1161,7 +1164,8 @@ save_figure(.fig, "vt-eligibility-mds", width = 6.5, height = 4.5)
 #| label: tbl-mds-counts
 #| tbl-cap: !expr 'paste0("The figure above, counted: judged patients the combined rule (", COMBINE, ") keeps and flags.")'
 .judged_map <- .map[!.map$reference, , drop = FALSE]
-knitr::kable(vt_fig_counts(.judged_map$against, .judged_map$role == "In distribution"), row.names = FALSE)
+.n <- vt_fig_counts(.judged_map$against, .judged_map$role == "In distribution")
+knitr::kable(vt_fig_keep("counts under the map", .n), row.names = FALSE)
 ```
 
 ```{r}
@@ -1193,14 +1197,14 @@ save_figure(.fig, "vt-eligibility-propensity")
 #|   and outside the range both arms occupy."
 # Patients with an arm and a propensity score: those the figure draws.
 .ps_n <- .support[!is.na(.support$prob_t), , drop = FALSE]
-knitr::kable(data.frame(
+knitr::kable(vt_fig_keep("counts under the propensity figure", data.frame(
   Arm = ARMS,
   Patients = vapply(ARMS, function(a) sum(.ps_n[[ARM]] == a), integer(1L)),
   `Match within the caliper` = vapply(ARMS, function(a) sum(.ps_n[[ARM]] == a & .ps_n$weak_caliper %in% FALSE), integer(1L)),
   `No match within the caliper` = vapply(ARMS, function(a) sum(.ps_n[[ARM]] == a & .ps_n$weak_caliper %in% TRUE), integer(1L)),
   `Outside common support` = vapply(ARMS, function(a) sum(.ps_n[[ARM]] == a & .ps_n$weak_common %in% TRUE), integer(1L)),
   check.names = FALSE
-), row.names = FALSE)
+)), row.names = FALSE)
 ```
 
 ```{r}
@@ -1257,13 +1261,32 @@ if (is.null(KEY_VARS)) {
 # The patients the covariates above are drawn for, by the combined rule's verdict.
 if (!is.null(KEY_VARS)) {
   .kv_arm <- vt_own(.elig$ID)
-  knitr::kable(data.frame(
+  knitr::kable(vt_fig_keep("counts under the covariate figures", data.frame(
     Arm = ARMS,
     Eligible = vapply(ARMS, function(a) sum(.kv_arm == a & .elig$elig), integer(1L)),
     Flagged = vapply(ARMS, function(a) sum(.kv_arm == a & !.elig$elig), integer(1L)),
     Patients = vapply(ARMS, function(a) sum(.kv_arm == a), integer(1L))
-  ), row.names = FALSE)
+  )), row.names = FALSE)
 }
+```
+
+```{r}
+#| label: identifiability
+#| eval: true
+#| results: asis
+# Flags what a reader could learn about one patient, by column and count. It changes no number.
+# What this report counts: patients by arm, the patients each method flags against each arm, and the
+# patients under each set of flagging rules, and every table under a figure. It runs after the last of those
+# tables, so it reads them all. The rows behind them stay in elig.rds.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(.counts$Patients, "patients by arm"),
+  hvtiRtemplates:::.identifiability_counts(.ood_counts, "out of distribution, by method and arm"),
+  hvtiRtemplates:::.identifiability_counts(as.matrix(.overlap$combinations[-1L]), "patients by the rules that flag them"),
+  do.call(base::rbind, lapply(ls(.fig_counts), function(n) {
+    x <- get(n, envir = .fig_counts)
+    hvtiRtemplates:::.identifiability_counts(as.matrix(x[vapply(x, is.numeric, NA)]), n)
+  }))
+)))
 ```
 
 ## Handoff

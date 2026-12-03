@@ -915,7 +915,7 @@ test_that("vt-eligibility checks its printed counts for small cells", {
   withr::defer(assign("identifiability", old, envir = hvtiRtemplates:::.run_state))
   assign("identifiability", NULL, envir = hvtiRtemplates:::.run_state)
   out <- utils::capture.output(
-    vt_elig_first(data = d, labels = c(vt_elig_core[-7], "tbl-ood", "tbl-overlap", "identifiability"))
+    vt_elig_first(data = d, labels = c(vt_elig_core[-7], "tbl-ood", "tbl-overlap", "plot-helpers", "identifiability"))
   )
   expect_true(any(grepl("Before this goes in a manuscript", out, fixed = TRUE)))
   expect_true("patients by arm" %in% hvtiRtemplates:::.run_state$identifiability$column)

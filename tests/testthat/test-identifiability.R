@@ -269,16 +269,22 @@ test_that("vt-fit counts its arms, events, numbers at risk and eligible patients
   expect_equal(f[["small patients eligible and flagged, by arm"]], 1L)
 })
 
-test_that("vt-eligibility counts its arms, the patients each method flags and each set of flagging rules", {
+test_that("vt-eligibility counts its arms, the patients each method flags, each set of rules and each figure's table", {
+  # The tables under the figures, kept by vt_fig_keep() as they print: only the numeric columns are counts.
+  fig_counts <- new.env()
+  assign("counts under the map", data.frame(`Judged against` = c("x", "y"), `In distribution` = c(40L, 50L),
+                                            `Out of distribution` = c(2L, 0L), check.names = FALSE), envir = fig_counts)
   env <- list(
     .counts = data.frame(Patients = c(15L, 16L, 3L)),
     .ood_counts = table(c("g", "g"), c("x", "y")),
-    .overlap = list(combinations = data.frame(flagged_by = c("none", "gower"), x = c(20L, 1L), y = c(30L, 0L)))
+    .overlap = list(combinations = data.frame(flagged_by = c("none", "gower"), x = c(20L, 1L), y = c(30L, 0L))),
+    .fig_counts = fig_counts
   )
   f <- identifiability_chunk(template_path("vt", "eligibility"), env)
   expect_equal(f[["small patients by arm"]], 1L)
   expect_equal(f[["small out of distribution, by method and arm"]], 2L)
   expect_equal(f[["small patients by the rules that flag them"]], 1L)
+  expect_equal(f[["small counts under the map"]], 1L)
 })
 
 test_that("vt-explain counts each table's patients, and a level beside the few a twin favors", {
