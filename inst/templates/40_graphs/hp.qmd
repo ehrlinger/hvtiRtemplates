@@ -70,8 +70,8 @@ suppressPackageStartupMessages({
 })
 # The survival and hazard figures draw with hvtiPlotR, which carries the dashed
 # limits, the bars at chosen times and the axes crossing at the origin.
-if (!requireNamespace("hvtiPlotR", quietly = TRUE) || utils::packageVersion("hvtiPlotR") < "2.8.25") {
-  stop("This job needs hvtiPlotR >= 2.8.25 for hv_hazard(bars =) and hv_axes_origin().", call. = FALSE)
+if (!requireNamespace("hvtiPlotR", quietly = TRUE) || utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_hazard(bars =) and hv_axes_origin().", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or

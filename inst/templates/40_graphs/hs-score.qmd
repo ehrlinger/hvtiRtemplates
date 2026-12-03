@@ -78,8 +78,8 @@ suppressPackageStartupMessages({
 # 1.2.13 is the floor hm sets for a start/stop fit, and the one this job's
 # tests run against. An hm.rds of start/stop rows was written by 1.2.13 or
 # later, and a reader older than its writer is not a pairing anyone tested.
-if (utils::packageVersion("TemporalHazard") < "1.2.13") {
-  stop("This job needs TemporalHazard >= 1.2.13; ",
+if (utils::packageVersion("TemporalHazard") < "1.3.2") {
+  stop("This job needs TemporalHazard >= 1.3.2; ",
        utils::packageVersion("TemporalHazard"), " is installed. ",
        "hm fits start/stop rows only from 1.2.13.\n",
        "Update it, then re-render.", call. = FALSE)
