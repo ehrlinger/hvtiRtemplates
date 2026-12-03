@@ -167,6 +167,14 @@ MAX_STEPS <- 50      # SAS maxsteps=
 DECILE_TIME <- 10
 # MIGRATE-END: hm-deciles
 
+# Optional: the variables the final model is checked against, as a SAS job's
+# %check step scored them (selection forward with maxsteps=0, the model's
+# variables forced in with /I). One entry per phase, as COVARIATES, e.g.
+# list(early = c("age", "hx_chf"), late = c("age", "creat_pr")). NULL offers
+# every other column of the cohort to every phase, the screen for anything the
+# model missed. A variable already in a phase is not scored in that phase.
+CANDIDATES <- NULL
+
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
@@ -797,6 +805,89 @@ knitr::kable(V_sas, digits = 6)
 # predictions are tight, and it is the table to read before dropping one of them.
 R_sas <- stats::cov2cor(V_sas)
 knitr::kable(R_sas, digits = 4)
+```
+
+### Variables not in the model
+
+The table a SAS `%check` step printed: every candidate left out of the final model, scored
+against it phase by phase, as PROC HAZARD's "Summary of Variables not in the Model (Based on
+Q Statistics)". A small p is a variable the model may have missed. The model is not refitted
+for any candidate, so the estimate is the one-step approximation of the coefficient it would
+take, and Q is the square of z.
+
+⚠️ **A candidate with a missing value is not scored here.** Its row reads `missing_values`.
+SAS fits its `%check` on the rows complete in every variable it lists, so it scores such a
+candidate on fewer patients, and the two tables differ on that row. To compare them, list in
+`CANDIDATES` columns the dataset build has filled, or fill them for screening first.
+
+```{r}
+#| label: tbl-not-in-model
+#| tbl-cap: "Variables not in the final model, scored against it by phase, with Q statistics"
+# hzr_score_candidates() reads each candidate from the data the model was fitted
+# on, row by row, so the candidates are added to that data in its own order;
+# d and fit_env$dd hold the same rows in the same order. A candidate column is
+# converted as the model's own were, so a factor of numbers enters as a number.
+# Read `reason` before skipping a row with no statistics: information_indefinite,
+# information_nonpositive and coefficient_diverging are what a LARGE effect looks
+# like at a coefficient of zero, so those rows are often the strongest on offer.
+# SAS declines the same candidates, flagging them ****.
+.phases <- names(hz_art$phases)
+# The outcome columns are not candidates: the response, and the death hz named
+# when EVENT is something else, whose time and flag would only restate it. Nor
+# are the patient identifier and the key, which the read resolved. A covariate
+# of one phase stays in the pool, to be scored in the phases that lack it.
+.sel <- attr(job_data$record, "selection")
+.pool <- setdiff(names(d), c(START, TIME, EVENT, .censoring$death, .censoring$death_time, .sel$id, .sel$key,
+                             setdiff(names(fit_env$dd), unlist(COVARIATES))))
+# A score is for a number. A text or date column, of which a built dataset has
+# many, cannot be scored as it stands, so the default leaves it out; a column
+# CANDIDATES names must be one, and the job says which is not.
+.num <- covariates_to_numeric(d[.pool], .pool)
+.numeric <- .pool[vapply(.num, function(x) is.numeric(x) || is.logical(x), logical(1))]
+.offer <- if (is.null(CANDIDATES)) stats::setNames(rep(list(.numeric), length(.phases)), .phases) else CANDIDATES
+# Each entry names one phase, once, as COVARIATES must: a misspelled phase would
+# otherwise drop its candidates without a word.
+.names <- names(.offer)
+if (!is.list(.offer) || is.null(.names) || anyNA(.names) || !all(nzchar(.names)) || anyDuplicated(.names)) {
+  stop("Name every CANDIDATES entry by its phase, once each, e.g. list(early = c(\"age\"), late = c(\"age\")).",
+       call. = FALSE)
+}
+.unknown <- setdiff(.names, .phases)
+if (length(.unknown)) {
+  stop("CANDIDATES names phases the hz fit does not have: ", paste(.unknown, collapse = ", "),
+       ". Its phases are ", paste(.phases, collapse = ", "), ".", call. = FALSE)
+}
+.unknown <- setdiff(unlist(.offer), names(d))
+if (length(.unknown)) {
+  stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".", call. = FALSE)
+}
+.outside <- setdiff(unlist(.offer), .pool)
+if (length(.outside)) {
+  stop("CANDIDATES names the response, a death column, the patient identifier or the key, none of which is ",
+       "a candidate: ", paste(.outside, collapse = ", "), ".", call. = FALSE)
+}
+.text <- setdiff(unlist(.offer), .numeric)
+if (length(.text)) {
+  stop("CANDIDATES names columns that are not numbers, which cannot be scored: ", paste(.text, collapse = ", "),
+       ". Recode each into numeric indicators in the dataset build, and name those.", call. = FALSE)
+}
+.scope <- lapply(stats::setNames(nm = names(.offer)), function(p) {
+  v <- setdiff(.offer[[p]], COVARIATES[[p]])
+  if (length(v)) stats::as.formula(paste("~", paste0("`", v, "`", collapse = " + ")))
+})
+.scope <- .scope[!vapply(.scope, is.null, logical(1))]
+.cand <- unique(unlist(lapply(.scope, all.vars)))
+if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE)) {
+  not_in_model <- data.frame(note = paste("Scoring candidates needs hzr_score_candidates(), added to TemporalHazard",
+                                          "after its 1.3.1 release; the installed build does not have it."))
+} else if (!length(.cand)) {
+  not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
+} else {
+  .data <- cbind(fit_env$dd, .num[setdiff(.cand, names(fit_env$dd))])
+  not_in_model <- hzr_score_candidates(reported, scope = .scope, data = .data)
+  not_in_model$p_value <- hvtiRtemplates:::.format_p(not_in_model$p_value)
+}
+knitr::kable(not_in_model, digits = 6, row.names = FALSE)
 ```
 
 ## Selection

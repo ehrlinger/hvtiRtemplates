@@ -59,3 +59,56 @@ test_that("hm moves a free nu, m or eta onto SAS's ln(|x|) scale by the Jacobian
   late <- env$theta_sas$parameter[env$theta_sas$phase == "late"]
   expect_lt(match("L4", late), match("L0", late))
 })
+
+test_that("hm scores the variables left out of the final model, phase by phase, as a SAS %check does", {
+  skip_on_cran()
+  skip_concordance()
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  skip_if_not(exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE),
+              "this TemporalHazard has no hzr_score_candidates()")
+  concordance_estate()
+  env <- globalenv()
+  utils::capture.output(suppressWarnings(hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-not-in-model"), env)))
+  nim <- env$not_in_model
+  # CANDIDATES NULL offers every other numeric cohort column: not the patient identifier, nor the
+  # text column `group`;
+  # a variable already in a phase is not scored there.
+  expect_identical(nim$variable[nim$phase == "early"], c("age", "male", "other"))
+  expect_identical(nim$variable[nim$phase == "late"], c("male", "other"))
+  # The scores are TemporalHazard's, on the model as reported.
+  data <- cbind(env$fit_env$dd, env$d[c("male", "other")])
+  direct <- TemporalHazard::hzr_score_candidates(env$reported, data = data,
+                                                 scope = list(early = ~ age + male, late = ~ male))
+  at <- match(paste(direct$phase, direct$variable), paste(nim$phase, nim$variable))
+  expect_equal(nim$estimate[at], direct$estimate)
+  expect_equal(nim$q_stat[at], direct$q_stat)
+  expect_equal(nim$q_stat[at], direct$z_stat^2)
+
+  # CANDIDATES narrows the screen, per phase.
+  env$CANDIDATES <- list(late = c("male", "x1"))
+  utils::capture.output(suppressWarnings(hazard_run("hm", "tbl-not-in-model", env)))
+  expect_identical(paste(env$not_in_model$phase, env$not_in_model$variable), "late male")
+  # A phase name that is misspelled, missing or repeated stops the job rather than drop its candidates.
+  env$CANDIDATES <- list(eraly = "age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "CANDIDATES names phases the hz fit does not have: eraly")
+  env$CANDIDATES <- list("age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
+  env$CANDIDATES <- list(late = "age", late = "male")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
+  env$CANDIDATES <- c(late = "age")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "Name every CANDIDATES entry by its phase")
+  # A candidate the cohort does not have stops the job, naming it.
+  env$CANDIDATES <- list(late = "lvef")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "CANDIDATES names columns the cohort does not have: lvef")
+  # The patient identifier is never a candidate, named or not.
+  env$CANDIDATES <- list(late = "ccfid")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "none of which is a candidate: ccfid")
+  # A text column named there stops the job, naming it, rather than in TemporalHazard.
+  env$CANDIDATES <- list(late = "group")
+  expect_error(hazard_run("hm", "tbl-not-in-model", env), "not numbers, which cannot be scored: group")
+  # Nothing left to score is a note, not an error.
+  env$CANDIDATES <- list(early = "x1", late = c("x1", "age"))
+  utils::capture.output(hazard_run("hm", "tbl-not-in-model", env))
+  expect_identical(env$not_in_model$note, "No candidate is left out of the model in any phase.")
+})
