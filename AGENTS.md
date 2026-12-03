@@ -1,7 +1,7 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy that names them.
-Thirty exports across 66 source files (counted at 1.6.3 prep), in five groups:
+Thirty exports across 80 source files (counted at 1.7.0 prep), in five groups:
 - the taxonomy and catalog: `hvti_taxonomy()`, `hvti_non_prefixes()`, `template_list()`, `template_path()`
   and `template_catalog()`;
 - scaffolding and upgrading jobs: `add_job()`, `open_job()`, `migrate_job()`, `upgrade_job()`,
@@ -113,7 +113,7 @@ by counting assertions: revert the code and confirm the new tests go red.
   ⚠️ Its sibling `hvtiRutilities` does the **opposite**: an explicit index that *errors* on a
   missing topic. Two packages, inverted conventions. Do not carry a habit across.
 - **Lines are 135 characters here, not 80.** `.lintr` raises `line_length_linter` because
-  `hvti_taxonomy()` is a data table written as code — 42 column-aligned rows whose alignment
+  `hvti_taxonomy()` is a data table written as code — 49 column-aligned rows whose alignment
   is the only thing making them legible. Every other default linter is on and enforced,
   `commas_linter` included: it has already caught taxonomy rows whose alignment slipped.
   ⚠️ `hvtiRutilities` enforces 80. Check `.lintr` before assuming a width.
@@ -193,8 +193,10 @@ cannot search. Decided 2026-09-02, see
 queued `dp-variable` and `dp-boxplot` rows became `dc-*`. The queued `dp-spaghetti` and
 `dp-procs` rows were left under `dp`, undecided. The taxonomy row stays because thousands
 of legacy corpus jobs are named `dp.*` and `job_census()` counts them. The old template names
-are aliases listed under `renamed` in `inst/extdata/templates.json`: they resolve to the new
-template with a deprecation warning for one release, then go. A rename is not a deprecation:
+are listed under `renamed` in `inst/extdata/templates.json`. They resolved to the new template with
+a warning for the releases after the rename, and are now an error that names the new one
+(`.select_template()` in `R/templates.R`); the list stays so a job already written under an old name
+is still found and a legacy SAS source carrying it still migrates. A rename is not a deprecation:
 `check-roadmap-counts.py` requires a `deprecated_by` row to be on disk, and a renamed template's
 old file is not.
 
@@ -226,7 +228,7 @@ before `bh` was renumbered to `04.05`; that register went with the ordinal. So: 
 `NN.MM` in a filename is a pre-1.1.0 job, `04.06-bh` and `04.05-bh` are the same template,
 and no ordinal will ever be issued again. Do not reintroduce the field to explain one.
 
-`add_job(prefix, subject, type, dir = NULL, qualifier = NULL)` writes
+`add_job(prefix, subject, type, root = NULL, qualifier = NULL)` writes
 `<folder>/<prefix>[.<qualifier>].<subject>.<type>.qmd`, where `<folder>` follows the study's
 numbered or legacy bare layout, and **refuses to overwrite an existing job**, under either
 spelling, because a job file accumulates a study's edits. Jobs scaffolded before 2026-10
@@ -249,7 +251,7 @@ and `TYPE`, sets `.in`, attaches the template's packages and checks their versio
 the study root, sources the study's `R/`, runs the marker and partial-render guards, checks the file
 name and starts the run record that the top box and the "About this run" table read. There is no
 `guard-edits`, `guard-partial` or `set` chunk: a change to a guard is a change to `R/job-setup.R`, not
-34 edits. The `provenance` chunk passes `run = .job$run`. `.find_study_root`, `.guard_partial` and
+an edit to every template. The `provenance` chunk passes `run = .job$run`. `.find_study_root`, `.guard_partial` and
 `.job_name_fields` stay because jobs already in studies still carry the four old chunks.
 `inst/templates/README.md` ("What every report says about its run") has the rest. The tests that run
 chunks by label map `set` to `setup` in `tests/testthat/helper-setup.R`.
@@ -259,9 +261,10 @@ chunks by label map `set` to `setup` in `tests/testthat/helper-setup.R`.
 - **`object_usage_linter` can never pass inside `inst/templates/`.** The templates call
   study-side packages attached with `library()` inside chunks, which lintr does not see, so
   every call reports "no visible global function". That is why the exclusion exists; it is not
-  license to disable it in `R/`. `TemporalHazard (>= 1.2.8)` has been in `Suggests` since
-  2026-09-17 only so tests can run template chunks against it (#125); it remains the study's
-  dependency, not this package's.
+  license to disable it in `R/`. `TemporalHazard` has been in `Suggests` since 2026-09-17 (#125),
+  first so tests could run template chunks against it; `life_table()` and the `bh`, `hm`, `hp` and `hz`
+  converters of `migrate_job()` now call it too. Its floor is 1.3.2. It remains the templates'
+  dependency at run time, not an import of this package.
 - **`object_name_linter` is excluded for templates on purpose.** `CLEVEL`, `TIME`, `STATUS`,
   `DERIVED` and friends are SCREAMING_CASE so a study author sees at a glance what to change,
   and `CLEVEL` carries the name of the SAS macro parameter it replaces. Do not snake_case them.
@@ -275,7 +278,7 @@ chunks by label map `set` to `setup` in `tests/testthat/helper-setup.R`.
   exactly to R's Case 2L, `rho` included, and production SAS output reproduces at all 14
   nomogram points — and the identifiability half **shipped** in TemporalHazard 1.2.5
   ([temporal_hazard#182](https://github.com/ehrlinger/temporal_hazard/pull/182)), which warns
-  when a phase has effectively left the model. `03.02-hz.qmd` ships `nu = 1` as a neutral
+  when a phase has effectively left the model. `20_distributions/hz.qmd` ships `nu = 1` as a neutral
   `EDIT:` starting value, not as a workaround, and a `nu = 0 fixnu` phase transcribed from a
   SAS fit is fine.
 

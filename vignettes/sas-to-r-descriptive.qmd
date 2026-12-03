@@ -77,8 +77,8 @@ the subject being described and `eda` names the stage of work.
    of drafting if a marker remains.
 4. Compare the result with the SAS `.lst`, section by section.
 5. Keep the authored QMD and its HTML report flat in the job's working
-   directory: `descriptive/` for the computation and EDA jobs, or
-   `graphs/` for trends. The tables job writes its Word file under
+   directory, `descriptive/`, for every one of these jobs, trends included.
+   The tables job writes its Word file under
    `documents/cohort-eda/`; the plot jobs write PNG files under
    `graphs/cohort-eda/`. `study_dir()` resolves each directory in either study
    layout.
@@ -111,8 +111,8 @@ template's placeholder choices rather than your study.
 
 The banner does not mean every section will run. A section whose marker is not
 yet worked still reads the template's placeholders. Some stop with their own error rather than draw a
-table from nothing: a new `dc-tables` job stops if the `eda` analysis set has
-not been written. Others draw a default that is not yet your choice: with
+table from nothing: a `dc-tables` job whose `ANALYSIS_SET` names a set the study
+has not written stops and says so. Others draw a default that is not yet your choice: with
 `GROUPS` left `NULL`, the same job reports every column of the house ODS list
 your data has, which is a long table and rarely the one you publish. Work the
 markers from the top of the file down, and each render gets further.
@@ -145,10 +145,12 @@ for adopted and numbered study layouts. A final render fails at the
 A SAS job names its dataset in a `set` statement, so the answer is in the code.
 An R job takes it from `_study.yml`, which can offer the same study more than
 one way. The descriptive jobs choose with two settings in their
-`edit-study-choices` chunk, and every rendered report prints what they chose:
+`edit-study-choices` chunk, and every rendered report prints what they chose,
+in the Source row of its table "The data this job read":
 
 ```
-Data read: dataset `builtr` (builtr_20261007.parquet), 2514 rows, 135 columns.
+Source      dataset `builtr` (builtr_20261007.parquet)
+Rows read   2,514
 ```
 
 The file named is the dated version registering `builtr.sas7bdat` made, which

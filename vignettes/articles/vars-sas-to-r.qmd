@@ -173,7 +173,7 @@ where it lives now.
 | `IMPUTE=`, `if x = . then x = <constant>` | V9 informative fill | a vars function | a missing value set to a stated constant, recorded per column |
 | `proc mi`, `tp.bd.mult.imput` | J1 impute | its own job (`mi`) | `m` completed datasets, keyed and seeded |
 | `PROPEN=` | J2 balancing score | its own job (`lm-propensity_*`, `rm-balancing_continuous`) | `id → score` |
-| `MATCH=`, `tp.bd.*match*` | J3 match | its own job; prefix not yet chosen | `id → match id` |
+| `MATCH=`, `tp.bd.*match*` | J3 match | its own job, `cm-match` | `match_set`, the cohort with its match and weights |
 | `if ccfid = ... then` inside `vars` | B3 correct | the study overlay, applied by `bd` | one corrected cell, with its evidence |
 | `if ... then delete` inside `vars` | B4 cohort | `bd` for the study population; `WHERE` in a job | removes rows, with a reason and a count |
 | `proc print`, `proc means` | diagnostics | a `dt` job, or `bd`'s report | prints and summaries of intermediate data |
@@ -312,7 +312,9 @@ ported (see [why the whole built](#whole-built)).
 In SAS, `PROPEN=1` merges a score that another job left in a dataset. In R, the balancing score
 job (`lm-propensity_binary` and its siblings, or `rm-balancing_continuous`) writes a small
 parquet keyed by patient, `id → score`, registered with the `built` version it was fitted on.
-A match job writes `id → match id` the same way. An analysis job joins one after the read:
+A match is not joined: `cm-match` registers the matched cohort as the dataset `match_set`, and
+the jobs after it read that with `DATASET <- "match_set"`. An analysis job joins a score after
+the read:
 
 ```{r}
 #| label: join-artifact
@@ -437,7 +439,6 @@ transforms that went through XPORT.
 These are decided later, and this article will follow the spec when they are:
 
 - how a job skips actions it does not need (above);
-- the match job's prefix, since `cm` is already Cox matching in the taxonomy;
 - the rules repository's name, its path under `/programs/development/`, and who reviews rule
   rows;
 - whether a `dt` job takes over `bd`'s diagnostic output, or `bd`'s report keeps it;
