@@ -18,6 +18,7 @@ test_that("the caliper takes its scale from the one choice set, and refuses both
     env$ESTIMAND <- "ATT"
     env$TRIM <- NULL
     env$SEED <- 1L
+    env$RATIO <- 1L
     env$REGISTER <- FALSE
     eval(parse(text = lm_chunk(src, "check-choices")), envir = env)
     env$.scale
@@ -231,4 +232,58 @@ test_that("the registration parents come from the data selection the job read", 
   }
   expect_identical(parents_of(), "study")
   expect_identical(parents_of(list(dataset = "cohort2", join = "echo")), c("cohort2", "echo"))
+})
+
+test_that("RATIO must be one whole number of at least 1", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  run <- function(ratio) {
+    env <- new.env()
+    env$CALIPER_SD <- 0.2
+    env$CALIPER <- NULL
+    env$ESTIMAND <- "ATT"
+    env$TRIM <- NULL
+    env$SEED <- 1L
+    env$RATIO <- ratio
+    env$REGISTER <- FALSE
+    eval(parse(text = lm_chunk(src, "check-choices")), envir = env)
+    env
+  }
+  for (bad in list(0, 1.5, NA, c(1, 2), "2")) expect_error(run(bad), "RATIO must be one whole number", info = deparse(bad))
+  expect_silent(run(1L))
+})
+
+test_that("RATIO = 1 writes no match_wt: a 1:1 matched set is as before", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.7")
+  out <- lm_eval_job(cm_fixture()$job)$matched_set
+  expect_false("match_wt" %in% names(out))
+  expect_true(all(table(out$pair_id) == 2L))
+})
+
+test_that("RATIO = 2 matches up to two controls in rounds and writes match_wt", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.7")
+  env <- lm_eval_job(cm_fixture("RATIO <- 2L")$job)
+  out <- env$matched_set
+  m <- out[out$match == 1L, ]
+  treated <- m$treatment == "treated"
+  # Each set: one treated patient and one or two controls.
+  expect_true(all(tapply(treated, m$pair_id, sum) == 1L))
+  n_ctrl <- tapply(!treated, m$pair_id, sum)
+  expect_true(all(n_ctrl %in% 1:2))
+  expect_true(any(n_ctrl == 2L))
+  # Treated weigh 1, each control 1 / (controls in its set); unmatched rows carry none.
+  expect_true(all(m$match_wt[treated] == 1))
+  expect_equal(m$match_wt[!treated], 1 / as.vector(n_ctrl[as.character(m$pair_id[!treated])]))
+  expect_true(all(is.na(out$match_wt[out$match == 0L])))
+  # The report counts the short sets, as ps_match() did.
+  expect_identical(env$m$meta$ratio, 2L)
+  short <- env$match_counts$value[env$match_counts$item == "Treated patients matched to fewer than RATIO controls"]
+  expect_identical(short, as.character(sum(n_ctrl < 2L)))
+  expect_identical(env$match_counts$value[env$match_counts$item == "Most controls per treated patient (RATIO)"], "2")
+})
+
+test_that("a cohort column named match_wt stops a RATIO > 1 match, naming it", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.7")
+  d <- within(lp_data(), rm(match))
+  d$match_wt <- 1
+  expect_error(lm_eval_job(cm_fixture("RATIO <- 2L", data = d)$job), "already has a column named match_wt")
 })

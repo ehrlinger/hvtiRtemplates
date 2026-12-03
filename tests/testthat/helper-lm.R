@@ -232,10 +232,10 @@ cox_data <- function() {
 # A study whose lm-propensity_binary and cm-match jobs have run, cm-match's
 # matched set written (not registered), and a cm-cox job scaffolded beside them
 # with its markers worked, reading that file. `lines` replace study-choice
-# lines as cm_fixture() does. Returns the root, the cox job, the bundle and the
+# lines as cm_fixture() does, and `match_lines` the cm-match job's. Returns the root, the cox job, the bundle and the
 # matched set's path, which a test may rewrite before running the job.
-cox_fixture <- function(lines = character(), .local_envir = parent.frame()) {
-  s <- cm_fixture(data = cox_data(), .local_envir = .local_envir)
+cox_fixture <- function(lines = character(), match_lines = character(), .local_envir = parent.frame()) {
+  s <- cm_fixture(match_lines, data = cox_data(), .local_envir = .local_envir)
   lm_eval_job(s$job)
   job <- add_job("cm", "death", "matched", root = s$root, qualifier = "cox")
   src <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
