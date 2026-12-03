@@ -139,7 +139,7 @@ Until it is registered, a later job can read the file as a draft with
 defaults read the built dataset and report the unadjusted differences alone. Once `match_set` is
 registered, set:
 
-```{r}
+```r
 DATASET <- "match_set"
 MATCH   <- "match"     # adds the matched comparison
 WEIGHT  <- "weight"    # adds the weighted comparison
@@ -155,7 +155,7 @@ type chooses the formula, so it is given, not guessed.
 `lp-mirror` reads the score bundle itself, so with its defaults it draws all patients and the
 patients under the matching weights. The matched figure needs the match flag:
 
-```{r}
+```r
 DATASET <- "match_set"
 MATCH   <- "match"
 ```
@@ -174,7 +174,7 @@ variance accounts for the pairing through `pair_id`.
 
 Because its subject is the outcome, it needs to be told where the score is:
 
-```{r}
+```r
 MODEL_SET <- "treatment-propensity"   # the propensity job's <subject>-<type>
 TIME      <- "iv_dead"
 EVENT     <- "dead"
