@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates, the two `rm` templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
+#' templates, the two `rm` templates, `mm`, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -66,6 +66,11 @@
 #' DATA step makes as `log()` of a column, in one plain assignment in the dataset
 #' the fit reads, migrates as that column with `RESPONSE_SCALE` `"log"`. Any other
 #' derived response keeps its `EDIT:` marker. Pass the qualifier.
+#' The `mm` converter reads `PROC MIXED` the same way, and fills `ID` from
+#' `SUBJECT=`, `TIME` and `TIME_TERMS` from time transforms the DATA step makes
+#' in a few plain forms (`1/(t+1)`, `log(t+1)`, `t**2`), `STRUCTURE` from each
+#' step's `REPEATED` or `RANDOM` (steps that differ only there list each), and
+#' `VISIT`, `SLOPE` and `METHOD`; a job that pools imputations migrates nothing.
 #' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
 #' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
 #' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,
@@ -500,6 +505,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lm\rpropensity_nominal" = ".migrate_lm",
     "rm\rlinear" = ".migrate_rm",
     "rm\rbalancing_continuous" = ".migrate_rm",
+    "mm\r" = ".migrate_mm",
     "lg\r" = ".migrate_lg",
     "bl\r" = ".migrate_bl",
     "bh\r" = ".migrate_bh",

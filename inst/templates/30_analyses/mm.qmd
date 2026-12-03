@@ -69,6 +69,7 @@ DATASET <- "built"
 ANALYSIS_SET <- NULL
 # EDIT: a filter on the rows, e.g. WHERE <- quote(echo_type == "TTE"), or NULL.
 WHERE <- NULL
+# MIGRATE-BEGIN: mm-model
 # EDIT: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
 # Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
 # operation date together), so each operation is its own unit. If the data has no "ccfid" column,
@@ -130,6 +131,7 @@ PREDICT_AT <- NULL
 # EDIT: the times to predict at, or NULL for 50 points over the observed range.
 PREDICT_TIMES <- NULL
 IMPUTATION <- NULL                          # EDIT: must stay NULL; this job does not pool imputations yet.
+# MIGRATE-END: mm-model
 ```
 
 ```{r}

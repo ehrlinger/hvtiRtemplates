@@ -74,7 +74,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
 \code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
-templates, the two \code{rm} templates, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
+templates, the two \code{rm} templates, \code{mm}, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -132,6 +132,11 @@ master columns, and \code{IMPUTATION} from \verb{BY _IMPUTATION_}. A response th
 DATA step makes as \code{log()} of a column, in one plain assignment in the dataset
 the fit reads, migrates as that column with \code{RESPONSE_SCALE} \code{"log"}. Any other
 derived response keeps its \verb{EDIT:} marker. Pass the qualifier.
+The \code{mm} converter reads \verb{PROC MIXED} the same way, and fills \code{ID} from
+\verb{SUBJECT=}, \code{TIME} and \code{TIME_TERMS} from time transforms the DATA step makes
+in a few plain forms (\code{1/(t+1)}, \code{log(t+1)}, \code{t**2}), \code{STRUCTURE} from each
+step's \code{REPEATED} or \code{RANDOM} (steps that differ only there list each), and
+\code{VISIT}, \code{SLOPE} and \code{METHOD}; a job that pools imputations migrates nothing.
 The \code{lg} converter reads the job's \verb{\%LOGIT} and \verb{\%LOGITGR} calls and
 fills \code{EVENT}, \code{LINK} (\verb{COX=}), \code{TIME} (\verb{INTERVAL=}, under \code{COX=1} only)
 and the \code{name}, \code{kind} and \code{groups} of each covariate in \code{VARIABLES},

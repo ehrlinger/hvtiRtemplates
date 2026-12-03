@@ -1,0 +1,143 @@
+# The mm converter reads PROC MIXED into the mm template's model choices. Every
+# SAS job here is synthetic and written by the test.
+
+mm_migrate <- function(sas, .local_envir = parent.frame()) {
+  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
+  path <- file.path(root, "analyses", "mm.grad.sas")
+  writeLines(sas, path)
+  job <- suppressMessages(migrate_job(path, "grad", "course", prefix = "mm", root = root))
+  list(job = readLines(job, warn = FALSE), report = readLines(sub("[.]qmd$", "-migration.md", job), warn = FALSE))
+}
+
+mm_region <- function(lines) {
+  first <- match("# MIGRATE-BEGIN: mm-model", trimws(lines))
+  last <- match("# MIGRATE-END: mm-model", trimws(lines))
+  lines[seq.int(first + 1L, last - 1L)]
+}
+
+mm_template_region <- function() mm_region(readLines(template_path("mm"), warn = FALSE))
+
+mm_choices <- function(lines) {
+  env <- new.env()
+  # The region is the converter's own output, parsed to read the choices back.
+  eval(parse(text = mm_region(lines)), env)
+  env
+}
+
+# The choices whose EDIT: marker is still in the region, by the line each sits on.
+mm_held <- function(lines) {
+  region <- mm_region(lines)
+  names <- sub(" <- .*$", "", grep("^[A-Z_]+ <- ", region, value = TRUE))
+  marked <- vapply(names, function(name) {
+    at <- grep(paste0("^", name, " <- "), region)[[1L]]
+    above <- at - 1L
+    while (above >= 1L && startsWith(region[[above]], "#")) above <- above - 1L
+    any(grepl("EDIT:", region[seq.int(above + 1L, at)]))
+  }, logical(1L))
+  names[marked]
+}
+
+mm_reasons <- function(report) sub("^.*; reason=", "", grep("; reason=", report, value = TRUE))
+
+mm_data <- c("data mm; set built;", "  in_t = 1/(iv_echo + 1);", "  ln_t = log(iv_echo + 1);",
+             "  ln_grad = log(mn_grad);", "run;")
+
+mm_fit <- function(covariance, model = "  model ln_grad = in_t ln_t iv_echo age female / solution;", head = "proc mixed data=mm;") {
+  c(head, "  class ccfid;", model, covariance, "run;")
+}
+
+test_that("a REPEATED type=cs job fills the subject, the logged response, the time terms and the structure", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid;")))
+  env <- mm_choices(out$job)
+  expect_identical(env$ID, "ccfid")
+  expect_identical(env$OUTCOME, "mn_grad")
+  expect_identical(env$RESPONSE_SCALE, "log")
+  expect_identical(env$TIME, "iv_echo")
+  expect_identical(env$TIME_TERMS, c("I(1/(iv_echo + 1))", "log(iv_echo + 1)", "iv_echo"))
+  expect_identical(env$PREDICTORS, c("age", "female"))
+  expect_identical(env$STRUCTURE, "cs")
+  expect_null(env$VISIT)
+  expect_null(env$SLOPE)
+  expect_identical(env$METHOD, "REML")
+  expect_null(env$IMPUTATION)
+  # What the SAS does not state stays for the author.
+  expect_setequal(mm_held(out$job), c("KEY", "PREDICT_AT", "PREDICT_TIMES"))
+})
+
+test_that("the time terms are formulas the template can fit", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid;")))
+  env <- mm_choices(out$job)
+  d <- data.frame(iv_echo = c(0, 1, 2, 3), mn_grad = c(10, 12, 15, 11), age = 50:53, female = c(0, 1, 0, 1))
+  frame <- stats::model.frame(stats::reformulate(c(env$TIME_TERMS, env$PREDICTORS), response = "mn_grad"), d)
+  expect_equal(frame[["I(1/(iv_echo + 1))"]], 1 / (d$iv_echo + 1), ignore_attr = TRUE)
+  expect_equal(frame[["log(iv_echo + 1)"]], log(d$iv_echo + 1))
+})
+
+test_that("a random intercept and slope fitted beside type=cs gives both structures, the slope on its time term", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  random int in_t / subject=ccfid;"),
+                      mm_fit("  repeated / type=cs sub=ccfid;")))
+  env <- mm_choices(out$job)
+  expect_identical(env$STRUCTURE, c("slope", "cs"))
+  expect_identical(env$SLOPE, "I(1/(iv_echo + 1))")
+  expect_identical(env$TIME_TERMS, c("I(1/(iv_echo + 1))", "log(iv_echo + 1)", "iv_echo"))
+})
+
+test_that("AR(1) on TIME leaves VISIT NULL, and on another column holds it", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated iv_echo / type=ar(1) sub=ccfid;")))
+  env <- mm_choices(out$job)
+  expect_identical(env$STRUCTURE, "ar1")
+  expect_null(env$VISIT)
+  expect_false("VISIT" %in% mm_held(out$job))
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated visit / type=un sub=ccfid;")))
+  expect_identical(mm_choices(out$job)$STRUCTURE, "un")
+  expect_true("VISIT" %in% mm_held(out$job))
+  expect_true(any(grepl("VISIT was not migrated", mm_reasons(out$report), fixed = TRUE)))
+})
+
+test_that("a structure, method or time form the template does not offer keeps that choice for review", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=sp(pow)(iv_echo) sub=ccfid;")))
+  expect_true("STRUCTURE" %in% mm_held(out$job))
+  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm method=mivque0;")))
+  expect_true("METHOD" %in% mm_held(out$job))
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm method=ml;")))
+  expect_identical(mm_choices(out$job)$METHOD, "ML")
+  untold <- list(
+    exp = c("data mm; set built;", "  in_t = exp(-iv_echo);", "  ln_grad = log(mn_grad);", "run;"),
+    two_columns = c("data mm; set built;", "  in_t = 1/(iv_echo + 1);", "  ln_t = log(iv_op + 1);",
+                    "  ln_grad = log(mn_grad);", "run;"),
+    none = c("data mm; set built;", "  in_t = iv_echo;", "  ln_t = iv_echo;", "  ln_grad = log(mn_grad);", "run;")
+  )
+  for (name in names(untold)) {
+    out <- mm_migrate(c("* A synthetic mm job;", untold[[name]], mm_fit("  repeated / type=cs sub=ccfid;")))
+    expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)), info = name)
+    expect_identical(mm_choices(out$job)$STRUCTURE, "cs", info = name)
+  }
+  # A MODEL of plain columns states no time term, so none of them can be called time.
+  out <- mm_migrate(c("* A synthetic mm job;",
+                      mm_fit("  repeated / type=cs sub=ccfid;", model = "  model mn_grad = iv_echo age female;")))
+  expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
+  expect_true(any(grepl("no MODEL effect is a time transform", mm_reasons(out$report), fixed = TRUE)))
+})
+
+test_that("a fit the template does not make, or cannot see, migrates nothing", {
+  refused <- list(
+    imputed = c(mm_data, "proc mixed data=mm;", "  by _imputation_;", "  class ccfid;",
+                "  model ln_grad = in_t age;", "  repeated / type=cs sub=ccfid;", "run;"),
+    no_covariance = c(mm_data, mm_fit(NULL)),
+    example_step = c(mm_data, mm_fit("  repeated / type=cs sub=ccfid;", model = "  model mn_grad = in_t age;"),
+                     mm_fit("  repeated / type=cs sub=ccfid;")),
+    macro = c("%include 'echo.sas';", mm_data, mm_fit("  repeated / type=cs sub=ccfid;")),
+    none = c("proc means data=built;", "  var mn_grad;", "run;")
+  )
+  template <- mm_template_region()
+  for (name in names(refused)) {
+    out <- mm_migrate(c("* A synthetic mm job;", refused[[name]]))
+    expect_identical(mm_region(out$job), template, info = name)
+    expect_true(any(grepl("so the model choices keep the template's values", mm_reasons(out$report), fixed = TRUE)),
+                info = name)
+  }
+})
