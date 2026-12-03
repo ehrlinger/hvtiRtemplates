@@ -149,7 +149,7 @@
 <li>Work the <code>EDIT:</code> markers, rendering <code>render_job(job)</code> as you go. Unfinished work renders as a draft, as far as the markers you have worked.</li>
 <li>Stop when every marker is gone and the draft banner with it. Render the accepted result with <code>render_job(job, final = TRUE)</code>, which stops instead of drafting if a marker remains.</li>
 <li>Compare the result with the SAS <code>.lst</code>, section by section.</li>
-<li>Keep the authored QMD and its HTML report flat in the job’s working directory: <code>descriptive/</code> for the computation and EDA jobs, or <code>graphs/</code> for trends. The tables job writes its Word file under <code>documents/cohort-eda/</code>; the plot jobs write PNG files under <code>graphs/cohort-eda/</code>. <code><a href="https://ehrlinger.github.io/hvtiRutilities/reference/study_dir.html" class="external-link">study_dir()</a></code> resolves each directory in either study layout.</li>
+<li>Keep the authored QMD and its HTML report flat in the job’s working directory, <code>descriptive/</code>, for every one of these jobs, trends included. The tables job writes its Word file under <code>documents/cohort-eda/</code>; the plot jobs write PNG files under <code>graphs/cohort-eda/</code>. <code><a href="https://ehrlinger.github.io/hvtiRutilities/reference/study_dir.html" class="external-link">study_dir()</a></code> resolves each directory in either study layout.</li>
 </ol>
 <p>The filename records the choices in the call. <code>cohort-eda</code> is the shared job set, <code>dc</code> is the descriptive-computation prefix, and <code>tables</code> selects the table template within that prefix. These are organizational labels. When no outcome or model has been chosen, do not invent one merely to name an EDA job.</p>
 </section><section class="level2"><h2 id="the-draft-banner-and-edit-markers">The draft banner and <code>EDIT:</code> markers<a class="anchor" aria-label="anchor" href="#the-draft-banner-and-edit-markers"></a>
@@ -164,7 +164,7 @@ Unresolved markers remain. The numbers below are not a result.
   - # EDIT: the variables to report, grouped. NULL reports the house ODS list,
   ...</code></pre>
 <p>The render log carries the same list as a warning. The banner says the numbers are not a result because some of them may still come from the template’s placeholder choices rather than your study.</p>
-<p>The banner does not mean every section will run. A section whose marker is not yet worked still reads the template’s placeholders. Some stop with their own error rather than draw a table from nothing: a new <code>dc-tables</code> job stops if the <code>eda</code> analysis set has not been written. Others draw a default that is not yet your choice: with <code>GROUPS</code> left <code>NULL</code>, the same job reports every column of the house ODS list your data has, which is a long table and rarely the one you publish. Work the markers from the top of the file down, and each render gets further.</p>
+<p>The banner does not mean every section will run. A section whose marker is not yet worked still reads the template’s placeholders. Some stop with their own error rather than draw a table from nothing: a <code>dc-tables</code> job whose <code>ANALYSIS_SET</code> names a set the study has not written stops and says so. Others draw a default that is not yet your choice: with <code>GROUPS</code> left <code>NULL</code>, the same job reports every column of the house ODS list your data has, which is a long table and rarely the one you publish. Work the markers from the top of the file down, and each render gets further.</p>
 <p>Each listed line is the start of a marker. Read the comment around it, make the change it asks for, delete the marker line, and render again. To see what is left from the RStudio Console:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"EDIT:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">job</span><span class="op">)</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
@@ -175,8 +175,9 @@ Unresolved markers remain. The numbers below are not a result.
 <p><code><a href="../reference/render_job.html">render_job()</a></code> runs Quarto from the job’s own directory, so the same call works for adopted and numbered study layouts. A final render fails at the <code>setup</code> chunk with the unresolved list.</p>
 </section><section class="level2"><h2 id="which-data-a-job-reads">Which data a job reads<a class="anchor" aria-label="anchor" href="#which-data-a-job-reads"></a>
 </h2>
-<p>A SAS job names its dataset in a <code>set</code> statement, so the answer is in the code. An R job takes it from <code>_study.yml</code>, which can offer the same study more than one way. The descriptive jobs choose with two settings in their <code>edit-study-choices</code> chunk, and every rendered report prints what they chose:</p>
-<pre><code>Data read: dataset `builtr` (builtr_20261007.parquet), 2514 rows, 135 columns.</code></pre>
+<p>A SAS job names its dataset in a <code>set</code> statement, so the answer is in the code. An R job takes it from <code>_study.yml</code>, which can offer the same study more than one way. The descriptive jobs choose with two settings in their <code>edit-study-choices</code> chunk, and every rendered report prints what they chose, in the Source row of its table “The data this job read”:</p>
+<pre><code>Source      dataset `builtr` (builtr_20261007.parquet)
+Rows read   2,514</code></pre>
 <p>The file named is the dated version registering <code>builtr.sas7bdat</code> made, which is what R reads.</p>
 <p><code>_study.yml</code> can declare three kinds of data:</p>
 <div class="sourceCode" id="cb7"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">built</span><span class="kw">:</span><span class="at"> built.sas7bdat</span><span class="co">            # the study dataset</span></span>
@@ -256,23 +257,23 @@ Unresolved markers remain. The numbers below are not a result.
 <span>  compare <span class="op">=</span> <span class="st">"none"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
-<div id="rsagfunnyk" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#rsagfunnyk table {
+<div id="dyfadnfkik" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#dyfadnfkik table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#rsagfunnyk thead, #rsagfunnyk tbody, #rsagfunnyk tfoot, #rsagfunnyk tr, #rsagfunnyk td, #rsagfunnyk th {
+#dyfadnfkik thead, #dyfadnfkik tbody, #dyfadnfkik tfoot, #dyfadnfkik tr, #dyfadnfkik td, #dyfadnfkik th {
   border-style: none;
 }
 
-#rsagfunnyk p {
+#dyfadnfkik p {
   margin: 0;
   padding: 0;
 }
 
-#rsagfunnyk .gt_table {
+#dyfadnfkik .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -298,12 +299,12 @@ Unresolved markers remain. The numbers below are not a result.
   border-left-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_caption {
+#dyfadnfkik .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#rsagfunnyk .gt_title {
+#dyfadnfkik .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -315,7 +316,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-bottom-width: 0;
 }
 
-#rsagfunnyk .gt_subtitle {
+#dyfadnfkik .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -327,7 +328,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-top-width: 0;
 }
 
-#rsagfunnyk .gt_heading {
+#dyfadnfkik .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -339,13 +340,13 @@ Unresolved markers remain. The numbers below are not a result.
   border-right-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_bottom_border {
+#dyfadnfkik .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_col_headings {
+#dyfadnfkik .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -360,7 +361,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-right-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_col_heading {
+#dyfadnfkik .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -380,7 +381,7 @@ Unresolved markers remain. The numbers below are not a result.
   overflow-x: hidden;
 }
 
-#rsagfunnyk .gt_column_spanner_outer {
+#dyfadnfkik .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -392,15 +393,15 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 4px;
 }
 
-#rsagfunnyk .gt_column_spanner_outer:first-child {
+#dyfadnfkik .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#rsagfunnyk .gt_column_spanner_outer:last-child {
+#dyfadnfkik .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#rsagfunnyk .gt_column_spanner {
+#dyfadnfkik .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -412,11 +413,11 @@ Unresolved markers remain. The numbers below are not a result.
   width: 100%;
 }
 
-#rsagfunnyk .gt_spanner_row {
+#dyfadnfkik .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#rsagfunnyk .gt_group_heading {
+#dyfadnfkik .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -442,7 +443,7 @@ Unresolved markers remain. The numbers below are not a result.
   text-align: left;
 }
 
-#rsagfunnyk .gt_empty_group_heading {
+#dyfadnfkik .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -457,15 +458,15 @@ Unresolved markers remain. The numbers below are not a result.
   vertical-align: middle;
 }
 
-#rsagfunnyk .gt_from_md > :first-child {
+#dyfadnfkik .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#rsagfunnyk .gt_from_md > :last-child {
+#dyfadnfkik .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#rsagfunnyk .gt_row {
+#dyfadnfkik .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -484,7 +485,7 @@ Unresolved markers remain. The numbers below are not a result.
   overflow-x: hidden;
 }
 
-#rsagfunnyk .gt_stub {
+#dyfadnfkik .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -497,7 +498,7 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 5px;
 }
 
-#rsagfunnyk .gt_stub_row_group {
+#dyfadnfkik .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -511,15 +512,15 @@ Unresolved markers remain. The numbers below are not a result.
   vertical-align: top;
 }
 
-#rsagfunnyk .gt_row_group_first td {
+#dyfadnfkik .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#rsagfunnyk .gt_row_group_first th {
+#dyfadnfkik .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#rsagfunnyk .gt_summary_row {
+#dyfadnfkik .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -529,16 +530,16 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 5px;
 }
 
-#rsagfunnyk .gt_first_summary_row {
+#dyfadnfkik .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_first_summary_row.thick {
+#dyfadnfkik .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#rsagfunnyk .gt_last_summary_row {
+#dyfadnfkik .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -548,7 +549,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-bottom-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_grand_summary_row {
+#dyfadnfkik .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -558,7 +559,7 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 5px;
 }
 
-#rsagfunnyk .gt_first_grand_summary_row {
+#dyfadnfkik .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -568,7 +569,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-top-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_last_grand_summary_row_top {
+#dyfadnfkik .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -578,11 +579,11 @@ Unresolved markers remain. The numbers below are not a result.
   border-bottom-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_striped {
+#dyfadnfkik .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#rsagfunnyk .gt_table_body {
+#dyfadnfkik .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -591,7 +592,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-bottom-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_footnotes {
+#dyfadnfkik .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -605,7 +606,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-right-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_footnote {
+#dyfadnfkik .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -614,7 +615,7 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 5px;
 }
 
-#rsagfunnyk .gt_sourcenotes {
+#dyfadnfkik .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -628,7 +629,7 @@ Unresolved markers remain. The numbers below are not a result.
   border-right-color: #D3D3D3;
 }
 
-#rsagfunnyk .gt_sourcenote {
+#dyfadnfkik .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -636,72 +637,72 @@ Unresolved markers remain. The numbers below are not a result.
   padding-right: 5px;
 }
 
-#rsagfunnyk .gt_left {
+#dyfadnfkik .gt_left {
   text-align: left;
 }
 
-#rsagfunnyk .gt_center {
+#dyfadnfkik .gt_center {
   text-align: center;
 }
 
-#rsagfunnyk .gt_right {
+#dyfadnfkik .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#rsagfunnyk .gt_font_normal {
+#dyfadnfkik .gt_font_normal {
   font-weight: normal;
 }
 
-#rsagfunnyk .gt_font_bold {
+#dyfadnfkik .gt_font_bold {
   font-weight: bold;
 }
 
-#rsagfunnyk .gt_font_italic {
+#dyfadnfkik .gt_font_italic {
   font-style: italic;
 }
 
-#rsagfunnyk .gt_super {
+#dyfadnfkik .gt_super {
   font-size: 65%;
 }
 
-#rsagfunnyk .gt_footnote_marks {
+#dyfadnfkik .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#rsagfunnyk .gt_asterisk {
+#dyfadnfkik .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#rsagfunnyk .gt_indent_1 {
+#dyfadnfkik .gt_indent_1 {
   text-indent: 5px;
 }
 
-#rsagfunnyk .gt_indent_2 {
+#dyfadnfkik .gt_indent_2 {
   text-indent: 10px;
 }
 
-#rsagfunnyk .gt_indent_3 {
+#dyfadnfkik .gt_indent_3 {
   text-indent: 15px;
 }
 
-#rsagfunnyk .gt_indent_4 {
+#dyfadnfkik .gt_indent_4 {
   text-indent: 20px;
 }
 
-#rsagfunnyk .gt_indent_5 {
+#dyfadnfkik .gt_indent_5 {
   text-indent: 25px;
 }
 
-#rsagfunnyk .katex-display {
+#dyfadnfkik .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#rsagfunnyk div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#dyfadnfkik div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>

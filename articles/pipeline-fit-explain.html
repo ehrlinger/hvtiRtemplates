@@ -143,7 +143,7 @@ record attached to it.</figcaption></figure><table class="table caption-top">
 </tbody>
 </table>
 <p>Every file is saved in the set’s own <code>estimates</code> folder, and the explain job looks for it there.</p>
-<p>Two jobs in the same family stand outside the pattern. <code>vp-dependence</code> needs no outcome and no fit job: it grows its own unsupervised forest and saves <code>dependence.rds</code>. <code>vt-fit</code> can take its predictors from a <code>vp-fit</code> screen in <strong>another</strong> set, named in <code>VP_SET</code>, and checks that the screen never saw the treatment arm.</p>
+<p>One job in the same family stands outside the pattern. <code>vp-dependence</code> needs no outcome and no fit job: it grows its own unsupervised forest and saves <code>dependence.rds</code>.</p>
 </section><section class="level2"><h2 id="scaffold-the-jobs">Scaffold the jobs<a class="anchor" aria-label="anchor" href="#scaffold-the-jobs"></a>
 </h2>
 <p>A fit and its explain job find each other by their set, <code>&lt;subject&gt;-&lt;type&gt;</code>, so both take the same pair:</p>

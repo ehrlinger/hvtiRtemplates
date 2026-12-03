@@ -24,7 +24,7 @@ are not available on Windows.
 ``` r
 
 library(hvtiRtemplates)
-job <- "analyses/nb.boostmtree.lvef.boost.qmd"
+job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
 run_job(job)
 ```
 
@@ -65,7 +65,7 @@ so load the package and name the same file again:
 ``` r
 
 library(hvtiRtemplates)
-job <- "analyses/nb.boostmtree.lvef.boost.qmd"
+job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
 job_status(job)
 ```
 
@@ -142,8 +142,8 @@ result passes, so once
 [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
 has done the fit, the Render button and the chunks work again and load
 it, even with `REFIT` left `TRUE`. The long-fit templates
-(`nb-boostmtree`, the `rf*` and `rhf` forests, `sid-stability`) call it.
-For a fit you know to be short,
+(`nb-boostmtree_fit` and `nb-boostmtree_explain`, the `rf*` and `rhf`
+forests, `sid-stability`) call it. For a fit you know to be short,
 `options(hvtiRtemplates.allow_interactive_fit = TRUE)` lets it through.
 
 **[`guard_memory()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_memory.md)**

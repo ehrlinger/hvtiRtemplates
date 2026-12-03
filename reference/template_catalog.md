@@ -20,9 +20,9 @@ columns of character vectors. Unmeasured counts are `NA_integer_`.
 should know about, not every function it calls. `description` is a
 one-sentence summary, given for every template on disk and `NA` for most
 queued ones. `deprecated_by` names the template replacing a deprecated
-one, such as `"dc-gfup"`, and `deprecation_note` says how to move to it;
-both are `NA` for a supported template. A deprecated template still
-ships, and
+one, such as `"nb-boostmtree_fit"`, and `deprecation_note` says how to
+move to it; both are `NA` for a supported template. A deprecated
+template still ships, and
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
 warns when it is used.
 

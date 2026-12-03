@@ -211,8 +211,10 @@ written back.</figcaption></figure></section><section class="level2"><h2 id="whe
 <code>MATCH=</code>, <code>tp.bd.*match*</code>
 </td>
 <td>J3 match</td>
-<td>its own job; prefix not yet chosen</td>
-<td><code>id → match id</code></td>
+<td>its own job, <code>cm-match</code>
+</td>
+<td>
+<code>match_set</code>, the cohort with its match and weights</td>
 </tr>
 <tr class="odd">
 <td>
@@ -377,7 +379,7 @@ written back.</figcaption></figure></section><section class="level2"><h2 id="whe
 <p>The order matters, and it is the SAS order: <code>%vars</code>, then the job’s subset. A row-wise action such as a recode gives the same value whichever way round you run it. An aggregate does not. The missing-indicator rule and the screening means are computed on the <strong>whole <code>built</code></strong>, and the job then keeps its rows. That is what makes the R numbers reconcile with the SAS jobs being ported (see <a href="#whole-built">why the whole built</a>).</p>
 </section><section class="level2"><h2 id="joining-a-balancing-score-or-a-match">Joining a balancing score or a match<a class="anchor" aria-label="anchor" href="#joining-a-balancing-score-or-a-match"></a>
 </h2>
-<p>In SAS, <code>PROPEN=1</code> merges a score that another job left in a dataset. In R, the balancing score job (<code>lm-propensity_binary</code> and its siblings, or <code>rm-balancing_continuous</code>) writes a small parquet keyed by patient, <code>id → score</code>, registered with the <code>built</code> version it was fitted on. A match job writes <code>id → match id</code> the same way. An analysis job joins one after the read:</p>
+<p>In SAS, <code>PROPEN=1</code> merges a score that another job left in a dataset. In R, the balancing score job (<code>lm-propensity_binary</code> and its siblings, or <code>rm-balancing_continuous</code>) writes a small parquet keyed by patient, <code>id → score</code>, registered with the <code>built</code> version it was fitted on. A match is not joined: <code>cm-match</code> registers the matched cohort as the dataset <code>match_set</code>, and the jobs after it read that with <code>DATASET &lt;- "match_set"</code>. An analysis job joins a score after the read:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative: join_artifact() is a working name.</span></span>
@@ -435,7 +437,6 @@ written back.</figcaption></figure></section><section class="level2"><h2 id="whe
 <p>These are decided later, and this article will follow the spec when they are:</p>
 <ul>
 <li>how a job skips actions it does not need (above);</li>
-<li>the match job’s prefix, since <code>cm</code> is already Cox matching in the taxonomy;</li>
 <li>the rules repository’s name, its path under <code>/programs/development/</code>, and who reviews rule rows;</li>
 <li>whether a <code>dt</code> job takes over <code>bd</code>’s diagnostic output, or <code>bd</code>’s report keeps it;</li>
 <li>the idempotence tolerance for adopted data;</li>
