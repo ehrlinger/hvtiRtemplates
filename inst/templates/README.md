@@ -282,7 +282,7 @@ variables not in it, and no row of data. It needs TemporalHazard 1.3.2.
 
 **A job scaffolded before its runner shipped has no runner, and nothing adds one
 for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
-their templates, and `hm`'s after 1.6.3. `add_job()` refuses to overwrite the
+their templates, and `hm`'s in 1.7.0. `add_job()` refuses to overwrite the
 existing job and `upgrade_job()` does not add files, so copy the runner by hand,
 from the study's folder for that job:
 
