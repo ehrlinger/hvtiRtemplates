@@ -123,6 +123,33 @@ test_that("a structure, method or time form the template does not offer keeps th
   expect_true(any(grepl("no MODEL effect is a time transform", mm_reasons(out$report), fixed = TRUE)))
 })
 
+test_that("a time effect in CLASS, a nested or crossed subject and GROUP= are held, not read as exact", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", "  class ccfid iv_echo;",
+                      "  model ln_grad = in_t iv_echo age;", "  repeated iv_echo / type=un sub=ccfid;", "run;"))
+  expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
+  expect_true(any(grepl("a time effect is in a CLASS statement", mm_reasons(out$report), fixed = TRUE)))
+  # The REPEATED effect must be in CLASS in SAS, so TIME's column there alone holds nothing.
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", "  class ccfid iv_echo;",
+                      "  model ln_grad = in_t ln_t age;", "  repeated iv_echo / type=ar(1) sub=ccfid;", "run;"))
+  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
+  for (subject in c("ccfid(center)", "ccfid*trt")) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit(paste0("  repeated / type=cs sub=", subject, ";"))))
+    expect_true(all(c("ID", "STRUCTURE") %in% mm_held(out$job)), info = subject)
+  }
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid group=female;")))
+  expect_true("STRUCTURE" %in% mm_held(out$job))
+  expect_identical(mm_choices(out$job)$ID, "ccfid")
+})
+
+test_that("MODEL options the template does not translate get a report row", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;",
+                             model = "  model ln_grad = in_t ln_t iv_echo age / solution ddfm = kr cl;")))
+  expect_true(any(grepl("The MODEL options DDFM=KR were not translated", out$report, fixed = TRUE)))
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid;")))
+  expect_false(any(grepl("MODEL options", out$report, fixed = TRUE)))
+})
+
 test_that("a fit the template does not make, or cannot see, migrates nothing", {
   refused <- list(
     imputed = c(mm_data, "proc mixed data=mm;", "  by _imputation_;", "  class ccfid;",

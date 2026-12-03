@@ -27,7 +27,7 @@
 
 # The value of a `name=` option in a statement's text, or NA.
 .mm_option <- function(text, name) {
-  hit <- regmatches(text, regexec(paste0("\\b(?:", name, ")\\s*=\\s*([a-z_][a-z0-9_]*(?:\\s*\\([^)]*\\))?)"), text,
+  hit <- regmatches(text, regexec(paste0("\\b(?:", name, ")\\s*=\\s*([a-z_][a-z0-9_*]*(?:\\s*\\([^)]*\\))?)"), text,
                                   perl = TRUE))[[1L]]
   if (length(hit)) gsub("\\s+", "", hit[[2L]]) else NA_character_
 }
@@ -99,7 +99,13 @@
   effects <- effects[nzchar(effects)]
   out$subject <- .mm_option(parts[[2L]], "subject|sub")
   type <- .mm_option(parts[[2L]], "type")
-  if (is.na(out$subject) || grepl("[(*]", out$subject)) return(unread("names no plain subject column (SUBJECT=)"))
+  if (is.na(out$subject) || grepl("[(*]", out$subject)) {
+    out$subject <- NA_character_
+    return(unread("names no plain subject column (SUBJECT=)"))
+  }
+  if (grepl("\\bgroup\\s*=", parts[[2L]])) {
+    return(unread("fits a covariance per group (GROUP=), which the template does not offer"))
+  }
   if (length(repeated)) {
     if (grepl("\\blocal\\b", parts[[2L]])) return(unread("adds a residual variance (LOCAL), which the template does not"))
     covariance <- c(cs = "cs", "ar(1)" = "ar1", un = "un")[type]
@@ -284,6 +290,8 @@
   plain <- grepl("^[a-z][a-z0-9_]*$", fit$effects) & make.names(fit$effects) == fit$effects
   if (!all(plain)) {
     time <- "a MODEL effect is not a plain column name: an interaction, a nested effect or a macro variable"
+  } else if (!is.character(time) && any(names(time$term_of) %in% fit$class_vars)) {
+    time <- "a time effect is in a CLASS statement, which SAS fits as one mean per level and R would fit as a number"
   }
   if (is.character(time)) {
     held[["TIME"]] <- time
@@ -354,6 +362,14 @@
     region <- .region_set(region, "METHOD", q(unname(method)), note)
   }
   region <- .region_set(region, "IMPUTATION", "NULL", "the SAS fit one dataset, with no BY _IMPUTATION_.")
+  options <- strsplit(trimws(gsub("\\s*=\\s*", "=", fit$options)), "\\s+")[[1L]]
+  options <- options[nzchar(options) & !sub("=.*$", "", options) %in% c("solution", "s", "cl")]
+  if (length(options)) {
+    unresolved <- rbind(unresolved, row(NA_integer_, "MODEL options", paste0(
+      "The MODEL options ", toupper(paste(options, collapse = " ")), " were not translated; the template's ",
+      "inference may differ from the SAS output."
+    )))
+  }
   unresolved <- rbind(unresolved, row(rep(NA_integer_, length(held)), names(held),
                                       paste0(names(held), " was not migrated: ", held, ".")))
   tryCatch(parse(text = region), error = function(e) {
