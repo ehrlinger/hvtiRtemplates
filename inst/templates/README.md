@@ -45,8 +45,8 @@ refuses to overwrite an existing job.
 | `30_analyses/sid-fit.qmd` | SID clustering forest on the clustering variables, after mice or forest imputation pooled over M, or on data completed upstream (`IMPUTE = "none"`), with further `sidClustering()` arguments in `SID_ARGS` (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/sid-clusters.qmd` | PAM over K on a `sid-fit` distance, or a complete-linkage tree of it cut at each K: K metrics, letters stable across K or matched to an earlier `REFERENCE` assignment, Sankey, registered assignments (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/sid-stability.qmd` | SID refits over many seeds on `sid-fit`'s imputed data: agreement with the `sid-clusters` groups, how often each is found, where a lost group goes, co-association and PAC, an optional tracked share and a refit without named variables (in flight) | `30_analyses/` or `analyses/` |
-| `30_analyses/vt-fit.qmd` | virtual twins: one survival forest per arm, out-of-bag own-arm and swapped-arm curves, a per-patient RMST difference, each arm's deaths against the other arm's forest with a test, eligibility by Gower, SID and an isolation forest combined by a stated rule; with `TIME <- NULL`, eligibility alone (in flight) | `30_analyses/` or `analyses/` |
-| `30_analyses/vt-explain.qmd` | the virtual-twins contrast by arm, eligibility rule and stratum, standardized betas and who might benefit (in flight) | `30_analyses/` or `analyses/` |
+| `30_analyses/vt-survival_fit.qmd` | virtual twins: one survival forest per arm, out-of-bag own-arm and swapped-arm curves, a per-patient RMST difference, each arm's deaths against the other arm's forest with a test, eligibility by Gower, SID and an isolation forest combined by a stated rule; with `TIME <- NULL`, eligibility alone (in flight) | `30_analyses/` or `analyses/` |
+| `30_analyses/vt-survival_explain.qmd` | the virtual-twins contrast by arm, eligibility rule and stratum, standardized betas and who might benefit (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/rhf-fit.qmd` | random hazard forest on counting-process rows with time-varying predictors: the rows checked, tree size tuned, forest grown (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/rhf-explain.qmd` | AUC over follow-up, hazard curves and VarPro importance over time for an `rhf` forest (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/nb-boostmtree_fit.qmd` | boosted multivariate trees for a response measured at each visit: the fit, with shadow covariates and optional refits, its error path and plateau, saved for the explain job | `30_analyses/` or `analyses/` |
@@ -66,6 +66,15 @@ new one. A legacy SAS source named `dp.trends.sas` still migrates into
 `inst/extdata/templates.json`. A job already scaffolded under an old name keeps
 that name and keeps rendering; `add_job()` refuses to write a second copy of it
 under the new name, and `open_job()` opens it.
+
+`vt-survival_fit` and `vt-survival_explain` were `vt-fit` and `vt-explain` until 2026-12-03.
+`vt` now holds several methods, each with a fit and an explain job, so the qualifier names the
+method and then the stage, as `nb-boostmtree_fit` does. The old names are an error that names the
+new one, and they are listed under `renamed` too. A job scaffolded as `vt.fit` or `vt.explain`
+keeps rendering, and `upgrade_job()` moves it to the new name. What the jobs write keeps the old
+names: the handoff is still `estimates/vt.rds`, and the forests' cache files and the figures still
+start `vt-fit-` and `vt-explain-`, so a study's saved forests are reused, its explain job finds
+the fit and a `FIGURES` choice still matches.
 
 `dp-gfup`, deprecated in favor of `dc-gfup` in 1.3.0, is removed:
 `add_job("dc.gfup", subject, type)` draws the same panels beside the
@@ -445,8 +454,8 @@ as on a Mac without XQuartz.
 | vp-individual | `vp-individual-beeswarm`, `vp-individual-gradient-page-<NN>` |
 | sid-clusters | `sid-clusters-metrics`, `-sankey`, `-silhouette`, `-mds` |
 | sid-stability | `sid-stability-agreement`, `-coassociation` |
-| vt-fit | `vt-fit-km`, `-eligibility`, `-calibration`, `-curves`, `-expected-km`, `-spaghetti` |
-| vt-explain | `vt-explain-contrast`, `-ranking`, `-twin-curves`, `-received-best`, `-components`, `-distance`, `-stratum`, `-stratum-curves`, `-betas` |
+| vt-survival_fit | `vt-fit-km`, `-eligibility`, `-calibration`, `-curves`, `-expected-km`, `-spaghetti` |
+| vt-survival_explain | `vt-explain-contrast`, `-ranking`, `-twin-curves`, `-received-best`, `-components`, `-distance`, `-stratum`, `-stratum-curves`, `-betas` |
 | rm-linear | `rm-linear-residuals`, `rm-linear-qq` |
 
 A plot method that returns several plots saves them as `<name>-1`, `<name>-2`

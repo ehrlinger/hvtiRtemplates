@@ -423,9 +423,13 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 
 # The comment lines in every archived text of a template's `edit-*` chunks, by
 # chunk label: the template's own prose above a choice, in any version. A
-# comment line above a choice that is in none of them is the study's.
+# comment line above a choice that is in none of them is the study's. The
+# archive indexes a text by its file's name then, so a renamed template's
+# texts from before the rename are read under each name it had.
 .template_prose <- function(template, history = .template_history()) {
-  shas <- unique(history$index$sha256[history$index$template %in% template])
+  renames <- .template_renames()
+  names <- c(template, sub("-", ".", renames$from[sub("-", ".", renames$to, fixed = TRUE) == template], fixed = TRUE))
+  shas <- unique(history$index$sha256[history$index$template %in% names])
   out <- list()
   for (sha in shas) {
     lines <- .text_lines(history$texts[[sha]])

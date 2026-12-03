@@ -28,21 +28,21 @@ format:
     embed-resources: true
 ---
 
-<!-- EDIT: say which vt-fit job in this set this explains, and which treatment
+<!-- EDIT: say which vt-survival_fit job in this set this explains, and which treatment
      decision the contrast is meant to inform. -->
 
-A `vt-explain` job reads the virtual twins a `vt-fit` job in this set saved
+A `vt-survival_explain` job reads the virtual twins a `vt-survival_fit` job in this set saved
 and shows what they say. Each patient has two predicted survival curves, one
 per arm, and the difference in restricted mean survival time (RMST) between
 them at `HORIZON` is the patient's estimated effect of the treatment. This job
 shows that difference by arm, ranks the patients by it, and counts how many
 patients each eligibility rule keeps.
 
-A `vt-explain` job never grows a forest. It reads `vt.rds`, so every figure
+A `vt-survival_explain` job never grows a forest. It reads `vt.rds`, so every figure
 describes exactly the forests the fit job judged. The difference is a model
 estimate for each patient, not an observed outcome.
 
-This template is **in flight**, with `vt-fit`.
+This template is **in flight**, with `vt-survival_fit`.
 
 ```{r}
 #| label: setup
@@ -88,7 +88,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
                                 SAVE_FIGURES, FIGURES, linked)
 }
 
-# `vt-explain` reads the fit `vt-fit` wrote in this same set.
+# `vt-survival_explain` reads the fit `vt-survival_fit` wrote in this same set.
 # The draft banners, if any, and the box under the title, after all the code above.
 .job$notice
 ```
@@ -123,15 +123,15 @@ FIGURES <- NULL
 #| label: handoff
 .handoff <- set_path("estimates", "vt.rds")
 if (!file.exists(.handoff)) {
-  stop("No fit at ", .handoff, ". Render the vt-fit job in this set first; this job explains that fit and ",
+  stop("No fit at ", .handoff, ". Render the vt-survival_fit job in this set first; this job explains that fit and ",
        "never grows its own.", call. = FALSE)
 }
 .cfg <- study_config(start = .root)
-.vt_read <- hvtiRtemplates:::.read_handoff(.handoff, "twins", .cfg, "the vt-fit job")
+.vt_read <- hvtiRtemplates:::.read_handoff(.handoff, "twins", .cfg, "the vt-survival_fit job")
 .vt <- .vt_read$value
 if (isTRUE(.vt$settings$eligibility_only)) {
-  stop("The fit at ", .handoff, " is eligibility only (TIME <- NULL in vt-fit): it has no forests or twin curves ",
-       "to explain. Name the outcome in vt-fit and render it again.", call. = FALSE)
+  stop("The fit at ", .handoff, " is eligibility only (TIME <- NULL in vt-survival_fit): it has no forests or twin curves ",
+       "to explain. Name the outcome in vt-survival_fit and render it again.", call. = FALSE)
 }
 .provenance_data <- .vt_read$lineage$data
 .provenance_artifacts <- c(.vt_read$lineage$artifacts, list(.vt_read$record))
@@ -157,14 +157,14 @@ r$received <- ifelse(r$no_arm, "No arm", r$arm)
 ```{r}
 #| label: explain-data
 # The one read of patient data in this job. It repeats the fit's own
-# read_job_data() call from the settings vt-fit saved, so a named dataset,
+# read_job_data() call from the settings vt-survival_fit saved, so a named dataset,
 # analysis set, filter, join or stacked imputation gives the same patients and
 # values the forests saw.
 .s <- .vt$settings
 # The study key is checked first, so a mismatch stops this job before any read.
 .id_key <- hvtiRtemplates:::.study_id_key(.root, create = FALSE)
 if (!identical(.s$id_key, hvtiRtemplates:::.id_key_fingerprint(.id_key))) {
-  stop("vt.rds was digested under a different study key. Re-render vt-fit.", call. = FALSE)
+  stop("vt.rds was digested under a different study key. Re-render vt-survival_fit.", call. = FALSE)
 }
 # The checksum of every dataset in manifest.yaml is checked before anything is read.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
@@ -176,16 +176,16 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .d_all <- .jd$data
 if (!is.null(.s$imputation)) .d_all <- .d_all[.d_all[[.s$imputation]] == .s$imputation_use, , drop = FALSE]
 .provenance_data <- c(.provenance_data, list(.jd$provenance), if (!is.null(.jd$provenance_join)) list(.jd$provenance_join))
-# The datasets read now must be the ones vt-fit recorded: their checksums are in its lineage.
+# The datasets read now must be the ones vt-survival_fit recorded: their checksums are in its lineage.
 .sha_now <- c(.jd$provenance$sha256, .jd$provenance_join$sha256)
 .sha_fit <- unlist(lapply(.vt_read$lineage$data, function(x) x$sha256))
 if (length(setdiff(.sha_now, .sha_fit))) {
-  stop("The dataset changed since vt-fit ran. Re-render vt-fit.", call. = FALSE)
+  stop("The dataset changed since vt-survival_fit ran. Re-render vt-survival_fit.", call. = FALSE)
 }
 # vt.rds holds ID digests, so the data are digested with the same study key.
 .d_all[[.s$id]] <- hvtiRtemplates:::.id_digest(.d_all[[.s$id]], .id_key)
 .d_all <- .d_all[.d_all[[.s$id]] %in% r$ID, , drop = FALSE]
-# vt-fit capped an age column when AGE_CAP was set; the forests saw the capped
+# vt-survival_fit capped an age column when AGE_CAP was set; the forests saw the capped
 # values, so the betas and strata here must too.
 .age_cap <- .vt$eligibility$age_cap
 if (!is.null(.age_cap)) .d_all[[names(.age_cap)]] <- pmin(.d_all[[names(.age_cap)]], unname(.age_cap))
@@ -267,7 +267,7 @@ if (!nrow(.mc)) {
 .rb$best <- ifelse(.own >= .alt, "Received best", "Alternative best")
 # An arm whose forest does not discriminate (C-index interval including 0.5)
 # makes its half of every contrast exploratory; say so on the figure.
-# The out-of-bag C-index vt-fit computed and saved, not recomputed here.
+# The out-of-bag C-index vt-survival_fit computed and saved, not recomputed here.
 .weak <- .vt$settings$performance
 .weak <- .weak[which(.weak$lower <= 0.5), ]
 .note <- if (nrow(.weak)) {
@@ -753,7 +753,7 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(list(
   the observed outcomes and the propensity score and does not depend on the
   forests. Compare the twins' overall difference against it before reading
   more into a subgroup.
-* **Observed against expected.** `vt-fit` sets the deaths each arm had against
+* **Observed against expected.** `vt-survival_fit` sets the deaths each arm had against
   the deaths the other arm's forest expects for the same patients, the one-sample
   log-rank, and tests each forest against its own arm out of bag, as a
   calibration. It draws the average expected curve with the spread of the

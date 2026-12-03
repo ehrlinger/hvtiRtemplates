@@ -144,22 +144,22 @@ test_that("the hand-off graph on the shipped templates", {
   expect_true(edge("lm-propensity_binary", "cm-cox"))
   expect_false(edge("lm-binary", "lp-mirror"))
   expect_true(edge("lm-binary", "lm-checkpred"))
-  expect_true(edge("sid-clusters", "vt-explain"))
+  expect_true(edge("sid-clusters", "vt-survival_explain"))
   expect_false(edge("hm", "hp"))
   expect_false(any(g$producer == g$consumer, na.rm = TRUE))
   # Which consumers take their producers from the catalog, because the
   # template does not name the file. A new one is a decision, not an accident.
   expect_setequal(unique(g$consumer[g$route == "catalog"]),
-                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "vt-fit", "vt-explain"))
+                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "vt-survival_fit", "vt-survival_explain"))
   # The one literal read no template writes: a companion runner does.
   expect_identical(g$consumer[g$route == "none"], "hm")
   expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")
-  # The reads a default run does not make: vt-fit's screen and SID distance (VP_SET and
-  # SID_SET are NULL), vt-explain's SID strata (STRATIFY is NULL) and hm's selection runner
+  # The reads a default run does not make: vt-survival_fit's screen and SID distance (VP_SET and
+  # SID_SET are NULL), vt-survival_explain's SID strata (STRATIFY is NULL) and hm's selection runner
   # (the selection reports "not run" without it). Every other read is required.
   opt <- g[g$optional, , drop = FALSE]
-  expect_setequal(paste(opt$consumer, opt$route), c("vt-fit catalog", "vt-explain catalog", "hm none"))
-  expect_false(any(g$optional & g$consumer == "vt-explain" & g$producer == "vt-fit", na.rm = TRUE))
+  expect_setequal(paste(opt$consumer, opt$route), c("vt-survival_fit catalog", "vt-survival_explain catalog", "hm none"))
+  expect_false(any(g$optional & g$consumer == "vt-survival_explain" & g$producer == "vt-survival_fit", na.rm = TRUE))
   expect_false(any(g$optional & g$consumer == "hm" & g$producer == "hz", na.rm = TRUE))
 })
 
@@ -178,12 +178,12 @@ test_that("a read inside an if or a function is optional, and one at top level i
 test_that("the shipped sheets say an optional read is optional, and never as a step to run first", {
   sheets <- .run_sheets()
   md <- function(n) sheets[[which(vapply(sheets, `[[`, "", "name") == n)]]$markdown
-  expect_match(md("vt-fit"), "**Optional: the jobs it can read from.**", fixed = TRUE)
-  expect_no_match(md("vt-fit"), "it reads from.**", fixed = TRUE)
-  expect_match(md("vt-explain"), "Render **vt-fit** first", fixed = TRUE)
-  expect_match(md("vt-explain"),
+  expect_match(md("vt-survival_fit"), "**Optional: the jobs it can read from.**", fixed = TRUE)
+  expect_no_match(md("vt-survival_fit"), "it reads from.**", fixed = TRUE)
+  expect_match(md("vt-survival_explain"), "Render **vt-survival_fit** first", fixed = TRUE)
+  expect_match(md("vt-survival_explain"),
                "**Optional: the job it can read from.** Some of its choices read a saved result from **sid-clusters**", fixed = TRUE)
-  expect_no_match(md("vt-explain"), "Render **sid-clusters** first", fixed = TRUE)
+  expect_no_match(md("vt-survival_explain"), "Render **sid-clusters** first", fixed = TRUE)
   expect_match(md("hm"), "**Optional: the companion hm selection runner.**", fixed = TRUE)
   expect_no_match(md("hm"), "Run the companion hm selection runner first", fixed = TRUE)
   expect_match(md("hm"), "Render **hz** first", fixed = TRUE)

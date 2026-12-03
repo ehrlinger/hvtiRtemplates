@@ -79,8 +79,8 @@ test_that("the notice names columns and counts, never a value, and reaches the r
 
 test_that("every template that calls the check has its chunk", {
   for (q in list(c("dc", "tables"), c("dc", "gfup"), c("ac", NA), c("dc", "stddiff"), c("dc", "trends"), c("hz", NA),
-                 c("hp", NA), c("lg", NA), c("lp", "mirror"), c("vt", "fit"), c("vt", "explain"), c("sid", "clusters"),
-                 c("vp", "individual"))) {
+                 c("hp", NA), c("lg", NA), c("lp", "mirror"), c("vt", "survival_fit"), c("vt", "survival_explain"),
+                 c("sid", "clusters"), c("vp", "individual"))) {
     path <- if (is.na(q[[2L]])) template_path(q[[1L]]) else template_path(q[[1L]], q[[2L]])
     expect_true("#| label: identifiability" %in% readLines(path, warn = FALSE))
   }
@@ -249,7 +249,7 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
   expect_false(any(grepl("position", names(identifiability_chunk(template_path("dc", "gfup"), env)))))
 })
 
-test_that("vt-fit counts its arms, events, numbers at risk and flagged patients", {
+test_that("vt-survival_fit counts its arms, events, numbers at risk and flagged patients", {
   km <- data.frame(t = c(1:30, 900), e = c(rep(0L, 28L), 1L, 1L, 0L), a = factor(rep(c("x", "y"), length.out = 31L)))
   env <- list(
     .elig_only = FALSE, .km_data = km, TIME = "t", STATUS = "e", ARM = "a", .counts = data.frame(Patients = c(15L, 16L, 3L)),
@@ -259,7 +259,7 @@ test_that("vt-fit counts its arms, events, numbers at risk and flagged patients"
     ARMS = c("x", "y"), .forests = list(x = list(n = 22L), y = list(n = 20L)),
     .cal = data.frame(arm = c("x", "y"), patients = 20L, events = c(1L, 10L))
   )
-  f <- identifiability_chunk(template_path("vt", "fit"), env)
+  f <- identifiability_chunk(template_path("vt", "survival_fit"), env)
   # 1 event in a fifth of 20, and 2 of arm x's patients never out of bag.
   expect_equal(f[["small calibration fifths"]], 1L)
   expect_equal(f[["small patients never out of bag"]], 1L)
@@ -272,14 +272,14 @@ test_that("vt-fit counts its arms, events, numbers at risk and flagged patients"
   # An eligibility-only fit has no outcome or forest, and still checks the counts it prints.
   env[c(".km_data", ".km", ".forests", ".cal", "TIME", "STATUS")] <- NULL
   env$.elig_only <- TRUE
-  f <- identifiability_chunk(template_path("vt", "fit"), env)
+  f <- identifiability_chunk(template_path("vt", "survival_fit"), env)
   expect_equal(f[["small patients by arm"]], 1L)
   expect_equal(f[["small out of distribution, by method and arm"]], 2L)
   expect_equal(f[["small patients by the rules that flag them"]], 1L)
   expect_false(any(c("small calibration fifths", "extreme t", "at_risk each arm's observed outcome") %in% names(f)))
 })
 
-test_that("vt-explain counts each table's patients, and a level beside the few a twin favors", {
+test_that("vt-survival_explain counts each table's patients, and a level beside the few a twin favors", {
   r <- data.frame(ID = letters[1:12], arm = "x", stringsAsFactors = FALSE)
   d_all <- data.frame(id = letters[1:12], sex = c("f", rep("m", 11L)), age = c(95, 95, rep(60, 10L)))
   env <- list(
@@ -289,7 +289,7 @@ test_that("vt-explain counts each table's patients, and a level beside the few a
     .dist_tab = data.frame(patients = 100L, out_of_distribution = 99L),
     .sr = data.frame(stratum = "p", arm = "x", diff = 1)
   )
-  f <- identifiability_chunk(template_path("vt", "explain"), env)
+  f <- identifiability_chunk(template_path("vt", "survival_explain"), env)
   # 90% of 30 leaves 3 who do not favor the first arm, though both totals are large.
   expect_equal(f[["small patients kept, by rule and arm"]], 1L)
   # 99 of 100 out of distribution leaves 1 in it.
@@ -307,10 +307,10 @@ test_that("vt-explain counts each table's patients, and a level beside the few a
   none$.benefit <- r[0L, ]
   none$.vt$predictors$names <- c("sex", "age", "absent")
   expect_false("small characteristics, beside those patients" %in%
-                 names(identifiability_chunk(template_path("vt", "explain"), none)))
+                 names(identifiability_chunk(template_path("vt", "survival_explain"), none)))
   env <- env[names(env) != ".sr"]
   env$.dd <- data.frame()
-  f <- identifiability_chunk(template_path("vt", "explain"), env)
+  f <- identifiability_chunk(template_path("vt", "survival_explain"), env)
   expect_false(any(grepl("stratum|method", names(f))))
 })
 

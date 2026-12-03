@@ -45,11 +45,11 @@
 }
 
 # Every call in `x`, depth first, each with whether it runs only on a condition.
-# Arguments, function bodies and default arguments are all searched: vt-fit reads
+# Arguments, function bodies and default arguments are all searched: vt-survival_fit reads
 # a hand-off inside a default argument. A call in an if or switch, or in a
 # function's body or defaults, is `optional`: it runs only when a choice takes
 # that branch or something calls the function, so a sheet must not present it as
-# a step every run takes (vt-fit's screen, hm's selection runner).
+# a step every run takes (vt-survival_fit's screen, hm's selection runner).
 .walk_calls <- function(x, acc = list(), optional = FALSE) {
   if (!is.call(x) && !is.pairlist(x)) return(acc)
   if (is.call(x)) {

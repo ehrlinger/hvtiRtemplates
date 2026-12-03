@@ -35,13 +35,13 @@ test_that("every template whose table prints a P value formats it with .format_p
   # A P column in a printed table: life_table_tests()'s p_value, a stepwise
   # path's p_value, or an O/E frame's "p".
   prints_p <- vapply(src, function(x) any(grepl("life_table_tests\\(|\"p_value\"|\"p\"\\)\\]", x)), logical(1))
-  expect_setequal(names(src)[prints_p], c("ac.qmd", "hm.qmd", "vt-fit.qmd", "hs-concordance.qmd"))
+  expect_setequal(names(src)[prints_p], c("ac.qmd", "hm.qmd", "vt-survival_fit.qmd", "hs-concordance.qmd"))
   # Each table's own formatting statement, so a panel title's .format_p(r$p)
   # cannot stand in for the table's: reverting a table drops its statement.
   table_statement <- c(
     "ac.qmd"             = ".tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)",
     "hm.qmd"             = ".path$p_value <- hvtiRtemplates:::.format_p(.path$p_value)",
-    "vt-fit.qmd"         = "p = hvtiRtemplates:::.format_p(p)",
+    "vt-survival_fit.qmd"         = "p = hvtiRtemplates:::.format_p(p)",
     "hs-concordance.qmd" = "p = hvtiRtemplates:::.format_p(p)"
   )
   unformatted <- names(table_statement)[!vapply(names(table_statement), function(f) {

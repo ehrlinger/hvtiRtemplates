@@ -469,7 +469,7 @@ if (M > 1L) knitr::kable(sid_agreement, digits = 3)
 
 ```{r}
 #| label: save
-# The product of this job, and what sid-clusters and vt-fit read. It is
+# The product of this job, and what sid-clusters and vt-survival_fit read. It is
 # separate from the cache on purpose: cache_fit() stores a keyed record, so the
 # cache is this job's internals and this file is its interface. The forests
 # are not saved, here or in the caches: nothing downstream reads them, and they

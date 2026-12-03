@@ -246,7 +246,7 @@ test_that("only templates with a local dataset choice override the dataset", {
     "dc-general", "dc-gfup", "dc-stddiff", "dc-tables", "dc-eda", "dc-trends",
     "lm-balancing_count", "lm-binary", "lm-checkpred", "lm-nominal", "lm-ordinal",
     "lm-propensity_binary", "lm-propensity_nominal", "lm-propensity_ordinal", "lp-mirror", "lg", "cm-cox",
-    "rfs-fit", "rfc-fit", "rfr-fit", "vp-fit", "vp-dependence", "sid-fit", "vt-fit", "rm-balancing_continuous", "rm-linear",
+    "rfs-fit", "rfc-fit", "rfr-fit", "vp-fit", "vp-dependence", "sid-fit", "vt-survival_fit", "rm-balancing_continuous", "rm-linear",
     "mm", "nb-boostmtree", "nb-boostmtree_fit", "rhf-fit"
   )
   templates <- template_list()

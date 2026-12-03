@@ -75,7 +75,7 @@ record attached to it.</figcaption>
 Every file is saved in the set's own `estimates` folder, and the explain job looks for it there.
 
 Two jobs in the same family stand outside the pattern. `vp-dependence` needs no outcome and no
-fit job: it grows its own unsupervised forest and saves `dependence.rds`. `vt-fit` can take its
+fit job: it grows its own unsupervised forest and saves `dependence.rds`. `vt-survival_fit` can take its
 predictors from a `vp-fit` screen in **another** set, named in `VP_SET`, and checks that the
 screen never saw the treatment arm.
 

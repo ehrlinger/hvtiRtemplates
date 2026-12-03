@@ -1715,8 +1715,8 @@
     },
     {
       "prefix": "vt",
-      "qualifier": "fit",
-      "name": "Virtual twins: fit",
+      "qualifier": "survival_fit",
+      "name": "Virtual twins: survival fit",
       "description": "Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, with eligibility judged by a choice of methods.",
       "folder": "analyses",
       "family": "machine-learning",
@@ -1734,7 +1734,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": "dev/specs/2026-10-22-vt-virtual-twins-templates-design.md",
-      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-fit through vt-explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
+      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-survival_fit through vt-survival_explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": [
@@ -1746,9 +1746,9 @@
     },
     {
       "prefix": "vt",
-      "qualifier": "explain",
-      "name": "Virtual twins: explain",
-      "description": "The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.",
+      "qualifier": "survival_explain",
+      "name": "Virtual twins: survival explain",
+      "description": "The twin contrast a vt-survival_fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.",
       "folder": "analyses",
       "family": "machine-learning",
       "kind": "job",
@@ -1764,7 +1764,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": "dev/specs/2026-10-22-vt-virtual-twins-templates-design.md",
-      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-fit through vt-explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
+      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-survival_fit through vt-survival_explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": [
@@ -2125,6 +2125,18 @@
       "to": "dc-trends",
       "from_folder": "graphs",
       "note": "Renamed on 2026-10-10, and a new job is written to descriptive/ rather than graphs/. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job()."
+    },
+    {
+      "from": "vt-fit",
+      "to": "vt-survival_fit",
+      "from_folder": "analyses",
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
+    },
+    {
+      "from": "vt-explain",
+      "to": "vt-survival_explain",
+      "from_folder": "analyses",
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
     }
   ]
 }

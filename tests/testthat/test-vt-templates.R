@@ -1,4 +1,4 @@
-test_that("vt-fit reads the cohort and resolves the predictors", {
+test_that("vt-survival_fit reads the cohort and resolves the predictors", {
   skip_on_cran()
   env <- vt_fit_first()
   expect_setequal(env$.predictors, c("xs", "x1", "g1"))
@@ -204,7 +204,7 @@ test_that("vt_ood_features names the predictor that puts a patient outside the a
   expect_length(strsplit(h$vt_ood_features(out[1, ], d, "ID", arm_of, c("x", "g", "dm"), n = 2L), "; ")[[1]], 2L)
 })
 
-test_that("vt-fit lists each out-of-distribution patient's features", {
+test_that("vt-survival_fit lists each out-of-distribution patient's features", {
   skip_on_cran()
   env <- vt_fit_first()
   out <- env$.elig_rows[!env$.elig_rows$in_distribution, ]
@@ -261,7 +261,7 @@ test_that("vt_calibration gives no observed survival to a fifth whose follow-up 
   expect_equal(attr(x, "unsupported"), 1L)
 })
 
-test_that("vt-fit reports calibration for each arm", {
+test_that("vt-survival_fit reports calibration for each arm", {
   skip_on_cran()
   env <- vt_fit_first(labels = c(vt_fit_labels, "fit", "tbl-performance", "calibration-helper", "tbl-calibration",
                                  "fig-calibration"))
@@ -310,7 +310,7 @@ test_that("ELIGIBILITY_VARS judges eligibility on its own set and the forests ke
   # The outliers are planted in xs, which eligibility no longer sees.
   planted <- vt_digest(env, which(vt_data()$arm == "A")[1:5])
   expect_true(all(env$.elig$elig_gower[match(planted, env$.elig$ID)]))
-  # Support judges on the eligibility set; the saved propensity model, which weights vt-explain's betas, keeps the predictors.
+  # Support judges on the eligibility set; the saved propensity model, which weights vt-survival_explain's betas, keeps the predictors.
   expect_setequal(all.vars(env$.ps_elig$meta$formula)[-1L], c("x1", "g1"))
   expect_setequal(all.vars(env$.ps$meta$formula)[-1L], c("xs", "x1", "g1"))
   expect_true(all(c("propensity", "gower") %in% names(env$.flags)))
@@ -408,9 +408,9 @@ test_that("the sid method checks the key fingerprint of a set", {
 })
 
 # The tests above feed vt_elig_sid() files built by hand. This one runs the morphology-paper chain in one
-# study: sid-fit, sid-clusters, vt-fit judging eligibility on the sid set, and vt-explain stratifying by
+# study: sid-fit, sid-clusters, vt-survival_fit judging eligibility on the sid set, and vt-survival_explain stratifying by
 # its clusters. Each set's path and the ID digests on both sides are therefore the templates' own.
-test_that("sid-fit and sid-clusters feed vt-fit's eligibility and vt-explain's strata", {
+test_that("sid-fit and sid-clusters feed vt-survival_fit's eligibility and vt-survival_explain's strata", {
   skip_on_cran()
   d <- vt_data()
   sid_choices <- utils::modifyList(sid_fit_choices, list(VARS = c("xs", "x1", "g1"), NTREE = 50))  # nolint: object_usage_linter.
@@ -423,11 +423,11 @@ test_that("sid-fit and sid-clusters feed vt-fit's eligibility and vt-explain's s
   sid_set <- paste0(sid$SUBJECT, "-", sid$TYPE)
   expect_true(file.exists(file.path(hvtiRutilities::study_dir("estimates", sid$.root), sid_set, "sid-clusters.rds")))
 
-  rf_skip_unless_stack(rf_template_packages("vt", "fit"))  # nolint: object_usage_linter.
+  rf_skip_unless_stack(rf_template_packages("vt", "survival_fit"))  # nolint: object_usage_linter.
   vt <- new.env(parent = globalenv())
   vt$.root <- sid$.root
   vt$.provenance_data <- list()
-  rf_run("vt", "fit", vt_fit_labels_all, vt,  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", vt_fit_labels_all, vt,  # nolint: object_usage_linter.
          utils::modifyList(vt_choices, list(ELIGIBILITY = "sid", SID_SET = sid_set)))
   expect_false(is.null(vt$.sid_read))
   expect_setequal(vt$.sid_vars, c("xs", "x1", "g1"))
@@ -463,7 +463,7 @@ test_that("the propensity sensitivity renders with missing predictors under na.i
   expect_false(anyNA(env$.elig$elig_propensity))
 })
 
-test_that("vt-fit flags the planted outliers against arm B", {
+test_that("vt-survival_fit flags the planted outliers against arm B", {
   skip_on_cran()
   env <- vt_fit_first()
   flagged <- env$.elig$ID[!env$.elig$elig_gower]
@@ -516,7 +516,7 @@ test_that("the twin difference recovers the planted effect", {
   expect_lt(stats::median(r$diff[r$xs < -1]), 0)
 })
 
-test_that("vt-fit saves one handoff with every element", {
+test_that("vt-survival_fit saves one handoff with every element", {
   skip_on_cran()
   env <- vt_fit_first(labels = vt_fit_labels_all)
   h <- readRDS(env$set_path("estimates", "vt.rds"))
@@ -548,7 +548,7 @@ test_that("curves are reproducible when predictors are missing under na.impute",
   curves_at <- function(seed, rng) {
     set.seed(rng)
     one$SEED <- seed
-    rf_run("vt", "fit", "curves", one, vt_choices)  # nolint: object_usage_linter.
+    rf_run("vt", "survival_fit", "curves", one, vt_choices)  # nolint: object_usage_linter.
     one$.curves$surv
   }
   expect_identical(curves_at(1L, 100L), curves_at(1L, 200L))
@@ -572,7 +572,7 @@ test_that("the saved handoff carries no patient ID and no captured environment",
   expect_identical(held, character())
 })
 
-test_that("vt-explain reads vt.rds and never grows a forest", {
+test_that("vt-survival_explain reads vt.rds and never grows a forest", {
   skip_on_cran()
   env <- vt_fit_first(labels = vt_fit_labels_all)
   vt_explain(env)
@@ -580,17 +580,17 @@ test_that("vt-explain reads vt.rds and never grows a forest", {
   # The eligibility mask is `.eligible`; `.in` is setup's source path and must stay free for provenance.
   expect_type(env$.eligible, "logical")
   expect_false(exists(".in", envir = env, inherits = FALSE) && is.logical(env$.in))
-  src <- readLines(template_path("vt", "explain"), warn = FALSE)
+  src <- readLines(template_path("vt", "survival_explain"), warn = FALSE)
   expect_false(any(grepl("rfsrc(", src, fixed = TRUE)))
 })
 
-test_that("vt-explain stops naming the file when no fit has run", {
+test_that("vt-survival_explain stops naming the file when no fit has run", {
   skip_on_cran()
   env <- rf_env(vt_data())
   expect_error(vt_explain(env, c("setup", "edit-study-choices", "handoff"), list()), "vt.rds")
 })
 
-test_that("vt-explain reads the fit's own selection, stacked imputations included", {
+test_that("vt-survival_explain reads the fit's own selection, stacked imputations included", {
   skip_on_cran()
   d1 <- vt_data()
   d1$imp <- 1L
@@ -607,7 +607,7 @@ test_that("vt-explain reads the fit's own selection, stacked imputations include
 })
 
 test_that("overlap weights are 1 - e on the first arm and e on the second", {
-  src <- readLines(template_path("vt", "explain"), warn = FALSE)
+  src <- readLines(template_path("vt", "survival_explain"), warn = FALSE)
   env <- new.env()
   eval(parse(text = rf_chunk(src, "overlap-weights")), envir = env)  # nolint: object_usage_linter.
   ps <- data.frame(id = c("p", "q", "r"), arm = c("A", "B", "A"), prob_t = c(0.8, 0.3, 0.1))
@@ -827,7 +827,7 @@ test_that("a screen that saw the arm is refused", {
 
 # Keyed on an MRN (no ccfid, so read_job_data() falls back to it): the job
 # digests it, and no file it writes holds one.
-test_that("no MRN reaches any file vt-fit or vt-explain generates", {
+test_that("no MRN reaches any file vt-survival_fit or vt-survival_explain generates", {
   skip_on_cran()
   d <- vt_data()
   # Realistic ten-digit values: a short one such as 00000001 reads as the number 1,
@@ -842,12 +842,12 @@ test_that("no MRN reaches any file vt-fit or vt-explain generates", {
   expect_identical(rf_files_holding(set_dir, d$MRN), character())  # nolint: object_usage_linter.
 })
 
-test_that("vt-fit and vt-explain render end to end", {
+test_that("vt-survival_fit and vt-survival_explain render end to end", {
   skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
   # nolint start: object_usage_linter.
-  rf_skip_unless_stack(unique(c(rf_template_packages("vt", "fit"), rf_template_packages("vt", "explain"))))
+  rf_skip_unless_stack(unique(c(rf_template_packages("vt", "survival_fit"), rf_template_packages("vt", "survival_explain"))))
   # nolint end
   out <- vt_render_fixture()
   expect_true(all(file.exists(out$outputs)))
@@ -917,7 +917,7 @@ test_that("an eligibility-only fit still checks its printed counts for small cel
 })
 
 test_that("the outcome gates switch the outcome chunks off for TIME <- NULL, and the next gate back on", {
-  src <- readLines(template_path("vt", "fit"), warn = FALSE)
+  src <- readLines(template_path("vt", "survival_fit"), warn = FALSE)
   old <- knitr::opts_chunk$get("eval")
   withr::defer(knitr::opts_chunk$set(eval = old))
   env <- new.env()
@@ -932,12 +932,12 @@ test_that("the outcome gates switch the outcome chunks off for TIME <- NULL, and
   expect_true(knitr::opts_chunk$get("eval"))
 })
 
-test_that("vt-fit renders eligibility only with TIME <- NULL", {
+test_that("vt-survival_fit renders eligibility only with TIME <- NULL", {
   skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
-  rf_skip_unless_stack(rf_template_packages("vt", "fit"))  # nolint: object_usage_linter.
-  out <- vt_render_fixture(fit_values = list(TIME = "NULL", STATUS = "NULL"), which = "fit")
+  rf_skip_unless_stack(rf_template_packages("vt", "survival_fit"))  # nolint: object_usage_linter.
+  out <- vt_render_fixture(fit_values = list(TIME = "NULL", STATUS = "NULL"), which = "survival_fit")
   expect_true(file.exists(out$outputs))
   html <- paste(readLines(out$outputs, warn = FALSE), collapse = "\n")
   expect_match(html, "no forest is grown", fixed = TRUE)
@@ -963,7 +963,7 @@ test_that("a level carried only by the rest of the arm still shows, at 0% for th
   expect_false(any(is.na(env$.ben_tab$other_arm_favored)))
 })
 
-test_that("vt-explain stops when the dataset changed since vt-fit ran, though the manifest verifies", {
+test_that("vt-survival_explain stops when the dataset changed since vt-survival_fit ran, though the manifest verifies", {
   skip_on_cran()
   env <- vt_fit_first(labels = vt_fit_labels_all)
   dd <- hvtiRutilities::study_dir("datasets", env$.root)
@@ -971,11 +971,11 @@ test_that("vt-explain stops when the dataset changed since vt-fit ran, though th
   d <- readRDS(f)
   d$x1[1L] <- d$x1[1L] + 1
   saveRDS(d, f)
-  # Re-register the changed file, so the manifest agrees with it and only vt-explain's own lineage check can object.
+  # Re-register the changed file, so the manifest agrees with it and only vt-survival_explain's own lineage check can object.
   withr::with_dir(env$.root, utils::capture.output(suppressMessages(hvtiRutilities::update_manifest())))
   expect_error(hvtiRutilities::verify_manifest(file.path(env$.root, "manifest.yaml")), NA)
   expect_error(vt_explain(env, c("setup", "edit-study-choices", "handoff", "explain-data")),
-               "The dataset changed since vt-fit ran")
+               "The dataset changed since vt-survival_fit ran")
 })
 
 # The tbl-betas chunk, run on a hand-made cohort: twelve eligible patients with a three-level factor

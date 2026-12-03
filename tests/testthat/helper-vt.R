@@ -31,10 +31,10 @@ vt_choices <- list(
   HORIZON = 2, NTREE = 50, NSPLIT = 8, SEED = 1, SAVE_FIGURES = FALSE
 )
 
-# The eligibility chunks of vt-fit with no outcome, then its handoff: what TIME <- NULL runs.
+# The eligibility chunks of vt-survival_fit with no outcome, then its handoff: what TIME <- NULL runs.
 vt_elig_only_choices <- utils::modifyList(vt_choices, list(TIME = NULL, STATUS = NULL), keep.null = TRUE)
 
-# Every chunk of vt-fit, in order. Tasks 2 and 3 extend it.
+# Every chunk of vt-survival_fit, in order. Tasks 2 and 3 extend it.
 vt_fit_labels <- c("setup", "edit-study-choices", "tbl-data", "predictors", "tbl-km", "fig-km",
                    "ood", "eligibility", "tbl-ood", "fig-ood", "tbl-isolation-sensitivity", "tbl-outside-range",
                    "tbl-overlap", "tbl-agreement")
@@ -50,17 +50,17 @@ vt_fit_first <- function(data = vt_data(), choices = vt_choices, labels = vt_fit
                          .local_envir = parent.frame()) {
   # rf_run() strips library() from setup, so attach the template's own stack
   # (and skip when it is absent) rather than rely on an earlier test having.
-  rf_skip_unless_stack(rf_template_packages("vt", "fit"))  # nolint: object_usage_linter.
+  rf_skip_unless_stack(rf_template_packages("vt", "survival_fit"))  # nolint: object_usage_linter.
   env <- rf_env(data, .local_envir)  # nolint: object_usage_linter.
-  rf_run("vt", "fit", labels, env, choices)  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", labels, env, choices)  # nolint: object_usage_linter.
   env
 }
 
-# The helper chunks of vt-fit, evaluated alone, so a test can call vt_ood()
+# The helper chunks of vt-survival_fit, evaluated alone, so a test can call vt_ood()
 # without a study or a forest.
 vt_helpers <- function() {
   env <- new.env()
-  src <- readLines(template_path("vt", "fit"), warn = FALSE)
+  src <- readLines(template_path("vt", "survival_fit"), warn = FALSE)
   for (label in c("ood", "calibration-helper", "curves-helper", "rmst-helper")) {
     if (any(trimws(src) == paste0("#| label: ", label))) {
       eval(parse(text = rf_chunk(src, label)), envir = env)  # nolint: object_usage_linter.
@@ -79,15 +79,15 @@ vt_explain_labels_all <- c(vt_explain_labels, "stratify", "tbl-stratum", "fig-st
 # rf_run() strips library() from setup; attach the explain stack itself.
 vt_explain_defaults <- list(STRATIFY = NULL, BOOT = 0L, GAIN_MIN = 0, SAVE_FIGURES = FALSE)
 vt_explain <- function(env, labels = vt_explain_labels, choices = vt_explain_defaults) {
-  rf_skip_unless_stack(rf_template_packages("vt", "explain"))  # nolint: object_usage_linter.
-  rf_run("vt", "explain", labels, env, choices)  # nolint: object_usage_linter.
+  rf_skip_unless_stack(rf_template_packages("vt", "survival_explain"))  # nolint: object_usage_linter.
+  rf_run("vt", "survival_explain", labels, env, choices)  # nolint: object_usage_linter.
 }
 
-# A sibling vp-fit set holding a hand-built screen, then vt-fit through
+# A sibling vp-fit set holding a hand-built screen, then vt-survival_fit through
 # `predictors`. setup runs first so set_path() exists to place the sibling.
 vt_with_screen <- function(screen, choices, .local_envir = parent.frame()) {
   env <- rf_env(vt_data(), .local_envir)  # nolint: object_usage_linter.
-  rf_run("vt", "fit", "setup", env, choices)  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", "setup", env, choices)  # nolint: object_usage_linter.
   vp_dir <- file.path(dirname(dirname(env$set_path("estimates", "vt.rds"))), choices$VP_SET)
   dir.create(vp_dir, recursive = TRUE)
   saveRDS(screen, file.path(vp_dir, "vp.rds"))
@@ -96,13 +96,13 @@ vt_with_screen <- function(screen, choices, .local_envir = parent.frame()) {
     .read_handoff = function(path, ...) list(value = readRDS(path), lineage = list(data = list()), record = list()),
     .package = "hvtiRtemplates", .env = .local_envir
   )
-  rf_run("vt", "fit", c("edit-study-choices", "tbl-data", "predictors"), env, choices)  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", c("edit-study-choices", "tbl-data", "predictors"), env, choices)  # nolint: object_usage_linter.
   env
 }
 
 # A fresh study with both vt jobs scaffolded, edited and rendered through Quarto. `fit_values` overrides
-# vt-fit's choices, as code; `which` names the jobs to scaffold and render.
-vt_render_fixture <- function(fit_values = list(), which = c("fit", "explain"), .local_envir = parent.frame()) {
+# vt-survival_fit's choices, as code; `which` names the jobs to scaffold and render.
+vt_render_fixture <- function(fit_values = list(), which = c("survival_fit", "survival_explain"), .local_envir = parent.frame()) {
   root <- tempfile("vt-study-")
   withr::defer(unlink(root, recursive = TRUE), envir = .local_envir)
   suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic vt study", study_tracker_id = 42L, renv = FALSE))
@@ -117,7 +117,7 @@ vt_render_fixture <- function(fit_values = list(), which = c("fit", "explain"), 
   jobs <- vapply(which, function(q) {
     job <- add_job("vt", "dead", "vt", root = root, qualifier = q)
     lines <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
-    if (q == "fit") {
+    if (q == "survival_fit") {
       for (kv in list(c("TIME", '"time"'), c("STATUS", '"event"'), c("ARM", '"arm"'), c("ARMS", 'c("A", "B")'),
                       c("PREDICTORS", 'c("xs", "x1", "g1")'), c("HORIZON", "2"), c("NTREE", "50"))) {
         lines <- set_line(lines, kv[1], kv[2])

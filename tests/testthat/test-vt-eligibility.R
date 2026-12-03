@@ -1,5 +1,5 @@
 # The isolation-forest eligibility method, the eligible-but-outside-range table
-# and AGE_CAP in vt-fit. Helpers are run from the template's `ood` chunk
+# and AGE_CAP in vt-survival_fit. Helpers are run from the template's `ood` chunk
 # (vt_helpers(), helper-vt.R); the template tests run its chunks on vt_data().
 
 # Two arms on three variables, with one arm B patient far outside arm A in x.
@@ -113,7 +113,7 @@ test_that("vt_outside_range lists an eligible patient's values the arm judged ag
   expect_named(none, names(o))
 })
 
-test_that("vt-fit judges by gower and isolation together, and any flag excludes", {
+test_that("vt-survival_fit judges by gower and isolation together, and any flag excludes", {
   skip_on_cran()
   skip_if_not_installed("isotree")
   # 0.95, not the default 0.99: arm B has about 100 patients, so its 99th percentile is its one or two most
@@ -133,7 +133,7 @@ test_that("vt-fit judges by gower and isolation together, and any flag excludes"
   expect_true(all(nzchar(iso$features)))
 })
 
-test_that("vt-fit reports eligible patients outside the arm's range, and the handoff keeps them", {
+test_that("vt-survival_fit reports eligible patients outside the arm's range, and the handoff keeps them", {
   skip_on_cran()
   d <- vt_data()
   # One arm A patient just past arm B's largest x1 (2.65), inside the pooled range, so Gower keeps them.
@@ -187,7 +187,7 @@ test_that("the isolation forest refuses an arm too small to cross-fit, naming th
                "Arm B has 2 patient\\(s\\); the isolation forest needs at least 3")
 })
 
-test_that("vt-explain caps the age it re-reads, as vt-fit did", {
+test_that("vt-survival_explain caps the age it re-reads, as vt-survival_fit did", {
   skip_on_cran()
   d <- vt_data()
   withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))

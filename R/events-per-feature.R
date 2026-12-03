@@ -1,4 +1,4 @@
-# Events per candidate feature, for the forest templates (rfs-fit, vt-fit).
+# Events per candidate feature, for the forest templates (rfs-fit, vt-survival_fit).
 #
 # A survival split is decided by events, and a forest with few of them per
 # feature it may split on fits noise that its OOB error does not show. The

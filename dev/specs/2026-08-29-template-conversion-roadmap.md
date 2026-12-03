@@ -128,8 +128,8 @@ row has no template on disk.
 | `vp-explain` | *in flight* | — | — | — | — |
 | `vp-fit` | *in flight* | — | — | — | — |
 | `vp-individual` | *in flight* | — | — | — | — |
-| `vt-explain` | *in flight* | — | — | — | — |
-| `vt-fit` | *in flight* | — | — | — | — |
+| `vt-survival_explain` | *in flight* | — | — | — | — |
+| `vt-survival_fit` | *in flight* | — | — | — | — |
 
 ### models (batch 6)
 

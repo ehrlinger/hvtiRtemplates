@@ -31,7 +31,7 @@ format:
 <!-- EDIT: say what this analysis is for: which treatment decision, which two
      arms, and which outcome. Replace this comment with that text. -->
 
-A `vt-fit` job builds virtual twins. A forest is grown on each arm alone, and
+A `vt-survival_fit` job builds virtual twins. A forest is grown on each arm alone, and
 every patient is then predicted under **both** arms: the arm they received
 and the one they did not. That gives each patient two predicted survival
 curves, one per arm. The difference in restricted mean survival time (RMST) to
@@ -44,7 +44,7 @@ says nothing, so the job also judges eligibility: which patients have
 comparable patients in the other arm.
 
 This template is **in flight**: it is built from one study, and a second study
-running it through to `vt-explain` is what moves it to shipped.
+running it through to `vt-survival_explain` is what moves it to shipped.
 
 ```{r}
 #| label: setup
@@ -159,7 +159,7 @@ JOIN_KEY <- NULL
 # EDIT: the outcome, follow-up time and its 0/1 event. NULL for both runs the
 # eligibility sections alone, for a cohort that has no outcome yet or whose
 # outcomes someone else will analyze: no outcome is read and no forest is grown.
-# vt.rds then carries the eligibility flags, which vt-explain cannot explain.
+# vt.rds then carries the eligibility flags, which vt-survival_explain cannot explain.
 TIME <- "iv_dead"
 STATUS <- "dead"
 ARM <- "treatment"                          # EDIT: the treatment arm.
@@ -878,7 +878,7 @@ for (m in .methods) {
 # shape the predictors that then predict it. Under "na.omit" nothing is missing and the copy equals d.
 # Two propensity models when ELIGIBILITY_VARS is set, one otherwise. The
 # common-support flag judges on the eligibility variables, as Gower does. The
-# saved `ps` stays on the predictors, because vt-explain weights the betas with
+# saved `ps` stays on the predictors, because vt-survival_explain weights the betas with
 # it, and weights from the eligibility set alone would leave the other
 # confounders unbalanced.
 # Each model imputes and fits on its own variables, so a column only the
@@ -1007,7 +1007,7 @@ rules in `ELIGIBILITY` for comparison only; it judges treated patients alone.
 .elig_arm <- .arm[match(.elig$ID, .ids)]
 # A patient with no arm, or a treated patient the propensity model could not
 # score (every eligibility variable missing), has no propensity score: not
-# judged, rather than flagged. elig_propensity, vt-explain's sensitivity, still counts them ineligible.
+# judged, rather than flagged. elig_propensity, vt-survival_explain's sensitivity, still counts them ineligible.
 .flags$propensity[is.na(.elig_arm) | !.elig$ID %in% .support[[ID]]] <- NA
 .overlap <- vt_overlap(.flags, ifelse(is.na(.elig_arm), "No arm", .elig_arm))
 knitr::kable(.overlap$combinations, row.names = FALSE)
@@ -1042,6 +1042,9 @@ comes from their forest out of bag, so no one is predicted by trees grown on the
 ```{r}
 #| label: fit
 #| message: true
+# vt.rds, the forests' cache names and the figure names keep this template's name from before
+# 2026-12, vt-fit: a study's saved forests are reused rather than regrown, its explain job finds
+# the fit, and a FIGURES choice written then still matches.
 CACHE_DIR <- dirname(set_path("estimates", "vt.rds"))
 .model <- stats::as.formula(paste0("Surv(", TIME, ", ", STATUS, ") ~ ", paste(.predictors, collapse = " + ")))
 # The saved forest keeps this formula, and a formula keeps the environment it
@@ -1268,7 +1271,7 @@ vt_rmst <- function(curves, horizon, arms, followup) {
   long <- do.call(base::rbind, per)
   wide <- stats::reshape(long, idvar = "ID", timevar = "arm_of_curve", direction = "wide", sep = "_")
   wide$diff <- wide[[paste0("rmst_", arms[1])]] - wide[[paste0("rmst_", arms[2])]]
-  # log_rr is +/-Inf or NaN when a patient's risk is 0 under an arm (vt-explain drops and counts those).
+  # log_rr is +/-Inf or NaN when a patient's risk is 0 under an arm (vt-survival_explain drops and counts those).
   wide$log_rr <- log(wide[[paste0("risk_", arms[1])]] / wide[[paste0("risk_", arms[2])]])
   rownames(wide) <- NULL
   wide
@@ -1574,8 +1577,8 @@ knitr::opts_chunk$set(eval = TRUE)
 
 ```{r}
 #| label: save
-# The product of this job, and what vt-explain reads, in one file so its parts
-# cannot drift apart. The forests are kept so vt-explain grows none. An
+# The product of this job, and what vt-survival_explain reads, in one file so its parts
+# cannot drift apart. The forests are kept so vt-survival_explain grows none. An
 # eligibility-only fit saves the flags and leaves every outcome part NULL. `decision` is each patient's
 # combined verdict (`elig`) beside each rule's (`elig_<rule>`): the result an eligibility-only fit exists to give.
 .fitted <- !.elig_only
@@ -1595,7 +1598,7 @@ vt_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
                        id = ID, id_key = hvtiRtemplates:::.id_key_fingerprint(.id_key),
                        arm = ARM, imputation = IMPUTATION, imputation_use = IMPUTATION_USE,
                        imputation_m = if (!is.null(IMPUTATION)) .m,
-                       # Everything read_job_data() was given, so vt-explain reads the same patients and values.
+                       # Everything read_job_data() was given, so vt-survival_explain reads the same patients and values.
                        read = list(dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE, key = KEY,
                                    join = JOIN, join_vars = JOIN_VARS, reduce = REDUCE, join_key = JOIN_KEY))),
   # .provenance_data already holds the vp and sid sets' data lineage (appended

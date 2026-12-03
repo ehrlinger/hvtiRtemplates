@@ -1,5 +1,7 @@
 # `vt` templates Implementation Plan
 
+**Renamed** on 2026-12-03: `vt-fit` is now `vt-survival_fit` and `vt-explain` is now `vt-survival_explain`, as `vt` came to hold several methods. This record keeps the old names.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship `vt-fit.qmd` (eligibility by a choice of methods, one survival forest per arm, swapped-arm twin curves and a per-patient RMST difference) and `vt-explain.qmd` (the contrast, its sensitivity to eligibility, an optional stratifier, standardized betas and who might benefit) under the existing `vt` prefix, both at ledger status `in-flight`.
