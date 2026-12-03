@@ -1,0 +1,195 @@
+---
+title: "The propensity pipeline: score, match, balance, outcome"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+A propensity analysis is five jobs, not one. One job fits the score. One matches on it. Two show
+whether the match worked, and the last fits the outcome on the matched patients. Each job reads
+what an earlier one saved, so no job refits the model, and every job downstream of the match
+reads the same pairs.
+
+This article is the order to run them in and the settings that join one to the next. Each
+template's own text explains its choices. What no single template can tell you is what the
+*next* job needs from it, and that is where a chain breaks: a job that renders cleanly but reads
+the wrong dataset, or draws no matched figure because nobody told it there was a match.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+## The chain
+
+```{=html}
+<figure style="margin: 1.5rem 0;">
+<svg viewBox="0 0 660 250" role="img" aria-labelledby="ps-chain-title" style="width: 100%; height: auto; color: inherit;"
+     xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="13">
+  <title id="ps-chain-title">The propensity chain: lm-propensity_binary saves a score, cm-match registers
+    match_set, and dc-stddiff, lp-mirror and cm-cox read it</title>
+  <defs>
+    <marker id="ps-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="10" y="20" width="170" height="46" rx="6"/>
+    <rect x="245" y="20" width="170" height="46" rx="6"/>
+    <rect x="480" y="20" width="170" height="46" rx="6"/>
+    <rect x="245" y="170" width="170" height="46" rx="6"/>
+    <rect x="480" y="170" width="170" height="46" rx="6"/>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#ps-arrow)">
+    <line x1="180" y1="43" x2="243" y2="43"/>
+    <line x1="415" y1="43" x2="478" y2="43"/>
+    <line x1="330" y1="66" x2="330" y2="168"/>
+    <line x1="400" y1="66" x2="500" y2="168"/>
+    <path d="M95,66 L95,240 L565,240 L565,218"/>
+  </g>
+  <g fill="currentColor" text-anchor="middle">
+    <text x="95" y="40" font-weight="600">lm-propensity_binary</text>
+    <text x="95" y="57">fits the score</text>
+    <text x="330" y="40" font-weight="600">cm-match</text>
+    <text x="330" y="57">match and weights</text>
+    <text x="565" y="40" font-weight="600">cm-cox</text>
+    <text x="565" y="57">the outcome</text>
+    <text x="330" y="190" font-weight="600">dc-stddiff</text>
+    <text x="330" y="207">balance table</text>
+    <text x="565" y="190" font-weight="600">lp-mirror</text>
+    <text x="565" y="207">mirrored histogram</text>
+    <text x="212" y="35" font-size="11">score</text>
+    <text x="447" y="35" font-size="11">match_set</text>
+    <text x="300" y="120" font-size="11">match_set</text>
+    <text x="478" y="120" font-size="11">match flag</text>
+    <text x="330" y="236" font-size="11">score (the mirror reads the bundle itself)</text>
+  </g>
+</svg>
+<figcaption>Each arrow is a file one job saves and another reads. <code>cm-cox</code> also reads the
+score, to check that the match it is handed was made on it.</figcaption>
+</figure>
+```
+
+| job | reads | writes |
+|---|---|---|
+| `lm-propensity_binary` | the built dataset | `estimates/lm-propensity_binary.rds`, the score bundle |
+| `cm-match` | the score bundle, and the data the propensity job read, read again and checked against it | the dataset `match_set`: the cohort plus `ps`, `ps_logit`, `match`, `pair_id` and `weight` |
+| `dc-stddiff` | `match_set` | the balance table and its figures |
+| `lp-mirror` | the score bundle, and `match_set` for the match flag | the mirrored histograms |
+| `cm-cox` | `match_set`, and the score bundle to check it | the hazard ratios, crude, matched and weighted |
+
+⚠️ `cm-match` and `cm-cox` are **in flight**: they ship, and their tests pass, but no study has
+yet run them for a paper. Read their first real output against your own expectations.
+
+## Scaffold the jobs
+
+The jobs that read the score find it by their set, `<subject>-<type>`. Give `cm-match` and
+`lp-mirror` the same subject and type as the propensity job and they find the bundle with
+nothing to type. `cm-cox` is the exception: its subject names the outcome, so it lives in a set
+of its own and is told where the score is.
+
+```{r}
+library(hvtiRtemplates)
+add_job("lm", "treatment", "propensity", qualifier = "propensity_binary")
+add_job("cm", "treatment", "propensity", qualifier = "match")
+add_job("dc", "treatment", "propensity", qualifier = "stddiff")
+add_job("lp", "treatment", "propensity", qualifier = "mirror")
+add_job("cm", "death", "matched", qualifier = "cox")
+```
+
+`treatment` and `propensity` are examples. Use the study's own names, such as `tavr` and
+`propensity`, but use the same pair for the first four jobs.
+
+## Run them in order
+
+### 1. Fit the score: `lm-propensity_binary`
+
+Set `TREATMENT`, `TREATED_LEVEL` and the pre-treatment `PREDICTORS`, and render. The report's
+table of standardized differences is the balance **before** any adjustment. It cannot show the
+balance after matching, because this job does not match. That table comes from `dc-stddiff` at
+step 3.
+
+⚠️ **Fit the score on one row per patient if you are going to match.** The job accepts stacked
+imputations (`IMPUTATION`) and pools the coefficients with Rubin's rules, but `cm-match` stops
+on them: a patient on several rows could be paired with themselves, or twice.
+
+### 2. Match and weight: `cm-match`
+
+`cm-match` reads the saved score and makes a greedy 1:1 match without replacement. The
+caliper defaults to 0.2 standard deviations of the logit of the score (`CALIPER_SD`); set
+`CALIPER` instead, with `CALIPER_SD <- NULL`, to reproduce an older job's absolute caliper on the
+probability scale. `SEED` fixes the order treated patients are taken in, so the pairs are the
+same at every render. `ESTIMAND` chooses the question the weights answer, `"ATT"` by default, to
+match what a 1:1 match estimates.
+
+**It takes two renders, on purpose.** Render first with `REGISTER <- FALSE`. That writes the
+matched set and registers nothing. Read the report: how many treated patients found no
+control, and what the caliper cost. Then set `REGISTER <- TRUE` and render again. The set is
+registered as `match_set` only if the draft report beside the job names the same file, so the
+match every later job reads is the match someone checked.
+
+Until it is registered, a later job can read the file as a draft with
+`DATASET <- "match_set.rds"`. A final render refuses an unregistered file.
+
+### 3. Check the balance: `dc-stddiff`
+
+`dc-stddiff` does not read the score bundle, so it needs to be told about the match. Its
+defaults read the built dataset and report the unadjusted differences alone. Once `match_set` is
+registered, set:
+
+```{r}
+DATASET <- "match_set"
+MATCH   <- "match"     # adds the matched comparison
+WEIGHT  <- "weight"    # adds the weighted comparison
+GROUP   <- "tavr"      # the treatment column, as the propensity job named it
+```
+
+If the treatment column is not coded 0/1, also set `GROUP_1` to its treated value. List the
+propensity model's predictors under `GAUSSIAN`, `NONG_ORD`, `BINARY` and `CATEGORICAL`. The
+type chooses the formula, so it is given, not guessed.
+
+### 4. Draw the mirror: `lp-mirror`
+
+`lp-mirror` reads the score bundle itself, so with its defaults it draws all patients and the
+patients under the matching weights. The matched figure needs the match flag:
+
+```{r}
+DATASET <- "match_set"
+MATCH   <- "match"
+```
+
+With `MATCH <- NULL`, the default, the matched figure is not drawn.
+
+The weighted figure uses the matching weights saved in the score bundle, not `cm-match`'s
+`weight` column. The two can differ, because `cm-match`'s weights answer the `ESTIMAND` it was
+given.
+
+### 5. Fit the outcome: `cm-cox`
+
+`cm-cox` reads `match_set` by default and fits three models side by side: crude on every scored
+patient, matched on the pairs (the primary result) and weighted on every weighted patient. Its
+variance accounts for the pairing through `pair_id`.
+
+Because its subject is the outcome, it needs to be told where the score is:
+
+```{r}
+MODEL_SET <- "treatment-propensity"   # the propensity job's <subject>-<type>
+TIME      <- "iv_dead"
+EVENT     <- "dead"
+```
+
+It checks the score bundle's SHA-256 against the one `cm-match` recorded with `match_set`, and
+its scores against `match_set$ps`, and stops on either difference. Two propensity models can
+score the same patients, and their IDs would line up just the same, so a wrong `MODEL_SET` is
+caught here rather than published.
+
+A second outcome is a second `cm-cox` job, scaffolded with that outcome as its subject.
+
+## When something upstream changes
+
+A change to the propensity model changes everything after it. Refit the score, then rerun
+`cm-match` through both renders, then the jobs after it. `cm-cox` refuses a `match_set` made
+on a different score, so the one mistake that would otherwise go unseen, an outcome model on a
+stale match, stops the render instead.
