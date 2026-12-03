@@ -53,12 +53,12 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRutilities") < "1.5.24") {
-  stop("This job needs hvtiRutilities >= 1.5.24 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
+if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
+  stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
        "and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,

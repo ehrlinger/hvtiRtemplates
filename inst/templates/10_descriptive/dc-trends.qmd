@@ -73,8 +73,8 @@ suppressPackageStartupMessages({
 # and hv_trends() only counts them (meta$n_missing) from part-way through 2.7.6:
 # the field arrived without a version bump, so a package reporting 2.7.6 may or
 # may not have it. 2.7.7 is the first version that certainly does.
-if (utils::packageVersion("hvtiPlotR") < "2.7.7") {
-  stop("This job needs hvtiPlotR >= 2.7.7; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
        " is installed. Update it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
