@@ -69,8 +69,8 @@ under the new name, and `open_job()` opens it.
 
 `vt-survival_fit` and `vt-survival_explain` were `vt-fit` and `vt-explain` until 2026-12-03.
 `vt` now holds several methods, each with a fit and an explain job, so the qualifier names the
-method and then the stage, as `nb-boostmtree_fit` does. The old names are an error that names the
-new one, and they are listed under `renamed` too. A job scaffolded as `vt.fit` or `vt.explain`
+method and then the stage, as `nb-boostmtree_fit` does. For one release the old names still select
+the new templates, with a warning; they are listed under `renamed` too, marked `warn`. A job scaffolded as `vt.fit` or `vt.explain`
 keeps rendering, and `upgrade_job()` moves it to the new name. What the jobs write keeps the old
 names: the handoff is still `estimates/vt.rds`, and the forests' cache files and the figures still
 start `vt-fit-` and `vt-explain-`, so a study's saved forests are reused, its explain job finds

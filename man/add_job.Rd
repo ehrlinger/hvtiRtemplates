@@ -131,6 +131,9 @@ is written to the \code{descriptive} folder, where a \code{dp.trends} job
 was written to \code{graphs}. A job scaffolded under the old name keeps it
 and keeps rendering; \code{add_job()} refuses to write a second copy of it
 under the new name, and \code{\link[=open_job]{open_job()}} opens it.
+\code{vt.fit} and \code{vt.explain} were renamed \code{vt.survival_fit} and
+\code{vt.survival_explain} on 2026-12-03; for one release the old names still
+scaffold the new templates, with a warning, into the same folder.
 }
 \examples{
 d <- file.path(tempdir(), "add-job-example")

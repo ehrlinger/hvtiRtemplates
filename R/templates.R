@@ -209,20 +209,23 @@ template_path <- function(prefix, qualifier = NULL) {
 
 # The catalog's `renamed` list: one row per template name retired by a rename,
 # with the name it became (`to`), the folder its jobs were written to under the
-# old name (`from_folder`) and the sentence the warning ends with. Renaming a
+# old name (`from_folder`), the sentence the message ends with and `warn`:
+# TRUE while the old name still selects the new template with a warning, the
+# release after the rename; absent, and FALSE, once it is an error. Renaming a
 # template, like deprecating one, is a catalog edit, so no template name is
 # written into the code. Names are the file spelling, "dp-trends". Empty when
 # the catalog is absent or lists none.
 .template_renames <- function() {
   path <- system.file("extdata", "templates.json", package = "hvtiRtemplates")
   none <- data.frame(from = character(0), to = character(0), from_folder = character(0),
-                     note = character(0), stringsAsFactors = FALSE)
+                     note = character(0), warn = logical(0), stringsAsFactors = FALSE)
   if (!nzchar(path)) return(none)
   rows <- jsonlite::fromJSON(path, simplifyVector = FALSE)$renamed
   if (!length(rows)) return(none)
   field <- function(f) vapply(rows, function(r) as.character(r[[f]]), character(1))
+  warn <- vapply(rows, function(r) isTRUE(r[["warn"]]), logical(1))
   data.frame(from = field("from"), to = field("to"), from_folder = field("from_folder"),
-             note = field("note"), stringsAsFactors = FALSE)
+             note = field("note"), warn = warn, stringsAsFactors = FALSE)
 }
 
 # The rename retiring (prefix, qualifier), as a one-row data frame, or NULL.
@@ -286,8 +289,15 @@ template_path <- function(prefix, qualifier = NULL) {
        deprecated_by = sub("-", ".", hit$deprecated_by, fixed = TRUE), note = hit$deprecation_note)
 }
 
-# Warn once when a selected template row is deprecated, naming the caller.
+# Warn once when a selected template row is deprecated, or was selected by its
+# name before a rename that still warns, naming the caller.
 .warn_if_deprecated <- function(row, fn) {
+  renamed <- attr(row, "renamed")
+  if (!is.null(renamed)) {
+    return(.warn_deprecated(paste0(fn, "(): ", sub("-", ".", renamed$from, fixed = TRUE),
+                                   " is deprecated in favor of ", sub("-", ".", renamed$to, fixed = TRUE),
+                                   ". ", renamed$note)))
+  }
   deprecated <- .template_deprecation(row$prefix[[1L]], row$qualifier[[1L]])
   if (is.null(deprecated)) return(invisible(NULL))
   .warn_deprecated(paste0(fn, "(): ", deprecated$name, " is deprecated in favor of ",
@@ -313,20 +323,25 @@ template_path <- function(prefix, qualifier = NULL) {
 # `qualifier = NULL` is still accepted where the prefix has exactly one
 # template, so existing unqualified calls keep their meaning.
 #
-# A template's name before a rename is refused, naming the new one. The old
-# name selected the new template, with a warning, for the releases after the
-# rename; the catalog's `renamed` list stays, so a job already written under
+# A template's name before a rename selects the new template, marked so the
+# caller's .warn_if_deprecated() warns, while the rename's `warn` is TRUE; after
+# that it is refused, naming the new one. The catalog's `renamed` list stays,
+# so a job already written under
 # the old name is still found (.job_paths_renamed()) and a legacy SAS source
 # that carries it still migrates (.infer_template()).
 .select_template <- function(tl, prefix, qualifier = NULL) {
   .check_scalar_string("prefix", prefix)
   parts <- .split_template_name(prefix, qualifier)
   renamed <- .template_rename(tl, parts$prefix, parts$qualifier)
-  if (!is.null(renamed)) {
+  if (is.null(renamed)) return(.select_template_row(tl, parts$prefix, parts$qualifier))
+  if (!isTRUE(renamed$warn)) {
     stop(sub("-", ".", renamed$from, fixed = TRUE), " was renamed ", sub("-", ".", renamed$to, fixed = TRUE),
          ". ", renamed$note, call. = FALSE)
   }
-  .select_template_row(tl, parts$prefix, parts$qualifier)
+  new <- .split_template_name(renamed$to)
+  row <- .select_template_row(tl, new$prefix, new$qualifier)
+  attr(row, "renamed") <- renamed
+  row
 }
 
 .select_template_row <- function(tl, prefix, qualifier = NULL) {
