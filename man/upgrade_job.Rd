@@ -78,6 +78,18 @@ carried, not placed and new, with the chunks to review. It names choices
 and lines but never quotes their values, since a value can identify a
 patient. The upgrade refuses to overwrite any existing file.
 
+One upgrade writes a second job. A \code{vt-fit} job from before 2026-12-02 judged
+eligibility itself; that judgment is now the \code{vt-eligibility} job's. Such a
+job, one holding \code{ELIGIBILITY} and no \code{ELIG_SET}, is split: its eligibility
+choices, with the data, arm and seed choices they need, go to a new
+\code{vt-eligibility} job beside it, and the upgraded \code{vt-fit} job reads that job's
+set through \code{ELIG_SET}, under an \verb{EDIT:} marker. Where the old job named no
+\code{ELIGIBILITY_VARS}, its \code{PREDICTORS}, or its \code{VP_SET}, become the variables
+judged on, also under a marker, and its \code{NTREE} becomes \code{PS_NTREE}, so the new
+job flags the patients the old one did. A job that judged eligibility alone,
+with \code{TIME <- NULL}, becomes the \code{vt-eligibility} job and no \code{vt-fit} job is
+written. The split refuses when a \code{vt-eligibility} job of that name exists.
+
 A message says what happened and, after an upgrade, names both archived files.
 A job the upgrade would not change is left alone: the message says so, and no
 new pair is added to \verb{_archive}. A pair an older upgrade left beside the job
