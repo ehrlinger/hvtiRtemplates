@@ -99,13 +99,10 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   expect_equal(sum(hm_env$dec$events), hm_env$cc$n_events)
   expect_s3_class(hm_env$gof, "data.frame")
   # The %check table scores candidates against the interval-censored fit, whose data carries .ic_lo and .ic_hi.
-  if (exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE)) {
-    utils::capture.output(suppressWarnings(hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-not-in-model"),
-                                                      hm_env)))
-    nim <- hm_env$not_in_model
-    expect_identical(paste(nim$phase, nim$variable),
-                     paste(rep(c("early", "late"), each = 3L), c("age", "male", "other")))
-  }
+  utils::capture.output(suppressWarnings(hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-not-in-model"), hm_env)))
+  nim <- hm_env$not_in_model
+  expect_identical(paste(nim$phase, nim$variable),
+                   paste(rep(c("early", "late"), each = 3L), c("age", "male", "other")))
 })
 
 test_that("hz counts the deaths that censored a reoperation", {

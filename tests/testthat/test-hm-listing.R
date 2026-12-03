@@ -65,8 +65,6 @@ test_that("hm scores the variables left out of the final model, phase by phase, 
   skip_concordance()
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  skip_if_not(exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE),
-              "this TemporalHazard has no hzr_score_candidates()")
   concordance_estate()
   env <- globalenv()
   utils::capture.output(suppressWarnings(hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-not-in-model"), env)))

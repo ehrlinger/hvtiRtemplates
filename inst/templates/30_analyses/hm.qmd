@@ -878,8 +878,8 @@ if (length(.text)) {
 .scope <- .scope[!vapply(.scope, is.null, logical(1))]
 .cand <- unique(unlist(lapply(.scope, all.vars)))
 if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inherits = FALSE)) {
-  not_in_model <- data.frame(note = paste("Scoring candidates needs hzr_score_candidates(), added to TemporalHazard",
-                                          "after its 1.3.1 release; the installed build does not have it."))
+  not_in_model <- data.frame(note = paste("Scoring candidates needs hzr_score_candidates(), added in TemporalHazard",
+                                          "1.3.2; the installed version does not have it. Update it, then rerun."))
 } else if (!length(.cand)) {
   not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
 } else {
