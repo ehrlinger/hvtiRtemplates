@@ -43,6 +43,7 @@ articles:
   - title: Analysis pipelines
     contents:
       - articles/pipeline-propensity
+      - articles/pipeline-hazard
   - title: Reference
     contents:
       - template-catalog

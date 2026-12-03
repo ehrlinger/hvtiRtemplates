@@ -1,0 +1,195 @@
+---
+title: "The hazard pipeline: life table, shape, risk factors, predictions"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+A parametric hazard analysis is a chain of jobs around one fit. `ac` builds the life table, `hz`
+fits the shape of the hazard, and `hp` draws one over the other. `hm` then builds the risk-factor
+model on the shape `hz` chose, and the `hs` jobs turn that model into predictions for patients.
+
+[Start a new study](new-study.html) walks through the first three. This article covers the
+whole chain: the order, what each job reads, and the one rule that holds it together. **Every job
+after `hz` analyzes the patients `hz` analyzed.** They do not choose their own data. They read
+the choice `hz` saved, and stop if asked to analyze anything else.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+## The chain
+
+```{=html}
+<figure style="margin: 1.5rem 0;">
+<svg viewBox="0 0 660 300" role="img" aria-labelledby="hz-chain-title" style="width: 100%; height: auto; color: inherit;"
+     xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="13">
+  <title id="hz-chain-title">The hazard chain: ac and hz feed hp; hz feeds hm; hm feeds the hs jobs; bh runs
+    beside hm</title>
+  <defs>
+    <marker id="hz-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="10" y="20" width="150" height="46" rx="6"/>
+    <rect x="10" y="120" width="150" height="46" rx="6"/>
+    <rect x="255" y="20" width="150" height="46" rx="6"/>
+    <rect x="255" y="120" width="150" height="46" rx="6"/>
+    <rect x="500" y="120" width="150" height="46" rx="6"/>
+    <rect x="500" y="190" width="150" height="46" rx="6"/>
+    <rect x="500" y="250" width="150" height="46" rx="6"/>
+    <rect x="255" y="230" width="150" height="46" rx="6" stroke-dasharray="4 3"/>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#hz-arrow)">
+    <line x1="160" y1="43" x2="253" y2="43"/>
+    <line x1="160" y1="135" x2="253" y2="55"/>
+    <line x1="160" y1="143" x2="253" y2="143"/>
+    <line x1="405" y1="143" x2="498" y2="143"/>
+    <line x1="405" y1="150" x2="498" y2="210"/>
+    <line x1="405" y1="158" x2="498" y2="268"/>
+  </g>
+  <g fill="currentColor" text-anchor="middle">
+    <text x="85" y="40" font-weight="600">ac</text>
+    <text x="85" y="57">life table</text>
+    <text x="85" y="140" font-weight="600">hz</text>
+    <text x="85" y="157">shape of the hazard</text>
+    <text x="330" y="40" font-weight="600">hp</text>
+    <text x="330" y="57">fit over life table</text>
+    <text x="330" y="140" font-weight="600">hm</text>
+    <text x="330" y="157">risk factors</text>
+    <text x="575" y="140" font-weight="600">hs-setup</text>
+    <text x="575" y="157">patient predictions</text>
+    <text x="575" y="210" font-weight="600">hs-score</text>
+    <text x="575" y="227">start/stop scores</text>
+    <text x="575" y="270" font-weight="600">hs-concordance</text>
+    <text x="575" y="287">across groups</text>
+    <text x="330" y="250" font-weight="600">bh</text>
+    <text x="330" y="267">bootstrap screen</text>
+    <text x="205" y="36" font-size="11">ac.rds</text>
+    <text x="205" y="137" font-size="11">hz.rds</text>
+    <text x="450" y="137" font-size="11">hm.rds</text>
+  </g>
+</svg>
+<figcaption>Each arrow is a file one job saves and another reads, in the set's own folder. <code>bh</code>
+is dashed because it runs beside <code>hm</code>, not before it.</figcaption>
+</figure>
+```
+
+| job | reads | writes |
+|---|---|---|
+| `ac` | the built dataset | `ac.rds`, the actuarial life table |
+| `hz` | the built dataset | `hz.rds`: the fit, its shape estimates, and the data choice every later job reuses |
+| `hp` | `ac.rds` and `hz.rds` | the survival and hazard figures |
+| `hm` | `hz.rds`, and the data `hz` read | `hm.rds`, the risk-factor model |
+| `hs-setup` | `hm.rds` | each patient's predicted survival at fixed horizons, against the general population |
+| `hs-score` | `hm.rds` from a start/stop fit | each segment's score at its own start |
+| `hs-concordance` | the `hm.rds` of each treatment group's set | every patient predicted through every group's model |
+| `bh` | its runner's bootstrap screen | how often each candidate survived selection |
+
+## Scaffold the jobs
+
+The jobs find each other's files by their set, `<subject>-<type>`, so every job in one chain
+takes the same pair. The subject is the endpoint; the type names the method.
+
+```{r}
+library(hvtiRtemplates)
+add_job("ac", subject = "death", type = "hz")
+add_job("hz", subject = "death", type = "hz")
+add_job("hp", subject = "death", type = "hz")
+add_job("hm", subject = "death", type = "hz")
+add_job("hs", subject = "death", type = "hz", qualifier = "setup")
+```
+
+A second endpoint is a second chain: `add_job("hz", subject = "reop", type = "hz")` and the rest.
+A second method on the same endpoint, a random survival forest say, takes a different type, so
+the two never write over each other's life table.
+
+## Run them in order
+
+### 1. The life table and the shape: `ac`, then `hz`
+
+These are the only two jobs that choose their data. Set `DATASET`, `ANALYSIS_SET`, `WHERE`,
+`ID`, `TIME` and `EVENT` in each, and set them **the same way in both**: `hp` stops when `ac` and
+`hz` were built from different data, with a message naming the job to rerun.
+
+`hz` chooses the shape of the hazard: which phases, and which shape parameters are free. A
+shape held fixed in `hz` takes a canonical value only: `nu` or `m` at -1, 0 or 1, and `eta` at 1.
+The expected counts the cohort check compares against are typed once, here, and saved in
+`hz.rds` for every later job to check against.
+
+If the cohort is in start/stop rows (one row per stretch of follow-up during which the covariates
+hold), `hz` is where that is decided. The start column is saved with the fit and read from it
+downstream; no later job has a setting for it.
+
+### 2. The figures: `hp`
+
+`hp` reads `ac.rds` and `hz.rds` and recomputes neither. `FIT_NAME` and `KM_NAME` name the fit
+and the life table to draw. A stratified `hp` reads the per-stratum fits, never the overall one;
+getting that backwards draws a plausible figure of the wrong thing. `hp` draws curves at fixed times, so it stops on a
+start/stop fit.
+
+### 3. The risk factors: `hm`
+
+`hm` builds the multivariable model **on top of** the shape `hz` fitted. It does not re-derive
+the shape. It holds each shape parameter at the estimate `hz` reached, whatever number that is,
+and spends its fits on the covariates: which transform of each candidate enters, and whether it is
+significant.
+
+Its data settings, `DATASET` through `EVENT`, are `NULL`, and `NULL` means *the value `hz` used*.
+Leave them that way. A value set here only confirms `hz`'s, and one that differs stops the job,
+because a risk-factor model on other patients would sit on a shape fitted to someone else.
+
+What `hm` does need:
+
+- `SHAPE_PARAMS`, the names of the phase shape and scale parameters in the `hz` fit.
+- The covariates for each phase. A study converting a SAS job points `SAS_JOB` and `SAS_MACRO`
+  at it and the blocks are read from the `%macro model` there. Without a SAS job, set
+  `SAS_JOB <- NULL` and list `COVARIATES` per phase in the `edit-covariates` chunk.
+- `SLENTRY`, `SLSTAY` and `MAX_STEPS`, the selection settings, from the SAS job's `sle=`,
+  `sls=` and `maxsteps=` when there is one.
+- Optionally `CANDIDATES`: the variables to score against the final model, the SAS `%check` step.
+
+⚠️ **The hazard chain does not use multiply imputed data yet.** Neither `hz` nor `hm` pools
+stacked imputations, and with the default one row per patient (`KEY <- ID` in `hz`) a stacked
+dataset stops at `hz`. The SAS jobs filled missing values by mean imputation with a missingness
+indicator (`%vars(missing=1, impute=1)`); `hm` documents that but does not reproduce it. Pooling
+is planned after the `mi` template ships.
+
+### 4. Predictions: the `hs` jobs
+
+All three read a saved `hm.rds` and refit nothing. Their data settings are `NULL` for the same
+reason as `hm`'s: they predict for the patients the model was fitted on, as `hm.rds` records them.
+
+- **`hs-setup`** predicts each patient's survival at `HORIZONS` and sets it against the survival
+  the general population would have had. The life-table settings (`AGE_COL`, `MALE_COL`,
+  `OTHER_COL`, `TABLE`) say how to match each patient to that population. It stops on a
+  start/stop model.
+- **`hs-score`** is the start/stop counterpart: it scores each segment at its own start, with the
+  segment's own covariates. It stops on a model that is not start/stop.
+- **`hs-concordance`** predicts every patient through every treatment group's model, and is the
+  one job that reads models from other sets on purpose. Fit one `hm` per group, each in its own
+  set, then name them in `MODELS`, the group label mapped to the set that fitted it, and the
+  treatment received in `GROUP`. With a single model and `GROUP <- NULL`, it scores a cohort
+  through a model fitted on another one.
+
+### Beside `hm`: the bootstrap screen, `bh`
+
+`bh` reports how often each candidate survived stepwise selection across bootstrap resamples. It
+reads a screen its runner saved, `bh.<subject>.<type>.runner.R`, which `add_job()` writes beside
+the report. The candidate pool and the entry and stay levels are set in the runner.
+
+⚠️ `bh` and `hm` are **parallel analyses, not a pipeline.** The SAS `%hazboot` and `%model` jobs
+ran side by side, and these jobs reproduce that. `bh`'s retained set is not what `hm` fits, and
+nothing passes from one to the other. A reader told otherwise would assume the `hm` model was
+screened for reliability first, and it was not.
+
+## When something upstream changes
+
+A change to the data or the shape changes everything after it. Rerender `ac` and `hz`, then `hp`
+and `hm`, then the `hs` jobs. Each saved file records the data it was built from, and each job
+that reads one checks its own rows against that record. A mismatch stops the job with a message
+naming the job to rerun, rather than drawing or predicting from a fit on other patients.
