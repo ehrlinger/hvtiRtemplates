@@ -108,7 +108,8 @@ idempotent.
 A template whose job runs from a companion script also writes that script
 beside the job, from \verb{inst/runners/<name>-runner.R}: today the
 bootstrap reports \code{bl}, \code{br}, \code{bc} and \code{bh}, whose
-runner screens and saves the bag the report reads. The runner is named
+runner screens and saves the bag the report reads, and \code{hm}, whose runner
+runs the covariate selection the report prints. The runner is named
 \verb{<prefix>[.<qualifier>].<subject>.<type>.runner.R}, gets the same \code{SUBJECT} and
 \code{TYPE} substitution, and is refused, like the job, if it already
 exists. Its study choices carry \verb{EDIT:} markers for the author to
