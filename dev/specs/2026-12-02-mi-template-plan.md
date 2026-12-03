@@ -840,9 +840,11 @@ git commit -m "read_job_data() refuses stacked imputations a job does not pool"
 ## Follow-ups, not in this plan
 
 - `hm` pools stacked imputations by Rubin's rules (spec, "Downstream").
-- Propensity matching on imputed data: the maintainer's choice of route is pending (spec,
-  "Propensity matching"); the recommended within approach changes `cm-match` and `cm-cox` in
-  their own PR. The `mi.qmd` narration says until then that its output cannot be matched.
+- Propensity matching on imputed data, out of scope here (decided 2026-12-02, spec
+  "Propensity matching"): the within approach, matching in each imputation and pooling, changes
+  `cm-match` and `cm-cox` in their own PR. Until then the `mi.qmd` narration says its output
+  cannot be matched, and that matching means fitting the score on one imputation
+  (`WHERE .imp == 1`).
 - Whether the bootstrap runners (`boot_select()`) should screen imputed data, and how.
 - An `imputed` dataset kind in hvtiRutilities.
 - A seed drawn per job by `add_job()`.

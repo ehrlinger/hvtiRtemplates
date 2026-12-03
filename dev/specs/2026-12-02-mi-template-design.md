@@ -272,29 +272,36 @@ so a stack written another way is not caught; that is stated in the help rather 
 at. It lives in `read_job_data()` rather than in each template, so the fourteen templates in
 group 5, and any added later, are covered without edits.
 
-### Propensity matching: recommended route, awaiting the maintainer's decision
+### Propensity matching is out of scope for the first cut
+
+Decided by the maintainer, 2026-12-02.
 
 `lm-propensity_binary` pools its coefficients over `IMPUTATION`, but `cm-match` refuses a patient
 on more than one row (`cm-match.qmd`, chunk `join`), because matching stacked rows could pair a
-patient with themselves. So a score fitted on `mi`'s output cannot be matched today. The
-options are:
+patient with themselves. So a score fitted on `mi`'s output cannot be matched today. Three
+routes were weighed:
 
-- **Across:** average each patient's score over the imputations and match once. It needs no
-  change to `cm-match`, but simulation studies report it biased.
-- **Within:** match within each imputation and pool the outcome estimates. It is the approach
-  those studies favor, and it needs changes to `cm-match` and `cm-cox`.
-- **Out of scope for the first cut.**
+- **Across:** average each patient's score over the imputations and match once. No change to
+  `cm-match`. Mitra and Reiter (2016) found it the less biased of the two in their simulations;
+  Leyrat et al. (2019) and Granger, Sergeant and Lunt (2019) found it can be biased, and favor
+  the within approach.
+- **Within:** match within each imputation and pool the outcome estimates by Rubin's rules.
+  The approach Leyrat et al. and Granger et al. recommend; it needs changes to `cm-match` and
+  `cm-cox`.
+- **Out of scope for the first cut.** Chosen.
 
-The recommendation is **out of scope now, with the within approach named as the planned
-follow-up**, not the across approach. The literature behind that (Mitra and Reiter 2016;
-Leyrat et al. 2019; Granger, Sergeant and Lunt 2019) is cited **from memory and must be
-checked against Crossref before this paragraph is final**, like the other references. The
-`mi` template then says its output feeds the `lm-*` jobs but cannot be matched yet, and that
-matching for now means fitting the score on a single imputation (`WHERE .imp == 1`). No
-change to `cm-match` is part of `mi`. If the maintainer chooses the across approach instead,
-the pipeline article (#706, `vignettes/articles/pipeline-propensity.qmd`), which tells readers
-to fit a score on one row per patient if it will be matched, needs a section on building that
-averaged row.
+The literature does not settle between the two, so `mi` does not pick one by building it.
+**The within approach is the planned follow-up**, in its own pull request against `cm-match`
+and `cm-cox`; nothing in `cm-match` changes in this one. Until then the `mi` template says its
+output feeds the `lm-*` jobs but cannot be matched, and that matching means fitting the score on
+a single imputation (`WHERE .imp == 1`). The pipeline article (#706,
+`vignettes/articles/pipeline-propensity.qmd`) already tells readers to fit a score on one row
+per patient if it will be matched, so it stands as written; it gains a pointer to the follow-up
+when that lands.
+
+The three references are checked against Crossref (DOIs below). The summaries of their findings
+are from the abstracts as remembered, not reread for this spec; the follow-up's design reads
+them in full before choosing its pooling.
 
 ## Ledger and records
 
@@ -344,6 +351,8 @@ averaged row.
   1999;86(4):948-955. doi:10.1093/biomet/86.4.948
 - Bodner TE. What improves with increased missing data imputations? *Struct Equ Modeling*
   2008;15(4):651-675. doi:10.1080/10705510802339072
+- Granger E, Sergeant JC, Lunt M. Avoiding pitfalls when combining multiple imputation and
+  propensity scores. *Stat Med* 2019;38(26):5120-5132. doi:10.1002/sim.8355
 - Groenwold RHH, White IR, Donders ART, Carpenter JR, Altman DG, Moons KGM. Missing covariate
   data in clinical research: when and when not to use the missing-indicator method for
   analysis. *CMAJ* 2012;184(11):1265-1269. doi:10.1503/cmaj.110977
@@ -352,8 +361,14 @@ averaged row.
 - Knol MJ, Janssen KJM, Donders ART, et al. Unpredictable bias when using the missing
   indicator method or complete case analysis for missing confounder values: an empirical
   example. *J Clin Epidemiol* 2010;63(7):728-736. doi:10.1016/j.jclinepi.2009.08.028
+- Leyrat C, Seaman SR, White IR, et al. Propensity score analysis with partially observed
+  covariates: how should multiple imputation be used? *Stat Methods Med Res*
+  2019;28(1):3-19. doi:10.1177/0962280217713032
 - Meng XL. Multiple-imputation inferences with uncongenial sources of input. *Stat Sci*
   1994;9(4):538-558. doi:10.1214/ss/1177010269
+- Mitra R, Reiter JP. A comparison of two methods of estimating propensity scores after
+  multiple imputation. *Stat Methods Med Res* 2016;25(1):188-204.
+  doi:10.1177/0962280212445945
 - Moons KGM, Donders RART, Stijnen T, Harrell FE Jr. Using the outcome for imputation of
   missing predictor values was preferred. *J Clin Epidemiol* 2006;59(10):1092-1101.
   doi:10.1016/j.jclinepi.2006.01.009
