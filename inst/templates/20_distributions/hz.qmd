@@ -1039,6 +1039,15 @@ conservation <- data.frame(
   sum_lambda = sum_lambda,
   events     = cc$n_events
 )
+# With WEIGHT the fit conserves weighted events, so both sides carry the weights:
+# sum(w * H) against sum(w * status), which need not be whole numbers.
+if (!is.null(wts)) {
+  conservation$sum_lambda <- c(
+    sum(wts * do.call(predict, c(list(fit_det, type = "cumulative_hazard"), .at))),
+    sum(wts * do.call(predict, c(list(fit_nc, type = "cumulative_hazard"), .at)))
+  )
+  conservation$events <- sum(wts * resp$status)
+}
 conservation$excess <- conservation$sum_lambda - conservation$events
 knitr::kable(conservation, digits = 6)
 if (!conservation$applied[[1L]]) {

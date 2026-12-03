@@ -83,6 +83,11 @@ test_that("hz fits WEIGHT as PROC HAZARD does, not as a case weight, and conserv
   # The nonparametric overlays carry the same weights: the cumulative hazard the
   # log-scale figures draw is the weighted Nelson-Aalen, sum(w dN) / sum(w Y).
   hz_overlay(env)
+  # The conservation table, too: the conserved fit's weighted expected events
+  # equal its weighted observed ones, so its excess is near zero.
+  expect_true(env$conservation$applied[[1L]])
+  expect_identical(env$conservation$events[[1L]], sum(data$wt[data$dead == 1]))
+  expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3)
   # From the rows the job read, which it reads back from the registered dataset.
   rows <- env$d
   w <- sas_form(rows)
