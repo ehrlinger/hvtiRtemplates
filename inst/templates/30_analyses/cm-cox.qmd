@@ -21,16 +21,20 @@ format:
 Fits the treatment's hazard ratio for one outcome on the dataset `match_set`,
 which a `cm-match` job registered: the propensity match, its pairs and its
 weights. Three fits sit side by side, always: a crude model on every scored
-patient, the matched model on the matched pairs (the primary result), and a
-weighted model on every weighted patient. Kaplan-Meier curves by treatment, on
+patient, the matched model on the matched patients (the primary result), and a
+weighted model on every weighted patient. A match with more than one control per
+treated patient (`RATIO` above 1 in `cm-match`) carries `match_wt`, and the
+matched model and its curves are weighted by it, so each set's controls count as
+one patient. Kaplan-Meier curves by treatment, on
 the matched and on the weighted patients, and the proportional hazards check
 follow.
 
 The outcome model is a job of its own, after the match, because the balance
 table (`dc-stddiff`) and the mirrored histogram (`lp-mirror`) need the matched
 set before any outcome model runs. The match is made once, in `cm-match`, and
-every job reads the same pairs. Balance is not repeated here: run `dc-stddiff`
-with `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`.
+every job reads the same match. Balance is not repeated here: run `dc-stddiff`
+with `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`, and
+`MATCH_WEIGHT <- "match_wt"` for a 1:k match.
 
 One outcome per job. `SUBJECT` names the outcome, so a second outcome is a
 second job, scaffolded with that outcome as its subject.
@@ -94,7 +98,7 @@ DATASET <- "match_set"
 #   JOIN_VARS: the matched-set columns each joined row carries; NULL carries
 #     all, and a column both datasets have stops, so list only those needed.
 #     This job needs ps, match, pair_id, weight and the treatment column from
-#     the matched set, and TIME and EVENT from whichever dataset holds them;
+#     the matched set, and match_wt for a 1:k match, and TIME and EVENT from whichever dataset holds them;
 #     leaving one out stops at the next chunk, naming the column.
 #   REDUCE: list(rule = "last", by = "fu_date") keeps one record per patient
 #     ("first", or "nearest" with to = a cohort date column). A tie stops.
@@ -243,6 +247,9 @@ dd <- data.frame(
   arm = factor(.trt, levels = c(setdiff(.levels, .treated), .treated)),
   match = d$match, pair_id = d$pair_id, weight = d$weight
 )
+# A 1:k match carries match_wt; a 1:1 match has none and needs none.
+.set_weighted <- "match_wt" %in% names(d)
+if (.set_weighted) dd$match_wt <- d$match_wt
 if (!is.numeric(dd$time)) stop("TIME (", TIME, ") must be numeric.", call. = FALSE)
 if (any(dd$time < 0, na.rm = TRUE)) stop("TIME (", TIME, ") has negative times.", call. = FALSE)
 if (!all(dd$event %in% c(0, 1, NA))) stop("EVENT (", EVENT, ") must be 1 for the event and 0 censored.", call. = FALSE)
@@ -251,21 +258,28 @@ if (!all(dd$match %in% c(0, 1))) stop("The match column must be 1 for a matched 
 # outcome is still one the caliper left out.
 .n_unmatched_treated <- sum(dd$arm == .treated & dd$match != 1, na.rm = TRUE)
 
-# Each pair holds exactly one treated and one control patient, checked before
-# any row is dropped. Counts only: no pair or patient is named.
-.pairs <- table(dd$pair_id[dd$match == 1], dd$arm[dd$match == 1])
-.n_bad <- sum(.pairs[, 1L] != 1L | .pairs[, 2L] != 1L) + sum(dd$match == 1 & is.na(dd$pair_id))
+# Each match set holds one treated patient and at least one control, checked
+# before any row is dropped; a set with several controls needs match_wt, or the
+# matched model would count every control as a whole patient. Counts only: no
+# set or patient is named.
+.sets <- table(dd$pair_id[dd$match == 1], dd$arm[dd$match == 1])
+.n_bad <- sum(.sets[, 2L] != 1L | .sets[, 1L] < 1L) + sum(dd$match == 1 & is.na(dd$pair_id))
 if (.n_bad > 0) {
-  stop(.n_bad, ngettext(.n_bad, " matched pair does", " matched pairs do"), " not hold exactly one treated and one ",
-       "control patient. ", DATASET, " is not a 1:1 match: render the cm-match job again.", call. = FALSE)
+  stop(.n_bad, ngettext(.n_bad, " match set does", " match sets do"), " not hold one treated patient and at least one ",
+       "control. ", DATASET, " is not the match cm-match wrote: render the cm-match job again.", call. = FALSE)
+}
+if (any(.sets[, 1L] > 1L) && !.set_weighted) {
+  stop(DATASET, " has match sets with more than one control but no match_wt column, so the matched model cannot weigh ",
+       "them. Render the cm-match job again with the current template.", call. = FALSE)
 }
 
 # A patient with no time or event can be in no fit. The robust variance still
-# holds for a pair left with one member; the count says how far the matched set
+# holds for a set left with one arm only; the count says how far the matched set
 # has thinned.
 .missing <- is.na(dd$time) | is.na(dd$event)
 .n_missing <- sum(.missing)
-.n_broken <- sum(table(dd$pair_id[dd$match == 1 & !.missing]) == 1L)
+.kept <- dd$match == 1 & !.missing
+.n_broken <- sum(tapply(dd$arm[.kept] == .treated, dd$pair_id[.kept], function(x) all(x) || !any(x)))
 dd <- dd[!.missing, , drop = FALSE]
 # A patient cm-match trimmed has no weight, and is left out of the weighted fit.
 .n_no_weight <- sum(is.na(dd$weight))
@@ -280,7 +294,8 @@ for (.lev in levels(dm$arm)) {
 # The estimand the weights carry, as cm-match recorded it with match_set.
 .estimand <- .made_by$estimand
 .cap_hr <- paste0("Hazard ratio, ", .treated, " versus ", levels(dd$arm)[1L], ": crude, matched (the primary result, ",
-                  "variance clustered on the pair) and weighted (", .estimand, " weights, robust variance). Efron ties")
+                  if (.set_weighted) "match_wt weights, variance clustered on the match set" else "variance clustered on the pair",
+                  ") and weighted (", .estimand, " weights, robust variance). Efron ties")
 .cap_km_weighted <- paste0("Kaplan-Meier curves by treatment, weighted (", .estimand, " weights), with the unweighted ",
                            "numbers at risk")
 ```
@@ -300,9 +315,16 @@ for (.lev in levels(dm$arm)) {
 # pairing. They give the same hazard ratio as the matched row and a narrower
 # interval. Ties are Efron's, coxph()'s default; SAS PHREG's default is
 # Breslow, so a legacy fit may differ in the third digit.
+#
+# A 1:k match weighs each control by match_wt, 1/m in a set of m controls, so
+# every set counts one treated and one control patient, and clusters on the set.
 fits <- list(
   Crude = coxph(Surv(time, event) ~ arm, data = dd),
-  Matched = coxph(Surv(time, event) ~ arm, data = dm, cluster = pair_id),
+  Matched = if (.set_weighted) {
+    coxph(Surv(time, event) ~ arm, data = dm, weights = match_wt, cluster = pair_id)
+  } else {
+    coxph(Surv(time, event) ~ arm, data = dm, cluster = pair_id)
+  },
   Weighted = coxph(Surv(time, event) ~ arm, data = dw, weights = weight, robust = TRUE)
 )
 .data_of <- list(Crude = dd, Matched = dm, Weighted = dw)
@@ -325,7 +347,13 @@ hr_table <- do.call(rbind, lapply(names(fits), function(nm) {
     n_control = n[[1L]], n_treated = n[[2L]], events_control = e[[1L]], events_treated = e[[2L]],
     hr = s$conf.int[1L, "exp(coef)"], lower = s$conf.int[1L, "lower .95"], upper = s$conf.int[1L, "upper .95"],
     p = s$coefficients[1L, "Pr(>|z|)"],
-    variance = if (nm == "Crude") "model" else if (nm == "Matched") "robust, clustered on pair" else "robust"
+    variance = if (nm == "Crude") {
+      "model"
+    } else if (nm == "Matched") {
+      if (.set_weighted) "robust, clustered on the match set, match_wt weights" else "robust, clustered on pair"
+    } else {
+      "robust"
+    }
   )
 }))
 .shown <- hr_table
@@ -353,7 +381,9 @@ if (.n_unmatched_treated > 0) {
 }
 if (.n_missing > 0) {
   cat(.n_missing, ngettext(.n_missing, " patient", " patients"), " with no ", TIME, " or ", EVENT, " left out of every fit",
-      if (.n_broken > 0) paste0(", leaving ", .n_broken, ngettext(.n_broken, " pair", " pairs"), " with one member"),
+      if (.n_broken > 0 && !.set_weighted) paste0(", leaving ", .n_broken, ngettext(.n_broken, " pair", " pairs"), " with one member"),
+      if (.n_broken > 0 && .set_weighted) paste0(", leaving ", .n_broken, ngettext(.n_broken, " match set", " match sets"),
+                                                 " with one arm only"),
       ". ", sep = "")
 }
 if (.n_no_weight > 0) {
@@ -382,8 +412,8 @@ km_figure <- function(x, weights = NULL) {
 
 ```{r}
 #| label: fig-km-matched
-#| fig-cap: "Kaplan-Meier curves by treatment on the matched patients, with the numbers at risk"
-.fig <- km_figure(dm)
+#| fig-cap: "Kaplan-Meier curves by treatment on the matched patients, weighted by match_wt for a 1:k match, with the numbers at risk"
+.fig <- km_figure(dm, weights = if (.set_weighted) "match_wt")
 save_figure(.fig, "cm-cox-km-matched", width = 6, height = 4)
 .fig
 ```

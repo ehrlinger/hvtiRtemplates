@@ -107,7 +107,7 @@ test_that("a broken pair stops, a missing pair_id names cm-match, and missing we
   ctrl <- which(two$match == 1L & two$treatment == "control")[1]
   two$treatment[ctrl] <- "treated"
   rewrite(two)
-  expect_error(cox_eval(s$job), "1 matched pair does not hold exactly one treated and one control")
+  expect_error(cox_eval(s$job), "1 match set does not hold one treated patient")
 
   no_pair <- ms
   no_pair$pair_id <- NULL
@@ -189,4 +189,28 @@ test_that("a group with no events among the matched patients stops", {
   ms$dead[ms$treatment == "treated"] <- 0L
   saveRDS(ms, s$match_set)
   expect_error(cox_eval(s$job), "treated group has no events")
+})
+
+test_that("a 1:k match: the matched fit and curves are weighted by match_wt, the variance clustered on the set", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.7")
+  s <- cox_fixture(match_lines = "RATIO <- 2L")
+  env <- cox_eval(s$job)
+  ms <- readRDS(s$match_set)
+  expect_true("match_wt" %in% names(ms))
+  dm <- env$dm
+  weighted <- survival::coxph(survival::Surv(time, event) ~ arm, data = dm, weights = match_wt, cluster = pair_id)
+  expect_equal(stats::coef(env$fits$Matched), stats::coef(weighted))
+  expect_equal(stats::vcov(env$fits$Matched), stats::vcov(weighted))
+  hr <- env$hr_table
+  expect_identical(hr$n_control[2] + hr$n_treated[2], sum(ms$match == 1L))
+  expect_identical(hr$variance[2], "robust, clustered on the match set, match_wt weights")
+})
+
+test_that("a set with several controls and no match_wt stops, naming cm-match", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.7")
+  s <- cox_fixture(match_lines = "RATIO <- 2L")
+  ms <- readRDS(s$match_set)
+  ms$match_wt <- NULL
+  saveRDS(ms, s$match_set)
+  expect_error(cox_eval(s$job), "more than one control but no match_wt column.*cm-match")
 })

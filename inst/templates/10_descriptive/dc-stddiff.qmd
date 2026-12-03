@@ -52,8 +52,8 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.6") {
-  stop("This job needs hvtiRpropensity >= 0.2.6, the floor hvtiRtemplates declares; ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
+  stop("This job needs hvtiRpropensity >= 0.2.7, the floor hvtiRtemplates declares; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.0") {
@@ -168,6 +168,13 @@ CATEGORICAL <- character()
 # A cm-match job registers the match as the dataset "match_set": DATASET <- "match_set", MATCH <- "match".
 MATCH <- NULL
 
+# EDIT: NULL, or the column weighting the matched comparison. A 1:1 match needs
+# none. A cm-match job with RATIO above 1 matches several controls to a treated
+# patient and writes match_wt, 1/m for each of a set's m controls, so the set's
+# controls count as one patient: MATCH_WEIGHT <- "match_wt". Unweighted, the
+# matched comparison would describe a sample no matched analysis uses.
+MATCH_WEIGHT <- NULL
+
 # EDIT: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
 # A cm-match job's match_set carries its inverse-probability weights as
@@ -265,6 +272,16 @@ one_column(GROUP, "GROUP")
 if (is.null(GROUP)) stop("GROUP must name the column that splits the two groups.", call. = FALSE)
 one_column(MATCH, "MATCH")
 one_column(WEIGHT, "WEIGHT")
+one_column(MATCH_WEIGHT, "MATCH_WEIGHT")
+if (!is.null(MATCH_WEIGHT) && is.null(MATCH)) {
+  stop("MATCH_WEIGHT needs MATCH: it weights the matched comparison, so name the match column too.", call. = FALSE)
+}
+# A cm-match set with several controls per treated patient carries match_wt; read unweighted, its matched
+# comparison counts each control as a whole patient.
+if (!is.null(MATCH) && is.null(MATCH_WEIGHT) && "match_wt" %in% names(dc_data)) {
+  stop("The data carry match_wt, the weight of a match with several controls per treated patient. ",
+       "Set MATCH_WEIGHT <- \"match_wt\" so the matched comparison uses it.", call. = FALSE)
+}
 if (!(is.numeric(THRESHOLD) && length(THRESHOLD) == 1L && !is.na(THRESHOLD) && THRESHOLD > 0)) {
   stop("THRESHOLD must be one positive number, such as 0.10.", call. = FALSE)
 }
@@ -278,11 +295,11 @@ twice <- unique(all_vars[duplicated(all_vars)])
 if (length(twice)) {
   stop("A variable may be listed under one type only: ", paste(twice, collapse = ", "), call. = FALSE)
 }
-unknown <- setdiff(unique(c(GROUP, MATCH, WEIGHT, all_vars)), names(dc_data))
+unknown <- setdiff(unique(c(GROUP, MATCH, MATCH_WEIGHT, WEIGHT, all_vars)), names(dc_data))
 if (length(unknown)) stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
 # The identifier, the group and the design columns describe how rows were
 # chosen or weighted, not the patients, so none of them is a covariate.
-design <- intersect(all_vars, c(.id, GROUP, MATCH, WEIGHT))
+design <- intersect(all_vars, c(.id, GROUP, MATCH, MATCH_WEIGHT, WEIGHT))
 if (length(design)) {
   stop("Not a covariate, so not compared: ", paste(design, collapse = ", "), call. = FALSE)
 }
@@ -318,7 +335,7 @@ if (!is.null(MATCH)) {
   }
   in_match <- !is.na(m) & m == 1
   if (!any(in_match)) stop("No row has ", MATCH, " == 1, so there is no matched set to compare.", call. = FALSE)
-  comparisons$Matched <- list(data = dc_data[in_match, , drop = FALSE], weight = NULL)
+  comparisons$Matched <- list(data = dc_data[in_match, , drop = FALSE], weight = MATCH_WEIGHT)
 }
 if (!is.null(WEIGHT)) comparisons$Weighted <- list(data = dc_data, weight = WEIGHT)
 
@@ -340,12 +357,13 @@ for (nm in names(results)) balance[[nm]] <- results[[nm]]$tables$stddiff$stddiff
 
 # The groups each comparison saw. A weighted comparison also reports the sum of
 # weights, because that, not the row count, is the size of the weighted groups.
+.any_weight <- !is.null(WEIGHT) || !is.null(MATCH_WEIGHT)
 group_counts <- do.call(rbind, lapply(names(comparisons), function(nm) {
   cmp <- comparisons[[nm]]
   g <- cmp$data[[group_col]]
   row <- data.frame(comparison = nm,
                     n0 = sum(!is.na(g) & g == 0), n1 = sum(!is.na(g) & g == 1))
-  if (!is.null(WEIGHT)) {
+  if (.any_weight) {
     w <- if (is.null(cmp$weight)) rep(NA_real_, length(g)) else cmp$data[[cmp$weight]]
     row$w0 <- if (is.null(cmp$weight)) NA_real_ else sum(w[!is.na(g) & g == 0])
     row$w1 <- if (is.null(cmp$weight)) NA_real_ else sum(w[!is.na(g) & g == 1])
@@ -353,7 +371,7 @@ group_counts <- do.call(rbind, lapply(names(comparisons), function(nm) {
   row
 }))
 names(group_counts)[2:3] <- paste("n,", group_names)
-if (!is.null(WEIGHT)) names(group_counts)[4:5] <- paste("sum of weights,", group_names)
+if (.any_weight) names(group_counts)[4:5] <- paste("sum of weights,", group_names)
 
 summary_rows <- data.frame(
   comparison = names(results),
@@ -370,10 +388,12 @@ names(summary_rows) <- c("comparison", "variables", paste("|d| >", THRESHOLD), "
 # The permutation reference covers the unweighted comparisons only. A matching
 # weight depends on the group, so permuting the groups needs the weights refit
 # on every permutation; ps_stddiff_perm() takes a reweight function for that,
-# and writing one is the study's propensity model, not this job's.
+# and writing one is the study's propensity model, not this job's. match_wt
+# depends on the match, which a permutation would redo, so a weighted matched
+# comparison has no reference either.
 perm <- list()
 if (N_PERM > 0) {
-  for (nm in setdiff(names(comparisons), "Weighted")) {
+  for (nm in names(comparisons)[vapply(comparisons, function(cmp) is.null(cmp$weight), logical(1))]) {
     perm[[nm]] <- hvtiRpropensity::ps_stddiff_perm(
       comparisons[[nm]]$data, treatment_col = group_col,
       gaussian_cols = vars$gaussian_cols, nong_ord_cols = vars$nong_ord_cols,
@@ -524,6 +544,10 @@ if (!length(perm)) {
     cat("The weighted comparison has no reference: its weights depend on the groups, so each",
         "permutation needs them refit. See `reweight` in `?ps_stddiff_perm`.\n")
   }
+  if (!is.null(MATCH_WEIGHT)) {
+    cat("The matched comparison, weighted by ", MATCH_WEIGHT, ", has no reference: its weights come from the match, ",
+        "which each permutation would redo.\n", sep = "")
+  }
 }
 ```
 
@@ -550,7 +574,7 @@ cat(hvtiRtemplates:::.embed_provenance(
     type = TYPE,
     balance = Filter(Negate(is.null), list(
       group = GROUP, group_1 = if (is.null(GROUP_1)) NULL else as.character(GROUP_1),
-      match = MATCH, weight = WEIGHT, threshold = THRESHOLD,
+      match = MATCH, match_weight = MATCH_WEIGHT, weight = WEIGHT, threshold = THRESHOLD,
       comparisons = names(results), n_perm = as.integer(N_PERM),
       seed = if (N_PERM > 0) SEED else NULL
     ))
