@@ -13,7 +13,7 @@ are \code{NA_integer_}. \code{uses} names the functions a template is built on,
 the ones a reader should know about, not every function it calls.
 \code{description} is a one-sentence summary, given for every template on
 disk and \code{NA} for most queued ones. \code{deprecated_by} names the
-template replacing a deprecated one, such as \code{"dc-gfup"}, and
+template replacing a deprecated one, such as \code{"nb-boostmtree_fit"}, and
 \code{deprecation_note} says how to move to it; both are \code{NA} for a
 supported template. A deprecated template still ships, and
 \code{\link[=add_job]{add_job()}} warns when it is used.

@@ -13,7 +13,7 @@ format:
 ---
 
 The adoption and migration workflow is now part of
-[Set up an hvtiR study for descriptive and EDA work](study-setup.html). The
-replacement tutorial covers both new and adopted studies, including recoverable
-cleanup of legacy scaffolding, data registration, the EDA analysis set, and all
-five pre-analysis jobs.
+[Adopt an existing study for descriptive and EDA work](study-setup.html). That
+tutorial covers recoverable cleanup of legacy scaffolding, data registration, the
+EDA analysis set, and all five pre-analysis jobs. A study that does not exist yet
+starts at [Start a new study from a delivered dataset](new-study.html).
