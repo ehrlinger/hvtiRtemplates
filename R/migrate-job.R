@@ -258,8 +258,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   prefix <- tpl$prefix
   qualifier <- tpl$qualifier
   # A deprecated template's replacement may draw only part of its output:
-  # nb-boostmtree split into a fit job and an explain job, and the catalog's
-  # replacement is the fit. The job is written from that replacement, and the
+  # nb-boostmtree, since removed, split into a fit job and an explain job, and the
+  # catalog's replacement was the fit. The job is written from that replacement, and the
   # warning carries the catalog's deprecation note, which names the rest.
   deprecated <- .template_deprecation(prefix, qualifier)
   if (!is.null(deprecated)) {

@@ -219,7 +219,7 @@ test_that("converted templates read a whole dataset without hvtiRdatabuild insta
 })
 
 # The templates that model one row per patient, so refuse a JOIN without REDUCE.
-# Other descriptive templates and nb-boostmtree (repeated measures) take the long form.
+# Other descriptive templates and nb-boostmtree_fit (repeated measures) take the long form.
 patient_level_templates <- c(
   "ac.qmd", "hz.qmd", "cm-cox.qmd", "dc-stddiff.qmd", "dc-gfup.qmd", "hs-concordance.qmd", "lg.qmd",
   "rfc-fit.qmd", "rfr-fit.qmd", "rfs-fit.qmd", "vp-fit.qmd", "vp-dependence.qmd", "sid-fit.qmd", "vt-eligibility.qmd", "vt-fit.qmd",
@@ -264,7 +264,7 @@ test_that("every template that reads its own data offers the join and records th
                      info = basename(f))
   }
   # Every first job of a set reads its own data; a drop here means one stopped offering the join.
-  expect_identical(readers, 33L)
+  expect_identical(readers, 32L)
   # The refusal names the rest, read from the same templates.
   expect_identical(hvtiRtemplates:::.long_join_templates(normalizePath(template_root)),
                    c("dc-eda", "dc-general", "dc-tables", "dc-trends", "mm", "nb-boostmtree_fit", "rhf-fit"))
@@ -333,9 +333,9 @@ test_that("templates that model one row per patient refuse a long join; long-dat
   # this runner cannot drive its read; test-cm-cox.R covers its refusal of a long join.
   refuse <- files[basename(files) %in% setdiff(patient_level_templates, "cm-cox.qmd")]
   expect_length(refuse, length(patient_level_templates) - 1L)
-  # Repeated measures (nb-boostmtree's KEY includes TIME) and a descriptive figure keep the long form.
-  accept <- files[basename(files) %in% c("nb-boostmtree.qmd", "nb-boostmtree_fit.qmd", "dc-trends.qmd")]
-  expect_length(accept, 3L)
+  # Repeated measures (nb-boostmtree_fit's KEY includes TIME) and a descriptive figure keep the long form.
+  accept <- files[basename(files) %in% c("nb-boostmtree_fit.qmd", "dc-trends.qmd")]
+  expect_length(accept, 2L)
   root <- file.path(withr::local_tempdir(), "one-row-study")
   suppressMessages(hvtiRutilities::study_setup(root, study = "One row route test", study_tracker_id = 1L, renv = FALSE))
   data_dir <- hvtiRutilities::study_dir("datasets", root)

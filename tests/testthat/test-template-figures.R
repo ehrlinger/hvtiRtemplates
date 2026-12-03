@@ -1,5 +1,5 @@
 figure_templates <- c("dc-gfup", "dc-stddiff", "dc-tables", "dc-eda", "dc-trends", "hp", "lp-mirror", "lg",
-                      "bc", "bh", "bl", "br", "nb-boostmtree", "nb-boostmtree_fit", "nb-boostmtree_explain",
+                      "bc", "bh", "bl", "br", "nb-boostmtree_fit", "nb-boostmtree_explain",
                       "rfc-explain", "rfr-explain", "rfs-explain",
                       "rfc-fit", "rfr-fit", "rfs-fit")
 
@@ -32,8 +32,6 @@ test_that("every printed figure is also saved, under its documented name", {
     bc = "bc-frequencies", bh = "bh-frequencies", bl = "bl-frequencies", br = "br-frequencies",
     `lp-mirror` = c("lp-mirror-unmatched", "lp-mirror-weighted", "lp-mirror-matched"),
     lg = "lg-",
-    `nb-boostmtree` = c("nb-boostmtree-error", "nb-boostmtree-path", "nb-boostmtree-calibration",
-                        "nb-boostmtree-importance", "nb-boostmtree-effects-", "nb-boostmtree-traces"),
     `nb-boostmtree_fit` = c("nb-boostmtree_fit-error", "nb-boostmtree_fit-path", "nb-boostmtree_fit-calibration"),
     `nb-boostmtree_explain` = c("nb-boostmtree_explain-importance", "nb-boostmtree_explain-effects-", "nb-boostmtree_explain-traces"),
     `rfc-fit` = c("rfc-fit-diagnostics-error", "rfc-fit-diagnostics-roc",

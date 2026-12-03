@@ -1,5 +1,5 @@
 # Fails when this package's boostmtree pin disagrees with ggBoostedTrees' pin,
-# or with nb-boostmtree's install line.
+# or with the nb-boostmtree* templates' install lines.
 #
 # Both packages pin boostmtree in Remotes:, and both pins are needed (#557).
 # pak accepts only one GitHub ref per package, so when they disagree every

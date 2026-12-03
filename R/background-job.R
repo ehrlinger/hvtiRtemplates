@@ -441,7 +441,7 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' @examples
 #' # Not run by check: it would start a real render.
 #' \dontrun{
-#' submit_job("analyses/nb.boostmtree.lvef.boost.qmd")
+#' submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 #' }
 #' @export
 submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {

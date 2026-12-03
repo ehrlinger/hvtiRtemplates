@@ -4,8 +4,8 @@
 # error naming the new one; jobs and legacy sources that carry the old name are
 # still recognized. dp-eda and dp-trends were renamed dc-eda and dc-trends on
 # 2026-10-10, and their old names warned until they were removed. dp-gfup, deprecated in favor of
-# dc-gfup in 1.3.0, and dp-postage, deprecated in favor of dp-eda in 1.2.3, are
-# removed.
+# dc-gfup in 1.3.0, dp-postage, deprecated in favor of dp-eda in 1.2.3, and
+# nb-boostmtree, deprecated in favor of nb-boostmtree_fit in 1.6.3, are removed.
 
 # The value of `expr`, and every warning it raised, muffled.
 caught_warnings <- function(expr) {
@@ -17,7 +17,7 @@ caught_warnings <- function(expr) {
   list(value = value, warnings = caught)
 }
 
-test_that("the catalog lists the two renames, and marks only nb-boostmtree deprecated", {
+test_that("the catalog lists the two renames, and marks nothing deprecated", {
   renames <- hvtiRtemplates:::.template_renames()
   expect_identical(renames$from, c("dp-eda", "dp-trends"))
   expect_identical(renames$to, c("dc-eda", "dc-trends"))
@@ -27,9 +27,7 @@ test_that("the catalog lists the two renames, and marks only nb-boostmtree depre
   expect_false(any(renames$from %in% shipped))
   catalog <- template_catalog()
   marked <- catalog[!is.na(catalog$deprecated_by), ]
-  expect_identical(paste(marked$prefix, marked$qualifier, sep = "-"), "nb-boostmtree")
-  expect_identical(marked$deprecated_by, "nb-boostmtree_fit")
-  expect_match(marked$deprecation_note, "nb-boostmtree_explain", fixed = TRUE)
+  expect_identical(nrow(marked), 0L)
 })
 
 test_that("an old name is an error naming the new one, from every entry point", {
@@ -174,32 +172,35 @@ test_that("a rename follows the catalog's renamed list, whichever name it retire
   expect_error(template_path("dp.trends"), "unknown template: dp[.]trends[.] Qualified 'trends': dc[.]trends")
 })
 
-test_that("nb-boostmtree warns from add_job() and still scaffolds", {
+test_that("nb-boostmtree is removed, and asking for it lists the nb templates", {
   root <- migration_study_fixture(NULL)
-  expect_warning(job <- add_job("nb", "lvef", "boost", root = root, qualifier = "boostmtree"),
-                 "nb.boostmtree is deprecated in favor of nb.boostmtree_fit", class = "hvtiRtemplates_deprecated")
-  expect_true(file.exists(job))
+  calls <- list(quote(add_job("nb.boostmtree", "lvef", "boost", root = root)),
+                quote(add_job("nb", "lvef", "boost", root = root, qualifier = "boostmtree")),
+                quote(open_job("nb", "lvef", "boost", root = root, qualifier = "boostmtree")),
+                quote(template_path("nb", "boostmtree")),
+                quote(template_path("nb-boostmtree")))
+  for (call in calls) {
+    expect_error(eval(call), "no template qualified 'boostmtree'. Available for this prefix: nb.boostmtree_explain, nb.boostmtree_fit",
+                 fixed = TRUE, info = deparse(call))
+  }
+  expect_length(list.files(root, "boostmtree", recursive = TRUE), 0L)
+  expect_false("nb.boostmtree" %in% template_list()$name)
+  expect_false(file.exists(file.path(system.file("templates", package = "hvtiRtemplates"), "30_analyses", "nb-boostmtree.qmd")))
 })
 
-test_that("upgrade_job() on an old nb-boostmtree job warns and keeps every chunk", {
-  root <- migration_study_fixture(NULL)
-  job <- withCallingHandlers(add_job("nb", "lvef", "boost", root = root, qualifier = "boostmtree"),
-                             hvtiRtemplates_deprecated = function(w) invokeRestart("muffleWarning"))
-  labels <- grep("^#\\| label: ", readLines(job), value = TRUE)
-  expect_warning(upgrade_job(job), "nb.boostmtree is deprecated", class = "hvtiRtemplates_deprecated")
-  expect_identical(grep("^#\\| label: ", readLines(job), value = TRUE), labels)
-  expect_true(all(c("#| label: fig-importance", "#| label: effects", "#| label: fig-traces") %in% labels))
-})
-
-test_that("migrate_job() writes an nb-boostmtree source as nb-boostmtree_fit and names the explain job", {
+test_that("migrate_job() writes a deprecated template's source from its replacement, with the note", {
+  catalog <- template_catalog()
+  at <- catalog$prefix == "rfc" & !is.na(catalog$qualifier) & catalog$qualifier == "fit"
+  catalog$deprecated_by[at] <- "rfr-fit"
+  catalog$deprecation_note[at] <- "A test note."
+  local_mocked_bindings(template_catalog = function() catalog)
   root <- migration_study_fixture(NULL)
   dir.create(file.path(root, "analyses"), showWarnings = FALSE)
-  source <- file.path(root, "analyses", "nb.boostmtree.lvef.sas")
-  writeLines(c("* nb boostmtree job;", "data a; set b; run;"), source)
-  got <- caught_warnings(migrate_job(source, "lvef", "boost", prefix = "nb", qualifier = "boostmtree", root = root))
+  source <- file.path(root, "analyses", "rfc.fit.lvef.sas")
+  writeLines(c("* rfc fit job;", "data a; set b; run;"), source)
+  got <- caught_warnings(migrate_job(source, "lvef", "boost", prefix = "rfc", qualifier = "fit", root = root))
   dep <- Filter(function(w) inherits(w, "hvtiRtemplates_deprecated"), got$warnings)
   expect_length(dep, 1L)
-  expect_match(conditionMessage(dep[[1L]]), "written from nb.boostmtree_fit instead", fixed = TRUE)
-  expect_match(conditionMessage(dep[[1L]]), "nb-boostmtree_explain", fixed = TRUE)
-  expect_match(basename(got$value), "^nb[.]boostmtree_fit[.]lvef[.]boost[.]qmd$")
+  expect_match(conditionMessage(dep[[1L]]), "written from rfr.fit instead. A test note.", fixed = TRUE)
+  expect_match(basename(got$value), "^rfr[.]fit[.]lvef[.]boost[.]qmd$")
 })

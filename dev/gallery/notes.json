@@ -122,10 +122,6 @@
     ],
     "note": ""
   },
-  "nb-boostmtree": {
-    "issues": [],
-    "note": "Reads a synthetic echo series, 300 patients with 2 to 6 visits; M = 200, so it is the slowest job here."
-  },
   "rfs-fit": {
     "issues": [
       165,
