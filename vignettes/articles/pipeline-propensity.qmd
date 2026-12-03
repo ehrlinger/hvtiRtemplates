@@ -187,6 +187,38 @@ caught here rather than published.
 
 A second outcome is a second `cm-cox` job, scaffolded with that outcome as its subject.
 
+## Provenance: what joins one job to the next
+
+Each job records what it read, checks what it was handed, and says both in its report. The
+mechanisms every job shares, the dataset read, the lineage carried in a saved file, the cache keys
+and the report's "About this run" table, are described in
+[the fit and explain pipeline](pipeline-fit-explain.html#provenance-how-each-report-knows-where-it-came-from).
+This chain adds three links of its own.
+
+**The score bundle carries its lineage.** `lm-propensity_binary` attaches to its bundle the dataset
+version it read and the rows it kept. `cm-match` and `lp-mirror` read the bundle through the same
+checked reader as every other handoff: hashed before and after, refused without a lineage, and
+refused in a final render if it was built from unregistered data. `cm-match` then reads the data
+again as the propensity job read it, and stops unless the rows, the patients and a hash of the kept `KEY` values all match the bundle's record.
+
+**The match becomes a registered dataset.** `match_set` is not a handoff file but a dataset, and
+the `REGISTER` gate is its provenance. The draft render writes the file and prints its SHA-256;
+the registering render registers it only if the draft report beside the job names that same hash,
+and only if the match checks ran. Registration records the datasets the match derives from. From
+then on `dc-stddiff`, `lp-mirror` and `cm-cox` read `match_set` as they would any registered
+dataset: by version, verified against the manifest, and named with its version in their reports.
+
+**The match records the score it was made on.** `cm-match` stores on `match_set` the bundle's
+file name, the SHA-256 of its bytes and the estimand its weights answer. Patient IDs cannot show
+which model made a match, because two propensity models score the same patients. `cm-cox`
+compares the bytes instead: it stops if the bundle it was pointed at is not the one the match was
+made on, or if the record is missing or altered.
+
+In each report's "About this run" table, the score bundle appears as an upstream handoff, with
+the set it was saved in and the dataset version it was built from, and `match_set` appears as a
+dataset with its version and hash. Together they say which score and which match a hazard ratio
+came from.
+
 ## When something upstream changes
 
 A change to the propensity model changes everything after it. Refit the score, then rerun

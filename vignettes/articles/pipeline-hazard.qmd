@@ -194,6 +194,38 @@ ran side by side, and these jobs reproduce that. `bh`'s retained set is not what
 nothing passes from one to the other. A reader told otherwise would assume the `hm` model was
 screened for reliability first, and it was not.
 
+## Provenance: how the chain holds to `hz`'s patients
+
+The rule at the top of this article, that every job after `hz` analyzes the patients `hz`
+analyzed, is enforced through provenance. The mechanisms every job shares, the dataset read, the
+lineage carried in a saved file, the cache keys and the report's "About this run" table, are
+described in
+[the fit and explain pipeline](pipeline-fit-explain.html#provenance-how-each-report-knows-where-it-came-from).
+This chain uses them as follows.
+
+**`ac.rds`, `hz.rds` and `hm.rds` carry their lineage.** Each saving job attaches the dataset
+version it read, its cohort counts and its selection of rows (`DATASET` through `EVENT`, and the
+start column of a start/stop fit). Every later job reads these files through the same checked
+reader: hashed before and after, refused without a lineage, and refused in a final render if built
+from unregistered data.
+
+**`hp` compares its two inputs.** `ac.rds` and `hz.rds` must name the same source data, by
+dataset, file, size and SHA-256. A life table and a fit built from different data stop `hp`
+before it draws one over the other.
+
+**`hm` and the `hs` jobs read the data again.** Their `NULL` data settings take the selection from
+the lineage of the file they read, and the data are read again by that selection. The rows, the
+patients and a hash of the kept `KEY` values must match the record, so a dataset rebuilt or re-cut
+since `hz` ran stops the job rather than fitting or predicting on other patients. A setting given
+explicitly is checked against the record the same way.
+
+**`hs-concordance` reads several models on purpose.** Each set named in `MODELS` is read through
+the checked reader, so each group's model brings its own lineage into the report.
+
+In each report's "About this run" table, every file read appears as an upstream handoff, with
+the set it was saved in, its role, when it was saved and the dataset version it was built from. An
+`hs` report therefore names the `hm` fit it predicted from, and through it the data `hz` read.
+
 ## When something upstream changes
 
 A change to the data or the shape changes everything after it. Rerender `ac` and `hz`, then `hp`
