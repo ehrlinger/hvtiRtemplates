@@ -17,11 +17,11 @@ caught_warnings <- function(expr) {
   list(value = value, warnings = caught)
 }
 
-test_that("the catalog lists the two renames, and marks only nb-boostmtree deprecated", {
+test_that("the catalog lists the four renames, and marks only nb-boostmtree deprecated", {
   renames <- hvtiRtemplates:::.template_renames()
-  expect_identical(renames$from, c("dp-eda", "dp-trends"))
-  expect_identical(renames$to, c("dc-eda", "dc-trends"))
-  expect_identical(renames$from_folder, c("descriptive", "graphs"))
+  expect_identical(renames$from, c("dp-eda", "dp-trends", "vt-fit", "vt-explain"))
+  expect_identical(renames$to, c("dc-eda", "dc-trends", "vt-survival_fit", "vt-survival_explain"))
+  expect_identical(renames$from_folder, c("descriptive", "graphs", "analyses", "analyses"))
   shipped <- sub(".", "-", template_list()$name, fixed = TRUE)
   expect_true(all(renames$to %in% shipped))
   expect_false(any(renames$from %in% shipped))
@@ -172,6 +172,17 @@ test_that("a rename follows the catalog's renamed list, whichever name it retire
   local_mocked_bindings(.template_renames = function() renames)
   expect_error(template_path("zz.gfup"), "zz.gfup was renamed dc.gfup. A test note.", fixed = TRUE)
   expect_error(template_path("dp.trends"), "unknown template: dp[.]trends[.] Qualified 'trends': dc[.]trends")
+})
+
+test_that("vt.fit and vt.explain stop with an error naming the survival templates", {
+  root <- migration_study_fixture(NULL)
+  for (stage in c("fit", "explain")) {
+    expect_error(template_path("vt", stage), paste0("vt.", stage, " was renamed vt.survival_", stage, "."), fixed = TRUE)
+    expect_error(add_job("vt", "dead", "vt", root = root, qualifier = stage, open = FALSE),
+                 paste0("vt.", stage, " was renamed vt.survival_", stage, "."), fixed = TRUE)
+    expect_error(open_job("vt", "dead", "vt", root = root, qualifier = stage),
+                 paste0("vt.", stage, " was renamed vt.survival_", stage, "."), fixed = TRUE)
+  }
 })
 
 test_that("nb-boostmtree warns from add_job() and still scaffolds", {

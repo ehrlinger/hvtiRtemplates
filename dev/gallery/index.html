@@ -150,7 +150,7 @@
         <li>The hazard chain analyses complete cases on creatinine, a <code>WHERE</code> on <b>ac</b> and <b>hz</b> that <b>hm</b>, <b>hp</b> and <b>hs-setup</b> inherit from <code>hz.rds</code> (#174).</li>
         <li>Each bootstrap bag is made by the report's own shipped runner, run small: <b>bh</b> 8 replicates in four chunks with its early shape held fixed, the others 100, so frequencies are rough.</li>
         <li><b>lm-binary</b> trains on operations before 2015 and <b>lm-checkpred</b> validates on 2015 onward, by each job's <code>WHERE</code> (#180).</li>
-        <li>The in-flight machine-learning jobs run small: <b>vp-fit</b> 5 stability refits, not 20; <b>sid-fit</b> 1000 trees, not 5000; <b>vt-fit</b> 500 trees an arm and <b>vt-explain</b> 200 bootstraps. <b>sid-clusters</b> reports K = 3, the number of phenotypes drawn.</li>
+        <li>The in-flight machine-learning jobs run small: <b>vp-fit</b> 5 stability refits, not 20; <b>sid-fit</b> 1000 trees, not 5000; <b>vt-survival_fit</b> 500 trees an arm and <b>vt-survival_explain</b> 200 bootstraps. <b>sid-clusters</b> reports K = 3, the number of phenotypes drawn.</li>
         <li><b>hs-concordance</b>'s two group models hold the early-phase <code>nu</code> fixed at the whole-cohort estimate and screen three candidates; free, the transcatheter group's early phase collapses onto its four same-day deaths.</li>
       </ul>
     </div>

@@ -80,11 +80,13 @@ test_that("an old vt-fit job splits: its eligibility choices go to a vt-eligibil
   expect_identical(choice_line(fit, "ELIG_SET"), 'ELIG_SET <- "morph-vt"')
   expect_true(marked_above(fit, "ELIG_SET"))
 
-  # The old job is archived whole, and the report has the split.
-  # The upgraded vt-fit keeps the old job's name; the old job is archived whole.
-  expect_identical(job, normalizePath(path, winslash = "/"))
+  # The upgraded job takes vt-fit's new name, vt-survival_fit, in the same folder; the old job is
+  # archived whole under its own name, and the report under the job it became has the split.
+  expect_identical(basename(job), "vt.survival_fit.morph.vt.qmd")
+  expect_identical(basename(dirname(job)), "analyses")
+  expect_false(file.exists(path))
   expect_identical(readLines(archived(path, ".pre-upgrade")), before)
-  report <- readLines(upgrade_report(path))
+  report <- readLines(upgrade_report(job))
   expect_true("## Split" %in% report)
   expect_true(any(grepl("vt.eligibility.morph.vt.qmd", report, fixed = TRUE)))
   expect_chunks_parse(fit)
@@ -94,10 +96,10 @@ test_that("an old vt-fit job splits: its eligibility choices go to a vt-eligibil
 test_that("a vt-fit job that judged eligibility alone becomes the vt-eligibility job", {
   root <- migration_study_fixture()
   path <- old_vt_job(root, list("^TIME <- " = "TIME <- NULL", "^STATUS <- " = "STATUS <- NULL"))
-  expect_message(job <- upgrade_job(path, open = FALSE), "no vt-fit job was written", fixed = TRUE)
+  expect_message(job <- upgrade_job(path, open = FALSE), "no vt-survival_fit job was written", fixed = TRUE)
   expect_identical(basename(job), "vt.eligibility.morph.vt.qmd")
   expect_false(file.exists(path))
-  expect_length(list.files(file.path(root, "analyses"), pattern = "^vt[.]fit"), 0L)
+  expect_length(list.files(file.path(root, "analyses"), pattern = "^vt[.](survival_)?fit"), 0L)
   elig <- readLines(job)
   expect_identical(choice_line(elig, "ELIGIBILITY"), 'ELIGIBILITY <- c("gower", "isolation")')
   expect_true(marked_above(elig, "ELIGIBILITY_VARS"))
@@ -139,9 +141,9 @@ test_that("an existing vt-eligibility job stops the split, and nothing moves", {
   expect_false(dir.exists(file.path(root, "analyses", "_archive")))
 })
 
-test_that("a current vt-fit job upgrades as one job", {
+test_that("a current vt-survival_fit job upgrades as one job", {
   root <- migration_study_fixture()
-  job <- add_job("vt", "morph", "vt", root = root, qualifier = "fit", open = FALSE)
+  job <- add_job("vt", "morph", "vt", root = root, qualifier = "survival_fit", open = FALSE)
   expect_message(upgrade_job(job, open = FALSE), "already current with its template; nothing changed", fixed = TRUE)
   expect_false(file.exists(file.path(root, "analyses", "vt.eligibility.morph.vt.qmd")))
 })

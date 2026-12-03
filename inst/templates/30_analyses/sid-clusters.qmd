@@ -830,7 +830,7 @@ if (.as_csv) {
   saveRDS(sid_letters, .out_tmp)
 }
 # The solution at K for jobs that read this file rather than the dataset, such
-# as vt-explain's stratifier: patients by ID digest, as in sid.rds, never by ID.
+# as vt-survival_explain's stratifier: patients by ID digest, as in sid.rds, never by ID.
 sid_clusters <- if (!is.null(K)) {
   out <- data.frame(id = rownames(sid$dist), cluster = as.character(sid_letters[[paste0("C", K)]]))
   if (!is.null(COLLAPSE)) out$group <- as.character(sid_letters[[paste0("G", K)]])

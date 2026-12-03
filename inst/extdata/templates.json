@@ -1717,7 +1717,7 @@
       "prefix": "vt",
       "qualifier": "eligibility",
       "name": "Virtual twins: eligibility",
-      "description": "Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-fit.",
+      "description": "Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit.",
       "folder": "analyses",
       "family": "machine-learning",
       "kind": "job",
@@ -1745,8 +1745,8 @@
     },
     {
       "prefix": "vt",
-      "qualifier": "fit",
-      "name": "Virtual twins: fit",
+      "qualifier": "survival_fit",
+      "name": "Virtual twins: survival fit",
       "description": "Per-arm survival forests, swapped-arm twin curves and a per-patient RMST difference, for the patients a vt-eligibility set judged eligible.",
       "folder": "analyses",
       "family": "machine-learning",
@@ -1764,7 +1764,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": "dev/specs/2026-10-22-vt-virtual-twins-templates-design.md",
-      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-fit through vt-explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
+      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-survival_fit through vt-survival_explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": [
@@ -1775,9 +1775,9 @@
     },
     {
       "prefix": "vt",
-      "qualifier": "explain",
-      "name": "Virtual twins: explain",
-      "description": "The twin contrast a vt-fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.",
+      "qualifier": "survival_explain",
+      "name": "Virtual twins: survival explain",
+      "description": "The twin contrast a vt-survival_fit job saved: by arm, by eligibility rule and by stratum, with standardized betas and who might benefit. It never grows a forest.",
       "folder": "analyses",
       "family": "machine-learning",
       "kind": "job",
@@ -1793,7 +1793,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": "dev/specs/2026-10-22-vt-virtual-twins-templates-design.md",
-      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-fit through vt-explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
+      "note": "Released for review in a real study. Built from the Virtual Twins study, its only exemplar; becomes shipped once a second study runs vt-survival_fit through vt-survival_explain. The method helpers live in the template until hvtiRforests#1 gives them a package.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": [
@@ -1817,7 +1817,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": null,
-      "note": "vt-fit covers time to event only. A binary or multiclass outcome: per-arm classification forests, the twin effect a difference in probability. An ordinal or multiclass outcome needs one prespecified scalar estimand. Needs its own design spec. Queued 2026-12-03.",
+      "note": "vt-survival_fit covers time to event only. A binary or multiclass outcome: per-arm classification forests, the twin effect a difference in probability. An ordinal or multiclass outcome needs one prespecified scalar estimand. Needs its own design spec. Queued 2026-12-03.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": []
@@ -1839,7 +1839,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": null,
-      "note": "vt-fit covers time to event only. One continuous outcome per patient: per-arm regression forests, the twin effect a difference in means in the outcome's units. Needs its own design spec. Queued 2026-12-03.",
+      "note": "vt-survival_fit covers time to event only. One continuous outcome per patient: per-arm regression forests, the twin effect a difference in means in the outcome's units. Needs its own design spec. Queued 2026-12-03.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": []
@@ -1861,7 +1861,7 @@
       "workflows": [],
       "blocked_on": null,
       "spec": null,
-      "note": "A time-to-event outcome, one TemporalHazard multiphase parametric model per arm, as hz fits one. Each patient gets smooth twin survival curves from both arms' models and an RMST difference, as vt-fit gives from forests. A parametric fit has no boosting leak, but the patient still informs their own arm's fit. Needs its own design spec. Queued 2026-12-03.",
+      "note": "A time-to-event outcome, one TemporalHazard multiphase parametric model per arm, as hz fits one. Each patient gets smooth twin survival curves from both arms' models and an RMST difference, as vt-survival_fit gives from forests. A parametric fit has no boosting leak, but the patient still informs their own arm's fit. Needs its own design spec. Queued 2026-12-03.",
       "sas_breadth_jobs": null,
       "disposition": "scaffold",
       "uses": []
@@ -2264,6 +2264,18 @@
       "to": "dc-trends",
       "from_folder": "graphs",
       "note": "Renamed on 2026-10-10, and a new job is written to descriptive/ rather than graphs/. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job()."
+    },
+    {
+      "from": "vt-fit",
+      "to": "vt-survival_fit",
+      "from_folder": "analyses",
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
+    },
+    {
+      "from": "vt-explain",
+      "to": "vt-survival_explain",
+      "from_folder": "analyses",
+      "note": "Renamed on 2026-12-03, when vt came to hold several methods and the qualifier began to name the method and the stage. Use the new name; a job already written under the old one is still found by open_job() and upgrade_job(), and it still writes estimates/vt.rds."
     }
   ]
 }

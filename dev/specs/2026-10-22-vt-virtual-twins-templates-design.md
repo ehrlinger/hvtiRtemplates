@@ -1,5 +1,6 @@
 # `vt` templates: design, 2026-10-22
 
+**Renamed** on 2026-12-03: `vt-fit` is now `vt-survival_fit` and `vt-explain` is now `vt-survival_explain`, as `vt` came to hold several methods. This record keeps the old names.
 **Status** Design, approved with John on 2026-10-22. Not implemented.
 **Adds** two templates under the existing `vt` prefix, `vt-fit.qmd` and
 `vt-explain.qmd`, both shipped with ledger status `in-flight`.
