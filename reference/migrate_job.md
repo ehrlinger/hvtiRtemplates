@@ -150,13 +150,15 @@ only) and the `name`, `kind` and `groups` of each covariate in
 window, `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
 markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
 covariate the job derives before calibrating migrate nothing. A template
-with a companion runner (`bl`, `bh`, `br`, `bc`) gets its runner too, as
-from
+with a companion runner (`bl`, `bh`, `br`, `bc`, `hm`) gets its runner
+too, as from
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md),
 written with the job and refused with it if either already exists. The
-`bl` converter reads the job's one `%BOOTREG` call into the runner's
-`OUTCOME` and `POOL` (the model statement), `N_REP`, `SLE`, `SLS` and a
-positive `SEED`, and `DATASET` as `ac` reads it, and into the report's
+`hm` runner is written as the template ships it, with its `EDIT:`
+markers; the `hm` converter fills the report only. The `bl` converter
+reads the job's one `%BOOTREG` call into the runner's `OUTCOME` and
+`POOL` (the model statement), `N_REP`, `SLE`, `SLS` and a positive
+`SEED`, and `DATASET` as `ac` reads it, and into the report's
 `EXPECT_BOOT`. A `PROC=` other than `LOGISTIC`, a selection the runner
 does not offer, a test run or a candidate the DATA steps make migrates
 nothing, or leaves the model's markers. The `br` converter is `bl`'s for

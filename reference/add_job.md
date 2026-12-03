@@ -126,7 +126,8 @@ are idempotent.
 A template whose job runs from a companion script also writes that
 script beside the job, from `inst/runners/<name>-runner.R`: today the
 bootstrap reports `bl`, `br`, `bc` and `bh`, whose runner screens and
-saves the bag the report reads. The runner is named
+saves the bag the report reads, and `hm`, whose runner runs the
+covariate selection the report prints. The runner is named
 `<prefix>[.<qualifier>].<subject>.<type>.runner.R`, gets the same
 `SUBJECT` and `TYPE` substitution, and is refused, like the job, if it
 already exists. Its study choices carry `EDIT:` markers for the author
@@ -178,7 +179,7 @@ try(add_job("dp.trends", subject = "cohort", type = "eda", root = d))
 
 # A job accumulates a study's edits, so an existing one is never overwritten.
 try(add_job(prefix = "ac", subject = "death", type = "hz", root = d))
-#> Error : add_job(): '/tmp/RtmpfR8FtN/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
+#> Error : add_job(): '/tmp/RtmpOOEEMj/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
 
 list.files(d, pattern = "[.]qmd$", recursive = TRUE)
 #> [1] "10_descriptive/dc.gfup.reop.hz.qmd" "20_distributions/ac.death.hz.qmd"  

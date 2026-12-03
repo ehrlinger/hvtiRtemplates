@@ -202,9 +202,10 @@ taking the macros' defaults for an omitted argument. The window,
 <code>INTERVAL</code>, and each covariate's chosen scale keep their <code>EDIT:</code>
 markers. Calls that disagree, a Gompertz link, a <code>BY=</code> group, or a
 covariate the job derives before calibrating migrate nothing.
-A template with a companion runner (<code>bl</code>, <code>bh</code>, <code>br</code>, <code>bc</code>) gets its
+A template with a companion runner (<code>bl</code>, <code>bh</code>, <code>br</code>, <code>bc</code>, <code>hm</code>) gets its
 runner too, as from <code><a href="add_job.html">add_job()</a></code>, written with the job and refused with it
-if either already exists. The <code>bl</code> converter reads the job's one
+if either already exists. The <code>hm</code> runner is written as the template ships
+it, with its <code>EDIT:</code> markers; the <code>hm</code> converter fills the report only. The <code>bl</code> converter reads the job's one
 <code>%BOOTREG</code> call into the runner's <code>OUTCOME</code> and <code>POOL</code> (the model
 statement), <code>N_REP</code>, <code>SLE</code>, <code>SLS</code> and a positive <code>SEED</code>, and <code>DATASET</code> as
 <code>ac</code> reads it, and into the report's <code>EXPECT_BOOT</code>. A <code>PROC=</code> other than
