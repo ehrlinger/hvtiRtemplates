@@ -21,6 +21,8 @@
   outcome](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-propensity.md):
 - [The hazard pipeline: life table, shape, risk factors,
   predictions](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-hazard.md):
+- [The fit and explain pipeline: grow once, explain what was
+  checked](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-fit-explain.md):
 
 ### Reference
 
