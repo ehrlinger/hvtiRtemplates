@@ -22,28 +22,29 @@ not, what one would have to decide.
 |---|---|---|
 | Model | `randomForestSRC::rfsrc`, one forest per arm | `boostmtree`, one fit |
 | Rows | one per patient; a repeated `ID` stops the job | one per visit, `KEY <- c(ID, TIME)` |
-| Outcome | time to event (or eligibility only) | a response at each visit: continuous, binary, ordinal, nominal |
+| Outcome | time to event | a response at each visit: continuous, binary, ordinal, nominal |
 | Counterfactual | each patient predicted under both arms | none |
 | Effect | RMST difference to `HORIZON`, per patient | none (fit quality, VIMP, partial dependence) |
 | Own-arm prediction | out of bag (`survival.oob`), keyed by `ID` | not applicable |
-| Eligibility | Gower, SID, isolation forest, `COMBINE` | none |
+| Eligibility | read from a `vt-eligibility` set (`ELIG_SET`) | none |
 | Status | in flight, one study (ST1267) | shipped |
 
 Neither covers twins on a longitudinal outcome. `vt-fit` refuses the data shape;
 `nb-boostmtree_fit` takes the data but predicts no one under the other arm.
 
-One part does carry over unchanged: **`vt-fit` already runs eligibility alone.** With the
-outcome set to `NULL` it saves the eligibility decision for every patient (`decision`,
-`elig`, `elig_<rule>`) and leaves every outcome part of the handoff `NULL`. Eligibility is a
-judgment about baseline covariates, so it needs one row per patient, which `vt-fit` reads
-already. The longitudinal job needs only the outcome half.
+One part does carry over unchanged: **eligibility is its own job.** `vt-eligibility`
+(split out of `vt-fit` on 2026-12-02) judges which patients each arm can speak for, by Gower
+distance, isolation forest or SID distance, before any outcome is read, and saves an
+eligibility set that `vt-fit` reads through `ELIG_SET`. Eligibility is a judgment about
+baseline covariates, so it needs one row per patient, which `vt-eligibility` reads already.
+The longitudinal job needs only the outcome half, and reads the same set.
 
 ## The shape of the job
 
 Two steps, with the eligibility step already shipped:
 
-1. `vt-fit`, eligibility only, on the one-row-per-patient cohort. Its handoff records who is
-   in distribution.
+1. `vt-eligibility`, on the one-row-per-patient cohort. Its set records who is in
+   distribution.
 2. A longitudinal twin fit on the one-row-per-visit data: a boostmtree fit per arm, every
    patient predicted under both arms on a common time grid, and a per-patient effect
    summarized from the two predicted trajectories. It reads step 1's decision by `ID`.
@@ -193,7 +194,7 @@ encode one study's choices as general**, which is what the gate is there to prev
 Andrew's study is ST1267 again, it is not a second study for `vt-fit` either.
 
 The useful step now is for Andrew's job to be written as the first exemplar: to follow
-`vt-fit`'s structure (eligibility from step 1, keyed by `ID`, the handoff saved under
+`vt-fit`'s structure (eligibility read from a `vt-eligibility` set, keyed by `ID`, the handoff saved under
 `estimates/`) and to record its choices 1 to 6 explicitly, so a second study can be compared
 against it. That also makes the work reusable beyond one paper.
 

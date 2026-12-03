@@ -79,6 +79,18 @@
 #' and lines but never quotes their values, since a value can identify a
 #' patient. The upgrade refuses to overwrite any existing file.
 #'
+#' One upgrade writes a second job. A `vt-fit` job from before 2026-12-02 judged
+#' eligibility itself; that judgment is now the `vt-eligibility` job's. Such a
+#' job, one holding `ELIGIBILITY` and no `ELIG_SET`, is split: its eligibility
+#' choices, with the data, arm and seed choices they need, go to a new
+#' `vt-eligibility` job beside it, and the upgraded `vt-fit` job reads that job's
+#' set through `ELIG_SET`, under an `EDIT:` marker. Where the old job named no
+#' `ELIGIBILITY_VARS`, its `PREDICTORS`, or its `VP_SET`, become the variables
+#' judged on, also under a marker, and its `NTREE` becomes `PS_NTREE`, so the new
+#' job flags the patients the old one did. A job that judged eligibility alone,
+#' with `TIME <- NULL`, becomes the `vt-eligibility` job and no `vt-fit` job is
+#' written. The split refuses when a `vt-eligibility` job of that name exists.
+#'
 #' A message says what happened and, after an upgrade, names both archived files.
 #' A job the upgrade would not change is left alone: the message says so, and no
 #' new pair is added to `_archive`. A pair an older upgrade left beside the job
@@ -138,6 +150,15 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     error = function(e) stop("upgrade_job(): ", conditionMessage(e), call. = FALSE)
   )
   .warn_if_deprecated(row, "upgrade_job")
+  old <- readLines(path, warn = FALSE)
+  # A vt-fit job from before eligibility had a job of its own is split in two; one
+  # that judged eligibility alone becomes the vt-eligibility job.
+  split <- .vt_split_needed(row, old)
+  if (!is.null(split)) {
+    fit_row <- row
+    elig_row <- .select_template(template_list(), "vt", "eligibility")
+    if (split$eligibility_only) row <- elig_row
+  }
 
   target <- .job_path(row, fields$subject, fields$type, root)
   # Both files go to _archive/ beside the upgraded job, a folder Quarto does not
@@ -178,11 +199,39 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   qualifier <- if (is.na(row$qualifier[[1L]])) NULL else row$qualifier[[1L]]
   staged <- suppressWarnings(add_job(row$prefix[[1L]], fields$subject, fields$type, root = staging,
                                      qualifier = qualifier, open = FALSE))
-  old <- readLines(path, warn = FALSE)
-  upgraded <- .upgrade_lines(old, readLines(staged, warn = FALSE), .template_prose(row$name[[1L]]))
+  elig <- NULL
+  if (is.null(split)) {
+    upgraded <- .upgrade_lines(old, readLines(staged, warn = FALSE), .template_prose(row$name[[1L]]))
+  } else {
+    # The eligibility job: staged, and for a full fit written beside the vt-fit job.
+    elig_staged <- if (split$eligibility_only) {
+      staged
+    } else {
+      stage2 <- file.path(staging, "elig")
+      dir.create(stage2)
+      suppressWarnings(add_job("vt", fields$subject, fields$type, root = stage2, qualifier = "eligibility", open = FALSE))
+    }
+    elig_new <- readLines(elig_staged, warn = FALSE)
+    elig_old <- .vt_split_eligibility_old(old, .job_choices(elig_new)$name)
+    elig_lines <- .upgrade_lines(elig_old, elig_new, .template_prose(elig_row$name[[1L]]))
+    if (split$eligibility_only) {
+      upgraded <- elig_lines
+    } else {
+      fit_old <- .vt_split_fit_old(old, paste0(fields$subject, "-", fields$type))
+      upgraded <- .upgrade_lines(fit_old, readLines(staged, warn = FALSE), .template_prose(fit_row$name[[1L]]))
+      elig_target <- .job_path(elig_row, fields$subject, fields$type, root)
+      elig_others <- c(elig_target, .job_path_legacy(elig_row, fields$subject, fields$type, root))
+      if (any(.path_taken(elig_others))) {
+        stop("upgrade_job(): '", elig_others[.path_taken(elig_others)][[1L]], "' already exists, so the eligibility ",
+             "choices of this vt-fit job have nowhere to go. Move it aside, then upgrade again.", call. = FALSE)
+      }
+      elig <- list(target = elig_target, upgraded = elig_lines, old = elig_old)
+    }
+  }
   # Nothing to change means nothing to archive: a pair per call buried the pairs
   # that record a real change. A job under an old spelling still has its rename to do.
-  current <- identical(upgraded$lines, old) && normalizePath(target, winslash = "/", mustWork = FALSE) == path
+  current <- is.null(split) && identical(upgraded$lines, old) &&
+    normalizePath(target, winslash = "/", mustWork = FALSE) == path
   jobs <- unique(c(path, target, others_all))
   if (current && !length(.legacy_upgrade_files(jobs))) {
     .install_provenance_hooks(root)
@@ -190,7 +239,9 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     return(if (isTRUE(open)) .open_in_editor(path) else invisible(path))
   }
 
-  report <- .upgrade_report(upgraded, row$name[[1L]], old, path, backup, root)
+  report <- .upgrade_report(upgraded, row$name[[1L]], if (is.null(split)) old else
+                              if (split$eligibility_only) elig_old else fit_old, path, backup, root)
+  if (!is.null(split)) report <- c(report, .vt_split_report(split, elig, elig_old, path, backup, root))
   # A renamed template can live in another folder, which the study may not have
   # yet. Wherever it resolves to, it must be inside the study.
   if (!dir.exists(dirname(target))) dir.create(dirname(target), recursive = TRUE)
@@ -217,16 +268,18 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   if (!file.rename(path, backup)) stop("upgrade_job(): could not set the old job aside as '", backup, "'.", call. = FALSE)
   ok <- FALSE
   on.exit(if (!ok) {
-    unlink(c(target, report_path))
+    unlink(c(target, report_path, elig$target))
     file.rename(backup, path)
   }, add = TRUE)
   writeLines(upgraded$lines, target)
+  if (!is.null(elig)) writeLines(elig$upgraded$lines, elig$target)
   writeLines(report, report_path)
   # The job keeps its permissions: a job closed to other readers stays closed.
-  Sys.chmod(c(target, report_path), mode, use_umask = FALSE)
+  Sys.chmod(c(target, report_path, elig$target), mode, use_umask = FALSE)
   ok <- TRUE
   .hvti_inform("upgrade_job(): upgraded ", basename(target), ". The old job is ", backup,
-               "; the report, with the chunks to check, is ", report_path, ".")
+               "; the report, with the chunks to check, is ", report_path, ".",
+               if (!is.null(split)) .vt_split_message(split, elig))
   if (isTRUE(open)) .open_in_editor(target) else invisible(target)
 }
 

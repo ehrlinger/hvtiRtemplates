@@ -79,8 +79,8 @@ test_that("the notice names columns and counts, never a value, and reaches the r
 
 test_that("every template that calls the check has its chunk", {
   for (q in list(c("dc", "tables"), c("dc", "gfup"), c("ac", NA), c("dc", "stddiff"), c("dc", "trends"), c("hz", NA),
-                 c("hp", NA), c("lg", NA), c("lp", "mirror"), c("vt", "fit"), c("vt", "explain"), c("sid", "clusters"),
-                 c("vp", "individual"))) {
+                 c("hp", NA), c("lg", NA), c("lp", "mirror"), c("vt", "eligibility"), c("vt", "fit"), c("vt", "explain"),
+                 c("sid", "clusters"), c("vp", "individual"))) {
     path <- if (is.na(q[[2L]])) template_path(q[[1L]]) else template_path(q[[1L]], q[[2L]])
     expect_true("#| label: identifiability" %in% readLines(path, warn = FALSE))
   }
@@ -249,13 +249,12 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
   expect_false(any(grepl("position", names(identifiability_chunk(template_path("dc", "gfup"), env)))))
 })
 
-test_that("vt-fit counts its arms, events, numbers at risk and flagged patients", {
+test_that("vt-fit counts its arms, events, numbers at risk and eligible patients", {
   km <- data.frame(t = c(1:30, 900), e = c(rep(0L, 28L), 1L, 1L, 0L), a = factor(rep(c("x", "y"), length.out = 31L)))
   env <- list(
-    .elig_only = FALSE, .km_data = km, TIME = "t", STATUS = "e", ARM = "a", .counts = data.frame(Patients = c(15L, 16L, 3L)),
+    .km_data = km, TIME = "t", STATUS = "e", ARM = "a", .counts = data.frame(Patients = c(15L, 16L, 3L)),
     .km = list(tables = list(risk = data.frame(n.risk = c(15L, 2L, 0L)))),
-    .ood_counts = table(c("g", "g"), c("x", "y")),
-    .overlap = list(combinations = data.frame(flagged_by = c("none", "gower"), x = c(20L, 1L), y = c(30L, 0L))),
+    .elig_counts = data.frame(arm = c("x", "x", "y", "y"), eligible = c(TRUE, FALSE, TRUE, FALSE), patients = c(20L, 1L, 30L, 0L)),
     ARMS = c("x", "y"), .forests = list(x = list(n = 22L), y = list(n = 20L)),
     .cal = data.frame(arm = c("x", "y"), patients = 20L, events = c(1L, 10L))
   )
@@ -267,16 +266,25 @@ test_that("vt-fit counts its arms, events, numbers at risk and flagged patients"
   expect_equal(f[["small a by e"]], 2L)
   expect_equal(f[["small patients by arm"]], 1L)
   expect_equal(f[["at_risk each arm's observed outcome"]], 1L)
-  expect_equal(f[["small out of distribution, by method and arm"]], 2L)
-  expect_equal(f[["small patients by the rules that flag them"]], 1L)
-  # An eligibility-only fit has no outcome or forest, and still checks the counts it prints.
-  env[c(".km_data", ".km", ".forests", ".cal", "TIME", "STATUS")] <- NULL
-  env$.elig_only <- TRUE
-  f <- identifiability_chunk(template_path("vt", "fit"), env)
+  expect_equal(f[["small patients eligible and flagged, by arm"]], 1L)
+})
+
+test_that("vt-eligibility counts its arms, the patients each method flags, each set of rules and each figure's table", {
+  # The tables under the figures, kept by vt_fig_keep() as they print: only the numeric columns are counts.
+  fig_counts <- new.env()
+  fig_counts[["counts under the map"]] <- data.frame(`Judged against` = c("x", "y"), `In distribution` = c(40L, 50L),
+                                                     `Out of distribution` = c(2L, 0L), check.names = FALSE)
+  env <- list(
+    .counts = data.frame(Patients = c(15L, 16L, 3L)),
+    .ood_counts = table(c("g", "g"), c("x", "y")),
+    .overlap = list(combinations = data.frame(flagged_by = c("none", "gower"), x = c(20L, 1L), y = c(30L, 0L))),
+    .fig_counts = fig_counts
+  )
+  f <- identifiability_chunk(template_path("vt", "eligibility"), env)
   expect_equal(f[["small patients by arm"]], 1L)
   expect_equal(f[["small out of distribution, by method and arm"]], 2L)
   expect_equal(f[["small patients by the rules that flag them"]], 1L)
-  expect_false(any(c("small calibration fifths", "extreme t", "at_risk each arm's observed outcome") %in% names(f)))
+  expect_equal(f[["small counts under the map"]], 1L)
 })
 
 test_that("vt-explain counts each table's patients, and a level beside the few a twin favors", {
