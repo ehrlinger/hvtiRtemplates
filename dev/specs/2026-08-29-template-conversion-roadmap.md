@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**79 templates in scope**, of which 55 exist on disk.
+**84 templates in scope**, of which 55 exist on disk.
 
 ## By family
 
@@ -128,7 +128,12 @@ row has no template on disk.
 | `vp-explain` | *in flight* | — | — | — | — |
 | `vp-fit` | *in flight* | — | — | — | — |
 | `vp-individual` | *in flight* | — | — | — | — |
+| `vt-boostmtree_fit` | queued | — | — | — | — |
+| `vt-categorical_fit` | queued | — | — | — | — |
 | `vt-eligibility` | *in flight* | — | — | — | — |
+| `vt-hazard_fit` | queued | — | — | — | — |
+| `vt-mixed_model_fit` | queued | — | — | — | — |
+| `vt-regression_fit` | queued | — | — | — | — |
 | `vt-survival_explain` | *in flight* | — | — | — | — |
 | `vt-survival_fit` | *in flight* | — | — | — | — |
 
