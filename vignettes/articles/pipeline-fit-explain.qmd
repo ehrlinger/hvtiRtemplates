@@ -9,8 +9,10 @@ format:
 
 The forest and boosting templates come in pairs. A `fit` job grows the model, checks it and saves
 it. An `explain` job reads that file and draws importance, dependence and effects from it. It never
-grows a model of its own. Every explanation therefore describes the model the fit report judged,
-not a second model grown from the same data on another day.
+grows a replacement for that model. Every explanation therefore describes the model the fit report
+judged, not a second model grown from the same data on another day. The one exception is
+deliberate: in the `rfs`, `rfc` and `rfr` explain jobs, `BANDS_B` grows subsample forests, but
+only to put intervals around what the saved forest shows, never in its place.
 
 This article covers the order to run them in, what passes from one to the other, and how each
 report records where its results came from. That record is the provenance, and the last half of
@@ -117,12 +119,13 @@ The explain job has no outcome or predictor settings: they come from the model. 
 `WHERE`, `ID` and `KEY`, are `NULL`, and `NULL` means *the value the fit used*. Set one only to
 confirm it. One that differs stops the job, rather than describe rows the forest was not grown on.
 
-What it does need is how much to draw:
+What it does need is how much to draw, and each explain template has its own controls. For the
+`rfs`, `rfc` and `rfr` explain jobs:
 
 ```r
 TOP_K        <- 8            # dependence plots for the top 8 by importance
 PARTIAL_VARS <- NULL         # or name them yourself
-TIMES        <- c(1, 5, 10)  # survival horizons, in the fit's time units
+TIMES        <- c(1, 5, 10)  # rfs only: survival horizons, in the fit's time units
 BANDS_B      <- 0            # subsample forests for intervals; 0 draws none
 ```
 
@@ -130,6 +133,19 @@ BANDS_B      <- 0            # subsample forests for intervals; 0 draws none
 regrows the forest on `BANDS_B` subsamples, so at study size the job runs for hours. Start it with
 `run_job()`; the console refuses it until the bands are cached. 25 to 50 is enough for a first
 look, and 100 for a report.
+
+The other explain jobs have no `BANDS_B`, and name their variables differently:
+
+- `rhf-explain`: `TAU`, the horizon for the AUC over follow-up; `N_CURVES`, the patients given
+  hazard curves; `N_TIMES`, the points of follow-up importance is computed at; and `PD_VARS`, for
+  partial plots, which it draws only when set.
+- `vp-explain`: `PARTIAL_VARS`, which defaults to the screen's selected set, with `SCALE` and
+  `HORIZON`. `vp-individual`: `SHOW`, `SCALE` and `TARGET`.
+- `nb-boostmtree_explain`: `N_VIMP`, the importance runs on each saved fit, and
+  `EFFECT_VARIABLES` for the partial effects. Its importance permutes the predictors of the saved
+  fits; it refits nothing.
+
+Each template's `edit-study-choices` chunk explains its own.
 
 ## Provenance: how each report knows where it came from
 
