@@ -875,7 +875,7 @@ if (!file.exists(sel_rds)) {
       # `fallback` marks a row the score test could not evaluate, refitted and
       # tested by Wald, and `stat_type` says which statistic `stat` is.
       .not_in <- .st$not_in_model[intersect(c("phase", "variable", "estimate", "std_error", "z_stat", "p_value", "stat",
-                                               "stat_type", "fallback", "reason"), names(.st$not_in_model))]
+                                              "stat_type", "fallback", "reason"), names(.st$not_in_model))]
       .not_in$p_value <- hvtiRtemplates:::.format_p(.not_in$p_value)
       .child(paste("tbl selection step", .st$step, "out"),
              paste0("Step ", .st$step, ", ", .what, ": variables not in the model (Q statistics)"),
