@@ -1,4 +1,4 @@
-# vt-fit's observed-against-expected section: the one-sample log-rank on each arm
+# vt-survival_fit's observed-against-expected section: the one-sample log-rank on each arm
 # forest's cumulative hazard, and the spread band around the average curve.
 
 vt_oe_labels <- c(vt_fit_labels, "fit", "curves-helper", "curves", "rmst-helper", "rmst", "oe", "oe-curves")
@@ -43,7 +43,7 @@ test_that("TAU defaults to the shorter arm's follow-up and refuses one beyond it
   env <- vt_fit_first(labels = vt_oe_labels)
   expect_identical(env$TAU, min(env$.followup))
   env$TAU <- min(env$.followup) + 1
-  expect_error(rf_run("vt", "fit", "oe", env), "beyond the follow-up")  # nolint: object_usage_linter.
+  expect_error(rf_run("vt", "survival_fit", "oe", env), "beyond the follow-up")  # nolint: object_usage_linter.
 })
 
 test_that("the average curve is the mean of the predictions the RMST reads, banded by their spread", {
@@ -68,11 +68,11 @@ test_that("the spaghetti thins to SPAGHETTI_N patients per panel", {
   expect_true(all(per <= 7))
 })
 
-# vt-fit through oe-curves at a TAU of the test's choosing.
+# vt-survival_fit through oe-curves at a TAU of the test's choosing.
 vt_oe_at_tau <- function(tau_of) {
   env <- vt_fit_first(labels = vt_oe_labels)  # nolint: object_usage_linter.
   env$TAU <- tau_of(env)
-  rf_run("vt", "fit", c("oe", "oe-curves"), env)  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", c("oe", "oe-curves"), env)  # nolint: object_usage_linter.
   env
 }
 
@@ -93,7 +93,7 @@ test_that("every curve reaches TAU when TAU falls between two forest times", {
   expect_true(all(tapply(env$.lines$time, env$.lines$panel, max) == env$TAU))
   expect_true(all(tapply(env$.oe_band$time, env$.oe_band$panel, max) == env$TAU))
   # The figure draws the band and the mean on step coordinates, not on the forest's grid.
-  rf_run("vt", "fit", "fig-expected-km", env)  # nolint: object_usage_linter.
+  rf_run("vt", "survival_fit", "fig-expected-km", env)  # nolint: object_usage_linter.
   ribbons <- Filter(function(l) inherits(l$geom, "GeomRibbon"), env$.fig$layers)
   expect_identical(ribbons[[2L]]$data, env$.oe_band)
 })

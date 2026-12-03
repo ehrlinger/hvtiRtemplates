@@ -93,9 +93,9 @@ test_that("planted identifiers reach no report", {
   expect_false(grepl("90000(01|40)|77000(01|40)", eda))
 })
 
-test_that("vt-explain refuses a STRATIFY that is a column of the job's resolved KEY", {
+test_that("vt-survival_explain refuses a STRATIFY that is a column of the job's resolved KEY", {
   # Read from the source: running the chunk needs a fitted vt.rds, and no fixture fit carries a KEY.
-  src <- paste(readLines(template_path("vt", "explain"), warn = FALSE), collapse = " ")
+  src <- paste(readLines(template_path("vt", "survival_explain"), warn = FALSE), collapse = " ")
   expect_match(src, ".no_values(.d_all, .vt$settings$id, attr(.jd$record, \"selection\")$key)", fixed = TRUE)
 })
 

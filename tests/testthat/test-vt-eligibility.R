@@ -1,5 +1,5 @@
 # The isolation-forest eligibility method, the eligible-but-outside-range table
-# and AGE_CAP in vt-eligibility, and what vt-fit takes from its set. Helpers are run
+# and AGE_CAP in vt-eligibility, and what vt-survival_fit takes from its set. Helpers are run
 # from the template's `ood` chunk (vt_helpers(), helper-vt.R); the template tests
 # run its chunks on vt_data().
 
@@ -134,11 +134,11 @@ test_that("vt-eligibility judges by gower and isolation together, and any flag e
   expect_true(all(nzchar(iso$features)))
 })
 
-test_that("vt-eligibility gives the flags vt-fit gave before the split, under rule B", {
+test_that("vt-eligibility gives the flags vt-survival_fit gave before the split, under rule B", {
   skip_on_cran()
   skip_if_not_installed("isotree")
-  # Pinned from vt-fit on main at c20b0eb by dev/vt/make-elig-fixture.R: Gower at the 0.99 quantile and the
-  # isolation forest at 0.975, combined by "any", on vt-fit's predictors with its NTREE as PS_NTREE.
+  # Pinned from vt-survival_fit on main at c20b0eb by dev/vt/make-elig-fixture.R: Gower at the 0.99 quantile and the
+  # isolation forest at 0.975, combined by "any", on vt-survival_fit's predictors with its NTREE as PS_NTREE.
   before <- readRDS(test_path("fixtures", "vt-elig-before-split.rds"))
   ch <- utils::modifyList(vt_elig_choices, list(ELIGIBILITY = before$choices$ELIGIBILITY,
                                                 GOWER_REFERENCE = before$choices$GOWER_REFERENCE,
@@ -186,7 +186,7 @@ test_that("vt-eligibility reports eligible patients outside the arm's range, and
   expect_equal(readRDS(env$set_path("estimates", "elig.rds"))$outside_range, env$.outside)
 })
 
-test_that("vt-fit checks the forests' predictors the eligibility set did not judge on", {
+test_that("vt-survival_fit checks the forests' predictors the eligibility set did not judge on", {
   skip_on_cran()
   d <- vt_data()
   d$x1[which(d$arm == "A")[10]] <- 2.8
@@ -214,7 +214,7 @@ test_that("AGE_CAP caps the named age in every arm, and refuses an unnamed cap",
   expect_error(run(c(age = Inf)), "AGE_CAP must be one named number")
 })
 
-test_that("vt-fit caps ages by the eligibility set's AGE_CAP, so the forests see what was judged", {
+test_that("vt-survival_fit caps ages by the eligibility set's AGE_CAP, so the forests see what was judged", {
   skip_on_cran()
   d <- vt_data()
   withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))
@@ -234,7 +234,7 @@ test_that("the isolation forest refuses an arm too small to cross-fit, naming th
                "Arm B has 2 patient\\(s\\); the isolation forest needs at least 3")
 })
 
-test_that("vt-explain caps the age it re-reads, as the eligibility set did", {
+test_that("vt-survival_explain caps the age it re-reads, as the eligibility set did", {
   skip_on_cran()
   d <- vt_data()
   withr::with_seed(5L, d$age <- round(stats::runif(nrow(d), 60, 99)))
@@ -316,7 +316,7 @@ test_that("every figure colors patients by their own arm, flagged in black, and 
   expect_true(all(unname(hvtiPlotR::hv_group_palette(c("A", "B"))) %in% pts$colour))
 })
 
-test_that("vt-fit refuses an eligibility set judged on another imputation of the same stacked file", {
+test_that("vt-survival_fit refuses an eligibility set judged on another imputation of the same stacked file", {
   skip_on_cran()
   d1 <- vt_data()
   d1$imp <- 1L

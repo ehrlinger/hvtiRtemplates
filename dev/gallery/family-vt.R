@@ -1,5 +1,5 @@
-# Virtual twins family, in flight: vt-eligibility judges who each arm can speak for, vt-fit grows a survival forest on each arm
-# and predicts every patient under both, and vt-explain shows what the twins
+# Virtual twins family, in flight: vt-eligibility judges who each arm can speak for, vt-survival_fit grows a survival forest on each arm
+# and predicts every patient under both, and vt-survival_explain shows what the twins
 # say. The decision is mitral repair against replacement, and the outcome
 # reintervention, censored at death or last contact.
 #
@@ -8,7 +8,7 @@
 # they do in a real study. The effect is heterogeneous on purpose: repair
 # lowers the reintervention hazard in a ventricle of normal size and raises it
 # in a dilated one, by LV end-diastolic dimension, which family-sid.R adds. So
-# the twins have a benefit that changes sign to find, and vt-explain's strata,
+# the twins have a benefit that changes sign to find, and vt-survival_explain's strata,
 # the echo-phenotype clusters, split along it. This file sorts after
 # family-sid.R, whose columns and set it reads.
 
@@ -55,7 +55,7 @@ gallery_family(
     )),
     # 500 trees an arm, not 1000, keep the render short. ELIG_SET's default,
     # "eligible-vt", is the set the job above saves.
-    "vt-fit" = list(subject = "reint", type = "vt", choices = list(
+    "vt-survival_fit" = list(subject = "reint", type = "vt", choices = list(
       "^<!-- EDIT: say what this analysis is for" = paste0(
         "Gallery job on the synthetic cohort: mitral repair against replacement, and freedom from ",
         "reintervention to eight years.\n\n<!--"
@@ -78,9 +78,9 @@ gallery_family(
       "^MIN_EVENTS_PER_FEATURE <- " = "MIN_EVENTS_PER_FEATURE <- 0"
     )),
     # 200 bootstraps, not 1000, keep the render short; the intervals are rough.
-    "vt-explain" = list(subject = "reint", type = "vt", choices = list(
-      "^<!-- EDIT: say which vt-fit job" = paste0(
-        "Explains the `vt-fit` job in this set: which patients the twins say repair suits, ",
+    "vt-survival_explain" = list(subject = "reint", type = "vt", choices = list(
+      "^<!-- EDIT: say which vt-survival_fit job" = paste0(
+        "Explains the `vt-survival_fit` job in this set: which patients the twins say repair suits, ",
         "stratified by the echo-phenotype clusters.\n\n<!--"
       ),
       "^STRATIFY <- " = "STRATIFY <- list(set = \"echo-sid\")",

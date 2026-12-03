@@ -31,7 +31,7 @@ format:
 <!-- EDIT: say what this analysis is for: which treatment decision, which two
      arms, and which outcome. Replace this comment with that text. -->
 
-A `vt-fit` job builds virtual twins. A forest is grown on each arm alone, and
+A `vt-survival_fit` job builds virtual twins. A forest is grown on each arm alone, and
 every patient is then predicted under **both** arms: the arm they received
 and the one they did not. That gives each patient two predicted survival
 curves, one per arm. The difference in restricted mean survival time (RMST) to
@@ -45,7 +45,7 @@ before this job, by a `vt-eligibility` job, and read here from its set
 (`ELIG_SET`).
 
 This template is **in flight**: it is built from one study, and a second study
-running it through to `vt-explain` is what moves it to shipped.
+running it through to `vt-survival_explain` is what moves it to shipped.
 
 ```{r}
 #| label: setup
@@ -277,8 +277,8 @@ if (any(.other)) {
 ARMS <- as.character(ARMS)
 d[[ARM]] <- as.character(d[[ARM]])
 if (is.null(TIME) || is.null(STATUS)) {
-  stop("vt-fit needs the outcome in TIME and STATUS. Eligibility with no outcome is the vt-eligibility job; ",
-       "upgrade_job() turns an eligibility-only vt-fit job into one.", call. = FALSE)
+  stop("vt-survival_fit needs the outcome in TIME and STATUS. Eligibility with no outcome is the vt-eligibility job; ",
+       "upgrade_job() turns an eligibility-only vt-survival_fit job into one.", call. = FALSE)
 }
 .no_outcome <- .treated & (is.na(d[[TIME]]) | is.na(d[[STATUS]]))
 if (any(.no_outcome)) {
@@ -383,7 +383,7 @@ if (length(.leaks)) {
 if (length(.missing)) stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
 if (!length(.predictors)) stop("No predictors are left after EXCLUDE.", call. = FALSE)
 # The eligibility set's age cap, when it had one: the forests see the ages it judged,
-# and vt-explain caps the age it re-reads by the same number (eligibility$age_cap).
+# and vt-survival_explain caps the age it re-reads by the same number (eligibility$age_cap).
 .age_cap <- .elig_set$age_cap
 if (!is.null(.age_cap) && names(.age_cap) %in% names(d)) {
   .age <- names(.age_cap)
@@ -515,7 +515,7 @@ vt_outside_range <- function(pairs, d, id, arm_of, vars) {
 .unjudged_vars <- setdiff(.predictors, .elig_set$variables)
 .outside <- vt_outside_range(unique(.elig_rows[.elig_rows$ID %in% .elig$ID[.elig$elig], c("ID", "arm")]), d, ID, .arm,
                              .unjudged_vars)
-# The propensity model vt-explain weights the betas with, on the forests'
+# The propensity model vt-survival_explain weights the betas with, on the forests'
 # predictors: weights from the eligibility variables alone would leave the other
 # confounders unbalanced. ps_forest() refuses missing predictors, while the arm
 # forests impute them (NA_ACTION = "na.impute"). So the propensity model gets a
@@ -587,6 +587,9 @@ comes from their forest out of bag, so no one is predicted by trees grown on the
 ```{r}
 #| label: fit
 #| message: true
+# vt.rds, the forests' cache names and the figure names keep this template's name from before
+# 2026-12, vt-fit: a study's saved forests are reused rather than regrown, its explain job finds
+# the fit, and a FIGURES choice written then still matches.
 CACHE_DIR <- dirname(set_path("estimates", "vt.rds"))
 .model <- stats::as.formula(paste0("Surv(", TIME, ", ", STATUS, ") ~ ", paste(.predictors, collapse = " + ")))
 # The saved forest keeps this formula, and a formula keeps the environment it
@@ -812,7 +815,7 @@ vt_rmst <- function(curves, horizon, arms, followup) {
   long <- do.call(base::rbind, per)
   wide <- stats::reshape(long, idvar = "ID", timevar = "arm_of_curve", direction = "wide", sep = "_")
   wide$diff <- wide[[paste0("rmst_", arms[1])]] - wide[[paste0("rmst_", arms[2])]]
-  # log_rr is +/-Inf or NaN when a patient's risk is 0 under an arm (vt-explain drops and counts those).
+  # log_rr is +/-Inf or NaN when a patient's risk is 0 under an arm (vt-survival_explain drops and counts those).
   wide$log_rr <- log(wide[[paste0("risk_", arms[1])]] / wide[[paste0("risk_", arms[2])]])
   rownames(wide) <- NULL
   wide
@@ -1111,9 +1114,9 @@ if (!.npanel) {
 
 ```{r}
 #| label: save
-# The product of this job, and what vt-explain reads, in one file so its parts
-# cannot drift apart. The forests are kept so vt-explain grows none. `eligibility` is
-# the set's, for this job's patients, in the shape vt-explain reads: `decision` is each
+# The product of this job, and what vt-survival_explain reads, in one file so its parts
+# cannot drift apart. The forests are kept so vt-survival_explain grows none. `eligibility` is
+# the set's, for this job's patients, in the shape vt-survival_explain reads: `decision` is each
 # patient's combined verdict (`elig`) beside each rule's (`elig_<rule>`), and `ps` is
 # this job's propensity model on the forests' predictors. The outside-range rows are the
 # set's for the variables it judged, and this job's for the predictors it did not.
@@ -1135,7 +1138,7 @@ vt_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
                        id = ID, id_key = hvtiRtemplates:::.id_key_fingerprint(.id_key),
                        arm = ARM, imputation = IMPUTATION, imputation_use = IMPUTATION_USE,
                        imputation_m = if (!is.null(IMPUTATION)) .m,
-                       # Everything read_job_data() was given, so vt-explain reads the same patients and values.
+                       # Everything read_job_data() was given, so vt-survival_explain reads the same patients and values.
                        read = list(dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE, key = KEY,
                                    join = JOIN, join_vars = JOIN_VARS, reduce = REDUCE, join_key = JOIN_KEY))),
   # .provenance_data already holds the vp and eligibility sets' data lineage (appended

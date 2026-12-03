@@ -83,12 +83,12 @@
 #' eligibility itself; that judgment is now the `vt-eligibility` job's. Such a
 #' job, one holding `ELIGIBILITY` and no `ELIG_SET`, is split: its eligibility
 #' choices, with the data, arm and seed choices they need, go to a new
-#' `vt-eligibility` job beside it, and the upgraded `vt-fit` job reads that job's
+#' `vt-eligibility` job beside it, and the upgraded job, now `vt-survival_fit`, reads that job's
 #' set through `ELIG_SET`, under an `EDIT:` marker. Where the old job named no
 #' `ELIGIBILITY_VARS`, its `PREDICTORS`, or its `VP_SET`, become the variables
 #' judged on, also under a marker, and its `NTREE` becomes `PS_NTREE`, so the new
 #' job flags the patients the old one did. A job that judged eligibility alone,
-#' with `TIME <- NULL`, becomes the `vt-eligibility` job and no `vt-fit` job is
+#' with `TIME <- NULL`, becomes the `vt-eligibility` job and no `vt-survival_fit` job is
 #' written. The split refuses when a `vt-eligibility` job of that name exists.
 #'
 #' A message says what happened and, after an upgrade, names both archived files.
@@ -476,9 +476,13 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 
 # The comment lines in every archived text of a template's `edit-*` chunks, by
 # chunk label: the template's own prose above a choice, in any version. A
-# comment line above a choice that is in none of them is the study's.
+# comment line above a choice that is in none of them is the study's. The
+# archive indexes a text by its file's name then, so a renamed template's
+# texts from before the rename are read under each name it had.
 .template_prose <- function(template, history = .template_history()) {
-  shas <- unique(history$index$sha256[history$index$template %in% template])
+  renames <- .template_renames()
+  names <- c(template, sub("-", ".", renames$from[sub("-", ".", renames$to, fixed = TRUE) == template], fixed = TRUE))
+  shas <- unique(history$index$sha256[history$index$template %in% names])
   out <- list()
   for (sha in shas) {
     lines <- .text_lines(history$texts[[sha]])

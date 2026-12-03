@@ -1,9 +1,9 @@
 # upgrade_job()'s one split: a vt-fit job from before eligibility moved to its own
 # job (vt-eligibility, 2026-12-02). Such a job holds its eligibility choices
 # (ELIGIBILITY and the rest) and no ELIG_SET. Upgraded, they go to a
-# vt-eligibility job beside it, whose set the upgraded vt-fit reads by ELIG_SET.
+# vt-eligibility job beside it, whose set the upgraded vt-survival_fit job reads by ELIG_SET.
 # A job with TIME <- NULL judged eligibility alone, so it becomes the
-# vt-eligibility job and no vt-fit is written. Design:
+# vt-eligibility job and no vt-survival_fit job is written. Design:
 # dev/specs/2026-12-02-vt-eligibility-design.md, decision A.
 
 # The choices vt-fit carried before the split that the eligibility job now owns.
@@ -11,8 +11,9 @@
                              "ELIGIBILITY_VARS", "ORDINAL")
 
 # NULL unless `old` is a vt-fit job from before the split; otherwise list(eligibility_only).
+# `row` is the template the job upgrades to: vt-survival_fit, the name vt-fit took on 2026-12-03.
 .vt_split_needed <- function(row, old) {
-  if (!identical(row$prefix[[1L]], "vt") || !identical(row$qualifier[[1L]], "fit")) return(NULL)
+  if (!identical(row$prefix[[1L]], "vt") || !identical(row$qualifier[[1L]], "survival_fit")) return(NULL)
   ch <- .job_choices(old)
   if (!"ELIGIBILITY" %in% ch$name || "ELIG_SET" %in% ch$name) return(NULL)
   list(eligibility_only = .vt_choice_is_null(old, ch, "TIME"))
@@ -105,7 +106,7 @@
             "choices the other job took. The old job is archived whole.", "")
   if (split$eligibility_only) {
     return(c(head, "It judged eligibility alone (`TIME <- NULL`), so it became the vt-eligibility job above, and no ",
-             "vt-fit job was written.", ""))
+             "vt-survival_fit job was written.", ""))
   }
   rel <- function(p) {
     p <- .canonical_path(p)
@@ -123,7 +124,7 @@
 
 .vt_split_message <- function(split, elig) {
   if (split$eligibility_only) {
-    return(" It judged eligibility alone, so it is now a vt-eligibility job; no vt-fit job was written.")
+    return(" It judged eligibility alone, so it is now a vt-eligibility job; no vt-survival_fit job was written.")
   }
   paste0(" Its eligibility choices are in ", basename(elig$target), ", which saves the set ELIG_SET names: ",
          "render it first.")

@@ -37,14 +37,14 @@ the other arm holds patients like them. A model fitted on one arm and used to pr
 a patient who received the other is an extrapolation, and where no comparable
 patients exist the prediction says nothing.
 
-The judgment is saved as an eligibility set that any outcome model reads: `vt-fit`'s
+The judgment is saved as an eligibility set that any outcome model reads: `vt-survival_fit`'s
 survival forests by `ELIG_SET`, or a collaborator's own model through the optional
 ID file. It reads no outcome, so it can be settled before any outcome is analyzed,
 and judging on clinically chosen `ELIGIBILITY_VARS` rather than a screen's
 predictors keeps it apart from the outcome altogether.
 
-This template is **in flight**: it was split out of `vt-fit`, where it ran in two
-studies, and becomes shipped with `vt-fit`.
+This template is **in flight**: it was split out of `vt-survival_fit`, where it ran in two
+studies, and becomes shipped with `vt-survival_fit`.
 
 ```{r}
 #| label: setup
@@ -156,7 +156,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 ARM <- "treatment"                          # EDIT: the treatment arm.
-# EDIT: the two arms, in the order the outcome jobs take the difference: vt-fit's
+# EDIT: the two arms, in the order the outcome jobs take the difference: vt-survival_fit's
 # positive diff favors ARMS[1], and the propensity score is the chance of ARMS[1].
 ARMS <- c("arm1", "arm2")
 # EDIT: rows that received neither arm are judged against both, and must pass both.
@@ -214,7 +214,7 @@ ORDINAL <- character()
 # release uses one completed dataset, IMPUTATION_USE; pooling is not done.
 IMPUTATION <- NULL
 IMPUTATION_USE <- 1
-# EDIT: trees in the propensity forest the comparison uses. 1000 is what vt-fit's
+# EDIT: trees in the propensity forest the comparison uses. 1000 is what vt-survival_fit's
 # NTREE gave it before eligibility moved here, so an upgraded job keeps its flags.
 PS_NTREE <- 1000
 # EDIT: covariates drawn by arm, one density each (bars for a factor), so a reader
@@ -267,7 +267,7 @@ if (!is.null(IMPUTATION)) {
 # read_job_data() matches ID case-insensitively and falls back from ccfid to an
 # MRN, without changing ID here. Take the name it resolved.
 ID <- attr(job_data$record, "selection")$id
-# This job saves one row per patient (elig.rds), and vt-fit and a sid set join on
+# This job saves one row per patient (elig.rds), and vt-survival_fit and a sid set join on
 # it. No saved artifact holds a raw identifier, an MRN least of all (#203), so the
 # ID is replaced here by its digest under the study's key, the form a sid set
 # saves too. Everything below, and everything saved, carries only the digest.
@@ -732,7 +732,7 @@ for (m in .methods) {
 # variables, seeded, and every other judgment keeps the data as read. The arm is
 # left out of the imputation, so the treatment does not shape the variables that
 # then predict it. The propensity model an outcome job weights by is that job's,
-# on its own model's variables (vt-fit's eligibility$ps); this one is not saved.
+# on its own model's variables (vt-survival_fit's eligibility$ps); this one is not saved.
 vt_ps <- function(vars) {
   x <- d[.treated, c(ID, ARM, vars), drop = FALSE]
   if (anyNA(x[vars])) {
@@ -951,7 +951,7 @@ deviations of the logit score). They judge patients with an arm alone.
 .elig_arm <- .arm[match(.elig$ID, .ids)]
 # A patient with no arm, or a treated patient the propensity model could not
 # score (every eligibility variable missing), has no propensity score: not
-# judged, rather than flagged. elig_propensity, vt-explain's sensitivity, still counts them ineligible.
+# judged, rather than flagged. elig_propensity, vt-survival_explain's sensitivity, still counts them ineligible.
 .flags$propensity[is.na(.elig_arm) | !.elig$ID %in% .support[[ID]]] <- NA
 .flags$caliper[is.na(.flags$propensity)] <- NA
 .overlap <- vt_overlap(.flags, ifelse(is.na(.elig_arm), "No arm", .elig_arm))
@@ -1293,7 +1293,7 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 
 ```{r}
 #| label: save
-# The product of this job, and what vt-fit reads by ELIG_SET, in one file so its
+# The product of this job, and what vt-survival_fit reads by ELIG_SET, in one file so its
 # parts cannot drift apart. It holds no outcome and assumes no outcome model: any
 # job that compares the arms can read `decision`. `decision` is each patient's
 # combined verdict (`elig`) beside each rule's (`elig_<rule>`); `arm` is the arm

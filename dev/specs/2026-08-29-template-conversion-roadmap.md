@@ -130,11 +130,11 @@ row has no template on disk.
 | `vt-boostmtree_fit` | queued | — | — | — | — |
 | `vt-categorical_fit` | queued | — | — | — | — |
 | `vt-eligibility` | *in flight* | — | — | — | — |
-| `vt-explain` | *in flight* | — | — | — | — |
-| `vt-fit` | *in flight* | — | — | — | — |
 | `vt-hazard_fit` | queued | — | — | — | — |
 | `vt-mixed_model_fit` | queued | — | — | — | — |
 | `vt-regression_fit` | queued | — | — | — | — |
+| `vt-survival_explain` | *in flight* | — | — | — | — |
+| `vt-survival_fit` | *in flight* | — | — | — | — |
 
 ### models (batch 6)
 

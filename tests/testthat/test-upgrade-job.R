@@ -254,6 +254,31 @@ test_that("a job under a renamed template moves to its folder, created if the st
   expect_false(dir.exists(file.path(root, "graphs", "_archive")))
 })
 
+test_that("a vt.fit and a vt.explain job upgrade to the survival names, in the folder they are in", {
+  root <- migration_study_fixture()
+  for (stage in c("fit", "explain")) {
+    job <- add_job("vt", "dead", "vt", root = root, qualifier = paste0("survival_", stage))
+    old <- file.path(dirname(job), paste0("vt.", stage, ".dead.vt.qmd"))
+    file.rename(job, old)
+    expect_no_warning(upgraded <- upgrade_job(old))
+    expect_identical(basename(upgraded), paste0("vt.survival_", stage, ".dead.vt.qmd"))
+    expect_identical(basename(dirname(upgraded)), basename(dirname(old)))
+    expect_false(file.exists(old))
+  }
+})
+
+test_that("a renamed template's prose takes in the texts archived under its old name", {
+  # The archive indexes each text by the name its file had then, so a job copied before a rename
+  # has its template's comments under the old name. Unread, they would be reported as the study's.
+  renames <- data.frame(from = "zz-old", to = "zz-new", from_folder = "analyses", note = "A test note.",
+                        stringsAsFactors = FALSE)
+  local_mocked_bindings(.template_renames = function() renames)
+  text <- paste("```{r}", "#| label: edit-knob", "# Prose from before the rename.", "KNOB <- 1", "```", sep = "\n")
+  history <- list(texts = list(a = text), index = data.frame(template = "zz.old", sha256 = "a"))
+  expect_identical(.template_prose("zz.new", history)[["edit-knob"]], "# Prose from before the rename.")
+  expect_null(.template_prose("zz.other", history)[["edit-knob"]])
+})
+
 test_that("an upgrade leaves the job folder holding the job alone", {
   root <- migration_study_fixture()
   path <- old_rfs_job(root)

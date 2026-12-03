@@ -1,8 +1,8 @@
 # SID clustering family, in flight: sid-fit grows the unsupervised SID forest
 # and saves its distance, and sid-clusters cuts that distance into lettered
 # solutions, and sid-stability refits the forest to see whether those groups
-# hold. All three share the echo-phenotype set, and family-vt.R reads it: vt-fit
-# for SID eligibility, vt-explain for its strata. This file sorts before
+# hold. All three share the echo-phenotype set, and family-vt.R reads it: vt-survival_fit
+# for SID eligibility, vt-survival_explain for its strata. This file sorts before
 # family-vt.R, so the set exists when the twins are built.
 #
 # Clustering on the demo covariates alone would find nothing: they carry no

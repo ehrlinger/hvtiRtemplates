@@ -298,7 +298,7 @@ exclusions: list(
       commented_code_linter = Inf,
       object_usage_linter = Inf
     ),
-    "inst/templates/30_analyses/vt-fit.qmd" = list(
+    "inst/templates/30_analyses/vt-survival_fit.qmd" = list(
       object_name_linter = Inf,
       commented_code_linter = Inf,
       object_usage_linter = Inf
@@ -308,7 +308,7 @@ exclusions: list(
       commented_code_linter = Inf,
       object_usage_linter = Inf
     ),
-    "inst/templates/30_analyses/vt-explain.qmd" = list(
+    "inst/templates/30_analyses/vt-survival_explain.qmd" = list(
       object_name_linter = Inf,
       commented_code_linter = Inf,
       object_usage_linter = Inf
