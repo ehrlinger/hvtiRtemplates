@@ -152,3 +152,21 @@ test_that("variables with no difference to draw make no balance page of their ow
   expect_identical(list.files(out, "[.]png$"), sprintf("dc-stddiff-balance-page-%02d.png", 1:2))
   expect_identical(lengths(env$.pages), c(`1` = 30L, `2` = 30L))
 })
+
+test_that("MATCH_WEIGHT weights the matched comparison, as a 1:k match needs", {
+  env <- run_stddiff(MATCH = "match", MATCH_WEIGHT = "mtwt", N_PERM = 20L)
+  d <- stddiff_data()
+  m <- d[d$match == 1L, ]
+  expected <- hvtiRpropensity::ps_stddiff(m, "tavr", gaussian_cols = "age", binary_cols = "female", weight_col = "mtwt")
+  expect_equal(env$balance$Matched, expected$tables$stddiff$stddiff)
+  expect_equal(env$group_counts[[4L]][[2L]], sum(m$mtwt[m$tavr == 0L]))
+  # Fixed weights do not survive a permutation of the groups, so the weighted matched comparison has no reference.
+  expect_named(env$perm, "Unadjusted")
+})
+
+test_that("a matched set carrying match_wt stops when MATCH_WEIGHT is not set", {
+  d <- stddiff_data()
+  d$match_wt <- d$mtwt
+  expect_error(run_stddiff(MATCH = "match", d = d), "MATCH_WEIGHT <- \"match_wt\"")
+  expect_error(run_stddiff(MATCH_WEIGHT = "mtwt"), "MATCH_WEIGHT needs MATCH")
+})
