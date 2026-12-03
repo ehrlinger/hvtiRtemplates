@@ -31,7 +31,7 @@ Each template carries a light.
 - 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
 - 🟡 **In progress** (31): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
-- 🔴 **Not yet on the way** (10): waiting on a function in another
+- 🔴 **Not yet on the way** (15): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
   now, write it by hand.
 
@@ -161,6 +161,11 @@ as zero.
 | 🔴 Not yet on the way | `cp` | Cumulative probability plot | 4 | hvtiPlotR#135 |
 | 🔴 Not yet on the way | `bq` | Bootstrap quantile | 2 | hvtiRbootstrap#16 |
 | 🔴 Not yet on the way | `nb-boostmlr` | Boosting: BoostMLR | unmeasured |  |
+| 🔴 Not yet on the way | `vt-categorical_fit` | Virtual twins: categorical fit | unmeasured |  |
+| 🔴 Not yet on the way | `vt-regression_fit` | Virtual twins: regression fit | unmeasured |  |
+| 🔴 Not yet on the way | `vt-hazard_fit` | Virtual twins: hazard fit | unmeasured |  |
+| 🔴 Not yet on the way | `vt-boostmtree_fit` | Virtual twins: boostmtree fit | unmeasured |  |
+| 🔴 Not yet on the way | `vt-mixed_model_fit` | Virtual twins: mixed-model fit | unmeasured |  |
 
 ## Where to read more
 
