@@ -291,6 +291,23 @@ saves `hm-selection.rds`. That file holds the path, the settings and, for each
 step, the two tables PROC HAZARD prints, the variables in the model and the
 variables not in it, and no row of data. It needs TemporalHazard 1.3.2.
 
+**A job scaffolded before its runner shipped has no runner, and nothing adds one
+for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
+their templates, and `hm`'s in 1.7.0. `add_job()` refuses to overwrite the
+existing job and `upgrade_job()` does not add files, so copy the runner by hand,
+from the study's folder for that job:
+
+```r
+file.copy(system.file("runners", "hm-runner.R", package = "hvtiRtemplates"),
+          "hm.<subject>.<type>.runner.R")
+```
+
+Then set its `SUBJECT` and `TYPE` to the job's, which `add_job()` would have
+substituted, and work its `EDIT:` markers as for a new runner. Use the prefix
+of the job in place of `hm` for a bootstrap runner. Install the release, or
+`main`, that ships the runner first: `system.file()` returns `""` when the
+installed package does not have it.
+
 ⚠️ **None of `bl`, `br` and `bc` has been rendered against a screen a study ran.** No R
 job in the corpus calls `boot_select()` yet, so all three were gated on a
 screen run against a real built dataset for the purpose. That covers real
