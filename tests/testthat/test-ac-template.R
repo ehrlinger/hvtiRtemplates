@@ -248,6 +248,9 @@ test_that("X_TICK_LABELS labels the manuscript figure's ticks, and NULL rounds t
   # A time under 0.01 keeps one significant digit rather than rounding to 0.
   env$RISK_TIMES <- c(0, 1 / 365.2425, 1, 2, 3)
   expect_identical(ticks(env), c("0", "0.003", "1", "2", "3"))
+  # Times that would round alike take a digit more, all of them, so no two ticks read the same.
+  env$RISK_TIMES <- c(0, 0.011, 0.014, 1, 2, 3)
+  expect_identical(ticks(env), c("0", "0.011", "0.014", "1", "2", "3"))
   env$RISK_TIMES <- c(0, 30 / 365.2425, 1, 2, 3)
   # Named labels follow their times, and a time past PLOT_MAX drops its label with it.
   env$X_TICK_LABELS <- c(0, "30 d", 1, 2, 3)

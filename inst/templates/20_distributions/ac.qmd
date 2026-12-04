@@ -246,6 +246,7 @@ RISK_TIMES <- NULL
 # The labels under those ticks. NULL prints each time rounded to two decimals,
 # so 30 / 365.2425 reads 0.08 rather than every tick carrying eight digits, and
 # a time under 0.01 to one significant digit, so a day in years reads 0.003, not 0.
+# Where two times would print alike, as 0.011 and 0.014 would, both get a digit more.
 # Name them instead with one label per RISK_TIMES time, in the same order, e.g.
 # RISK_TIMES <- c(0, 30 / 365.2425, 1:10) with X_TICK_LABELS <- c(0, "30 d", 1:10).
 # Keep the times themselves unrounded: they set where the counts are taken.
@@ -706,8 +707,14 @@ if (!is.null(X_TICK_LABELS) && (is.null(RISK_TIMES) || length(X_TICK_LABELS) != 
 # The tick labels for the times `at`, which risk_times() kept from RISK_TIMES.
 .x_tick_labels <- function(at) {
   if (is.null(X_TICK_LABELS)) {
-    at <- ifelse(at != 0 & abs(at) < 0.01, signif(at, 1), round(at, 2))
-    return(format(at, trim = TRUE, drop0trailing = TRUE, scientific = FALSE))
+    .label <- function(digits) {
+      format(ifelse(at != 0 & abs(at) < 0.01, signif(at, digits - 1), round(at, digits)),
+             trim = TRUE, drop0trailing = TRUE, scientific = FALSE)
+    }
+    # A digit more until no two ticks share a label, so each count's tick reads apart.
+    digits <- 2
+    while (anyDuplicated(.label(digits)) > 0 && digits < 8) digits <- digits + 1
+    return(.label(digits))
   }
   as.character(X_TICK_LABELS)[match(at, RISK_TIMES)]
 }
