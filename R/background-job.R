@@ -448,6 +448,7 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("submit_job(): `path` must be an existing job file.", call. = FALSE)
   }
+  .refuse_non_report(path, "submit_job")
   if (!is.logical(final) || length(final) != 1L || is.na(final)) {
     stop("submit_job(): `final` must be TRUE or FALSE.", call. = FALSE)
   }
