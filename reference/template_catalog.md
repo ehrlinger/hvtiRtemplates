@@ -33,12 +33,12 @@ catalog <- template_catalog()
 table(catalog$status)
 #> 
 #> in-flight    queued   revisit   shipped 
-#>        16        29         1        38 
+#>        16        29         1        37 
 
 # Templates that still scaffold but name a replacement.
 catalog[!is.na(catalog$deprecated_by), c("prefix", "qualifier", "deprecated_by")]
-#>    prefix  qualifier     deprecated_by
-#> 37     nb boostmtree nb-boostmtree_fit
+#> [1] prefix        qualifier     deprecated_by
+#> <0 rows> (or 0-length row.names)
 
 # Queued templates waiting on work in another package.
 queued <- catalog[catalog$status == "queued" & !is.na(catalog$blocked_on), ]
@@ -49,6 +49,6 @@ queued[, c("prefix", "qualifier", "blocked_on")]
 #> 14     cp      <NA>     hvtiPlotR#135
 #> 15     fp      <NA>     hvtiPlotR#133
 #> 17     gp      <NA>     hvtiPlotR#136
-#> 54   vars      <NA>    hvtiRdatabuild
-#> 56     mi      <NA>   hvtiRimputation
+#> 53   vars      <NA>    hvtiRdatabuild
+#> 55     mi      <NA>   hvtiRimputation
 ```

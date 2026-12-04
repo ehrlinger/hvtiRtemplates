@@ -28,7 +28,7 @@ existing file, because a job accumulates a study’s edits.
 
 Each template carries a light.
 
-- 🟢 **Shipped** (38): on disk and supported. Scaffold it and use it.
+- 🟢 **Shipped** (37): on disk and supported. Scaffold it and use it.
 - 🟡 **In progress** (31): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
 - 🔴 **Not yet on the way** (15): waiting on a function in another
@@ -89,7 +89,6 @@ places each one; you do not choose the folder.
 | 🟢 Shipped | `mm` | Linear mixed model of a repeated continuous response, with the population-average course over time. | `add_job("mm", subject, type)` |
 | 🟢 Shipped | `nb-boostmtree_explain` | Explains a saved boostmtree fit: importance pooled over repeated runs against shadow covariates, partial effects over time and patient trajectories. It never fits. | `add_job("nb", subject, type, qualifier = "boostmtree_explain")` |
 | 🟢 Shipped | `nb-boostmtree_fit` | Fits boosted multivariate trees, with shadow covariates and optional refits, to a response measured repeatedly over follow-up, and reports its error path and plateau, fit over time and package versions. | `add_job("nb", subject, type, qualifier = "boostmtree_fit")` |
-| 🟢 Shipped | `nb-boostmtree` | Fits boosted multivariate trees to a response measured repeatedly over follow-up, and reports its error path, fit over time, importance, partial effects and patient trajectories. | `add_job("nb", subject, type, qualifier = "boostmtree")` |
 | 🟢 Shipped | `rfc-explain` | Explains a saved classification forest: variable importance and dependence plots. | `add_job("rfc", subject, type, qualifier = "explain")` |
 | 🟢 Shipped | `rfc-fit` | Grows a classification forest and checks it: out-of-bag error and the ROC curve with its AUC. | `add_job("rfc", subject, type, qualifier = "fit")` |
 | 🟢 Shipped | `rfr-explain` | Explains a saved regression forest: variable importance and dependence plots. | `add_job("rfr", subject, type, qualifier = "explain")` |

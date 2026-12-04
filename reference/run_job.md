@@ -112,7 +112,7 @@ each run, and Quarto still renders one job at a time in a study.
 ``` r
 # Not run by check: it would start a real render.
 if (FALSE) { # \dontrun{
-run_job("analyses/nb.boostmtree.lvef.boost.qmd")
+run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
 # A parameterized job, one report per value: run the second once the first
 # has finished, since Quarto renders one job at a time in a study.

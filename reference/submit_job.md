@@ -66,6 +66,6 @@ study.
 ``` r
 # Not run by check: it would start a real render.
 if (FALSE) { # \dontrun{
-submit_job("analyses/nb.boostmtree.lvef.boost.qmd")
+submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 } # }
 ```

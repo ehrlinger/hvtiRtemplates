@@ -190,8 +190,8 @@ families are `cm`, `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`, `rfs`,
 `propensity_nominal`, `checkpred`, and `balancing_count`. It is `NULL`
 and the column is `NA` for an unqualified prefix. A prefix is qualified
 or not as a whole, so a qualified prefix keeps its qualifier even with
-one template shipped, as `nb.boostmtree` does. Naming no qualifier where
-a prefix carries several is an error listing the choices, never a silent
+one template shipped, as `lp.mirror` does. Naming no qualifier where a
+prefix carries several is an error listing the choices, never a silent
 pick of the first.
 
 ## Migrate a legacy job

@@ -271,7 +271,22 @@ an error that names the new one (`.select_template()` in
 name is still found and a legacy SAS source carrying it still migrates.
 A rename is not a deprecation: `check-roadmap-counts.py` requires a
 `deprecated_by` row to be on disk, and a renamed template’s old file is
-not.
+not. A template taken out without a rename goes under `removed`, with
+the version that removed it, the folder its jobs were written to and a
+note naming its replacement, which is the error `.select_template()`
+gives for the old name. Every field is required, and a malformed entry
+stops every template lookup naming the entry.
+[`open_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/open_job.md)
+uses the folder to open a job already written from a removed template as
+it stands, with a warning;
+[`import_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/import_job.md),
+[`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+and
+[`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+refuse such a name. It stays apart from `renamed` so that
+[`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+never rewrites a removed template’s job from a replacement holding only
+part of it.
 
 ⚠️ **A prefix may hold SEVERAL ledger rows, keyed on
 `(prefix, qualifier)`.** `check-roadmap-counts.py` enforces the pair,
