@@ -1,5 +1,894 @@
 # Changelog
 
+## hvtiRtemplates 1.7.0
+
+- `GOWER_REFERENCE` sets the Gower eligibility line at a quantile of the
+  arm’s own nearest-neighbor gaps, such as `0.99`, rather than the
+  largest gap. One isolated patient in an arm sets its largest gap and
+  so loosens the line for everyone judged against it; a quantile keeps
+  that one gap from deciding. `"max"`, the default, is the rule as it
+  was. A SID distance keeps the largest gap, and the eligibility set
+  records the rule used. It is a choice of the new `vt-eligibility` job.
+
+- [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  no longer fails on a network share that refuses, on every attempt, to
+  remove a job’s `_files/execute-results` folder (“Directory not empty
+  (os error 39)”,
+  [\#662](https://github.com/ehrlinger/hvtiRtemplates/issues/662)). In a
+  project render, as every study’s is, that folder is now a symbolic
+  link to a temporary folder on local disk, so Quarto writes, reads and
+  removes the results there and the share sees only the link. Execution
+  is not frozen: every chunk runs, and the job’s caches stay beside it.
+  The retries from
+  [\#637](https://github.com/ehrlinger/hvtiRtemplates/issues/637) and
+  [\#650](https://github.com/ehrlinger/hvtiRtemplates/issues/650) remain
+  for a render that meets the race without the link.
+
+- A render that fails no longer costs the job its last report.
+  [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  copies the report to local disk before rendering and, if the render
+  fails and the report is gone, puts it back with its own time and a
+  message saying it predates the run.
+
+- `nb-boostmtree_fit` and `nb-boostmtree_explain` need ggBoostedTrees
+  0.10.3, and `Suggests` now declares it. In 0.10.2 `boost_shadow()`
+  refused every labeled covariate as varying within subject, so on data
+  read from SAS the fit job stopped at its fit chunk. A study with
+  0.10.2 installed is now stopped at setup, with the install line for
+  0.10.3.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  has a converter for `hz`. A legacy PROC HAZARD job now migrates with
+  its phases, the fixed set on each and the SAS values of the fixed
+  shapes, `theta0` (with [`log()`](https://rdrr.io/r/base/Log.html) on
+  the log-scale positions), `TIME`, `EVENT` and an `LCENSOR` start
+  filled in, instead of every `EDIT:` marker open. It reads the SAS
+  through TemporalHazard’s `hzr_translate_sas()` (1.3.1 or later;
+  without it the job is scaffolded as before). `theta0` keeps an `EDIT:`
+  marker, since `PARMS` holds starting values and the converged
+  estimates are in the listing. An `ICENSOR` response, and a job with
+  covariates, `SELECTION`, `%repeat` or two PROC HAZARD blocks, are left
+  for review and named in the report. What the translator could not
+  carry is listed in the report, with its reasons written into the job,
+  since they can quote the SAS source. A `NOCONSERVE` fit, which the
+  template’s deterministic fit does not reproduce, and an `EVENT` count
+  above 1 in the data, which PROC HAZARD weights by and the template’s
+  0/1 response does not, each leave an `EDIT:` marker and a row in the
+  report.
+
+- The `hz` converter withholds `DATALINES` records from the migration
+  report and marks the job for review, as the `dc-*` converters do.
+
+- `TemporalHazard` in Suggests moves to 1.3.1, the version whose
+  `hzr_translate_sas()` the `hz` converter reads.
+
+- `hz` holds each fixed parameter at the value its `hzr_phase()`
+  declares. `hazard()` takes a fixed value from `theta` whenever `theta`
+  is given and ignores the phase’s (TemporalHazard#743), so a value
+  edited in `phases` alone changed nothing, and the saved `phases` could
+  disagree with the fit. The `edit-start` chunk now fills each fixed
+  position of `theta0` from its phase, so `theta0` supplies only `mu`
+  and the starting values of free parameters, and a new table lists each
+  held value beside what `theta0` had said.
+
+- `hz`’s estimates table reports a late g3 phase’s ETA correctly when
+  `alpha` is held at 1. TemporalHazard then fits
+  `G3 = (t/tau)^(gamma * eta)` with the product in one of the two, as
+  PROC HAZARD does, so a fixed `eta` of 1.24 came back as
+  `gamma = 1.24, eta = 1` and the table read 1. ETA is now the product,
+  with the standard error of whichever of the two was estimated.
+
+- `hz`’s “Did the starting point matter?” section now says what its
+  probes found and what to do. When a probe beats the reported fit, it
+  gives that probe’s estimates as a `theta0` to paste into the study
+  choices. When probes stop lower, it says the reported fit is the best
+  of several optima and what to record. When probes fail to fit, it says
+  to narrow the step, and that a check where no probe fitted has tested
+  nothing. Only probes that converged can clear the starting values, and
+  a reported fit or a probe that stopped without converging is named as
+  such. The probe table gains a `converged` column, and the probe fits
+  are kept as `probe_fits`.
+
+- `hz` reports whether each phase is used: a table of the largest share
+  of the cumulative hazard each phase carries at any observed time, a
+  callout naming any phase under `SHARE_MIN` (0.01) with the advice to
+  refit without it, and the fit’s own record of what it held or rewrote
+  (`fit$fit$held`), such as the `alpha = 1` rewrite of a g3 phase. A new
+  optional check, `ALT_PHASES` and `ALT_THETA`, fits a model with a
+  phase added or removed and says which to keep: by half the chi-square
+  p when the larger is the smaller plus one constant phase with every
+  shared phase held alike, since the smaller model then holds that
+  phase’s mu at its boundary, and by AIC otherwise. Its fixed values are
+  filled from `ALT_PHASES` as `theta0`’s are from `phases`, and a fit
+  that did not converge makes the comparison inconclusive rather than
+  deciding it.
+
+- `hz`’s `EXPECTED` is optional, as `ac`’s has been since the biostats
+  team’s review: `NULL`, now the default, reports the counts the job
+  finds and checks them against nothing, and a list of counts still
+  stops the job when the rows it reads differ. Until now `hz` shipped
+  `NA` counts that stopped every job without a SAS reference to copy
+  from.
+
+- The “Before this goes in a manuscript” callout now says what it looks
+  for: a published number that could point to one patient. A lead
+  sentence names the risk and the reader’s choices, and each finding
+  says why its number could identify someone, ahead of what to do. The
+  checks and their counts are unchanged.
+
+- Every report now records the version of each package its job’s `setup`
+  chunk attaches, checks for, or sets a floor on, in a **Packages** row
+  of the “About this run” table and under `reproducibility$packages` in
+  the embedded provenance. Until now a report named only hvtiRtemplates’
+  version, so an `hz` report could not say which TemporalHazard fitted
+  it except in its Methods sentence. A package that is not installed
+  reads “not installed”. A job with no `setup` chunk records none.
+
+- New template `cm-match`
+  (`add_job("cm", subject, type, qualifier = "match")`): the 1:1
+  propensity match on a saved `lm-propensity_binary` score, with
+  inverse-probability weights (ATT by default) and a pair identifier,
+  registered as the dataset `match_set` once a draft has been read.
+  `dc-stddiff` and `lp-mirror` read it with `DATASET <- "match_set"`.
+  The `cm` prefix now carries two qualifiers, `match` and `cox`; `cox`
+  is queued.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  has a converter for `ac`. A legacy life-table job now migrates with
+  what its `%KAPLAN` calls say filled in: `TIME` and `EVENT` from
+  `INTERVAL=` and `EVENT=`, `STRATA` from each call’s `STRATIFY=`,
+  `CLEVEL`, `EVENT_ONLY` from `PEVENT=`, the reporting times when the
+  calls report at `REPINTS=`, and `DATASET` from `IN=` or the DATA
+  step’s one plain `SET`, with the macro’s defaults where a call gives
+  none. The DATA steps are left for review, and the report names any
+  stratum they make that the dataset has no column for. Calls that
+  disagree, a macro variable, a `STRATIFY=` expression and `RCENSOR=`
+  leave their choice for review, and a call inside a `%MACRO`
+  definition, a `%DO` block or after `%THEN` is not read, nor is one
+  written inside a quoted string. Calls that read different `IN=`
+  datasets leave `DATASET` for review rather than fall back to the job’s
+  `SET`; a `CLEVEL=`, `PEVENT=` or `REPINTS=` the calls set but that
+  could not be migrated keeps an `EDIT:` marker; and `DATALINES` records
+  are withheld from the report.
+
+- `hp`’s survival and hazard figures are drawn for manuscripts and the
+  `ar` report, in the classic HVTI style: the parametric curve solid,
+  its 68% limits dashed, the axes crossing at (0, 0), in
+  `theme_hv_manuscript()`. The survival figure shows the Kaplan-Meier
+  estimate from `ac` as open circles at each event, or as steps under
+  `STEPS <- TRUE`, with error bars at the times in `CI_TIMES`. New study
+  choices set the time unit the data are in and the one the figures show
+  (`DATA_UNIT`, `PLOT_UNIT`: day, month or year, which also sets the
+  hazard’s “%/month”), the axis (`X_MAX`, `X_BREAKS`, `HAZ_Y_MAX`) and
+  the event’s name in the axis titles (`SURV_LABEL`, `HAZ_LABEL`). Both
+  figures are recorded as exhibits, so `ar_item("<job>#fig-survival")`
+  and `#fig-hazard` show them. The job needs hvtiPlotR 2.8.25.
+
+- `hp`’s follow-up table gives the number of patients still followed at
+  each grid’s longest horizon, and a count under 5 is flagged before the
+  figures go in a manuscript.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  has a converter for `hp`. A legacy PROC HAZPRED job now migrates with
+  its two prediction grids filled in: `years`, the reporting grid,
+  keeping the SAS expression where the grid’s times are that list, and
+  `t_max`, the plotting horizon, read from the log-spaced grid’s upper
+  bound rather than its last point. The converter reads the grids
+  through TemporalHazard’s `hzr_translate_sas()` and evaluates them with
+  nothing but the base functions they use. `FIT_NAME` keeps its `EDIT:`
+  marker, with the `INHAZ=` member the SAS read written beside it; grids
+  that disagree, a grid the translator cannot build, `CLEVEL=` or
+  `CLIMITS=` and a job reading more than one fitted model are left for
+  review, as is a plotting grid whose times are not
+  [`exp()`](https://rdrr.io/r/base/Log.html) of the sequence it steps
+  through, whose bound would be in other units. A PROC HAZPRED that sets
+  `CLEVEL=` or `CLIMITS=` puts an `EDIT:` marker on the job’s `CLEVEL`.
+  `DATALINES` records are withheld from the report.
+
+- `TemporalHazard` in Suggests moves to 1.3.1, the version whose
+  `hzr_translate_sas()` the `hp` converter reads.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  has a converter for `hm`. A legacy PROC HAZARD `SELECTION` screen now
+  migrates with `SAS_JOB` and `SAS_MACRO` naming the file and macro the
+  job reads its candidate lists from, `SHAPE_PARAMS` from the screen’s
+  base phases, `SLENTRY`, `SLSTAY` and `MAX_STEPS`, and `DECILE_TIME`
+  from `%deciles(time=)`. It reads the SAS through TemporalHazard’s
+  `hzr_translate_sas()` (1.3.1 or later), passes over a `maxsteps=0`
+  `%check` refit and a macro the file never calls, and refuses a job
+  with two screens or none. A screen outside any macro, a `constant`
+  phase with candidates, and `%deciles` calls that disagree are left for
+  review and named in the report. The SAS’s `CONSERVE` setting is noted
+  in the job beside the template’s own choice.
+
+- **Figures are saved as a PNG and a PDF, and no longer as a TIFF unless
+  asked for.** Every template saved three files per figure, and the
+  second raster copy doubled what a figures folder synced to SharePoint
+  carried. The PNG goes into Word and the report, the PDF to the
+  illustrator and the publisher. A journal that wants a TIFF gets one
+  under `options(hvtiRtemplates.figure_tiff = TRUE)`, set in the job or
+  in the study’s `.Rprofile`. **Re-rendering a job without it deletes
+  the TIFF an earlier render left**, so no stale copy sits beside the
+  new figures: copy a TIFF already sent to a journal elsewhere first, or
+  set the option. Raised at the 2026-11-30 template training.
+
+- `ac` gains five study choices from the same training, each changing
+  only what the report shows:
+
+  - `X_LABEL`, the figures’ x-axis title, beside `Y_LABEL`. It was
+    hard-coded “Years”.
+  - `TIME_SCALE`, which shows time in another unit: `12` shows a TIME in
+    years as months, `365.2425` as days. Every table and figure is then
+    in that unit, and so are `grid`, `PLOT_MAX`, `RISK_TIMES` and
+    `CI_TIMES`. The life table saved for `hp` stays in TIME’s own unit.
+  - `POINTS`: `"events"` (as before) puts a point at each event, `"ci"`
+    only at each `CI_TIMES` bar, for a lighter figure when events are
+    many, and `"none"` draws none.
+  - `START <- "flat"` holds the straight-line curve at 100% until the
+    first event, rather than joining time zero straight to it.
+  - `EXTEND <- TRUE` ends the solid curve at the last event and carries
+    its estimate on, thinner and faded, to `PLOT_MAX` or the end of
+    follow-up. No time or estimate in the data moves.
+
+- The study choices that pick a job’s data say more about what they
+  mean, after questions from a template training session. `DATASET`:
+  `"built"` is whatever `_study.yml` registers as the built dataset, and
+  a file name reads an unregistered file from the datasets folder as a
+  draft. `ANALYSIS_SET`: a named subset of the study dataset saved by
+  [`hvtiRdatabuild::write_analysis_set()`](https://ehrlinger.github.io/hvtiRdatabuild/reference/write_analysis_set.html),
+  and when to use one rather than `WHERE`. `WHERE`: it applies to the
+  whole job, so a subgroup beside the whole cohort is a second job.
+  `ID`: one column names the unit the job counts, the patient or,
+  through a study’s `ccfidu`, each operation; `KEY` names what makes a
+  row unique. `vt-survival_fit` and `hs-concordance` gain the comments
+  the other templates carried, and `ac` says what `DERIVED` does (it
+  checks a derived grouping against its source; it does not stratify)
+  and that every horizon setting is in `TIME`’s units.
+
+- Whole-number study choices are written without R’s integer suffix, so
+  `EXPECT_BOOT <- 1000` rather than `1000L`, in `ac`, `bc`, `bh`, `bl`,
+  `br`, `cm-match`, `dc-eda`, `dc-gfup`, `dc-stddiff`, `hm`,
+  `lm-balancing_count`, `lm-checkpred`, `nb-boostmtree*`,
+  `rm-balancing_continuous` and `vt-survival_fit`, and in the `EXPECTED`
+  example of `ac` and `hz`. Every check on these settings reads the
+  value, not the type, so a job that keeps `1000L` runs unchanged.
+  [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  writes `dc-eda`’s grid settings and `dc-gfup`’s `MAX_REVIEW_ROWS` the
+  same way.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  converts an `hs` SAS job into `hs-setup` (`qualifier = "setup"`): the
+  `%USMATCHD` call fills the age, sex and race columns, `TABLE` and
+  `SCALE`, an omitted argument taking the macro’s default. `VINTAGE` and
+  `HORIZONS` keep their `EDIT:` markers, because `%USMATCHD` takes no
+  vintage and a prediction grid is not a set of reporting horizons.
+  Calls that disagree are not migrated.
+
+- `cm-match` records which score bundle made the match. The written and
+  registered `match_set` carries the attribute `ps_bundle`, the bundle’s
+  file name and SHA-256, so a later job can check it holds the same
+  model; patient IDs cannot show that.
+  [`read_job_data()`](https://ehrlinger.github.io/hvtiRtemplates/reference/read_job_data.md)
+  now carries `ps_bundle` onto the data it returns, through `WHERE` and
+  the identifier drop. A `match_set` registered before this change has
+  no record. A `cm-match` job copied before it still runs its old write
+  chunk, so run
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  on it and review the upgrade, render with `REGISTER <- FALSE`, review
+  the draft, then render with `REGISTER <- TRUE` to register the new
+  set.
+
+- `dc-gfup`’s `MAX_REVIEW_ROWS` now says what it sets: the most
+  suspicious rows the review table lists, in source order. A migrated
+  job carries the same comment.
+
+- The templates README says when a subset moves from a job’s `WHERE` to
+  an analysis set: explore in a job named as an experiment, and register
+  the subset with
+  [`hvtiRdatabuild::write_analysis_set()`](https://ehrlinger.github.io/hvtiRdatabuild/reference/write_analysis_set.html)
+  once the work goes into an analysis report or a second job needs the
+  same patients.
+
+- P values the templates print themselves now have no leading zero
+  (`.039`, `<.001`, `>.9`), as the journals print them and as
+  `hvtiRtables` tables already did. That covers `ac`’s table of tests of
+  equal survival and `hm`’s selection path, which printed the raw value,
+  and the O/E tables and panel titles in `vt-survival_fit` and
+  `hs-concordance`, whose titles printed `p 0.013` and now print
+  `P .013`. The digits match `hvtiRtables`. A test fails if a template
+  prints a P value with
+  [`format.pval()`](https://rdrr.io/r/base/format.pval.html), or prints
+  a P column without formatting it.
+
+- `ac`’s `PLOT_MAX` comment says to judge where a figure stops by the
+  number of patients at risk, not a percentage of the cohort, and that
+  JTCVS asks for at least 10 at risk at the last time plotted.
+
+- `bd` registers through the same review gate as `cm-match`, so the gate
+  that refuses a render nobody reviewed is written once. What `bd`
+  registers, and when, is unchanged. Its refusals read slightly
+  differently: a working file rewritten after the render is now “the
+  file changed after this render wrote it”, and a draft report naming
+  other bytes no longer adds that a registering render’s own report
+  names none. A study registered under another file is now refused
+  before the render’s other checks, so chunks run by hand in such a
+  study name the file, not the render.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  gains a converter for `bd`. It reads the `if ... then delete`
+  statements of the DATA step that sets the master into `EXCLUDE`, each
+  written so a missing value gives the answer SAS gave, since SAS
+  compares a missing value as lower than every number. A condition with
+  no exact translation stays in `EXCLUDE` as a comment marked `EDIT:`,
+  and every rule’s reason keeps one.
+  `dev/specs/2026-12-01-bd-converter-design.md` has the design.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  gains a converter for the six `lm` model templates: `lm-binary`,
+  `lm-ordinal`, `lm-nominal` and the three `lm-propensity_*`. It reads
+  one `PROC LOGISTIC` and fills the response, `IMPUTATION` from
+  `BY _IMPUTATION_`, and `PREDICTORS` only when the `MODEL` lists plain
+  column names and nothing in the job selects, weights, classes or
+  derives them. The levels keep their `EDIT:` markers.
+  `dev/specs/2026-12-01-lm-converter-design.md` has the design.
+
+- `hz` and `hm` now say how each holds a shape parameter fixed. `hz`
+  chooses the shape, so it holds one only at a canonical value: `nu` or
+  `m` at -1, 0 or 1, and `eta` at 1. `hm` holds each shape at the
+  estimate `hz` saved, whatever number that is, and tests covariate
+  transforms for significance. Neither job, nor TemporalHazard, refuses
+  another value
+  ([TemporalHazard#749](https://github.com/ehrlinger/TemporalHazard/issues/749)).
+
+- The `ac` template reads its cohort into `ac_data` rather than `d`, so
+  the name stays put when another job’s chunks run in the same session
+  and a console crosstab can rely on it. `km_figure()` takes the data it
+  draws and stops on a grouping the data lacks, and a new Exploration
+  section after the figures holds three starter Kaplan-Meier chunks for
+  a subgroup or a grouping the study choices do not name. They ship
+  switched off (`#| eval: false`), so an untouched report shows only
+  their folded code. Once turned on they render and save nothing, refuse
+  a grouping that names an identifier, and run the same identifiability
+  checks as the standard tables. Upgrading an `ac` job takes every chunk
+  outside the study choices from the template, so an edit of your own to
+  a chunk that read `d` is not carried: the upgrade report lists the
+  chunk, and the old job in `_archive` holds the edit to re-apply with
+  `ac_data` in place of `d`.
+
+- New template `cm-cox` (`add_job("cm.cox", outcome, type)`): the Cox
+  model on the dataset `match_set` a `cm-match` job registered. Three
+  hazard ratios side by side, always: crude, matched (the primary
+  result, with a robust variance clustered on the pair, so a marginal
+  hazard ratio) and weighted. It also draws matched and weighted
+  Kaplan-Meier curves with the numbers at risk, runs the proportional
+  hazards check, and saves `cm-cox-report.rds` for an `ar` document. It
+  stops unless the propensity bundle it reads is the one the match was
+  made on, by its SHA-256 and by its scores. `cm-match` now records the
+  weights’ estimand with its bundle record, so `cm-cox` names it; a
+  `match_set` written without it stops `cm-cox` with the job to upgrade.
+  The weighted curves need `hv_survival(weights_col =)`, so the
+  `hvtiPlotR` floor rises to 2.8.26.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  gains a converter for `lg`. It reads the job’s `%LOGIT` and `%LOGITGR`
+  calls and fills `EVENT`, `LINK` from `COX=`, `TIME` from `INTERVAL=`
+  under `COX=1`, and each covariate’s `name`, `kind` and `groups` in
+  `VARIABLES`, taking the macros’ defaults for an omitted argument. The
+  window and each covariate’s chosen scale keep their `EDIT:` markers.
+  Calls that disagree, a Gompertz link, a `BY=` group, or a covariate
+  the job derives before calibrating migrate nothing.
+  `dev/specs/2026-12-01-lg-converter-design.md` has the design.
+
+- `hz` and `hm` keep an event at a time of zero, a death on the day of
+  operation, and fit it as interval-censored between 0 and `ONE_DAY`, a
+  new study choice in `hz` (`1 / 365.2425` for a time in years). Until
+  now `hz` stopped on it, and `hazard()` would otherwise drop the row,
+  as PROC HAZARD does, taking every such death out of the early hazard.
+  Each job warns with the count. `hm` takes the day from `hz.rds` and
+  fits its model on the same response. The calibration, goodness of fit
+  and Kaplan-Meier overlay accept only a right-censored response, so
+  they count these events at one day; the model is not refitted. A
+  censored time of zero and a negative time still stop `hz`.
+  TemporalHazard 1.3.2, which this release requires, conserves these
+  interval-censored events, each as one event at its upper bound, as
+  HAZARD does
+  ([TemporalHazard#750](https://github.com/ehrlinger/TemporalHazard/issues/750)).
+  `hz`’s conservation table gains an `applied` column, and the job warns
+  when conservation was asked for and not applied, as for a single-phase
+  model. The table counts an interval-censored row at its upper bound
+  when it is an event and at its lower bound when censored, for a Shape
+  B response too, where it read every row at its lower bound.
+
+- `hm` stops when `hz` fitted a Shape B (interval-censored) response.
+  `hm` rebuilds its response from `TIME` and `EVENT`, which cannot carry
+  Shape B’s bounds, so it fitted a different response without saying so.
+
+- `hz` and `hm` say why patients were censored when the event is not
+  death, such as reoperation: a table counts those whose death censored
+  the event, those alive at the end of follow-up, and those who died
+  later. `hz` reads the death from two new study choices, `DEATH` and
+  `DEATH_TIME` (`"dead"` and `"iv_dead"`), and `hm` takes them from
+  `hz.rds`.
+
+- `hm`’s stage 1 now holds each shape at the `hz` job’s estimate. It
+  held the values `hz`’s phases were declared with, its starting values,
+  because naming a shape in `fixed` holds the value the phase carries
+  and `hz` saves its phases as specified. An `hm` job rendered before
+  this fix screened its covariates against the wrong shapes. The fix is
+  in the template’s code, which a job keeps its own copy of, so run
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  on the job, review its report, then render it again, and expect its
+  stage 1 estimates to change.
+
+- `ac` no longer stops on a time of zero. A death on the day of
+  operation enters the life table as it is, and `hz` fits it as
+  interval-censored between 0 and one day. A negative time still stops
+  the job.
+
+- The six `dc` templates read their cohort into `dc_data` rather than
+  `d`, as `ac` reads into `ac_data`, so the name stays put when another
+  job’s chunks run in the same session and a console crosstab can rely
+  on it.
+  [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  writes `dc_data` in the `dc-trends` year line. `dc-eda`, `dc-general`
+  and `dc-tables` gain an Exploration section before their run record,
+  three pairs of chunks that look at a subset or a grouping the study
+  choices do not name with the template’s own tools: the EDA pages and
+  their summaries in `dc-eda`, a PROC FREQ crosstab and a PROC MEANS
+  summary by group in `dc-general`, and the summary table in
+  `dc-tables`. They ship switched off (`#| eval: false`), so an
+  untouched report shows only their folded code. Once turned on they
+  render and save nothing, refuse a column or grouping that names an
+  identifier, and flag what the subset lets a reader learn about one
+  patient. `dc-general`’s empty “Other investigations” marker is gone;
+  Exploration is the place for that work now. Upgrading a `dc` job takes
+  every chunk outside the study choices from the template, so an edit of
+  your own to a chunk that read `d` is not carried: the upgrade report
+  lists the chunk, and the old job in `_archive` holds the edit to
+  re-apply with `dc_data` in place of `d`. A study choice that names
+  `d`, such as a `dc-trends` year line, conflicts once; rename `d` to
+  `dc_data` there.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)’s
+  `hs-setup` and `ac` converters now trust only the server library’s own
+  `%USMATCHD` and `%KAPLAN`, as `lg` already did. A job that `%INCLUDE`s
+  code from outside the library or a library variant of the macro before
+  the call, defines the macro itself, points the library’s fileref
+  elsewhere or sets `SASAUTOS=`, `MSTORED` or `SASMSTORE=` is left for
+  review: the choices keep the template’s values and their `EDIT:`
+  markers. Another library macro, such as `hazpred`, is listed for
+  review and does not stop the migration. Before, `hs-setup` trusted an
+  include naming `usmatchd` in any directory, and `ac` read the calls
+  with the library’s defaults whatever the job included. `ac` now lists
+  the library’s own include lines as ignored rather than unresolved.
+
+- The catalog row for `cm-cox` no longer names hvtiPlotR#272 as its
+  blocker. That issue closed and shipped `hv_survival(weights_col =)` in
+  hvtiPlotR 2.8.26, which `cm-cox` now requires.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  converts a `bl` job: the SAS job’s one `%BOOTREG` call fills the
+  runner’s outcome, candidate pool, replicate count, entry and stay
+  levels, a positive seed and the dataset, and the report’s
+  `EXPECT_BOOT`. A screen the runner cannot express (another `PROC=`, a
+  fixed or non-stepwise selection, forced or limited steps, a test run)
+  or a study copy of the macro migrates nothing, and a candidate the
+  DATA steps make keeps the model’s `EDIT:` markers.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  now writes a template’s companion runner beside the job, as
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+  does, for `bl`, `bh`, `br` and `bc`. Before, a migrated job had no
+  runner to produce the bag its report reads. An existing runner refuses
+  the migration, as an existing job does.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  converts a `bh` job: the SAS job’s one `%HAZBOOT` call and its
+  `%MACRO HMMODEL`, read through TemporalHazard’s translator, fill the
+  runner’s candidate pool, columns, phases and starting values,
+  per-phase scope, entry and stay levels, step cap, a positive seed and
+  the dataset, and the report’s `EXPECT_BOOT` and `PHASE_OF`. The
+  replicates per chunk stay an `EDIT:` marker, since the SAS job ran in
+  one piece. Start/stop rows (`_TVC=1`), a fraction of the rows, a test
+  run, a model the translator does not carry whole or a study copy of
+  the macro migrates nothing, and a column the DATA steps make or an
+  event count keeps the model’s markers.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  converts a `br` job: a `%BOOTREG` call with `PROC=REG` fills the
+  runner’s outcome, candidate pool, replicate count, entry and stay
+  levels, a positive seed and the dataset, and the report’s
+  `EXPECT_BOOT`, as `bl` does for `PROC=LOGISTIC`. Each refuses the
+  other’s `PROC=`, and `br` ignores `ORDER=`, as the macro does for any
+  PROC but LOGISTIC. `br` leaves the model for review when the dataset
+  holds the outcome as anything but a number, which
+  [`lm()`](https://rdrr.io/r/stats/lm.html) would fit without an error.
+
+- `hz` now shows what a SAS `PROC HAZARD` job and its `%hazplot` listing
+  showed, as real figures and tables:
+
+  - the fitted hazard (`fig-hazard`), and the cumulative hazard with its
+    68% limits, split by phase, over the Nelson-Aalen estimate
+    (`fig-cumhaz`);
+  - the same on logarithmic axes (`fig-cumhaz-log`, `fig-hazard-log`),
+    where a Weibull phase is a straight line and the bends show how many
+    phases the data carry; each phase’s hazard, taken as the slope of
+    its cumulative hazard and checked to add up to the fit’s
+    (`fig-phase-hazard`); and each phase’s cumulative hazard against the
+    Nelson-Aalen estimate less the other phases
+    (`fig-phase-components`), which names a misspecified phase;
+  - observed against expected events, in total and by phase
+    (`tbl-expected-events`), and expected minus observed events over
+    follow-up (`fig-conservation`): the Conservation of Events goodness
+    of fit, showing where in follow-up the model expects too many or too
+    few events, and which phase to revisit;
+  - the free parameters on `PROC HAZARD`’s fitting scale, with Wald Z
+    and p (`tbl-estimates-theta`), and their covariance and correlation
+    matrices (`tbl-covariance`, `tbl-correlation`), labeled `E0`, `E2`,
+    `L4` and so on, so they read against the listing directly. `nu`, `m`
+    and `eta` are moved onto SAS’s `ln(|x|)` scale, their standard
+    errors by the Jacobian;
+  - survival and hazard with 68% limits at 30 days, 3 and 6 months and
+    yearly (`tbl-nomogram`), the table a SAS job printed from
+    `%hazpred`. A new optional study choice, `HORIZONS`, sets the times;
+    any past the longest follow-up are left out and named.
+
+- `hm` prints the three tables a SAS `%final` listing prints for the
+  final model
+  ([\#696](https://github.com/ehrlinger/hvtiRtemplates/issues/696) did
+  the same for `hz`):
+
+  - `tbl-estimates-theta`, the Parameter Estimate Summary: each phase’s
+    free shapes and covariates with standard error, Wald Z and p, on
+    PROC HAZARD’s scale (`E0`, `E2` to `E4`, `L0`, `L4`, with `nu`, `m`
+    and `eta` on `ln(|x|)` and their standard errors moved by the
+    Jacobian) and with the column labels the dataset carries;
+  - `tbl-covariance` and `tbl-correlation`, the asymptotic covariance
+    and correlation matrices on the same scale, labeled
+    `phase.parameter`.
+
+- The six logistic `lm` templates now print the fit tables that SAS
+  `PROC LOGISTIC` printed. Until now a study author had only the
+  coefficients, and had to go back to the old listing to judge the fit.
+
+  - Every one of the six (`lm-binary`, `lm-ordinal`, `lm-nominal` and
+    the three `lm-propensity_*` templates) gains a “How well the model
+    fits” section with model fit statistics, global tests and Type 3
+    tests.
+  - The binary templates add the association statistics (the
+    c-statistic), the Hosmer–Lemeshow test with its partition, and the
+    `%deciles` table.
+  - The ordinal templates add the association statistics and the score
+    test of the proportional-odds assumption.
+
+  With imputed data each table appears once per imputation. The global
+  and Type 3 Wald tests add a pooled row.
+
+- `DESCRIPTION` now asks for `hvtiRpropensity` 0.2.6. 0.2.5 first
+  carried these tables, but its proportional-odds score test and, with
+  few imputations, its pooled D1 p-values were wrong, and the templates
+  print both; 0.2.6 fixes them against SAS. So do the templates whose
+  guard is held to that floor: the eight `lm` templates, `rm-linear`,
+  `rm-balancing_continuous` and `dc-stddiff`. The others keep the older
+  floor they need.
+
+- [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)’s
+  packages check now declares a package before it records it: the fix it
+  names for a package `renv.lock` lacks, or holds at an older version,
+  opens with `hvtiRutilities::study_declare("<pkg>")`. A study snapshots
+  in renv’s explicit mode, which locks only what its `DESCRIPTION`
+  declares, so a package recorded but never declared, such as `cluster`
+  for the `sid` templates in a job moved in from another study, was
+  dropped by the next `renv::snapshot()` and the check refused again.
+  The record stays a one-package `renv::record()`, so the fix moves no
+  other locked version and works whatever R the lock records.
+
+- An installed hvtiR family package the lock lacks, or holds at an older
+  version, now gets the same declare and record instead of
+  `hvtiR::update()`, which reports a current member up to date and
+  changes nothing. The check names `hvtiR::update()` only for a family
+  package that is not installed.
+
+- A package installed from GitHub is recorded by its remote
+  (`"user/repo@sha"`), not as `"package@version"`, which renv writes as
+  a repository package that a restore then cannot find.
+
+- `lm-propensity_binary` now names the jobs that follow it: `cm-match`
+  for the match and its weights, `dc-stddiff` for balance before and
+  after matching, and `lp-mirror` for the mirrored histogram, each with
+  its
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+  call. A reader of the score’s report could not tell from it where
+  matching and post-match balance were done.
+
+- `hm` scores the variables left out of the final model, phase by phase,
+  as a SAS `%check` step does (`selection forward` with `maxsteps=0`):
+  `tbl-not-in-model` prints PROC HAZARD’s “Summary of Variables not in
+  the Model (Based on Q Statistics)” through TemporalHazard’s
+  `hzr_score_candidates()`, without refitting the model. A new optional
+  study choice, `CANDIDATES`, names the variables per phase; `NULL`
+  offers every other numeric column of the cohort, leaving out the
+  response, the death columns, the patient identifier and the key. A
+  TemporalHazard without the function prints a note in place of the
+  table.
+
+- `hm` ships its companion selection runner. `add_job("hm", ...)` now
+  writes `hm.<subject>.<type>.runner.R` beside the report, as it does
+  for the four bootstrap reports. The runner reads the rows and shapes
+  `hz.rds` records, holds the shapes at `hz`’s estimates as SAS holds
+  them while it screens, runs
+  [`TemporalHazard::hzr_stepwise()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_stepwise.html)
+  over the candidates named for each phase, and saves `hm-selection.rds`
+  with no row of data. The report’s Selection section now prints, after
+  the path, the two tables PROC HAZARD prints at each step: the
+  variables in the model, and the variables not in it with their Q
+  statistics. The runner needs TemporalHazard 1.3.2, which returns those
+  tables. The selection summary also prints the direction and criterion,
+  and the section no longer warns of the score criterion’s defect
+  (temporal_hazard#130), closed on 2026-08-31: a candidate the score
+  test cannot evaluate is now tested by Wald. Where the runner’s final
+  model holds other covariates than `COVARIATES` in any phase, the
+  report warns and prints a table naming, phase by phase, what the
+  selection chose and what the job fits, since the path printed is then
+  not the fitted model’s.
+
+- `cm-match` has a `RATIO` choice, the most controls matched to each
+  treated patient. 1, the default, is the 1:1 match as before. Above 1,
+  the controls are taken in rounds, as the SAS greedy macros take them,
+  a treated patient short of `RATIO` controls keeps the ones it found,
+  and the report counts those. The matched set then carries `match_wt`:
+  1 for a treated patient and 1/m for each of the m controls in its set.
+  Needs hvtiRpropensity 0.2.7.
+
+- `cm-cox` reads a 1:k match: its matched model and Kaplan-Meier curves
+  are weighted by `match_wt`, with the variance still clustered on
+  `pair_id`, now the match set. A set with several controls and no
+  `match_wt` stops.
+
+- `dc-stddiff` has a `MATCH_WEIGHT` choice that weights the matched
+  comparison, `"match_wt"` for a 1:k match. Data that carry `match_wt`
+  stop until it is set, rather than report the balance of a sample no
+  analysis uses.
+
+- The hvtiRpropensity floor is 0.2.7, and every template guard that
+  names the floor asks for it.
+
+- `TemporalHazard` in `Suggests` now needs 1.3.2, the first release with
+  `hzr_score_candidates()`, which the `hm` template’s table of variables
+  not in the model calls. A study whose library holds an older
+  `TemporalHazard` still renders; that table then says to update it.
+
+- New template `vt-eligibility`, step 2 of the virtual-twins pipeline:
+  it judges which patients each arm can speak for, by Gower distance,
+  isolation forest or SID distance, before any outcome is modeled. It
+  reads no outcome, so it can run on a cohort whose outcomes are not yet
+  built. It keeps the tables `vt-fit` printed and adds figures: the
+  Gower and isolation distances by arm with their cutoffs, the two
+  judged against each other, a distance strip, a map of the Gower
+  distances (classical scaling, one panel per arm judged against), the
+  propensity comparison as a mirror histogram, and chosen covariates by
+  arm (`KEY_VARS`). Every figure colors a patient by the patient’s own
+  arm, flagged in black, and a table under each counts the patients its
+  rule keeps and flags. The report’s identifiability check reads those
+  tables too. It saves an eligibility set, `elig.rds`, with each
+  patient’s verdict. With `EXPORT_IDS <- TRUE` it also writes
+  `eligibility-ids.csv` beside the set, mapping each verdict back to the
+  study ID. It refuses an MRN or eMRN ID and stops when the study key
+  has changed or a patient does not match exactly one ID.
+
+- Beside propensity common support, `vt-eligibility` reports a second
+  comparison rule, the group’s matching caliper: a patient with no one
+  in the other arm within 0.2 pooled standard deviations of the logit
+  propensity score (Austin 2011), as
+  [`hvtiRpropensity::ps_match()`](https://ehrlinger.github.io/hvtiRpropensity/reference/ps_match.html)
+  computes it. Neither enters the combined rule. The mirror histogram
+  shades by it, every patient white and the patients with a partner in
+  the arm’s color, the first arm above the axis. `vt-survival_explain`
+  shows the contrast under it as it does under each `elig_*` rule.
+
+- `vt-survival_fit` reads its eligibility from that set, named in
+  `ELIG_SET`, and no longer judges it. It stops when a patient it models
+  is missing from the set or sits in the other arm there, or when the
+  set was judged on another imputation (`IMPUTATION`, `IMPUTATION_USE`)
+  than the one it reads, and counts the set’s patients it does not
+  model. `TIME <- NULL` now stops and names `vt-eligibility`, the job
+  that runs eligibility alone.
+
+- [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  splits a `vt-fit` job from before this change: its eligibility choices
+  go to a new `vt-eligibility` job beside it, and the upgraded
+  `vt-survival_fit` reads that job’s set through `ELIG_SET`, set under
+  an `EDIT:` marker. A job that judged eligibility alone becomes the
+  `vt-eligibility` job, and no `vt-survival_fit` is written.
+
+- A job’s run sheet no longer lists every upstream job of its catalog
+  row as a prerequisite of a read whose file it cannot see: when the
+  read’s rebuild text names one of them, only that one is listed.
+  `vt-survival_fit`’s sheet said to render `vp-fit` first, though its
+  screen is optional.
+
+- `hz` and `hm` carry a SAS `WEIGHT` variable, applied as PROC HAZARD
+  applies it (TemporalHazard#755). `hz` has a new study choice,
+  `WEIGHT`, `NULL` for none. An event row weighs its `WEIGHT` and a
+  censored row weighs 1 whatever its `WEIGHT`, which is
+  `weights = ifelse(status == 0, 1, WT)`. Passing the variable straight
+  to `hazard(weights =)` would make it a case weight, weighting the
+  censored rows too, and fit a different model. `hz` records `WEIGHT` in
+  `hz.rds`, so `hm` and its selection runner weight the events as `hz`
+  did with no edit. With `WEIGHT` set, the Conservation of Events table
+  and figure count weighted events on both sides, and the Methods
+  paragraph says the events were weighted. The Kaplan-Meier and
+  Nelson-Aalen overlays in `hz`’s fit figures carry the same weights,
+  with a robust band by patient, so they estimate the model fitted. `hp`
+  stops on a weighted `hz` fit and says why: `ac`’s life table is not
+  weighted, so drawing it over that fit would not check it. `hs-setup`,
+  `hs-score` and `hs-concordance` stop on a weighted `hm` model for the
+  same kind of reason: its cumulative hazard counts weighted events, so
+  its predicted survival is not a patient’s. A factor `WEIGHT` is read
+  by its labels, not its level codes. A job without `WEIGHT` fits as
+  before.
+
+- `hz`’s Conservation of Events table counts a start/stop row’s expected
+  events from its start, `H(stop) - H(start)`, as the fit conserves
+  them. Before, it counted `H(stop)` alone, so a start/stop fit that
+  conserved its events showed an excess of expected events, weighted or
+  not.
+
+- [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  carries a PROC HAZARD `WEIGHT` statement into an `hz` job’s `WEIGHT`.
+  Before, a job with one was reported as “The time or event variable
+  could not be read”. An `RCENSOR` job is still not migrated, and the
+  report now names `RCENSOR` as the reason. The `bh` converter refuses a
+  `WEIGHT` or `RCENSOR` `%HMMODEL` by name in the same way, since its
+  runner fits a 0/1 response. When the job’s dataset resolved and has no
+  column by the `WEIGHT` name, the report lists it as unresolved and the
+  job marks it with an `EDIT` comment.
+
+- [`template_catalog()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_catalog.md)
+  lists five queued virtual-twins paths beside `vt-survival_fit`, which
+  grows survival forests: `vt-hazard_fit` (a TemporalHazard parametric
+  model per arm), `vt-boostmtree_fit` (a repeated-measures outcome,
+  cross-fitted by patient), `vt-mixed_model_fit` (a repeated-measures
+  outcome with a mixed-effects model), `vt-categorical_fit` (a binary or
+  multiclass outcome) and `vt-regression_fit` (one continuous outcome).
+  None is built yet. Qualifiers name the method and the stage, as
+  `nb-boostmtree_fit` does.
+
+- `hz` no longer says that its events at a time of zero, fitted as
+  interval-censored rows, turn Conservation of Events off.
+  TemporalHazard 1.3.2, the version this package requires, conserves
+  interval- and left-censored rows, each as one event at its upper
+  bound, as HAZARD does (TemporalHazard#750). The comment above the
+  conservation table now says so, and the warning raised when
+  conservation is not applied no longer blames those rows.
+
+- `vt-fit` and `vt-explain` are renamed `vt-survival_fit` and
+  `vt-survival_explain`. `vt` now holds several methods, each with a fit
+  and an explain job, so the qualifier names the method and then the
+  stage, as `nb-boostmtree_fit` does. `vt-eligibility` judges
+  eligibility for any of them and keeps its name.
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md),
+  [`open_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/open_job.md)
+  and
+  [`template_path()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_path.md)
+  under `vt.fit` or `vt.explain` now stop with an error naming the new
+  template. A job already scaffolded as `vt.fit` or `vt.explain` keeps
+  rendering, and
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  moves it to the new name in the same folder, splitting out a
+  `vt-eligibility` job first when the job predates that one. What the
+  jobs write keeps the old names, so nothing in a study is refit or
+  orphaned: the handoff is still `estimates/vt.rds`, and the forests’
+  cache files and the figures still start `vt-fit-` and `vt-explain-`.
+
+- [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  now reads a renamed template’s archived texts under each name it had,
+  so the template’s own comments from before a rename are not reported
+  as the study’s.
+
+- `lp-mirror` weights its matched figure by `match_wt` for a match with
+  several controls per treated patient. Set `MATCH_WEIGHT <- "match_wt"`
+  beside `MATCH <- "match"` when the `cm-match` job’s `RATIO` is above
+  1, and each set’s controls count as one patient, as they do in
+  `dc-stddiff` and `cm-cox`; the table under the figure adds the sum of
+  `match_wt`. Unweighted, a 1:3 match drew three controls under every
+  treated patient. The job stops on a dataset that carries `match_wt`
+  without `MATCH_WEIGHT`, and on `MATCH_WEIGHT` without `MATCH`.
+
+- The documentation is checked against the code before the 1.7.0
+  release. The README lists every template
+  [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  can prefill, which had stopped at the four `dc` jobs while the `ac`,
+  `bd`, `bh`, `bl`, `br`, `hm`, `hp`, `hs-setup`, `hz`, `lg` and `lm`
+  converters shipped, and says that any other template still migrates as
+  its scaffold. It names `cm` among the qualified prefixes and links the
+  three pipeline articles and the `vars.sas` article.
+  `inst/templates/README.md` marks `bd`, `cm-match` and `cm-cox` as in
+  flight, as the catalog does, describes `cm-match` as a 1:1 or 1:k
+  match, and lists `cm-cox`’s figures. `lp-mirror` no longer calls its
+  hvtiRpropensity and hvtiPlotR minimums the package’s floors, which are
+  higher, and
+  [`template_catalog()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_catalog.md)’s
+  help cites `nb-boostmtree_fit` as its `deprecated_by` example.
+
+- The articles name `nb-boostmtree_fit` for the long fit rather than the
+  deprecated `nb-boostmtree`, no longer describe `vt-fit` in the fit and
+  explain pipeline, and record `cm-match` as the match job in the
+  `vars.sas` design. “From SAS descriptive jobs to R” places trends jobs
+  in `descriptive/`, shows the report’s “The data this job read” table,
+  and says a `dc-tables` job stops only on an analysis set the study has
+  not written. The legacy-migration page names the adoption tutorial by
+  its title and sends a new study to its own.
+
+- Every template’s own version check now asks for at least the version
+  `DESCRIPTION` declares. Thirty-two templates checked for less, some by
+  several releases: `hz` for TemporalHazard 1.2.8 against a floor of
+  1.3.2, `dc-trends` for hvtiPlotR 2.7.7 against 2.8.26, `bh` for
+  hvtiRbootstrap 0.9.0 against 0.9.8. A check below the floor passes on
+  a package the rest of the job cannot use, so the render fails later on
+  a call whose message names no version. A new test fails when any
+  template’s check falls below its floor.
+
+- `inst/templates/README.md` now says how to add a companion runner to a
+  job scaffolded before that runner shipped: the `bh`, `bl`, `br` and
+  `bc` runners first shipped in 1.2.4, after their templates, and `hm`’s
+  in 1.7.0, and neither
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+  nor
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  adds one to an existing job.
+
+- `nb-boostmtree` is removed, as its deprecation in 1.6.3 promised for
+  the release after. Its fit is `nb-boostmtree_fit`, and its importance,
+  partial effects and trajectories are `nb-boostmtree_explain`, which
+  reads the fit `nb-boostmtree_fit` saves. A job already scaffolded from
+  it still renders as it stands; to move it, scaffold both new jobs with
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md),
+  which refits, because the cache name and the shadow covariates differ.
+
+- A removed template’s name now stops with a note that says when it went
+  and what replaced it, rather than as an unknown template. Asking
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md),
+  [`template_path()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_path.md),
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md),
+  [`import_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/import_job.md)
+  or
+  [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
+  for `nb.boostmtree` says it was removed in 1.7.0 and names
+  `nb.boostmtree_fit` and `nb.boostmtree_explain`; `dp.gfup` names
+  `dc.gfup`, `dp.postage` names `dc.eda` and `dt` names `bd`. The notes
+  are the catalog’s `removed` list in `inst/extdata/templates.json`,
+  kept apart from `renamed` so that
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  never rewrites a removed template’s job from its replacement.
+
+- [`open_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/open_job.md)
+  opens a job already written from a removed template, such as
+  `analyses/nb.boostmtree.<subject>.<type>.qmd`, as it stands, with a
+  warning naming its replacement, since such a job still renders. Only a
+  new one is refused.
+  [`import_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/import_job.md)
+  still refuses one, because it scaffolds from the template, and says to
+  render it in its own study.
+
+- The `vt-eligibility`, `vt-survival_fit` and `vt-survival_explain`
+  version checks now ask for the floors `DESCRIPTION` declares,
+  hvtiRpropensity 0.2.7 and hvtiPlotR 2.8.26, as every other template’s
+  do. The test that holds each template’s check at its floor no longer
+  exempts them. “The fit and explain pipeline” again says that
+  `vt-survival_fit` can take its predictors from a `vp-fit` screen in
+  another set, named in `VP_SET`.
+
+- The propensity pipeline article sets `MATCH_WEIGHT <- "match_wt"` in
+  `lp-mirror` for a 1:k match, as `lp-mirror` now requires, and no
+  longer says the matched figure counts patients unweighted. `cm-match`
+  no longer tells the author to set `WEIGHT` in `lp-mirror`, which has
+  no such setting, and drops a version check the job’s opening check
+  already made.
+
+- The error for the old name `vt.explain` says the job reads
+  `estimates/vt.rds`; it said the job writes it.
+
 ## hvtiRtemplates 1.6.3
 
 ### Before you upgrade
