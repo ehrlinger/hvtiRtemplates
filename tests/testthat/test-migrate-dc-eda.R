@@ -228,13 +228,13 @@ test_that("EDA migration records a legacy show_percent as ignored, not translate
 })
 
 test_that("naming the removed dp-postage in migrate_job() stops, and writes nothing", {
-  # The catalog row went with the template, so there is no redirect left, and
-  # since dp-eda became dc-eda no template carries the dp prefix at all: the
-  # caller is told the prefixes on offer, dc among them.
+  # The catalog row went with the template, so there is no redirect left: the
+  # removal note names dc.eda. Since dp-eda became dc-eda no template carries
+  # the dp prefix at all, so the prefix alone is told the prefixes on offer.
   root <- migration_study_fixture("dp-postage")
   source <- file.path(root, "descriptive", "dp.postage.qmd")
   expect_error(migrate_job(source, "cohort", "eda", "dp", "postage", root = root),
-               "unknown template: dp[.]postage[.] Available: [^\n]*dc")
+               "migrate_job(): dp.postage was removed in 1.3.1; use dc.eda", fixed = TRUE)
   # Left to the filename, whose second field names no template, the prefix
   # alone is unknown.
   expect_error(migrate_job(source, "cohort", "eda", prefix = "dp", root = root),

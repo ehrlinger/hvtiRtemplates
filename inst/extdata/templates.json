@@ -2248,13 +2248,27 @@
   ],
   "removed": [
     {
+      "name": "dt",
+      "version": "1.5.5",
+      "folder": "datasets",
+      "note": "its checks are the Checks section of bd; move a dt job's choices into the study's bd job (see NEWS)."
+    },
+    {
+      "name": "dp-postage",
+      "version": "1.3.1",
+      "folder": "descriptive",
+      "note": "use dc.eda with SECTIONS <- c(\"continuous\", \"percent\", \"count\"), which draws the pages it drew (see NEWS)."
+    },
+    {
       "name": "dp-gfup",
       "version": "1.3.1",
+      "folder": "graphs",
       "note": "use dc.gfup, which draws the same goodness-of-follow-up panels beside the follow-up tables (see NEWS)."
     },
     {
       "name": "nb-boostmtree",
       "version": "1.7.0",
+      "folder": "analyses",
       "note": "use nb.boostmtree_fit for the fit and nb.boostmtree_explain for its importance, partial effects and trajectories (see NEWS). A job already scaffolded from it still renders as it stands."
     }
   ]

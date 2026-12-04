@@ -103,9 +103,16 @@ import_job <- function(path, subject = NULL, type = NULL, root = NULL, from, dir
   if (is.null(type)) type <- fields$type
   .check_field("subject", subject, fn = "import_job")
   .check_field("type", type, fn = "import_job")
+  # A removed template's job still renders in its own study, but importing
+  # scaffolds from the template first, and there is none left to scaffold from.
   row <- tryCatch(
     .select_template(template_list(), fields$prefix, fields$qualifier),
-    error = function(e) stop("import_job(): ", conditionMessage(e), call. = FALSE)
+    error = function(e) {
+      removed <- !is.null(.template_removal(template_list(), fields$prefix, fields$qualifier))
+      stop("import_job(): ", conditionMessage(e),
+           if (removed) " import_job() scaffolds from the template, so it cannot import this job; render it in its own study.",
+           call. = FALSE)
+    }
   )
   .warn_if_deprecated(row, "import_job")
   if (is.null(root)) root <- .default_study_root("import_job")

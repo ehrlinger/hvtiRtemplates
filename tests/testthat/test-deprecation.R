@@ -136,13 +136,15 @@ test_that("dp-gfup is removed, and asking for it names dc.gfup", {
   expect_false(file.exists(file.path(system.file("templates", package = "hvtiRtemplates"), "40_graphs", "dp-gfup.qmd")))
 })
 
-test_that("the removed dp-postage is an unknown template, with no namesake to offer", {
+test_that("the removed dp-postage names dc.eda, and dt names bd", {
   root <- migration_study_fixture(NULL)
   for (call in list(quote(add_job("dp.postage", "cohort", "eda", root = root)),
                     quote(add_job("dp", "cohort", "eda", root = root, qualifier = "postage")),
                     quote(template_path("dp", "postage")))) {
-    expect_error(eval(call), "unknown template: dp[.]postage[.] Available: ", info = deparse(call))
+    expect_error(eval(call), "dp.postage was removed in 1.3.1; use dc.eda with SECTIONS", fixed = TRUE, info = deparse(call))
   }
+  expect_error(add_job("dt", "cohort", "check", root = root), "dt was removed in 1.5.5; its checks are the Checks section of bd",
+               fixed = TRUE)
   expect_length(list.files(root, "postage", recursive = TRUE), 0L)
   expect_false("dp.postage" %in% template_list()$name)
 })
@@ -201,8 +203,10 @@ test_that("nb-boostmtree is removed, and asking for it names what replaced it", 
 
 test_that("every removed name in the catalog errors with its own note", {
   removals <- hvtiRtemplates:::.template_removals()
-  expect_setequal(removals$name, c("dp-gfup", "nb-boostmtree"))
+  expect_setequal(removals$name, c("dp-gfup", "dp-postage", "dt", "nb-boostmtree"))
   expect_true(all(nzchar(removals$note)))
+  # The folder is where open_job() looks for a job already written from it.
+  expect_true(all(removals$folder %in% hvti_taxonomy()$folder))
   expect_true(all(grepl("^[0-9]+[.][0-9]+[.][0-9]+$", removals$version)))
   for (i in seq_len(nrow(removals))) {
     name <- sub("-", ".", removals$name[[i]], fixed = TRUE)
@@ -213,7 +217,8 @@ test_that("every removed name in the catalog errors with its own note", {
 })
 
 test_that("the removal error follows the catalog, and a removed name is never a rename", {
-  removals <- data.frame(name = "zz-gfup", version = "9.9.9", note = "use dc.gfup (a test note).", stringsAsFactors = FALSE)
+  removals <- data.frame(name = "zz-gfup", version = "9.9.9", folder = "graphs", note = "use dc.gfup (a test note).",
+                         stringsAsFactors = FALSE)
   local_mocked_bindings(.template_removals = function() removals)
   expect_error(template_path("zz.gfup"), "zz.gfup was removed in 9.9.9; use dc.gfup (a test note).", fixed = TRUE)
   # Without its entry the name is merely unknown: the note is what tells an author where to go.
@@ -222,9 +227,53 @@ test_that("the removal error follows the catalog, and a removed name is never a 
   # A removed name maps to nothing, so a job carrying it is never read as another template's.
   expect_false(any(hvtiRtemplates:::.template_renames()$from %in% hvtiRtemplates:::.template_removals()$name))
   # A name on disk is never refused as removed.
-  on_disk <- data.frame(name = "dc-gfup", version = "9.9.9", note = "x", stringsAsFactors = FALSE)
+  on_disk <- data.frame(name = "dc-gfup", version = "9.9.9", folder = "descriptive", note = "x", stringsAsFactors = FALSE)
   local_mocked_bindings(.template_removals = function() on_disk)
   expect_no_error(template_path("dc.gfup"))
+})
+
+test_that("a removed list entry missing a field stops, naming the entry", {
+  path <- withr::local_tempfile(fileext = ".json")
+  writeLines('{"templates": [], "removed": [{"name": "zz-a", "version": "1.0.0", "folder": "graphs", "note": "x"},
+             {"name": "zz-b", "version": "1.0.0", "note": "x"}]}', path)
+  expect_error(hvtiRtemplates:::.template_removals(path), "removed entry 2 (name 'zz-b') needs one non-empty string for 'folder'",
+               fixed = TRUE)
+  writeLines('{"templates": [], "removed": [{"name": "zz-a", "version": ["1.0.0", "2.0.0"], "folder": "graphs", "note": "x"}]}',
+             path)
+  expect_error(hvtiRtemplates:::.template_removals(path), "removed entry 1 (name 'zz-a') needs one non-empty string for 'version'",
+               fixed = TRUE)
+})
+
+# A job written from nb-boostmtree before its removal, in the study's analyses folder.
+removed_nb_job <- function(root, name = "nb.boostmtree.lvef.boost.qmd") {
+  job <- file.path(hvtiRutilities::study_dir("analyses", root = root), name)
+  dir.create(dirname(job), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c("---", "title: x", "---", "", "<!-- hvtiRtemplates: nb.boostmtree 1.6.3 -->", "", "a study's edits"), job)
+  job
+}
+
+test_that("open_job() opens a job already written from a removed template, as it stands", {
+  for (name in c("nb.boostmtree.lvef.boost.qmd", "lvef-boost-nb-boostmtree.qmd")) {
+    root <- migration_study_fixture(NULL)
+    job <- removed_nb_job(root, name)
+    before <- unname(tools::md5sum(job))
+    expect_warning(out <- open_job("nb.boostmtree", "lvef", "boost", root = root),
+                   "nb.boostmtree was removed in 1.7.0; use nb.boostmtree_fit", fixed = TRUE, class = "hvtiRtemplates_removed")
+    expect_identical(normalizePath(out), normalizePath(job), info = name)
+    expect_identical(unname(tools::md5sum(job)), before, info = name)
+    expect_identical(list.files(dirname(job)), name, info = name)
+    # Another set of the same template has no job, and is still refused.
+    expect_error(open_job("nb.boostmtree", "lvef", "other", root = root), "nb.boostmtree was removed in 1.7.0", fixed = TRUE)
+  }
+})
+
+test_that("import_job() refuses a removed template's job and says it still renders where it is", {
+  from <- migration_study_fixture(NULL)
+  to <- migration_study_fixture(NULL)
+  job <- removed_nb_job(from)
+  expect_error(import_job(job, root = to), "nb.boostmtree was removed in 1.7.0", fixed = TRUE)
+  expect_error(import_job(job, root = to), "cannot import this job; render it in its own study", fixed = TRUE)
+  expect_length(list.files(to, "boostmtree", recursive = TRUE), 0L)
 })
 
 test_that("upgrade_job() on a job from a removed template stops with the note and leaves the job alone", {

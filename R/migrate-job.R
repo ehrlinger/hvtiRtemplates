@@ -257,10 +257,11 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   tpl <- .infer_template(path, prefix, qualifier)
   prefix <- tpl$prefix
   qualifier <- tpl$qualifier
-  # A deprecated template's replacement may draw only part of its output:
-  # nb-boostmtree, since removed, split into a fit job and an explain job, and the
-  # catalog's replacement was the fit. The job is written from that replacement, and the
-  # warning carries the catalog's deprecation note, which names the rest.
+  # A deprecated template's replacement may draw only part of its output, so the
+  # job is written from that replacement and the warning carries the catalog's
+  # deprecation note, which names the rest. A removed template has no such
+  # redirect: .select_template() below refuses it with its removal note, which
+  # names the template to give `prefix` and `qualifier` instead.
   deprecated <- .template_deprecation(prefix, qualifier)
   if (!is.null(deprecated)) {
     .warn_deprecated(paste0("migrate_job(): ", deprecated$name, " is deprecated in favor of ",
