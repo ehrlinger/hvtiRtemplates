@@ -173,13 +173,16 @@ type chooses the formula, so it is given, not guessed.
 patients under the matching weights. The matched figure needs the match flag:
 
 ```r
-DATASET <- "match_set"
-MATCH   <- "match"
+DATASET      <- "match_set"
+MATCH        <- "match"
+MATCH_WEIGHT <- NULL        # "match_wt" when cm-match's RATIO is above 1
 ```
 
 With `MATCH <- NULL`, the default, the matched figure is not drawn.
-The matched figure counts patients unweighted: for a 1:k match its control side holds up to
-`RATIO` controls per treated patient, so read it for overlap, and read balance from `dc-stddiff`.
+For a 1:k match, set `MATCH_WEIGHT <- "match_wt"`. The matched figure then sums it, so each
+treated patient's controls count as one patient, as they do in `dc-stddiff` and `cm-cox`. The job
+stops on a set that carries `match_wt` without it, because unweighted a 1:3 match would draw three
+controls under every treated patient.
 
 The weighted figure uses the matching weights saved in the score bundle, not `cm-match`'s
 `weight` column. The two can differ, because `cm-match`'s weights answer the `ESTIMAND` it was

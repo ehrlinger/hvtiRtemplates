@@ -36,8 +36,8 @@ The result is registered as the dataset `match_set`, so the jobs that read it
 can render final reports: an unregistered file is read as a draft, and a final
 render downstream refuses one. It is registered only after a draft has been
 read (`REGISTER` below), so the match registered is the match someone checked.
-Point `dc-stddiff` and `lp-mirror` at it with `DATASET <- "match_set"`,
-`MATCH <- "match"` and `WEIGHT <- "weight"`, and in both add
+Point `dc-stddiff` and `lp-mirror` at it with `DATASET <- "match_set"` and
+`MATCH <- "match"`, set `WEIGHT <- "weight"` in `dc-stddiff`, and in both add
 `MATCH_WEIGHT <- "match_wt"` when `RATIO` is above 1. The set also carries
 `pair_id`, the match set each patient belongs to, because the outcome model,
 `cm-cox`, must account for the matching.
@@ -107,8 +107,8 @@ CALIPER <- NULL
 # the caliper before any takes a second. A treated patient that finds fewer
 # keeps the ones it found, and the report counts them. The matched set then
 # carries match_wt, 1 for a treated patient and 1/m for each of the m controls
-# in its set, so each set's controls count as one patient; dc-stddiff and cm-cox
-# use it. More controls match more of the control group and narrow the interval,
+# in its set, so each set's controls count as one patient; dc-stddiff, lp-mirror
+# and cm-cox use it. More controls match more of the control group and narrow the interval,
 # and the later controls in a set sit further from their treated patient.
 RATIO <- 1L
 
@@ -157,11 +157,6 @@ if (!is.numeric(SEED) || length(SEED) != 1L || is.na(SEED) || SEED != round(SEED
 }
 if (!is.numeric(RATIO) || length(RATIO) != 1L || !is.finite(RATIO) || RATIO < 1 || RATIO != round(RATIO)) {
   stop("RATIO must be one whole number of at least 1, the most controls per treated patient.", call. = FALSE)
-}
-# 1:k matching arrived in hvtiRpropensity 0.2.7.
-if (RATIO > 1 && utils::packageVersion("hvtiRpropensity") < "0.2.7") {
-  stop("RATIO above 1 needs hvtiRpropensity >= 0.2.7, which matches several controls per treated patient; ",
-       utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (!ESTIMAND %in% c("ATT", "ATE", "ATC")) stop("ESTIMAND must be \"ATT\", \"ATE\" or \"ATC\".", call. = FALSE)
 if (!is.null(TRIM) && !(is.numeric(TRIM) && length(TRIM) == 1L && TRIM > 0 && TRIM < 0.5)) {
