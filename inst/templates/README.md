@@ -327,11 +327,12 @@ result file in the set's estimates folder has a new time stamp; render the
 report after that, with `run_job()`. Run each `bh` chunk the same way, one
 after another.
 
-`run_job()` and `submit_job()` do this for a report, from the console, but take
-only a `.qmd`, so they cannot start a runner yet. The article "Running a job
-that takes hours" has a table of which to use when: the Render button or
-`render_job()` for a short report, `run_job()` for a long one, and this
-terminal command for a runner.
+`run_job()` and `submit_job()` start a report detached like this, from the
+console, but they are built for a report's `.qmd`. They do not refuse a runner;
+they would hand it to Quarto to render, which nothing tests, so do not give them
+one. [Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
+has a table of which to use when: the Render button or `render_job()` for a
+short report, `run_job()` for a long one, and this terminal command for a runner.
 
 **A job scaffolded before its runner shipped has no runner, and nothing adds one
 for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after

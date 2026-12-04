@@ -32,10 +32,10 @@ knitr::opts_chunk$set(eval = FALSE)
 | a report that renders in a minute or two, while you watch | the Render button, or `render_job(job)` | it runs in your session, so you see errors at once; it dies with the session, which does not matter for a short render |
 | a report that fits a model or runs for more than a few minutes | `run_job(job)` | it checks the R, the packages, Quarto and the render lock first, then renders detached, so the render outlives the session |
 | the same, when the checks have already passed and you want the console back at once | `submit_job(job)` | the detached render without the checks or the wait |
-| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `nohup ... Rscript` from a terminal, below | it runs for hours, and `run_job()` and `submit_job()` take only a report's `.qmd` |
+| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `nohup ... Rscript` from a terminal, below | it runs for hours, and `run_job()` and `submit_job()` are built for a report's `.qmd`: they do not refuse a runner, but they would hand it to Quarto to render, which nothing tests |
 
-When in doubt, use `run_job()`: a short report it starts finishes in about the
-time the Render button takes, and a long one survives the session.
+When in doubt about a report, use `run_job()`: its checks cost a short render
+little, and a long one survives the session.
 
 A runner is a plain R script that a report depends on: it screens the
 candidates and saves what the report reads. Start it from a terminal on the

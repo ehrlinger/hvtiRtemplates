@@ -5,4 +5,4 @@
   gives the command and why each part of it matters, and the hazard pipeline article points to it for `hm`.
 * "Running a job that takes hours" opens with a table of which to use when: the Render button or `render_job()`
   for a short report, `run_job()` for a long one, `submit_job()` for the detached render without the checks, and
-  the terminal command for a runner, which `run_job()` and `submit_job()` do not take.
+  the terminal command for a runner, which `run_job()` and `submit_job()` are not built for.
