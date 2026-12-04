@@ -44,6 +44,10 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       NOT_CRAN: true
+      # Four testthat workers, as in R-CMD-check.yaml: the suite ran 67
+      # minutes on one core here on #731 (2026-12-04).
+      TESTTHAT_PARALLEL: true
+      TESTTHAT_CPUS: 4
 
     steps:
       - uses: actions/checkout@v4
