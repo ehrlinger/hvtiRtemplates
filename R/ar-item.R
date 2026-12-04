@@ -139,8 +139,7 @@ ar_item <- function(id) {
 #'   # In a report this is inline R: `r hvtiRtemplates::ar_value("hz.dead.hz#methods", "n")`.
 #'   # From the console it finds the study above the working directory.
 #'   old <- setwd(study)
-#'   print(ar_value("hz.dead.hz#methods", "n"))
-#'   setwd(old)
+#'   tryCatch(print(ar_value("hz.dead.hz#methods", "n")), finally = setwd(old))
 #'   unlink(dir, recursive = TRUE)
 #' }
 #' @export
