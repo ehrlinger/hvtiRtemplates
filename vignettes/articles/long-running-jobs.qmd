@@ -25,6 +25,53 @@ All of this is for Linux and the Workbench. `submit_job()`, `run_job()` and
 knitr::opts_chunk$set(eval = FALSE)
 ```
 
+## Which to use
+
+| what you are running | use | why | follow and stop it |
+|---|---|---|---|
+| a report that renders in a minute or two, while you watch | the Render button, or `render_job(job)` | it runs in your session, so you see errors at once; it dies with the session, which does not matter for a short render | it prints as it goes; stop it with the Stop button, or Esc in the console |
+| a report that fits a model or runs for more than a few minutes | `run_job(job)` | it checks the R, the packages, Quarto and the render lock first, then renders detached, so the render outlives the session | `job_status(job)` and `cancel_job(job)`, from any later session ([Come back to it](#come-back-to-it), [Stop it](#stop-it)) |
+| the same, when the checks have already passed and you want the console back at once | `submit_job(job)` | the detached render without the checks or the wait | the same, `job_status(job)` and `cancel_job(job)` |
+| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `nohup ... Rscript` from a terminal, below | it runs for hours, and `run_job()` and `submit_job()` are built for a report's `.qmd`: they do not refuse a runner, but they would hand it to Quarto to render, which nothing tests | `tail -f` its log, `ps -p <pid>`, `kill <pid>`; `job_status()` does not see a runner ([below](#a-runner)) |
+
+When in doubt about a report, use `run_job()`: its checks cost a short render
+little, and a long one survives the session.
+
+### A runner
+
+A runner is a plain R script that a report depends on: it screens the
+candidates and saves what the report reads. Start it from a terminal on the
+server, in the study root so that the study's `.Rprofile` activates its
+packages, with the R the study's library was built for:
+
+```sh
+cd <study root>
+nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/<prefix>.<subject>.<type>.runner.R \
+  > <folder>/<prefix>.<subject>.<type>.runner.log 2>&1 &
+```
+
+Never `source()` it in the console: a session that times out takes it with it,
+and that run saves nothing. The templates README, "Run a runner from a terminal
+on the server", explains each part of that line.
+
+`job_status()` and `cancel_job()` do not see a runner: nothing records a status
+file for one, so follow and stop it from the terminal. The shell prints the
+process number (`[1] 1086004`) when it starts the runner; note it.
+
+```sh
+tail -f <folder>/<prefix>.<subject>.<type>.runner.log   # follow it; Ctrl-C leaves, the run goes on
+ps -p <pid>                                            # alive, if it lists the process
+kill <pid>                                             # stop it
+```
+
+A runner prints little while it works, so a quiet log is not a stalled one, and
+`ps` is the way to tell. A run stopped with `kill` saves nothing. The runner has
+finished when `ps` no longer lists it and its result file in the set's estimates
+folder has a new time stamp. A runner prints nothing when it finishes; one that
+stopped on an error ends its log with the error and `Execution halted`, and
+leaves the old result file, or none, in place. Then render its report with
+`run_job()`.
+
 ## Start it
 
 ```{r}
