@@ -261,9 +261,10 @@
   hazard. Each job warns with the count. `hm` takes the day from `hz.rds` and fits its model on the same response.
   The calibration, goodness of fit and Kaplan-Meier overlay accept only a right-censored response, so they count
   these events at one day; the model is not refitted. A censored time of zero and a negative time still stop `hz`.
-  TemporalHazard does not apply Conservation of Events to a fit with an interval-censored row
-  ([TemporalHazard#750](https://github.com/ehrlinger/TemporalHazard/issues/750)), so `hz`'s conservation table
-  gains an `applied` column, and the job warns when conservation was asked for and not applied. The table counts an
+  TemporalHazard 1.3.2, which this release requires, conserves these interval-censored events, each as one event
+  at its upper bound, as HAZARD does ([TemporalHazard#750](https://github.com/ehrlinger/TemporalHazard/issues/750)).
+  `hz`'s conservation table gains an `applied` column, and the job warns when conservation was asked for and not
+  applied, as for a single-phase model. The table counts an
   interval-censored row at its upper bound when it is an event and at its lower bound when censored, for a Shape B
   response too, where it read every row at its lower bound.
 - `hm` stops when `hz` fitted a Shape B (interval-censored) response. `hm` rebuilds its response from `TIME` and
@@ -277,7 +278,9 @@
   values `hz`'s phases were declared with, its starting values, because naming a
   shape in `fixed` holds the value the phase carries and `hz` saves its phases as
   specified. An `hm` job rendered before this fix screened its covariates against
-  the wrong shapes: render it again, and expect its stage 1 estimates to change.
+  the wrong shapes. The fix is in the template's code, which a job keeps its own
+  copy of, so run `upgrade_job()` on the job, review its report, then render it
+  again, and expect its stage 1 estimates to change.
 
 - `ac` no longer stops on a time of zero. A death on the day of operation enters the life table as it is, and `hz`
   fits it as interval-censored between 0 and one day. A negative time still stops the job.
