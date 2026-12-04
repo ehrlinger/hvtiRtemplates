@@ -34,9 +34,11 @@ model file and the record attached to it.
 Every file is saved in the set’s own `estimates` folder, and the explain
 job looks for it there.
 
-One job in the same family stands outside the pattern. `vp-dependence`
+Two jobs in the same family stand outside the pattern. `vp-dependence`
 needs no outcome and no fit job: it grows its own unsupervised forest
-and saves `dependence.rds`.
+and saves `dependence.rds`. `vt-survival_fit` can take its predictors
+from a `vp-fit` screen in **another** set, named in `VP_SET`, and checks
+that the screen never saw the treatment arm.
 
 ## Scaffold the jobs
 
