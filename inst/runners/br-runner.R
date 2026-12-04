@@ -6,10 +6,10 @@
 # before rendering the report. Every study choice is marked by an EDIT marker
 # below; work each marker and delete it.
 #
-# It runs for hours, so start it from a terminal on the server, in the study
-# root, never with source() in an RStudio console: a session time limit or a
-# dropped connection ends a sourced run and nothing is saved. From the study
-# root, with the R the study's library was built for:
+# It runs for hours, so start it from a terminal on the server, never with
+# source() in an RStudio console: a session time limit or a dropped connection
+# ends a sourced run, and that run saves nothing. From the study root, with the
+# R the study's library was built for:
 #
 #   nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/br.<subject>.<type>.runner.R \
 #     > <folder>/br.<subject>.<type>.runner.log 2>&1 &
