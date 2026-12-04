@@ -2,10 +2,21 @@
 #
 # add_job("bc", subject, type) writes this file beside the report, named
 # bc.<subject>.<type>.runner.R. It is a job of its own and runs FIRST:
-# it screens and saves the bag, and the report only reads that bag. Run it from
-# anywhere inside the study, with Rscript or source(), before rendering the
-# report. Every study choice is marked by an EDIT marker below; work each
-# marker and delete it.
+# it screens and saves the bag, and the report only reads that bag. Run it
+# before rendering the report. Every study choice is marked by an EDIT marker
+# below; work each marker and delete it.
+#
+# It runs for hours, so start it from a terminal on the server, in the study
+# root, never with source() in an RStudio console: a session time limit or a
+# dropped connection ends a sourced run and nothing is saved. From the study
+# root, with the R the study's library was built for:
+#
+#   nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/bc.<subject>.<type>.runner.R \
+#     > <folder>/bc.<subject>.<type>.runner.log 2>&1 &
+#
+# The study root's .Rprofile activates the study's packages, which is why the
+# command starts there. inst/templates/README.md in hvtiRtemplates, "Run a
+# runner from a terminal on the server", explains each part and how to follow the run.
 #
 # Two things here are the data contract and must survive your edits. The
 # runner reads its rows with hvtiRtemplates::read_job_data(), and it saves the
