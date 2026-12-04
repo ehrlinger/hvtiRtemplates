@@ -327,6 +327,12 @@ result file in the set's estimates folder has a new time stamp; render the
 report after that, with `run_job()`. Run each `bh` chunk the same way, one
 after another.
 
+`run_job()` and `submit_job()` do this for a report, from the console, but take
+only a `.qmd`, so they cannot start a runner yet. The article "Running a job
+that takes hours" has a table of which to use when: the Render button or
+`render_job()` for a short report, `run_job()` for a long one, and this
+terminal command for a runner.
+
 **A job scaffolded before its runner shipped has no runner, and nothing adds one
 for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
 their templates, and `hm`'s in 1.7.0. `add_job()` refuses to overwrite the

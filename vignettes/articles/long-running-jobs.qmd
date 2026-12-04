@@ -25,6 +25,34 @@ All of this is for Linux and the Workbench. `submit_job()`, `run_job()` and
 knitr::opts_chunk$set(eval = FALSE)
 ```
 
+## Which to use
+
+| what you are running | use | why |
+|---|---|---|
+| a report that renders in a minute or two, while you watch | the Render button, or `render_job(job)` | it runs in your session, so you see errors at once; it dies with the session, which does not matter for a short render |
+| a report that fits a model or runs for more than a few minutes | `run_job(job)` | it checks the R, the packages, Quarto and the render lock first, then renders detached, so the render outlives the session |
+| the same, when the checks have already passed and you want the console back at once | `submit_job(job)` | the detached render without the checks or the wait |
+| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `nohup ... Rscript` from a terminal, below | it runs for hours, and `run_job()` and `submit_job()` take only a report's `.qmd` |
+
+When in doubt, use `run_job()`: a short report it starts finishes in about the
+time the Render button takes, and a long one survives the session.
+
+A runner is a plain R script that a report depends on: it screens the
+candidates and saves what the report reads. Start it from a terminal on the
+server, in the study root so that the study's `.Rprofile` activates its
+packages, with the R the study's library was built for:
+
+```sh
+cd <study root>
+nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/<prefix>.<subject>.<type>.runner.R \
+  > <folder>/<prefix>.<subject>.<type>.runner.log 2>&1 &
+```
+
+Never `source()` it in the console: a session that times out takes it with it,
+and that run saves nothing. The templates README, "Run a runner from a terminal
+on the server", explains each part of that line and how to follow the run. When
+the runner has finished, render its report with `run_job()`.
+
 ## Start it
 
 ```{r}
