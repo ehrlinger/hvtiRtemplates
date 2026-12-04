@@ -321,7 +321,9 @@ out:
 
 Follow it with `tail -f <folder>/<prefix>.<subject>.<type>.runner.log`, which
 Ctrl-C leaves without stopping the run, and check it is alive with
-`ps -p <pid>`, the number the shell printed when it started. A runner prints
+`ps -p <pid>`, the number the shell printed when it started; stop it with `kill <pid>`, and
+that run saves nothing. `job_status()` and `cancel_job()` do not see a runner,
+because nothing records a status file for one. A runner prints
 little while it works, so a quiet log is not a stalled one. It is done when its
 result file in the set's estimates folder has a new time stamp; render the
 report after that, with `run_job()`. Run each `bh` chunk the same way, one
