@@ -384,8 +384,11 @@ template_path <- function(prefix, qualifier = NULL) {
   }
   removed <- .template_removal(tl, parts$prefix, parts$qualifier)
   if (!is.null(removed)) {
-    stop(sub("-", ".", removed$name, fixed = TRUE), " was removed in ", removed$version, "; ", removed$note,
-         call. = FALSE)
+    # Classed, and carrying the entry, so open_job() can open a job already
+    # written from it without parsing the message or the name again.
+    stop(errorCondition(paste0(sub("-", ".", removed$name, fixed = TRUE), " was removed in ", removed$version, "; ",
+                               removed$note),
+                        class = "hvtiRtemplates_template_removed", removed = removed))
   }
   .select_template_row(tl, parts$prefix, parts$qualifier)
 }

@@ -265,6 +265,9 @@ test_that("open_job() opens a job already written from a removed template, as it
     # Another set of the same template has no job, and is still refused.
     expect_error(open_job("nb.boostmtree", "lvef", "other", root = root), "nb.boostmtree was removed in 1.7.0", fixed = TRUE)
   }
+  # Any other selection error keeps open_job()'s own prefix.
+  expect_error(open_job("nb.boostmtree", "lvef", "boost", root = root, qualifier = "x"),
+               "open_job(): template selection: name the template by its full name", fixed = TRUE)
 })
 
 test_that("import_job() refuses a removed template's job and says it still renders where it is", {

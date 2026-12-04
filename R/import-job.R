@@ -108,9 +108,8 @@ import_job <- function(path, subject = NULL, type = NULL, root = NULL, from, dir
   row <- tryCatch(
     .select_template(template_list(), fields$prefix, fields$qualifier),
     error = function(e) {
-      removed <- !is.null(.template_removal(template_list(), fields$prefix, fields$qualifier))
       stop("import_job(): ", conditionMessage(e),
-           if (removed) " import_job() scaffolds from the template, so it cannot import this job; render it in its own study.",
+           if (inherits(e, "hvtiRtemplates_template_removed")) " import_job() scaffolds from the template, so it cannot import this job; render it in its own study.",
            call. = FALSE)
     }
   )

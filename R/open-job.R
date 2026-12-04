@@ -50,7 +50,9 @@ open_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir) 
     error = function(e) {
       # A removed template's job already in the study still renders, as its
       # note says, so it opens as it stands; only a new one is refused.
-      kept <- .open_removed_job(prefix, qualifier, subject, type, root, conditionMessage(e))
+      kept <- if (inherits(e, "hvtiRtemplates_template_removed")) {
+        .open_removed_job(e$removed, subject, type, root, conditionMessage(e))
+      }
       if (is.null(kept)) stop("open_job(): ", conditionMessage(e), call. = FALSE)
       kept
     }
@@ -81,11 +83,9 @@ open_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir) 
 }
 
 # The existing job of a removed template, with a warning carrying the removal
-# note, or NULL when the name is not removed or no such job exists.
-.open_removed_job <- function(prefix, qualifier, subject, type, root, message) {
-  parts <- .split_template_name(prefix, qualifier)
-  removed <- .template_removal(template_list(), parts$prefix, parts$qualifier)
-  if (is.null(removed)) return(NULL)
+# note, or NULL when no such job exists. `removed` is the catalog entry the
+# removal error carries.
+.open_removed_job <- function(removed, subject, type, root, message) {
   .check_field("subject", subject, fn = "open_job")
   .check_field("type", type, fn = "open_job")
   kept <- .job_paths_removed(removed, subject, type, root)
