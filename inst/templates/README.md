@@ -330,9 +330,8 @@ report after that, with `run_job()`. Run each `bh` chunk the same way, one
 after another.
 
 `run_job()` and `submit_job()` start a report detached like this, from the
-console, but they are built for a report's `.qmd`. They do not refuse a runner;
-they would hand it to Quarto to render, which nothing tests, so do not give them
-one. [Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
+console, but only a report's `.qmd`: given a runner, they refuse it and print
+this terminal command with the runner's path filled in. [Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
 has a table of which to use when: the Render button or `render_job()` for a
 short report, `run_job()` for a long one, and this terminal command for a runner.
 
