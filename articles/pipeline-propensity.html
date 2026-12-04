@@ -168,9 +168,10 @@ score, to check that the match it is handed was made on it.</figcaption></figure
 </h3>
 <p><code>lp-mirror</code> reads the score bundle itself, so with its defaults it draws all patients and the patients under the matching weights. The matched figure needs the match flag:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">DATASET</span> <span class="op">&lt;-</span> <span class="st">"match_set"</span></span>
-<span><span class="va">MATCH</span>   <span class="op">&lt;-</span> <span class="st">"match"</span></span></code></pre></div>
-<p>With <code>MATCH &lt;- NULL</code>, the default, the matched figure is not drawn. The matched figure counts patients unweighted: for a 1:k match its control side holds up to <code>RATIO</code> controls per treated patient, so read it for overlap, and read balance from <code>dc-stddiff</code>.</p>
+<code class="sourceCode R"><span><span class="va">DATASET</span>      <span class="op">&lt;-</span> <span class="st">"match_set"</span></span>
+<span><span class="va">MATCH</span>        <span class="op">&lt;-</span> <span class="st">"match"</span></span>
+<span><span class="va">MATCH_WEIGHT</span> <span class="op">&lt;-</span> <span class="cn">NULL</span>        <span class="co"># "match_wt" when cm-match's RATIO is above 1</span></span></code></pre></div>
+<p>With <code>MATCH &lt;- NULL</code>, the default, the matched figure is not drawn. For a 1:k match, set <code>MATCH_WEIGHT &lt;- "match_wt"</code>. The matched figure then sums it, so each treated patient’s controls count as one patient, as they do in <code>dc-stddiff</code> and <code>cm-cox</code>. The job stops on a set that carries <code>match_wt</code> without it, because unweighted a 1:3 match would draw three controls under every treated patient.</p>
 <p>The weighted figure uses the matching weights saved in the score bundle, not <code>cm-match</code>’s <code>weight</code> column. The two can differ, because <code>cm-match</code>’s weights answer the <code>ESTIMAND</code> it was given.</p>
 </section><section class="level3"><h3 id="fit-the-outcome-cm-cox">5. Fit the outcome: <code>cm-cox</code>
 <a class="anchor" aria-label="anchor" href="#fit-the-outcome-cm-cox"></a>
