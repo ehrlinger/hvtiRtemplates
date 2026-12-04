@@ -1,6 +1,6 @@
-# nb-boostmtree is run here chunk by chunk, as the rf and hazard templates are.
+# The nb-boostmtree templates are run here chunk by chunk, as the rf and hazard templates are.
 
-nb_template <- function(name = "nb.boostmtree") {
+nb_template <- function(name = "nb.boostmtree_fit") {
   templates <- template_list()
   hit <- which(templates$name == name)
   if (length(hit) != 1L) stop("template '", name, "' found ", length(hit), " times", call. = FALSE)
@@ -8,7 +8,7 @@ nb_template <- function(name = "nb.boostmtree") {
 }
 
 # Evaluate chunks `labels` in `env`; `choices` overwrite edit-study-choices.
-nb_run <- function(labels, env, choices = list(), template = "nb.boostmtree") {
+nb_run <- function(labels, env, choices = list(), template = "nb.boostmtree_fit") {
   src <- readLines(nb_template(template), warn = FALSE)
   # "set" is the old name of the setup chunk, and a list that names both runs it once.
   for (label in unique(vapply(labels, setup_label, ""))) {  # nolint: object_usage_linter.
@@ -99,7 +99,7 @@ nb_env <- function(root, parent = globalenv()) {
     # partial.plot() is most of a chunk test's time, and nearly all of that is
     # its grid of 25 values per continuous covariate. Five still draws a curve,
     # and a factor is evaluated at its levels whatever n.points says. The
-    # rendered job in test-nb-boostmtree.R keeps the template's own call.
+    # rendered job in test-nb-boostmtree-fit.R keeps the template's own call.
     env$partial.plot <- function(object, ...) boostmtree::partial.plot(object, ..., n.points = 5)
   }
   if (requireNamespace("ggBoostedTrees", quietly = TRUE)) {
@@ -113,7 +113,7 @@ nb_env <- function(root, parent = globalenv()) {
 
 # The setup chunk without the lines that need a study or attach packages: what
 # is left is the version floors.
-nb_setup_code <- function(template = "nb.boostmtree") {
+nb_setup_code <- function(template = "nb.boostmtree_fit") {
   src <- readLines(nb_template(template), warn = FALSE)
   at <- which(trimws(src) == "#| label: setup")
   end <- at + which(src[(at + 1L):length(src)] == "```")[1L]
@@ -123,7 +123,7 @@ nb_setup_code <- function(template = "nb.boostmtree") {
 
 # The real packages are installed, so the mocked version is the only thing that
 # can trip each floor.
-nb_mocked_setup <- function(pkg, version, template = "nb.boostmtree") {
+nb_mocked_setup <- function(pkg, version, template = "nb.boostmtree_fit") {
   setup <- nb_setup_code(template)
   env <- new.env(parent = globalenv())
   testthat::local_mocked_bindings(

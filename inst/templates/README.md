@@ -52,7 +52,6 @@ refuses to overwrite an existing job.
 | `30_analyses/rhf-explain.qmd` | AUC over follow-up, hazard curves and VarPro importance over time for an `rhf` forest (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/nb-boostmtree_fit.qmd` | boosted multivariate trees for a response measured at each visit: the fit, with shadow covariates and optional refits, its error path and plateau, saved for the explain job | `30_analyses/` or `analyses/` |
 | `30_analyses/nb-boostmtree_explain.qmd` | importance pooled over repeated runs against shadow covariates, partial effects and trajectories for an `nb-boostmtree_fit` fit; never fits | `30_analyses/` or `analyses/` |
-| `30_analyses/nb-boostmtree.qmd` | deprecated in favor of `nb-boostmtree_fit` and `nb-boostmtree_explain`; removed in the release after | `30_analyses/` or `analyses/` |
 | `50_documents/ar.qmd` | analysis report: one research question answered from finished jobs, as numbered items with Methods, Results and Interpretation for researchers to choose from (in flight) | `50_documents/` or `documents/` |
 
 `dc-eda` and `dc-trends` were `dp-eda` and `dp-trends` until 2026-10-10, and
@@ -123,7 +122,7 @@ existing job by its file. Use `hs-setup` for one model's predictions against the
 each of them, or when one cohort is scored through a single model fitted on another (`GROUP <- NULL`). It also
 sets the deaths each group had against the deaths each model expects for it, and tests them, the one-sample
 log-rank, for a model the author confirms in `INDEPENDENT` was fitted on other patients. `hs-score` is for an `hm` model fitted on start/stop segments, which `hs-setup` refuses:
-it scores each segment at its own start, as the SAS jobs for a time-varying model do. `nb-boostmtree` is qualified from the start, because `nb` will also hold a BoostMLR job,
+it scores each segment at its own start, as the SAS jobs for a time-varying model do. The `nb` templates are qualified from the start, because `nb` will also hold a BoostMLR job,
 `nb-boostmlr`, which is still to come. The stage goes after the package, `nb-boostmtree_fit` and `nb-boostmtree_explain`, because the qualifier already names the package; `-` cannot appear in a qualifier, so the stage is joined by `_`.
 `lp` is qualified from its first template, `lp-mirror`, so a later `lp` shape, such as calibration, arrives as a
 qualifier of its own. The other prefixes here remain unqualified. A
@@ -462,7 +461,6 @@ as on a Mac without XQuartz.
 | bc, bh, bl, br | `<prefix>-frequencies` |
 | nb-boostmtree_fit | `nb-boostmtree_fit-error`, `-path`, `-calibration` |
 | nb-boostmtree_explain | `nb-boostmtree_explain-importance`, `-effects-<kind>-page-<NN>`, `-traces` |
-| nb-boostmtree (deprecated) | `nb-boostmtree-error`, `-path`, `-calibration`, `-importance`, `-effects-<kind>-page-<NN>`, `-traces` |
 | rfc-, rfr-, rfs-explain | `<template>-importance`, `-dependence-marginal-page-<NN>`, `-dependence-partial-page-<NN>`, and with `BANDS_B` above 0 `-importance-intervals` and `-dependence-partial-bands-page-<NN>` |
 | rfc-fit | `rfc-fit-diagnostics-error`, `-roc`; `rfc-fit-learning-stability`, `-error` |
 | rfr-fit | `rfr-fit-diagnostics-error`, `-predicted`; `rfr-fit-learning-stability`, `-error` |
@@ -613,8 +611,8 @@ A fit that runs for hours does not survive a Workbench session that times out,
 and a chunk run in the console dies with the session. Run such a job in the
 background instead, with `run_job()` (see "Running a long job" below):
 
-    hvtiRtemplates::run_job("analyses/nb.boostmtree.lvef.boost.qmd")
-    hvtiRtemplates::job_status("analyses/nb.boostmtree.lvef.boost.qmd")
+    hvtiRtemplates::run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+    hvtiRtemplates::job_status("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
 `run_job()` checks the job, then hands it to `submit_job()`, which renders it
 detached from the session;
@@ -651,10 +649,10 @@ first, lists every one it finds together, and starts nothing until they are clea
 
 From the study's R console:
 
-    hvtiRtemplates::run_job("analyses/nb.boostmtree.lvef.boost.qmd")
-    hvtiRtemplates::run_job("analyses/nb.boostmtree.lvef.boost.qmd", final = TRUE)
-    hvtiRtemplates::job_status("analyses/nb.boostmtree.lvef.boost.qmd")
-    hvtiRtemplates::cancel_job("analyses/nb.boostmtree.lvef.boost.qmd")
+    hvtiRtemplates::run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+    hvtiRtemplates::run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd", final = TRUE)
+    hvtiRtemplates::job_status("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+    hvtiRtemplates::cancel_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
 `final = TRUE` is the same as in `render_job()`. The render runs in a process that outlives the
 session, so you can close RStudio and come back to it with `job_status()`.
@@ -688,7 +686,7 @@ change. Fix everything listed and run the job again.
 
 `guard_memory()` names the Workbench profile that would hold the fit and, for a fit that runs
 on several cores, the largest core count that fits the session you are in. Its estimate for
-`nb-boostmtree_fit` (and the deprecated `nb-boostmtree`) is set so that it refuses the two fits measured being killed, COMMENCE in a
+`nb-boostmtree_fit` is set so that it refuses the two fits measured being killed, COMMENCE in a
 Default session and an ordinal fit in a Medium one. It is not verified between them or above
 them: nothing shows, for instance, that a Small session cannot hold COMMENCE, so the profile it
 names may be larger than the fit needs, and a fit it passes can still fail. Its coefficients are

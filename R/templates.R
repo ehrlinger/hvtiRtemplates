@@ -238,6 +238,57 @@ template_path <- function(prefix, qualifier = NULL) {
   if (nrow(hit) == 1L) hit else NULL
 }
 
+# The catalog's `removed` list: one row per template taken out of the package,
+# with the version that removed it, the folder its jobs were written to and the
+# note its error ends with, which names what replaced it. Names are the file
+# spelling, "dp-gfup". Empty when the catalog is absent or lists none.
+.template_removals <- function(path = system.file("extdata", "templates.json", package = "hvtiRtemplates")) {
+  fields <- c("name", "version", "folder", "note")
+  none <- as.data.frame(stats::setNames(rep(list(character(0)), length(fields)), fields), stringsAsFactors = FALSE)
+  if (!nzchar(path)) return(none)
+  rows <- jsonlite::fromJSON(path, simplifyVector = FALSE)$removed
+  if (!length(rows)) return(none)
+  # Every template lookup reads this list, so an entry missing a field would
+  # break them all with an error that names nothing; name the entry instead.
+  for (i in seq_along(rows)) {
+    bad <- fields[!vapply(fields, function(f) {
+      v <- rows[[i]][[f]]
+      is.character(v) && length(v) == 1L && !is.na(v) && nzchar(v)
+    }, logical(1))]
+    if (length(bad)) {
+      stop("template catalog: removed entry ", i, " (name '", paste(rows[[i]]$name, collapse = ", "),
+           "') needs one non-empty string for ", paste0("'", bad, "'", collapse = ", "), ".", call. = FALSE)
+    }
+  }
+  field <- function(f) vapply(rows, function(r) r[[f]], character(1))
+  as.data.frame(stats::setNames(lapply(fields, field), fields), stringsAsFactors = FALSE)
+}
+
+# The paths a job of a removed template was written to, in the period and dash
+# spellings, that exist. `removed` is .template_removal()'s row. open_job()
+# opens such a job as it stands rather than refuse it, since the note says it
+# still renders.
+.job_paths_removed <- function(removed, subject, type, root) {
+  old <- .split_template_name(removed$name[[1L]])
+  qualifier <- if (is.null(old$qualifier)) NA_character_ else old$qualifier
+  row <- data.frame(prefix = old$prefix, qualifier = qualifier, folder = removed$folder[[1L]],
+                    stringsAsFactors = FALSE)
+  paths <- c(.job_path(row, subject, type, root), .job_path_legacy(row, subject, type, root))
+  paths[file.exists(paths)]
+}
+
+# The removal of (prefix, qualifier), as a one-row data frame, or NULL. As for a
+# rename, a name still on disk is never treated as removed.
+.template_removal <- function(tl, prefix, qualifier) {
+  name <- paste0(prefix, if (!is.null(qualifier) && !is.na(qualifier)) paste0("-", qualifier))
+  on_disk <- !is.na(tl$prefix) & tl$prefix == prefix &
+    if (is.null(qualifier) || is.na(qualifier)) is.na(tl$qualifier) else !is.na(tl$qualifier) & tl$qualifier == qualifier
+  if (any(on_disk)) return(NULL)
+  removals <- .template_removals()
+  hit <- removals[removals$name == name, , drop = FALSE]
+  if (nrow(hit) == 1L) hit else NULL
+}
+
 # A job's own file name keeps the template's name from before a rename, as a
 # legacy SAS source does, and that name is the job's, not the caller's: it maps
 # to the renamed template without a word, so an old job still upgrades and
@@ -318,6 +369,11 @@ template_path <- function(prefix, qualifier = NULL) {
 # rename; the catalog's `renamed` list stays, so a job already written under
 # the old name is still found (.job_paths_renamed()) and a legacy SAS source
 # that carries it still migrates (.infer_template()).
+#
+# A removed template's name is refused with the catalog's note, which says what
+# replaced it. The `removed` list is kept apart from `renamed` on purpose: a
+# rename maps an old job to the new template, and a removed template's jobs
+# must never be rewritten from a replacement that holds only part of them.
 .select_template <- function(tl, prefix, qualifier = NULL) {
   .check_scalar_string("prefix", prefix)
   parts <- .split_template_name(prefix, qualifier)
@@ -325,6 +381,14 @@ template_path <- function(prefix, qualifier = NULL) {
   if (!is.null(renamed)) {
     stop(sub("-", ".", renamed$from, fixed = TRUE), " was renamed ", sub("-", ".", renamed$to, fixed = TRUE),
          ". ", renamed$note, call. = FALSE)
+  }
+  removed <- .template_removal(tl, parts$prefix, parts$qualifier)
+  if (!is.null(removed)) {
+    # Classed, and carrying the entry, so open_job() can open a job already
+    # written from it without parsing the message or the name again.
+    stop(errorCondition(paste0(sub("-", ".", removed$name, fixed = TRUE), " was removed in ", removed$version, "; ",
+                               removed$note),
+                        class = "hvtiRtemplates_template_removed", removed = removed))
   }
   .select_template_row(tl, parts$prefix, parts$qualifier)
 }

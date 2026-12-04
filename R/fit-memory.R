@@ -94,10 +94,11 @@
 # The upper bound is unknown: Penny's Large run (started 2026-10-22 13:26 on lri-r03) has not recorded a
 # peak, so whether 8 cores fits Large (threshold 138.2 GiB) is not asserted anywhere.
 # Below 2.0.13 the estimate is the 2.0.8 calibration, unchanged: a[continuous] = 2.6, growth for ordinal only,
-# any other family at the larger a. nb-boostmtree.qmd still accepts 2.0.8, and on 2.0.8 COMMENCE was killed in
-# a Default session that the 2.0.13 coefficients would admit it to. `version` defaults to the installed
-# boostmtree, so jobs already in studies, which call with five arguments, get the calibration for the version
-# they run; a version that cannot be read takes the 2.0.8 path, the larger estimate.
+# any other family at the larger a. A job scaffolded from the removed nb-boostmtree template still accepts
+# 2.0.8, and on 2.0.8 COMMENCE was killed in a Default session that the 2.0.13 coefficients would admit it to.
+# `version` defaults to the installed boostmtree, so jobs already in studies, which call with five arguments,
+# get the calibration for the version they run; a version that cannot be read takes the 2.0.8 path, the larger
+# estimate.
 .boostmtree_version <- function() {
   tryCatch(as.character(utils::packageVersion("boostmtree")), error = function(e) NA_character_)
 }

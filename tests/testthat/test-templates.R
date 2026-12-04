@@ -295,7 +295,7 @@ test_that("the hvtiRutilities helpers templates call are declared and exported",
     "label_map", "get_label",
     "cache_fit", "capture_provenance", "provenance_data", "publish_provenance",  # >= 1.3.1
     "register_data", "update_manifest",  # >= 1.5.3 (claims bd's build record)
-    "cache_would_fit",  # >= 1.5.11 (nb-boostmtree's memory guard asks whether the fit will run)
+    "cache_would_fit",  # >= 1.5.11 (nb-boostmtree_fit's memory guard asks whether the fit will run)
     "declare_data",  # >= 1.5.12 (bd names its working file in _study.yml on a first render)
     "proc_print"  # >= 1.5.17 (bd's named checks print rows to the console only)
     # register_data() and declare_data() are called with file =, >= 1.5.20,

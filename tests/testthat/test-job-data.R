@@ -1640,7 +1640,7 @@ test_that("a downstream job rebuilds a long join as its upstream job read it", w
 test_that("a KEY naming a joined column is checked on the joined rows, so a visit time may live only there", without_unjoined_warning({
   cfg <- join_study()
   # echo_date is in the joined dataset and not the cohort, as a visit time is
-  # for a repeated-measures job such as nb-boostmtree.
+  # for a repeated-measures job such as nb-boostmtree_fit.
   out <- read_job_data(cfg, id_col = "ccfid", key_cols = c("ccfid", "echo_date"), join = "echo")
   expect_identical(nrow(out$data), 3L)
   sel <- attr(out$record, "selection")

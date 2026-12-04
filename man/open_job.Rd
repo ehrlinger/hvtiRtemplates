@@ -54,7 +54,10 @@ A job scaffolded before 2026-10, named
 \verb{<subject>-<type>-<prefix>[-<qualifier>].qmd}, is found and opened
 under that name. So is a job scaffolded under a template's name before a
 rename, such as \verb{graphs/dp.trends.<subject>.<type>.qmd} for
-\code{dc.trends}, when the call names the new one.
+\code{dc.trends}, when the call names the new one. A job written from a
+template since removed, such as \verb{analyses/nb.boostmtree.<subject>.<type>.qmd},
+is opened as it stands, with a warning naming its replacement; only a new
+one is refused.
 The editor is opened only in an interactive session.
 }
 \examples{

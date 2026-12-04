@@ -13,7 +13,10 @@
 #' `<subject>-<type>-<prefix>[-<qualifier>].qmd`, is found and opened
 #' under that name. So is a job scaffolded under a template's name before a
 #' rename, such as `graphs/dp.trends.<subject>.<type>.qmd` for
-#' `dc.trends`, when the call names the new one.
+#' `dc.trends`, when the call names the new one. A job written from a
+#' template since removed, such as `analyses/nb.boostmtree.<subject>.<type>.qmd`,
+#' is opened as it stands, with a warning naming its replacement; only a new
+#' one is refused.
 #' The editor is opened only in an interactive session.
 #'
 #' @inheritParams add_job
@@ -44,8 +47,17 @@ open_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir) 
   root <- if (is.null(root)) .default_study_root("open_job") else hvtiRutilities::study_root(root)
   row <- tryCatch(
     .select_template(template_list(), prefix, qualifier),
-    error = function(e) stop("open_job(): ", conditionMessage(e), call. = FALSE)
+    error = function(e) {
+      # A removed template's job already in the study still renders, as its
+      # note says, so it opens as it stands; only a new one is refused.
+      kept <- if (inherits(e, "hvtiRtemplates_template_removed")) {
+        .open_removed_job(e$removed, subject, type, root, conditionMessage(e))
+      }
+      if (is.null(kept)) stop("open_job(): ", conditionMessage(e), call. = FALSE)
+      kept
+    }
   )
+  if (is.character(row)) return(.open_in_editor(row))
   .check_field("subject", subject, fn = "open_job")
   .check_field("type", type, fn = "open_job")
   .warn_if_deprecated(row, "open_job")
@@ -68,6 +80,19 @@ open_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir) 
     )
   }
   .open_in_editor(out)
+}
+
+# The existing job of a removed template, with a warning carrying the removal
+# note, or NULL when no such job exists. `removed` is the catalog entry the
+# removal error carries.
+.open_removed_job <- function(removed, subject, type, root, message) {
+  .check_field("subject", subject, fn = "open_job")
+  .check_field("type", type, fn = "open_job")
+  kept <- .job_paths_removed(removed, subject, type, root)
+  if (!length(kept)) return(NULL)
+  warning(warningCondition(paste0("open_job(): ", message, " Opening the existing '", kept[[1L]], "' unchanged."),
+                           class = "hvtiRtemplates_removed"))
+  kept[[1L]]
 }
 
 # utils::file.edit() opens the RStudio source pane when RStudio is running and

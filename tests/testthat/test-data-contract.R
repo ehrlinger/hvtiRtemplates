@@ -11,7 +11,7 @@ pending_contract_families <- setdiff(template_stems(), c(
   "lm-balancing_count", "lm-binary", "lm-checkpred", "lm-nominal", "lm-ordinal",
   "lm-propensity_binary", "lm-propensity_nominal", "lm-propensity_ordinal", "rm-balancing_continuous", "rm-linear",
   "rfs-fit", "rfs-explain", "rfc-fit", "rfc-explain", "rfr-fit", "rfr-explain",
-  "bl", "br", "bc", "bh", "nb-boostmtree", "nb-boostmtree_fit", "nb-boostmtree_explain"
+  "bl", "br", "bc", "bh", "nb-boostmtree_fit", "nb-boostmtree_explain"
 ))
 
 template_chunk <- function(src, label) {
@@ -44,8 +44,8 @@ expected_defaults <- function(name) {
   # hm, hp and hs also take their time-to-event settings from upstream;
   # hs-concordance takes them from the hm models it reads.
   if (name %in% c("hm", "hp", "hs-setup", "hs-score", "hs-concordance")) out <- c(out, TIME = "TIME <- NULL", EVENT = "EVENT <- NULL")
-  # nb-boostmtree reads one row per visit, so the ID alone is not unique.
-  if (name %in% c("nb-boostmtree", "nb-boostmtree_fit")) out[["KEY"]] <- "KEY <- c(ID, TIME)"
+  # nb-boostmtree_fit reads one row per visit, so the ID alone is not unique.
+  if (name == "nb-boostmtree_fit") out[["KEY"]] <- "KEY <- c(ID, TIME)"
   out
 }
 

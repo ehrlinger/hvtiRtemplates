@@ -45,6 +45,6 @@ by giving \code{\link[=job_status]{job_status()}} or \code{\link[=cancel_job]{ca
 \examples{
 # Not run by check: it would start a real render.
 \dontrun{
-submit_job("analyses/nb.boostmtree.lvef.boost.qmd")
+submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 }
 }

@@ -93,7 +93,8 @@ test_that("an NA need cannot be estimated and passes", {
 })
 
 test_that("below 2.0.13 the estimate is the 2.0.8 calibration, unchanged", {
-  # nb-boostmtree.qmd still accepts 2.0.8. COMMENCE on 2.0.8 (1,391 / 4,771 / continuous / 8 cores / M = 1000)
+  # A job scaffolded from the removed nb-boostmtree template still accepts 2.0.8.
+  # COMMENCE on 2.0.8 (1,391 / 4,771 / continuous / 8 cores / M = 1000)
   # was killed in Default; the 2.0.8 estimate keeps it out, the 2.0.13 one would let it in.
   old <- .boostmtree_need_gib(1391, 4771, "continuous", 8, 1000, version = "2.0.8")
   expect_equal(old, 1 + 8 * 2.6 * 1.391^1.7, tolerance = 1e-6)
