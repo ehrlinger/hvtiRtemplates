@@ -20,8 +20,8 @@
   (Austin 2011), as `hvtiRpropensity::ps_match()` computes it. Neither enters the
   combined rule. The mirror histogram shades by it, every patient white and the
   patients with a partner in the arm's color, the first arm above the axis.
-  `vt-explain` shows the contrast under it as it does under each `elig_*` rule.
-- `vt-fit` reads its eligibility from that set, named in `ELIG_SET`, and no
+  `vt-survival_explain` shows the contrast under it as it does under each `elig_*` rule.
+- `vt-survival_fit` reads its eligibility from that set, named in `ELIG_SET`, and no
   longer judges it. It stops when a patient it models is missing from the set
   or sits in the other arm there, or when the set was judged on another
   imputation (`IMPUTATION`, `IMPUTATION_USE`) than the one it reads, and counts
@@ -29,10 +29,10 @@
   eligibility alone.
 - `upgrade_job()` splits a `vt-fit` job from before this change: its
   eligibility choices go to a new `vt-eligibility` job beside it, and the
-  upgraded `vt-fit` reads that job's set through `ELIG_SET`, set under an
+  upgraded `vt-survival_fit` reads that job's set through `ELIG_SET`, set under an
   `EDIT:` marker. A job that judged eligibility alone becomes the
-  `vt-eligibility` job, and no `vt-fit` is written.
+  `vt-eligibility` job, and no `vt-survival_fit` is written.
 - A job's run sheet no longer lists every upstream job of its catalog row as a
   prerequisite of a read whose file it cannot see: when the read's rebuild text
-  names one of them, only that one is listed. `vt-fit`'s sheet said to render
+  names one of them, only that one is listed. `vt-survival_fit`'s sheet said to render
   `vp-fit` first, though its screen is optional.
