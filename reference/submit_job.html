@@ -64,7 +64,7 @@ session that times out takes a console run with it.</p>
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Character(1). The job's <code>.qmd</code> file.</p></dd>
+<dd><p>Character(1). The job's <code>.qmd</code> file, or a runner's <code>.runner.R</code>.</p></dd>
 
 
 <dt id="arg-final">final<a class="anchor" aria-label="anchor" href="#arg-final"></a></dt>
@@ -98,6 +98,20 @@ given the same name is another run, and the same job rendered to another
 name is another run: both can be submitted, and each is followed and stopped
 by giving <code><a href="job_status.html">job_status()</a></code> or <code><a href="cancel_job.html">cancel_job()</a></code> the same
 <code>output_file</code>. Quarto still renders one job at a time in a study.</p>
+<p>Given a runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, it runs the
+runner instead of a render: a child <code>Rscript</code> of the R that called
+<code>submit_job()</code>, started from the study root, as the terminal command in
+the runner's header does. The run is recorded <code>finished</code> when the runner
+exits with status 0 and <code>failed</code> otherwise, in <code>&lt;stem&gt;@runner.run.yml</code>
+with its output in <code>&lt;stem&gt;@runner.run.log</code>, apart from its report's run
+files. <code>final</code>, <code>params</code> and <code>output_file</code> are for a report and are
+refused for a runner. A runner takes no Quarto lock, so other reports in
+the study render while it runs; its own report, which reads what it saves,
+is refused by <code><a href="render_job.html">render_job()</a></code>, <code>submit_job()</code> and <code><a href="run_job.html">run_job()</a></code> while the
+runner is submitted or running. The other way round, a runner is refused
+while its report, or an <code>output_file</code> render of it, is submitted or
+running. The two submits share the runner's <code>.run.lock</code>, so a runner and
+its report started at the same moment cannot both pass that check.</p>
     </div>
 
     <div class="section level2">

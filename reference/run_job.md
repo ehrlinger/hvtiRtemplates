@@ -35,7 +35,7 @@ run_job(
 
 - path:
 
-  Character(1). The job's `.qmd` file.
+  Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 
 - final:
 
@@ -99,6 +99,17 @@ and
 [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
 the same `output_file` to follow or stop it. The checks above apply to
 each run, and Quarto still renders one job at a time in a study.
+
+Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
+that apply to a plain R script are run: the R version, the study's
+packages (the always-needed set, since a runner has no setup chunk to
+read them from) that the runner is not already running, and that its
+report is not rendering, since the runner would replace what the report
+reads. It is then submitted with
+[`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md),
+and `run_job()` returns at once with its status, since a runner has no
+in-render checks to wait for. `final`, `params` and `output_file` are
+refused for a runner.
 
 ## See also
 

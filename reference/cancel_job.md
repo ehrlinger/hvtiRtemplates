@@ -24,7 +24,8 @@ cancel_job(
 
 - path:
 
-  Character(1). The job's `.qmd` file.
+  Character(1). The job's `.qmd` file, or a runner's `.runner.R`, whose
+  child `Rscript` is stopped with the rest of its run.
 
 - grace:
 

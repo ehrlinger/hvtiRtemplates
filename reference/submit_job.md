@@ -17,7 +17,7 @@ submit_job(path, final = FALSE, params = NULL, output_file = NULL)
 
 - path:
 
-  Character(1). The job's `.qmd` file.
+  Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 
 - final:
 
@@ -60,6 +60,25 @@ or
 [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
 the same `output_file`. Quarto still renders one job at a time in a
 study.
+
+Given a runner, `<prefix>.<subject>.<type>.runner.R`, it runs the runner
+instead of a render: a child `Rscript` of the R that called
+`submit_job()`, started from the study root, as the terminal command in
+the runner's header does. The run is recorded `finished` when the runner
+exits with status 0 and `failed` otherwise, in `<stem>@runner.run.yml`
+with its output in `<stem>@runner.run.log`, apart from its report's run
+files. `final`, `params` and `output_file` are for a report and are
+refused for a runner. A runner takes no Quarto lock, so other reports in
+the study render while it runs; its own report, which reads what it
+saves, is refused by
+[`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md),
+`submit_job()` and
+[`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+while the runner is submitted or running. The other way round, a runner
+is refused while its report, or an `output_file` render of it, is
+submitted or running. The two submits share the runner's `.run.lock`, so
+a runner and its report started at the same moment cannot both pass that
+check.
 
 ## Examples
 

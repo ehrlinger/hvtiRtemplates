@@ -129,22 +129,32 @@ file’s selection path and, step by step, the variables in the model and
 those not in it. Until the runner has run, the report’s selection
 section says so and names the runner.
 
-⚠️ **Start the runner from a terminal on the server, not with
+⚠️ **Start the runner in the background, not with
 [`source()`](https://rdrr.io/r/base/source.html) in RStudio.** A
 selection over 42 candidates took five hours, and a sourced run ends
 with the RStudio or Posit Workbench session that started it, at a time
-limit or a dropped connection, and that run saves nothing. From the
-study root, so that its `.Rprofile` activates the study’s packages, and
-with the R the study’s library was built for:
+limit or a dropped connection, and that run saves nothing. Submit it
+from the console instead:
 
-``` sh
-nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/hm.<subject>.<type>.runner.R \
-  > <folder>/hm.<subject>.<type>.runner.log 2>&1 &
+``` r
+
+hvtiRtemplates::submit_job("<folder>/hm.<subject>.<type>.runner.R")
 ```
 
-The templates README, “Run a runner from a terminal on the server”,
-explains each part of that line and how to follow the run. `bh`’s runner
-is started the same way.
+It runs detached, as a child `Rscript` of your session’s R, from the
+study root, so the study’s `.Rprofile` activates its packages. Follow it
+with
+[`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+on the same path and stop it with
+[`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md).
+While it runs, the `hm` report is refused, because it reads
+`hm-selection.rds`; render it once
+[`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+reads `finished`. Where
+[`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+is not available, the templates README, “Run a runner from a terminal on
+the server”, gives the terminal command and how to follow that run.
+`bh`’s runner is started the same way.
 
 Set the runner’s `CANDIDATES`, the pool the selection draws from, and
 its `SLENTRY`, `SLSTAY`, `MAX_STEPS` and `DIRECTION`, from the SAS

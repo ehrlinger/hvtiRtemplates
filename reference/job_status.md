@@ -11,6 +11,10 @@ after the last submitted run or with none, is reported from that file
 alone. A progress file older than the run the status file records is
 ignored.
 
+Given a runner, `<stem>.runner.R`, it reads the runner's own status,
+`<stem>@runner.run.yml`. A runner keeps no progress file, so the printed
+line names its log, `<stem>@runner.run.log`, instead.
+
 ## Usage
 
 ``` r
@@ -21,7 +25,7 @@ job_status(path, quiet = FALSE, output_file = NULL)
 
 - path:
 
-  Character(1). The job's `.qmd` file.
+  Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 
 - quiet:
 

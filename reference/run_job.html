@@ -98,7 +98,7 @@ left in a log.</p>
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Character(1). The job's <code>.qmd</code> file.</p></dd>
+<dd><p>Character(1). The job's <code>.qmd</code> file, or a runner's <code>.runner.R</code>.</p></dd>
 
 
 <dt id="arg-final">final<a class="anchor" aria-label="anchor" href="#arg-final"></a></dt>
@@ -149,6 +149,14 @@ each report and each run apart; give <code><a href="job_status.html">job_status(
 <code><a href="cancel_job.html">cancel_job()</a></code> the same <code>output_file</code> to follow or stop it.
 The checks above apply to each run, and Quarto still renders one job at a
 time in a study.</p>
+<p>Given a runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, only the checks
+that apply to a plain R script are run: the R version, the study's packages
+(the always-needed set, since a runner has no setup chunk to read them from)
+that the runner is not already running, and that its report is not
+rendering, since the runner would replace what the report reads. It is then submitted with
+<code><a href="submit_job.html">submit_job()</a></code>, and <code>run_job()</code> returns at once with its status,
+since a runner has no in-render checks to wait for. <code>final</code>, <code>params</code>
+and <code>output_file</code> are refused for a runner.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

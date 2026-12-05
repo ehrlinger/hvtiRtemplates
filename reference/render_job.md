@@ -158,6 +158,12 @@ with no owner file. Delete it once no render is running in the study, on
 any node. The lock is the study's, so a renamed copy of the job meets
 the same one.
 
+A runner, `<prefix>.<subject>.<type>.runner.R`, is refused: it is a
+plain R script, so start it with
+[`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+instead. A report whose runner is submitted or running is refused too,
+naming the runner, because the report reads what the runner saves.
+
 ## See also
 
 [`open_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/open_job.md)

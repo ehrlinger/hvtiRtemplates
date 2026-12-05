@@ -187,6 +187,10 @@ keep a heartbeat, a <code>.takeover</code> directory left by a render that stopp
 taking over a dead one, and a lock with no owner file. Delete it once no render
 is running in the study, on any node. The lock is the study's, so a renamed
 copy of the job meets the same one.</p>
+<p>A runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, is refused: it is a plain R
+script, so start it with <code><a href="submit_job.html">submit_job()</a></code> instead. A report whose runner is
+submitted or running is refused too, naming the runner, because the report
+reads what the runner saves.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
