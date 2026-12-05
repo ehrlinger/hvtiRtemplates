@@ -7,7 +7,7 @@
 job_status(path, quiet = FALSE, output_file = NULL)
 }
 \arguments{
-\item{path}{Character(1). The job's \code{.qmd} file.}
+\item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R}.}
 
 \item{quiet}{Logical(1). \code{FALSE}, the default, prints a one-line summary. The summary is
 the function's result rather than an informational message, so the family option \code{hvti.quiet}
@@ -46,6 +46,10 @@ end, so a recorded \code{running} is checked against the process itself.
 A render also keeps \verb{<job>.run.progress}, read here; a render started
 without \code{\link[=submit_job]{submit_job()}}, after the last submitted run or with none, is reported from that file alone.
 A progress file older than the run the status file records is ignored.
+
+Given a runner, \verb{<stem>.runner.R}, it reads the runner's own status,
+\verb{<stem>@runner.run.yml}. A runner keeps no progress file, so the printed
+line names its log, \verb{<stem>@runner.run.log}, instead.
 }
 \details{
 A long step writes a line to the render log at most every

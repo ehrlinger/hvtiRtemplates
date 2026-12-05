@@ -133,6 +133,11 @@ keep a heartbeat, a \code{.takeover} directory left by a render that stopped whi
 taking over a dead one, and a lock with no owner file. Delete it once no render
 is running in the study, on any node. The lock is the study's, so a renamed
 copy of the job meets the same one.
+
+A runner, \verb{<prefix>.<subject>.<type>.runner.R}, is refused: it is a plain R
+script, so start it with \code{\link[=submit_job]{submit_job()}} instead. A report whose runner is
+submitted or running is refused too, naming the runner, because the report
+reads what the runner saves.
 }
 \examples{
 \donttest{

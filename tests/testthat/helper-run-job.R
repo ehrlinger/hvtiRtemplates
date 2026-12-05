@@ -11,6 +11,20 @@ lock_study <- function(r = "4.5.3", pkgs = list(quarto = "1.4.4", knitr = "1.48"
   root
 }
 
+# A set-up study with an hm report, its runner and another report beside them. `code` is the runner's body.
+runner_study <- function(code = "1", env = parent.frame()) {
+  root <- lock_study(env = env)
+  dir <- file.path(root, "analyses")
+  report <- file.path(dir, "hm.overall.dead.qmd")
+  writeLines("---\ntitle: x\n---", report)
+  runner <- file.path(dir, "hm.overall.dead.runner.R")
+  writeLines(code, runner)
+  other <- file.path(dir, "hz.overall.dead.qmd")
+  writeLines("---\ntitle: y\n---", other)
+  list(root = normalizePath(root, winslash = "/"), report = normalizePath(report, winslash = "/"),
+       runner = normalizePath(runner, winslash = "/"), other = normalizePath(other, winslash = "/"))
+}
+
 status_job <- function(env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
   job <- file.path(dir, "nb.boostmtree.x.boost.qmd")

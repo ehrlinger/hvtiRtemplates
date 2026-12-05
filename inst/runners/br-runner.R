@@ -6,17 +6,23 @@
 # before rendering the report. Every study choice is marked by an EDIT marker
 # below; work each marker and delete it.
 #
-# It runs for hours, so start it from a terminal on the server, never with
-# source() in an RStudio console: a session time limit or a dropped connection
-# ends a sourced run, and that run saves nothing. From the study root, with the
-# R the study's library was built for:
+# It runs for hours, so start it in the background, never with source() in an
+# RStudio console: a session time limit or a dropped connection ends a sourced
+# run, and that run saves nothing. From an R console in the study, run
+# hvtiRtemplates::submit_job("<folder>/br.<subject>.<type>.runner.R").
+# It runs detached, from the study root and with the R of the session that
+# submitted it, so it outlives that session. Follow it with job_status() on the
+# same path, which names its log, <folder>/br.<subject>.<type>@runner.run.log,
+# and stop it with cancel_job(). Where submit_job() is not available, start it
+# from a terminal on the server instead, from the study root, with the R the
+# study's library was built for:
 #
 #   nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/br.<subject>.<type>.runner.R \
 #     > <folder>/br.<subject>.<type>.runner.log 2>&1 &
 #
-# The study root's .Rprofile activates the study's packages, which is why the
-# command starts there. inst/templates/README.md in hvtiRtemplates, "Run a
-# runner from a terminal on the server", explains each part and how to follow the run.
+# The study root's .Rprofile activates the study's packages, which is why both
+# start there. inst/templates/README.md in hvtiRtemplates, "Run a runner from a
+# terminal on the server", explains each part and how to follow the run.
 #
 # Two things here are the data contract and must survive your edits. The
 # runner reads its rows with hvtiRtemplates::read_job_data(), and it saves the
