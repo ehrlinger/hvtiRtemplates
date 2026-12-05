@@ -19,8 +19,8 @@ test_that("a runner is refused with the terminal command that starts it", {
     expect_match(msg, paste0("^", fn, "\\(\\): "), info = fn)
     expect_match(msg, "'hm.overall.dead.runner.R' is a runner", fixed = TRUE, info = fn)
     expect_match(msg, "nohup env -u R_HOME /opt/R/<version>/bin/Rscript", fixed = TRUE, info = fn)
-    expect_match(msg, paste0(normalizePath(runner, winslash = "/"), " > "), fixed = TRUE, info = fn)
-    expect_match(msg, "hm.overall.dead.runner.log 2>&1 &", fixed = TRUE, info = fn)
+    expect_match(msg, paste0(shQuote(normalizePath(runner, winslash = "/"), type = "sh"), " > "), fixed = TRUE, info = fn)
+    expect_match(msg, "hm.overall.dead.runner.log' 2>&1 &", fixed = TRUE, info = fn)
     expect_match(msg, "Run a runner from a terminal on the server", fixed = TRUE, info = fn)
   }
 })
@@ -29,7 +29,17 @@ test_that("the runner command names the runner by its absolute path, whatever th
   runner <- guard_file("hm.overall.dead.runner.R")
   withr::local_dir(dirname(runner))
   msg <- conditionMessage(expect_error(run_job(basename(runner))))
-  expect_match(msg, paste0("Rscript ", normalizePath(runner, winslash = "/"), " > "), fixed = TRUE)
+  expect_match(msg, paste0("Rscript ", shQuote(normalizePath(runner, winslash = "/"), type = "sh"), " > "), fixed = TRUE)
+})
+
+test_that("the runner command quotes a path with a space, so the shell keeps it one argument", {
+  dir <- file.path(withr::local_tempdir(), "Study Name")
+  dir.create(dir)
+  runner <- file.path(dir, "hm.overall.dead.runner.R")
+  writeLines("1", runner)
+  msg <- conditionMessage(expect_error(run_job(runner)))
+  path <- normalizePath(runner, winslash = "/")
+  expect_match(msg, paste0("Rscript '", path, "' > '", sub("[.]R$", ".log", path), "' 2>&1 &"), fixed = TRUE)
 })
 
 test_that("any other file that is not a .qmd is refused", {

@@ -5,9 +5,11 @@
   if (grepl("[.]qmd$", path)) return(invisible(path))
   name <- basename(path)
   if (grepl("[.]runner[.]R$", name)) {
-    # Absolute, because the command runs from the study root, not from where the caller is.
+    # Absolute, because the command runs from the study root, not from where the caller is. Quoted for sh, so a
+    # folder with a space in its name stays one argument.
     path <- normalizePath(path, winslash = "/")
-    log <- sub("[.]R$", ".log", path)
+    log <- shQuote(sub("[.]R$", ".log", path), type = "sh")
+    path <- shQuote(path, type = "sh")
     stop(fn, "(): '", name, "' is a runner, which runs for hours as a plain R script; ", fn, "() renders a ",
          "report's .qmd. Start the runner from a terminal on the server, in the study root, with the R the study's ",
          "library was built for:\n  nohup env -u R_HOME /opt/R/<version>/bin/Rscript ", path, " > ", log, " 2>&1 &\n",
