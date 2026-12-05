@@ -104,6 +104,14 @@ gallery_family(
       "^MATCH <- " = "MATCH <- \"match_pair\"",
       "^ID <- " = "ID <- \"patient_id\""
     )),
+    # cm-match matches on the approach-propensity score from its own set, and
+    # cm-cox fits death on the match. The gallery leaves REGISTER FALSE, so
+    # cm-cox reads the unregistered draft file, as a draft render may.
+    "cm-match" = list(subject = "approach", type = "propensity"),
+    "cm-cox" = list(subject = "death", type = "matched", choices = list(
+      "^DATASET <- " = "DATASET <- \"match_set.rds\"",
+      "^MODEL_SET <- " = "MODEL_SET <- \"approach-propensity\""
+    )),
     "lm-propensity_ordinal" = list(subject = "valvesize", type = "propensity", choices = c(lm_id, list(
       "^DATASET <- " = "DATASET <- \"built\"",
       "^TREATMENT <- " = "TREATMENT <- \"valve_size\"",

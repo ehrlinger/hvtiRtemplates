@@ -179,7 +179,7 @@ concordance_upstream <- function(root, job) {
     rows <- list(
       "^ID <- \"ccfid\"$" = "ID <- \"patient_id\"",
       "^WHERE <- NULL$" = sprintf("WHERE <- quote(%s & approach == \"%s\")", hazard_where, g),
-      "^EXPECTED <- list\\(n = NA_integer_" = concordance_counts(root, g)
+      "^EXPECTED <- (NULL$|list\\(n = NA_integer_)" = concordance_counts(root, g)
     )
     hz <- set_choices(add_job("hz", "dead", g, root = root), c(rows, concordance_hz_choices))
     # hm takes its counts from this group's hz.rds, so only the SAS job is set.
@@ -200,10 +200,10 @@ gallery_family(
   jobs = list(
     ac = list(subject = "dead", type = "hz", choices = c(hazard_rows, hazard_counts, list(
       "^STRATA <- NULL$" = "STRATA <- c(\"lvef_grp\", \"hx_chf\")",
-      "^#   d\\$lvef_grp <- 3L$" = "d$lvef_grp <- 3L",
-      "^#   d\\$lvef_grp\\[which\\(d\\$lvef < 50\\)\\] <- 2L$" = "d$lvef_grp[which(d$lvef < 50)] <- 2L",
-      "^#   d\\$lvef_grp\\[which\\(d\\$lvef < 40\\)\\] <- 1L$" = "d$lvef_grp[which(d$lvef < 40)] <- 1L",
-      "^#   d\\$lvef_grp\\[is.na\\(d\\$lvef\\)\\] <- NA$" = "d$lvef_grp[is.na(d$lvef)] <- NA",
+      "^#   ac_data\\$lvef_grp <- 3$" = "ac_data$lvef_grp <- 3",
+      "^#   ac_data\\$lvef_grp\\[which\\(ac_data\\$lvef < 50\\)\\] <- 2$" = "ac_data$lvef_grp[which(ac_data$lvef < 50)] <- 2",
+      "^#   ac_data\\$lvef_grp\\[which\\(ac_data\\$lvef < 40\\)\\] <- 1$" = "ac_data$lvef_grp[which(ac_data$lvef < 40)] <- 1",
+      "^#   ac_data\\$lvef_grp\\[is.na\\(ac_data\\$lvef\\)\\] <- NA$" = "ac_data$lvef_grp[is.na(ac_data$lvef)] <- NA",
       "^DERIVED <- NULL$" = "DERIVED <- c(lvef_grp = \"lvef\")"
     ))),
     hz = list(subject = "dead", type = "hz", choices = c(hazard_rows, hazard_counts, hazard_hz_choices)),
