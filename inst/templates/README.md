@@ -295,8 +295,31 @@ Every runner is a long job: one `hm` selection over 42 candidates took five
 hours, and a `bh` screen is days of compute, run in chunks. A runner started
 with `source()` in an RStudio or Posit Workbench console lives only as long as
 that session, so a session time limit, a dropped connection or a closed browser
-tab ends it, and no result file is written. Start it in the background from a
-terminal instead, where it keeps running after you log out:
+tab ends it, and no result file is written. Start it in the background instead,
+where it keeps running after you log out. From an R console in the study:
+
+```r
+hvtiRtemplates::submit_job("<folder>/<prefix>.<subject>.<type>.runner.R")
+```
+
+`submit_job()` returns at once. It starts the runner detached, as a child
+`Rscript` of the R that called it, from the study root, so the study's
+`.Rprofile` activates its packages. Follow it with `job_status()` on the same
+path, which reads `running`, `finished` or `failed` and names its log,
+`<folder>/<prefix>.<subject>.<type>@runner.run.log`; stop it with
+`cancel_job()`, and that run saves nothing. `run_job()` does the same after
+checking the R version, the study's packages and that the runner is not already
+running. While a runner is running, its own report is refused by `run_job()`,
+`submit_job()` and `render_job()`, because the report reads what the runner
+saves, and while the report is rendering the runner is refused, because it
+would replace what the report reads; every other report in the study renders as usual. A runner prints little
+while it works, so a quiet log is not a stalled one. Once `job_status()` reads
+`finished`, render the report with `run_job()`. Run each `bh` chunk the same
+way, one after another. `render_job()` refuses a runner: rendering is the one
+thing a runner is not.
+
+Where `submit_job()` is not available, start the runner from a terminal on the
+server:
 
 ```sh
 cd <study root>
@@ -305,7 +328,7 @@ nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/<prefix>.<subject>.<ty
 ```
 
 Three parts of that line matter, and each fails quietly or confusingly if left
-out:
+out. `submit_job()` takes care of all three:
 
 - **Start in the study root.** `Rscript` reads the `.Rprofile` of the directory
   it starts in, and the study root's `.Rprofile` is what activates the study's
@@ -319,21 +342,15 @@ out:
 - **`nohup` and the trailing `&`** detach it from the terminal, and the
   redirect keeps its messages in a log beside the job.
 
-Follow it with `tail -f <folder>/<prefix>.<subject>.<type>.runner.log`, which
-Ctrl-C leaves without stopping the run, and check it is alive with
-`ps -p <pid>`, the number the shell printed when it started; stop it with `kill <pid>`, and
-that run saves nothing. `job_status()` and `cancel_job()` do not see a runner,
-because nothing records a status file for one. A runner prints
-little while it works, so a quiet log is not a stalled one. It is done when its
-result file in the set's estimates folder has a new time stamp; render the
-report after that, with `run_job()`. Run each `bh` chunk the same way, one
-after another.
-
-`run_job()` and `submit_job()` start a report detached like this, from the
-console, but only a report's `.qmd`: given a runner, they refuse it and print
-this terminal command with the runner's path filled in. [Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
+A runner started this way is invisible to `job_status()` and `cancel_job()`,
+because nothing records a status file for it. Follow it with
+`tail -f <folder>/<prefix>.<subject>.<type>.runner.log`, which Ctrl-C leaves
+without stopping the run, and check it is alive with `ps -p <pid>`, the number
+the shell printed when it started; stop it with `kill <pid>`. It is done when
+its result file in the set's estimates folder has a new time stamp.
+[Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
 has a table of which to use when: the Render button or `render_job()` for a
-short report, `run_job()` for a long one, and this terminal command for a runner.
+short report, `run_job()` for a long one, and `submit_job()` for a runner.
 
 **A job scaffolded before its runner shipped has no runner, and nothing adds one
 for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after

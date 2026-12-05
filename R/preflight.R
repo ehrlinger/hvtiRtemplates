@@ -329,10 +329,54 @@
   .check("provenance", FALSE, problem$message, problem$fix)
 }
 
+# A report's runner, running or about to: the report reads what the runner saves, so a render of it now would read a
+# selection that is missing or stale. Only this report is held: a runner takes no Quarto lock, so other reports render.
+.check_own_runner <- function(path, root) {
+  key <- .run_key(sub("[.]qmd$", ".runner.R", path))
+  st <- tryCatch(job_status(key, quiet = TRUE), error = function(e) NULL)  # an unreadable file must not stop preflight
+  if (is.null(st) || !st$state %in% c("running", "submitted")) return(.check("own_runner", TRUE))
+  rel <- .study_rel(key, root)
+  .check("own_runner", FALSE,
+         sprintf("this report's runner, %s, is %s%s; the report reads what it saves, so render it once the runner has finished.",
+                 .run_name(rel), st$state, if (.on_other_host(st)) paste(" on host", st$host) else ""),
+         sprintf("Follow it with hvtiRtemplates::job_status(%s), or stop it with hvtiRtemplates::cancel_job(%s).",
+                 .run_arg(key, rel), .run_arg(key, rel)))
+}
+
+# render_job() and submit_job() refuse a report while its runner runs, as run_job() does through the check above.
+.refuse_own_runner <- function(path, root, fn) {
+  ck <- .check_own_runner(path, root)
+  if (!ck$ok) .abort(fn, "(): ", ck$message, " ", ck$fix, class = "run_refused")
+  invisible(path)
+}
+
+# A runner's report, rendering or about to, its output_file variants included: the runner would replace what the
+# report is reading, so the report would draw a selection that is missing or half written.
+.check_own_report <- function(runner, root) {
+  report <- sub("[.]runner[.]R$", ".qmd", runner)
+  stem <- paste0(sub("[.]qmd$", "", basename(report)), "@")
+  keys <- .jobs_with_run_files(dirname(report))
+  keys <- unique(c(report, keys[dirname(.norm_path(keys)) == dirname(.norm_path(report)) &
+                                  startsWith(basename(keys), stem) & !.is_runner_key(keys)]))
+  for (key in keys) {
+    st <- tryCatch(job_status(key, quiet = TRUE), error = function(e) NULL)  # an unreadable file must not stop preflight
+    if (is.null(st) || !st$state %in% c("running", "submitted")) next
+    rel <- .study_rel(key, root)
+    return(.check("own_report", FALSE,
+                  sprintf(paste("this runner's report, %s, is %s%s; the runner would replace what it reads, so start the",
+                                "runner once the report has finished."),
+                          rel, st$state, if (.on_other_host(st)) paste(" on host", st$host) else ""),
+                  sprintf("Follow it with hvtiRtemplates::job_status(%s), or stop it with hvtiRtemplates::cancel_job(%s).",
+                          .run_arg(key, rel), .run_arg(key, rel))))
+  }
+  .check("own_report", TRUE)
+}
+
 # Quarto holds one render lock per study, so another job rendering there fails minutes in. This names it up front.
+# A runner takes no Quarto lock, so a running one is not counted here; .check_own_runner() holds its own report.
 .check_study_render <- function(path, root) {
   jobs <- .jobs_with_run_files(root)
-  jobs <- jobs[vapply(jobs, .norm_path, "") != .norm_path(path)]
+  jobs <- jobs[vapply(jobs, .norm_path, "") != .norm_path(path) & !.is_runner_key(jobs)]
   running <- list()
   for (job in jobs) {
     st <- tryCatch(job_status(job, quiet = TRUE), error = function(e) NULL)  # an unreadable file must not stop preflight
