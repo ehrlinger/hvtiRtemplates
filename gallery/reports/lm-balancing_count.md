@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:11
+2026-12-04 22:26
 
 Fits a Poisson or negative-binomial balancing score for a count
 exposure. The distribution is a reviewed study choice; the template
@@ -20,7 +20,7 @@ suppressPackageStartupMessages({
   library(hvtiRpropensity)
   library(hvtiRutilities)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.3") stop("This template needs hvtiRpropensity >= 0.2.3.", call. = FALSE)
+if (utils::packageVersion("hvtiRpropensity") < "0.2.7") stop("This template needs hvtiRpropensity >= 0.2.7.", call. = FALSE)
 # To render a job you have not finished, leave a chunk out with the chunk
 # option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
 # in a chunk to leave out everything below it. A draft lists each one in a
@@ -34,30 +34,43 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -117,7 +130,7 @@ hvtiRtemplates:::.check_job_columns(d, OUTCOME = OUTCOME, PREDICTORS = PREDICTOR
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -247,24 +260,25 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 ## About this run
 
-| Group           | Item           | Value                                     |
-|:----------------|:---------------|:------------------------------------------|
-| Run             | Started        | 2026-11-25 13:11:19 EST                   |
-|                 | Ended          | 2026-11-25 13:11:20 EST                   |
-|                 | Duration       | 0 s                                       |
-|                 | Status         | final                                     |
-|                 | Rendered by    | gallery                                   |
-|                 | Host           | gallery                                   |
-| Job             | File           | lm.balancing_count.priorops.balancing.qmd |
-|                 | Template       | lm.balancing_count                        |
-|                 | Subject        | priorops                                  |
-|                 | Type           | balancing                                 |
-|                 | hvtiRtemplates | 1.6.3                                     |
-| Dataset `built` | Version file   | built_20261125.parquet                    |
-|                 | Version date   | 2026-11-25                                |
-|                 | Source file    | built.rds                                 |
-|                 | Rows kept      | 800 rows on 800 patients                  |
-|                 | WHERE          | none                                      |
-|                 | sha256         | d99147a5c095                              |
-|                 | Manifest       | current                                   |
-| Reproducibility | renv           | not active                                |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:26:28 EST |
+|  | Ended | 2026-12-04 22:26:28 EST |
+|  | Duration | 0 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | lm.balancing_count.priorops.balancing.qmd |
+|  | Template | lm.balancing_count |
+|  | Subject | priorops |
+|  | Type | balancing |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | renv | not active |
+|  | Packages | hvtiRpropensity 0.2.7, hvtiRutilities 1.5.31 |

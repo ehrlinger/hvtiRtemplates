@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:22
+2026-12-04 22:38
 
 This job turns a `sid-fit` dissimilarity into clusters. It runs PAM
 (partitioning around medoids) on the SID distance for each K in a range,
@@ -41,8 +41,8 @@ if (utils::packageVersion("cluster") < "2.1.8") {
   stop("This job needs cluster >= 2.1.8; ", utils::packageVersion("cluster"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.9") {
-  stop("This job needs hvtiPlotR >= 2.8.9; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # register_data() takes file = from 1.5.20 (built = before) and key_cols = from
@@ -63,7 +63,7 @@ if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -154,7 +154,8 @@ PAM_ON <- "sid"
 # result, so its refits always use the method used here.
 CLUSTER_METHOD <- "pam"
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("sid-clusters-sankey"). The names are the
 # file names, listed for each template in the templates README.
@@ -661,12 +662,23 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 
 WarningBefore this goes in a manuscript
 
-- 1 cell of `C3 by C4` hold fewer than 5 patients. Combine levels, or
-  decide that the count can be shown.
-- 1 cell of `C4 by C5` hold fewer than 5 patients. Combine levels, or
-  decide that the count can be shown.
-- 1 cell of `silhouette widths by sign and cluster` hold fewer than 5
-  patients. Combine levels, or decide that the count can be shown.
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 1 cell of `C3 by C4` holds fewer than 5 patients. A count that small
+  lets a reader who knows one patient’s details find that patient in the
+  table. Combine levels so each cell holds 5 or more, or decide that the
+  count can be shown.
+- 1 cell of `C4 by C5` holds fewer than 5 patients. A count that small
+  lets a reader who knows one patient’s details find that patient in the
+  table. Combine levels so each cell holds 5 or more, or decide that the
+  count can be shown.
+- 1 cell of `silhouette widths by sign and cluster` holds fewer than 5
+  patients. A count that small lets a reader who knows one patient’s
+  details find that patient in the table. Combine levels so each cell
+  holds 5 or more, or decide that the count can be shown.
 
 Code
 
@@ -841,7 +853,7 @@ if (.as_csv) {
   saveRDS(sid_letters, .out_tmp)
 }
 # The solution at K for jobs that read this file rather than the dataset, such
-# as vt-explain's stratifier: patients by ID digest, as in sid.rds, never by ID.
+# as vt-survival_explain's stratifier: patients by ID digest, as in sid.rds, never by ID.
 sid_clusters <- if (!is.null(K)) {
   out <- data.frame(id = rownames(sid$dist), cluster = as.character(sid_letters[[paste0("C", K)]]))
   if (!is.null(COLLAPSE)) out$group <- as.character(sid_letters[[paste0("G", K)]])
@@ -903,8 +915,8 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:21:58 EST |
-|  | Ended | 2026-11-25 13:22:03 EST |
+| Run | Started | 2026-12-04 22:38:06 EST |
+|  | Ended | 2026-12-04 22:38:11 EST |
 |  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -916,13 +928,14 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 |  | Template | sid.clusters |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-11-25 13:21:48 -0500, data built_20261125.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-04 22:37:56 -0500, data built_20261204.parquet |
 | Reproducibility | renv | not active |
+|  | Packages | cluster 2.1.8.3, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31 |

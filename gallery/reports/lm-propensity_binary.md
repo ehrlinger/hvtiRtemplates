@@ -4,11 +4,37 @@
 
 Published
 
-2026-11-25 13:10
+2026-12-04 22:25
 
 Fits a binary-treatment propensity model, including pooled inference for
 stacked imputations and the scored columns used by matching and
 weighting jobs.
+
+This job scores the patients and stops there. It does not match, and its
+table of standardized differences is the balance before any adjustment.
+The rest of the propensity analysis is three more jobs, none of which
+refits the model. Scaffold `cm-match` and `lp-mirror` with this job’s
+subject and type, so they find the saved score with no path to type:
+
+- `cm-match`, `add_job("cm", subject, type, qualifier = "match")`: the
+  1:1 greedy match within a caliper, the matching weights, and the
+  cohort written with the score, a match flag, the pair and the weight,
+  registered as the dataset `match_set` once its draft has been read.
+- `dc-stddiff`, `add_job("dc", subject, type, qualifier = "stddiff")`:
+  the balance table, standardized differences before matching, within
+  the matched set and under the weights. It reads the built dataset and
+  reports the unadjusted differences alone until, once `match_set` is
+  registered, it is given `DATASET <- "match_set"`, `MATCH <- "match"`
+  and `WEIGHT <- "weight"`.
+- `lp-mirror`, `add_job("lp", subject, type, qualifier = "mirror")`: the
+  mirrored histogram of the score, for all patients and under the
+  weights. The matched figure needs `DATASET <- "match_set"` and
+  `MATCH <- "match"`, set once `match_set` is registered; with the
+  defaults it is not drawn.
+
+The match is a job of its own so it can be read before anything depends
+on it: `cm-match` registers `match_set` only after a draft report has
+been checked.
 
 Code
 
@@ -20,8 +46,8 @@ suppressPackageStartupMessages({
   library(hvtiRpropensity)
   library(hvtiRutilities)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.3") {
-  stop("This template needs hvtiRpropensity >= 0.2.3.", call. = FALSE)
+if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
+  stop("This template needs hvtiRpropensity >= 0.2.7.", call. = FALSE)
 }
 # To render a job you have not finished, leave a chunk out with the chunk
 # option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
@@ -36,30 +62,43 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -82,11 +121,13 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lm-model
 TREATMENT <- "approach"
 PREDICTORS <- c("age", "female", "hx_chf", "hx_dm", "lvef", "bmi")
 TREATMENT_LEVELS <- c("surgical", "transcatheter")
 TREATED_LEVEL <- "transcatheter"
 IMPUTATION <- NULL
+# MIGRATE-END: lm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -119,7 +160,7 @@ hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDI
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -186,15 +227,15 @@ Code
 knitr::kable(fit$tables$estimates)
 ```
 
-| term | estimate | std.error | statistic | df | p.value | conf.low | conf.high | odds_ratio | pooled |
-|:---|---:|---:|---:|---:|---:|---:|---:|---:|:---|
-| (Intercept) | -4.4144100 | 0.8833955 | -4.9970939 | Inf | 0.0000006 | -6.1458333 | -2.6829868 | 0.0121017 | FALSE |
-| age | 0.0859845 | 0.0082538 | 10.4176104 | Inf | 0.0000000 | 0.0698074 | 0.1021616 | 1.0897895 | FALSE |
-| female | -0.2280664 | 0.1729966 | -1.3183289 | Inf | 0.1873936 | -0.5671335 | 0.1110007 | 0.7960714 | FALSE |
-| hx_chf | 1.0893223 | 0.1952936 | 5.5778689 | Inf | 0.0000000 | 0.7065538 | 1.4720908 | 2.9722592 | FALSE |
-| hx_dm | 0.1208708 | 0.1980184 | 0.6104018 | Inf | 0.5415957 | -0.2672381 | 0.5089797 | 1.1284791 | FALSE |
-| lvef | -0.0252926 | 0.0093520 | -2.7045057 | Inf | 0.0068406 | -0.0436223 | -0.0069630 | 0.9750245 | FALSE |
-| bmi | -0.0239989 | 0.0187276 | -1.2814727 | Inf | 0.2000277 | -0.0607043 | 0.0127065 | 0.9762868 | FALSE |
+| term | estimate | std.error | statistic | df | p.value | conf.low | conf.high | odds_ratio | odds_ratio_low | odds_ratio_high | pooled |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---|
+| (Intercept) | -4.4144100 | 0.8833955 | -4.9970939 | Inf | 0.0000006 | -6.1458333 | -2.6829868 | 0.0121017 | 0.0021424 | 0.0683587 | FALSE |
+| age | 0.0859845 | 0.0082538 | 10.4176104 | Inf | 0.0000000 | 0.0698074 | 0.1021616 | 1.0897895 | 1.0723017 | 1.1075624 | FALSE |
+| female | -0.2280664 | 0.1729966 | -1.3183289 | Inf | 0.1873936 | -0.5671335 | 0.1110007 | 0.7960714 | 0.5671489 | 1.1173957 | FALSE |
+| hx_chf | 1.0893223 | 0.1952936 | 5.5778689 | Inf | 0.0000000 | 0.7065538 | 1.4720908 | 2.9722592 | 2.0269938 | 4.3583381 | FALSE |
+| hx_dm | 0.1208708 | 0.1980184 | 0.6104018 | Inf | 0.5415957 | -0.2672381 | 0.5089797 | 1.1284791 | 0.7654908 | 1.6635930 | FALSE |
+| lvef | -0.0252926 | 0.0093520 | -2.7045057 | Inf | 0.0068406 | -0.0436223 | -0.0069630 | 0.9750245 | 0.9573155 | 0.9930612 | FALSE |
+| bmi | -0.0239989 | 0.0187276 | -1.2814727 | Inf | 0.2000277 | -0.0607043 | 0.0127065 | 0.9762868 | 0.9411015 | 1.0127876 | FALSE |
 
 Table 4: Coefficient estimates of the fitted model
 
@@ -246,6 +287,138 @@ knitr::kable(fit$tables$group_counts)
 
 Table 7: Patients in each group
 
+## How well the model fits
+
+These are the tables SAS `PROC LOGISTIC` printed for a fit, the ones an
+analyst reads before trusting the coefficients above. With imputed data
+each appears once per imputation, and the global and Type 3 Wald tests
+add a `pooled` row: an F test that combines the imputations (`df_den` is
+its denominator degrees of freedom), which is the test to quote.
+
+Code
+
+``` r
+# The drop in -2 Log L, AIC or SC from `intercept_only` to `intercept_and_covariates` is what the
+# predictors buy. `intercept_only` is NA where the package cannot compute it: see the "Fit tables"
+# section of ?hvtiRpropensity::fit_logistic.
+knitr::kable(fit$tables$fit_statistics)
+```
+
+| imputation | criterion | intercept_only | intercept_and_covariates |
+|:-----------|:----------|---------------:|-------------------------:|
+| 1          | AIC       |       1045.146 |                 871.1761 |
+| 1          | SC        |       1049.831 |                 903.9684 |
+| 1          | -2 Log L  |       1043.146 |                 857.1761 |
+
+Table 8: Model fit statistics: the intercept-only model against the
+fitted model
+
+Code
+
+``` r
+knitr::kable(fit$tables$global_tests)
+```
+
+| imputation | test             | statistic |  df | df_den | p.value |
+|:-----------|:-----------------|----------:|----:|-------:|--------:|
+| 1          | Likelihood Ratio |  185.9698 |   6 |     NA |       0 |
+| 1          | Wald             |  134.0751 |   6 |     NA |       0 |
+
+Table 9: Tests that every slope is zero
+
+Code
+
+``` r
+# Each effect tested as a whole: a factor on all its levels at once, and in a nominal model across
+# every response level. This is the table to read when deciding whether a variable stays in.
+knitr::kable(fit$tables$type3)
+```
+
+| effect | imputation | test |   statistic |  df | df_den |   p.value |
+|:-------|:-----------|:-----|------------:|----:|-------:|----------:|
+| age    | 1          | Wald | 108.5266063 |   1 |     NA | 0.0000000 |
+| female | 1          | Wald |   1.7379912 |   1 |     NA | 0.1873936 |
+| hx_chf | 1          | Wald |  31.1126215 |   1 |     NA | 0.0000000 |
+| hx_dm  | 1          | Wald |   0.3725904 |   1 |     NA | 0.5415957 |
+| lvef   | 1          | Wald |   7.3143509 |   1 |     NA | 0.0068406 |
+| bmi    | 1          | Wald |   1.6421722 |   1 |     NA | 0.2000277 |
+
+Table 10: Type 3 tests, one per effect
+
+Code
+
+``` r
+# `c` is the c-statistic: the share of pairs with different responses that the model orders correctly.
+knitr::kable(fit$tables$association)
+```
+
+| imputation | pairs | percent_concordant | percent_discordant | percent_tied | somers_d | gamma | tau_a | c |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 147004 | 77.42783 | 22.57217 | 0 | 0.5485565 | 0.5485565 | 0.2523154 | 0.7742783 |
+
+Table 11: Association of predicted probabilities and observed responses
+
+Code
+
+``` r
+# A small p-value says the predicted probabilities miss the observed event rates somewhere; the
+# partition below and the decile table show where.
+knitr::kable(fit$tables$hosmer_lemeshow)
+```
+
+| imputation | statistic |  df |   p.value |
+|:-----------|----------:|----:|----------:|
+| 1          |  8.978732 |   8 | 0.3440933 |
+
+Table 12: Hosmer-Lemeshow goodness-of-fit test
+
+Code
+
+``` r
+knitr::kable(fit$tables$hosmer_lemeshow_partition)
+```
+
+| imputation | group | n | events_observed | events_expected | nonevents_observed | nonevents_expected |
+|:---|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 80 | 5 | 4.425891 | 75 | 75.57411 |
+| 1 | 2 | 80 | 14 | 9.382015 | 66 | 70.61799 |
+| 1 | 3 | 80 | 8 | 13.598874 | 72 | 66.40113 |
+| 1 | 4 | 80 | 23 | 18.318855 | 57 | 61.68115 |
+| 1 | 5 | 80 | 19 | 23.147223 | 61 | 56.85278 |
+| 1 | 6 | 80 | 28 | 28.479431 | 52 | 51.52057 |
+| 1 | 7 | 80 | 34 | 34.418371 | 46 | 45.58163 |
+| 1 | 8 | 80 | 39 | 41.709035 | 41 | 38.29096 |
+| 1 | 9 | 80 | 53 | 49.762806 | 27 | 30.23719 |
+| 1 | 10 | 80 | 63 | 62.757498 | 17 | 17.24250 |
+
+Table 13: Hosmer-Lemeshow partition: observed and expected events by
+group
+
+Code
+
+``` r
+# The %deciles table, one per imputation. Each opens with a row, with no decile, for the whole
+# cohort; `p.value` compares a group's observed events with the sum of its predicted probabilities.
+knitr::kable(fit$tables$deciles)
+```
+
+| imputation | decile | cases | expected | mean_probability | observed | mean_event | abs_diff | pct_diff | p.value | min_probability | max_probability |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | NA | 800 | 286.000000 | 0.3575000 | 286 | 0.3575 | 0.0000000 | 0.0000000 | 1.0000000 | 0.0170832 | 0.9141266 |
+| 1 | 0 | 80 | 4.425891 | 0.0553236 | 5 | 0.0625 | -0.5741088 | -0.0071764 | 0.7796200 | 0.0170832 | 0.0847443 |
+| 1 | 1 | 80 | 9.382015 | 0.1172752 | 14 | 0.1750 | -4.6179854 | -0.0577248 | 0.1125520 | 0.0889477 | 0.1460282 |
+| 1 | 2 | 80 | 13.598874 | 0.1699859 | 8 | 0.1000 | 5.5988740 | 0.0699859 | 0.0995733 | 0.1463255 | 0.2001805 |
+| 1 | 3 | 80 | 18.318855 | 0.2289857 | 23 | 0.2875 | -4.6811450 | -0.0585143 | 0.2166002 | 0.2006843 | 0.2617709 |
+| 1 | 4 | 80 | 23.147223 | 0.2893403 | 19 | 0.2375 | 4.1472235 | 0.0518403 | 0.3096500 | 0.2630387 | 0.3207766 |
+| 1 | 5 | 80 | 28.479431 | 0.3559929 | 28 | 0.3500 | 0.4794307 | 0.0059929 | 0.9111489 | 0.3219668 | 0.3939961 |
+| 1 | 6 | 80 | 34.418371 | 0.4302296 | 34 | 0.4250 | 0.4183709 | 0.0052296 | 0.9249711 | 0.3941254 | 0.4729417 |
+| 1 | 7 | 80 | 41.709035 | 0.5213629 | 39 | 0.4875 | 2.7090352 | 0.0338629 | 0.5460457 | 0.4730724 | 0.5653573 |
+| 1 | 8 | 80 | 49.762806 | 0.6220351 | 53 | 0.6625 | -3.2371936 | -0.0404649 | 0.4576218 | 0.5656938 | 0.6976552 |
+| 1 | 9 | 80 | 62.757498 | 0.7844687 | 63 | 0.7875 | -0.2425015 | -0.0030313 | 0.9475949 | 0.6983937 | 0.9141266 |
+
+Table 14: Observed and expected events by decile of predicted
+probability
+
 Code
 
 ``` r
@@ -265,9 +438,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:10:51 EST |
-|  | Ended | 2026-11-25 13:10:52 EST |
-|  | Duration | 0 s |
+| Run | Started | 2026-12-04 22:25:43 EST |
+|  | Ended | 2026-12-04 22:25:43 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -275,12 +448,13 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.propensity_binary |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
+|  | Packages | hvtiRpropensity 0.2.7, hvtiRutilities 1.5.31 |

@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   render, render it final too: a final render refuses a hand-off saved
   from unregistered data.
 - **Packages:** `boostmtree` (\>= 2.0.13), `ggBoostedTrees` (\>=
-  0.10.2), `hvtiRutilities`. The job checks each floor when it starts,
+  0.10.3), `hvtiRutilities`. The job checks each floor when it starts,
   so an older library stops it at the top rather than partway through.
 - **A background run.** A long job starts from the study's R console
   with `hvtiRtemplates::run_job()`, which checks it first and renders it
@@ -84,5 +84,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

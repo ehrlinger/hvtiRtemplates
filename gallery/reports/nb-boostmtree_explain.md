@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 14:07
+2026-12-04 22:28
 
 Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV
 ejection fraction.
@@ -38,10 +38,11 @@ if (!requireNamespace("boostmtree", quietly = TRUE) || utils::packageVersion("bo
        "then re-render.", call. = FALSE)
 }
 # ggBoostedTrees 0.10.2 adds the pooled importance this job reads (gg_boost_vimp() on
-# a list of runs), and is the floor the fit job holds, so the pair installs together.
-if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.10.2") {
-  stop("This job needs ggBoostedTrees >= 0.10.2. Install it with\n",
-       "  remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.2\")\nthen re-render.", call. = FALSE)
+# a list of runs). The floor is 0.10.3 because the fit job needs that release's
+# boost_shadow() fix, and the pair installs together.
+if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.10.3") {
+  stop("This job needs ggBoostedTrees >= 0.10.3. Install it with\n",
+       "  remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.3\")\nthen re-render.", call. = FALSE)
 }
 suppressPackageStartupMessages({
   library(boostmtree)
@@ -60,7 +61,7 @@ suppressPackageStartupMessages({
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -74,7 +75,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -106,7 +107,7 @@ N_VIMP <- 10
 # Demo: cores for the importance runs, one run per core. Each core is a forked copy
 # of R holding the fit, so memory limits CORES on a large study. Not part of any
 # cache key: cache_fit() seeds every run, so results do not depend on it.
-CORES <- if (.Platform$OS.type == "windows") 1L else 4L
+CORES <- if (.Platform$OS.type == "windows") 1 else 4
 
 # Demo: seeds the importance runs, run j on fit i under SEED + j + 1000 * i (the SEED
 # fit is fit 0), so no two runs share a permutation, and the sample of patients the
@@ -123,7 +124,8 @@ N_TRACES <- 100
 # render instead of returning the old fit; TRUE recomputes it.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("nb-boostmtree_explain-importance"). The names are the
 # file names, listed for each template in the templates README.
@@ -295,7 +297,7 @@ save_figure(p_vimp, "nb-boostmtree_explain-importance", width = 6.5, height = 7)
 p_vimp
 ```
 
-![](assets/dba5d60e6fc8cebd9771b6e209e59d1b.png)
+![](assets/50d1a02618037692be4e8cc43531a9a0.png)
 
 Figure 1: Importance of each predictor’s main effect and of its
 interaction with time, one panel for each. With shadow covariates, each
@@ -352,18 +354,18 @@ knitr::kable(importance_table, digits = 3, col.names = c('Predictor', 'Effect', 
 
 | Predictor | Effect | Response | Runs cleared | Runs | Share | Median importance | Margin, 25th percentile | Margin, 75th percentile |
 |:---|:---|:---|---:|---:|---:|---:|---:|---:|
-| age | main | response | 5 | 10 | 0.5 | 0.004 | -0.003 | 0.002 |
-| female | main | response | 0 | 10 | 0.0 | -0.003 | -0.008 | -0.006 |
-| bmi | main | response | 0 | 10 | 0.0 | -0.004 | -0.009 | -0.007 |
-| hx_chf | main | response | 10 | 10 | 1.0 | 0.052 | 0.045 | 0.055 |
-| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.009 | -0.006 |
-| nyha_pr | main | response | 3 | 10 | 0.3 | 0.000 | -0.008 | 0.001 |
-| age | interaction | response | 4 | 10 | 0.4 | 0.009 | -0.003 | 0.001 |
-| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.013 | -0.011 |
-| bmi | interaction | response | 0 | 10 | 0.0 | -0.003 | -0.013 | -0.011 |
-| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.023 | 0.013 | 0.016 |
-| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.013 | -0.011 |
-| nyha_pr | interaction | response | 0 | 10 | 0.0 | 0.002 | -0.012 | -0.004 |
+| age | main | response | 5 | 10 | 0.5 | 0.002 | -0.001 | 0.003 |
+| female | main | response | 6 | 10 | 0.6 | 0.002 | -0.004 | 0.002 |
+| bmi | main | response | 0 | 10 | 0.0 | -0.003 | -0.005 | -0.004 |
+| hx_chf | main | response | 10 | 10 | 1.0 | 0.043 | 0.039 | 0.041 |
+| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.006 | -0.005 |
+| nyha_pr | main | response | 0 | 10 | 0.0 | -0.008 | -0.013 | -0.005 |
+| age | interaction | response | 10 | 10 | 1.0 | 0.008 | 0.005 | 0.008 |
+| female | interaction | response | 0 | 10 | 0.0 | -0.007 | -0.010 | -0.006 |
+| bmi | interaction | response | 0 | 10 | 0.0 | -0.005 | -0.008 | -0.004 |
+| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.030 | 0.027 | 0.031 |
+| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.006 | -0.004 |
+| nyha_pr | interaction | response | 10 | 10 | 1.0 | 0.012 | 0.006 | 0.013 |
 
 Table 2: How often each predictor cleared its run’s noise band, by panel
 
@@ -490,12 +492,12 @@ Code
 .p
 ```
 
-![](assets/3faf2e090040f2d02d4abe5093705698.png)
+![](assets/fb91514e9dc6471509e6392da080171d.png)
 
 Figure 2: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-1 of 2: hx_chf, age, nyha_pr, female.
+1 of 2: hx_chf, age, female, bmi.
 
 Code
 
@@ -503,12 +505,12 @@ Code
 .p
 ```
 
-![](assets/ad81b7cbcc0f96f8894f85215e853712.png)
+![](assets/58c0e9095d8d04fb26b7cec9cc4d716b.png)
 
 Figure 3: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-2 of 2: hx_dm, bmi.
+2 of 2: hx_dm, nyha_pr.
 
 ## Trajectories
 
@@ -555,7 +557,7 @@ save_figure(p_traces, "nb-boostmtree_explain-traces")
 p_traces
 ```
 
-![](assets/64656a9105f1a38187e0c784c2de5051.png)
+![](assets/f45b3d13abdf4498443e212c1c25ffb4.png)
 
 Figure 4: Fitted trajectories for a sample of patients, with the
 cohort’s mean fitted value over time. Thin translucent black lines trace
@@ -567,9 +569,9 @@ within ten time bins.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 14:06:51 EST |
-|  | Ended | 2026-11-25 14:07:52 EST |
-|  | Duration | 1 min 0 s |
+| Run | Started | 2026-12-04 22:27:46 EST |
+|  | Ended | 2026-12-04 22:28:38 EST |
+|  | Duration | 52 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -577,12 +579,13 @@ within ten time bins.
 |  | Template | nb.boostmtree_explain |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `echo` | Version file | echo_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `echo` | Version file | echo_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | echo.rds |
 |  | sha256 | 96a19e865571 |
 |  | Manifest | current |
-| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-11-25 14:05:49 -0500, data echo_20261125.parquet |
+| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-04 22:26:39 -0500, data echo_20261204.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
+|  | Packages | boostmtree 2.0.13, ggBoostedTrees 0.10.3, hvtiRutilities 1.5.31 |

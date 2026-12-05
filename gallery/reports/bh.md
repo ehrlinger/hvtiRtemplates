@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:06
+2026-12-04 22:19
 
 This job **does not fit the final model**. It screens. The companion
 `hm` job fits the multivariable model.
@@ -35,15 +35,15 @@ suppressPackageStartupMessages({
 # boot_provenance" from the middle of a render: the symbol is named, the reason
 # is not, and the fix is not guessable from the message.
 
-# The floor is 0.9.0 rather than 0.1.2, and the extra distance is deliberate.
+# The check is 0.9.8, the floor hvtiRtemplates declares, and it must never fall to 0.1.2.
 # 0.1.2 splits a term into phase and variable by stripping the phase label
 # whether or not a separator follows it, so a term named `earlyage` reports its
 # variable as `age`: a real name, matching no concept, quietly absent from every
 # grouped table below. 0.9.0 leaves such a term whole. A frequency that is merely
 # WRONG is worse here than a function that is missing, because nothing downstream
 # can see it.
-if (utils::packageVersion("hvtiRbootstrap") < "0.9.0") {
-  stop("This report needs hvtiRbootstrap >= 0.9.0; ",
+if (utils::packageVersion("hvtiRbootstrap") < "0.9.8") {
+  stop("This report needs hvtiRbootstrap >= 0.9.8; ",
        utils::packageVersion("hvtiRbootstrap"), " is installed. The reporting ",
        "layer exists from 0.1.2, but 0.1.x mis-splits a term whose phase label ",
        "is not followed by a separator, and reports the wrong variable name ",
@@ -66,7 +66,7 @@ if (utils::packageVersion("hvtiRbootstrap") < "0.9.0") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -81,7 +81,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -101,7 +101,9 @@ Code
 #
 # For a single unchunked run, set EXPECT_CHUNKS to 1.
 EXPECT_CHUNKS <- 4L    # Demo: four chunks, side by side
+# MIGRATE-BEGIN: bh-expect
 EXPECT_BOOT   <- 8L    # Demo: two replicates each
+# MIGRATE-END: bh-expect
 
 # Demo: the file-name prefix your runner wrote its chunks under. It must match
 # the runner exactly: boot_chunk_files() quotes this literally and a prefix that
@@ -125,6 +127,7 @@ KEY <- NULL
 # often a variable must survive to be worth carrying forward.
 RETAIN_PCT <- 50
 
+# MIGRATE-BEGIN: bh-phase
 # Demo: how a term's name splits into phase and variable. Terms are named
 # `<phase>.<variable>`, so one variable offered to two phases is two independent
 # screening decisions and must not be pooled into one row.
@@ -135,6 +138,7 @@ RETAIN_PCT <- 50
 # reports a multiphase hazard screen, and every table and the figure below
 # assume a phase column throughout. PHASE_OF must name a real rule here.
 PHASE_OF <- function(term) sub("[.].*$", "", term)
+# MIGRATE-END: bh-phase
 
 # Concept groups to report. Empty by default, because a cluster may name only
 # terms some replicate carried, and which rare terms a small run reaches cannot
@@ -152,7 +156,8 @@ CLUSTERS <- list(
 # Correlation cutoff for near-duplicate candidates.
 COLLINEAR_R <- 0.99
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("bh-frequencies"). The names are the
 # file names, listed for each template in the templates README.
@@ -374,8 +379,8 @@ provenance
     7                                                                      725
     8                                                                        8
     9                                                                        0
-    10                                                                     0.1
-    11                            sha:c827d71b7cf6078d3cbe8f822ad77d6f2a0fb2f8
+    10                                                                     0.3
+    11                                                           version:1.3.2
     12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
     13                                               4 distinct (listed below)
 
@@ -923,8 +928,8 @@ saveRDS(report, report_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:06:40 EST |
-|  | Ended | 2026-11-25 13:06:42 EST |
+| Run | Started | 2026-12-04 22:19:23 EST |
+|  | Ended | 2026-12-04 22:19:25 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -933,16 +938,17 @@ saveRDS(report, report_file)
 |  | Template | bh |
 |  | Subject | dead |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-boot/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data built_20261125.parquet |
-|  | Handoff | `dead-boot/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data built_20261125.parquet |
-|  | Handoff | `dead-boot/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data built_20261125.parquet |
-|  | Handoff | `dead-boot/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data built_20261125.parquet |
+| Upstream | Handoff | `dead-boot/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data built_20261204.parquet |
+|  | Handoff | `dead-boot/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data built_20261204.parquet |
+|  | Handoff | `dead-boot/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data built_20261204.parquet |
+|  | Handoff | `dead-boot/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data built_20261204.parquet |
 | Reproducibility | renv | not active |
+|  | Packages | TemporalHazard 1.3.2, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3 |

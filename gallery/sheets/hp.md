@@ -25,9 +25,9 @@ on the gallery's synthetic study.
   finds what they saved (`ac.rds`, `hz.rds`). For a final render, render
   them final too: a final render refuses a hand-off saved from
   unregistered data.
-- **Packages:** `TemporalHazard`, `hvtiRutilities`. The job checks each
-  floor when it starts, so an older library stops it at the top rather
-  than partway through.
+- **Packages:** `TemporalHazard`, `hvtiRutilities`, `hvtiPlotR` (\>=
+  2.8.26). The job checks each floor when it starts, so an older library
+  stops it at the top rather than partway through.
 
 ## Outline
 
@@ -38,14 +38,14 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 2 choices marked `EDIT:`.
+2.  **Study choices**: 7 choices marked `EDIT:`.
 3.  **Upstream**: reads what **ac** and **hz** saved (`ac.rds`,
     `hz.rds`).
 4.  **Prediction grids**: 1 choice marked `EDIT:`.
 5.  **Predictions**
 6.  **Nomogram**
     - **What these confidence limits are worth**
-7.  **Figures**: 1 choice marked `EDIT:`.
+7.  **Figures**
     - **Phase decomposition**
 8.  **Save**
 
@@ -63,5 +63,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

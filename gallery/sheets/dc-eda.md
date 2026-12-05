@@ -28,7 +28,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRutilities` (\>= 1.5.24), `hvtiPlotR` (\>= 2.8.23),
+- **Packages:** `hvtiRutilities` (\>= 1.5.27), `hvtiPlotR` (\>= 2.8.26),
   `ggplot2`, `patchwork`. The job checks each floor when it starts, so
   an older library stops it at the top rather than partway through.
 
@@ -44,6 +44,8 @@ shows three ways to find them.
 2.  **Study choices**: 19 choices marked `EDIT:`.
 3.  **Data**: reads the study data.
 4.  **Overview**
+5.  **Exploration**
+6.  **Not part of the standard analysis**
 
 ## Run it
 
@@ -59,5 +61,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

@@ -25,6 +25,8 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/bh.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/bl.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/br.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/cm-cox.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/cm-match.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-eda.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-general.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-gfup.html</loc></url>
@@ -51,7 +53,6 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/lp-mirror-matched.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/lp-mirror.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/mm.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/nb-boostmtree.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/nb-boostmtree_explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/nb-boostmtree_fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/rfc-explain.html</loc></url>
@@ -71,8 +72,9 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vp-explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vp-fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vp-individual.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-explain.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-fit.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-eligibility.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-survival_explain.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-survival_fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/ac.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/ar.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/bc.html</loc></url>
@@ -80,6 +82,8 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/bh.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/bl.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/br.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/cm-cox.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/cm-match.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/dc-eda.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/dc-general.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/dc-gfup.html</loc></url>
@@ -103,7 +107,6 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/lm-propensity_ordinal.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/lp-mirror.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/mm.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/nb-boostmtree.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/nb-boostmtree_explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/nb-boostmtree_fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/rfc-explain.html</loc></url>
@@ -123,8 +126,9 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vp-explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vp-fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vp-individual.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vt-explain.html</loc></url>
-<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vt-fit.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vt-eligibility.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vt-survival_explain.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/vt-survival_fit.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/index.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/news/index.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.html</loc></url>

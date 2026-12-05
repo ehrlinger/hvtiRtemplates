@@ -30,7 +30,7 @@ on the gallery's synthetic study.
   the same `subject` and `type` as this job, which is how it finds what
   that job saved (`sid.rds`). For a final render, render it final too: a
   final render refuses a hand-off saved from unregistered data.
-- **Packages:** `cluster` (\>= 2.1.8), `hvtiPlotR` (\>= 2.8.9),
+- **Packages:** `cluster` (\>= 2.1.8), `hvtiPlotR` (\>= 2.8.26),
   `hvtiRutilities` (\>= 1.5.27). The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
@@ -51,7 +51,7 @@ shows three ways to find them.
 6.  **The solution at K**
 7.  **Reading the result**
 8.  **Save**: saves `sid-clusters.rds`, which **sid-stability** reads
-    and **vt-explain** can read.
+    and **vt-survival_explain** can read.
 
 ## Run it
 
@@ -73,9 +73,9 @@ and it records the job's provenance beside the report.
   it to the same set, with this job's `subject` and `type`, because that
   shared pair is how it finds the file:
   `add_job("sid.stability", subject = "<subject>", type = "<type>")`.
-- **vt-explain** can read what this job saves; its choices marked
-  `EDIT:` name the file and its set. Add it with
-  `add_job("vt.explain", subject = "<subject>", type = "<type>")`.
+- **vt-survival_explain** can read what this job saves; its choices
+  marked `EDIT:` name the file and its set. Add it with
+  `add_job("vt.survival_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

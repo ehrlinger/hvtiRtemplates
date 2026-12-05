@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 14:06
+2026-12-04 22:27
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -38,12 +38,13 @@ if (!requireNamespace("boostmtree", quietly = TRUE) || utils::packageVersion("bo
        "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.13-ccf\")\n",
        "then re-render.", call. = FALSE)
 }
-# ggBoostedTrees 0.10.2 adds boost_shadow()'s companion, the pooled importance the
-# explain job reads; this job needs boost_shadow() and the error, path and
-# calibration figures, and holds the same floor so the pair installs together.
-if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.10.2") {
-  stop("This job needs ggBoostedTrees >= 0.10.2. Install it with\n",
-       "  remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.2\")\nthen re-render.", call. = FALSE)
+# ggBoostedTrees 0.10.3 fixes boost_shadow(), which in 0.10.2 refused every labeled
+# covariate as varying within subject: it compared columns with identical(), and
+# subsetting drops the label. Data read from SAS carries labels, so under 0.10.2 this
+# job stops at the fit. The explain job holds the same floor so the pair installs together.
+if (!requireNamespace("ggBoostedTrees", quietly = TRUE) || utils::packageVersion("ggBoostedTrees") < "0.10.3") {
+  stop("This job needs ggBoostedTrees >= 0.10.3. Install it with\n",
+       "  remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.3\")\nthen re-render.", call. = FALSE)
 }
 suppressPackageStartupMessages({
   library(boostmtree)
@@ -63,7 +64,7 @@ suppressPackageStartupMessages({
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -76,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `echo` `echo_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -86,20 +87,32 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "echo"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
 # Demo: the visit time, in years. The data hold one row per visit, built
@@ -214,7 +227,7 @@ MTRY <- NULL
 # M = 10 (2026-11-20): about 0.5 h at 1,000 on 8 and 7 h at 4,000 on 4.
 # CORES should never exceed the session's CPUs; Windows cannot fork.
 # Not part of the cache key: the fit is identical on any number of cores.
-CORES <- if (.Platform$OS.type == "windows") 1L else 4L
+CORES <- if (.Platform$OS.type == "windows") 1 else 4
 
 # Demo: seeds the fit (and each refit, under SEED + i), so the report reproduces. Part of the cache key.
 SEED <- 2026
@@ -243,7 +256,8 @@ N_REFITS <- 0
 # render instead of returning the old fit; TRUE recomputes it.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("nb-boostmtree_fit-error"). The names are the
 # file names, listed for each template in the templates README.
@@ -335,7 +349,7 @@ if (length(.chr)) {
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261125.parquet) |
+| Source              | dataset `echo` (echo_20261204.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -537,7 +551,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 107 | 0.907632 | 47 to 189 | 0.9166306 |
+| l2 | lvef | 91 | 0.9098645 | 49 to 200 | 0.9183005 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -601,7 +615,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/490d95cd446a961644b5591dc552124c.png)
+![](assets/f927a7bebee593232d6377ffd82529fb.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -618,7 +632,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/c6b933e510e9d011fa983ca05492630b.png)
+![](assets/ef4c6101bc1a81b2607c3915aeceb481.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -635,7 +649,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/62b5fe7686125889d3021c20a97fc39e.png)
+![](assets/4f113bb50ae6fd42dd8c627ec7489f3d.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -763,25 +777,26 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 ## About this run
 
-| Group           | Item           | Value                            |
-|:----------------|:---------------|:---------------------------------|
-| Run             | Started        | 2026-11-25 14:05:49 EST          |
-|                 | Ended          | 2026-11-25 14:06:46 EST          |
-|                 | Duration       | 58 s                             |
-|                 | Status         | final                            |
-|                 | Rendered by    | gallery                          |
-|                 | Host           | gallery                          |
-| Job             | File           | nb.boostmtree_fit.lvef.boost.qmd |
-|                 | Template       | nb.boostmtree_fit                |
-|                 | Subject        | lvef                             |
-|                 | Type           | boost                            |
-|                 | hvtiRtemplates | 1.6.3                            |
-| Dataset `echo`  | Version file   | echo_20261125.parquet            |
-|                 | Version date   | 2026-11-25                       |
-|                 | Source file    | echo.rds                         |
-|                 | Rows kept      | 1,180 rows on 300 patients       |
-|                 | WHERE          | none                             |
-|                 | sha256         | 96a19e865571                     |
-|                 | Manifest       | current                          |
-| Reproducibility | Seed           | 2026                             |
-|                 | renv           | not active                       |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:26:39 EST |
+|  | Ended | 2026-12-04 22:27:41 EST |
+|  | Duration | 1 min 2 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | nb.boostmtree_fit.lvef.boost.qmd |
+|  | Template | nb.boostmtree_fit |
+|  | Subject | lvef |
+|  | Type | boost |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `echo` | Version file | echo_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | echo.rds |
+|  | Rows kept | 1,180 rows on 300 patients |
+|  | WHERE | none |
+|  | sha256 | 96a19e865571 |
+|  | Manifest | current |
+| Reproducibility | Seed | 2026 |
+|  | renv | not active |
+|  | Packages | boostmtree 2.0.13, ggBoostedTrees 0.10.3, hvtiRutilities 1.5.31 |

@@ -39,7 +39,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 8 choices marked `EDIT:`.
+2.  **Study choices**: 10 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
 4.  **Model**: 1 choice marked `EDIT:`.
 5.  **Starting values**: 2 choices marked `EDIT:`.
@@ -48,10 +48,15 @@ shows three ways to find them.
     - **Fit 1 — deterministic**
     - **Fit 2 — did the starting point matter?**: 1 choice marked
       `EDIT:`.
+    - **Is every phase used?**
+    - **Would another phase help, or one fewer?**
     - **Fit 3 — `noconserve` sensitivity**
 8.  **Estimates**: 1 choice marked `EDIT:`.
+    - **As the SAS listing prints them**
 9.  **Fit against the data**
-10. **Save**: saves `hz.rds`, which **hm** and **hp** read.
+    - **On logarithmic scales, and phase by phase**
+10. **Nomogram**
+11. **Save**: saves `hz.rds`, which **hm** and **hp** read.
 
 ## Run it
 
@@ -78,5 +83,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

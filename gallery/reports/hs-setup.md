@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:08
+2026-12-04 22:22
 
 An `hs` job turns the risk-factor model an `hm` job fitted into
 **predictions for individual patients**, and sets those against the
@@ -52,8 +52,8 @@ if (utils::packageVersion("hvtiRlifetables") < "0.1.2") {
 # it on the survival path from se(H) to se(S) without a version bump, so a
 # build reporting 1.2.11 may write either. 1.2.12 is the first release that
 # certainly writes se(S), which is what the pred frame below says it holds.
-if (utils::packageVersion("TemporalHazard") < "1.2.12") {
-  stop("This job needs TemporalHazard >= 1.2.12; ",
+if (utils::packageVersion("TemporalHazard") < "1.3.2") {
+  stop("This job needs TemporalHazard >= 1.3.2; ",
        utils::packageVersion("TemporalHazard"), " is installed. ",
        "Earlier builds may store se(H) in se.fit.\n",
        "Update it, then re-render.", call. = FALSE)
@@ -78,7 +78,7 @@ set_path <- .job$set_path
 # The figures draw with hvtiPlotR. Checked here, before the fit, so a missing
 # package stops the render at once rather than after the fit and before the save.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -92,7 +92,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -121,6 +121,7 @@ EVENT <- NULL
 HORIZONS <- c(1, 5, 10)
 
 # Population survival matching columns and life table.
+# MIGRATE-BEGIN: hs-setup-lifetable
 # Demo: population survival matching and life table settings.
 AGE_COL   <- "age"
 
@@ -142,8 +143,10 @@ VINTAGE   <- "table2023"
 TABLE     <- "sexrace"
 
 SCALE     <- "years"
+# MIGRATE-END: hs-setup-lifetable
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hs-setup-expected").
 SAVE_FIGURES <- TRUE
@@ -171,6 +174,8 @@ hvtiRtemplates:::.stop_start_stop_prediction(
   .hm_read$lineage$selection$start, "hm.rds",
   "To score each segment at its own start, as SAS does for a time-varying model, use hs-score."
 )
+# A model weighted by the SAS job's WEIGHT predicts weighted events, not patients.
+hvtiRtemplates:::.stop_weighted_prediction(.hm_read$lineage$selection$weight, "hm.rds")
 .provenance_data <- c(.hm_read$lineage$data, .provenance_data)
 .provenance_artifacts <- c(.hm_read$lineage$artifacts, list(.hm_read$record))
 ```
@@ -195,7 +200,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261125.parquet) |
+| Source              | dataset `study` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -408,9 +413,9 @@ knitr::kable(summary_tbl, row.names = FALSE, digits = 4)
 
 | horizon |   n |   mean |    q15 | median |    q85 |    min |    max |
 |--------:|----:|-------:|-------:|-------:|-------:|-------:|-------:|
-|       1 | 725 | 0.8996 | 0.8226 | 0.9214 | 0.9645 | 0.5012 | 0.9886 |
-|       5 | 725 | 0.7035 | 0.5200 | 0.7417 | 0.8673 | 0.1574 | 0.9535 |
-|      10 | 725 | 0.5364 | 0.2945 | 0.5636 | 0.7576 | 0.0269 | 0.9114 |
+|       1 | 725 | 0.8910 | 0.8191 | 0.9111 | 0.9576 | 0.5109 | 0.9854 |
+|       5 | 725 | 0.6859 | 0.5035 | 0.7223 | 0.8511 | 0.1461 | 0.9455 |
+|      10 | 725 | 0.5300 | 0.2957 | 0.5561 | 0.7477 | 0.0299 | 0.9031 |
 
 Table 2: Predicted survival by horizon, across the cohort
 
@@ -546,9 +551,9 @@ knitr::kable(model_vs_population, row.names = FALSE, digits = 4)
 
 | horizon |  model | population |  ratio |
 |--------:|-------:|-----------:|-------:|
-|       1 | 0.8996 |     0.9812 | 0.9169 |
-|       5 | 0.7035 |     0.8999 | 0.7817 |
-|      10 | 0.5364 |     0.7843 | 0.6840 |
+|       1 | 0.8910 |     0.9812 | 0.9081 |
+|       5 | 0.6859 |     0.8999 | 0.7622 |
+|      10 | 0.5300 |     0.7843 | 0.6758 |
 
 Table 5: Model-predicted against age, sex and race matched population
 survival
@@ -605,7 +610,7 @@ save_figure(.fig, "hs-setup-expected")
 .fig
 ```
 
-![](assets/9abfbe33762d58149120e3edd67f3b67.png)
+![](assets/7d544f7587186bd6b481f5765358aa06.png)
 
 Figure 1: Model-predicted survival of this cohort (solid) against the
 survival of a matched general population (dashed), each the cohort
@@ -644,8 +649,8 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:08:43 EST |
-|  | Ended | 2026-11-25 13:08:45 EST |
+| Run | Started | 2026-12-04 22:22:15 EST |
+|  | Ended | 2026-12-04 22:22:17 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -654,14 +659,15 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 |  | Template | hs.setup |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-11-25 13:08:19 -0500, data built_20261125.parquet |
+|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-04 22:21:31 -0500, data built_20261204.parquet |
 | Reproducibility | renv | not active |
+|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.26 |

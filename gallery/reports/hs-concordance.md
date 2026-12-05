@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:09
+2026-12-04 22:23
 
 An `hs-concordance` job predicts **every patient through every treatment
 group’s model**. Each group’s risk-factor model was fitted by its own
@@ -69,11 +69,11 @@ set_path <- .job$set_path
 # The figures draw with hvtiPlotR. Checked here, before any model is read, so a
 # missing package stops the render at once rather than after the predictions.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
-if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
-  stop("This job needs hvtiPlotR >= 2.8.20 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder,
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -85,8 +85,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -98,12 +98,31 @@ Code
 # The data and rows this job predicts for. Unlike hs-setup, these are this
 # job's own choice, not taken from a model: each hm model was fitted on ONE
 # group's rows, and this job predicts for all of them.
-# Demo: the dataset, and a WHERE that keeps every group being compared.
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
+
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further.
 ANALYSIS_SET <- NULL
+
+# Demo: rows to keep, dplyr::filter() style, or NULL to keep every row. Keep every
+# group being compared: this job predicts for all of them, from each group's model.
 WHERE <- quote(!is.na(creat_pr))
+
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
+
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -206,7 +225,8 @@ BAND <- "limits_mean"
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 
-# Each figure is saved to graphs/ as a PNG (for Word), and a PDF and a TIFF (for the publisher).
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("hs-concordance-expected-km").
 SAVE_FIGURES <- TRUE
@@ -233,7 +253,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -320,6 +340,8 @@ for (m in .mn) {
   hvtiRtemplates:::.check_upstream_selection(.rec, list(time = TIME, event = EVENT))
   # A start/stop model has no single covariate row per patient to predict from.
   hvtiRtemplates:::.stop_start_stop_prediction(.rec$start, paste0("the hm model for ", m))
+  # A model weighted by the SAS job's WEIGHT predicts weighted events, not patients.
+  hvtiRtemplates:::.stop_weighted_prediction(.rec$weight, paste0("the hm model for ", m))
   .times[[m]] <- .rec$time
   .events[[m]] <- .rec$event
   models[[m]] <- .read$value
@@ -594,10 +616,10 @@ knitr::kable(summary_tbl, row.names = FALSE, digits = 4)
 
 | model         | group         |   n |   mean |    q15 | median |    q85 |
 |:--------------|:--------------|----:|-------:|-------:|-------:|-------:|
-| surgical      | surgical      | 460 | 0.7658 | 0.6400 | 0.7917 | 0.8903 |
-| transcatheter | surgical      | 460 | 0.7470 | 0.6402 | 0.7638 | 0.8561 |
-| surgical      | transcatheter | 265 | 0.5958 | 0.3788 | 0.6208 | 0.7969 |
-| transcatheter | transcatheter | 265 | 0.6091 | 0.4464 | 0.6194 | 0.7630 |
+| surgical      | surgical      | 460 | 0.7449 | 0.6136 | 0.7702 | 0.8758 |
+| transcatheter | surgical      | 460 | 0.7305 | 0.6226 | 0.7468 | 0.8401 |
+| surgical      | transcatheter | 265 | 0.5712 | 0.3477 | 0.5886 | 0.7769 |
+| transcatheter | transcatheter | 265 | 0.5942 | 0.4330 | 0.6001 | 0.7474 |
 
 Table 5: Predicted survival at 5, by model and treatment received
 
@@ -724,16 +746,16 @@ followed longer are censored there. Intervals are 95%.
 Code
 
 ``` r
-knitr::kable(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper", "chisq", "p")],
-             row.names = FALSE, digits = 4)
+knitr::kable(transform(oe[c("model", "group", "inference", "in_fit", "n", "observed", "expected", "ratio", "lower", "upper",
+                            "chisq", "p")], p = hvtiRtemplates:::.format_p(p)), row.names = FALSE, digits = 4)
 ```
 
 | model | group | inference | in_fit | n | observed | expected | ratio | lower | upper | chisq | p |
-|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|:---|
 | surgical | surgical | none: rows match the fit | 460 | 460 | 231 | 231.0000 | 1.0000 | NA | NA | NA | NA |
-| surgical | transcatheter | none: independence not confirmed | 0 | 265 | 175 | 185.4418 | 0.9437 | NA | NA | NA | NA |
-| transcatheter | surgical | none: independence not confirmed | 0 | 460 | 231 | 259.1283 | 0.8915 | NA | NA | NA | NA |
-| transcatheter | transcatheter | none: rows match the fit | 265 | 265 | 175 | 174.9950 | 1.0000 | NA | NA | NA | NA |
+| surgical | transcatheter | none: independence not confirmed | 0 | 265 | 175 | 189.4746 | 0.9236 | NA | NA | NA | NA |
+| transcatheter | surgical | none: independence not confirmed | 0 | 460 | 231 | 258.0767 | 0.8951 | NA | NA | NA | NA |
+| transcatheter | transcatheter | none: rows match the fit | 265 | 265 | 175 | 174.9956 | 1.0000 | NA | NA | NA | NA |
 
 Table 6: Observed against model-expected deaths to 34.43, by model and
 treatment received, with 95% intervals
@@ -834,7 +856,7 @@ curves <- do.call(rbind, curves)
   } else {
     paste0("O/E ", formatC(r$ratio, digits = 2, format = "f"), " (", 100 * TEST_LEVEL, "% ",
            formatC(r$lower, digits = 2, format = "f"), " to ", formatC(r$upper, digits = 2, format = "f"),
-           "), p ", format.pval(r$p, digits = 2, eps = 0.001))
+           "), P ", hvtiRtemplates:::.format_p(r$p))
   }
   paste0("received ", g, ", ", m, " model\n", test)
 }
@@ -885,7 +907,7 @@ save_figure(.fig, "hs-concordance-expected-km", width = 6.5, height = min(9, 1 +
 .fig
 ```
 
-![](assets/3f57a9ed09f51ffd3a1e8ae7d1057113.png)
+![](assets/65950e85dda860b4cdb966b0e16bae81.png)
 
 Figure 1: Kaplan-Meier survival of each group received, with 95% limits,
 against the average survival each model expects for the same patients.
@@ -906,7 +928,7 @@ save_figure(.fig, "hs-concordance-spaghetti", width = 6.5, height = min(9, 1 + 2
 .fig
 ```
 
-![](assets/aa7e603c24d1afab054051036dad5411.png)
+![](assets/3fe82c4662d5baa99027f12d30d36edd.png)
 
 Figure 2: Each patient’s predicted survival (thin lines; at most 200 per
 panel, spaced evenly through the ranking at the last time) and their
@@ -996,8 +1018,8 @@ knitr::kable(best_tbl)
 
 |               | surgical | transcatheter | (tie) | (no choice) |
 |:--------------|---------:|--------------:|------:|------------:|
-| surgical      |      381 |            79 |     0 |           0 |
-| transcatheter |      127 |           138 |     0 |           0 |
+| surgical      |      349 |           111 |     0 |           0 |
+| transcatheter |      100 |           165 |     0 |           0 |
 
 Table 7: Treatment received against best-predicted treatment, every
 patient
@@ -1010,11 +1032,11 @@ knitr::kable(table(received = factor(decision$group[.sep], .levels), optimal = f
 
 |               | surgical | transcatheter |
 |:--------------|---------:|--------------:|
-| surgical      |       23 |             0 |
-| transcatheter |        5 |             0 |
+| surgical      |        0 |             3 |
+| transcatheter |        0 |            14 |
 
-Table 8: Treatment received against optimal treatment, the 28 patients
-whose choice is separated at ~68%; 697 are not
+Table 8: Treatment received against optimal treatment, the 17 patients
+whose choice is separated at ~68%; 708 are not
 
 ## Save
 
@@ -1048,9 +1070,9 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:09:25 EST |
-|  | Ended | 2026-11-25 13:09:31 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-04 22:23:31 EST |
+|  | Ended | 2026-12-04 22:23:39 EST |
+|  | Duration | 7 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1058,16 +1080,17 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 |  | Template | hs.concordance |
 |  | Subject | dead |
 |  | Type | approach |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-surgical/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-11-25 13:08:59 -0500, data built_20261125.parquet |
+|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-04 22:22:40 -0500, data built_20261204.parquet |
 |  | Handoff | `dead-transcatheter/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-11-25 13:09:17 -0500, data built_20261125.parquet |
+|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-04 22:23:14 -0500, data built_20261204.parquet |
 | Reproducibility | renv | not active |
+|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

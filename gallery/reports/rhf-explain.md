@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:21
+2026-12-04 22:37
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -38,12 +38,12 @@ if (utils::packageVersion("randomForestRHF") < "2.1.0") {
   stop("This job needs randomForestRHF >= 2.1.0; ", utils::packageVersion("randomForestRHF"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("ggRandomForests") < "4.0.0") {
-  stop("This job needs ggRandomForests >= 4.0.0; ", utils::packageVersion("ggRandomForests"),
+if (utils::packageVersion("ggRandomForests") < "4.0.1") {
+  stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.18") {
-  stop("This job needs hvtiPlotR >= 2.8.18 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root, the guards and the run record come from .job_setup(); see rhf-fit.
@@ -51,7 +51,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.18") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -125,7 +125,8 @@ SEED <- 2026
 # that are out of date.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("rhf-explain-importance").
 SAVE_FIGURES <- TRUE
@@ -523,8 +524,8 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:21:28 EST |
-|  | Ended | 2026-11-25 13:21:31 EST |
+| Run | Started | 2026-12-04 22:37:36 EST |
+|  | Ended | 2026-12-04 22:37:38 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -533,12 +534,13 @@ if (length(PD_VARS)) {
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `intervals` | Version file | intervals_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `intervals` | Version file | intervals_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-11-25 13:21:20 -0500, data intervals_20261125.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-04 22:37:28 -0500, data intervals_20261204.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

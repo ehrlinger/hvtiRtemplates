@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:06
+2026-12-04 22:19
 
 A `dc-trends` job shows how the cohort changed over the years of
 operation: the share of patients with a characteristic, or the level of
@@ -39,8 +39,8 @@ suppressPackageStartupMessages({
 # and hv_trends() only counts them (meta$n_missing) from part-way through 2.7.6:
 # the field arrived without a version bump, so a package reporting 2.7.6 may or
 # may not have it. 2.7.7 is the first version that certainly does.
-if (utils::packageVersion("hvtiPlotR") < "2.7.7") {
-  stop("This job needs hvtiPlotR >= 2.7.7; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
        " is installed. Update it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -57,7 +57,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.7.7") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -77,13 +77,20 @@ Set the values in this chunk before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 # MIGRATE-BEGIN: dc-trends-data
 DATASET <- "built"
 # MIGRATE-END: dc-trends-data
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
@@ -93,12 +100,15 @@ ANALYSIS_SET <- NULL
 # the date column rather than on `year`.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -168,7 +178,8 @@ XBREAKS <- NULL
 SUBGROUPS <- list(all = function(d) rep(TRUE, nrow(d)), diabetic = function(d) d$hx_dm == 1)
 # MIGRATE-END: dc-trends-subgroups
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("dc-trends"). The names are the
 # file names, listed for each template in the templates README.
@@ -186,7 +197,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -194,7 +207,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -230,23 +243,23 @@ Code
 # another, and a wrong one moves every figure along the x-axis, which is why
 # the range is checked and printed below.
 # MIGRATE-BEGIN: dc-trends-year
-d$year <- floor(d$iv_opyrs) + 1990
+dc_data$year <- floor(dc_data$iv_opyrs) + 1990
 # MIGRATE-END: dc-trends-year
 ```
 
 Code
 
 ``` r
-if (!is.numeric(d$year)) {
-  stop("`year` is not numeric (", class(d$year)[1L], "). Build it from a ",
+if (!is.numeric(dc_data$year)) {
+  stop("`year` is not numeric (", class(dc_data$year)[1L], "). Build it from a ",
        "numeric column, such as years since an origin plus that origin.",
        call. = FALSE)
 }
-if (all(is.na(d$year))) {
+if (all(is.na(dc_data$year))) {
   stop("`year` is missing for every patient, so there is nothing to plot. ",
        "Check the column it is built from.", call. = FALSE)
 }
-if (any(d$year != round(d$year), na.rm = TRUE)) {
+if (any(dc_data$year != round(dc_data$year), na.rm = TRUE)) {
   stop("`year` must be a whole calendar year. hv_trends draws one summary ",
        "point per distinct value, so a fractional year draws one point per ",
        "patient. Use floor() on a years-since-origin interval, or a ",
@@ -255,17 +268,17 @@ if (any(d$year != round(d$year), na.rm = TRUE)) {
 # A plausible window, not a precise one. Its job is to catch the wrong-origin
 # mistake, which lands decades or centuries out, not to police real data.
 .this_year <- as.integer(format(Sys.Date(), "%Y"))
-.out <- which(d$year < 1900 | d$year > .this_year + 1)
+.out <- which(dc_data$year < 1900 | dc_data$year > .this_year + 1)
 if (length(.out)) {
   stop(length(.out), " patient(s) have an operation year outside 1900 to ",
-       .this_year + 1, " (for example ", d$year[.out[1L]], "). Check the ",
+       .this_year + 1, " (for example ", dc_data$year[.out[1L]], "). Check the ",
        "origin added to the years-since-origin column.", call. = FALSE)
 }
 
 knitr::kable(data.frame(
   quantity = c("patients", "year missing", "first year", "last year"),
-  value    = c(nrow(d), sum(is.na(d$year)),
-               min(d$year, na.rm = TRUE), max(d$year, na.rm = TRUE))
+  value    = c(nrow(dc_data), sum(is.na(dc_data$year)),
+               min(dc_data$year, na.rm = TRUE), max(dc_data$year, na.rm = TRUE))
 ))
 ```
 
@@ -342,26 +355,35 @@ Code
 # numerator cannot be read off and is not counted. The table above shows the first and last year.
 .year_cells <- list()
 for (sg in names(SUBGROUPS)) {
-  keep <- SUBGROUPS[[sg]](d)
+  keep <- SUBGROUPS[[sg]](dc_data)
   # The figures chunk stops on a malformed filter, with the message that says how to fix it.
-  if (!is.logical(keep) || length(keep) != nrow(d)) next
-  for (.col in intersect(unlist(lapply(TRENDS, `[[`, "cols"), use.names = FALSE), names(d))) {
-    .y <- d$year[keep %in% TRUE & !is.na(d[[.col]]) & !is.na(d$year)]
+  if (!is.logical(keep) || length(keep) != nrow(dc_data)) next
+  for (.col in intersect(unlist(lapply(TRENDS, `[[`, "cols"), use.names = FALSE), names(dc_data))) {
+    .y <- dc_data$year[keep %in% TRUE & !is.na(dc_data[[.col]]) & !is.na(dc_data$year)]
     .year_cells[[length(.year_cells) + 1L]] <- hvtiRtemplates:::.identifiability_counts(table(.y), paste0(.col, " by year, ", sg))
   }
 }
 cat(hvtiRtemplates:::.identifiability_notice(unique(rbind(
-  hvtiRtemplates:::.identifiability_check(d, extremes = "year"),
+  hvtiRtemplates:::.identifiability_check(dc_data, extremes = "year"),
   do.call(rbind, .year_cells)
 ))))
 ```
 
 WarningBefore this goes in a manuscript
 
-- 19 cells of `hx_chf by year, diabetic` hold fewer than 5 patients.
-  Combine levels, or decide that the count can be shown.
-- 19 cells of `plvmassi by year, diabetic` hold fewer than 5 patients.
-  Combine levels, or decide that the count can be shown.
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 19 cells of `hx_chf by year, diabetic` hold fewer than 5 patients. A
+  count that small lets a reader who knows one patient’s details find
+  that patient in the table. Combine levels so each cell holds 5 or
+  more, or decide that the count can be shown.
+- 19 cells of `plvmassi by year, diabetic` hold fewer than 5 patients. A
+  count that small lets a reader who knows one patient’s details find
+  that patient in the table. Combine levels so each cell holds 5 or
+  more, or decide that the count can be shown.
 
 ## Figures
 
@@ -387,17 +409,17 @@ figure_link <- function(file) {
   xfun::relative_path(file, if (exists(".in") && !is.null(.in)) dirname(.in) else getwd(), error = FALSE)
 }
 for (sg in names(SUBGROUPS)) {
-  keep <- SUBGROUPS[[sg]](d)
+  keep <- SUBGROUPS[[sg]](dc_data)
   # One logical per patient, or the filter is wrong. R would silently recycle
-  # a length-1 or short vector through d[keep, ] and select the wrong patients,
+  # a length-1 or short vector through dc_data[keep, ] and select the wrong patients,
   # and a filter on a missing column returns logical(0).
-  if (!is.logical(keep) || length(keep) != nrow(d)) {
+  if (!is.logical(keep) || length(keep) != nrow(dc_data)) {
     stop("SUBGROUPS entry `", sg, "` must return one TRUE/FALSE per patient (",
-         nrow(d), "); it returned ", length(keep), " value(s) of type ",
+         nrow(dc_data), "); it returned ", length(keep), " value(s) of type ",
          typeof(keep), ".", call. = FALSE)
   }
   keep[is.na(keep)] <- FALSE
-  dd <- d[keep, , drop = FALSE]
+  dd <- dc_data[keep, , drop = FALSE]
   if (nrow(dd) == 0L) {
     stop("SUBGROUPS entry `", sg, "` selects no patients.", call. = FALSE)
   }
@@ -405,7 +427,7 @@ for (sg in names(SUBGROUPS)) {
   for (nm in names(TRENDS)) {
     spec <- TRENDS[[nm]]
     .selection <- attr(job_data$record, "selection")
-    hvtiRtemplates:::.refuse_display(spec$cols, hvtiRtemplates:::.no_values(d, .selection$id, .selection$key), "TRENDS")
+    hvtiRtemplates:::.refuse_display(spec$cols, hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key), "TRENDS")
     tr <- hv_trends(trend_long(dd, spec), x_col = "year", y_col = "value",
                     group_col = if (length(spec$cols) == 1L) NULL else "series",
                     summary_fn = if (is.null(spec$summary)) "mean" else spec$summary)
@@ -512,9 +534,9 @@ against an older figure by its shape and not point by point.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:06:57 EST |
-|  | Ended | 2026-11-25 13:06:58 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-04 22:19:49 EST |
+|  | Ended | 2026-12-04 22:19:50 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -524,12 +546,13 @@ against an older figure by its shape and not point by point.
 |  | Template | dc.trends |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3 |

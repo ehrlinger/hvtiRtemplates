@@ -40,7 +40,7 @@
 <ul>
 <li><strong>A study.</strong> The job runs inside a study folder set up with <code>_study.yml</code>. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/new-study.html">Start a new study</a> shows how.</li>
 <li><strong>The study's data.</strong> <code>DATASET</code> names the registered dataset it reads (<code>&quot;built&quot;</code> unless you change it). A draft can read a build that is not registered yet, so you can start before the build is final, and the report then says it is a draft. A final render reads registered data only: register the build with <code>hvtiRutilities::update_manifest()</code> first.</li>
-<li><strong>Packages:</strong> <code>varPro</code> (&gt;= 3.2.0), <code>ggRandomForests</code> (&gt;= 4.0.0), <code>hvtiRutilities</code>, <code>randomForestSRC</code> (&gt;= 3.7.0). The job checks each floor when it starts, so an older library stops it at the top rather than partway through.</li>
+<li><strong>Packages:</strong> <code>varPro</code> (&gt;= 3.3.0), <code>ggRandomForests</code> (&gt;= 4.0.1), <code>hvtiRutilities</code>, <code>randomForestSRC</code> (&gt;= 3.7.0). The job checks each floor when it starts, so an older library stops it at the top rather than partway through.</li>
 </ul>
 <h2>Outline</h2>
 <p>These are the job's own sections, in order. The detail lives in the template: the comments at each <code>EDIT:</code> marker say what to set and why, and <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change">Work a job</a> shows three ways to find them.</p>
@@ -52,7 +52,7 @@
 <li><strong>Fit</strong>: fits and caches its results, so a later render reloads them (<code>REFIT &lt;- TRUE</code> recomputes them).</li>
 <li><strong>Coverage</strong></li>
 <li><strong>Stability</strong>: fits and caches its results, so a later render reloads them (<code>REFIT &lt;- TRUE</code> recomputes them).</li>
-<li><strong>Reading the result</strong>: saves <code>vp.rds</code>, which <strong>vp-explain</strong> and <strong>vp-individual</strong> read and <strong>vt-fit</strong> can read.</li>
+<li><strong>Reading the result</strong>: saves <code>vp.rds</code>, which <strong>vp-explain</strong> and <strong>vp-individual</strong> read and <strong>vt-eligibility</strong> and <strong>vt-survival_fit</strong> can read.</li>
 </ol>
 <h2>Run it</h2>
 <p><strong>Render a draft as you go.</strong> <code>render_job(job)</code> runs the whole job in a clean R session and writes the report beside it. Render early and often: while any <code>EDIT:</code> marker is left, the report opens with a DRAFT banner listing them, and its numbers are not a result. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#render-as-you-go">Work a job</a> explains why to render rather than run chunks by hand.</p>
@@ -61,9 +61,10 @@
 <ul>
 <li><strong>vp-explain</strong> reads what this job saves (<code>vp.rds</code>). Add it to the same set, with this job's <code>subject</code> and <code>type</code>, because that shared pair is how it finds the file: <code>add_job(&quot;vp.explain&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 <li><strong>vp-individual</strong> reads what this job saves (<code>vp.rds</code>). Add it to the same set, with this job's <code>subject</code> and <code>type</code>, because that shared pair is how it finds the file: <code>add_job(&quot;vp.individual&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
-<li><strong>vt-fit</strong> can read what this job saves; its choices marked <code>EDIT:</code> name the file and its set. Add it with <code>add_job(&quot;vt.fit&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
+<li><strong>vt-eligibility</strong> can read what this job saves; its choices marked <code>EDIT:</code> name the file and its set. Add it with <code>add_job(&quot;vt.eligibility&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
+<li><strong>vt-survival_fit</strong> can read what this job saves; its choices marked <code>EDIT:</code> name the file and its set. Add it with <code>add_job(&quot;vt.survival_fit&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 </ul>
-<footer>Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25. The template holds the details; this sheet is its outline.</footer>
+<footer>Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04. The template holds the details; this sheet is its outline.</footer>
 </main>
 </body>
 </html>

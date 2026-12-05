@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
 - **Packages:** `hvtiRutilities`, `patchwork`, `TemporalHazard` (\>=
-  1.2.12), `hvtiPlotR` (\>= 2.8.20). The job checks each floor when it
+  1.3.2), `hvtiPlotR` (\>= 2.8.26). The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
 
@@ -47,6 +47,8 @@ shows three ways to find them.
 6.  **Overall**: saves `ac.rds`, which **hp** reads.
 7.  **Stratified**
 8.  **Figures**
+9.  **Exploration**
+10. **Not part of the standard analysis**
 
 ## Run it
 
@@ -69,5 +71,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

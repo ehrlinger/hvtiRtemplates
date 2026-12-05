@@ -24,7 +24,7 @@ on the gallery's synthetic study.
   the same `subject` and `type` as this job, which is how it finds what
   that job saved (`vp.rds`). For a final render, render it final too: a
   final render refuses a hand-off saved from unregistered data.
-- **Packages:** `varPro` (\>= 3.2.0), `ggRandomForests` (\>= 4.0.0),
+- **Packages:** `varPro` (\>= 3.3.0), `ggRandomForests` (\>= 4.0.1),
   `hvtiRutilities`, `randomForestSRC` (\>= 3.7.0). The job checks each
   floor when it starts, so an older library stops it at the top rather
   than partway through.
@@ -57,5 +57,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

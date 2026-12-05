@@ -28,7 +28,7 @@ on the gallery's synthetic study.
 - **Its bootstrap runner, run first.** The screen runs in a companion
   script, `bc.<subject>.<type>.runner.R`, which `add_job()` writes
   beside the job. This job reports on what the runner saved.
-- **Packages:** `hvtiRbootstrap` (\>= 0.9.3), `hvtiRutilities`,
+- **Packages:** `hvtiRbootstrap` (\>= 0.9.8), `hvtiRutilities`,
   `ggplot2`. The job checks each floor when it starts, so an older
   library stops it at the top rather than partway through.
 
@@ -68,5 +68,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

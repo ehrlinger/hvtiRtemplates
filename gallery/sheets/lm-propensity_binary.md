@@ -26,7 +26,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRpropensity` (\>= 0.2.3), `hvtiRutilities`. The job
+- **Packages:** `hvtiRpropensity` (\>= 0.2.7), `hvtiRutilities`. The job
   checks each floor when it starts, so an older library stops it at the
   top rather than partway through.
 
@@ -38,9 +38,11 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **The whole job**: 10 choices marked `EDIT:`; reads the study data;
-    saves `lm-propensity_binary.rds`, which **lm-checkpred** and
-    **lp-mirror** can read.
+1.  **Above the first section**: 10 choices marked `EDIT:`; reads the
+    study data.
+2.  **How well the model fits**: saves `lm-propensity_binary.rds`, which
+    **cm-cox**, **cm-match**, **lm-checkpred** and **lp-mirror** can
+    read.
 
 ## Run it
 
@@ -58,6 +60,12 @@ and it records the job's provenance beside the report.
 
 ## Where to go next
 
+- **cm-cox** can read what this job saves; its choices marked `EDIT:`
+  name the file and its set. Add it with
+  `add_job("cm.cox", subject = "<subject>", type = "<type>")`.
+- **cm-match** can read what this job saves; its choices marked `EDIT:`
+  name the file and its set. Add it with
+  `add_job("cm.match", subject = "<subject>", type = "<type>")`.
 - **lm-checkpred** can read what this job saves; its choices marked
   `EDIT:` name the file and its set. Add it with
   `add_job("lm.checkpred", subject = "<subject>", type = "<type>")`.
@@ -65,5 +73,5 @@ and it records the job's provenance beside the report.
   name the file and its set. Add it with
   `add_job("lp.mirror", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

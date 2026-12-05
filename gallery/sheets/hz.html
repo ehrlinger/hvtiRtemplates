@@ -46,14 +46,15 @@
 <p>These are the job's own sections, in order. The detail lives in the template: the comments at each <code>EDIT:</code> marker say what to set and why, and <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change">Work a job</a> shows three ways to find them.</p>
 <ol>
 <li><strong>Above the first section</strong>: 1 choice marked <code>EDIT:</code>.</li>
-<li><strong>Study choices</strong>: 8 choices marked <code>EDIT:</code>.</li>
+<li><strong>Study choices</strong>: 10 choices marked <code>EDIT:</code>.</li>
 <li><strong>Cohort</strong>: reads the study data.</li>
 <li><strong>Model</strong>: 1 choice marked <code>EDIT:</code>.</li>
 <li><strong>Starting values</strong>: 2 choices marked <code>EDIT:</code>.</li>
 <li><strong>Response</strong>: 3 choices marked <code>EDIT:</code>.</li>
-<li><strong>Fit</strong><ul><li><strong>Fit 1 — deterministic</strong></li><li><strong>Fit 2 — did the starting point matter?</strong>: 1 choice marked <code>EDIT:</code>.</li><li><strong>Fit 3 — <code>noconserve</code> sensitivity</strong></li></ul></li>
-<li><strong>Estimates</strong>: 1 choice marked <code>EDIT:</code>.</li>
-<li><strong>Fit against the data</strong></li>
+<li><strong>Fit</strong><ul><li><strong>Fit 1 — deterministic</strong></li><li><strong>Fit 2 — did the starting point matter?</strong>: 1 choice marked <code>EDIT:</code>.</li><li><strong>Is every phase used?</strong></li><li><strong>Would another phase help, or one fewer?</strong></li><li><strong>Fit 3 — <code>noconserve</code> sensitivity</strong></li></ul></li>
+<li><strong>Estimates</strong>: 1 choice marked <code>EDIT:</code>.<ul><li><strong>As the SAS listing prints them</strong></li></ul></li>
+<li><strong>Fit against the data</strong><ul><li><strong>On logarithmic scales, and phase by phase</strong></li></ul></li>
+<li><strong>Nomogram</strong></li>
 <li><strong>Save</strong>: saves <code>hz.rds</code>, which <strong>hm</strong> and <strong>hp</strong> read.</li>
 </ol>
 <h2>Run it</h2>
@@ -64,7 +65,7 @@
 <li><strong>hm</strong> reads what this job saves (<code>hz.rds</code>). Add it to the same set, with this job's <code>subject</code> and <code>type</code>, because that shared pair is how it finds the file: <code>add_job(&quot;hm&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 <li><strong>hp</strong> reads what this job saves (<code>hz.rds</code>). Add it to the same set, with this job's <code>subject</code> and <code>type</code>, because that shared pair is how it finds the file: <code>add_job(&quot;hp&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 </ul>
-<footer>Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25. The template holds the details; this sheet is its outline.</footer>
+<footer>Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04. The template holds the details; this sheet is its outline.</footer>
 </main>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:17
+2026-12-04 22:33
 
 Describes the `vp-fit` screen in this set patient by patient: each
 selected predictor’s local gradient.
@@ -48,8 +48,8 @@ if (utils::packageVersion("varPro") < "3.3.0") {
   stop("This job needs varPro >= 3.3.0; ", utils::packageVersion("varPro"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("ggRandomForests") < "4.0.0") {
-  stop("This job needs ggRandomForests >= 4.0.0; ", utils::packageVersion("ggRandomForests"),
+if (utils::packageVersion("ggRandomForests") < "4.0.1") {
+  stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -65,7 +65,7 @@ if (utils::packageVersion("ggRandomForests") < "4.0.0") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -79,7 +79,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -116,7 +116,8 @@ SEED <- 2026
 # that are out of date.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("vp-individual-beeswarm"). The names are the
 # file names, listed for each template in the templates README.
@@ -392,8 +393,14 @@ cat(hvtiRtemplates:::.identifiability_notice(
 
 WarningBefore this goes in a manuscript
 
-- 1 patient in `age` are older than 89. Wherever age is shown, report
-  ages 90 and older as one group.
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 1 patient in `age` is older than 89, and an age over 89 is an
+  identifier under HIPAA. Wherever age is shown, report ages 90 and
+  older as one group.
 
 Code
 
@@ -529,8 +536,8 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:17:02 EST |
-|  | Ended | 2026-11-25 13:17:07 EST |
+| Run | Started | 2026-12-04 22:32:57 EST |
+|  | Ended | 2026-12-04 22:33:02 EST |
 |  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -540,12 +547,13 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 |  | Template | vp.individual |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-11-25 13:14:42 -0500, data built_20261125.parquet |
+| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-04 22:30:29 -0500, data built_20261204.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
+|  | Packages | varPro 3.3.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, randomForestSRC 3.10.0 |

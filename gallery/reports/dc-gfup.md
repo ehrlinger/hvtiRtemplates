@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:19
 
 Replaces `descriptive/dc.gfup`.
 
@@ -39,12 +39,12 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRutilities") < "1.5.24") {
-  stop("This job needs hvtiRutilities >= 1.5.24 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
+if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
+  stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
        "and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -59,7 +59,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -69,8 +69,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -79,26 +79,39 @@ Set the values in this chunk before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 # MIGRATE-BEGIN: dc-gfup-data
 DATASET <- "built"
 # MIGRATE-END: dc-gfup-data
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -125,7 +138,7 @@ JOIN_KEY <- NULL
 EVENT <- "dead"       # Demo: binary event indicator, 1=event and 0=censored
 FOLLOWUP <- "iv_dead" # Demo: follow-up interval(s) this job checks, in years
 IDENTIFIER <- NULL    # Demo: a column to list suspicious rows with on the console, never in the report
-MAX_REVIEW_ROWS <- 25L
+MAX_REVIEW_ROWS <- 25 # the most suspicious rows the review table lists, in source order
 # MIGRATE-END: dc-gfup-config
 # Demo: NULL, or a column to summarize follow-up by, such as an era, a procedure or a
 # treatment arm. The report adds a table with a row per interval and group, and a
@@ -222,7 +235,8 @@ LEGEND <- FALSE
 # in the caption key too, where the figures are drawn.
 COLORS <- NULL
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("dc-gfup"). The names are the
 # file names, listed for each template in the templates README.
@@ -240,7 +254,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -248,7 +264,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -293,7 +309,7 @@ Code
 # The checks are hvtiRutilities::followup_check(), the function the EDA report
 # calls too, so the two reports cannot disagree. It checks every choice above
 # before computing anything, and names every missing column at once.
-fc <- hvtiRutilities::followup_check(d, time_cols = FOLLOWUP, event_col = EVENT, id_col = IDENTIFIER,
+fc <- hvtiRutilities::followup_check(dc_data, time_cols = FOLLOWUP, event_col = EVENT, id_col = IDENTIFIER,
                                      max_rows = MAX_REVIEW_ROWS, stats = .followup_stats)
 cohort_counts <- fc$cohort
 review_rows <- fc$review
@@ -324,7 +340,7 @@ if (!is.null(IDENTIFIER)) {
   out <- do.call(rbind, rows)
   out[order(match(out$interval, unique(out$interval))), , drop = FALSE]
 }
-followup_table <- .followup_table(fc, d, EVENT)
+followup_table <- .followup_table(fc, dc_data, EVENT)
 ```
 
 Code
@@ -387,7 +403,7 @@ Code
 # render says so too.
 panel_counts <- list()
 fp <- tryCatch(
-  hvtiPlotR::hv_followup_panels(d, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
+  hvtiPlotR::hv_followup_panels(dc_data, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
                                 panels = PANELS, events = EVENTS, close_date = CLOSE_DATE,
                                 echo_time_col = ECHO),
   error = function(e) e
@@ -403,7 +419,7 @@ if (figure_drawn) {
   # A patient with an operation year but no operation date is drawn at the origin above,
   # which nothing about that patient confirms. Count them, so the window table and a
   # warning say how many points rest on an unchecked origin.
-  .unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(d[[OPYRS]]) & is.na(d[[OPDATE]]))
+  .unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(dc_data[[OPYRS]]) & is.na(dc_data[[OPDATE]]))
   if (isTRUE(.unchecked > 0)) {
     warning(.unchecked, " patient(s) have ", OPYRS, " but no ", OPDATE, ", so their origin is not ",
             "checked against the operation date.", call. = FALSE)
@@ -444,7 +460,7 @@ Code
   hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
 })
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
-  list(hvtiRtemplates:::.identifiability_check(d, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
+  list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
   .positions
 ))))
 ```
@@ -501,10 +517,10 @@ Code
 # days, the arithmetic hv_followup() draws its diagonal with, so the table and
 # the diagonal agree.
 .potential_row <- function(title, status, time) {
-  op <- as.Date(paste0(.origin_year, "-01-01")) + d[[OPYRS]] * 365.2425
+  op <- as.Date(paste0(.origin_year, "-01-01")) + dc_data[[OPYRS]] * 365.2425
   calendar <- pmax(as.numeric(close_date - op) / 365.2425, 0)
-  st <- d[[status]]
-  observed <- d[[time]]
+  st <- dc_data[[status]]
+  observed <- dc_data[[time]]
   keep <- !is.na(st) & !is.na(observed) & !is.na(calendar)
   st <- st[keep]
   observed <- observed[keep]
@@ -667,7 +683,7 @@ group_plots <- list()
 group_refused <- character()
 if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
-    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(d[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
+    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
                                                   close_date = close_date, echo_time_col = ECHO),
                     error = function(e) e)
@@ -802,9 +818,9 @@ Code
 ``` r
 # unnumbered: each child chunk below carries its own label and caption
 .selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .selection$id, .selection$key)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key)
 hvtiRtemplates:::.refuse_display(CHECKS, .no_values, "CHECKS")
-unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(d))
+unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(dc_data))
 if (length(unknown_checks)) {
   stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), call. = FALSE)
 }
@@ -819,7 +835,7 @@ if (length(unknown_checks)) {
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
 }
 for (cc in CHECKS) {
-  .check <- as.data.frame(table(d[cc], useNA = "ifany"))
+  .check <- as.data.frame(table(dc_data[cc], useNA = "ifany"))
   .child("tbl", paste(cc, collapse = " by "), paste(cc, collapse = " by "), "knitr::kable(.check)")
   cat("\n")
 }
@@ -842,24 +858,25 @@ Table 5: dead by reop
 
 ## About this run
 
-| Group           | Item           | Value                    |
-|:----------------|:---------------|:-------------------------|
-| Run             | Started        | 2026-11-25 13:07:03 EST  |
-|                 | Ended          | 2026-11-25 13:07:04 EST  |
-|                 | Duration       | 1 s                      |
-|                 | Status         | final                    |
-|                 | Rendered by    | gallery                  |
-|                 | Host           | gallery                  |
-| Job             | File           | dc.gfup.cohort.eda.qmd   |
-|                 | Template       | dc.gfup                  |
-|                 | Subject        | cohort                   |
-|                 | Type           | eda                      |
-|                 | hvtiRtemplates | 1.6.3                    |
-| Dataset `built` | Version file   | built_20261125.parquet   |
-|                 | Version date   | 2026-11-25               |
-|                 | Source file    | built.rds                |
-|                 | Rows kept      | 800 rows on 800 patients |
-|                 | WHERE          | none                     |
-|                 | sha256         | d99147a5c095             |
-|                 | Manifest       | current                  |
-| Reproducibility | renv           | not active               |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:19:55 EST |
+|  | Ended | 2026-12-04 22:19:56 EST |
+|  | Duration | 1 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | dc.gfup.cohort.eda.qmd |
+|  | Template | dc.gfup |
+|  | Subject | cohort |
+|  | Type | eda |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:20
 
 Replaces `descriptive/dc.general`.
 
@@ -42,8 +42,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -52,24 +52,37 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -130,7 +143,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -138,7 +153,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -183,12 +198,12 @@ if (!is.null(ID_COL) && !(is.character(ID_COL) && length(ID_COL) == 1L)) {
 }
 cat_vars <- unlist(CATEGORICAL, use.names = FALSE)
 con_vars <- unlist(CONTINUOUS, use.names = FALSE)
-unknown <- setdiff(unique(c(cat_vars, con_vars, CORR_VARS, ID_COL, .id)), names(d))
+unknown <- setdiff(unique(c(cat_vars, con_vars, CORR_VARS, ID_COL, .id)), names(dc_data))
 if (length(unknown)) {
   stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
 }
 numeric_vars <- unique(c(con_vars, CORR_VARS))
-not_numeric <- numeric_vars[!vapply(numeric_vars, function(v) is.numeric(d[[v]]), logical(1))]
+not_numeric <- numeric_vars[!vapply(numeric_vars, function(v) is.numeric(dc_data[[v]]), logical(1))]
 if (length(not_numeric)) {
   stop("Not numeric, so not summarized as continuous or correlated: ",
        paste(not_numeric, collapse = ", "), call. = FALSE)
@@ -200,14 +215,14 @@ if (length(key_overlap)) {
 # The ID, every KEY column and any other identifier are kept out of the tables: the
 # overall minimum and maximum would each be one patient's identifier.
 .selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .id, .selection$key, ID_COL)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .id, .selection$key, ID_COL)
 hvtiRtemplates:::.refuse_display(c(cat_vars, con_vars, CORR_VARS), .no_values, "CATEGORICAL, CONTINUOUS or CORR_VARS")
-.overall <- hvtiRtemplates:::.displayable(names(d)[vapply(d, is.numeric, logical(1))], .no_values)
+.overall <- hvtiRtemplates:::.displayable(names(dc_data)[vapply(dc_data, is.numeric, logical(1))], .no_values)
 overall_vars <- .overall$keep
 
 freqs <- lapply(CATEGORICAL, function(vars) {
   stats::setNames(lapply(vars, function(v) {
-    tab <- table(d[[v]], useNA = "ifany")
+    tab <- table(dc_data[[v]], useNA = "ifany")
     is_na_level <- is.na(names(tab))
     n_int <- as.integer(tab)
     total_nonmissing <- sum(n_int[!is_na_level])
@@ -225,7 +240,7 @@ freqs <- lapply(CATEGORICAL, function(vars) {
 
 cdfs <- lapply(CONTINUOUS, function(vars) {
   stats::setNames(lapply(vars, function(v) {
-    x <- d[[v]]
+    x <- dc_data[[v]]
     seen <- which(!is.na(x))
     lowest <- seen[order(x[seen])][seq_len(min(5L, length(seen)))]
     highest <- seen[order(-x[seen])][seq_len(min(5L, length(seen)))]
@@ -234,7 +249,7 @@ cdfs <- lapply(CONTINUOUS, function(vars) {
       value = x[c(lowest, highest)]
     )
     if (!is.null(ID_COL)) {
-      cat(paste(v, extremes$end, extremes$value, d[[ID_COL]][c(lowest, highest)]), sep = "\n", file = stderr())
+      cat(paste(v, extremes$end, extremes$value, dc_data[[ID_COL]][c(lowest, highest)]), sep = "\n", file = stderr())
     }
     list(
       summary = data.frame(n = length(seen), nmiss = sum(is.na(x))),
@@ -252,8 +267,8 @@ corrs <- data.frame(var1 = character(), var2 = character(), r = numeric(), n = i
 if (length(corr_vars) >= 2L) {
   pairs <- utils::combn(corr_vars, 2L)
   pair_stats <- apply(pairs, 2L, function(p) {
-    ok <- stats::complete.cases(d[[p[[1L]]]], d[[p[[2L]]]])
-    r <- if (sum(ok) >= 2L) stats::cor(d[[p[[1L]]]][ok], d[[p[[2L]]]][ok]) else NA_real_
+    ok <- stats::complete.cases(dc_data[[p[[1L]]]], dc_data[[p[[2L]]]])
+    r <- if (sum(ok) >= 2L) stats::cor(dc_data[[p[[1L]]]][ok], dc_data[[p[[2L]]]][ok]) else NA_real_
     c(r = r, n = sum(ok))
   })
   corrs <- data.frame(
@@ -263,16 +278,26 @@ if (length(corr_vars) >= 2L) {
   corrs <- corrs[order(-abs(corrs$r)), , drop = FALSE]
   rownames(corrs) <- NULL
 }
-```
 
-## Other investigations
+# What an Exploration pair checks before it shows a subset: no column it counts, summarizes or
+# groups by may identify a patient, and the notice names what its crosstab and summary let a reader
+# learn about one patient, as the standard sections' checks do. `cells` are counted by level with
+# missing values, as the crosstab counts them; `extremes` are summarized, minimum and maximum included.
+explore_check <- function(data, cells = NULL, extremes = NULL, by = NULL) {
+  hvtiRtemplates:::.refuse_display(c(cells, extremes, by), .no_values, ".var, .vars or .by")
+  hvtiRtemplates:::.identifiability_notice(hvtiRtemplates:::.identifiability_check(
+    data, c(cells, extremes), by = by, extremes = extremes, within = by,
+    tables = if (length(cells)) list(c(by, cells)) else list()
+  ))
+}
+```
 
 ## Overall statistics
 
 Code
 
 ``` r
-proc_contents(d)
+proc_contents(dc_data)
 ```
 
     Observations: 800
@@ -419,7 +444,7 @@ if (length(overall_vars)) {
   cat(knitr::knit_child(text = c(
     paste0(.fence, "{r}"), "#| label: tbl-overall-means",
     "#| tbl-cap: \"Summary statistics of the overall variables\"",
-    "proc_means(d, var_cols = overall_vars, stats = c(\"n\", \"nmiss\", \"mean\", \"std\", \"min\", \"max\", \"sum\"))",
+    "proc_means(dc_data, var_cols = overall_vars, stats = c(\"n\", \"nmiss\", \"mean\", \"std\", \"min\", \"max\", \"sum\"))",
     .fence
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
@@ -428,7 +453,7 @@ if (length(overall_vars)) {
 Code
 
 ``` r
-proc_means(d, var_cols = overall_vars, stats = c("n", "nmiss", "mean", "std", "min", "max", "sum"))
+proc_means(dc_data, var_cols = overall_vars, stats = c("n", "nmiss", "mean", "std", "min", "max", "sum"))
 ```
 
            variable                                                   label   n
@@ -806,13 +831,110 @@ extreme value so an author could look the patient up; this job prints
 the values alone, and `ID_COL` lists them with the identifier on the
 console, never in this report.
 
+## Exploration
+
+NoteNot part of the standard analysis
+
+The tables below are a place to look at the data: a subgroup, a grouping
+the study choices do not name, a crosstab the sections above do not
+print. All six chunks ship with `#| eval: false`, so an untouched report
+shows only their folded code. Turn a pair on by removing that line from
+both its chunks (the second reads the first’s `.x`, `.by` and `.vars`);
+it then renders with the report and is saved nowhere, so none can reach
+a manuscript without a decision. A subgroup you will report gets its own
+job, with its WHERE; ask the questions here first.
+
+Code
+
+``` r
+# Change the rows to look at; dc_data is the job's cohort, after WHERE.
+.x <- dc_data
+# Change the grouping column: made here if the data lacks it, or NULL for none.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Change the column to count, by .by, and the continuous columns to summarize below.
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
+# A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+```
+
+Code
+
+``` r
+# The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
+```
+
+Code
+
+``` r
+# Change the rows to look at; dc_data is the job's cohort, after WHERE.
+.x <- dc_data
+# Change the grouping column: made here if the data lacks it, or NULL for none.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Change the column to count, by .by, and the continuous columns to summarize below.
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
+# A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+```
+
+Code
+
+``` r
+# The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
+```
+
+Code
+
+``` r
+# Change the rows to look at; dc_data is the job's cohort, after WHERE.
+.x <- dc_data
+# Change the grouping column: made here if the data lacks it, or NULL for none.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Change the column to count, by .by, and the continuous columns to summarize below.
+.var <- utils::head(unlist(CATEGORICAL, use.names = FALSE), 1L)
+.vars <- unlist(utils::head(CONTINUOUS, 1L), use.names = FALSE)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .var, extremes = .vars, by = .by))
+# A crosstab as SAS PROC FREQ prints it, missing values counted as a level.
+if (length(.var)) knitr::kable(hvtiRutilities::proc_freq(.x, c(.by, .var), missing = TRUE), row.names = FALSE, digits = 1)
+```
+
+Code
+
+``` r
+# The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.
+if (length(.vars)) {
+  knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .vars, class_cols = .by,
+                                          stats = c("n", "nmiss", "mean", "std", "min", "median", "max")),
+               row.names = FALSE, digits = 2)
+}
+```
+
 ## About this run
 
 | Group           | Item           | Value                     |
 |:----------------|:---------------|:--------------------------|
-| Run             | Started        | 2026-11-25 13:07:24 EST   |
-|                 | Ended          | 2026-11-25 13:07:25 EST   |
-|                 | Duration       | 0 s                       |
+| Run             | Started        | 2026-12-04 22:20:19 EST   |
+|                 | Ended          | 2026-12-04 22:20:20 EST   |
+|                 | Duration       | 1 s                       |
 |                 | Status         | final                     |
 |                 | Rendered by    | gallery                   |
 |                 | Host           | gallery                   |
@@ -820,12 +942,13 @@ console, never in this report.
 |                 | Template       | dc.general                |
 |                 | Subject        | cohort                    |
 |                 | Type           | eda                       |
-|                 | hvtiRtemplates | 1.6.3                     |
-| Dataset `built` | Version file   | built_20261125.parquet    |
-|                 | Version date   | 2026-11-25                |
+|                 | hvtiRtemplates | 1.7.0                     |
+| Dataset `built` | Version file   | built_20261204.parquet    |
+|                 | Version date   | 2026-12-04                |
 |                 | Source file    | built.rds                 |
 |                 | Rows kept      | 800 rows on 800 patients  |
 |                 | WHERE          | none                      |
 |                 | sha256         | d99147a5c095              |
 |                 | Manifest       | current                   |
 | Reproducibility | renv           | not active                |
+|                 | Packages       | hvtiRutilities 1.5.31     |

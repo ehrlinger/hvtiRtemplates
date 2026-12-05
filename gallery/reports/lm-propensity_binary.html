@@ -2210,7 +2210,8 @@ vertical-align: -.125em;
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link active" data-scroll-target="#about-this-run">About this run</a></li>
+  <li><a href="#how-well-the-model-fits" id="toc-how-well-the-model-fits" class="nav-link active" data-scroll-target="#how-well-the-model-fits">How well the model fits</a></li>
+  <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link" data-scroll-target="#about-this-run">About this run</a></li>
   </ul>
 </nav>
 </div>
@@ -2231,7 +2232,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-11-25 13:10</p>
+      <p class="date">2026-12-04 22:25</p>
     </div>
   </div>
   
@@ -2243,8 +2244,15 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: lm.propensity_binary 1.6.3 sha256:0234692189ffafdb94a55b28bb8369b229fb80905fbd55810805e453e5d7e2fe -->
+<!-- hvtiRtemplates: lm.propensity_binary 1.7.0 sha256:2598b27b40c771796bf5a6212532af6036a8172c7f1c746af6c61ba80941113f -->
 <p>Fits a binary-treatment propensity model, including pooled inference for stacked imputations and the scored columns used by matching and weighting jobs.</p>
+<p>This job scores the patients and stops there. It does not match, and its table of standardized differences is the balance before any adjustment. The rest of the propensity analysis is three more jobs, none of which refits the model. Scaffold <code>cm-match</code> and <code>lp-mirror</code> with this job’s subject and type, so they find the saved score with no path to type:</p>
+<ul>
+<li><code>cm-match</code>, <code>add_job(&quot;cm&quot;, subject, type, qualifier = &quot;match&quot;)</code>: the 1:1 greedy match within a caliper, the matching weights, and the cohort written with the score, a match flag, the pair and the weight, registered as the dataset <code>match_set</code> once its draft has been read.</li>
+<li><code>dc-stddiff</code>, <code>add_job(&quot;dc&quot;, subject, type, qualifier = &quot;stddiff&quot;)</code>: the balance table, standardized differences before matching, within the matched set and under the weights. It reads the built dataset and reports the unadjusted differences alone until, once <code>match_set</code> is registered, it is given <code>DATASET &lt;- &quot;match_set&quot;</code>, <code>MATCH &lt;- &quot;match&quot;</code> and <code>WEIGHT &lt;- &quot;weight&quot;</code>.</li>
+<li><code>lp-mirror</code>, <code>add_job(&quot;lp&quot;, subject, type, qualifier = &quot;mirror&quot;)</code>: the mirrored histogram of the score, for all patients and under the weights. The matched figure needs <code>DATASET &lt;- &quot;match_set&quot;</code> and <code>MATCH &lt;- &quot;match&quot;</code>, set once <code>match_set</code> is registered; with the defaults it is not drawn.</li>
+</ul>
+<p>The match is a job of its own so it can be read before anything depends on it: <code>cm-match</code> registers <code>match_set</code> only after a draft report has been checked.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>SUBJECT <span class="ot">&lt;-</span> <span class="st">&quot;approach&quot;</span></span>
@@ -2254,8 +2262,8 @@ vertical-align: -.125em;
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(hvtiRpropensity)</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(hvtiRutilities)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiRpropensity&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;0.2.3&quot;</span>) {</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This template needs hvtiRpropensity &gt;= 0.2.3.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiRpropensity&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;0.2.7&quot;</span>) {</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This template needs hvtiRpropensity &gt;= 0.2.7.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># To render a job you have not finished, leave a chunk out with the chunk</span></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()</span></span>
@@ -2275,60 +2283,75 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>built</code> <code>built_20261125.parquet</code>, dated 2026-11-25 · rendered by gallery on gallery · hvtiRtemplates 1.6.3</p>
+<p><strong>final</strong> · data <code>built</code> <code>built_20261204.parquet</code>, dated 2026-12-04 · rendered by gallery on gallery · hvtiRtemplates 1.7.0</p>
 </div>
 </div>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the registered dataset this job reads (&quot;built&quot; is the study dataset).</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># A file name, such as &quot;match_set.rds&quot;, reads an unregistered file in the datasets folder, as a draft.</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>DATASET <span class="ot">&lt;-</span> <span class="st">&quot;built&quot;</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>ANALYSIS_SET <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   WHERE &lt;- quote(age &gt;= 18)</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   WHERE &lt;- rlang::exprs(age &gt;= 18, hx_chf == 1)</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>WHERE <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the patient identifier. If the data has no &quot;ccfid&quot; column, the job uses MRN, then eMRN;</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># name another column, such as &quot;randid&quot;, if the study uses one.</span></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>ID <span class="ot">&lt;-</span> <span class="st">&quot;patient_id&quot;</span></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: what makes a row unique; one row per patient unless repeated measures</span></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># add their visit time or date, for example KEY &lt;- c(ID, &quot;iv_echo&quot;).</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>KEY <span class="ot">&lt;-</span> ID</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional, and needs no edit: NULL reads the cohort alone. To join one</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="co"># registered ancillary dataset (echoes, labs), name it in JOIN. The cohort</span></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># above decides the patients, one row each; the joined records of other</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># patients are dropped and counted in the data table.</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="co">#   JOIN_VARS: the cohort columns each joined row carries; NULL carries all,</span></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co">#     and a column both datasets have stops, so list only those the job needs.</span></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co">#   REDUCE: NULL keeps a row per joined record, keyed on that dataset&#39;s key;</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="co">#     list(rule = &quot;first&quot;, by = &quot;echo_date&quot;) keeps one row per patient (&quot;last&quot;,</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co">#     or &quot;nearest&quot; with to = a cohort date column). WHERE on a joined column</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co">#     filters the records first, so &quot;last&quot; with WHERE echo_type == &quot;TTE&quot;</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co">#     keeps each patient&#39;s last TTE. A tie stops: picking one record</span></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="co">#     silently would be a hidden choice; by = c(&quot;echo_date&quot;, &quot;echo_seq&quot;)</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="co">#     breaks it. This job models one row per</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="co">#     patient, so a long JOIN without REDUCE stops here.</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co">#   JOIN_KEY: overrides the joined dataset&#39;s registered key.</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>JOIN <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>JOIN_VARS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>REDUCE <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>JOIN_KEY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>TREATMENT <span class="ot">&lt;-</span> <span class="st">&quot;approach&quot;</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>PREDICTORS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;age&quot;</span>, <span class="st">&quot;female&quot;</span>, <span class="st">&quot;hx_chf&quot;</span>, <span class="st">&quot;hx_dm&quot;</span>, <span class="st">&quot;lvef&quot;</span>, <span class="st">&quot;bmi&quot;</span>)</span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>TREATMENT_LEVELS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;surgical&quot;</span>, <span class="st">&quot;transcatheter&quot;</span>)</span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>TREATED_LEVEL <span class="ot">&lt;-</span> <span class="st">&quot;transcatheter&quot;</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>IMPUTATION <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="co"># Stacked imputations repeat each patient once per imputation.</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(IMPUTATION)) KEY <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">c</span>(KEY, IMPUTATION))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the dataset this job reads, by the name _study.yml registers it under.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;built&quot; is the study&#39;s built dataset, whatever its file is called. A file name</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># with its extension, such as &quot;match_set.rds&quot;, reads an unregistered file from</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the study&#39;s datasets folder, and marks the report a draft.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>DATASET <span class="ot">&lt;-</span> <span class="st">&quot;built&quot;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: a named subset of the study dataset, such as the CABG patients alone,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Only the study dataset has analysis sets, so any other DATASET needs NULL</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># here. WHERE then filters the set&#39;s rows further. A subset that several jobs</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># share belongs in an analysis set, so each reads the same patients; WHERE</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="co"># suits a subset only this job uses, or a first look.</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>ANALYSIS_SET <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co">#   WHERE &lt;- quote(age &gt;= 18)</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co">#   WHERE &lt;- rlang::exprs(age &gt;= 18, hx_chf == 1)</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># WHERE applies to the whole job, every table and figure. To report a subgroup</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># beside the whole cohort, add a second job named for it, such as subject</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;cabg&quot;, and give that job the WHERE.</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>WHERE <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the identifier of the unit this job counts, one column. Usually the patient, &quot;ccfid&quot;.</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># Where a patient enters the study once per operation, name the study&#39;s &quot;ccfidu&quot; (the ccfid and</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="co"># operation date together), so each operation is its own unit. If the data has no &quot;ccfid&quot; column,</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># the job uses MRN, then eMRN; name another column, such as &quot;randid&quot;, if the study uses one.</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>ID <span class="ot">&lt;-</span> <span class="st">&quot;patient_id&quot;</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the column or columns that make each row unique, checked as the data are read.</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co"># KEY &lt;- ID means one row per ID. Repeated measures add the visit&#39;s time or date,</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co"># for example KEY &lt;- c(ID, &quot;iv_echo&quot;): ID still names the patient or operation, KEY the row.</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>KEY <span class="ot">&lt;-</span> ID</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional, and needs no edit: NULL reads the cohort alone. To join one</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co"># registered ancillary dataset (echoes, labs), name it in JOIN. The cohort</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># above decides the patients, one row each; the joined records of other</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co"># patients are dropped and counted in the data table.</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co">#   JOIN_VARS: the cohort columns each joined row carries; NULL carries all,</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co">#     and a column both datasets have stops, so list only those the job needs.</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="co">#   REDUCE: NULL keeps a row per joined record, keyed on that dataset&#39;s key;</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="co">#     list(rule = &quot;first&quot;, by = &quot;echo_date&quot;) keeps one row per patient (&quot;last&quot;,</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="co">#     or &quot;nearest&quot; with to = a cohort date column). WHERE on a joined column</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co">#     filters the records first, so &quot;last&quot; with WHERE echo_type == &quot;TTE&quot;</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co">#     keeps each patient&#39;s last TTE. A tie stops: picking one record</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="co">#     silently would be a hidden choice; by = c(&quot;echo_date&quot;, &quot;echo_seq&quot;)</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="co">#     breaks it. This job models one row per</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co">#     patient, so a long JOIN without REDUCE stops here.</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co">#   JOIN_KEY: overrides the joined dataset&#39;s registered key.</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>JOIN <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>JOIN_VARS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>REDUCE <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>JOIN_KEY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: lm-model</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>TREATMENT <span class="ot">&lt;-</span> <span class="st">&quot;approach&quot;</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>PREDICTORS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;age&quot;</span>, <span class="st">&quot;female&quot;</span>, <span class="st">&quot;hx_chf&quot;</span>, <span class="st">&quot;hx_dm&quot;</span>, <span class="st">&quot;lvef&quot;</span>, <span class="st">&quot;bmi&quot;</span>)</span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>TREATMENT_LEVELS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;surgical&quot;</span>, <span class="st">&quot;transcatheter&quot;</span>)</span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>TREATED_LEVEL <span class="ot">&lt;-</span> <span class="st">&quot;transcatheter&quot;</span></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>IMPUTATION <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: lm-model</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># Stacked imputations repeat each patient once per imputation.</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(IMPUTATION)) KEY <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">c</span>(KEY, IMPUTATION))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2373,7 +2396,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>built</code> (built_20261125.parquet)</td>
+<td style="text-align: left;">dataset <code>built</code> (built_20261204.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2509,16 +2532,18 @@ Table 4: Coefficient estimates of the fitted model
 <div class="cell-output-display">
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
-<col style="width: 12%">
-<col style="width: 11%">
-<col style="width: 10%">
-<col style="width: 11%">
-<col style="width: 4%">
-<col style="width: 10%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
+<col style="width: 9%">
+<col style="width: 8%">
 <col style="width: 7%">
+<col style="width: 8%">
+<col style="width: 3%">
+<col style="width: 7%">
+<col style="width: 8%">
+<col style="width: 8%">
+<col style="width: 8%">
+<col style="width: 11%">
+<col style="width: 12%">
+<col style="width: 5%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -2531,6 +2556,8 @@ Table 4: Coefficient estimates of the fitted model
 <th style="text-align: right;">conf.low</th>
 <th style="text-align: right;">conf.high</th>
 <th style="text-align: right;">odds_ratio</th>
+<th style="text-align: right;">odds_ratio_low</th>
+<th style="text-align: right;">odds_ratio_high</th>
 <th style="text-align: left;">pooled</th>
 </tr>
 </thead>
@@ -2545,6 +2572,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">-6.1458333</td>
 <td style="text-align: right;">-2.6829868</td>
 <td style="text-align: right;">0.0121017</td>
+<td style="text-align: right;">0.0021424</td>
+<td style="text-align: right;">0.0683587</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="even">
@@ -2557,6 +2586,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">0.0698074</td>
 <td style="text-align: right;">0.1021616</td>
 <td style="text-align: right;">1.0897895</td>
+<td style="text-align: right;">1.0723017</td>
+<td style="text-align: right;">1.1075624</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="odd">
@@ -2569,6 +2600,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">-0.5671335</td>
 <td style="text-align: right;">0.1110007</td>
 <td style="text-align: right;">0.7960714</td>
+<td style="text-align: right;">0.5671489</td>
+<td style="text-align: right;">1.1173957</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="even">
@@ -2581,6 +2614,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">0.7065538</td>
 <td style="text-align: right;">1.4720908</td>
 <td style="text-align: right;">2.9722592</td>
+<td style="text-align: right;">2.0269938</td>
+<td style="text-align: right;">4.3583381</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="odd">
@@ -2593,6 +2628,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">-0.2672381</td>
 <td style="text-align: right;">0.5089797</td>
 <td style="text-align: right;">1.1284791</td>
+<td style="text-align: right;">0.7654908</td>
+<td style="text-align: right;">1.6635930</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="even">
@@ -2605,6 +2642,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">-0.0436223</td>
 <td style="text-align: right;">-0.0069630</td>
 <td style="text-align: right;">0.9750245</td>
+<td style="text-align: right;">0.9573155</td>
+<td style="text-align: right;">0.9930612</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="odd">
@@ -2617,6 +2656,8 @@ Table 4: Coefficient estimates of the fitted model
 <td style="text-align: right;">-0.0607043</td>
 <td style="text-align: right;">0.0127065</td>
 <td style="text-align: right;">0.9762868</td>
+<td style="text-align: right;">0.9411015</td>
+<td style="text-align: right;">1.0127876</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 </tbody>
@@ -2828,21 +2869,642 @@ Table 7: Patients in each group
 </figure>
 </div>
 </div>
+<section id="how-well-the-model-fits" class="level2">
+<h2 class="anchored" data-anchor-id="how-well-the-model-fits">How well the model fits</h2>
+<p>These are the tables SAS <code>PROC LOGISTIC</code> printed for a fit, the ones an analyst reads before trusting the coefficients above. With imputed data each appears once per imputation, and the global and Type 3 Wald tests add a <code>pooled</code> row: an F test that combines the imputations (<code>df_den</code> is its denominator degrees of freedom), which is the test to quote.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>MODEL_PATH <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;lm-propensity_binary.rds&quot;</span>)</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>.fit_provenance <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.lm_fit_provenance</span>(fit)</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  fit, <span class="at">data =</span> <span class="cf">if</span> (<span class="fu">exists</span>(<span class="st">&quot;.provenance_data&quot;</span>)) .provenance_data <span class="cf">else</span> <span class="fu">list</span>(),</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">analysis =</span> .fit_provenance<span class="sc">$</span>analysis, <span class="at">cohort =</span> .fit_provenance<span class="sc">$</span>cohort,</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">selection =</span> <span class="fu">attr</span>(job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="co"># The saved copy holds a study-keyed digest of each patient ID, never the ID, so the file names no</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="co"># patient. A later job reattaches its own data by digesting its IDs with the same key: see lm-checkpred.</span></span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.digest_bundle_ids</span>(fit, .root), MODEL_PATH)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The drop in -2 Log L, AIC or SC from `intercept_only` to `intercept_and_covariates` is what the</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># predictors buy. `intercept_only` is NA where the package cannot compute it: see the &quot;Fit tables&quot;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co"># section of ?hvtiRpropensity::fit_logistic.</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>fit_statistics)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-fit-statistics" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-fit-statistics-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 8: Model fit statistics: the intercept-only model against the fitted model
+</figcaption>
+<div aria-describedby="tbl-fit-statistics-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: left;">criterion</th>
+<th style="text-align: right;">intercept_only</th>
+<th style="text-align: right;">intercept_and_covariates</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">AIC</td>
+<td style="text-align: right;">1045.146</td>
+<td style="text-align: right;">871.1761</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">SC</td>
+<td style="text-align: right;">1049.831</td>
+<td style="text-align: right;">903.9684</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">-2 Log L</td>
+<td style="text-align: right;">1043.146</td>
+<td style="text-align: right;">857.1761</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>global_tests)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-global-tests" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-global-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 9: Tests that every slope is zero
+</figcaption>
+<div aria-describedby="tbl-global-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: left;">test</th>
+<th style="text-align: right;">statistic</th>
+<th style="text-align: right;">df</th>
+<th style="text-align: right;">df_den</th>
+<th style="text-align: right;">p.value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Likelihood Ratio</td>
+<td style="text-align: right;">185.9698</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">134.0751</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Each effect tested as a whole: a factor on all its levels at once, and in a nominal model across</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co"># every response level. This is the table to read when deciding whether a variable stays in.</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>type3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-type3" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-type3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 10: Type 3 tests, one per effect
+</figcaption>
+<div aria-describedby="tbl-type3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">effect</th>
+<th style="text-align: left;">imputation</th>
+<th style="text-align: left;">test</th>
+<th style="text-align: right;">statistic</th>
+<th style="text-align: right;">df</th>
+<th style="text-align: right;">df_den</th>
+<th style="text-align: right;">p.value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">age</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">108.5266063</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.0000000</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">female</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">1.7379912</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.1873936</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">hx_chf</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">31.1126215</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.0000000</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">hx_dm</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">0.3725904</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.5415957</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">lvef</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">7.3143509</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.0068406</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">bmi</td>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Wald</td>
+<td style="text-align: right;">1.6421722</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">0.2000277</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># `c` is the c-statistic: the share of pairs with different responses that the model orders correctly.</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>association)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-association" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-association-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 11: Association of predicted probabilities and observed responses
+</figcaption>
+<div aria-describedby="tbl-association-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 10%">
+<col style="width: 6%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 11%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: right;">pairs</th>
+<th style="text-align: right;">percent_concordant</th>
+<th style="text-align: right;">percent_discordant</th>
+<th style="text-align: right;">percent_tied</th>
+<th style="text-align: right;">somers_d</th>
+<th style="text-align: right;">gamma</th>
+<th style="text-align: right;">tau_a</th>
+<th style="text-align: right;">c</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">147004</td>
+<td style="text-align: right;">77.42783</td>
+<td style="text-align: right;">22.57217</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.5485565</td>
+<td style="text-align: right;">0.5485565</td>
+<td style="text-align: right;">0.2523154</td>
+<td style="text-align: right;">0.7742783</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A small p-value says the predicted probabilities miss the observed event rates somewhere; the</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co"># partition below and the decile table show where.</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>hosmer_lemeshow)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-hosmer-lemeshow" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-hosmer-lemeshow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 12: Hosmer-Lemeshow goodness-of-fit test
+</figcaption>
+<div aria-describedby="tbl-hosmer-lemeshow-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: right;">statistic</th>
+<th style="text-align: right;">df</th>
+<th style="text-align: right;">p.value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">8.978732</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0.3440933</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>hosmer_lemeshow_partition)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-hosmer-lemeshow-partition" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-hosmer-lemeshow-partition-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 13: Hosmer-Lemeshow partition: observed and expected events by group
+</figcaption>
+<div aria-describedby="tbl-hosmer-lemeshow-partition-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 6%">
+<col style="width: 3%">
+<col style="width: 17%">
+<col style="width: 17%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: right;">group</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">events_observed</th>
+<th style="text-align: right;">events_expected</th>
+<th style="text-align: right;">nonevents_observed</th>
+<th style="text-align: right;">nonevents_expected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">4.425891</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">75.57411</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">9.382015</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">70.61799</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">13.598874</td>
+<td style="text-align: right;">72</td>
+<td style="text-align: right;">66.40113</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">18.318855</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">61.68115</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">23.147223</td>
+<td style="text-align: right;">61</td>
+<td style="text-align: right;">56.85278</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">28.479431</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">51.52057</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">34.418371</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">45.58163</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">41.709035</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">38.29096</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">49.762806</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">30.23719</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">62.757498</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">17.24250</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The %deciles table, one per imputation. Each opens with a row, with no decile, for the whole</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co"># cohort; `p.value` compares a group&#39;s observed events with the sum of its predicted probabilities.</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit<span class="sc">$</span>tables<span class="sc">$</span>deciles)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-deciles" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-deciles-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 14: Observed and expected events by decile of predicted probability
+</figcaption>
+<div aria-describedby="tbl-deciles-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 8%">
+<col style="width: 5%">
+<col style="width: 4%">
+<col style="width: 8%">
+<col style="width: 12%">
+<col style="width: 6%">
+<col style="width: 8%">
+<col style="width: 8%">
+<col style="width: 8%">
+<col style="width: 7%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">imputation</th>
+<th style="text-align: right;">decile</th>
+<th style="text-align: right;">cases</th>
+<th style="text-align: right;">expected</th>
+<th style="text-align: right;">mean_probability</th>
+<th style="text-align: right;">observed</th>
+<th style="text-align: right;">mean_event</th>
+<th style="text-align: right;">abs_diff</th>
+<th style="text-align: right;">pct_diff</th>
+<th style="text-align: right;">p.value</th>
+<th style="text-align: right;">min_probability</th>
+<th style="text-align: right;">max_probability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: right;">800</td>
+<td style="text-align: right;">286.000000</td>
+<td style="text-align: right;">0.3575000</td>
+<td style="text-align: right;">286</td>
+<td style="text-align: right;">0.3575</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">1.0000000</td>
+<td style="text-align: right;">0.0170832</td>
+<td style="text-align: right;">0.9141266</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">4.425891</td>
+<td style="text-align: right;">0.0553236</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0.0625</td>
+<td style="text-align: right;">-0.5741088</td>
+<td style="text-align: right;">-0.0071764</td>
+<td style="text-align: right;">0.7796200</td>
+<td style="text-align: right;">0.0170832</td>
+<td style="text-align: right;">0.0847443</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">9.382015</td>
+<td style="text-align: right;">0.1172752</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">0.1750</td>
+<td style="text-align: right;">-4.6179854</td>
+<td style="text-align: right;">-0.0577248</td>
+<td style="text-align: right;">0.1125520</td>
+<td style="text-align: right;">0.0889477</td>
+<td style="text-align: right;">0.1460282</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">13.598874</td>
+<td style="text-align: right;">0.1699859</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">0.1000</td>
+<td style="text-align: right;">5.5988740</td>
+<td style="text-align: right;">0.0699859</td>
+<td style="text-align: right;">0.0995733</td>
+<td style="text-align: right;">0.1463255</td>
+<td style="text-align: right;">0.2001805</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">18.318855</td>
+<td style="text-align: right;">0.2289857</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">0.2875</td>
+<td style="text-align: right;">-4.6811450</td>
+<td style="text-align: right;">-0.0585143</td>
+<td style="text-align: right;">0.2166002</td>
+<td style="text-align: right;">0.2006843</td>
+<td style="text-align: right;">0.2617709</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">23.147223</td>
+<td style="text-align: right;">0.2893403</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">0.2375</td>
+<td style="text-align: right;">4.1472235</td>
+<td style="text-align: right;">0.0518403</td>
+<td style="text-align: right;">0.3096500</td>
+<td style="text-align: right;">0.2630387</td>
+<td style="text-align: right;">0.3207766</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">28.479431</td>
+<td style="text-align: right;">0.3559929</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">0.3500</td>
+<td style="text-align: right;">0.4794307</td>
+<td style="text-align: right;">0.0059929</td>
+<td style="text-align: right;">0.9111489</td>
+<td style="text-align: right;">0.3219668</td>
+<td style="text-align: right;">0.3939961</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">34.418371</td>
+<td style="text-align: right;">0.4302296</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0.4250</td>
+<td style="text-align: right;">0.4183709</td>
+<td style="text-align: right;">0.0052296</td>
+<td style="text-align: right;">0.9249711</td>
+<td style="text-align: right;">0.3941254</td>
+<td style="text-align: right;">0.4729417</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">41.709035</td>
+<td style="text-align: right;">0.5213629</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">0.4875</td>
+<td style="text-align: right;">2.7090352</td>
+<td style="text-align: right;">0.0338629</td>
+<td style="text-align: right;">0.5460457</td>
+<td style="text-align: right;">0.4730724</td>
+<td style="text-align: right;">0.5653573</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">49.762806</td>
+<td style="text-align: right;">0.6220351</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">0.6625</td>
+<td style="text-align: right;">-3.2371936</td>
+<td style="text-align: right;">-0.0404649</td>
+<td style="text-align: right;">0.4576218</td>
+<td style="text-align: right;">0.5656938</td>
+<td style="text-align: right;">0.6976552</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">62.757498</td>
+<td style="text-align: right;">0.7844687</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">0.7875</td>
+<td style="text-align: right;">-0.2425015</td>
+<td style="text-align: right;">-0.0030313</td>
+<td style="text-align: right;">0.9475949</td>
+<td style="text-align: right;">0.6983937</td>
+<td style="text-align: right;">0.9141266</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>MODEL_PATH <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;lm-propensity_binary.rds&quot;</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>.fit_provenance <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.lm_fit_provenance</span>(fit)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  fit, <span class="at">data =</span> <span class="cf">if</span> (<span class="fu">exists</span>(<span class="st">&quot;.provenance_data&quot;</span>)) .provenance_data <span class="cf">else</span> <span class="fu">list</span>(),</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">analysis =</span> .fit_provenance<span class="sc">$</span>analysis, <span class="at">cohort =</span> .fit_provenance<span class="sc">$</span>cohort,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">selection =</span> <span class="fu">attr</span>(job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="co"># The saved copy holds a study-keyed digest of each patient ID, never the ID, so the file names no</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="co"># patient. A later job reattaches its own data by digesting its IDs with the same key: see lm-checkpred.</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.digest_bundle_ids</span>(fit, .root), MODEL_PATH)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+</section>
 <section id="about-this-run" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="about-this-run">About this run</h2>
 <table class="caption-top table">
@@ -2857,17 +3519,17 @@ Table 7: Patients in each group
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-11-25 13:10:51 EST</td>
+<td style="text-align: left;">2026-12-04 22:25:43 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-11-25 13:10:52 EST</td>
+<td style="text-align: left;">2026-12-04 22:25:43 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">0 s</td>
+<td style="text-align: left;">1 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2907,17 +3569,17 @@ Table 7: Patients in each group
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.6.3</td>
+<td style="text-align: left;">1.7.0</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261125.parquet</td>
+<td style="text-align: left;">built_20261204.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-11-25</td>
+<td style="text-align: left;">2026-12-04</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2949,10 +3611,15 @@ Table 7: Patients in each group
 <td style="text-align: left;">renv</td>
 <td style="text-align: left;">not active</td>
 </tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Packages</td>
+<td style="text-align: left;">hvtiRpropensity 0.2.7, hvtiRutilities 1.5.31</td>
+</tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.29","sha":null,"method":"lm.propensity_binary.approach.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-11-25 13:10:52","job":"lm.propensity_binary.approach.propensity","rendered":"2026-11-25T18:10:52Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"0.2.3","source":"github","sha":"93e94b717ef162e50f640b0ff3999197c2ce5cd5"},{"package":"hvtiRtemplates","version":"1.6.3","source":null},{"package":"hvtiRutilities","version":"1.5.29","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261125.parquet","role":"training","bytes":75792,"mtime":"2026-11-25T18:03:42Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"approach","type":"propensity","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"source_sha256":"7d71bf869c42e0f76908d78bb9cceedaa2ab136e00e9874df5a7b585dd31d3af","run":{"start":"2026-11-25T13:10:51-0500","end":"2026-11-25T13:10:52-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"lm.propensity_binary.approach.propensity.qmd","template":"lm.propensity_binary","prefix":"lm","qualifier":"propensity_binary","subject":"approach","type":"propensity","hvtiRtemplates":"1.6.3"},"datasets":[{"name":"built","version_file":"built_20261125.parquet","registered":"2026-11-25","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false}},"provenance":{"package":"hvtiRtemplates","version":"1.6.3","sha":null,"method":"lm.propensity_binary","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-11-25 13:10:51"}},"source":"30_analyses/lm.propensity_binary.approach.propensity.qmd",".hvti_render_id":"0f9114155ecfe35d9f24cd96aa7093510db121fe75d114af7efc64a13b2148dc",".hvti_source_sha256":"7d71bf869c42e0f76908d78bb9cceedaa2ab136e00e9874df5a7b585dd31d3af"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"lm.propensity_binary.approach.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-04 22:25:43","job":"lm.propensity_binary.approach.propensity","rendered":"2026-12-05T03:25:43Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"0.2.7","source":null},{"package":"hvtiRtemplates","version":"1.7.0","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261204.parquet","role":"training","bytes":75792,"mtime":"2026-12-05T03:11:59Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"approach","type":"propensity","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"source_sha256":"616fcb3f039202bc53a84f48ce047a97d74a781d6a66bd45aa5d6558355a3bcc","run":{"start":"2026-12-04T22:25:43-0500","end":"2026-12-04T22:25:43-0500","time_zone":"EST","duration_seconds":0.6,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"lm.propensity_binary.approach.propensity.qmd","template":"lm.propensity_binary","prefix":"lm","qualifier":"propensity_binary","subject":"approach","type":"propensity","hvtiRtemplates":"1.7.0"},"datasets":[{"name":"built","version_file":"built_20261204.parquet","registered":"2026-12-04","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRpropensity":"0.2.7","hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.0","sha":null,"method":"lm.propensity_binary","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-04 22:25:43"}},"source":"30_analyses/lm.propensity_binary.approach.propensity.qmd",".hvti_render_id":"651bcf247c9a21c003fe336b2e1bac812aa5b4ae38c665b001d3cad90899bbcd",".hvti_source_sha256":"616fcb3f039202bc53a84f48ce047a97d74a781d6a66bd45aa5d6558355a3bcc"}</script>
 </section>
 
 </main>

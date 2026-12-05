@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:20
 
 Replaces an older EDA report.
 
@@ -39,13 +39,13 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_eda_pages(var_cols =), hv_followup_panels() ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_eda_pages(var_cols =), hv_followup_panels() ",
        "and the red and blue its captions name; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiRutilities") < "1.5.24") {
-  stop("This job needs hvtiRutilities >= 1.5.24 for followup_check()'s 15th and 85th percentiles and the *_col(s) names ",
+if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
+  stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names ",
        "and study_abbreviations(); ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
@@ -71,7 +71,7 @@ if (!exists(".variable_sets", envir = asNamespace("hvtiRtemplates"), inherits = 
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -81,8 +81,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -99,27 +99,40 @@ are not manuscript figures, and they do not go in a paper as saved.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 # MIGRATE-BEGIN: dc-eda-data
 DATASET <- "built"
 # MIGRATE-END: dc-eda-data
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo"). No KEY
-# column is drawn, so do not key on the date X_VAR names below.
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
+# No KEY column is drawn, so do not key on the date X_VAR names below.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -228,9 +241,9 @@ EVENTS <- list(reop = list(event = "reop", time = "iv_reop", death = "dead", dea
 X_VAR <- "dt_surg"                 # Demo: the reference date or year column
 VARIABLES <- NULL                  # Demo: NULL draws VARIABLE_SET, or name them
 EXCLUDE <- character(0)
-GRID_NCOL <- 2L
-GRID_NROW <- 4L
-UNIQUE_LIMIT <- 6L
+GRID_NCOL <- 2
+GRID_NROW <- 4
+UNIQUE_LIMIT <- 6
 SECTIONS <- c("followup", "continuous", "percent", "count")
 ALPHA <- 0.5
 # MIGRATE-END: dc-eda-variables
@@ -314,7 +327,8 @@ LABEL_MAX <- 40
 # _study.yml, over the group default shipped in hvtiRutilities.
 ABBREVIATIONS <- NULL
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("dc-eda-gfup"). The names are the
 # file names, listed for each template in the templates README.
@@ -332,7 +346,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -340,7 +356,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -413,7 +429,7 @@ if (!is.null(ABBREVIATIONS) && (!(is.character(ABBREVIATIONS) || is.list(ABBREVI
                                   (length(ABBREVIATIONS) && is.null(names(ABBREVIATIONS))))) {
   stop('ABBREVIATIONS must be NULL or name each abbreviation by its phrase, c("Phrase" = "Abbrev").', call. = FALSE)
 }
-unknown <- setdiff(c(X_VAR, VARIABLES, EXCLUDE), names(d))
+unknown <- setdiff(c(X_VAR, VARIABLES, EXCLUDE), names(dc_data))
 if (length(unknown)) {
   stop("Unknown EDA column(s): ", paste(unknown, collapse = ", "), ".",
        if (isTRUE(X_VAR %in% unknown)) " Set X_VAR in the study choices to the study's reference date or year column.",
@@ -431,20 +447,20 @@ if (length(unknown)) {
 # nobody listed: dates, and text in which every value differs, once there are
 # ten or more of them.
 .job_selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .job_selection$id, .job_selection$key)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .job_selection$id, .job_selection$key)
 if (!is.null(X_VAR)) hvtiRtemplates:::.refuse_display(X_VAR, .no_values, "X_VAR")
 looks_like_id <- function(v) {
   !(v %in% hvtiRtemplates:::.displayable(v, .no_values)$keep) |
     grepl("(^|_)(id|identifier|date|datetime)($|_)|_dt$", v, ignore.case = TRUE) |
     grepl("^(ccf|pat|patient|study|subject|record|case)_?(id|num|no)$|^e?mrn$", v, ignore.case = TRUE) |
-    vapply(d[v], function(x) {
+    vapply(dc_data[v], function(x) {
       seen <- x[!is.na(x)]
       inherits(x, c("Date", "POSIXt")) ||
         ((is.character(x) || is.factor(x)) && length(seen) >= 10L && !anyDuplicated(seen))
     }, logical(1L))
 }
 if (is.null(VARIABLES)) {
-  candidates <- setdiff(names(d), c(X_VAR, EXCLUDE))
+  candidates <- setdiff(names(dc_data), c(X_VAR, EXCLUDE))
   # The sets choose the continuous, percent and count pages; a follow-up-only
   # report draws none of them, so it neither needs nor checks them.
   if (!identical(VARIABLE_SET, "all") && any(SECTIONS != "followup")) {
@@ -504,7 +520,7 @@ if (is.null(VARIABLES)) {
     .forms <- .forms[!.forms$representative, , drop = FALSE]
     .forms <- .forms[order(match(.forms$variable, VARIABLES)), , drop = FALSE]
     .as <- vapply(seq_len(nrow(.forms)), function(i) {
-      .transform_of(d[[.forms$variable[[i]]]], d[[.plain[[.forms$concept[[i]]]]]])
+      .transform_of(dc_data[[.forms$variable[[i]]]], dc_data[[.plain[[.forms$concept[[i]]]]]])
     }, character(1L))
     .dropped <- !is.na(.as)
     if (any(.dropped)) {
@@ -533,7 +549,7 @@ Code
 if (!length(VARIABLES)) stop("No EDA variables remain after exclusions.", call. = FALSE)
 
 # The column the pages draw against, named X_LABEL so the axis reads in the
-# study's words, in a copy of the data the pages draw from (`d` is left as it
+# study's words, in a copy of the data the pages draw from (`dc_data` is left as it
 # was read); X_VAR itself is never drawn as a variable. A date drawn in years
 # becomes a decimal calendar year, the year plus the share of it gone by:
 # hv_eda_pages() floors a number to whole years for the percent and count
@@ -544,7 +560,7 @@ if (!length(VARIABLES)) stop("No EDA variables remain after exclusions.", call. 
 # continuous panel is the spread of a variable's values and a categorical panel
 # a single bar. The template's default label is about operations, so it becomes
 # "Cohort"; a label the study chose is kept.
-.x <- if (is.null(X_VAR)) rep("All patients", nrow(d)) else d[[X_VAR]]
+.x <- if (is.null(X_VAR)) rep("All patients", nrow(dc_data)) else dc_data[[X_VAR]]
 if (is.null(X_VAR) && identical(X_LABEL, "Year of operation")) X_LABEL <- "Cohort"
 .x_bars <- NULL
 .is_date <- inherits(.x, c("Date", "POSIXt"))
@@ -570,11 +586,11 @@ if (identical(.x_unit, "year")) {
   .x_bars <- factor(format(.first, "%b %Y"), levels = format(.months, "%b %Y"))
   if (identical(X_LABEL, "Year of operation")) X_LABEL <- "Month of operation"
 }
-if (X_LABEL %in% setdiff(names(d), X_VAR)) {
+if (X_LABEL %in% setdiff(names(dc_data), X_VAR)) {
   stop("X_LABEL, \"", X_LABEL, "\", is already a column of the data; choose another label.", call. = FALSE)
 }
 VARIABLES <- setdiff(VARIABLES, X_VAR)
-.d_eda <- d
+.d_eda <- dc_data
 .d_eda[[X_LABEL]] <- .x
 .d_eda_bars <- .d_eda
 if (!is.null(.x_bars)) .d_eda_bars[[X_LABEL]] <- .x_bars
@@ -583,7 +599,7 @@ if (!is.null(.x_bars)) .d_eda_bars[[X_LABEL]] <- .x_bars
 # Shortened labels stay distinct, using the job's, the study's and the group's
 # abbreviations, merged and checked by study_abbreviations().
 .abbreviations <- hvtiRutilities::study_abbreviations(.cfg, extra = ABBREVIATIONS)
-.labels <- label_map(d, label_max = LABEL_MAX, abbreviations = .abbreviations)
+.labels <- label_map(dc_data, label_max = LABEL_MAX, abbreviations = .abbreviations)
 labels <- stats::setNames(.labels$label, .labels$key)
 # The abbreviations these variables' labels show, as a key in the caption of the
 # page that shows them; a key printed once after a section's last page was not
@@ -637,14 +653,14 @@ Code
 # unnumbered: its child chunk carries its own label and caption
 # The same rule the sections use, applied whatever VARIABLES says, less its date
 # half: a date's share missing is worth seeing, an identifier's is not.
-is_date <- vapply(d, inherits, logical(1L), c("Date", "POSIXt")) |
-  grepl("(^|_)(date|datetime)($|_)|_dt$", names(d), ignore.case = TRUE)
-id_cols <- names(d)[looks_like_id(names(d)) & !is_date]
+is_date <- vapply(dc_data, inherits, logical(1L), c("Date", "POSIXt")) |
+  grepl("(^|_)(date|datetime)($|_)|_dt$", names(dc_data), ignore.case = TRUE)
+id_cols <- names(dc_data)[looks_like_id(names(dc_data)) & !is_date]
 # Alphabetical, as PROC CONTENTS lists them; order = "varnum" lists them in dataset order.
-contents <- hvtiRutilities::proc_contents(d, order = "alpha")
+contents <- hvtiRutilities::proc_contents(dc_data, order = "alpha")
 shown <- contents$variables[!contents$variables$variable %in% id_cols, ]
 .shown <- shown[, c("variable", "type", "label", "n_unique", "pct_missing")]
-.child("tbl overview contents", paste0("Contents: ", nrow(d), " rows, ", ncol(d), " columns"),
+.child("tbl overview contents", paste0("Contents: ", nrow(dc_data), " rows, ", ncol(dc_data), " columns"),
        "knitr::kable(.shown, row.names = FALSE)")
 ```
 
@@ -744,7 +760,7 @@ Code
 # names every missing column at once, refuses a name used twice and the
 # wrong-origin mistake, and works out the window the panels share. dc-gfup
 # calls it with the same arguments, so these are that job's panels.
-fp <- hvtiPlotR::hv_followup_panels(d, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
+fp <- hvtiPlotR::hv_followup_panels(dc_data, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
                                     panels = PANELS, events = EVENTS, close_date = CLOSE_DATE)
 # The origin the panels used, read from OPDATE when ORIGIN_YEAR is NULL; the
 # run record takes it from here.
@@ -755,7 +771,7 @@ close_source <- if (is.null(CLOSE_DATE)) fp$meta$close_source else "set in CLOSE
 # A patient with an operation year but no operation date is drawn at the origin above,
 # which nothing about that patient confirms. Count them, so the window table and a
 # warning say how many points rest on an unchecked origin.
-.unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(d[[OPYRS]]) & is.na(d[[OPDATE]]))
+.unchecked <- if (is.null(OPDATE)) NULL else sum(!is.na(dc_data[[OPYRS]]) & is.na(dc_data[[OPDATE]]))
 if (isTRUE(.unchecked > 0)) {
   warning(.unchecked, " patient(s) have ", OPYRS, " but no ", OPDATE, ", so their origin is not ",
           "checked against the operation date.", call. = FALSE)
@@ -860,9 +876,9 @@ for (i in seq_len(nrow(fp$data))) {
   # The caption key names the house colors that COLORS <- NULL draws and the
   # shapes set here, so a study that sets COLORS renames them in .key below.
   if (row$type == "followup") {
-    fc <- hvtiRutilities::followup_check(d, time_cols = PANELS[[nm]]$time, event_col = PANELS[[nm]]$status,
+    fc <- hvtiRutilities::followup_check(dc_data, time_cols = PANELS[[nm]]$time, event_col = PANELS[[nm]]$status,
                                          stats = .followup_stats)
-    .followup <- .followup_table(fc, d, PANELS[[nm]]$status)
+    .followup <- .followup_table(fc, dc_data, PANELS[[nm]]$status)
     .child(paste("tbl gfup", nm, "followup"),
            paste0("Follow-up, ", row$title, ", by patient group: missing, negative and zero values, ",
                   "and the distribution (years)"),
@@ -892,9 +908,9 @@ for (i in seq_len(nrow(fp$data))) {
   if (row$type != "followup") {
     for (j in seq_len(k)) {
       .ev <- EVENTS[[nm]]$event[[j]]
-      fc <- hvtiRutilities::followup_check(d, time_cols = EVENTS[[nm]]$time[[j]], event_col = .ev,
+      fc <- hvtiRutilities::followup_check(dc_data, time_cols = EVENTS[[nm]]$time[[j]], event_col = .ev,
                                            stats = .followup_stats)
-      .followup <- .followup_table(fc, d, .ev)
+      .followup <- .followup_table(fc, dc_data, .ev)
       # By the event's place in the panel, not its column name: .child() cleans
       # a label to lowercase letters, digits and hyphens, so ev_x and ev.x
       # would become one label and stop the render.
@@ -1021,13 +1037,13 @@ draw_section <- function(section) {
   }
   vars <- sec$data$variable
   if (section == "continuous") {
-    stats <- hvtiRutilities::proc_means(d, var_cols = vars, stats = c("n", "nmiss", "mean", "std", "min",
-                                                                      "p15", "median", "p85", "max"))
+    stats <- hvtiRutilities::proc_means(dc_data, var_cols = vars, stats = c("n", "nmiss", "mean", "std", "min",
+                                                                            "p15", "median", "p85", "max"))
     .child(paste("tbl eda", section, "summary"), "Continuous variables",
            "knitr::kable(stats, digits = 2, row.names = FALSE)")
   } else if (identical(section, freq_section)) {
     freq <- do.call(rbind, lapply(vars, function(v) {
-      f <- hvtiRutilities::proc_freq(d, v, missing = TRUE)
+      f <- hvtiRutilities::proc_freq(dc_data, v, missing = TRUE)
       level <- as.character(f[[1L]])
       data.frame(variable = v, level = ifelse(is.na(level), "(missing)", level),
                  n = f$Frequency, percent = round(f$Percent, 1))
@@ -1065,6 +1081,21 @@ draw_section <- function(section) {
     files <- c(files, file)
   }
   invisible(files)
+}
+
+# What an Exploration pair checks before it draws a subset: no column it draws may identify a
+# patient, a column that looks like one is named as the standard sections name it, and the notice
+# names what its tables let a reader learn about one patient. `cells` are counted by level with
+# missing values, as its frequency table counts them; `extremes` are summarized, minimum and maximum included.
+explore_check <- function(data, cells = NULL, extremes = NULL) {
+  hvtiRtemplates:::.refuse_display(c(cells, extremes), .no_values, ".vars")
+  suspect <- looks_like_id(c(cells, extremes))
+  if (any(suspect)) {
+    warning("Selected likely identifier or date field(s): ", paste(c(cells, extremes)[suspect], collapse = ", "), call. = FALSE)
+  }
+  hvtiRtemplates:::.identifiability_notice(hvtiRtemplates:::.identifiability_check(
+    data, c(cells, extremes), extremes = extremes, tables = lapply(cells, identity)
+  ))
 }
 ```
 
@@ -1179,26 +1210,157 @@ Figure 5: Categorical variables, counts, page 1: Female (female), Race
 reference value, one house color per category. The categories are told
 apart by color alone; the categorical frequency table above names them.
 
+## Exploration
+
+NoteNot part of the standard analysis
+
+The pages below are a place to look at the data: a subgroup, a few
+columns the sections above draw among many. All six chunks ship with
+`#| eval: false`, so an untouched report shows only their folded code.
+Turn a pair on by removing that line from both its chunks (the second
+reads the first’s `.x` and `.drawn`); it then renders with the report
+and is saved nowhere, so none can reach a manuscript without a decision.
+A subgroup you will report gets its own job, with its WHERE; ask the
+questions here first.
+
+Code
+
+``` r
+# Change the rows to look at: TRUE or FALSE for each row of dc_data, the job's cohort after WHERE.
+#   .rows <- dc_data$age >= 70
+.rows <- rep(TRUE, nrow(dc_data))
+# Change the columns to draw, against X_LABEL as the pages above draw them.
+.vars <- utils::head(VARIABLES, 4L)
+.x <- .d_eda[.rows %in% TRUE, , drop = FALSE]
+.xb <- .d_eda_bars[.rows %in% TRUE, , drop = FALSE]
+# Which columns are continuous and which categorical, as hv_eda_pages() decides.
+.drawn <- lapply(c(continuous = "continuous", percent = "percent"), function(section) {
+  hvtiPlotR::hv_eda_pages(if (section == "continuous") .x else .xb, x_col = X_LABEL, section = section,
+                          var_cols = .vars, labels = labels, unique_limit = UNIQUE_LIMIT)
+})
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
+}
+```
+
+Code
+
+``` r
+# The columns drawn above, summarized as the sections above summarize them, missing values counted.
+if (.drawn$continuous$meta$n_vars) {
+  print(knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .drawn$continuous$data$variable,
+                                                stats = c("n", "nmiss", "mean", "std", "min", "p15", "median", "p85", "max")),
+                     digits = 2, row.names = FALSE))
+}
+for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc_freq(.x, .v, missing = TRUE), digits = 1))
+```
+
+Code
+
+``` r
+# Change the rows to look at: TRUE or FALSE for each row of dc_data, the job's cohort after WHERE.
+#   .rows <- dc_data$age >= 70
+.rows <- rep(TRUE, nrow(dc_data))
+# Change the columns to draw, against X_LABEL as the pages above draw them.
+.vars <- utils::head(VARIABLES, 4L)
+.x <- .d_eda[.rows %in% TRUE, , drop = FALSE]
+.xb <- .d_eda_bars[.rows %in% TRUE, , drop = FALSE]
+# Which columns are continuous and which categorical, as hv_eda_pages() decides.
+.drawn <- lapply(c(continuous = "continuous", percent = "percent"), function(section) {
+  hvtiPlotR::hv_eda_pages(if (section == "continuous") .x else .xb, x_col = X_LABEL, section = section,
+                          var_cols = .vars, labels = labels, unique_limit = UNIQUE_LIMIT)
+})
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
+}
+```
+
+Code
+
+``` r
+# The columns drawn above, summarized as the sections above summarize them, missing values counted.
+if (.drawn$continuous$meta$n_vars) {
+  print(knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .drawn$continuous$data$variable,
+                                                stats = c("n", "nmiss", "mean", "std", "min", "p15", "median", "p85", "max")),
+                     digits = 2, row.names = FALSE))
+}
+for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc_freq(.x, .v, missing = TRUE), digits = 1))
+```
+
+Code
+
+``` r
+# Change the rows to look at: TRUE or FALSE for each row of dc_data, the job's cohort after WHERE.
+#   .rows <- dc_data$age >= 70
+.rows <- rep(TRUE, nrow(dc_data))
+# Change the columns to draw, against X_LABEL as the pages above draw them.
+.vars <- utils::head(VARIABLES, 4L)
+.x <- .d_eda[.rows %in% TRUE, , drop = FALSE]
+.xb <- .d_eda_bars[.rows %in% TRUE, , drop = FALSE]
+# Which columns are continuous and which categorical, as hv_eda_pages() decides.
+.drawn <- lapply(c(continuous = "continuous", percent = "percent"), function(section) {
+  hvtiPlotR::hv_eda_pages(if (section == "continuous") .x else .xb, x_col = X_LABEL, section = section,
+                          var_cols = .vars, labels = labels, unique_limit = UNIQUE_LIMIT)
+})
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, cells = .drawn$percent$data$variable, extremes = .drawn$continuous$data$variable))
+# Each page drawn as the sections above draw theirs, months and house colors included, and printed, not saved.
+for (.section in names(.drawn)) {
+  if (!.drawn[[.section]]$meta$n_vars) next
+  for (.page in plot(.drawn[[.section]], ncol = GRID_NCOL, nrow = GRID_NROW, alpha = ALPHA)) {
+    if (.section != "continuous" && !is.null(.x_bars)) .page <- .page & scale_x_discrete(limits = levels(.x_bars))
+    print(hvtiRtemplates:::.eda_page_panels(.page & scale_fill_hv() & theme_hv_manuscript(base_size = 8)))
+  }
+}
+```
+
+Code
+
+``` r
+# The columns drawn above, summarized as the sections above summarize them, missing values counted.
+if (.drawn$continuous$meta$n_vars) {
+  print(knitr::kable(hvtiRutilities::proc_means(.x, var_cols = .drawn$continuous$data$variable,
+                                                stats = c("n", "nmiss", "mean", "std", "min", "p15", "median", "p85", "max")),
+                     digits = 2, row.names = FALSE))
+}
+for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc_freq(.x, .v, missing = TRUE), digits = 1))
+```
+
 ## About this run
 
-| Group           | Item           | Value                    |
-|:----------------|:---------------|:-------------------------|
-| Run             | Started        | 2026-11-25 13:07:10 EST  |
-|                 | Ended          | 2026-11-25 13:07:18 EST  |
-|                 | Duration       | 8 s                      |
-|                 | Status         | final                    |
-|                 | Rendered by    | gallery                  |
-|                 | Host           | gallery                  |
-| Job             | File           | dc.eda.cohort.eda.qmd    |
-|                 | Template       | dc.eda                   |
-|                 | Subject        | cohort                   |
-|                 | Type           | eda                      |
-|                 | hvtiRtemplates | 1.6.3                    |
-| Dataset `built` | Version file   | built_20261125.parquet   |
-|                 | Version date   | 2026-11-25               |
-|                 | Source file    | built.rds                |
-|                 | Rows kept      | 800 rows on 800 patients |
-|                 | WHERE          | none                     |
-|                 | sha256         | d99147a5c095             |
-|                 | Manifest       | current                  |
-| Reproducibility | renv           | not active               |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:20:02 EST |
+|  | Ended | 2026-12-04 22:20:10 EST |
+|  | Duration | 8 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | dc.eda.cohort.eda.qmd |
+|  | Template | dc.eda |
+|  | Subject | cohort |
+|  | Type | eda |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3, patchwork 1.3.2 |

@@ -32,7 +32,7 @@ on the gallery's synthetic study.
   render, render it final too: a final render refuses a hand-off saved
   from unregistered data.
 - **Packages:** `TemporalHazard`, `hvtiRutilities`, `hvtiPlotR` (\>=
-  2.8.20). The job checks each floor when it starts, so an older library
+  2.8.26). The job checks each floor when it starts, so an older library
   stops it at the top rather than partway through.
 
 ## Outline
@@ -44,7 +44,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 11 choices marked `EDIT:`.
+2.  **Study choices**: 15 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
 4.  **Models**: reads a saved result from the job its choices name.
 5.  **Horizon and support**
@@ -68,5 +68,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

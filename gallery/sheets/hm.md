@@ -48,6 +48,8 @@ shows three ways to find them.
 6.  **Fitting**
     - **Two stages, and why it is not one**: 2 choices marked `EDIT:`.
 7.  **Estimates**
+    - **As the SAS listing prints them**
+    - **Variables not in the model**
 8.  **Selection**: reads `hm-selection.rds`, which the companion hm
     selection runner writes, when it is there.
 9.  **Calibration**
@@ -82,5 +84,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("hs.concordance", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

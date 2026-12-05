@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `varPro` (\>= 3.2.0), `ggRandomForests` (\>= 4.0.0),
+- **Packages:** `varPro` (\>= 3.3.0), `ggRandomForests` (\>= 4.0.1),
   `hvtiRutilities`, `randomForestSRC` (\>= 3.7.0). The job checks each
   floor when it starts, so an older library stops it at the top rather
   than partway through.
@@ -51,7 +51,8 @@ shows three ways to find them.
 7.  **Stability**: fits and caches its results, so a later render
     reloads them (`REFIT <- TRUE` recomputes them).
 8.  **Reading the result**: saves `vp.rds`, which **vp-explain** and
-    **vp-individual** read and **vt-fit** can read.
+    **vp-individual** read and **vt-eligibility** and
+    **vt-survival_fit** can read.
 
 ## Run it
 
@@ -77,9 +78,12 @@ and it records the job's provenance beside the report.
   same set, with this job's `subject` and `type`, because that shared
   pair is how it finds the file:
   `add_job("vp.individual", subject = "<subject>", type = "<type>")`.
-- **vt-fit** can read what this job saves; its choices marked `EDIT:`
-  name the file and its set. Add it with
-  `add_job("vt.fit", subject = "<subject>", type = "<type>")`.
+- **vt-eligibility** can read what this job saves; its choices marked
+  `EDIT:` name the file and its set. Add it with
+  `add_job("vt.eligibility", subject = "<subject>", type = "<type>")`.
+- **vt-survival_fit** can read what this job saves; its choices marked
+  `EDIT:` name the file and its set. Add it with
+  `add_job("vt.survival_fit", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

@@ -26,7 +26,7 @@ on the gallery's synthetic study.
   that job saved (`rhf.rds`). For a final render, render it final too: a
   final render refuses a hand-off saved from unregistered data.
 - **Packages:** `randomForestRHF` (\>= 2.1.0), `ggRandomForests` (\>=
-  4.0.0), `hvtiRutilities`, `hvtiPlotR` (\>= 2.8.18). The job checks
+  4.0.1), `hvtiRutilities`, `hvtiPlotR` (\>= 2.8.26). The job checks
   each floor when it starts, so an older library stops it at the top
   rather than partway through.
 - **A background run.** A long job starts from the study's R console
@@ -83,5 +83,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

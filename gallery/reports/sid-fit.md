@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:21
+2026-12-04 22:38
 
 This job builds the dissimilarity that `sid-clusters` turns into
 clusters. SID clustering (Mantero and Ishwaran, 2021) is unsupervised:
@@ -68,8 +68,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -78,19 +78,28 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
 # Demo: what makes a row unique. Clustering is one row per patient.
@@ -237,7 +246,7 @@ cat("Patients with every clustering variable missing, dropped:", sum(.empty), "\
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -469,7 +478,7 @@ Table 3: What the forests were grown on
 Code
 
 ``` r
-# The product of this job, and what sid-clusters and vt-fit read. It is
+# The product of this job, and what sid-clusters and vt-survival_fit read. It is
 # separate from the cache on purpose: cache_fit() stores a keyed record, so the
 # cache is this job's internals and this file is its interface. The forests
 # are not saved, here or in the caches: nothing downstream reads them, and they
@@ -502,25 +511,26 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 
 ## About this run
 
-| Group           | Item           | Value                    |
-|:----------------|:---------------|:-------------------------|
-| Run             | Started        | 2026-11-25 13:21:48 EST  |
-|                 | Ended          | 2026-11-25 13:21:53 EST  |
-|                 | Duration       | 4 s                      |
-|                 | Status         | final                    |
-|                 | Rendered by    | gallery                  |
-|                 | Host           | gallery                  |
-| Job             | File           | sid.fit.echo.sid.qmd     |
-|                 | Template       | sid.fit                  |
-|                 | Subject        | echo                     |
-|                 | Type           | sid                      |
-|                 | hvtiRtemplates | 1.6.3                    |
-| Dataset `built` | Version file   | built_20261125.parquet   |
-|                 | Version date   | 2026-11-25               |
-|                 | Source file    | built.rds                |
-|                 | Rows kept      | 800 rows on 800 patients |
-|                 | WHERE          | none                     |
-|                 | sha256         | d99147a5c095             |
-|                 | Manifest       | current                  |
-| Reproducibility | Seed           | 1024                     |
-|                 | renv           | not active               |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:37:56 EST |
+|  | Ended | 2026-12-04 22:38:00 EST |
+|  | Duration | 5 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | sid.fit.echo.sid.qmd |
+|  | Template | sid.fit |
+|  | Subject | echo |
+|  | Type | sid |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | Seed | 1024 |
+|  | renv | not active |
+|  | Packages | randomForestSRC 3.10.0, mice 3.19.0, hvtiRutilities 1.5.31 |

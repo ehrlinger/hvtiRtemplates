@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:04
+2026-12-04 22:12
 
 This job reports a bootstrap variable selection screen over a
 **logistic** model: how often each candidate survived stepwise selection
@@ -51,16 +51,17 @@ suppressPackageStartupMessages({
 # chunks missing the provenance fields, and the tables would print blanks where
 # the screen's criteria belong.
 #
-# THE FLOOR IS 0.9.3, NOT 0.9.2, AND THE EXTRA DISTANCE IS THE POINT. Below
+# THE CHECK IS 0.9.8, THE FLOOR hvtiRtemplates DECLARES, AND IT MUST NEVER FALL TO
+# 0.9.2, THOUGH boot_bag() IS THERE. Below
 # 0.9.3 boot_select() recorded `sle` and `sls` on the screen and then selected
 # on AIC regardless, so the provenance table this report prints names an entry
 # and a stay criterion the screen never applied. A reader takes those two rows
 # as the rule that produced the frequencies beneath them. A blank would be
-# obvious; a plausible number that describes nothing is not. bh.qmd stays at
-# 0.9.0 on purpose -- its screen comes from TemporalHazard, whose own stepwise
+# obvious; a plausible number that describes nothing is not. bh.qmd needs no
+# 0.9.3 fix -- its screen comes from TemporalHazard, whose own stepwise
 # always honored them.
-if (utils::packageVersion("hvtiRbootstrap") < "0.9.3") {
-  stop("This report needs hvtiRbootstrap >= 0.9.3; ",
+if (utils::packageVersion("hvtiRbootstrap") < "0.9.8") {
+  stop("This report needs hvtiRbootstrap >= 0.9.8; ",
        utils::packageVersion("hvtiRbootstrap"), " is installed. boot_bag() ",
        "converts a boot_select() screen into the bag this report reads, and ",
        "nothing below 0.9.2 has such a function; below 0.9.3 the screen ",
@@ -85,7 +86,7 @@ if (utils::packageVersion("hvtiRbootstrap") < "0.9.3") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -100,7 +101,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -116,7 +117,9 @@ Code
 # one. Without it a render against a run that stopped early produces a report
 # that is wrong in no visible way: every health check passes, every frequency
 # is honestly computed, and only the denominator is not the intended one.
+# MIGRATE-BEGIN: bl-expect
 EXPECT_BOOT <- 100L   # Demo: boot_select(n_rep = 100)
+# MIGRATE-END: bl-expect
 
 # Demo: the file-name prefix your runner wrote its screen under. This report
 # reads <BOOT_PREFIX>.rds in this set's estimates directory, the name bh reads
@@ -163,7 +166,8 @@ CLUSTERS <- list(
 # Correlation cutoff for near-duplicate candidates.
 COLLINEAR_R <- 0.99
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("bl-frequencies"). The names are the
 # file names, listed for each template in the templates README.
@@ -897,8 +901,8 @@ saveRDS(report, report_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:04:01 EST |
-|  | Ended | 2026-11-25 13:04:03 EST |
+| Run | Started | 2026-12-04 22:12:26 EST |
+|  | Ended | 2026-12-04 22:12:28 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -907,13 +911,14 @@ saveRDS(report, report_file)
 |  | Template | bl |
 |  | Subject | vent |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `vent-boot/bl.rds` (bootstrap-bag), rendered not recorded, data built_20261125.parquet |
+| Upstream | Handoff | `vent-boot/bl.rds` (bootstrap-bag), rendered not recorded, data built_20261204.parquet |
 | Reproducibility | renv | not active |
+|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:13
+2026-12-04 22:29
 
 Explains the forest the `rfs-fit` job in this set saved: which
 predictors drive it, and how.
@@ -41,12 +41,12 @@ if (utils::packageVersion("randomForestSRC") < "3.7.0") {
   stop("This job needs randomForestSRC >= 3.7.0; ", utils::packageVersion("randomForestSRC"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("ggRandomForests") < "4.0.0") {
-  stop("This job needs ggRandomForests >= 4.0.0; ", utils::packageVersion("ggRandomForests"),
+if (utils::packageVersion("ggRandomForests") < "4.0.1") {
+  stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
-  stop("This job needs hvtiPlotR >= 2.8.20 for the red and blue its captions name and hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for the red and blue its captions name and hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
@@ -66,7 +66,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -80,7 +80,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.6.3
+hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -160,7 +160,8 @@ BAND_AT <- NULL
 # that are out of date.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("rfs-explain-importance"). The names are the
 # file names, listed for each template in the templates README.
@@ -347,7 +348,6 @@ for (.i in seq_along(.pages)) {
 
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
-    `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
 Code
 
@@ -357,7 +357,7 @@ Code
 
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/a188195bc11baf2f95d61c26394895e1.png)
+![](assets/f707beb8d2b5381980303e980d550b19.png)
 
 Figure 2: Predicted survival against each selected predictor, as
 observed, one panel per predictor and follow-up time. Points are
@@ -367,8 +367,6 @@ its gray band, drawn for predictors with more than five distinct values,
 and for a categorical predictor the points are jittered over a gray box
 plot. Page 1 of 2: age, hx_chf.
 
-    `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
-    `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
@@ -438,8 +436,8 @@ each level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-11-25 13:13:34 EST |
-|  | Ended | 2026-11-25 13:13:42 EST |
+| Run | Started | 2026-12-04 22:29:19 EST |
+|  | Ended | 2026-12-04 22:29:27 EST |
 |  | Duration | 8 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -448,12 +446,13 @@ each level of a categorical one.
 |  | Template | rfs.explain |
 |  | Subject | dead |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.6.3 |
-| Dataset `built` | Version file | built_20261125.parquet |
-|  | Version date | 2026-11-25 |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-11-25 13:13:02 -0500, data built_20261125.parquet |
+| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-12-04 22:28:45 -0500, data built_20261204.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

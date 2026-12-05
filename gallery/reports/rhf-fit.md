@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:21
+2026-12-04 22:37
 
 Gallery job on the synthetic intervals: the hazard of the simulated
 event, from one time-varying marker (xtd) and three baseline markers.
@@ -45,12 +45,12 @@ if (utils::packageVersion("randomForestRHF") < "2.1.0") {
   stop("This job needs randomForestRHF >= 2.1.0; ", utils::packageVersion("randomForestRHF"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("ggRandomForests") < "4.0.0") {
-  stop("This job needs ggRandomForests >= 4.0.0; ", utils::packageVersion("ggRandomForests"),
+if (utils::packageVersion("ggRandomForests") < "4.0.1") {
+  stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.18") {
-  stop("This job needs hvtiPlotR >= 2.8.18 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -65,7 +65,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.18") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `intervals` `intervals_20261125.parquet`, dated
-2026-11-25 · rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `intervals` `intervals_20261204.parquet`, dated
+2026-12-04 · rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -87,15 +87,19 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# It can be the counting-process rows themselves, or the one-row cohort with
-# the rows named in JOIN below.
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. It can be the
+# counting-process rows themselves, or the one-row cohort with the rows named in
+# JOIN below. A file name with its extension, such as "match_set.rds", reads an
+# unregistered file from the study's datasets folder, and marks the report a draft.
 DATASET <- "intervals"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset. WHERE
-# below is checked to keep a patient whole; an analysis set is not, so one that
-# selects intervals rather than patients would shorten follow-up unchecked.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further, and is checked to keep a
+# patient whole; an analysis set is not, so one that selects intervals rather
+# than patients would shorten follow-up unchecked.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row. A
@@ -104,7 +108,10 @@ ANALYSIS_SET <- NULL
 # time-varying column would cut follow-up short, and stops the render.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN.
+# Demo: the patient identifier, one column: the patient whose intervals make one history.
+# Do not name a per-operation ID such as "ccfidu" here: it would split a patient's history at
+# each operation. If the data has no "ccfid" column, the job uses MRN, then eMRN; name another
+# column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
 # Demo: each interval's start and stop, and its event, coded 1 when the event
@@ -191,7 +198,8 @@ LOOKAHEAD <- "keep"
 # that are out of date, so it is safe to leave on while iterating.
 REFIT <- FALSE
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("rhf-fit-tuning"). The names
 # are the file names, listed for each template in the templates README.
@@ -254,7 +262,7 @@ if (length(.chr)) {
 
 | Data                |                                                  |
 |:--------------------|:-------------------------------------------------|
-| Source              | dataset `intervals` (intervals_20261125.parquet) |
+| Source              | dataset `intervals` (intervals_20261204.parquet) |
 | Rows read           | 471                                              |
 | ID                  | `patient_id`                                     |
 | Identifiers dropped | none                                             |
@@ -517,25 +525,26 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 
 ## About this run
 
-| Group               | Item           | Value                      |
-|:--------------------|:---------------|:---------------------------|
-| Run                 | Started        | 2026-11-25 13:21:20 EST    |
-|                     | Ended          | 2026-11-25 13:21:23 EST    |
-|                     | Duration       | 2 s                        |
-|                     | Status         | final                      |
-|                     | Rendered by    | gallery                    |
-|                     | Host           | gallery                    |
-| Job                 | File           | rhf.fit.event.rhf.qmd      |
-|                     | Template       | rhf.fit                    |
-|                     | Subject        | event                      |
-|                     | Type           | rhf                        |
-|                     | hvtiRtemplates | 1.6.3                      |
-| Dataset `intervals` | Version file   | intervals_20261125.parquet |
-|                     | Version date   | 2026-11-25                 |
-|                     | Source file    | intervals.rds              |
-|                     | Rows kept      | 471 rows on 150 patients   |
-|                     | WHERE          | none                       |
-|                     | sha256         | beb287931ea4               |
-|                     | Manifest       | current                    |
-| Reproducibility     | Seed           | 2026                       |
-|                     | renv           | not active                 |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:37:28 EST |
+|  | Ended | 2026-12-04 22:37:30 EST |
+|  | Duration | 2 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | rhf.fit.event.rhf.qmd |
+|  | Template | rhf.fit |
+|  | Subject | event |
+|  | Type | rhf |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `intervals` | Version file | intervals_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | intervals.rds |
+|  | Rows kept | 471 rows on 150 patients |
+|  | WHERE | none |
+|  | sha256 | beb287931ea4 |
+|  | Manifest | current |
+| Reproducibility | Seed | 2026 |
+|  | renv | not active |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

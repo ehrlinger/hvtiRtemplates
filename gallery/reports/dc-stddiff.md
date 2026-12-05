@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:20
 
 A `dc-stddiff` job is the balance table: for each baseline variable, the
 standardized difference between two groups, before any adjustment and,
@@ -36,12 +36,12 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.3") {
-  stop("This job needs hvtiRpropensity >= 0.2.3, the package's floor, for ps_stddiff() and ps_stddiff_perm() with the *_cols names; ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
+  stop("This job needs hvtiRpropensity >= 0.2.7, the floor hvtiRtemplates declares; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.0") {
-  stop("This job needs hvtiPlotR >= 2.8.0 for hv_balance() and theme_hv_manuscript(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_balance() and theme_hv_manuscript(); ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -56,7 +56,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.0") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -66,8 +66,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -76,24 +76,37 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -140,10 +153,20 @@ CATEGORICAL <- "race_grp"
 
 # Demo: NULL, or a 0/1 column marking the propensity-matched rows (the SAS
 # job's SUBSET=match). Adds the matched comparison.
+# A cm-match job registers the match as the dataset "match_set": DATASET <- "match_set", MATCH <- "match".
 MATCH <- NULL
+
+# Demo: NULL, or the column weighting the matched comparison. A 1:1 match needs
+# none. A cm-match job with RATIO above 1 matches several controls to a treated
+# patient and writes match_wt, 1/m for each of a set's m controls, so the set's
+# controls count as one patient: MATCH_WEIGHT <- "match_wt". Unweighted, the
+# matched comparison would describe a sample no matched analysis uses.
+MATCH_WEIGHT <- NULL
 
 # Demo: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
+# A cm-match job's match_set carries its inverse-probability weights as
+# WEIGHT <- "weight", for the ESTIMAND that job chose.
 WEIGHT <- NULL
 
 # Demo: the absolute difference above which a variable is called imbalanced.
@@ -154,9 +177,10 @@ THRESHOLD <- 0.10
 # %stddiffci default), adds it for the unadjusted and matched comparisons;
 # SEED makes the permutations repeat exactly from render to render.
 N_PERM <- 200L
-SEED   <- 20261006L
+SEED   <- 20261006
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("dc-stddiff-balance"). The names are the
 # file names, listed for each template in the templates README.
@@ -174,7 +198,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -182,7 +208,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -212,7 +238,7 @@ Code
 # ps_stddiff().
 .id <- attr(job_data$record, "selection")$id
 .selection <- attr(job_data$record, "selection")
-.no_values <- hvtiRtemplates:::.no_values(d, .selection$id, .selection$key)
+.no_values <- hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key)
 hvtiRtemplates:::.refuse_display(c(GROUP, GAUSSIAN, NONG_ORD, BINARY, CATEGORICAL), .no_values, "GROUP or the variable lists")
 one_column <- function(x, setting) {
   if (!is.null(x) && !(is.character(x) && length(x) == 1L && !is.na(x))) {
@@ -223,6 +249,16 @@ one_column(GROUP, "GROUP")
 if (is.null(GROUP)) stop("GROUP must name the column that splits the two groups.", call. = FALSE)
 one_column(MATCH, "MATCH")
 one_column(WEIGHT, "WEIGHT")
+one_column(MATCH_WEIGHT, "MATCH_WEIGHT")
+if (!is.null(MATCH_WEIGHT) && is.null(MATCH)) {
+  stop("MATCH_WEIGHT needs MATCH: it weights the matched comparison, so name the match column too.", call. = FALSE)
+}
+# A cm-match set with several controls per treated patient carries match_wt; read unweighted, its matched
+# comparison counts each control as a whole patient.
+if (!is.null(MATCH) && is.null(MATCH_WEIGHT) && "match_wt" %in% names(dc_data)) {
+  stop("The data carry match_wt, the weight of a match with several controls per treated patient. ",
+       "Set MATCH_WEIGHT <- \"match_wt\" so the matched comparison uses it.", call. = FALSE)
+}
 if (!(is.numeric(THRESHOLD) && length(THRESHOLD) == 1L && !is.na(THRESHOLD) && THRESHOLD > 0)) {
   stop("THRESHOLD must be one positive number, such as 0.10.", call. = FALSE)
 }
@@ -236,11 +272,11 @@ twice <- unique(all_vars[duplicated(all_vars)])
 if (length(twice)) {
   stop("A variable may be listed under one type only: ", paste(twice, collapse = ", "), call. = FALSE)
 }
-unknown <- setdiff(unique(c(GROUP, MATCH, WEIGHT, all_vars)), names(d))
+unknown <- setdiff(unique(c(GROUP, MATCH, MATCH_WEIGHT, WEIGHT, all_vars)), names(dc_data))
 if (length(unknown)) stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
 # The identifier, the group and the design columns describe how rows were
 # chosen or weighted, not the patients, so none of them is a covariate.
-design <- intersect(all_vars, c(.id, GROUP, MATCH, WEIGHT))
+design <- intersect(all_vars, c(.id, GROUP, MATCH, MATCH_WEIGHT, WEIGHT))
 if (length(design)) {
   stop("Not a covariate, so not compared: ", paste(design, collapse = ", "), call. = FALSE)
 }
@@ -255,30 +291,30 @@ if (!is.null(GROUP_1)) {
   if (length(GROUP_1) != 1L || is.na(GROUP_1)) {
     stop("GROUP_1 must be NULL or one value of ", GROUP, ", such as \"transcatheter\".", call. = FALSE)
   }
-  seen <- sort(unique(as.character(d[[GROUP]][!is.na(d[[GROUP]])])))
+  seen <- sort(unique(as.character(dc_data[[GROUP]][!is.na(dc_data[[GROUP]])])))
   if (length(seen) != 2L || !(as.character(GROUP_1) %in% seen)) {
     stop("GROUP_1 must be one of exactly two values of ", GROUP, "; the data hold ",
          length(seen), ": ", paste(utils::head(seen, 10L), collapse = ", "),
          ". With more than two, keep one pair with WHERE and run a job per pair.", call. = FALSE)
   }
   group_col <- ".stddiff_group"
-  d[[group_col]] <- as.integer(as.character(d[[GROUP]]) == as.character(GROUP_1))
+  dc_data[[group_col]] <- as.integer(as.character(dc_data[[GROUP]]) == as.character(GROUP_1))
   group_names <- c("0" = setdiff(seen, as.character(GROUP_1)), "1" = as.character(GROUP_1))
 }
 
 # The comparisons. Unadjusted always; Matched and Weighted when the study named
 # their columns. A matched row is MATCH == 1, and a missing MATCH is unmatched.
-comparisons <- list(Unadjusted = list(data = d, weight = NULL))
+comparisons <- list(Unadjusted = list(data = dc_data, weight = NULL))
 if (!is.null(MATCH)) {
-  m <- d[[MATCH]]
+  m <- dc_data[[MATCH]]
   if (!(is.logical(m) || (is.numeric(m) && all(m[!is.na(m)] %in% c(0, 1))))) {
     stop("MATCH must be a 0/1 or TRUE/FALSE column; ", MATCH, " is not.", call. = FALSE)
   }
   in_match <- !is.na(m) & m == 1
   if (!any(in_match)) stop("No row has ", MATCH, " == 1, so there is no matched set to compare.", call. = FALSE)
-  comparisons$Matched <- list(data = d[in_match, , drop = FALSE], weight = NULL)
+  comparisons$Matched <- list(data = dc_data[in_match, , drop = FALSE], weight = MATCH_WEIGHT)
 }
-if (!is.null(WEIGHT)) comparisons$Weighted <- list(data = d, weight = WEIGHT)
+if (!is.null(WEIGHT)) comparisons$Weighted <- list(data = dc_data, weight = WEIGHT)
 
 run_stddiff <- function(cmp) {
   hvtiRpropensity::ps_stddiff(cmp$data, treatment_col = group_col,
@@ -298,12 +334,13 @@ for (nm in names(results)) balance[[nm]] <- results[[nm]]$tables$stddiff$stddiff
 
 # The groups each comparison saw. A weighted comparison also reports the sum of
 # weights, because that, not the row count, is the size of the weighted groups.
+.any_weight <- !is.null(WEIGHT) || !is.null(MATCH_WEIGHT)
 group_counts <- do.call(rbind, lapply(names(comparisons), function(nm) {
   cmp <- comparisons[[nm]]
   g <- cmp$data[[group_col]]
   row <- data.frame(comparison = nm,
                     n0 = sum(!is.na(g) & g == 0), n1 = sum(!is.na(g) & g == 1))
-  if (!is.null(WEIGHT)) {
+  if (.any_weight) {
     w <- if (is.null(cmp$weight)) rep(NA_real_, length(g)) else cmp$data[[cmp$weight]]
     row$w0 <- if (is.null(cmp$weight)) NA_real_ else sum(w[!is.na(g) & g == 0])
     row$w1 <- if (is.null(cmp$weight)) NA_real_ else sum(w[!is.na(g) & g == 1])
@@ -311,7 +348,7 @@ group_counts <- do.call(rbind, lapply(names(comparisons), function(nm) {
   row
 }))
 names(group_counts)[2:3] <- paste("n,", group_names)
-if (!is.null(WEIGHT)) names(group_counts)[4:5] <- paste("sum of weights,", group_names)
+if (.any_weight) names(group_counts)[4:5] <- paste("sum of weights,", group_names)
 
 summary_rows <- data.frame(
   comparison = names(results),
@@ -328,10 +365,12 @@ names(summary_rows) <- c("comparison", "variables", paste("|d| >", THRESHOLD), "
 # The permutation reference covers the unweighted comparisons only. A matching
 # weight depends on the group, so permuting the groups needs the weights refit
 # on every permutation; ps_stddiff_perm() takes a reweight function for that,
-# and writing one is the study's propensity model, not this job's.
+# and writing one is the study's propensity model, not this job's. match_wt
+# depends on the match, which a permutation would redo, so a weighted matched
+# comparison has no reference either.
 perm <- list()
 if (N_PERM > 0) {
-  for (nm in setdiff(names(comparisons), "Weighted")) {
+  for (nm in names(comparisons)[vapply(comparisons, function(cmp) is.null(cmp$weight), logical(1))]) {
     perm[[nm]] <- hvtiRpropensity::ps_stddiff_perm(
       comparisons[[nm]]$data, treatment_col = group_col,
       gaussian_cols = vars$gaussian_cols, nong_ord_cols = vars$nong_ord_cols,
@@ -522,6 +561,10 @@ if (!length(perm)) {
     cat("The weighted comparison has no reference: its weights depend on the groups, so each",
         "permutation needs them refit. See `reweight` in `?ps_stddiff_perm`.\n")
   }
+  if (!is.null(MATCH_WEIGHT)) {
+    cat("The matched comparison, weighted by ", MATCH_WEIGHT, ", has no reference: its weights come from the match, ",
+        "which each permutation would redo.\n", sep = "")
+  }
 }
 ```
 
@@ -557,25 +600,26 @@ rather than balance, so it is not part of this job.
 
 ## About this run
 
-| Group           | Item           | Value                           |
-|:----------------|:---------------|:--------------------------------|
-| Run             | Started        | 2026-11-25 13:07:30 EST         |
-|                 | Ended          | 2026-11-25 13:07:31 EST         |
-|                 | Duration       | 1 s                             |
-|                 | Status         | final                           |
-|                 | Rendered by    | gallery                         |
-|                 | Host           | gallery                         |
-| Job             | File           | dc.stddiff.approach.balance.qmd |
-|                 | Template       | dc.stddiff                      |
-|                 | Subject        | approach                        |
-|                 | Type           | balance                         |
-|                 | hvtiRtemplates | 1.6.3                           |
-| Dataset `built` | Version file   | built_20261125.parquet          |
-|                 | Version date   | 2026-11-25                      |
-|                 | Source file    | built.rds                       |
-|                 | Rows kept      | 800 rows on 800 patients        |
-|                 | WHERE          | none                            |
-|                 | sha256         | d99147a5c095                    |
-|                 | Manifest       | current                         |
-| Reproducibility | Seed           | 20261006                        |
-|                 | renv           | not active                      |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:20:28 EST |
+|  | Ended | 2026-12-04 22:20:29 EST |
+|  | Duration | 1 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Job | File | dc.stddiff.approach.balance.qmd |
+|  | Template | dc.stddiff |
+|  | Subject | approach |
+|  | Type | balance |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | Seed | 20261006 |
+|  | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, hvtiRpropensity 0.2.7, hvtiPlotR 2.8.26, ggplot2 4.0.3 |

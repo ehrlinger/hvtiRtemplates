@@ -2235,7 +2235,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-11-25 13:10</p>
+      <p class="date">2026-12-04 22:25</p>
     </div>
   </div>
   
@@ -2247,7 +2247,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: hs.score 1.6.3 sha256:573adde9b5b2c2c5daf7404d41a921ae6ff64e3d3cd5bd9683a30397ea033b7f -->
+<!-- hvtiRtemplates: hs.score 1.7.0 sha256:55cc7dba317c35f32bc4c20c8f1f73ac5a4c4dc89600562633595fd7c2051fff -->
 <!-- Demo: name the SAS job this replaces, and say what reads the scores it
      writes. Replace this comment with that text. -->
 <p>An <code>hs-score</code> job scores each <strong>segment</strong> of a start/stop cohort with the time-varying model an <code>hm</code> job fitted on it. A segment is a stretch of one patient’s follow-up during which the covariates hold their values. Its score is the model evaluated <strong>at the segment’s own start, with the segment’s own covariates</strong>: the risk the model assigns to the patient as they stood when that segment began. The model is not refitted here; it is read.</p>
@@ -2280,8 +2280,8 @@ vertical-align: -.125em;
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.2.13 is the floor hm sets for a start/stop fit, and the one this job&#39;s</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># tests run against. An hm.rds of start/stop rows was written by 1.2.13 or</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># later, and a reader older than its writer is not a pairing anyone tested.</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;1.2.13&quot;</span>) {</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs TemporalHazard &gt;= 1.2.13; &quot;</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;1.3.2&quot;</span>) {</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs TemporalHazard &gt;= 1.3.2; &quot;</span>,</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>       utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>), <span class="st">&quot; is installed. &quot;</span>,</span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;hm fits start/stop rows only from 1.2.13.</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Update it, then re-render.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
@@ -2307,7 +2307,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.6.3</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.0</p>
 </div>
 </div>
 </div>
@@ -2363,8 +2363,10 @@ vertical-align: -.125em;
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The fit in hm.rds has one row per patient, not start/stop segments: hz was run without START. &quot;</span>,</span>
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;This job scores each segment at its start. For one row per patient, use hs-setup.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.hm_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .provenance_data)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(.hm_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hm_read<span class="sc">$</span>record))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co"># A model weighted by the SAS job&#39;s WEIGHT predicts weighted events, not patients.</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.stop_weighted_prediction</span>(.hm_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>weight, <span class="st">&quot;hm.rds&quot;</span>)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.hm_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .provenance_data)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(.hm_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hm_read<span class="sc">$</span>record))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2402,7 +2404,7 @@ Table 1: The data this job read, as hz read it
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>segments</code> (segments_20261125.parquet)</td>
+<td style="text-align: left;">dataset <code>segments</code> (segments_20261204.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2554,17 +2556,17 @@ Table 2: Scores across the segments, in percent
 <td style="text-align: left;">scr_haz</td>
 <td style="text-align: right;">1823</td>
 <td style="text-align: right;">725</td>
-<td style="text-align: right;">9.2952</td>
-<td style="text-align: right;">0.9032</td>
-<td style="text-align: right;">1339.509</td>
+<td style="text-align: right;">10.9300</td>
+<td style="text-align: right;">0.9611</td>
+<td style="text-align: right;">3.319918e+38</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">scr_mort</td>
 <td style="text-align: right;">1823</td>
 <td style="text-align: right;">725</td>
-<td style="text-align: right;">5.0943</td>
+<td style="text-align: right;">6.0108</td>
 <td style="text-align: right;">0.0000</td>
-<td style="text-align: right;">84.430</td>
+<td style="text-align: right;">8.544530e+01</td>
 </tr>
 </tbody>
 </table>
@@ -2615,17 +2617,17 @@ Table 2: Scores across the segments, in percent
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-11-25 13:10:27 EST</td>
+<td style="text-align: left;">2026-12-04 22:25:17 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-11-25 13:10:27 EST</td>
+<td style="text-align: left;">2026-12-04 22:25:17 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">0 s</td>
+<td style="text-align: left;">1 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2665,17 +2667,17 @@ Table 2: Scores across the segments, in percent
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.6.3</td>
+<td style="text-align: left;">1.7.0</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>segments</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">segments_20261125.parquet</td>
+<td style="text-align: left;">segments_20261204.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-11-25</td>
+<td style="text-align: left;">2026-12-04</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2710,17 +2712,22 @@ Table 2: Scores across the segments, in percent
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead_segments-hz/hm.rds</code> (hazard-regression-model), rendered 2026-11-25 13:10:02 -0500, data segments_20261125.parquet</td>
+<td style="text-align: left;"><code>dead_segments-hz/hm.rds</code> (hazard-regression-model), rendered 2026-12-04 22:24:19 -0500, data segments_20261204.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
 <td style="text-align: left;">renv</td>
 <td style="text-align: left;">not active</td>
 </tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Packages</td>
+<td style="text-align: left;">TemporalHazard 1.3.2, hvtiRutilities 1.5.31</td>
+</tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.29","sha":null,"method":"hs.score.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-11-25 13:10:27","job":"hs.score.dead_segments.hz","rendered":"2026-11-25T18:10:27Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.6.3","source":null},{"package":"hvtiRutilities","version":"1.5.29","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"TemporalHazard","version":"1.3.1","source":"github","sha":"c827d71b7cf6078d3cbe8f822ad77d6f2a0fb2f8"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261125.parquet","role":"analysis","bytes":25236,"mtime":"2026-11-25T18:09:34Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261125.parquet","role":"analysis","bytes":25236,"mtime":"2026-11-25T18:09:34Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261125.parquet","role":"analysis","bytes":25236,"mtime":"2026-11-25T18:09:34Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hm.rds","role":"hazard-regression-model","bytes":267184,"mtime":"2026-11-25T18:10:21Z","sha256":"74487abc2d79974d9df183d24d19bc7889cf04852dfb9ffe152fd1e9dc06dc85"},{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21065,"mtime":"2026-11-25T18:09:57Z","sha256":"54e6e5ecad3c41190d5f69156c07d3e27f85f8f82f854d3a64d25f5ff50515a7"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"23f9f8676ac191f7830561eeac5718700de4780d1f0dd88cfe24e55a6277baf9","run":{"start":"2026-11-25T13:10:27-0500","end":"2026-11-25T13:10:27-0500","time_zone":"EST","duration_seconds":0.3,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hs.score.dead_segments.hz.qmd","template":"hs.score","prefix":"hs","qualifier":"score","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.6.3"},"datasets":[{"name":"segments","version_file":"segments_20261125.parquet","registered":"2026-11-25","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model"},{"file":"90_estimates/dead_segments-hz/hm.rds","set":"dead_segments-hz","role":"hazard-regression-model","rendered_at":"2026-11-25T13:10:02-0500","dataset_version":"segments_20261125.parquet"}],"reproducibility":{"renv":{"active":false}},"provenance":{"package":"hvtiRtemplates","version":"1.6.3","sha":null,"method":"hs.score","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-11-25 13:10:27"}},"source":"40_graphs/hs.score.dead_segments.hz.qmd",".hvti_render_id":"d6165f97624b287528d5a68403165751a03be762659879c77ba42b09167f9e20",".hvti_source_sha256":"23f9f8676ac191f7830561eeac5718700de4780d1f0dd88cfe24e55a6277baf9"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"hs.score.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-04 22:25:17","job":"hs.score.dead_segments.hz","rendered":"2026-12-05T03:25:17Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.0","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"TemporalHazard","version":"1.3.2","source":null},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261204.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T03:23:43Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261204.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T03:23:43Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261204.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T03:23:43Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hm.rds","role":"hazard-regression-model","bytes":269598,"mtime":"2026-12-05T03:25:10Z","sha256":"f2d778e05515a14de9c1c8f05091f4743681c96e15affed4f79e6afaa1c2eff0"},{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21151,"mtime":"2026-12-05T03:24:12Z","sha256":"2ffbd0ec7726e6a0eba68c0432d1b0de10f174d1a057fa5242cffb77eeaa1680"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"73bb700c0500b8a08d1cdab746652a3f99164c5ab600ff34c7ba45b554809271","run":{"start":"2026-12-04T22:25:17-0500","end":"2026-12-04T22:25:17-0500","time_zone":"EST","duration_seconds":0.7,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hs.score.dead_segments.hz.qmd","template":"hs.score","prefix":"hs","qualifier":"score","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.7.0"},"datasets":[{"name":"segments","version_file":"segments_20261204.parquet","registered":"2026-12-04","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model"},{"file":"90_estimates/dead_segments-hz/hm.rds","set":"dead_segments-hz","role":"hazard-regression-model","rendered_at":"2026-12-04T22:24:19-0500","dataset_version":"segments_20261204.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.3.2","hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.0","sha":null,"method":"hs.score","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-04 22:25:17"}},"source":"40_graphs/hs.score.dead_segments.hz.qmd",".hvti_render_id":"206d1bcfb539d4e4fb9bd495ba0f7fbc2ee12b2291bda58904fcebe5f8f4278d",".hvti_source_sha256":"73bb700c0500b8a08d1cdab746652a3f99164c5ab600ff34c7ba45b554809271"}</script>
 </section>
 
 </main>

@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:20
 
 An `ac` job is the first look at an outcome: the Kaplan-Meier life
 table, survival and patients at risk at the reporting horizons, the
@@ -21,12 +21,12 @@ SUBJECT <- "dead"
 TYPE    <- "hz"
 .in <- knitr::current_input(dir = TRUE)
 suppressPackageStartupMessages(library(hvtiRutilities))
-if (utils::packageVersion("TemporalHazard") < "1.2.12") {
-  stop("This job needs TemporalHazard >= 1.2.12 for hzr_kaplan(); ",
+if (utils::packageVersion("TemporalHazard") < "1.3.2") {
+  stop("This job needs TemporalHazard >= 1.3.2 for hzr_kaplan(); ",
        utils::packageVersion("TemporalHazard"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.20") {
-  stop("This job needs hvtiPlotR >= 2.8.20 for hv_atrisk_compose() and hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_atrisk_compose() and hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 if (!requireNamespace("patchwork", quietly = TRUE)) {
@@ -44,7 +44,7 @@ if (!requireNamespace("patchwork", quietly = TRUE)) {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -56,8 +56,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -69,25 +69,40 @@ the SAS `%KAPLAN` macro; `?life_table` lists what each one does.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# MIGRATE-BEGIN: ac-data
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
+# MIGRATE-END: ac-data
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE. For a quick look at a subgroup, use the
+# Exploration section at the end instead.
 WHERE <- quote(!is.na(creat_pr))
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column if the study uses one, such as "ccfidu" where a patient
-# enters the study once for each operation.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -111,44 +126,71 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# Demo: time and event variables.
+# MIGRATE-BEGIN: ac-response
+# Demo: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX,
+# RISK_TIMES and CI_TIMES below are all in TIME's units: years for iv_dead.
 TIME   <- "iv_dead"
 
 EVENT  <- "dead"
+# MIGRATE-END: ac-response
 
+# MIGRATE-BEGIN: ac-strata
 # Demo: the stratification variables, or NULL for the whole cohort only. Each
 # is analyzed on its own: c("female", "tr_strat") gives a table, tests and
 # figures by sex, then another set by treatment, not a cross-tab of the two.
 # The whole cohort is always reported first. A grouping the dataset lacks is
 # made in "Derived strata" below.
 STRATA <- c("lvef_grp", "hx_chf")
+# MIGRATE-END: ac-strata
 
-# Optional: each grouping made in "Derived strata" below, named by its source,
-# e.g. DERIVED <- c(lvef_grp = "lvef"), so the job can read one against the other.
+# Optional, and only for a grouping made in "Derived strata" below. DERIVED does
+# not make the grouping and does not stratify by it: name it in STRATA for that.
+# DERIVED names each derived column with the column it was cut from, e.g.
+# DERIVED <- c(lvef_grp = "lvef"), and the job then prints the source's range
+# within each group, so cutpoints applied in the wrong order show before any estimate.
 DERIVED <- c(lvef_grp = "lvef")
 
 # Optional: the counts of the SAS reference, to have the job stop when the rows
-# it reads differ, e.g. list(n = 69L, n_events = 50L, n_censored = 19L).
+# it reads differ, e.g. list(n = 69, n_events = 50, n_censored = 19).
 # NULL reports the counts the job finds and checks them against nothing.
 EXPECTED <- list(n = 725L, n_events = 406L, n_censored = 319L)
 
-# Reporting horizons, in the unit of TIME (years here), and their labels.
+# The unit the report shows time in, as a multiple of TIME's own: 1 keeps it,
+# 12 shows a TIME in years as months and 365.2425 as days. Every table and
+# figure below is then in that unit, and so are grid, PLOT_MAX, RISK_TIMES and
+# CI_TIMES; set X_LABEL to match. The life table saved for hp (estimates/ac.rds)
+# stays in TIME's own unit, so the jobs downstream read the same times whatever
+# this report shows.
+TIME_SCALE <- 1
+
+# Reporting horizons, in the report's unit (years here), and their labels.
 # NULL labels each horizon with its value; labs <- c("30 days", "6 months",
 # "1 year", paste(2:10, "years")) names them. Another grid: c(1, seq(2, 20, by = 2)).
+# MIGRATE-BEGIN: ac-grid
 grid <- c(30 / 365.2425, 0.5, 1:10)
+# MIGRATE-END: ac-grid
 labs <- NULL
 
 # The life table's rows: TRUE prints a row for each death (SAS PEVENT=1);
 # FALSE adds a row for each censored patient as well (PEVENT=0).
+# MIGRATE-BEGIN: ac-event-only
 EVENT_ONLY <- TRUE
+# MIGRATE-END: ac-event-only
 
 # %KAPLAN's CLEVEL default: one standard error, NOT 95%. This is a SAS
 # convention rather than a study choice; change it only if your SAS job
 # overrides CLEVEL, and say so in the report if you do.
+# MIGRATE-BEGIN: ac-clevel
 CLEVEL <- 0.68268948
+# MIGRATE-END: ac-clevel
 
 # The figures' last time. NULL draws to the end of follow-up; a manuscript
 # figure usually stops where enough patients remain at risk, e.g. PLOT_MAX <- 15.
+# Judge that by the number at risk, not a percentage of the cohort: the tail is
+# unreliable because one event among a few patients drops the curve a long way,
+# and that depends on how many are left. JTCVS asks for at least 10 at risk at the
+# last time plotted; read the count from the figure's at-risk row (RISK_TIMES)
+# or the horizons table, with PLOT_MAX among the times either one reports.
 PLOT_MAX <- NULL
 
 # The times the manuscript figure counts patients at risk, e.g. 0:10; NULL
@@ -170,10 +212,29 @@ RISK_TIMES <- NULL
 CI_BAND <- TRUE
 CI_TIMES <- NULL
 
-# How the figures join one event to the next. Each event is drawn as a point;
-# FALSE joins the points with straight lines, as the SAS %KAPLAN figures do;
-# TRUE draws the Kaplan-Meier steps, flat between events and dropping at each one.
+# How the figures join one event to the next. FALSE joins the events with
+# straight lines, as the SAS %KAPLAN figures do; TRUE draws the Kaplan-Meier
+# steps, flat between events and dropping at each one.
 STEPS <- FALSE
+
+# Where the survival curves carry a point. "events" puts one at each event, so a
+# reader sees where the estimate moves and how often. "ci" puts one only where a
+# CI_TIMES bar stands, a lighter figure for a cohort with many events; "none"
+# draws no points. On the reading page, which has no bars, a "ci" point marks the
+# last event at or before each CI_TIMES time; its cumulative-hazard views keep theirs.
+POINTS <- "events"
+
+# How the manuscript figure's curve begins and ends. START <- "line" joins time
+# zero straight to the first event, as the SAS figures do; "flat" holds 100%
+# until the first event and drops there. Under STEPS it is flat either way.
+# EXTEND <- TRUE ends the solid curve at the last event and carries the last
+# estimate on, thinner and faded, to the figure's last time (PLOT_MAX, or the
+# longest follow-up of any stratum, which may lie past a stratum's own), so a
+# stretch with no event does not read as one estimated
+# throughout. Both change only the drawing: no time or estimate in the data, the
+# tables or the saved life table moves.
+START <- "line"
+EXTEND <- FALSE
 
 # What the manuscript figure's curve shows. FALSE draws survival, falling from
 # 100%. TRUE draws its complement, 1 minus Kaplan-Meier, rising from 0; its
@@ -193,7 +254,12 @@ COMPLEMENT <- FALSE
 # e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death.
 Y_LABEL <- NULL
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# The figures' x-axis title, naming the unit TIME_SCALE shows time in,
+# e.g. X_LABEL <- "Months" with TIME_SCALE <- 12.
+X_LABEL <- "Years"
+
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("ac-survival"). The names are the
 # file names, listed for each template in the templates README.
@@ -213,15 +279,25 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
-d <- job_data$data
+# The cohort is ac_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g.
+# table(ac_data$female, ac_data[[EVENT]]).
+ac_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
+# From here on TIME is in the report's unit. hp's life table is fitted on the
+# rows as read, .d_read, so it stays in TIME's own unit.
+if (!is.numeric(TIME_SCALE) || length(TIME_SCALE) != 1L || !is.finite(TIME_SCALE) || TIME_SCALE <= 0) {
+  stop("TIME_SCALE must be one positive number, e.g. 1, 12 or 365.2425.", call. = FALSE)
+}
+.d_read <- if (TIME_SCALE == 1) NULL else ac_data
+ac_data[[TIME]] <- as.numeric(ac_data[[TIME]]) * TIME_SCALE
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -247,24 +323,19 @@ if (!is.null(job_data$attrition)) {
 Code
 
 ``` r
-cc <- cohort_counts(d, time_col = TIME, event_col = EVENT)
-if (!is.null(EXPECTED)) assert_cohort(d, expected = EXPECTED, time_col = TIME, event_col = EVENT)
+cc <- cohort_counts(ac_data, time_col = TIME, event_col = EVENT)
+if (!is.null(EXPECTED)) assert_cohort(ac_data, expected = EXPECTED, time_col = TIME, event_col = EVENT)
 
-# A time of zero, a death on the day of operation, leaves the hazard likelihood
-# undefined, and hz would stop on an optimizer error that names neither the
-# time nor the patient. ac checks too, so the first job in the chain says so.
-# The fix belongs in the dataset build, not here: a job reshapes data and never
-# corrects it, and every job reading the cohort must see the same follow-up.
+# A time of zero, a death on the day of operation, is kept: the life table
+# takes it as it is, and hz fits it as interval-censored between 0 and one day.
+# A negative time is an error in the data. Its fix belongs in the dataset build,
+# not here: a job reshapes data and never corrects it, and every job reading the
+# cohort must see the same follow-up.
 # Only rows the cohort counts are checked: a row with no EVENT is not analyzed.
-.t <- as.numeric(d[[TIME]])[!is.na(d[[EVENT]])]
-.n_zero <- sum(.t == 0, na.rm = TRUE)
-.n_neg  <- sum(.t < 0, na.rm = TRUE)
-if (.n_zero + .n_neg > 0) {
-  stop(TIME, " has ", .n_zero, " time(s) of exactly zero and ", .n_neg, " negative time(s). ",
-       "Correct them in the dataset build, not in this job. Move only the zeros to a small positive ",
-       "value, such as 0.00025 years as the template gallery does; moving every time up to one day ",
-       "ties the early deaths together. A negative time is an error in the data: trace it to its source.",
-       call. = FALSE)
+.n_neg <- sum(as.numeric(ac_data[[TIME]])[!is.na(ac_data[[EVENT]])] < 0, na.rm = TRUE)
+if (.n_neg > 0) {
+  stop(TIME, " has ", .n_neg, " negative time(s). Correct them in the dataset build, not in this job: ",
+       "a negative time is an error in the data, so trace it to its source.", call. = FALSE)
 }
 
 knitr::kable(data.frame(
@@ -286,7 +357,7 @@ Code
 
 ``` r
 # A row whose event is missing is not analyzed, and is counted here so it is seen.
-.ev <- as.character(as.numeric(d[[EVENT]]))
+.ev <- as.character(as.numeric(ac_data[[EVENT]]))
 .ev[is.na(.ev)] <- "missing"
 .freq <- as.data.frame(table(value = factor(.ev, levels = intersect(c("0", "1", "missing"), unique(.ev)))),
                        stringsAsFactors = FALSE)
@@ -320,7 +391,7 @@ fu_row <- function(who, t) {
   data.frame(patients = who, n = length(t), mean = mean(t), sd = stats::sd(t), min = min(t),
              p10 = q[1], p25 = q[2], median = q[3], p75 = q[4], p90 = q[5], max = max(t))
 }
-.fu <- d[!is.na(d[[TIME]]) & !is.na(d[[EVENT]]), , drop = FALSE]
+.fu <- ac_data[!is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]]), , drop = FALSE]
 .fu_t <- as.numeric(.fu[[TIME]])
 .censored <- as.numeric(.fu[[EVENT]]) == 0
 knitr::kable(rbind(fu_row("all", .fu_t), if (any(.censored)) fu_row("censored", .fu_t[.censored])),
@@ -332,8 +403,8 @@ knitr::kable(rbind(fu_row("all", .fu_t), if (any(.censored)) fu_row("censored", 
 | all      | 725 |  9.47 | 8.11 |   0 | 0.93 | 2.71 |   7.13 | 14.29 | 22.28 | 34.6 |
 | censored | 319 | 12.60 | 8.93 |   0 | 1.82 | 5.31 |  10.38 | 19.00 | 25.91 | 34.6 |
 
-Table 4: Follow-up, in the unit of TIME: all patients, and those
-censored (event-free)
+Table 4: Follow-up in Years, of all patients and of those censored
+(event-free)
 
 Goodness of follow-up, for a study whose patients die early or whose
 follow-up is in doubt, is the `dc-gfup` job.
@@ -355,10 +426,10 @@ Code
 # overwriting the ones before, so transcribe the ORDER from the SAS as well as
 # the cutpoints. Keep a missing source missing: the patient is then dropped from
 # the stratified tables, as %KAPLAN drops them, instead of joining a group.
-d$lvef_grp <- 3L
-d$lvef_grp[which(d$lvef < 50)] <- 2L
-d$lvef_grp[which(d$lvef < 40)] <- 1L
-d$lvef_grp[is.na(d$lvef)] <- NA
+ac_data$lvef_grp <- 3
+ac_data$lvef_grp[which(ac_data$lvef < 50)] <- 2
+ac_data$lvef_grp[which(ac_data$lvef < 40)] <- 1
+ac_data$lvef_grp[is.na(ac_data$lvef)] <- NA
 ```
 
 Code
@@ -372,16 +443,16 @@ Code
 # and ascend with the category; overlapping or inverted ranges mean the
 # overwrites ran in the wrong order.
 if (length(DERIVED)) {
-  .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(d))
+  .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(ac_data))
   if (length(.miss)) {
     stop("DERIVED names column(s) not in the data: ", paste(.miss, collapse = ", "),
          ". Name each derived column and its source as the derive chunk made them.", call. = FALSE)
   }
   derived_rows <- function(cat) {
     src <- DERIVED[[cat]]
-    lv <- d[[cat]]
+    lv <- ac_data[[cat]]
     do.call(rbind, lapply(c(sort(unique(lv[!is.na(lv)])), if (anyNA(lv)) NA), function(k) {
-      v <- d[[src]][if (is.na(k)) is.na(lv) else which(lv == k)]
+      v <- ac_data[[src]][if (is.na(k)) is.na(lv) else which(lv == k)]
       r <- if (any(!is.na(v))) range(v, na.rm = TRUE) else c(NA_real_, NA_real_)
       data.frame(category = cat, level = k, n = length(v), source = src,
                  src_min = r[1], src_max = r[2], src_missing = sum(is.na(v)))
@@ -474,17 +545,18 @@ Code
 # The life tables leave out a row missing its time or its event, so the counts here do too.
 # Numbers at risk are counted where the report states them as the deliverable, the horizon tables
 # and the figure's row. A life table's own rows are not: every table runs out to its last patient.
-.fu_rows <- !is.na(d[[TIME]]) & !is.na(d[[EVENT]])
-.fu_end <- max(as.numeric(d[[TIME]][.fu_rows]), 0)
+.fu_rows <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
+.fu_end <- max(as.numeric(ac_data[[TIME]][.fu_rows]), 0)
 .at_risk <- function(strata, column) {
   .times <- sort(unique(c(grid, risk_times(if (is.null(PLOT_MAX)) .fu_end else PLOT_MAX))))
   hvtiRtemplates:::.identifiability_counts(
-    hvtiRtemplates::life_table_at(d, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
     column, check = "at_risk"
   )
 }
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
-  list(hvtiRtemplates:::.identifiability_check(d[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME, within = STRATA),
+  list(hvtiRtemplates:::.identifiability_check(ac_data[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME,
+                                               within = STRATA),
        .at_risk(NULL, "all patients")),
   lapply(STRATA, function(v) .at_risk(v, v))
 ))))
@@ -492,19 +564,30 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
 
 WarningBefore this goes in a manuscript
 
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
 - 2 of the numbers at risk shown for `lvef_grp` are under 5 patients.
-  End the table or figure sooner, or decide that the count can be shown.
-- 1 of the numbers at risk shown for `hx_chf` are under 5 patients. End
-  the table or figure sooner, or decide that the count can be shown.
+  The last few patients followed can be recognized by anyone who knows
+  how long they have been followed. End the table or figure where 5 or
+  more remain, or decide that the count can be shown.
+- 1 of the numbers at risk shown for `hx_chf` is under 5 patients. The
+  last few patients followed can be recognized by anyone who knows how
+  long they have been followed. End the table or figure where 5 or more
+  remain, or decide that the count can be shown.
 
 ## Overall
 
 Code
 
 ``` r
-km <- hvtiRtemplates::life_table(d, TIME, EVENT, conf_level = CLEVEL)
+km <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL)
+# hp reads the life table in TIME's own unit, whatever TIME_SCALE shows here.
+.km_read <- if (TIME_SCALE == 1) km else hvtiRtemplates::life_table(.d_read, TIME, EVENT, conf_level = CLEVEL)
 ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
-  list(overall = km),
+  list(overall = .km_read),
   data = .provenance_data,
   analysis = list(
     time = list(variable = TIME),
@@ -516,7 +599,7 @@ ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
 )
 saveRDS(ac_art, set_path("estimates", "ac.rds"))
 # The saved life table is always the event rows, the table hp draws over.
-.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(d, TIME, EVENT, conf_level = CLEVEL, event_only = FALSE)
+.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL, event_only = FALSE)
 .km_print <- with_event_totals(as_percent(.km_rows))
 knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
 ```
@@ -931,7 +1014,7 @@ the end of follow-up survival is not defined and is left blank.
 Code
 
 ``` r
-.horizons <- as_percent(hvtiRtemplates::life_table_at(d, TIME, EVENT, times = grid, labels = labs,
+.horizons <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs,
                                                       conf_level = CLEVEL))
 # Saved as a data frame for an ar analysis report; the report formats it.
 hvtiRtemplates:::.save_exhibit(as.data.frame(.horizons), "table", set_path("documents", "tbl-horizons.rds"))
@@ -975,9 +1058,9 @@ Code
 # unnumbered: each child chunk below carries its own label and caption
 strata_fits <- list()
 .selection <- attr(job_data$record, "selection")
-hvtiRtemplates:::.refuse_display(STRATA, hvtiRtemplates:::.no_values(d, .selection$id, .selection$key), "STRATA")
+hvtiRtemplates:::.refuse_display(STRATA, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), "STRATA")
 for (v in STRATA) {
-  .lt <- hvtiRtemplates::life_table(d, TIME, EVENT, strata_col = v, conf_level = CLEVEL)
+  .lt <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL)
   strata_fits[[v]] <- .lt
   .counts <- attr(.lt, "counts")
   .child(paste("tbl km counts", v), paste0("Patients, events and end of follow-up by ", v),
@@ -987,17 +1070,19 @@ for (v in STRATA) {
     .child(paste("tbl km dropped", v), paste0("Patients left out of the ", v, " strata, as %KAPLAN leaves them out"),
            "knitr::kable(.dropped, row.names = FALSE)")
   }
-  .at <- as_percent(hvtiRtemplates::life_table_at(d, TIME, EVENT, times = grid, labels = labs, strata_col = v,
+  .at <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs, strata_col = v,
                                                   conf_level = CLEVEL))
   .child(paste("tbl km horizons", v), paste0("Survival (%) and patients at risk at the reporting horizons, by ", v),
          "knitr::kable(.at, row.names = FALSE, digits = 4)")
   if (nrow(.counts) > 1L) {
-    .tests <- hvtiRtemplates::life_table_tests(d, TIME, EVENT, strata_col = v)
+    .tests <- hvtiRtemplates::life_table_tests(ac_data, TIME, EVENT, strata_col = v)
+    # P values print with no leading zero (.039, <.001), as the journals print them.
+    .tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)
     .child(paste("tbl km tests", v), paste0("Tests of equal survival across ", v),
            "knitr::kable(.tests, row.names = FALSE, digits = 4)")
   }
   .rows <- .lt
-  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(d, TIME, EVENT, strata_col = v, conf_level = CLEVEL, event_only = FALSE)
+  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL, event_only = FALSE)
   .rows <- with_event_totals(as_percent(.rows))
   .child(paste("tbl km life table", v), paste0("Life table by ", v),
          "knitr::kable(.rows, row.names = FALSE, align = attr(.rows, \"align\"))")
@@ -1073,10 +1158,10 @@ knitr::kable(.tests, row.names = FALSE, digits = 4)
 ```
 
 | test      |   chisq |  df | p_value |
-|:----------|--------:|----:|--------:|
-| Log-rank  | 48.6316 |   2 |       0 |
-| Wilcoxon  | 29.2485 |   2 |       0 |
-| -2Log(LR) | 50.2323 |   2 |       0 |
+|:----------|--------:|----:|:--------|
+| Log-rank  | 48.6316 |   2 | \<.001  |
+| Wilcoxon  | 29.2485 |   2 | \<.001  |
+| -2Log(LR) | 50.2323 |   2 | \<.001  |
 
 Table 10: Tests of equal survival across lvef_grp
 
@@ -1549,10 +1634,10 @@ knitr::kable(.tests, row.names = FALSE, digits = 4)
 ```
 
 | test      |   chisq |  df | p_value |
-|:----------|--------:|----:|--------:|
-| Log-rank  | 65.6261 |   1 |       0 |
-| Wilcoxon  | 43.8616 |   1 |       0 |
-| -2Log(LR) | 64.2017 |   1 |       0 |
+|:----------|--------:|----:|:--------|
+| Log-rank  | 65.6261 |   1 | \<.001  |
+| Wilcoxon  | 43.8616 |   1 | \<.001  |
+| -2Log(LR) | 64.2017 |   1 | \<.001  |
 
 Table 14: Tests of equal survival across hx_chf
 
@@ -1993,6 +2078,33 @@ if (!(isFALSE(COMPLEMENT) || isTRUE(COMPLEMENT) || identical(COMPLEMENT, "both")
   stop('COMPLEMENT must be FALSE, TRUE or "both".', call. = FALSE)
 }
 .both <- identical(COMPLEMENT, "both")
+if (!(is.character(POINTS) && length(POINTS) == 1L && POINTS %in% c("events", "ci", "none"))) {
+  stop('POINTS must be "events", "ci" or "none".', call. = FALSE)
+}
+if (identical(POINTS, "ci") && is.null(CI_TIMES)) message('POINTS is "ci" and CI_TIMES is NULL, so the curves carry no points.')
+if (!(is.character(START) && length(START) == 1L && START %in% c("line", "flat"))) {
+  stop('START must be "line" or "flat".', call. = FALSE)
+}
+if (!(isTRUE(EXTEND) || isFALSE(EXTEND))) stop("EXTEND must be TRUE or FALSE.", call. = FALSE)
+if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
+  stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
+}
+# The reading page's survival rows that carry a point under POINTS: each event,
+# none, or under "ci" the last event at or before each CI_TIMES time in each
+# stratum, where the manuscript figure's bar stands under straight lines. The
+# manuscript figure takes its "ci" points from its bars.
+.point_rows <- function(time, stratum, event) {
+  if (identical(POINTS, "events")) return(event)
+  keep <- rep(FALSE, length(time))
+  if (identical(POINTS, "none")) return(keep)
+  for (t in CI_TIMES[CI_TIMES <= plot_max]) {
+    for (s in unique(as.character(stratum))) {
+      i <- which(event & as.character(stratum) == s & time <= t)
+      if (length(i)) keep[i[which.max(time[i])]] <- TRUE
+    }
+  }
+  keep
+}
 .curve_name <- if (.both) "survival and 1 - Kaplan-Meier" else if (isTRUE(COMPLEMENT)) "1 - Kaplan-Meier" else "survival"
 .cap_km_survival <- paste0("Overall ", .curve_name, ", with patients at risk")
 .cap_km_survival_by <- function(v) {
@@ -2026,9 +2138,11 @@ km_views <- function(fit) {
                 data.frame(fit[, c("stratum", "time", "survival")], event = rep(TRUE, nrow(fit))),
                 data.frame(stratum = counts$stratum, time = pmin(counts$max_fup, plot_max), survival = last, event = FALSE))
   surv$stratum <- factor(surv$stratum, levels = counts$stratum)
+  surv$point <- .point_rows(surv$time, surv$stratum, surv$event)
   # The cumulative hazard is infinite once survival reaches zero; it is left off a figure.
   haz <- fit[is.finite(fit$cumhaz) & fit$cumhaz > 0, , drop = FALSE]
   haz$event <- rep(TRUE, nrow(haz))
+  haz$point <- haz$event
   haz$stratum <- factor(haz$stratum, levels = counts$stratum)
   # One curve is black; two to five strata take red, blue, teal, magenta and cyan, in level
   # order, and six or seven all take Paul Tol's muted colors.
@@ -2042,12 +2156,12 @@ km_views <- function(fit) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
                                        linetype = .data$stratum, shape = .data$stratum)) +
       (if (isTRUE(STEPS)) ggplot2::geom_step() else ggplot2::geom_line()) +
-      ggplot2::geom_point(data = data[data$event, , drop = FALSE], size = 1.2) +
+      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
       ggplot2::scale_linetype_manual(values = ltys, limits = names(ltys)) +
       ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +
-      ggplot2::labs(x = "Years", y = ylab, color = NULL, linetype = NULL, shape = NULL) +
+      ggplot2::labs(x = X_LABEL, y = ylab, color = NULL, linetype = NULL, shape = NULL) +
       hvtiPlotR::theme_hv_manuscript(base_size = 12)
   }
   log_x <- ggplot2::scale_x_log10()
@@ -2055,23 +2169,43 @@ km_views <- function(fit) {
   patchwork::wrap_plots(
     view(surv, "survival", "Survival (%)") + ggplot2::scale_y_continuous(labels = function(p) 100 * p),
     view(haz, "cumhaz", "Cumulative hazard"),
-    view(haz, "cumhaz", "Cumulative hazard") + log_x + ggplot2::labs(x = "Years (log scale)"),
+    view(haz, "cumhaz", "Cumulative hazard") + log_x + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
     view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_y,
-    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_x + log_y + ggplot2::labs(x = "Years (log scale)"),
+    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_x + log_y + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
     ncol = 2, guides = "collect"
   ) & ggplot2::theme(legend.position = "bottom")
 }
 
 # The manuscript figure: the curve in the house theme, with patients at risk beneath it.
-km_figure <- function(strata = NULL) {
-  dd <- d[hvtiRtemplates::life_table_keep(d, TIME, EVENT, strata), , drop = FALSE]
+km_figure <- function(strata = NULL, data = ac_data) {
+  if (!is.null(strata) && (!strata %in% names(data) || all(is.na(data[[strata]])))) {
+    stop("km_figure(): the grouping '", strata, "' is not a column of the data it was given.", call. = FALSE)
+  }
+  dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
+  # A subset can leave a grouping with one level, which is one curve; drawn as strata it
+  # fails inside the survival fit. The patients with no level are left out, as a grouping leaves them.
+  .left <- if (is.null(strata)) NULL else unique(as.character(dd[[strata]]))
+  if (length(.left) == 1L) {
+    message("km_figure(): the grouping '", strata, "' has one level here, ", .left, ", so it is drawn as one curve.")
+    data <- dd
+    strata <- NULL
+  }
   dd[[EVENT]] <- as.numeric(dd[[EVENT]])
-  # The strata in the order the tables list them.
-  if (!is.null(strata)) dd[[strata]] <- factor(as.character(dd[[strata]]), levels = attr(strata_fits[[strata]], "counts")$stratum)
+  # The strata in the order the tables list them. A grouping made in Exploration has no
+  # table above, and one recoded there has values the table does not list, which as its
+  # levels would turn into NA and drop those patients; either takes its own life table's order.
+  if (!is.null(strata)) {
+    .levels <- attr(strata_fits[[strata]], "counts")$stratum
+    .values <- unique(as.character(dd[[strata]]))
+    if (is.null(.levels) || !all(.values[!is.na(.values)] %in% as.character(.levels))) {
+      .levels <- attr(hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL), "counts")$stratum
+    }
+    dd[[strata]] <- factor(as.character(dd[[strata]]), levels = .levels)
+  }
   at <- risk_times(plot_max)
   # The numbers at risk are the tables' own, counted after each time, so the
   # figure and the tables agree where a patient is followed to exactly that time.
-  risk <- hvtiRtemplates::life_table_at(d, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
+  risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
                      report_time = risk$time, n.risk = risk$n_risk)
   hv <- hvtiPlotR::hv_survival(dd, time_col = TIME, event_col = EVENT, group_col = strata,
@@ -2094,6 +2228,33 @@ km_figure <- function(strata = NULL) {
   # sort as text ("1", "10", "2"). The curve, band, bars and at-risk rows all use the
   # tables' order instead, so each stratum keeps one color throughout.
   if (!is.null(strata)) hv$data$strata <- factor(as.character(hv$data$strata), levels = levels(dd[[strata]]))
+  # START = "flat": a row at the first event repeating time zero's, so the line
+  # holds level until the first event and drops there. Steps are flat already.
+  if (identical(START, "flat") && !isTRUE(STEPS)) {
+    hv$data <- do.call(rbind, lapply(split(hv$data, hv$data$strata, drop = TRUE), function(x) {
+      ev <- which(x$n.event > 0)
+      if (!length(ev)) return(x)
+      hold <- x[x$time == 0, , drop = FALSE][1, , drop = FALSE]
+      hold$time <- x$time[ev[[1]]]
+      rbind(x[seq_len(ev[[1]] - 1L), , drop = FALSE], hold, x[ev[[1]]:nrow(x), , drop = FALSE])
+    }))
+  }
+  # EXTEND: each stratum's curve stops at its last event, and `tail` carries that
+  # estimate on to the figure's last time. A stratum with no event carries 100% from zero.
+  tail <- NULL
+  if (isTRUE(EXTEND)) {
+    .ends <- lapply(split(hv$data, hv$data$strata, drop = TRUE), function(x) {
+      ev <- which(x$n.event > 0)
+      x[seq_len(if (length(ev)) max(ev) else 1L), , drop = FALSE]
+    })
+    hv$data <- do.call(rbind, .ends)
+    tail <- do.call(rbind, lapply(.ends, function(x) {
+      x <- x[c(nrow(x), nrow(x)), c("time", "surv", "strata"), drop = FALSE]
+      x$time[[2]] <- max(plot_max, x$time[[1]])
+      x
+    }))
+  }
+  rownames(hv$data) <- NULL
   # Under "both", the complement is drawn from its own copy, in layers of its own.
   comp <- if (.both) .flip_km(hv$data)
   # The same colors as the page above: black for one curve, red and blue for the first two strata.
@@ -2117,14 +2278,26 @@ km_figure <- function(strata = NULL) {
     # follow-up, and only the clip stops it there, at the cost of halving a point
     # that sits on an axis.
     ggplot2::coord_cartesian(xlim = c(0, plot_max), ylim = c(0, 100), expand = FALSE) +
-    ggplot2::labs(x = "Years", y = Y_LABEL %||% paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " (%)")) +
+    ggplot2::labs(x = X_LABEL, y = Y_LABEL %||% paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " (%)")) +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # hv_survival()'s plot draws steps; its curve is redrawn as a line. A layer is
   # changed in place, and an hvtiPlotR that draws no step layer is left as it draws.
   if (!isTRUE(STEPS)) for (.l in curve$layers) if (inherits(.l$geom, "GeomStep")) .l$geom <- ggplot2::GeomLine
-  # A point at each event, so a reader sees where the estimate moves and how often.
-  curve <- curve + ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = hv$data[hv$data$n.event > 0, , drop = FALSE],
-                                       size = 1.2)
+  # A point at each event under POINTS = "events", so a reader sees where the
+  # estimate moves and how often. The "ci" points are drawn with the bars below.
+  .pts <- function(x) {
+    if (identical(POINTS, "events")) {
+      ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = x[x$n.event > 0, , drop = FALSE], size = 1.2)
+    }
+  }
+  curve <- curve + .pts(hv$data)
+  # The carried-on estimate, in each stratum's own color and line type, thinner and faded.
+  .tail_layer <- function(x) {
+    ggplot2::geom_line(data = x, ggplot2::aes(x = .data$time, y = 100 * .data$surv, color = .data$strata,
+                                              linetype = .data$strata, group = .data$strata),
+                       alpha = 0.4, linewidth = 0.3, inherit.aes = FALSE, show.legend = FALSE)
+  }
+  if (!is.null(tail)) curve <- curve + .tail_layer(tail)
   # The complement's band, curve and event points, drawn as the survival's are. A
   # layer of its own keeps the two curves from being joined into one path.
   if (.both) {
@@ -2132,17 +2305,14 @@ km_figure <- function(strata = NULL) {
       curve <- curve + ggplot2::geom_ribbon(data = comp, ggplot2::aes(ymin = .data$lower * 100, ymax = .data$upper * 100),
                                             alpha = 0.2, color = NA)
     }
-    curve <- curve + (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(data = comp, alpha = 0.8) +
-      ggplot2::geom_point(ggplot2::aes(shape = .data$strata), data = comp[comp$n.event > 0, , drop = FALSE], size = 1.2)
+    curve <- curve + (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(data = comp, alpha = 0.8) + .pts(comp)
+    if (!is.null(tail)) curve <- curve + .tail_layer(transform(tail, surv = 1 - surv))
   }
   # Bars at the chosen times, from the same life table as the horizon tables, so a
   # bar and the table row for its time give the same limits.
-  if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
-    stop("CI_TIMES must be NULL or nonnegative times, in the unit of TIME.", call. = FALSE)
-  }
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
-    ci <- hvtiRtemplates::life_table_at(d, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
+    ci <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
     ci <- ci[!is.na(ci$cl_lower), , drop = FALSE]
     ci$strata <- if (is.null(strata)) rep("All", nrow(ci)) else factor(ci$stratum, levels = levels(dd[[strata]]))
     # The time asked for, which sets the bars' width below.
@@ -2164,10 +2334,12 @@ km_figure <- function(strata = NULL) {
     # each time carries a bar on each curve.
     ci$bar_lower <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_upper else ci$cl_lower
     ci$bar_upper <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_lower else ci$cl_upper
+    ci$bar_estimate <- if (isTRUE(COMPLEMENT)) 1 - ci$survival else ci$survival
     if (.both) {
       .flipped <- ci
       .flipped$bar_lower <- 1 - ci$cl_upper
       .flipped$bar_upper <- 1 - ci$cl_lower
+      .flipped$bar_estimate <- 1 - ci$survival
       ci <- rbind(ci, .flipped)
     }
     # The strata's bars at one time are dodged apart, across a width that must stay
@@ -2183,11 +2355,21 @@ km_figure <- function(strata = NULL) {
       width = span, position = if (isTRUE(STEPS)) ggplot2::position_dodge(width = span) else "identity",
       inherit.aes = FALSE, show.legend = FALSE
     )
+    # POINTS = "ci": a point on the curve at each bar, the estimate the bar brackets.
+    if (identical(POINTS, "ci")) {
+      curve <- curve + ggplot2::geom_point(
+        data = ci, ggplot2::aes(x = .data$time, y = 100 * .data$bar_estimate, color = .data$strata, shape = .data$strata),
+        size = 1.2, position = if (isTRUE(STEPS)) ggplot2::position_dodge(width = span) else "identity",
+        inherit.aes = FALSE
+      )
+    }
   }
   # The house theme drops the legend; a stratified figure needs it to tell the curves apart.
+  # A shape title with no point layer to carry it would draw nothing and only be warned about.
+  .has_points <- any(vapply(curve$layers, function(l) "shape" %in% names(l$mapping), logical(1)))
   if (!is.null(strata)) {
     curve <- curve + ggplot2::theme(legend.position = "top") +
-      ggplot2::labs(color = strata, fill = strata, linetype = strata, shape = strata)
+      ggplot2::labs(color = strata, fill = strata, linetype = strata, shape = if (.has_points) strata)
   }
   out <- hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(risk))
   # The row ends exactly at 0 and PLOT_MAX, like the curve, so the counts there
@@ -2198,6 +2380,27 @@ km_figure <- function(strata = NULL) {
   # The count at 0 is centered on the axis, so the row's labels stand clear of it.
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
   out
+}
+
+# What an Exploration pair checks before it shows a subset: the grouping may not be an identifier,
+# and the notice names what the subset's table and figure let a reader learn about one patient, as
+# the standard sections do. It returns the notice for the pair's table chunk to print.
+explore_check <- function(data, by = NULL) {
+  .selection <- attr(job_data$record, "selection")
+  hvtiRtemplates:::.refuse_display(by, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), ".by")
+  .rows <- !is.na(data[[TIME]]) & !is.na(data[[EVENT]])
+  .times <- sort(unique(c(grid, risk_times(plot_max))))
+  .at_risk <- function(strata, column) {
+    hvtiRtemplates:::.identifiability_counts(
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+      column, check = "at_risk"
+    )
+  }
+  hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
+    list(hvtiRtemplates:::.identifiability_check(data[.rows, , drop = FALSE], by, cells = by, extremes = TIME, within = by),
+         .at_risk(NULL, "all patients")),
+    lapply(by, function(v) .at_risk(v, v))
+  )))
 }
 ```
 
@@ -2279,6 +2482,85 @@ Code
 
 Figure 6: Survival by hx_chf, with patients at risk
 
+## Exploration
+
+NoteNot part of the standard analysis
+
+The curves below are a place to look at the data: a subgroup, a grouping
+the study choices do not name, a cutpoint to try. All six chunks ship
+with `#| eval: false`, so an untouched report shows only their folded
+code. Turn a pair on by removing that line from both its chunks (the
+table reads the curve chunk’s `.x` and `.by`); it then renders with the
+report and is saved nowhere, so none can reach a manuscript without a
+decision. A subgroup you will report gets its own job, with its WHERE;
+ask the questions here first.
+
+Code
+
+``` r
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+Code
+
+``` r
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
+Code
+
+``` r
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+Code
+
+``` r
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
+Code
+
+``` r
+# Change the rows to look at; ac_data is the job's cohort, after WHERE and Derived strata.
+.x <- ac_data
+# Change the grouping column: made here if the data lacks it, or NULL for one curve.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- NULL
+# Refuses an identifier grouping, and finds what the subset lets a reader learn about one patient.
+.note <- explore_check(.x, .by)
+km_figure(.by, data = .x)
+```
+
+Code
+
+``` r
+# The identifiability notice for the curve above, then its horizons, read from the same life table.
+cat(.note)
+knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
+                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+```
+
 Code
 
 ``` r
@@ -2286,9 +2568,9 @@ Code
 # this job's own choices. A report whose pasted copy no longer matches it says so.
 # Reword it here when the template's method changes, not in each study.
 # Counted over the rows analyzed: a row missing its time or event is not.
-.analyzed <- !is.na(d[[TIME]]) & !is.na(d[[EVENT]])
+.analyzed <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
 .n <- sum(.analyzed)
-.events <- sum(as.numeric(d[[EVENT]][.analyzed]) == 1)
+.events <- sum(as.numeric(ac_data[[EVENT]][.analyzed]) == 1)
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   "Survival was estimated by the Kaplan-Meier method, with %s%% confidence limits, from %d patients with %d events.",
@@ -2298,26 +2580,27 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 ## About this run
 
-| Group           | Item                | Value                    |
-|:----------------|:--------------------|:-------------------------|
-| Run             | Started             | 2026-11-25 13:07:44 EST  |
-|                 | Ended               | 2026-11-25 13:07:49 EST  |
-|                 | Duration            | 5 s                      |
-|                 | Status              | final                    |
-|                 | Rendered by         | gallery                  |
-|                 | Host                | gallery                  |
-| Identifiability | at_risk: `lvef_grp` | 2                        |
-|                 | at_risk: `hx_chf`   | 1                        |
-| Job             | File                | ac.dead.hz.qmd           |
-|                 | Template            | ac                       |
-|                 | Subject             | dead                     |
-|                 | Type                | hz                       |
-|                 | hvtiRtemplates      | 1.6.3                    |
-| Dataset `built` | Version file        | built_20261125.parquet   |
-|                 | Version date        | 2026-11-25               |
-|                 | Source file         | built.rds                |
-|                 | Rows kept           | 725 rows on 725 patients |
-|                 | WHERE               | `!is.na(creat_pr)`       |
-|                 | sha256              | d99147a5c095             |
-|                 | Manifest            | current                  |
-| Reproducibility | renv                | not active               |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:20:46 EST |
+|  | Ended | 2026-12-04 22:20:52 EST |
+|  | Duration | 6 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Identifiability | at_risk: `lvef_grp` | 2 |
+|  | at_risk: `hx_chf` | 1 |
+| Job | File | ac.dead.hz.qmd |
+|  | Template | ac |
+|  | Subject | dead |
+|  | Type | hz |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 725 rows on 725 patients |
+|  | WHERE | `!is.na(creat_pr)` |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, patchwork 1.3.2, TemporalHazard 1.3.2, hvtiPlotR 2.8.26 |

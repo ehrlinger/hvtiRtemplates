@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:07
+2026-12-04 22:20
 
 An `lg` job decides which scale a covariate should enter a model on,
 before it goes into `PREDICTORS` in an `lm` job. A model of an event
@@ -34,8 +34,8 @@ SUBJECT <- "dead"
 TYPE    <- "calibration"
 .in <- knitr::current_input(dir = TRUE)
 suppressPackageStartupMessages(library(hvtiRutilities))
-if (utils::packageVersion("hvtiPlotR") < "2.8.8") {
-  stop("This job needs hvtiPlotR >= 2.8.8 for hv_panel_size()'s 6.5 inch page; ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_panel_size()'s 6.5 inch page; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -50,7 +50,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.8") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -60,8 +60,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -70,24 +70,37 @@ Edit these values for this study before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "built"
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -110,6 +123,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: lg-choices
 # Demo: the event, a 0/1 column, 1 for a patient who had it (the SAS macro's
 # EVENT=). TRUE and FALSE also work. A patient with no value is ranked with the
 # rest, as in SAS, but counts toward no group's rate: not in its patients, its
@@ -160,8 +174,10 @@ VARIABLES <- data.frame(
   kind   = c("continuous", "ordinal"),
   chosen = c("raw", "raw")
 )
+# MIGRATE-END: lg-choices
 
-# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("lg-age"). The names are the
 # file names, listed for each template in the templates README.
@@ -187,7 +203,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -308,8 +324,14 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
 
 WarningBefore this goes in a manuscript
 
-- 9 patients in `age` are older than 89. Wherever age is shown, report
-  ages 90 and older as one group.
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 9 patients in `age` are older than 89, and an age over 89 is an
+  identifier under HIPAA. Wherever age is shown, report ages 90 and
+  older as one group.
 
 ## Calibration
 
@@ -327,7 +349,7 @@ Code
 ``` r
 # unnumbered: each covariate's child chunks carry their own labels and captions
 # The figure is saved, when SAVE_FIGURES and FIGURES select it, as PNG and PDF,
-# and as TIFF when ragg is installed, under graphs/<subject>-<type>/lg-<covariate>.
+# and as TIFF under options(hvtiRtemplates.figure_tiff = TRUE), under graphs/<subject>-<type>/lg-<covariate>.
 # The PNG is the one the report shows, and is written even when not selected.
 .fence <- strrep("`", 3)
 .kable_na <- options(knitr.kable.NA = "")
@@ -539,25 +561,26 @@ PREDICTORS <- c("age", "nyha_pr")
 
 ## About this run
 
-| Group           | Item           | Value                    |
-|:----------------|:---------------|:-------------------------|
-| Run             | Started        | 2026-11-25 13:07:36 EST  |
-|                 | Ended          | 2026-11-25 13:07:39 EST  |
-|                 | Duration       | 3 s                      |
-|                 | Status         | final                    |
-|                 | Rendered by    | gallery                  |
-|                 | Host           | gallery                  |
-| Identifiability | age: `age`     | 9                        |
-| Job             | File           | lg.dead.calibration.qmd  |
-|                 | Template       | lg                       |
-|                 | Subject        | dead                     |
-|                 | Type           | calibration              |
-|                 | hvtiRtemplates | 1.6.3                    |
-| Dataset `built` | Version file   | built_20261125.parquet   |
-|                 | Version date   | 2026-11-25               |
-|                 | Source file    | built.rds                |
-|                 | Rows kept      | 800 rows on 800 patients |
-|                 | WHERE          | none                     |
-|                 | sha256         | d99147a5c095             |
-|                 | Manifest       | current                  |
-| Reproducibility | renv           | not active               |
+| Group           | Item           | Value                                   |
+|:----------------|:---------------|:----------------------------------------|
+| Run             | Started        | 2026-12-04 22:20:36 EST                 |
+|                 | Ended          | 2026-12-04 22:20:39 EST                 |
+|                 | Duration       | 3 s                                     |
+|                 | Status         | final                                   |
+|                 | Rendered by    | gallery                                 |
+|                 | Host           | gallery                                 |
+| Identifiability | age: `age`     | 9                                       |
+| Job             | File           | lg.dead.calibration.qmd                 |
+|                 | Template       | lg                                      |
+|                 | Subject        | dead                                    |
+|                 | Type           | calibration                             |
+|                 | hvtiRtemplates | 1.7.0                                   |
+| Dataset `built` | Version file   | built_20261204.parquet                  |
+|                 | Version date   | 2026-12-04                              |
+|                 | Source file    | built.rds                               |
+|                 | Rows kept      | 800 rows on 800 patients                |
+|                 | WHERE          | none                                    |
+|                 | sha256         | d99147a5c095                            |
+|                 | Manifest       | current                                 |
+| Reproducibility | renv           | not active                              |
+|                 | Packages       | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:06
+2026-12-04 22:19
 
 A `dc-tables` job is the formatted descriptive table: every variable the
 study reports, grouped under the section headings the SAS `%desc_tab`
@@ -43,8 +43,8 @@ if (utils::packageVersion("hvtiRtables") < "1.0.13") {
        "PROP_CI's intervals and summaries that a study's own sd() or median() cannot break; ",
        utils::packageVersion("hvtiRtables"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
-  stop("This job needs hvtiPlotR >= 2.8.23 for hv_correlation_matrix(var_cols =); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
+  stop("This job needs hvtiPlotR >= 2.8.26 for hv_correlation_matrix(var_cols =); ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -59,7 +59,7 @@ if (utils::packageVersion("hvtiPlotR") < "2.8.23") {
 .root <- .job$root
 set_path <- .job$set_path
 .provenance_data <- list()
-# Saves a figure as <name>.png, .pdf and .tiff in this set's graphs/ folder (or `kind`'s),
+# Saves a figure as <name>.png and .pdf in this set's graphs/ folder (or `kind`'s),
 # under the SAVE_FIGURES and FIGURES study choices.
 save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", linked = FALSE) {
   hvtiRtemplates:::.save_figure(plot, set_path(kind, paste0(name, ".png")), width, height,
@@ -69,8 +69,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 ## Study choices
 
@@ -79,26 +79,39 @@ Set the values in this chunk before rendering.
 Code
 
 ``` r
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 # MIGRATE-BEGIN: dc-tables-data
 DATASET <- "built"
 # MIGRATE-END: dc-tables-data
 
-# Demo: an hvtiRdatabuild analysis set, or NULL to read the whole dataset.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 
 # Demo: rows to keep, dplyr::filter() style, or NULL to keep every row:
 #   WHERE <- quote(age >= 18)
 #   WHERE <- rlang::exprs(age >= 18, hx_chf == 1)
+# WHERE applies to the whole job, every table and figure. To report a subgroup
+# beside the whole cohort, add a second job named for it, such as subject
+# "cabg", and give that job the WHERE.
 WHERE <- NULL
 
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 
-# Demo: what makes a row unique; one row per patient unless repeated measures
-# add their visit time or date, for example KEY <- c(ID, "iv_echo").
+# Demo: the column or columns that make each row unique, checked as the data are read.
+# KEY <- ID means one row per ID. Repeated measures add the visit's time or date,
+# for example KEY <- c(ID, "iv_echo"): ID still names the patient or operation, KEY the row.
 KEY <- ID
 
 # Optional, and needs no edit: NULL reads the cohort alone. To join one
@@ -275,7 +288,8 @@ SHOW_VARIABLE <- TRUE
 #   list(vars = c("glu_pr", "creat_pr"), with = "a1c_pr", by = "a1c_grp")
 CORR <- NULL
 
-# Each figure is saved to descriptive/ as a PNG (for Word) and a PDF (for the publisher), and as a TIFF when ragg is installed.
+# Each figure is saved to descriptive/ as a PNG (for Word) and a PDF (for the publisher);
+# options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
 # SAVE_FIGURES <- FALSE saves none; FIGURES keeps only the figures whose names
 # start with one of its entries, e.g. FIGURES <- c("dc-tables-correlation"). The names are the
 # file names, listed for each template in the templates README.
@@ -295,7 +309,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
-d <- job_data$data
+# The cohort is dc_data, not d: the name stays put when chunks from another job run in
+# the same R session, so the console can always ask of it, e.g. table(dc_data$female).
+dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -303,7 +319,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261125.parquet) |
+| Source              | dataset `built` (built_20261204.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -379,6 +395,29 @@ classify_buckets <- function(d, vars, overrides = list()) {
     buckets[[bucket]] <- unique(c(buckets[[bucket]], move))
   }
   buckets
+}
+
+# What an Exploration pair checks before it tabulates a subset: no row or grouping may identify a
+# patient, and the notice names what its table lets a reader learn about one patient, counted as
+# the identifiability chunk counts the standard table: by level for the binary and categorical rows.
+# The buckets an Exploration pair's rows fall in: the job's own, CONTINUOUS, BINARY and CATEGORICAL
+# as the table resolved them, and classify_buckets() for a row they do not name.
+explore_buckets <- function(data, rows) {
+  known <- list(continuous = CONTINUOUS, binary = BINARY, categorical = CATEGORICAL)
+  rest <- setdiff(rows, unlist(known, use.names = FALSE))
+  # Only the overrides for the rows classified here: classify_buckets() refuses one outside them.
+  overrides <- Filter(length, lapply(OVERRIDES, intersect, y = rest))
+  found <- if (length(rest)) classify_buckets(data, rest, overrides) else list()
+  lapply(stats::setNames(nm = names(known)), function(b) intersect(rows, c(known[[b]], found[[b]])))
+}
+
+explore_check <- function(data, rows, buckets, by = NULL) {
+  .selection <- attr(job_data$record, "selection")
+  hvtiRtemplates:::.refuse_display(c(rows, by), hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key),
+                                   ".rows or .by")
+  hvtiRtemplates:::.identifiability_notice(hvtiRtemplates:::.identifiability_check(
+    data, rows, by = by, cells = c(buckets$binary, buckets$categorical)
+  ))
 }
 
 # The standardized difference %summarytable printed, from %stddiff by way of
@@ -467,13 +506,13 @@ Code
 # BY is the table's columns, so it is never also a row.
 if (is.null(GROUPS)) {
   .ods <- hvtiRtemplates:::.ods_groups()
-  .on_list <- tolower(names(d)) %in% unlist(.ods, use.names = FALSE)
-  .lower <- tolower(names(d))
-  GROUPS <- lapply(.ods, function(v) setdiff(names(d)[match(intersect(v, .lower), .lower)], BY))
+  .on_list <- tolower(names(dc_data)) %in% unlist(.ods, use.names = FALSE)
+  .lower <- tolower(names(dc_data))
+  GROUPS <- lapply(.ods, function(v) setdiff(names(dc_data)[match(intersect(v, .lower), .lower)], BY))
   # A column the dataset carries but never fills is left out, by name: the
   # table refuses a row with no values, and one unpopulated ODS field should
   # not stop the rest. A column named in GROUPS by hand still stops, as asked.
-  .empty <- names(d)[vapply(d, function(x) all(is.na(x)), logical(1))]
+  .empty <- names(dc_data)[vapply(dc_data, function(x) all(is.na(x)), logical(1))]
   .empty <- intersect(unlist(GROUPS, use.names = FALSE), .empty)
   GROUPS <- Filter(length, lapply(GROUPS, setdiff, y = .empty))
   if (!length(GROUPS)) {
@@ -483,17 +522,17 @@ if (is.null(GROUPS)) {
   if (length(.empty)) cat("Not in the table, as ODS columns with no values recorded:", paste(.empty, collapse = ", "), "\n")
   if (any(!.on_list)) {
     cat("Not in the table, as columns outside the house ODS list (name them in GROUPS to report them):",
-        paste(names(d)[!.on_list], collapse = ", "), "\n")
+        paste(names(dc_data)[!.on_list], collapse = ", "), "\n")
   }
 } else if (!is.list(GROUPS) || !length(GROUPS) || is.null(names(GROUPS)) || any(!nzchar(names(GROUPS)))) {
   stop("GROUPS must be NULL, for the house ODS list, or a named list of column names.", call. = FALSE)
 }
-.rows <- intersect(unlist(GROUPS, use.names = FALSE), names(d))
-.binary_by_data <- .rows[vapply(d[.rows], function(x) {
+.rows <- intersect(unlist(GROUPS, use.names = FALSE), names(dc_data))
+.binary_by_data <- .rows[vapply(dc_data[.rows], function(x) {
   is.logical(x) || is.numeric(x) && all(x[!is.na(x)] %in% c(0, 1))
 }, logical(1))]
 .labeled <- hvtiRtemplates:::.table_labels(
-  d, c(unlist(GROUPS, use.names = FALSE), BY), .root, rules = TABLE_LABEL_RULES,
+  dc_data, c(unlist(GROUPS, use.names = FALSE), BY), .root, rules = TABLE_LABEL_RULES,
   protect = c(unname(hvtiRutilities::study_abbreviations(.cfg)), names(ABBREVIATIONS)),
   keep_codes = c(CONTINUOUS, BINARY, OVERRIDES$continuous, OVERRIDES$binary,
                  setdiff(.binary_by_data, c(CATEGORICAL, OVERRIDES$categorical)))
@@ -513,7 +552,7 @@ Code
 ``` r
 # Flags what a reader could learn about one patient, by column and count. It changes no number.
 # Cells are counted only for the rows the table shows by level, and the correlation figure
-# draws from `d`, so its ages and dates count too.
+# draws from `dc_data`, so its ages and dates count too.
 .rows <- unlist(GROUPS, use.names = FALSE)
 .by_level <- if (is.null(CONTINUOUS) && is.null(BINARY) && is.null(CATEGORICAL)) {
   .b <- classify_buckets(d_table, .rows, OVERRIDES)
@@ -523,14 +562,20 @@ Code
 }
 cat(hvtiRtemplates:::.identifiability_notice(unique(rbind(
   hvtiRtemplates:::.identifiability_check(d_table, .rows, by = BY, cells = .by_level),
-  if (!is.null(CORR)) hvtiRtemplates:::.identifiability_check(d, c(CORR$vars, CORR$with), by = CORR$by)
+  if (!is.null(CORR)) hvtiRtemplates:::.identifiability_check(dc_data, c(CORR$vars, CORR$with), by = CORR$by)
 ))))
 ```
 
 WarningBefore this goes in a manuscript
 
-- 9 patients in `age` are older than 89. Wherever age is shown, report
-  ages 90 and older as one group.
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 9 patients in `age` are older than 89, and an age over 89 is an
+  identifier under HIPAA. Wherever age is shown, report ages 90 and
+  older as one group.
 
 Code
 
@@ -605,8 +650,8 @@ if (STDDIFF) {
          "since COMPARE's \"smd\" is a different number for the same thing.", call. = FALSE)
   }
   if (!requireNamespace("hvtiRpropensity", quietly = TRUE) ||
-        utils::packageVersion("hvtiRpropensity") < "0.2.3") {
-    stop("STDDIFF needs hvtiRpropensity >= 0.2.3 for ps_stddiff().", call. = FALSE)
+        utils::packageVersion("hvtiRpropensity") < "0.2.7") {
+    stop("STDDIFF needs hvtiRpropensity >= 0.2.7 for ps_stddiff().", call. = FALSE)
   }
   buckets <- list(continuous = CONTINUOUS, binary = BINARY, categorical = CATEGORICAL)
   tbl <- hvtiRtables::hv_tbl_compare(tbl, stddiff_values(d_table, BY, buckets, MEAN_SD, ORDINAL, GROUP_1),
@@ -804,17 +849,17 @@ if (is.null(CORR)) {
   cat("Correlation variant not requested (`CORR <- NULL`).\n")
 } else {
   .selection <- attr(job_data$record, "selection")
-  .no_values <- hvtiRtemplates:::.no_values(d, .selection$id, .selection$key)
+  .no_values <- hvtiRtemplates:::.no_values(dc_data, .selection$id, .selection$key)
   hvtiRtemplates:::.refuse_display(CORR[c("vars", "with", "by")], .no_values, "CORR")
-  ct <- hv_correlation_table(d, vars = CORR$vars, with = CORR$with)
+  ct <- hv_correlation_table(dc_data, vars = CORR$vars, with = CORR$with)
   conf_level <- attr(ct, "conf_level")
   if (!is.null(CORR$by)) {
-    st <- hv_correlation_table(d, vars = CORR$vars, with = CORR$with, by = CORR$by)
+    st <- hv_correlation_table(dc_data, vars = CORR$vars, with = CORR$with, by = CORR$by)
     ct[[CORR$by]] <- "Overall"
     ct <- rbind(ct[names(st)], st)
     attr(ct, "conf_level") <- conf_level
   }
-  cm <- hv_correlation_matrix(d, var_cols = unique(c(CORR$with, CORR$vars)))
+  cm <- hv_correlation_matrix(dc_data, var_cols = unique(c(CORR$with, CORR$vars)))
   fname <- "dc-tables-correlation-matrix.png"
   # Free size: a scatter-plot matrix, so a single 6 by 4 panel would leave each cell too small to read.
   save_figure(plot(cm) + theme_hv_manuscript(base_size = 12), sub("[.]png$", "", fname), width = 10, height = 10,
@@ -835,27 +880,125 @@ if (is.null(CORR)) {
 
 Correlation variant not requested (`CORR <- NULL`).
 
+## Exploration
+
+NoteNot part of the standard analysis
+
+The tables below are a place to look at the data: a subgroup, a grouping
+the study choices do not name, a few rows of the table on their own. All
+six chunks ship with `#| eval: false`, so an untouched report shows only
+their folded code. Turn a pair on by removing that line from both its
+chunks (the second reads the first’s `.x`, `.by`, `.rows` and
+`.buckets`); it then renders with the report and is saved nowhere, so
+none can reach a manuscript without a decision. A subgroup you will
+report gets its own job, with its WHERE; ask the questions here first.
+
+Code
+
+``` r
+# Change the rows to look at; d_table is dc_data, the job's cohort after WHERE, with the table's labels.
+.x <- d_table
+# Change the grouping column: made here if the data lacks it, or NULL for one column.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- BY
+# Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
+.rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
+.buckets <- explore_buckets(.x, .rows)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, .rows, .buckets, .by))
+```
+
+Code
+
+``` r
+# The table above's rows for the subset, in the report style. It is .tbl, so the saved table is untouched.
+.tbl <- hvtiRtables::hv_tbl_summary(
+  .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
+  binary = .buckets$binary, categorical = .buckets$categorical,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
+)
+hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
+```
+
+Code
+
+``` r
+# Change the rows to look at; d_table is dc_data, the job's cohort after WHERE, with the table's labels.
+.x <- d_table
+# Change the grouping column: made here if the data lacks it, or NULL for one column.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- BY
+# Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
+.rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
+.buckets <- explore_buckets(.x, .rows)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, .rows, .buckets, .by))
+```
+
+Code
+
+``` r
+# The table above's rows for the subset, in the report style. It is .tbl, so the saved table is untouched.
+.tbl <- hvtiRtables::hv_tbl_summary(
+  .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
+  binary = .buckets$binary, categorical = .buckets$categorical,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
+)
+hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
+```
+
+Code
+
+``` r
+# Change the rows to look at; d_table is dc_data, the job's cohort after WHERE, with the table's labels.
+.x <- d_table
+# Change the grouping column: made here if the data lacks it, or NULL for one column.
+#   .x$older <- ifelse(.x$age >= 70, "70 and older", "under 70"); .by <- "older"
+.by <- BY
+# Change the rows of the table, columns of .x; each is classified as the standard table classifies it.
+.rows <- utils::head(setdiff(unlist(GROUPS, use.names = FALSE), .by), 6L)
+.buckets <- explore_buckets(.x, .rows)
+# Refuses an identifier, and finds what the subset lets a reader learn about one patient.
+cat(explore_check(.x, .rows, .buckets, .by))
+```
+
+Code
+
+``` r
+# The table above's rows for the subset, in the report style. It is .tbl, so the saved table is untouched.
+.tbl <- hvtiRtables::hv_tbl_summary(
+  .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
+  binary = .buckets$binary, categorical = .buckets$categorical,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
+)
+hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
+```
+
 ## About this run
 
-| Group           | Item           | Value                    |
-|:----------------|:---------------|:-------------------------|
-| Run             | Started        | 2026-11-25 13:06:49 EST  |
-|                 | Ended          | 2026-11-25 13:06:51 EST  |
-|                 | Duration       | 2 s                      |
-|                 | Status         | final                    |
-|                 | Rendered by    | gallery                  |
-|                 | Host           | gallery                  |
-| Identifiability | age: `age`     | 9                        |
-| Job             | File           | dc.tables.cohort.eda.qmd |
-|                 | Template       | dc.tables                |
-|                 | Subject        | cohort                   |
-|                 | Type           | eda                      |
-|                 | hvtiRtemplates | 1.6.3                    |
-| Dataset `built` | Version file   | built_20261125.parquet   |
-|                 | Version date   | 2026-11-25               |
-|                 | Source file    | built.rds                |
-|                 | Rows kept      | 800 rows on 800 patients |
-|                 | WHERE          | none                     |
-|                 | sha256         | d99147a5c095             |
-|                 | Manifest       | current                  |
-| Reproducibility | renv           | not active               |
+| Group | Item | Value |
+|:---|:---|:---|
+| Run | Started | 2026-12-04 22:19:37 EST |
+|  | Ended | 2026-12-04 22:19:39 EST |
+|  | Duration | 2 s |
+|  | Status | final |
+|  | Rendered by | gallery |
+|  | Host | gallery |
+| Identifiability | age: `age` | 9 |
+| Job | File | dc.tables.cohort.eda.qmd |
+|  | Template | dc.tables |
+|  | Subject | cohort |
+|  | Type | eda |
+|  | hvtiRtemplates | 1.7.0 |
+| Dataset `built` | Version file | built_20261204.parquet |
+|  | Version date | 2026-12-04 |
+|  | Source file | built.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | d99147a5c095 |
+|  | Manifest | current |
+| Reproducibility | renv | not active |
+|  | Packages | hvtiRutilities 1.5.31, hvtiRtables 1.0.15, hvtiPlotR 2.8.26, ggplot2 4.0.3 |

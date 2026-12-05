@@ -26,7 +26,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRpropensity` (\>= 0.2.3), `hvtiRutilities`. The job
+- **Packages:** `hvtiRpropensity` (\>= 0.2.7), `hvtiRutilities`. The job
   checks each floor when it starts, so an older library stops it at the
   top rather than partway through.
 
@@ -39,7 +39,8 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Study choices**: 10 choices marked `EDIT:`; reads the study data.
-2.  **Fit health and pooled inference**: saves `lm-binary.rds`, which
+2.  **Fit health and pooled inference**
+3.  **How well the model fits**: saves `lm-binary.rds`, which
     **lm-checkpred** can read.
 
 ## Run it
@@ -62,5 +63,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("lm.checkpred", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.6.3 · built 2026-11-25.
+Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
 The template holds the details; this sheet is its outline.

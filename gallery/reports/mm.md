@@ -4,7 +4,7 @@
 
 Published
 
-2026-11-25 13:11
+2026-12-04 22:26
 
 Fits a linear mixed model to a continuous response measured repeatedly
 on each patient, as PROC MIXED did with a REPEATED or RANDOM statement,
@@ -34,8 +34,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261125.parquet`, dated 2026-11-25 ·
-rendered by gallery on gallery · hvtiRtemplates 1.6.3
+**final** · data `echo` `echo_20261204.parquet`, dated 2026-12-04 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.0
 
 Code
 
@@ -48,15 +48,24 @@ JOIN <- NULL
 JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
-# Demo: the registered dataset this job reads ("built" is the study dataset).
-# A file name, such as "match_set.rds", reads an unregistered file in the datasets folder, as a draft.
+# Demo: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "match_set.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
 DATASET <- "echo"
-# Demo: a named analysis set, or NULL for every row WHERE keeps.
+# Demo: a named subset of the study dataset, such as the CABG patients alone,
+# saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
+# Only the study dataset has analysis sets, so any other DATASET needs NULL
+# here. WHERE then filters the set's rows further. A subset that several jobs
+# share belongs in an analysis set, so each reads the same patients; WHERE
+# suits a subset only this job uses, or a first look.
 ANALYSIS_SET <- NULL
 # Demo: a filter on the rows, e.g. WHERE <- quote(echo_type == "TTE"), or NULL.
 WHERE <- NULL
-# Demo: the patient identifier. If the data has no "ccfid" column, the job uses MRN, then eMRN;
-# name another column, such as "randid", if the study uses one.
+# Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
+# Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
+# operation date together), so each operation is its own unit. If the data has no "ccfid" column,
+# the job uses MRN, then eMRN; name another column, such as "randid", if the study uses one.
 ID <- "patient_id"
 # Demo: the column giving each measurement's time since the reference event, in the units
 # the time terms below expect. Every row needs one; a missing or negative time stops the job.
@@ -144,7 +153,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261125.parquet) |
+| Source              | dataset `echo` (echo_20261204.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -540,24 +549,25 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 
 ## About this run
 
-| Group           | Item           | Value                      |
-|:----------------|:---------------|:---------------------------|
-| Run             | Started        | 2026-11-25 13:11:24 EST    |
-|                 | Ended          | 2026-11-25 13:11:25 EST    |
-|                 | Duration       | 1 s                        |
-|                 | Status         | final                      |
-|                 | Rendered by    | gallery                    |
-|                 | Host           | gallery                    |
-| Job             | File           | mm.lvef.mixed.qmd          |
-|                 | Template       | mm                         |
-|                 | Subject        | lvef                       |
-|                 | Type           | mixed                      |
-|                 | hvtiRtemplates | 1.6.3                      |
-| Dataset `echo`  | Version file   | echo_20261125.parquet      |
-|                 | Version date   | 2026-11-25                 |
-|                 | Source file    | echo.rds                   |
-|                 | Rows kept      | 1,180 rows on 300 patients |
-|                 | WHERE          | none                       |
-|                 | sha256         | 96a19e865571               |
-|                 | Manifest       | current                    |
-| Reproducibility | renv           | not active                 |
+| Group           | Item           | Value                               |
+|:----------------|:---------------|:------------------------------------|
+| Run             | Started        | 2026-12-04 22:26:33 EST             |
+|                 | Ended          | 2026-12-04 22:26:34 EST             |
+|                 | Duration       | 1 s                                 |
+|                 | Status         | final                               |
+|                 | Rendered by    | gallery                             |
+|                 | Host           | gallery                             |
+| Job             | File           | mm.lvef.mixed.qmd                   |
+|                 | Template       | mm                                  |
+|                 | Subject        | lvef                                |
+|                 | Type           | mixed                               |
+|                 | hvtiRtemplates | 1.7.0                               |
+| Dataset `echo`  | Version file   | echo_20261204.parquet               |
+|                 | Version date   | 2026-12-04                          |
+|                 | Source file    | echo.rds                            |
+|                 | Rows kept      | 1,180 rows on 300 patients          |
+|                 | WHERE          | none                                |
+|                 | sha256         | 96a19e865571                        |
+|                 | Manifest       | current                             |
+| Reproducibility | renv           | not active                          |
+|                 | Packages       | nlme 3.1-172, hvtiRutilities 1.5.31 |
