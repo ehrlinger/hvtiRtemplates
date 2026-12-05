@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:38
+2026-12-05 09:20
 
 This job asks which of the reported clusters the data fix and which they
 leave open. The forest behind SID clustering makes random choices, so
@@ -76,7 +76,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -827,9 +827,9 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:38:17 EST |
-|  | Ended | 2026-12-04 22:38:56 EST |
-|  | Duration | 39 s |
+| Run | Started | 2026-12-05 09:19:42 EST |
+|  | Ended | 2026-12-05 09:20:20 EST |
+|  | Duration | 38 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -837,15 +837,15 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 |  | Template | sid.stability |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-04 22:37:56 -0500, data built_20261204.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-04 22:38:06 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-05 09:19:22 -0500, data built_20261205.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-05 09:19:31 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | cluster 2.1.8.3, randomForestSRC 3.10.0, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31 |

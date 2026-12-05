@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:21
+2026-12-05 09:04
 
 An `hm` job builds the risk-factor model **on top of** the shape
 parameters the `hz` job fitted. The shapes are not re-derived here; they
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -194,7 +194,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261204.parquet) |
+| Source              | dataset `study` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1422,9 +1422,9 @@ saveRDS(hm_art, set_path("estimates", "hm.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:21:31 EST |
-|  | Ended | 2026-12-04 22:21:52 EST |
-|  | Duration | 20 s |
+| Run | Started | 2026-12-05 09:04:28 EST |
+|  | Ended | 2026-12-05 09:04:47 EST |
+|  | Duration | 19 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1432,14 +1432,14 @@ saveRDS(hm_art, set_path("estimates", "hm.rds"))
 |  | Template | hm |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-04 22:21:07 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-05 09:04:08 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, numDeriv 2016.8-1.1, hvtiPlotR 2.8.26 |

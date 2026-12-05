@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:26
+2026-12-05 09:08
 
 Matches each treated patient to one control, or up to `RATIO` controls,
 on the propensity score an `lm-propensity_binary` job saved, adds
@@ -66,7 +66,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -198,7 +198,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261204.parquet) |
+| Source              | dataset `study` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -406,7 +406,7 @@ if (.unreviewable) {
 ```
 
 The matched set was written with SHA-256
-1cbe05cfd6cd2fe4e5e7704d2985904cb533ddc59bf8c9a97fffd894ad91caba.
+34303da999de15cca0e65901fa0c10c789c9b1f49398912b4d88629449d70108.
 
 Code
 
@@ -435,8 +435,8 @@ Registration: Matched set written: nothing registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:26:04 EST |
-|  | Ended | 2026-12-04 22:26:04 EST |
+| Run | Started | 2026-12-05 09:08:10 EST |
+|  | Ended | 2026-12-05 09:08:11 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -445,15 +445,15 @@ Registration: Matched set written: nothing registered.
 |  | Template | cm.match |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-04 22:25:43 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
 | Reproducibility | Seed | 20261130 |
 |  | renv | not active |
 |  | Packages | hvtiRutilities 1.5.31, hvtiRpropensity 0.2.7 |

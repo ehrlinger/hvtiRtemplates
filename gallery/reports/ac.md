@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:20
+2026-12-05 09:03
 
 An `ac` job is the first look at an outcome: the Kaplan-Meier life
 table, survival and patients at risk at the reporting horizons, the
@@ -56,8 +56,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -199,6 +199,15 @@ PLOT_MAX <- NULL
 # twentieth of the axis, such as 30 days beside 0, print over each other.
 RISK_TIMES <- NULL
 
+# The labels under those ticks. NULL prints each time rounded to two decimals,
+# so 30 / 365.2425 reads 0.08 rather than every tick carrying eight digits, and
+# a time under 0.01 to one significant digit, so a day in years reads 0.003, not 0.
+# Where two times would print alike, as 0.011 and 0.014 would, both get a digit more.
+# Name them instead with one label per RISK_TIMES time, in the same order, e.g.
+# RISK_TIMES <- c(0, 30 / 365.2425, 1:10) with X_TICK_LABELS <- c(0, "30 d", 1:10).
+# Keep the times themselves unrounded: they set where the counts are taken.
+X_TICK_LABELS <- NULL
+
 # How the manuscript figure shows the CLEVEL limits. CI_BAND draws them as a
 # continuous band. CI_TIMES draws a bar at each of the times given, e.g.
 # c(30 / 365.2425, 1, 5), as the SAS jobs mark chosen points; each bar spans the
@@ -297,7 +306,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261204.parquet) |
+| Source              | dataset `built` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -2089,6 +2098,23 @@ if (!(isTRUE(EXTEND) || isFALSE(EXTEND))) stop("EXTEND must be TRUE or FALSE.", 
 if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
   stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
 }
+if (!is.null(X_TICK_LABELS) && (is.null(RISK_TIMES) || length(X_TICK_LABELS) != length(RISK_TIMES))) {
+  stop("X_TICK_LABELS must be NULL or one label per RISK_TIMES time.", call. = FALSE)
+}
+# The tick labels for the times `at`, which risk_times() kept from RISK_TIMES.
+.x_tick_labels <- function(at) {
+  if (is.null(X_TICK_LABELS)) {
+    .label <- function(digits) {
+      format(ifelse(at != 0 & abs(at) < 0.01, signif(at, digits - 1), round(at, digits)),
+             trim = TRUE, drop0trailing = TRUE, scientific = FALSE)
+    }
+    # A digit more until no two ticks share a label, so each count's tick reads apart.
+    digits <- 2
+    while (anyDuplicated(.label(digits)) > 0 && digits < 8) digits <- digits + 1
+    return(.label(digits))
+  }
+  as.character(X_TICK_LABELS)[match(at, RISK_TIMES)]
+}
 # The reading page's survival rows that carry a point under POINTS: each event,
 # none, or under "ci" the last event at or before each CI_TIMES time in each
 # stratum, where the manuscript figure's bar stands under straight lines. The
@@ -2272,7 +2298,7 @@ km_figure <- function(strata = NULL, data = ac_data) {
     ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +
     # A tick at each time the row beneath counts patients at risk, so every count
     # stands under a tick of its own.
-    ggplot2::scale_x_continuous(breaks = at) +
+    ggplot2::scale_x_continuous(breaks = at, labels = .x_tick_labels(at)) +
     # The axes meet at (0, 0) and stop at PLOT_MAX and 100%, with no padding past
     # them. The panel stays clipped: the curve runs on past a PLOT_MAX shorter than
     # follow-up, and only the clip stops it there, at the cost of halving a point
@@ -2582,9 +2608,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:20:46 EST |
-|  | Ended | 2026-12-04 22:20:52 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-05 09:03:51 EST |
+|  | Ended | 2026-12-05 09:03:56 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2594,9 +2620,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | ac |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |

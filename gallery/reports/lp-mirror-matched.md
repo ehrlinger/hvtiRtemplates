@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:25
+2026-12-05 09:08
 
 Draws the propensity score of the treated patients above the axis and of
 the controls below it, from the bundle an `lm-propensity_binary` job
@@ -54,8 +54,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -335,7 +335,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261204.parquet) |
+| Source              | dataset `study` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -596,8 +596,8 @@ Table 5: Patients in each group, and those matched
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:25:56 EST |
-|  | Ended | 2026-12-04 22:25:57 EST |
+| Run | Started | 2026-12-05 09:08:04 EST |
+|  | Ended | 2026-12-05 09:08:06 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -606,14 +606,14 @@ Table 5: Patients in each group, and those matched
 |  | Template | lp.mirror |
 |  | Subject | approach |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-04 22:25:43 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3, hvtiRpropensity 0.2.7 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:27
+2026-12-05 09:09
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `echo` `echo_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -349,7 +349,7 @@ if (length(.chr)) {
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261204.parquet) |
+| Source              | dataset `echo` (echo_20261205.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -551,7 +551,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 91 | 0.9098645 | 49 to 200 | 0.9183005 |
+| l2 | lvef | 131 | 0.9088354 | 50 to 200 | 0.9165013 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -615,7 +615,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/f927a7bebee593232d6377ffd82529fb.png)
+![](assets/7104d28232704091ac3e8903d9e2abb5.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -632,7 +632,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/ef4c6101bc1a81b2607c3915aeceb481.png)
+![](assets/56dee2753ea5fb34343a1335853b8868.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -649,7 +649,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/4f113bb50ae6fd42dd8c627ec7489f3d.png)
+![](assets/d528ba86db7f08bce40f886134209852.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -779,9 +779,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:26:39 EST |
-|  | Ended | 2026-12-04 22:27:41 EST |
-|  | Duration | 1 min 2 s |
+| Run | Started | 2026-12-05 09:08:43 EST |
+|  | Ended | 2026-12-05 09:09:37 EST |
+|  | Duration | 54 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -789,9 +789,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Template | nb.boostmtree_fit |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `echo` | Version file | echo_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `echo` | Version file | echo_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | echo.rds |
 |  | Rows kept | 1,180 rows on 300 patients |
 |  | WHERE | none |

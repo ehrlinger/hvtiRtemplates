@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:39
+2026-12-05 09:20
 
 Explains the `vt-survival_fit` job in this set: which patients the twins
 say repair suits, stratified by the echo-phenotype clusters.
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -319,7 +319,7 @@ if (!nrow(.cp)) {
 }
 ```
 
-![](assets/2e40260b5ccc22a1516e29423880a1ee.png)
+![](assets/4a2b4dfe7ac04b54919fd59e1e276442.png)
 
 Figure 5: Each treated patient in distribution: predicted RMST under the
 arm received (own) against under the other arm (twin). On the dashed
@@ -415,7 +415,7 @@ if (!nrow(.dd)) {
 }
 ```
 
-![](assets/8da559076bcb913b558e1a1cac497747.png)
+![](assets/bbaf86c65a3d0780fb9d92bf0bb1742c.png)
 
 Figure 6: Each treated patient’s RMST difference against their distance
 to the nearest patient of the other arm (for the isolation forest, their
@@ -584,7 +584,7 @@ if (!is.null(.sa) && nrow(.sa)) {
 }
 ```
 
-![](assets/448937d936cf91982f8b15afac946195.png)
+![](assets/f44d7277286b399d8d0ad71ee828e813.png)
 
 Figure 7: The RMST difference by stratum, one panel per arm received.
 Box: 15th to 85th percentile of the patients in distribution, whiskers
@@ -709,19 +709,19 @@ print(knitr::kable(.betas, digits = 2, row.names = FALSE))
 
 | variable |  beta | lower | upper | unestimable |
 |:---------|------:|------:|------:|------------:|
-| age      |  0.27 |  0.21 |  0.34 |           0 |
-| female   |  0.06 |  0.00 |  0.15 |           0 |
-| bmi      |  0.00 | -0.07 |  0.06 |           0 |
-| hx_chf   | -0.05 | -0.12 |  0.02 |           0 |
-| hx_dm    |  0.00 | -0.07 |  0.06 |           0 |
-| nyha_pr  |  0.04 | -0.02 |  0.11 |           0 |
-| lvef     | -0.05 | -0.11 |  0.02 |           0 |
-| creat_pr |  0.00 | -0.07 |  0.07 |           0 |
+| age      |  0.27 |  0.20 |  0.34 |           0 |
+| female   |  0.06 | -0.01 |  0.13 |           0 |
+| bmi      |  0.00 | -0.06 |  0.05 |           0 |
+| hx_chf   | -0.05 | -0.12 |  0.03 |           0 |
+| hx_dm    |  0.00 | -0.07 |  0.07 |           0 |
+| nyha_pr  |  0.04 | -0.03 |  0.11 |           0 |
+| lvef     | -0.05 | -0.13 |  0.01 |           0 |
+| creat_pr |  0.00 | -0.07 |  0.06 |           0 |
 | lvedd    |  0.84 |  0.81 |  0.88 |           0 |
-| lvesd    |  0.86 |  0.82 |  0.89 |           0 |
-| la_diam  |  0.18 |  0.12 |  0.25 |           0 |
-| rvsp     |  0.16 |  0.10 |  0.23 |           0 |
-| e_e      |  0.09 |  0.03 |  0.15 |           0 |
+| lvesd    |  0.86 |  0.82 |  0.90 |           0 |
+| la_diam  |  0.18 |  0.11 |  0.25 |           0 |
+| rvsp     |  0.16 |  0.09 |  0.25 |           0 |
+| e_e      |  0.09 |  0.03 |  0.16 |           0 |
 
 Table 4: Standardized beta for each characteristic. A positive beta: the
 characteristic goes with a higher relative risk of the event by 8 under
@@ -746,7 +746,7 @@ if (!nrow(.bp)) {
 }
 ```
 
-![](assets/bba87103cc00df0edb594f76d6fe3cfc.png)
+![](assets/551efd57d1f48095e87efce540480969.png)
 
 Figure 9: Standardized association of each characteristic with the
 estimated effect, by overlap-weighted regression. A positive beta: the
@@ -958,9 +958,9 @@ publish it as it is, round or group it, or leave it out.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:39:31 EST |
-|  | Ended | 2026-12-04 22:39:37 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-05 09:20:51 EST |
+|  | Ended | 2026-12-05 09:20:56 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -969,9 +969,9 @@ publish it as it is, round or group it, or leave it out.
 |  | Template | vt.survival_explain |
 |  | Subject | reint |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -979,7 +979,7 @@ publish it as it is, round or group it, or leave it out.
 |  | Manifest | current |
 | Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered not recorded |
 |  | Handoff | `eligible-vt/elig.rds` (eligibility), rendered not recorded |
-|  | Handoff | `reint-vt/vt.rds` (twins), rendered 2026-12-04 22:39:15 -0500, data built_20261204.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-04 22:38:06 -0500, data built_20261204.parquet |
+|  | Handoff | `reint-vt/vt.rds` (twins), rendered 2026-12-05 09:20:36 -0500, data built_20261205.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-05 09:19:31 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiPlotR 2.8.26, hvtiRpropensity 0.2.7, hvtiRutilities 1.5.31, ggplot2 4.0.3 |

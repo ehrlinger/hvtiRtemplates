@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:23
+2026-12-05 09:06
 
 An `hs-concordance` job predicts **every patient through every treatment
 group’s model**. Each group’s risk-factor model was fitted by its own
@@ -85,8 +85,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -253,7 +253,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261204.parquet) |
+| Source              | dataset `built` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1070,9 +1070,9 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:23:31 EST |
-|  | Ended | 2026-12-04 22:23:39 EST |
-|  | Duration | 7 s |
+| Run | Started | 2026-12-05 09:05:58 EST |
+|  | Ended | 2026-12-05 09:06:04 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1080,17 +1080,17 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 |  | Template | hs.concordance |
 |  | Subject | dead |
 |  | Type | approach |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-surgical/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-04 22:22:40 -0500, data built_20261204.parquet |
+|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-05 09:05:21 -0500, data built_20261205.parquet |
 |  | Handoff | `dead-transcatheter/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-04 22:23:14 -0500, data built_20261204.parquet |
+|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-05 09:05:45 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

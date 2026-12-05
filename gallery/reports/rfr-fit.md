@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:30
+2026-12-05 09:12
 
 Gallery job on the synthetic cohort: postoperative length of stay,
 logged (log_los).
@@ -88,8 +88,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -285,7 +285,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261204.parquet) |
+| Source              | dataset `built` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -407,7 +407,7 @@ save_figure(.fig, "rfr-fit-diagnostics-predicted")
 .fig
 ```
 
-![](assets/ae3f8e219d8c35ff0756661f266ab47d.png)
+![](assets/5615d61c3b2eeb42f530548598e36fdc.png)
 
 Figure 2: Out-of-bag predicted values. Black circles, jittered sideways,
 mark the individual predictions, and the unfilled notched box plot marks
@@ -752,9 +752,9 @@ saveRDS(forest, set_path("estimates", "rfr.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:30:01 EST |
-|  | Ended | 2026-12-04 22:30:12 EST |
-|  | Duration | 11 s |
+| Run | Started | 2026-12-05 09:12:02 EST |
+|  | Ended | 2026-12-05 09:12:13 EST |
+|  | Duration | 10 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -762,9 +762,9 @@ saveRDS(forest, set_path("estimates", "rfr.rds"))
 |  | Template | rfr.fit |
 |  | Subject | los |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

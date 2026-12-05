@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:26
+2026-12-05 09:08
 
 Fits a linear mixed model to a continuous response measured repeatedly
 on each patient, as PROC MIXED did with a REPEATED or RANDOM statement,
@@ -34,8 +34,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `echo` `echo_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 Code
 
@@ -153,7 +153,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261204.parquet) |
+| Source              | dataset `echo` (echo_20261205.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -551,8 +551,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 
 | Group           | Item           | Value                               |
 |:----------------|:---------------|:------------------------------------|
-| Run             | Started        | 2026-12-04 22:26:33 EST             |
-|                 | Ended          | 2026-12-04 22:26:34 EST             |
+| Run             | Started        | 2026-12-05 09:08:38 EST             |
+|                 | Ended          | 2026-12-05 09:08:38 EST             |
 |                 | Duration       | 1 s                                 |
 |                 | Status         | final                               |
 |                 | Rendered by    | gallery                             |
@@ -561,9 +561,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 |                 | Template       | mm                                  |
 |                 | Subject        | lvef                                |
 |                 | Type           | mixed                               |
-|                 | hvtiRtemplates | 1.7.0                               |
-| Dataset `echo`  | Version file   | echo_20261204.parquet               |
-|                 | Version date   | 2026-12-04                          |
+|                 | hvtiRtemplates | 1.7.1                               |
+| Dataset `echo`  | Version file   | echo_20261205.parquet               |
+|                 | Version date   | 2026-12-05                          |
 |                 | Source file    | echo.rds                            |
 |                 | Rows kept      | 1,180 rows on 300 patients          |
 |                 | WHERE          | none                                |

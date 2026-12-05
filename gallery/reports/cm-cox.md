@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:26
+2026-12-05 09:08
 
 Fits the treatment’s hazard ratio for one outcome on the dataset
 `match_set`, which a `cm-match` job registered: the propensity match,
@@ -67,7 +67,7 @@ save_figure <- function(plot, name, width = 6, height = 4) {
 ```
 
 **final** · data `match_set.rds` · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -566,8 +566,8 @@ match_set.rds, which is not registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:26:10 EST |
-|  | Ended | 2026-12-04 22:26:12 EST |
+| Run | Started | 2026-12-05 09:08:15 EST |
+|  | Ended | 2026-12-05 09:08:18 EST |
 |  | Duration | 2 s |
 |  | Status | draft (it read match_set.rds, which is not registered) |
 |  | Rendered by | gallery |
@@ -576,17 +576,17 @@ match_set.rds, which is not registered.
 |  | Template | cm.cox |
 |  | Subject | death |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Dataset `match_set.rds` | Version file | match_set.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
-|  | sha256 | 1cbe05cfd6cd |
+|  | sha256 | 34303da999de |
 |  | Manifest | not in the manifest |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-04 22:25:43 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiRutilities 1.5.31, survival 3.8-12, hvtiPlotR 2.8.26 |

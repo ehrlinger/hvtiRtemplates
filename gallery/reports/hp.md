@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:22
+2026-12-05 09:04
 
 An `hp` job **reads** its inputs and does not recompute them: the
 actuarial life table from the `ac` job and the parametric fit from the
@@ -64,7 +64,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -251,7 +251,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261204.parquet) |
+| Source              | dataset `study` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -656,8 +656,8 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:22:00 EST |
-|  | Ended | 2026-12-04 22:22:02 EST |
+| Run | Started | 2026-12-05 09:04:52 EST |
+|  | Ended | 2026-12-05 09:04:53 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -666,15 +666,15 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 |  | Template | hp |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-04 22:20:46 -0500, data built_20261204.parquet |
-|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-04 22:21:07 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-05 09:03:51 -0500, data built_20261205.parquet |
+|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-05 09:04:08 -0500, data built_20261205.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |

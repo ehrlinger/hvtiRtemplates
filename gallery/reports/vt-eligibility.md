@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:39
+2026-12-05 09:20
 
 Gallery job on the synthetic cohort: which patients mitral repair and
 replacement can each speak for.
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261204.parquet`, dated 2026-12-04 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -289,7 +289,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261204.parquet) |
+| Source              | dataset `built` (built_20261205.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1549,9 +1549,9 @@ rm(.id_map)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:39:02 EST |
-|  | Ended | 2026-12-04 22:39:08 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-05 09:20:25 EST |
+|  | Ended | 2026-12-05 09:20:30 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1561,9 +1561,9 @@ rm(.id_map)
 |  | Template | vt.eligibility |
 |  | Subject | eligible |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

@@ -83,5 +83,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.0 · built 2026-12-04.
+Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
 The template holds the details; this sheet is its outline.

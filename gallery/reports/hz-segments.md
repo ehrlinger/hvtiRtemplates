@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:24
+2026-12-05 09:06
 
 An `hz` job produces a parametric fit and persists it. The life table it
 is read against is an `ac` job, the figures over it are `hp`, and the
@@ -70,8 +70,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `segments` `segments_20261204.parquet`, dated
-2026-12-04 · rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `segments` `segments_20261205.parquet`, dated
+2026-12-05 · rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -235,7 +235,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                                |
 |:--------------------|:-----------------------------------------------|
-| Source              | dataset `segments` (segments_20261204.parquet) |
+| Source              | dataset `segments` (segments_20261205.parquet) |
 | Rows read           | 2,014                                          |
 | ID                  | `patient_id`                                   |
 | Identifiers dropped | none                                           |
@@ -1929,9 +1929,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:23:46 EST |
-|  | Ended | 2026-12-04 22:24:12 EST |
-|  | Duration | 26 s |
+| Run | Started | 2026-12-05 09:06:09 EST |
+|  | Ended | 2026-12-05 09:06:32 EST |
+|  | Duration | 23 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1940,9 +1940,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | hz |
 |  | Subject | dead_segments |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `segments` | Version file | segments_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `segments` | Version file | segments_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | segments.rds |
 |  | Rows kept | 1,823 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |

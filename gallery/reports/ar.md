@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:22
+2026-12-05 09:04
 
 Code
 
@@ -27,7 +27,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Question
 
@@ -98,8 +98,8 @@ maximum likelihood to 725 patients with 406 events.
 
 | Group           | Item           | Value                   |
 |:----------------|:---------------|:------------------------|
-| Run             | Started        | 2026-12-04 22:22:09 EST |
-|                 | Ended          | 2026-12-04 22:22:09 EST |
+| Run             | Started        | 2026-12-05 09:04:58 EST |
+|                 | Ended          | 2026-12-05 09:04:58 EST |
 |                 | Duration       | 0 s                     |
 |                 | Status         | final                   |
 |                 | Rendered by    | gallery                 |
@@ -108,6 +108,6 @@ maximum likelihood to 725 patients with 406 events.
 |                 | Template       | ar                      |
 |                 | Subject        | dead                    |
 |                 | Type           | question                |
-|                 | hvtiRtemplates | 1.7.0                   |
+|                 | hvtiRtemplates | 1.7.1                   |
 | Reproducibility | renv           | not active              |
 |                 | Packages       | hvtiRutilities 1.5.31   |

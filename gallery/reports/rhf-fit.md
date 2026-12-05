@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:37
+2026-12-05 09:18
 
 Gallery job on the synthetic intervals: the hazard of the simulated
 event, from one time-varying marker (xtd) and three baseline markers.
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `intervals` `intervals_20261204.parquet`, dated
-2026-12-04 · rendered by gallery on gallery · hvtiRtemplates 1.7.0
+**final** · data `intervals` `intervals_20261205.parquet`, dated
+2026-12-05 · rendered by gallery on gallery · hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -262,7 +262,7 @@ if (length(.chr)) {
 
 | Data                |                                                  |
 |:--------------------|:-------------------------------------------------|
-| Source              | dataset `intervals` (intervals_20261204.parquet) |
+| Source              | dataset `intervals` (intervals_20261205.parquet) |
 | Rows read           | 471                                              |
 | ID                  | `patient_id`                                     |
 | Identifiers dropped | none                                             |
@@ -527,8 +527,8 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:37:28 EST |
-|  | Ended | 2026-12-04 22:37:30 EST |
+| Run | Started | 2026-12-05 09:18:56 EST |
+|  | Ended | 2026-12-05 09:18:58 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -537,9 +537,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Template | rhf.fit |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `intervals` | Version file | intervals_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `intervals` | Version file | intervals_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | intervals.rds |
 |  | Rows kept | 471 rows on 150 patients |
 |  | WHERE | none |

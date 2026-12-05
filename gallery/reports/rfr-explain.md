@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:30
+2026-12-05 09:12
 
 Explains the forest the `rfr-fit` job in this set saved: which
 predictors drive it, and how.
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -379,8 +379,8 @@ level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:30:18 EST |
-|  | Ended | 2026-12-04 22:30:23 EST |
+| Run | Started | 2026-12-05 09:12:18 EST |
+|  | Ended | 2026-12-05 09:12:23 EST |
 |  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -389,13 +389,13 @@ level of a categorical one.
 |  | Template | rfr.explain |
 |  | Subject | los |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `built` | Version file | built_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `built` | Version file | built_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `los-rf/rfr.rds` (forest), rendered 2026-12-04 22:30:01 -0500, data built_20261204.parquet |
+| Upstream | Handoff | `los-rf/rfr.rds` (forest), rendered 2026-12-05 09:12:02 -0500, data built_20261205.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31 |

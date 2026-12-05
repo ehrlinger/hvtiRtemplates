@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-04 22:37
+2026-12-05 09:19
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.0
+hvtiRtemplates 1.7.1
 
 ## Study choices
 
@@ -524,8 +524,8 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-04 22:37:36 EST |
-|  | Ended | 2026-12-04 22:37:38 EST |
+| Run | Started | 2026-12-05 09:19:03 EST |
+|  | Ended | 2026-12-05 09:19:05 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -534,13 +534,13 @@ if (length(PD_VARS)) {
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.0 |
-| Dataset `intervals` | Version file | intervals_20261204.parquet |
-|  | Version date | 2026-12-04 |
+|  | hvtiRtemplates | 1.7.1 |
+| Dataset `intervals` | Version file | intervals_20261205.parquet |
+|  | Version date | 2026-12-05 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-04 22:37:28 -0500, data intervals_20261204.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-05 09:18:56 -0500, data intervals_20261205.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |
