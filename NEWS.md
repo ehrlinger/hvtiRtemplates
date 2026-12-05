@@ -621,6 +621,23 @@
 - `ar_value()`'s example restores the working directory even when the lookup fails, and `DESCRIPTION` drops its
   `Maintainer:` field, which `Authors@R` already gives. Both were found by the 1.7.0 CRAN Cookbook audit.
 
+- `ac`'s manuscript figure labels its x-axis ticks to at most two decimals, or one significant digit below
+  0.01, and the new study choice `X_TICK_LABELS` names them instead, one label per `RISK_TIMES` time. A
+  30-day tick given as `30 / 365.2425` years printed every tick to eight decimals, `1.00000000` beside
+  `0.08213721`. The times themselves stay unrounded, since they set where the numbers at risk are counted.
+
+* `render_job()`, `submit_job()` and `run_job()` refuse a file that is not a report's `.qmd`. They checked only that
+  the file existed, and Quarto renders a `.R` script, so a runner given to one of them ran its hours-long screen as
+  an untested render. A `*.runner.R` is now refused with the terminal command that starts it, naming it by its
+  absolute path, quoted for the shell, so the command works from the study root and from a folder whose name has a
+  space; any other file is refused as not a report.
+  The templates README and "Running a job that takes hours" say so, where they said these functions did not
+  refuse a runner.
+
+- When `render_job()` already retried and a file in the job's `_files` folder is still held, the `lsof` and
+  `rm -rf` commands it suggests quote the folder for `sh` on every platform. On Windows they were quoted with
+  double quotes, which `sh` would still expand `$` and backticks inside.
+
 # hvtiRtemplates 1.6.3
 
 ## Before you upgrade
