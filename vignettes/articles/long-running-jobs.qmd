@@ -52,7 +52,8 @@ job_status(runner)
 It runs as a child `Rscript` of your session's R, from the study root, so the
 study's `.Rprofile` activates its packages, and it outlives the session.
 `run_job(runner)` does the same after checking the R version, the study's
-packages and that the runner is not already running; it does not wait.
+packages, that the runner is not already running and that its report is not
+rendering; it does not wait.
 `final`, `params` and `output_file` are for a report, and a runner refuses
 them. Never `source()` a runner in the console: a session that times out takes
 it with it, and that run saves nothing.
@@ -67,7 +68,9 @@ old result file, or none, in place.
 While the runner is submitted or running, its own report is refused by
 `run_job()`, `submit_job()` and `render_job()`, which name the runner: the
 report reads what the runner saves. Every other report in the study renders as
-usual, because a runner takes no Quarto lock. Once `job_status(runner)` reads
+usual, because a runner takes no Quarto lock. The other way round, the
+runner is refused while its report is submitted or rendering, since it would
+replace what the report reads. Once `job_status(runner)` reads
 `finished`, render its report with `run_job()`. `render_job()` refuses a runner.
 
 Where `submit_job()` is not available, start the runner from a terminal on the

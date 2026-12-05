@@ -205,7 +205,8 @@ install_hvti <- function(dir) {
 #' Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
 #' that apply to a plain R script are run: the R version, the study's packages
 #' (the always-needed set, since a runner has no setup chunk to read them from)
-#' and that the runner is not already running. It is then submitted with
+#' that the runner is not already running, and that its report is not
+#' rendering, since the runner would replace what the report reads. It is then submitted with
 #' [submit_job()], and `run_job()` returns at once with its status,
 #' since a runner has no in-render checks to wait for. `final`, `params`
 #' and `output_file` are refused for a runner.
@@ -259,7 +260,7 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   # in-render checks to wait for. Its packages are read from no setup chunk, so the always-needed set is checked.
   runner <- .is_runner(path)
   checks <- if (runner) {
-    list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root))
+    list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root), .check_own_report(path, root))
   } else {
     list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
          .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))

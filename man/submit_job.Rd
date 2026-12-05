@@ -52,7 +52,10 @@ files. \code{final}, \code{params} and \code{output_file} are for a report and a
 refused for a runner. A runner takes no Quarto lock, so other reports in
 the study render while it runs; its own report, which reads what it saves,
 is refused by \code{\link[=render_job]{render_job()}}, \code{submit_job()} and \code{\link[=run_job]{run_job()}} while the
-runner is submitted or running.
+runner is submitted or running. The other way round, a runner is refused
+while its report, or an \code{output_file} render of it, is submitted or
+running. The two submits share the runner's \code{.run.lock}, so a runner and
+its report started at the same moment cannot both pass that check.
 }
 \examples{
 # Not run by check: it would start a real render.

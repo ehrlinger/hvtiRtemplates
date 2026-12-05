@@ -394,12 +394,20 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 # Wrapped so tests can capture the command; wait = FALSE appends the "&" itself.
 .launch <- function(cmd) system(cmd, wait = FALSE)
 
-.submit_job <- function(path, final, render_call, root, output_file = NULL) {
+# `guard`, a check run once the claims are held, refuses the submit when it fails. A report and its runner share the
+# runner's claim: a runner's submit holds it as its own, and a report's submit takes it too (`partner`), so neither can
+# check the other and record itself while the other does the same.
+.submit_job <- function(path, final, render_call, root, output_file = NULL, partner = NULL, guard = NULL) {
   key <- .run_key(path, output_file)
   extra <- if (!is.null(output_file)) list(job = basename(path), output_file = output_file) else list()
   files <- .run_files(key)
   .claim_run(key, files, "submit_job")
   on.exit(unlink(files$lock, recursive = TRUE), add = TRUE)
+  if (!is.null(partner)) {
+    pf <- .run_files(partner)
+    .claim_run(.run_name(partner), pf, "submit_job")
+    on.exit(unlink(pf$lock, recursive = TRUE), add = TRUE)
+  }
   # "submitted" too: the gap before the runner records "running" must not let a second copy start.
   now <- job_status(key, quiet = TRUE)
   if (now$state %in% c("submitted", "running")) {
@@ -412,6 +420,10 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
       " Stop it with cancel_job() first."
     }
     .abort("submit_job(): ", basename(key), " is already running; see job_status().", hint, class = "job_running")
+  }
+  if (!is.null(guard)) {
+    ck <- guard()
+    if (!ck$ok) .abort("submit_job(): ", ck$message, " ", ck$fix, class = "run_refused")
   }
   rscript <- file.path(R.home("bin"), "Rscript")
   if (file.access(rscript, 1L) != 0L) stop("submit_job(): cannot execute ", rscript, ".", call. = FALSE)
@@ -478,7 +490,10 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' refused for a runner. A runner takes no Quarto lock, so other reports in
 #' the study render while it runs; its own report, which reads what it saves,
 #' is refused by [render_job()], `submit_job()` and [run_job()] while the
-#' runner is submitted or running.
+#' runner is submitted or running. The other way round, a runner is refused
+#' while its report, or an `output_file` render of it, is submitted or
+#' running. The two submits share the runner's `.run.lock`, so a runner and
+#' its report started at the same moment cannot both pass that check.
 #'
 #' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 #' @param final Logical(1). Passed to [render_job()].
@@ -509,7 +524,7 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
     call <- sprintf(paste0("code <- system2(%s, %s); ",
                            "if (!identical(code, 0L)) stop('the runner exited with status ', code)"),
                     deparse(rscript), deparse(shQuote(path)))
-    return(.submit_job(path, FALSE, call, root))
+    return(.submit_job(path, FALSE, call, root, guard = function() .check_own_report(path, root)))
   }
   .refuse_non_report(path, "submit_job")
   if (!is.logical(final) || length(final) != 1L || is.na(final)) {
@@ -523,15 +538,16 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
   }
   path <- normalizePath(path, winslash = "/")
   root <- .find_study_root(dirname(path))
-  .refuse_own_runner(path, root, "submit_job")
   .require_provenance_hooks(path, "submit_job")
   # Only the arguments given are written, so a plain submit's runner reads as it always has. niceNames keeps the
   # parameters' names, and digits17 keeps a numeric parameter exact through the runner's source.
   dp <- c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")
   extra <- c(if (!is.null(params)) sprintf(", params = %s", paste(deparse(params, control = dp), collapse = " ")),
              if (!is.null(output_file)) sprintf(", output_file = %s", deparse(output_file)))
+  runner <- .run_key(sub("[.]qmd$", ".runner.R", path))
   .submit_job(path, final, sprintf("hvtiRtemplates::render_job(path, final = %s%s)", deparse(final),
-                                   paste(extra, collapse = "")), root, output_file)
+                                   paste(extra, collapse = "")), root, output_file,
+              partner = if (file.exists(.run_name(runner))) runner, guard = function() .check_own_runner(path, root))
 }
 
 # The job's processes: the runner and its descendants, through a handle that refuses a reused pid, and every process

@@ -76,7 +76,8 @@ time in a study.
 Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, only the checks
 that apply to a plain R script are run: the R version, the study's packages
 (the always-needed set, since a runner has no setup chunk to read them from)
-and that the runner is not already running. It is then submitted with
+that the runner is not already running, and that its report is not
+rendering, since the runner would replace what the report reads. It is then submitted with
 \code{\link[=submit_job]{submit_job()}}, and \code{run_job()} returns at once with its status,
 since a runner has no in-render checks to wait for. \code{final}, \code{params}
 and \code{output_file} are refused for a runner.

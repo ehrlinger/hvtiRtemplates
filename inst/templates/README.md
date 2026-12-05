@@ -311,7 +311,8 @@ path, which reads `running`, `finished` or `failed` and names its log,
 checking the R version, the study's packages and that the runner is not already
 running. While a runner is running, its own report is refused by `run_job()`,
 `submit_job()` and `render_job()`, because the report reads what the runner
-saves; every other report in the study renders as usual. A runner prints little
+saves, and while the report is rendering the runner is refused, because it
+would replace what the report reads; every other report in the study renders as usual. A runner prints little
 while it works, so a quiet log is not a stalled one. Once `job_status()` reads
 `finished`, render the report with `run_job()`. Run each `bh` chunk the same
 way, one after another. `render_job()` refuses a runner: rendering is the one

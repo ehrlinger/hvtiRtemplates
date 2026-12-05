@@ -140,7 +140,7 @@ test_that("a submitted runner blocks its report too, and a finished one does not
   expect_true(.check_own_runner(s$report, s$root)$ok)
 })
 
-test_that("run_job() on a runner runs only the R, package and run-state checks, then submits without waiting", {
+test_that("run_job() on a runner runs only the R, package, run-state and own-report checks, then submits without waiting", {
   s <- runner_study()
   called <- character()
   ok <- function(n) {
@@ -154,11 +154,12 @@ test_that("run_job() on a runner runs only the R, package and run-state checks, 
   local_mocked_bindings(.check_r_version = ok("r_version"), .check_packages = ok("packages"),
                         .check_run_state = ok("run_state"), .check_quarto = never("quarto"),
                         .check_study_render = never("study_render"), .check_provenance_hooks = never("provenance"),
-                        .check_own_runner = never("own_runner"), .wait_for_checks = never("the wait"),
+                        .check_own_runner = never("own_runner"), .check_own_report = ok("own_report"),
+                        .wait_for_checks = never("the wait"),
                         .warn_stale_hvti = function() invisible(FALSE),
                         submit_job = function(path, ...) submitted <<- path)
   st <- run_job(s$runner, quiet = TRUE)
-  expect_identical(called, c("r_version", "packages", "run_state"))
+  expect_identical(called, c("r_version", "packages", "run_state", "own_report"))
   expect_identical(submitted, s$runner)
   expect_identical(st$state, "none")  # what job_status() reads; the mocked submit wrote nothing
 })
@@ -168,6 +169,7 @@ test_that("run_job() checks the runner's run, not its report's", {
   key <- NULL
   local_mocked_bindings(.check_r_version = function(...) .check("r_version", TRUE),
                         .check_packages = function(...) .check("packages", TRUE),
+                        .check_own_report = function(...) .check("own_report", TRUE),
                         .check_run_state = function(path, root) {
                           key <<- path
                           .check("run_state", TRUE)
@@ -204,4 +206,55 @@ test_that("render_job() still refuses a runner, pointing at submit_job() first",
   expect_gt(at, 0)
   expect_lt(at, regexpr("nohup", msg, fixed = TRUE))
   expect_match(msg, paste0("submit_job(\"", s$runner, "\")"), fixed = TRUE)
+})
+
+test_that("a rendering report blocks its runner, an output_file variant of it too, and a finished one does not", {
+  s <- runner_study()
+  local_mocked_bindings(.launch = function(cmd) NULL, .is_windows = function() FALSE)
+  .write_status(.run_files(s$report)$status, state = "running", pid = Sys.getpid(),
+                created = sprintf("%.6f", as.numeric(ps::ps_create_time(ps::ps_handle()))),
+                host = Sys.info()[["nodename"]], started = .stamp())
+  ck <- .check_own_report(s$runner, s$root)
+  expect_false(ck$ok)
+  expect_match(ck$message, "analyses/hm.overall.dead.qmd", fixed = TRUE)
+  expect_match(ck$fix, 'hvtiRtemplates::cancel_job("analyses/hm.overall.dead.qmd")', fixed = TRUE)
+  expect_error(submit_job(s$runner), "hm.overall.dead.qmd", fixed = TRUE)
+  expect_false(file.exists(.run_files(.run_key(s$runner))$status))
+  expect_true(.check_own_report(sub("hm[.]", "hz.", s$runner), s$root)$ok)
+
+  .write_status(.run_files(s$report)$status, state = "finished", exit_code = 0L)
+  variant <- .run_key(s$report, "M1000.html")
+  .write_status(.run_files(variant)$status, state = "submitted", submitted = .stamp(), host = Sys.info()[["nodename"]])
+  expect_false(.check_own_report(s$runner, s$root)$ok)
+  .write_status(.run_files(variant)$status, state = "finished", exit_code = 0L)
+  expect_true(.check_own_report(s$runner, s$root)$ok)
+  expect_identical(submit_job(s$runner)$state, "submitted")
+})
+
+test_that("a runner and its report cannot be submitted at once, in either order", {
+  skip_on_os("windows")  # .submit_job() checks Rscript is executable, which on Windows is Rscript.exe
+  s <- runner_study()
+  inner <- NULL
+  try_other <- function(other) {
+    function(...) {
+      inner <<- tryCatch(submit_job(other), error = function(e) e)
+      .check("own", TRUE)
+    }
+  }
+  # The report's submit holds the runner's claim while it checks the runner and records itself.
+  local_mocked_bindings(.launch = function(cmd) NULL, .is_windows = function() FALSE,
+                        .require_provenance_hooks = function(...) invisible(NULL),
+                        .check_own_runner = try_other(s$runner))
+  expect_identical(submit_job(s$report)$state, "submitted")
+  expect_s3_class(inner, "hvtiRtemplates_run_claimed")
+  expect_false(file.exists(.run_files(.run_key(s$runner))$status))
+  expect_false(dir.exists(.run_files(.run_key(s$runner))$lock))
+  .write_status(.run_files(s$report)$status, state = "finished", exit_code = 0L)
+
+  # The runner's submit holds its own claim, which the report's submit needs.
+  inner <- NULL
+  local_mocked_bindings(.check_own_report = try_other(s$report), .check_own_runner = function(...) .check("own", TRUE))
+  expect_identical(submit_job(s$runner)$state, "submitted")
+  expect_s3_class(inner, "hvtiRtemplates_run_claimed")
+  expect_identical(job_status(s$report, quiet = TRUE)$state, "finished")
 })
