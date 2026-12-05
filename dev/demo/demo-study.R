@@ -161,7 +161,7 @@ demo_choices <- list(
     )
   )),
   "dc-trends" = c(demo_id, list(
-    "^d\\$year <- floor\\(d\\$iv_opyrs\\) \\+ 1985$" = "d$year <- floor(d$iv_opyrs) + 1990",
+    "^dc_data\\$year <- floor\\(dc_data\\$iv_opyrs\\) \\+ 1985$" = "dc_data$year <- floor(dc_data$iv_opyrs) + 1990",
     "^SUBGROUPS <- " = paste0("SUBGROUPS <- list(all = function(d) rep(TRUE, nrow(d)), ",
                               "diabetic = function(d) d$hx_dm == 1)")
   )),
