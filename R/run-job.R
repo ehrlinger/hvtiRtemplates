@@ -202,7 +202,15 @@ install_hvti <- function(dir) {
 #' The checks above apply to each run, and Quarto still renders one job at a
 #' time in a study.
 #'
-#' @param path Character(1). The job's `.qmd` file.
+#' Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
+#' that apply to a plain R script are run: the R version, the study's packages
+#' (the always-needed set, since a runner has no setup chunk to read them from)
+#' and that the runner is not already running. It is then submitted with
+#' [submit_job()], and `run_job()` returns at once with its status,
+#' since a runner has no in-render checks to wait for. `final`, `params`
+#' and `output_file` are refused for a runner.
+#'
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 #' @param final Logical(1). Passed to [submit_job()].
 #' @param wait Numeric(1), seconds, at least 0. How long to wait for the render's
 #'   own checks. `0` submits and returns at once.
@@ -231,7 +239,8 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("run_job(): `path` must be an existing job file.", call. = FALSE)
   }
-  .refuse_non_report(path, "run_job")
+  if (.is_runner(path)) .refuse_runner_args("run_job", final, params, output_file)
+  if (!.is_runner(path)) .refuse_non_report(path, "run_job")
   .check_params(params, "run_job")
   .check_output_file(output_file, path, "run_job")
   if (!is.numeric(wait) || length(wait) != 1L || is.na(wait) || wait < 0) {
@@ -246,8 +255,15 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   key <- .run_key(path, output_file)
   rel <- .study_rel(key, root)
   if (!quiet) cat("Checking ", basename(path), if (!is.null(output_file)) paste0(" for ", output_file), "\n", sep = "")
-  checks <- list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
-                 .check_study_render(key, root), .check_provenance_hooks(path))
+  # A runner is a plain R script: it needs no Quarto, takes no study render lock, records no provenance and has no
+  # in-render checks to wait for. Its packages are read from no setup chunk, so the always-needed set is checked.
+  runner <- .is_runner(path)
+  checks <- if (runner) {
+    list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root))
+  } else {
+    list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
+         .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))
+  }
   if (!.report_checks(checks, quiet)) {
     # Quiet printed nothing, so the error itself has to say what failed and how to fix it.
     failed <- if (quiet) {
@@ -255,6 +271,10 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
     }
     .abort("run_job(): refused; fix the checks marked FAIL ", if (quiet) "below" else "above", " and run again.",
            paste(failed, collapse = ""), class = "run_refused")
+  }
+  if (runner) {
+    submit_job(path)
+    return(invisible(job_status(path, quiet = TRUE)))
   }
   expected <- .expected_checks(path)
   if (!quiet && !"render_r" %in% expected) {

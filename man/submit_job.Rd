@@ -7,7 +7,7 @@
 submit_job(path, final = FALSE, params = NULL, output_file = NULL)
 }
 \arguments{
-\item{path}{Character(1). The job's \code{.qmd} file.}
+\item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R}.}
 
 \item{final}{Logical(1). Passed to \code{\link[=render_job]{render_job()}}.}
 
@@ -41,6 +41,18 @@ given the same name is another run, and the same job rendered to another
 name is another run: both can be submitted, and each is followed and stopped
 by giving \code{\link[=job_status]{job_status()}} or \code{\link[=cancel_job]{cancel_job()}} the same
 \code{output_file}. Quarto still renders one job at a time in a study.
+
+Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, it runs the
+runner instead of a render: a child \code{Rscript} of the R that called
+\code{submit_job()}, started from the study root, as the terminal command in
+the runner's header does. The run is recorded \code{finished} when the runner
+exits with status 0 and \code{failed} otherwise, in \verb{<stem>.runner.run.yml}
+with its output in \verb{<stem>.runner.run.log}, apart from its report's run
+files. \code{final}, \code{params} and \code{output_file} are for a report and are
+refused for a runner. A runner takes no Quarto lock, so other reports in
+the study render while it runs; its own report, which reads what it saves,
+is refused by \code{\link[=render_job]{render_job()}}, \code{submit_job()} and \code{\link[=run_job]{run_job()}} while the
+runner is submitted or running.
 }
 \examples{
 # Not run by check: it would start a real render.

@@ -2,7 +2,7 @@ ok_checks <- function(env = parent.frame()) {
   ok <- function(n) function(...) .check(n, TRUE)
   testthat::local_mocked_bindings(.check_r_version = ok("r_version"), .check_packages = ok("packages"),
                                   .check_quarto = ok("quarto"), .check_run_state = ok("run_state"),
-                                  .check_study_render = ok("study_render"), .env = env)
+                                  .check_study_render = ok("study_render"), .check_own_runner = ok("own_runner"), .env = env)
 }
 
 test_that("run_job refuses before submitting when any check fails, and lists every failure", {
