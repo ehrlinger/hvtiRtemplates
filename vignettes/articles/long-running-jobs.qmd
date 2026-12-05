@@ -58,7 +58,7 @@ them. Never `source()` a runner in the console: a session that times out takes
 it with it, and that run saves nothing.
 
 `job_status(runner)` reads `running`, `finished` or `failed` and names the log,
-`<folder>/<prefix>.<subject>.<type>.runner.run.log`; `cancel_job(runner)` stops
+`<folder>/<prefix>.<subject>.<type>@runner.run.log`; `cancel_job(runner)` stops
 it, and a cancelled run saves nothing. A runner prints little while it works
 and writes no progress file, so a quiet log is not a stalled one. One that
 stopped on an error reads `failed`, ends its log with the error, and leaves the

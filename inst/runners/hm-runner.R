@@ -13,13 +13,11 @@
 #
 # It runs for hours, so start it in the background, never with source() in an
 # RStudio console: a session time limit or a dropped connection ends a sourced
-# run, and that run saves nothing. From an R console in the study:
-#
-#   hvtiRtemplates::submit_job("<folder>/hm.<subject>.<type>.runner.R")
-#
+# run, and that run saves nothing. From an R console in the study, run
+# hvtiRtemplates::submit_job("<folder>/hm.<subject>.<type>.runner.R").
 # It runs detached, from the study root and with the R of the session that
 # submitted it, so it outlives that session. Follow it with job_status() on the
-# same path, which names its log, <folder>/hm.<subject>.<type>.runner.run.log,
+# same path, which names its log, <folder>/hm.<subject>.<type>@runner.run.log,
 # and stop it with cancel_job(). Where submit_job() is not available, start it
 # from a terminal on the server instead, from the study root, with the R the
 # study's library was built for:

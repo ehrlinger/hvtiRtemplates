@@ -46,8 +46,8 @@ Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, it runs the
 runner instead of a render: a child \code{Rscript} of the R that called
 \code{submit_job()}, started from the study root, as the terminal command in
 the runner's header does. The run is recorded \code{finished} when the runner
-exits with status 0 and \code{failed} otherwise, in \verb{<stem>.runner.run.yml}
-with its output in \verb{<stem>.runner.run.log}, apart from its report's run
+exits with status 0 and \code{failed} otherwise, in \verb{<stem>@runner.run.yml}
+with its output in \verb{<stem>@runner.run.log}, apart from its report's run
 files. \code{final}, \code{params} and \code{output_file} are for a report and are
 refused for a runner. A runner takes no Quarto lock, so other reports in
 the study render while it runs; its own report, which reads what it saves,

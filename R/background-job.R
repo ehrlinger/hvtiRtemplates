@@ -5,21 +5,22 @@
 # as a .qmd path; .run_files() takes it as it takes a job, and the study scan in .jobs_with_run_files() maps
 # job@job.M1000.html.run.yml back to it, so a variant run counts as a render in the study.
 #
-# A runner, <stem>.runner.R, keys as <stem>.runner.qmd, so its files are <stem>.runner.run.yml and the rest, apart from
-# its report's <stem>.run.yml. That key never names a real job either: add_job() writes <prefix>.<subject>.<type>.qmd.
+# A runner, <stem>.runner.R, keys as <stem>@runner.qmd, so its files are <stem>@runner.run.yml and the rest, apart from
+# its report's <stem>.run.yml. "@" keeps it from naming a real job: <stem>.runner.qmd would be a report whose type is
+# runner (ac.death.runner.qmd). Nor can it name an output_file variant, whose file name must carry an extension.
 .run_key <- function(path, output_file = NULL) {
-  if (.is_runner(path)) return(sub("[.]R$", ".qmd", path))
+  if (.is_runner(path)) return(sub("[.]runner[.]R$", "@runner.qmd", path))
   if (is.null(output_file)) return(path)
   file.path(dirname(path), paste0(sub("[.]qmd$", "", basename(path)), "@", output_file, ".qmd"))
 }
 
 .is_runner <- function(path) grepl("[.]runner[.]R$", basename(path))
 
-# A runner's run key. A report's output_file variant can also end .runner.qmd (job@x.runner.qmd), but its name holds "@".
-.is_runner_key <- function(key) grepl("[.]runner[.]qmd$", key) & !grepl("@", basename(key), fixed = TRUE)
+# A runner's run key, as .run_key() writes it.
+.is_runner_key <- function(key) grepl("@runner[.]qmd$", key)
 
 # The file a run key stands for, as a user names it: a runner's key back to its .runner.R.
-.run_name <- function(key) ifelse(.is_runner_key(key), sub("[.]runner[.]qmd$", ".runner.R", key), key)
+.run_name <- function(key) sub("@runner[.]qmd$", ".runner.R", key)
 
 # A runner is a plain R script: it has no draft or final render, no parameters and no output file of its own.
 .refuse_runner_args <- function(fn, final = FALSE, params = NULL, output_file = NULL) {
@@ -142,8 +143,8 @@
 #' A progress file older than the run the status file records is ignored.
 #'
 #' Given a runner, `<stem>.runner.R`, it reads the runner's own status,
-#' `<stem>.runner.run.yml`. A runner keeps no progress file, so the printed
-#' line names its log, `<stem>.runner.run.log`, instead.
+#' `<stem>@runner.run.yml`. A runner keeps no progress file, so the printed
+#' line names its log, `<stem>@runner.run.log`, instead.
 #'
 #' @details
 #' A long step writes a line to the render log at most every
@@ -471,8 +472,8 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' runner instead of a render: a child `Rscript` of the R that called
 #' `submit_job()`, started from the study root, as the terminal command in
 #' the runner's header does. The run is recorded `finished` when the runner
-#' exits with status 0 and `failed` otherwise, in `<stem>.runner.run.yml`
-#' with its output in `<stem>.runner.run.log`, apart from its report's run
+#' exits with status 0 and `failed` otherwise, in `<stem>@runner.run.yml`
+#' with its output in `<stem>@runner.run.log`, apart from its report's run
 #' files. `final`, `params` and `output_file` are for a report and are
 #' refused for a runner. A runner takes no Quarto lock, so other reports in
 #' the study render while it runs; its own report, which reads what it saves,

@@ -332,7 +332,7 @@
 # A report's runner, running or about to: the report reads what the runner saves, so a render of it now would read a
 # selection that is missing or stale. Only this report is held: a runner takes no Quarto lock, so other reports render.
 .check_own_runner <- function(path, root) {
-  key <- sub("[.]qmd$", ".runner.qmd", path)
+  key <- .run_key(sub("[.]qmd$", ".runner.R", path))
   st <- tryCatch(job_status(key, quiet = TRUE), error = function(e) NULL)  # an unreadable file must not stop preflight
   if (is.null(st) || !st$state %in% c("running", "submitted")) return(.check("own_runner", TRUE))
   rel <- .study_rel(key, root)

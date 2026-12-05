@@ -48,8 +48,8 @@ without \code{\link[=submit_job]{submit_job()}}, after the last submitted run or
 A progress file older than the run the status file records is ignored.
 
 Given a runner, \verb{<stem>.runner.R}, it reads the runner's own status,
-\verb{<stem>.runner.run.yml}. A runner keeps no progress file, so the printed
-line names its log, \verb{<stem>.runner.run.log}, instead.
+\verb{<stem>@runner.run.yml}. A runner keeps no progress file, so the printed
+line names its log, \verb{<stem>@runner.run.log}, instead.
 }
 \details{
 A long step writes a line to the render log at most every

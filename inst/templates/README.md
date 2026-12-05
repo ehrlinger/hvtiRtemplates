@@ -306,7 +306,7 @@ hvtiRtemplates::submit_job("<folder>/<prefix>.<subject>.<type>.runner.R")
 `Rscript` of the R that called it, from the study root, so the study's
 `.Rprofile` activates its packages. Follow it with `job_status()` on the same
 path, which reads `running`, `finished` or `failed` and names its log,
-`<folder>/<prefix>.<subject>.<type>.runner.run.log`; stop it with
+`<folder>/<prefix>.<subject>.<type>@runner.run.log`; stop it with
 `cancel_job()`, and that run saves nothing. `run_job()` does the same after
 checking the R version, the study's packages and that the runner is not already
 running. While a runner is running, its own report is refused by `run_job()`,

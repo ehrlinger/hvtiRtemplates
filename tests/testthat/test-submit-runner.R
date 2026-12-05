@@ -1,20 +1,6 @@
 # submit_job(), run_job(), job_status() and cancel_job() take a runner (a <stem>.runner.R script) and run it in the
 # background as a child Rscript from the study root. Design: dev/specs/2026-12-04-submit-runner-design.md.
 
-# A set-up study with an hm report, its runner and another report beside them. `code` is the runner's body.
-runner_study <- function(code = "1", env = parent.frame()) {
-  root <- lock_study(env = env)
-  dir <- file.path(root, "analyses")
-  report <- file.path(dir, "hm.overall.dead.qmd")
-  writeLines("---\ntitle: x\n---", report)
-  runner <- file.path(dir, "hm.overall.dead.runner.R")
-  writeLines(code, runner)
-  other <- file.path(dir, "hz.overall.dead.qmd")
-  writeLines("---\ntitle: y\n---", other)
-  list(root = normalizePath(root, winslash = "/"), report = normalizePath(report, winslash = "/"),
-       runner = normalizePath(runner, winslash = "/"), other = normalizePath(other, winslash = "/"))
-}
-
 # Records the runner's key as live: this process, by its own creation time, so job_status() reads it running.
 mark_runner_running <- function(runner) {
   .write_status(.run_files(.run_key(runner))$status, state = "running", pid = Sys.getpid(),
@@ -40,12 +26,26 @@ test_that("a report's output_file variant ending .runner is not read as a runner
   expect_false(.check_study_render(s$report, s$root)$ok)
 })
 
-test_that("a runner's run files are <stem>.runner.*, apart from its report's", {
+test_that("a report whose type is runner is a report, not a runner", {
+  s <- runner_study()
+  report <- file.path(dirname(s$report), "ac.death.runner.qmd")
+  writeLines("---\ntitle: z\n---", report)
+  expect_identical(.run_key(report), report)
+  expect_false(.is_runner_key(report))
+  expect_false(file.path(dirname(s$report), "ac.death.runner.run.yml") %in% unlist(.run_files(.run_key(s$runner))))
+  .write_status(.run_files(report)$status, state = "running", pid = Sys.getpid(),
+                created = sprintf("%.6f", as.numeric(ps::ps_create_time(ps::ps_handle()))),
+                host = Sys.info()[["nodename"]], started = .stamp())
+  expect_false(.check_study_render(s$other, s$root)$ok)
+  expect_match(capture.output(job_status(report))[1L], "^ac[.]death[.]runner[.]qmd: running")
+})
+
+test_that("a runner's run files are <stem>@runner.*, apart from its report's", {
   s <- runner_study()
   key <- .run_key(s$runner)
-  expect_identical(key, sub("[.]R$", ".qmd", s$runner))
+  expect_identical(key, sub("[.]runner[.]R$", "@runner.qmd", s$runner))
   f <- .run_files(key)
-  stem <- sub("[.]R$", "", s$runner)
+  stem <- sub("[.]runner[.]R$", "@runner", s$runner)
   expect_identical(f$status, paste0(stem, ".run.yml"))
   expect_identical(f$log, paste0(stem, ".run.log"))
   expect_identical(f$runner, paste0(stem, ".runner"))
@@ -62,7 +62,7 @@ test_that("job_status() names a runner and its log", {
   mark_runner_running(s$runner)
   out <- capture.output(st <- job_status(s$runner))
   expect_match(out[1L], "^hm[.]overall[.]dead[.]runner[.]R: running")
-  expect_match(out[1L], "hm.overall.dead.runner.run.log", fixed = TRUE)
+  expect_match(out[1L], "hm.overall.dead@runner.run.log", fixed = TRUE)
   expect_identical(st$log, .run_files(.run_key(s$runner))$log)
 })
 

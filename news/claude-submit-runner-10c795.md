@@ -2,7 +2,7 @@
   and `hm`) in the background, and `job_status()` and `cancel_job()` follow and stop it. The runner runs as a child
   `Rscript` of the R that submitted it, from the study root, so the study's `.Rprofile` applies and the terminal
   command with its full R path and `env -u R_HOME` is no longer needed. Its run files are
-  `<stem>.runner.run.yml` and `<stem>.runner.run.log`, apart from its report's. `run_job()` checks only the R version,
+  `<stem>@runner.run.yml` and `<stem>@runner.run.log`, apart from its report's. `run_job()` checks only the R version,
   the study's packages and that the runner is not already running, then submits without waiting. `final`, `params`
   and `output_file` are refused for a runner, as being for a report.
 * While a runner is submitted or running, its own report is refused by `render_job()`, `submit_job()` and `run_job()`,
