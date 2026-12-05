@@ -231,6 +231,7 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("run_job(): `path` must be an existing job file.", call. = FALSE)
   }
+  .refuse_non_report(path, "run_job")
   .check_params(params, "run_job")
   .check_output_file(output_file, path, "run_job")
   if (!is.numeric(wait) || length(wait) != 1L || is.na(wait) || wait < 0) {
