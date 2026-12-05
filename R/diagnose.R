@@ -86,7 +86,7 @@
                     files <- dirname(.execute_results_dir(job))
                     paste0("render_job() already rendered it again. Find what holds a file in the job's _files folder, ",
                            "delete the folder, then run the job again:\n",
-                           "  lsof +D ", shQuote(files), "\n  rm -rf ", shQuote(files))
+                           "  lsof +D ", shQuote(files, type = "sh"), "\n  rm -rf ", shQuote(files, type = "sh"))
                   } else {
                     "Run the job again; if it fails the same way, delete the job's _files folder first."
                   }))

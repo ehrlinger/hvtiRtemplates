@@ -171,7 +171,7 @@ test_that("hp evaluates a grid with nothing but the grid functions in reach", {
   expect_equal(.hp_eval_grid(grid("G$time <- exp(log(2))"))$time, 2)
   marker <- withr::local_tempfile()
   writeLines("kept", marker)
-  expect_null(.hp_eval_grid(grid(sprintf("file.remove('%s'); G$time <- 1", marker))))
+  expect_null(.hp_eval_grid(grid(sprintf("file.remove(%s); G$time <- 1", deparse(marker)))))
   expect_true(file.exists(marker))
   expect_null(.hp_eval_grid(grid("G$time <- Sys.getenv('HOME')")))
   expect_null(.hp_eval_grid(grid("G$time <- base::exp(1)")))
