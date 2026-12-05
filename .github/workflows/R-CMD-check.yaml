@@ -56,6 +56,14 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Run test files on four testthat workers rather than one. The suite
+      # took 49 minutes on one core on #731 (2026-12-04), and GitHub's Linux
+      # and Windows runners have four. testthat reads these before
+      # DESCRIPTION's Config/testthat/parallel, so nothing that ships changes.
+      # Each worker is its own R process, so _R_CHECK_LIMIT_CORES_ still caps
+      # what any one test forks at two (tests/testthat/setup.R).
+      TESTTHAT_PARALLEL: true
+      TESTTHAT_CPUS: 4
 
     steps:
       - uses: actions/checkout@v4
