@@ -112,7 +112,7 @@
 <td>a runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code> (<code>bh</code>, <code>bl</code>, <code>br</code>, <code>bc</code>, <code>hm</code>)</td>
 <td>
 <code>nohup ... Rscript</code> from a terminal, below</td>
-<td>it runs for hours, and <code><a href="../reference/run_job.html">run_job()</a></code> and <code><a href="../reference/submit_job.html">submit_job()</a></code> are built for a report’s <code>.qmd</code>: they do not refuse a runner, but they would hand it to Quarto to render, which nothing tests</td>
+<td>it runs for hours, and <code><a href="../reference/run_job.html">run_job()</a></code> and <code><a href="../reference/submit_job.html">submit_job()</a></code> take only a report’s <code>.qmd</code>: given a runner, they refuse it and print this command with its path filled in</td>
 <td>
 <code>tail -f</code> its log, <code>ps -p &lt;pid&gt;</code>, <code>kill &lt;pid&gt;</code>; <code><a href="../reference/job_status.html">job_status()</a></code> does not see a runner (<a href="#a-runner">below</a>)</td>
 </tr>
