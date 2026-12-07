@@ -209,6 +209,7 @@ test_that("render_job() still refuses a runner, pointing at submit_job() first",
 })
 
 test_that("a rendering report blocks its runner, an output_file variant of it too, and a finished one does not", {
+  skip_on_os("windows")  # its last step submits the runner, and .submit_job() checks Rscript is executable
   s <- runner_study()
   local_mocked_bindings(.launch = function(cmd) NULL, .is_windows = function() FALSE)
   .write_status(.run_files(s$report)$status, state = "running", pid = Sys.getpid(),
