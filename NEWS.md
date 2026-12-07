@@ -1,3 +1,11 @@
+# hvtiRtemplates 1.7.2
+
+* A render that stopped before it replaced any provenance sidecar no longer blocks every later render when its
+  recovery backup has since gone. Recovery now clears that render's state and warns that the backup is missing,
+  leaving the sidecar as it stands, since the stopped render never changed it. A sidecar the render had begun to
+  replace still stops recovery, as before. The failure message no longer says the original bytes remain at a
+  backup path that does not exist.
+
 # hvtiRtemplates 1.7.1
 
 * Every runner (`bh`, `bl`, `br`, `bc` and `hm`) now says, in its header, to start it from a terminal on the
