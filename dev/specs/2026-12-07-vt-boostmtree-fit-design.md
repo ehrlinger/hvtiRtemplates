@@ -32,7 +32,7 @@ Its choices, described generically:
 | | exemplar 1 |
 |---|---|
 | Data | one row per patient for the baseline cohort, joined to one row per imaging visit |
-| Outcome | binary at each visit, derived upstream from a continuous measurement (positive or zero) |
+| Outcome | binary at each visit, derived in the job itself from a continuous measurement (zero against positive) |
 | Arms | two operations; one subtype of the disease is left out of the cohort |
 | Eligibility | an isolation forest on the imputed baseline covariates; patients it flags are dropped |
 | Missing predictors | multiple imputation by chained equations, one completed dataset (`m = 1`) |
@@ -119,7 +119,7 @@ New:
 
 | choice | default | meaning |
 |---|---|---|
-| `GRID_STEP` | `0.1` | spacing of the common prediction grid, `seq(0, HORIZON, by = GRID_STEP)`, in `TIME`'s units. Exemplar 1 used `0.1` years |
+| `GRID_STEP` | `0.1` | spacing of the common prediction grid, `seq(0, HORIZON, by = GRID_STEP)` with `HORIZON` appended when the step does not reach it, so the area always covers `[0, HORIZON]`; in `TIME`'s units. Exemplar 1 used `0.1` years |
 | `FOLDS` | `5` | cross-fitting folds per arm, by patient. The 2026-12-03 note names five as the reference and three as the cheaper choice a study may record |
 | `BETTER` | `"higher"` | whether a higher response is the better outcome. It orients the effect, so a positive difference always favors `ARMS[1]` |
 | `TARGET` | `NULL` | for an ordinal or nominal `RESPONSE`, the one scalar the trajectories are drawn on: a category, a cumulative threshold, or the expected score. Required for those families, and refused for the others (2026-12-03, choice 4) |
@@ -142,14 +142,16 @@ Dropped, with the reason:
 
 `elig-read` is `vt-survival_fit`'s chunk with one change. That chunk stops when any data hash this job
 read is not one the eligibility set recorded. With visits joined, this job reads one dataset more than
-the eligibility job did, so the check would always stop. The template compares the cohort's hash
-(`job_data$provenance`) with the set's and leaves the joined visits out of the comparison. Every other
+the eligibility job did, so the check would always stop. The template turns the comparison around:
+every hash the set recorded must be among this job's (`setdiff(.sha_set, .sha_now)` empty), and this
+job may read one more, the visits. A set judged on a cohort, or a joined covariate dataset, that has
+since been rebuilt is still refused. Every other
 check stays as written: the study key fingerprint, the imputation, every modeled patient present in
 the set and in the same arm.
 
-The patient check runs on the unique patients of the long data. A patient in the eligibility set with
-no visit in the window is counted and named by count in the report, never dropped silently, because the
-fitted cohort would then differ from the eligible one (2026-12-03, "The shape of the job").
+The patient check runs on the unique patients of the long data. An eligible patient with no visit
+stops the job, which names the count, because the fitted cohort would then differ from the eligible one
+(2026-12-03, "The shape of the job"). The study fixes it upstream, in the cohort both jobs read.
 
 ## The arm fits
 
@@ -170,7 +172,7 @@ handoff, and part of each fold fit's cache key.
 
 The guards are `nb-boostmtree_fit`'s, applied per fit: `cache_would_fit()` decides which fits will run,
 `guard_long_fit()` refuses a fit that would run from the console, and `guard_memory()` checks the
-largest single fit, the arm's full fit, against `.boostmtree_need_gib()` at that arm's patient and visit
+largest single fit, the larger arm's full fit, against `.boostmtree_need_gib()` at that arm's patient and visit
 counts. The fits run one after another.
 
 Cost, from `nb-boostmtree_fit`'s measurements: a fit's cost grows with the square of the patients, so
@@ -285,7 +287,7 @@ is written.
 | C-index | Best M and cross-validated error | boostmtree's own measures, as `nb-boostmtree_fit` reports |
 | events per feature | patients and visits per arm | no events |
 | forests in the handoff | fits left in the caches | size, and the explain step does not need them |
-| any data hash outside the set stops | only the cohort hash is compared | the visits are a second dataset |
+| any data hash outside the set stops | every hash in the set must be read here; the visits may be extra | the visits are a second dataset |
 
 ## The gate
 
