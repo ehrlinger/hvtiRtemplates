@@ -290,6 +290,68 @@ saves `hm-selection.rds`. That file holds the path, the settings and, for each
 step, the two tables PROC HAZARD prints, the variables in the model and the
 variables not in it, and no row of data. It needs TemporalHazard 1.3.2.
 
+**Run a runner from a terminal on the server, not with `source()` in RStudio.**
+Every runner is a long job: one `hm` selection over 42 candidates took five
+hours, and a `bh` screen is days of compute, run in chunks. A runner started
+with `source()` in an RStudio or Posit Workbench console lives only as long as
+that session, so a session time limit, a dropped connection or a closed browser
+tab ends it, and no result file is written. Start it in the background instead,
+where it keeps running after you log out. From an R console in the study:
+
+```r
+hvtiRtemplates::submit_job("<folder>/<prefix>.<subject>.<type>.runner.R")
+```
+
+`submit_job()` returns at once. It starts the runner detached, as a child
+`Rscript` of the R that called it, from the study root, so the study's
+`.Rprofile` activates its packages. Follow it with `job_status()` on the same
+path, which reads `running`, `finished` or `failed` and names its log,
+`<folder>/<prefix>.<subject>.<type>@runner.run.log`; stop it with
+`cancel_job()`, and that run saves nothing. `run_job()` does the same after
+checking the R version, the study's packages and that the runner is not already
+running. While a runner is running, its own report is refused by `run_job()`,
+`submit_job()` and `render_job()`, because the report reads what the runner
+saves, and while the report is rendering the runner is refused, because it
+would replace what the report reads; every other report in the study renders as usual. A runner prints little
+while it works, so a quiet log is not a stalled one. Once `job_status()` reads
+`finished`, render the report with `run_job()`. Run each `bh` chunk the same
+way, one after another. `render_job()` refuses a runner: rendering is the one
+thing a runner is not.
+
+Where `submit_job()` is not available, start the runner from a terminal on the
+server:
+
+```sh
+cd <study root>
+nohup env -u R_HOME /opt/R/<version>/bin/Rscript <folder>/<prefix>.<subject>.<type>.runner.R \
+  > <folder>/<prefix>.<subject>.<type>.runner.log 2>&1 &
+```
+
+Three parts of that line matter, and each fails quietly or confusingly if left
+out. `submit_job()` takes care of all three:
+
+- **Start in the study root.** `Rscript` reads the `.Rprofile` of the directory
+  it starts in, and the study root's `.Rprofile` is what activates the study's
+  renv library. Started from the job's folder, the runner loads whatever
+  packages the user library holds. The runner finds the study root itself, so
+  the path to its file is all it needs.
+- **Name the R the study's library was built for, by its full path.** On lri
+  the `Rscript` first on the `PATH` is an older R than the study libraries were
+  built for, and it fails loading them. `env -u R_HOME` is needed because the
+  shell exports an `R_HOME` that would point `Rscript` back at that R.
+- **`nohup` and the trailing `&`** detach it from the terminal, and the
+  redirect keeps its messages in a log beside the job.
+
+A runner started this way is invisible to `job_status()` and `cancel_job()`,
+because nothing records a status file for it. Follow it with
+`tail -f <folder>/<prefix>.<subject>.<type>.runner.log`, which Ctrl-C leaves
+without stopping the run, and check it is alive with `ps -p <pid>`, the number
+the shell printed when it started; stop it with `kill <pid>`. It is done when
+its result file in the set's estimates folder has a new time stamp.
+[Running a job that takes hours](https://ehrlinger.github.io/hvtiRtemplates/articles/long-running-jobs.html)
+has a table of which to use when: the Render button or `render_job()` for a
+short report, `run_job()` for a long one, and `submit_job()` for a runner.
+
 **A job scaffolded before its runner shipped has no runner, and nothing adds one
 for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
 their templates, and `hm`'s in 1.7.0. `add_job()` refuses to overwrite the

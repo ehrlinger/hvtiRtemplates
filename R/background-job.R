@@ -4,9 +4,33 @@
 # job's file name never holds "@" (add_job() writes [A-Za-z0-9_.]), so a key never names a real job. The key is the stem
 # as a .qmd path; .run_files() takes it as it takes a job, and the study scan in .jobs_with_run_files() maps
 # job@job.M1000.html.run.yml back to it, so a variant run counts as a render in the study.
+#
+# A runner, <stem>.runner.R, keys as <stem>@runner.qmd, so its files are <stem>@runner.run.yml and the rest, apart from
+# its report's <stem>.run.yml. "@" keeps it from naming a real job: <stem>.runner.qmd would be a report whose type is
+# runner (ac.death.runner.qmd). Nor can it name an output_file variant, whose file name must carry an extension.
 .run_key <- function(path, output_file = NULL) {
+  if (.is_runner(path)) return(sub("[.]runner[.]R$", "@runner.qmd", path))
   if (is.null(output_file)) return(path)
   file.path(dirname(path), paste0(sub("[.]qmd$", "", basename(path)), "@", output_file, ".qmd"))
+}
+
+.is_runner <- function(path) grepl("[.]runner[.]R$", basename(path))
+
+# A runner's run key, as .run_key() writes it.
+.is_runner_key <- function(key) grepl("@runner[.]qmd$", key)
+
+# The file a run key stands for, as a user names it: a runner's key back to its .runner.R.
+.run_name <- function(key) sub("@runner[.]qmd$", ".runner.R", key)
+
+# A runner is a plain R script: it has no draft or final render, no parameters and no output file of its own.
+.refuse_runner_args <- function(fn, final = FALSE, params = NULL, output_file = NULL) {
+  bad <- c(if (!identical(final, FALSE)) "`final`", if (!is.null(params)) "`params`",
+           if (!is.null(output_file)) "`output_file`")
+  if (length(bad)) {
+    stop(fn, "(): ", paste(bad, collapse = ", "), if (length(bad) == 1L) " is" else " are", " for a report; a runner ",
+         "is a plain R script, so give it none of them.", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 # A run file found under `key` must be the run asked for: refuses one whose record names another output_file, or,
@@ -39,7 +63,7 @@
     d <- dirname(shown)
     return(sprintf('"%s", output_file = "%s"', if (identical(d, ".")) st$job else file.path(d, st$job), st$output_file))
   }
-  sprintf('"%s"', shown)
+  sprintf('"%s"', .run_name(shown))
 }
 
 # NULL, or one file name with an extension and no directory, whose stem names no other job beside this one.
@@ -118,6 +142,10 @@
 #' without [submit_job()], after the last submitted run or with none, is reported from that file alone.
 #' A progress file older than the run the status file records is ignored.
 #'
+#' Given a runner, `<stem>.runner.R`, it reads the runner's own status,
+#' `<stem>@runner.run.yml`. A runner keeps no progress file, so the printed
+#' line names its log, `<stem>@runner.run.log`, instead.
+#'
 #' @details
 #' A long step writes a line to the render log at most every
 #' `getOption("hvtiRtemplates.progress_every", 10)` minutes.
@@ -132,7 +160,7 @@
 #' second copy is refused: one that died there is cleared with
 #' `cancel_job(other_host = "abandon")` once that host has been checked.
 #'
-#' @param path Character(1). The job's `.qmd` file.
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 #' @param quiet Logical(1). `FALSE`, the default, prints a one-line summary. The summary is
 #'   the function's result rather than an informational message, so the family option `hvti.quiet`
 #'   does not silence it.
@@ -167,6 +195,10 @@
 job_status <- function(path, quiet = FALSE, output_file = NULL) {
   job <- basename(path)
   job_path <- path
+  if (.is_runner(path)) {
+    .refuse_runner_args("job_status", output_file = output_file)
+    path <- .run_key(path)
+  }
   if (!is.null(output_file)) {
     .check_output_file(output_file, path, "job_status")
     path <- .run_key(path, output_file)
@@ -239,7 +271,9 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
   if (!isTRUE(quiet)) {
     detail <- switch(st$state,
                      running = if (is.null(other_host)) {
-                       sprintf(" (process %s, since %s)", st$pid, st$started)
+                       # A runner writes no progress file, so its log is the only way to follow it.
+                       sprintf(" (process %s, since %s)%s", st$pid, st$started,
+                               if (.is_runner(.run_name(path))) paste0("; see ", files$log) else "")
                      } else {
                        sprintf(" (process %s, since %s, on host %s, so it cannot be checked from here)",
                                st$pid, st$started, other_host)
@@ -270,7 +304,7 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
                        sprintf(": the process is gone without recording an end; see %s", files$log)
                      },
                      "")
-    cat(basename(path), ": ", st$state, detail, "\n", sep = "")
+    cat(basename(.run_name(path)), ": ", st$state, detail, "\n", sep = "")
     if (is.numeric(st$mem_peak_gib) && is.numeric(st$mem_limit_gib)) {
       cat(sprintf("  memory: %.1f of %.1f GiB (peak)\n", st$mem_peak_gib, st$mem_limit_gib))
     } else if (identical(st$state, "running") && .num1(st$progress$mem_gib)) {
@@ -360,12 +394,20 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 # Wrapped so tests can capture the command; wait = FALSE appends the "&" itself.
 .launch <- function(cmd) system(cmd, wait = FALSE)
 
-.submit_job <- function(path, final, render_call, root, output_file = NULL) {
+# `guard`, a check run once the claims are held, refuses the submit when it fails. A report and its runner share the
+# runner's claim: a runner's submit holds it as its own, and a report's submit takes it too (`partner`), so neither can
+# check the other and record itself while the other does the same.
+.submit_job <- function(path, final, render_call, root, output_file = NULL, partner = NULL, guard = NULL) {
   key <- .run_key(path, output_file)
   extra <- if (!is.null(output_file)) list(job = basename(path), output_file = output_file) else list()
   files <- .run_files(key)
   .claim_run(key, files, "submit_job")
   on.exit(unlink(files$lock, recursive = TRUE), add = TRUE)
+  if (!is.null(partner)) {
+    pf <- .run_files(partner)
+    .claim_run(.run_name(partner), pf, "submit_job")
+    on.exit(unlink(pf$lock, recursive = TRUE), add = TRUE)
+  }
   # "submitted" too: the gap before the runner records "running" must not let a second copy start.
   now <- job_status(key, quiet = TRUE)
   if (now$state %in% c("submitted", "running")) {
@@ -378,6 +420,10 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
       " Stop it with cancel_job() first."
     }
     .abort("submit_job(): ", basename(key), " is already running; see job_status().", hint, class = "job_running")
+  }
+  if (!is.null(guard)) {
+    ck <- guard()
+    if (!ck$ok) .abort("submit_job(): ", ck$message, " ", ck$fix, class = "run_refused")
   }
   rscript <- file.path(R.home("bin"), "Rscript")
   if (file.access(rscript, 1L) != 0L) stop("submit_job(): cannot execute ", rscript, ".", call. = FALSE)
@@ -434,7 +480,22 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' by giving [job_status()] or [cancel_job()] the same
 #' `output_file`. Quarto still renders one job at a time in a study.
 #'
-#' @param path Character(1). The job's `.qmd` file.
+#' Given a runner, `<prefix>.<subject>.<type>.runner.R`, it runs the
+#' runner instead of a render: a child `Rscript` of the R that called
+#' `submit_job()`, started from the study root, as the terminal command in
+#' the runner's header does. The run is recorded `finished` when the runner
+#' exits with status 0 and `failed` otherwise, in `<stem>@runner.run.yml`
+#' with its output in `<stem>@runner.run.log`, apart from its report's run
+#' files. `final`, `params` and `output_file` are for a report and are
+#' refused for a runner. A runner takes no Quarto lock, so other reports in
+#' the study render while it runs; its own report, which reads what it saves,
+#' is refused by [render_job()], `submit_job()` and [run_job()] while the
+#' runner is submitted or running. The other way round, a runner is refused
+#' while its report, or an `output_file` render of it, is submitted or
+#' running. The two submits share the runner's `.run.lock`, so a runner and
+#' its report started at the same moment cannot both pass that check.
+#'
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 #' @param final Logical(1). Passed to [render_job()].
 #' @param params,output_file Passed to [render_job()].
 #' @return Invisibly, the job's status, as [job_status()] returns it.
@@ -448,6 +509,24 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("submit_job(): `path` must be an existing job file.", call. = FALSE)
   }
+  if (.is_runner(path)) {
+    .refuse_runner_args("submit_job", final, params, output_file)
+    if (.is_windows()) {
+      stop("submit_job(): Windows cannot detach a process from the session; run the runner from a terminal instead.",
+           call. = FALSE)
+    }
+    path <- normalizePath(path, winslash = "/")
+    root <- .find_study_root(dirname(path))
+    # A child Rscript of the submitting R, as the terminal command runs it: a fresh top level with its own quit() and
+    # commandArgs(), started from the study root so the study's .Rprofile applies. It inherits HVTI_JOB_MARKER, so
+    # cancel_job() finds it with the wrapper. Its output goes to the wrapper's, which is the run's log.
+    rscript <- file.path(R.home("bin"), "Rscript")
+    call <- sprintf(paste0("code <- system2(%s, %s); ",
+                           "if (!identical(code, 0L)) stop('the runner exited with status ', code)"),
+                    deparse(rscript), deparse(shQuote(path)))
+    return(.submit_job(path, FALSE, call, root, guard = function() .check_own_report(path, root)))
+  }
+  .refuse_non_report(path, "submit_job")
   if (!is.logical(final) || length(final) != 1L || is.na(final)) {
     stop("submit_job(): `final` must be TRUE or FALSE.", call. = FALSE)
   }
@@ -465,8 +544,10 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
   dp <- c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")
   extra <- c(if (!is.null(params)) sprintf(", params = %s", paste(deparse(params, control = dp), collapse = " ")),
              if (!is.null(output_file)) sprintf(", output_file = %s", deparse(output_file)))
+  runner <- .run_key(sub("[.]qmd$", ".runner.R", path))
   .submit_job(path, final, sprintf("hvtiRtemplates::render_job(path, final = %s%s)", deparse(final),
-                                   paste(extra, collapse = "")), root, output_file)
+                                   paste(extra, collapse = "")), root, output_file,
+              partner = if (file.exists(.run_name(runner))) runner, guard = function() .check_own_runner(path, root))
 }
 
 # The job's processes: the runner and its descendants, through a handle that refuses a reused pid, and every process
@@ -578,7 +659,8 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
 #' is refused while it is held.
 #' Not available on Windows.
 #'
-#' @param path Character(1). The job's `.qmd` file.
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`,
+#'   whose child `Rscript` is stopped with the rest of its run.
 #' @param grace Numeric(1). Seconds to wait after `SIGTERM` before
 #'   `SIGKILL`.
 #' @param other_host Character(1). For a job recorded running or submitted on
@@ -607,6 +689,7 @@ cancel_job <- function(path, grace = 30, other_host = c("refuse", "abandon"), qu
     stop("cancel_job(): `grace` must be a number of seconds, 0 or more.", call. = FALSE)
   }
   other_host <- match.arg(other_host)
+  if (.is_runner(path)) .refuse_runner_args("cancel_job", output_file = output_file)
   .check_output_file(output_file, path, "cancel_job")
   if (.is_windows()) stop("cancel_job(): not available on Windows, where submit_job() is not either.", call. = FALSE)
   job <- basename(path)

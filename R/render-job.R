@@ -1,3 +1,27 @@
+# render_job(), submit_job() and run_job() render a report. Quarto also renders a .R script, so without this a
+# runner given to render_job() ran its hours-long screen as an untested render. submit_job() and run_job() take a
+# runner by a route of their own before they reach this. Called right after each one's existence check, before
+# anything that needs a study, Quarto or POSIX.
+.refuse_non_report <- function(path, fn) {
+  if (grepl("[.]qmd$", path)) return(invisible(path))
+  name <- basename(path)
+  if (grepl("[.]runner[.]R$", name)) {
+    # Absolute, because the command runs from the study root, not from where the caller is. Quoted for sh, so a
+    # folder with a space in its name stays one argument.
+    path <- normalizePath(path, winslash = "/")
+    log <- shQuote(sub("[.]R$", ".log", path), type = "sh")
+    stop(fn, "(): '", name, "' is a runner, which runs for hours as a plain R script; ", fn, "() renders a ",
+         "report's .qmd. Start the runner in the background, detached from the session, with\n",
+         "  hvtiRtemplates::submit_job(\"", path, "\")\n",
+         "follow it with job_status() and stop it with cancel_job(). Without the package, start it from a terminal on ",
+         "the server, in the study root, with the R the study's library was built for:\n",
+         "  nohup env -u R_HOME /opt/R/<version>/bin/Rscript ", shQuote(path, type = "sh"), " > ", log, " 2>&1 &\n",
+         "The templates README, \"Run a runner from a terminal on the server\", explains both. Render the ",
+         "report with ", fn, "() once the runner has finished.", call. = FALSE)
+  }
+  stop(fn, "(): `path` must be a report's .qmd file; '", name, "' is not.", call. = FALSE)
+}
+
 #' Render a job
 #'
 #' @description
@@ -98,6 +122,11 @@
 #' is running in the study, on any node. The lock is the study's, so a renamed
 #' copy of the job meets the same one.
 #'
+#' A runner, `<prefix>.<subject>.<type>.runner.R`, is refused: it is a plain R
+#' script, so start it with [submit_job()] instead. A report whose runner is
+#' submitted or running is refused too, naming the runner, because the report
+#' reads what the runner saves.
+#'
 #' @param path Character. Path to a job `.qmd` file.
 #' @param final Logical. `TRUE` for the accepted result. A final render reads registered data
 #'   only: a job whose data, or whose upstream hand-off, came from an unregistered build stops and
@@ -146,6 +175,7 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("render_job(): `path` must be an existing job file.", call. = FALSE)
   }
+  .refuse_non_report(path, "render_job")
   if (!is.logical(final) || length(final) != 1L || is.na(final)) {
     stop("render_job(): `final` must be TRUE or FALSE.", call. = FALSE)
   }
@@ -155,6 +185,8 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
     stop("render_job(): the quarto package is required; install.packages(\"quarto\").", call. = FALSE)
   }
   path <- normalizePath(path, winslash = "/")
+  # The root only names the runner in the refusal, so a job outside a study is not stopped for lacking one here.
+  .refuse_own_runner(path, tryCatch(.find_study_root(dirname(path)), error = function(e) dirname(path)), "render_job")
   .require_provenance_hooks(path, "render_job")
   if (final) {
     old <- Sys.getenv("HVTI_TEMPLATE_STRICT", unset = NA)

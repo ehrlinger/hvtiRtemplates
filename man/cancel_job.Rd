@@ -13,7 +13,8 @@ cancel_job(
 )
 }
 \arguments{
-\item{path}{Character(1). The job's \code{.qmd} file.}
+\item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R},
+whose child \code{Rscript} is stopped with the rest of its run.}
 
 \item{grace}{Numeric(1). Seconds to wait after \code{SIGTERM} before
 \code{SIGKILL}.}

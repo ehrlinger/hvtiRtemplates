@@ -237,6 +237,31 @@ test_that("CI_TIMES draws confidence bars at those times, with the tables' limit
   expect_false(any(c("GeomRibbon", "GeomErrorbar") %in% geoms(env$km_figure("grp")[[1]])))
 })
 
+test_that("X_TICK_LABELS labels the manuscript figure's ticks, and NULL rounds them", {
+  skip_ac()
+  local_child_chunks()
+  ticks <- function(env) ggplot2::ggplot_build(env$km_figure()[[1]])$layout$panel_params[[1]]$x$get_labels()
+  # 30 days in years: by default the tick reads 0.08, and the others carry no trailing digits.
+  env <- ac_run(ac_cohort(), list(RISK_TIMES = c(0, 30 / 365.2425, 1, 2, 3), PLOT_MAX = 3))
+  expect_identical(env$.warnings, character(0))
+  expect_identical(ticks(env), c("0", "0.08", "1", "2", "3"))
+  # A time under 0.01 keeps one significant digit rather than rounding to 0.
+  env$RISK_TIMES <- c(0, 1 / 365.2425, 1, 2, 3)
+  expect_identical(ticks(env), c("0", "0.003", "1", "2", "3"))
+  # Times that would round alike take a digit more, all of them, so no two ticks read the same.
+  env$RISK_TIMES <- c(0, 0.011, 0.014, 1, 2, 3)
+  expect_identical(ticks(env), c("0", "0.011", "0.014", "1", "2", "3"))
+  env$RISK_TIMES <- c(0, 30 / 365.2425, 1, 2, 3)
+  # Named labels follow their times, and a time past PLOT_MAX drops its label with it.
+  env$X_TICK_LABELS <- c(0, "30 d", 1, 2, 3)
+  # The figures chunk computed plot_max from PLOT_MAX; the figure reads it.
+  env$plot_max <- 2
+  expect_identical(ticks(env), c("0", "30 d", "1", "2"))
+  expect_error(ac_run(ac_cohort(), list(RISK_TIMES = 0:3, X_TICK_LABELS = c("0", "1"))),
+               "X_TICK_LABELS must be NULL or one label per RISK_TIMES time")
+  expect_error(ac_run(ac_cohort(), list(X_TICK_LABELS = c("0", "1"))), "one label per RISK_TIMES time")
+})
+
 test_that("under straight lines a bar stands at the last event before its time, on the line", {
   skip_ac()
   local_child_chunks()
