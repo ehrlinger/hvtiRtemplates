@@ -329,7 +329,11 @@ if (length(.leaks)) {
        call. = FALSE)
 }
 .missing <- setdiff(.elig_vars, names(d))
-if (length(.missing)) stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
+if (length(.missing)) {
+  stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
+}
 if (!length(.elig_vars)) stop("No eligibility variables are left after EXCLUDE.", call. = FALSE)
 if (!is.null(AGE_CAP)) {
   if (!is.numeric(AGE_CAP) || length(AGE_CAP) != 1L || !is.finite(AGE_CAP) || is.null(names(AGE_CAP)) ||

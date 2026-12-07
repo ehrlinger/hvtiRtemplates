@@ -369,7 +369,10 @@ if (!is.null(job_data$attrition)) {
 classify_buckets <- function(d, vars, overrides = list()) {
   vars <- unique(as.character(vars))
   unknown <- setdiff(vars, names(d))
-  if (length(unknown)) stop("Unknown table variable(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+  if (length(unknown)) {
+    stop("Unknown table variable(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(d)),
+         call. = FALSE)
+  }
   allowed <- c("continuous", "binary", "categorical")
   if (!is.list(overrides)) {
     stop("overrides must be a list named continuous, binary, or categorical.", call. = FALSE)

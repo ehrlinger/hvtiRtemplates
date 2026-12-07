@@ -821,7 +821,8 @@ if (length(group_refused)) {
 hvtiRtemplates:::.refuse_display(CHECKS, .no_values, "CHECKS")
 unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(dc_data))
 if (length(unknown_checks)) {
-  stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), call. = FALSE)
+  stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(unknown_checks, names(dc_data)), call. = FALSE)
 }
 .fence <- strrep("`", 3)
 .seen <- new.env()

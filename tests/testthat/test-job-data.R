@@ -608,6 +608,34 @@ test_that("an explicit ID or KEY matches its column ignoring case, as read_built
   expect_false(grepl("fell back", paste(out$record$value, collapse = " ")))
 })
 
+test_that("an unknown column that differs from one only in case is named in the hint (#724)", {
+  # read_built() lowercases the data's names, so D_recovered, typed as a CSV spells it, names no column.
+  expect_identical(.column_case_hint(c("D_recovered", "absent"), c("age", "d_recovered")),
+                   " Column names are read in lowercase: did you mean \"d_recovered\"?")
+  expect_identical(.column_case_hint(c("AGE", "Age", "BMI"), c("age", "bmi")),
+                   " Column names are read in lowercase: did you mean \"age\", \"bmi\"?")
+  expect_identical(.column_case_hint("absent", c("age", "bmi")), "")
+  expect_identical(.column_case_hint(character(), c("age", "bmi")), "")
+})
+
+test_that("every template that stops on a study choice's unknown column gives the lowercase hint (#724)", {
+  qmd <- list.files(system.file("templates", package = "hvtiRtemplates"), "[.]qmd$", recursive = TRUE, full.names = TRUE)
+  stops <- paste0("stop[(]\"(Unknown [A-Za-z -]*(column|variable)[(]s[)]|Not in the data this job read|",
+                  "ELIGIBILITY_VARS not in the data|TRENDS names column[(]s[)] not in the data)")
+  checked <- 0L
+  for (f in qmd) {
+    lines <- readLines(f, warn = FALSE)
+    for (at in grep(stops, lines)) {
+      checked <- checked + 1L
+      near <- paste(lines[at:min(at + 3L, length(lines))], collapse = "\n")
+      expect(grepl(".column_case_hint(", near, fixed = TRUE),
+             sprintf("%s:%d stops on an unknown column without .column_case_hint()", basename(f), at))
+    }
+  }
+  # The scan found the stops it exists for, so a renamed message cannot pass it by finding none.
+  expect_gte(checked, 15L)
+})
+
 test_that("a WHERE that fails to evaluate names the condition", {
   cfg <- job_study(d0)
   expect_error(read_job_data(cfg, id_col = "ccfid", where = quote(AGE > 1)), "WHERE condition `AGE > 1`: .*AGE")

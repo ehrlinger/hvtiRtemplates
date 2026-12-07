@@ -298,7 +298,9 @@ if (any(tolower(RESPONSE) == tolower(.selection$id))) {
 }
 .missing <- setdiff(c(RESPONSE, PREDICTORS), names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 d <- d[, c(RESPONSE, PREDICTORS), drop = FALSE]
 

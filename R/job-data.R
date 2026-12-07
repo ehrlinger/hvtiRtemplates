@@ -30,6 +30,18 @@
   ifelse(cols %in% present | is.na(hit), cols, present[hit])
 }
 
+# The same lowercasing makes a study choice typed as the source spells it, such as
+# D_recovered, name no column, and an "unknown column" error alone does not say why
+# (#724). This is the sentence a template's error adds: the column each name was
+# meant for, or "" when no name differs from a column only in case. The choice
+# still stops the job, so what the author typed is never rewritten.
+.column_case_hint <- function(unknown, present) {
+  meant <- present[match(tolower(unknown), tolower(present))]
+  meant <- unique(meant[!is.na(meant)])
+  if (!length(meant)) return("")
+  paste0(" Column names are read in lowercase: did you mean ", paste0("\"", meant, "\"", collapse = ", "), "?")
+}
+
 # Direct identifiers no analysis job needs, matched on the whole column name
 # ignoring case. ccfid, MRN, eMRN, masterid (masterid0, masterid1) and a Social
 # Security number are dropped whatever the column holds. A patient name or contact detail is dropped only as

@@ -219,7 +219,8 @@ cat_vars <- unlist(CATEGORICAL, use.names = FALSE)
 con_vars <- unlist(CONTINUOUS, use.names = FALSE)
 unknown <- setdiff(unique(c(cat_vars, con_vars, CORR_VARS, ID_COL, .id)), names(dc_data))
 if (length(unknown)) {
-  stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+  stop("Unknown column(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(dc_data)),
+       call. = FALSE)
 }
 numeric_vars <- unique(c(con_vars, CORR_VARS))
 not_numeric <- numeric_vars[!vapply(numeric_vars, function(v) is.numeric(dc_data[[v]]), logical(1))]

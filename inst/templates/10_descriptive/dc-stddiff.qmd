@@ -296,7 +296,10 @@ if (length(twice)) {
   stop("A variable may be listed under one type only: ", paste(twice, collapse = ", "), call. = FALSE)
 }
 unknown <- setdiff(unique(c(GROUP, MATCH, MATCH_WEIGHT, WEIGHT, all_vars)), names(dc_data))
-if (length(unknown)) stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+if (length(unknown)) {
+  stop("Unknown column(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(dc_data)),
+       call. = FALSE)
+}
 # The identifier, the group and the design columns describe how rows were
 # chosen or weighted, not the patients, so none of them is a covariate.
 design <- intersect(all_vars, c(.id, GROUP, MATCH, MATCH_WEIGHT, WEIGHT))

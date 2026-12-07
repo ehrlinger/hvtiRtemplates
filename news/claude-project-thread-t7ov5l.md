@@ -7,3 +7,9 @@
   is running, rather than only that a render is in progress.
 * The `job_status()` and `cancel_job()` calls a held-off render suggests name the holding job by its full path,
   so they work from any working directory, not only from the study root.
+* A study choice naming a column in the source's case, such as `D_recovered` from a CSV, now stops with the column
+  it meant: `Unknown EDA column(s): D_recovered. Column names are read in lowercase: did you mean "d_recovered"?`
+  (#724). `read_job_data()` reads column names in lowercase, and the error said only that the column was unknown.
+  The hint is in every template that stops on an unknown column: `dc-eda`, `dc-general`, `dc-gfup`, `dc-stddiff`,
+  `dc-tables`, `dc-trends`, `nb-boostmtree_fit`, `rfc-fit`, `rfr-fit`, `rfs-fit`, `rhf-fit`, `vp-dependence`,
+  `vp-fit`, `vt-eligibility` and `vt-survival_fit`. The choice still stops the job; what was typed is not rewritten.
