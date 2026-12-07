@@ -28,13 +28,16 @@
     }
     num <- suppressWarnings(as.numeric(as.character(x)))
     seen <- num[!is.na(num)]
-    if (length(seen) > 1L && anyDuplicated(seen) == 0L && all(seen == round(seen))) {
+    # Twenty rows, so a small set's integer measurement is not distinct by chance.
+    if (length(seen) >= 20L && anyDuplicated(seen) == 0L && all(seen == round(seen))) {
       return("Check: every row has its own whole number, as an identifier does.")
     }
     if (is.na(audit$noninteger_levels[[i]])) {
       return("None: continuous.")
     }
-    if (nzchar(audit$noninteger_levels[[i]])) {
+    # One non-integer level is the imputed mean; several are ordinary values,
+    # such as an inverse transform's, and fall through to the rules below.
+    if (length(hvtiRutilities::imputed_levels(x)) == 1L) {
       flag <- paste0("ms_", v)
       return(if (flag %in% pool) {
         paste0("None: mean-imputed, as the SAS job fits it; ", flag, " carries the missingness.")

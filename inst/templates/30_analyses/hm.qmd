@@ -762,7 +762,8 @@ A shape parameter appears here on the scale it is estimated on, which `scale` na
 `ln(t_half)`, `ln(|nu|)` and so on. These are the scales of the `hz` job's table of the same name,
 so a shape compares with that table row for row. The `hz` job also prints its shapes on the
 natural scale, as `MUE`, `THALF` and the rest. The exponential of a value here is that natural
-value, or for `nu`, `m` and `eta` its size without its sign. A shape held at the `hz` estimate is not estimated and does not appear.
+value, or for `nu`, `m` and `eta` its size without its sign. A shape held at the `hz` estimate is
+not estimated and does not appear.
 
 ```{r}
 #| label: tbl-estimates-theta

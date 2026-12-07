@@ -16,6 +16,7 @@ audit_data <- function() {
     hx_chf   = factor(rep(c("0", "1", "0.25", "0"), n / 4L)),
     nyha     = rep(1:4, n / 4L),
     seq_num  = c(seq(2L, n, 2L), seq(1L, n, 2L)),
+    inv_bsa  = rep(c(0.5, 0.25, 0.4, 0.2), n / 4L),
     stringsAsFactors = FALSE
   )
 }
@@ -23,7 +24,7 @@ audit_data <- function() {
 test_that(".audit_next_step() says what each candidate needs, and stars what was automatic", {
   skip_if_not_installed("hvtiRutilities")
   d <- audit_data()
-  vars <- c("ccfid", "iv_dead", "dead", "iv_reop", "age", "male", "hx_htn", "ms_hx_htn", "hx_chf", "nyha", "seq_num")
+  vars <- c("ccfid", "iv_dead", "dead", "iv_reop", "age", "male", "hx_htn", "ms_hx_htn", "hx_chf", "nyha", "seq_num", "inv_bsa")
   a <- .audit_next_step(hvtiRutilities::covariate_audit(d, vars), d, response = c("iv_dead", "dead"), id = "ccfid")
   step <- stats::setNames(a$next_step, a$variable)
   expect_match(step[["iv_dead"]], "^Remove: it is part of the response")
@@ -36,6 +37,12 @@ test_that(".audit_next_step() says what each candidate needs, and stars what was
   expect_match(step[["hx_chf"]], "^Check: looks mean-imputed, and ms_hx_chf is not offered")
   expect_match(step[["nyha"]], "^Check: enters linearly, as a count or a score")
   expect_match(step[["seq_num"]], "^Check: every row has its own whole number")
+  # Several non-integer levels are ordinary values, not an imputed mean.
+  expect_match(step[["inv_bsa"]], "^Check: enters linearly")
+  # Fewer than twenty rows is too few to call a distinct integer column an identifier.
+  few <- d[1:10, ]
+  a10 <- .audit_next_step(hvtiRutilities::covariate_audit(few, "seq_num"), few)
+  expect_false(grepl("identifier", a10$next_step))
   # Only the conversion covariates_to_numeric() makes on its own is starred.
   starred <- a$variable[startsWith(a$action, "★ ")]
   expect_setequal(starred, c("hx_htn", "hx_chf"))
