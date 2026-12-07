@@ -218,7 +218,8 @@ read_job_data(
 
 A list:
 
-- `data`, the selected rows;
+- `data`, the selected rows, each column named in the study's
+  `labels_overrides.yml` carrying that label;
 
 - `record`, a data frame of `step` and `value` to print, whose
   `"selection"` attribute holds the settings used. Its `"Source"` row
@@ -230,7 +231,9 @@ A list:
   the call that registers the new file. A stale analysis set read in a
   draft gets a `"Note"` row the same way. With `join`, rows name the
   joined dataset and the rows read from it, count its records outside
-  the cohort and the cohort patients with none, and name the reduction;
+  the cohort and the cohort patients with none, and name the reduction.
+  When the study has a `labels_overrides.yml` beside `_study.yml`, a
+  `"Labels"` row counts the columns it labeled;
 
 - `provenance`, the read's provenance record;
 
@@ -318,10 +321,10 @@ written.
 root <- file.path(tempdir(), "job-data-example")
 dir.create(root)
 hvtiRutilities::study_setup(root, "Example", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
-#> Study: /tmp/RtmpUFi6s1/job-data-example
+#> Study: /tmp/RtmpFZXiIE/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpUFi6s1/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFZXiIE/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -331,12 +334,12 @@ d <- data.frame(ccfid = 1:4, age = c(15, 40, 55, 70))
 utils::write.csv(d, file.path(hvtiRutilities::study_dir("datasets", root), "built.csv"),
                  row.names = FALSE)
 hvtiRutilities::register_data(root = root, file = "built.csv")
-#> Study: /tmp/RtmpUFi6s1/job-data-example
+#> Study: /tmp/RtmpFZXiIE/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpUFi6s1/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFZXiIE/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
-#> [x] dataset — built.csv, registered as built_20261205.parquet
+#> [x] dataset — built.csv, registered as built_20261207.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
 #> 
 #> 0 .R  |  0 .qmd/.Rmd  |  0 .sas  |  0 provenance sidecars
@@ -344,7 +347,7 @@ cfg <- hvtiRutilities::study_config(start = root)
 job <- read_job_data(cfg, id_col = "ccfid", where = quote(age >= 18))
 job$record
 #>                  step                                    value
-#> 1              Source dataset `study` (built_20261205.parquet)
+#> 1              Source dataset `study` (built_20261207.parquet)
 #> 2           Rows read                                        4
 #> 3                  ID                                  `ccfid`
 #> 4 Identifiers dropped                                     none
