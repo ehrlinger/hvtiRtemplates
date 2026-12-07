@@ -176,7 +176,8 @@ giving an old name with its new one is an error.}
 \value{
 A list:
 \itemize{
-\item \code{data}, the selected rows;
+\item \code{data}, the selected rows, each column named in the study's
+\code{labels_overrides.yml} carrying that label;
 \item \code{record}, a data frame of \code{step} and \code{value} to
 print, whose \code{"selection"} attribute holds the settings used. Its
 \code{"Source"} row names the file read, the dated version for a
@@ -187,7 +188,9 @@ since it was registered, the registered version is read and a final
 new file. A stale analysis set read in a draft gets a \code{"Note"}
 row the same way. With \code{join}, rows name the joined dataset
 and the rows read from it, count its records outside the cohort and
-the cohort patients with none, and name the reduction;
+the cohort patients with none, and name the reduction. When the
+study has a \code{labels_overrides.yml} beside \verb{_study.yml}, a
+\code{"Labels"} row counts the columns it labeled;
 \item \code{provenance}, the read's provenance record;
 \item \code{provenance_join}, the joined dataset's provenance record,
 naming the version read, or \code{NULL} without \code{join};

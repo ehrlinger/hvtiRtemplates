@@ -791,7 +791,8 @@
 #'
 #' @return A list:
 #'   \itemize{
-#'     \item `data`, the selected rows;
+#'     \item `data`, the selected rows, each column named in the study's
+#'       `labels_overrides.yml` carrying that label;
 #'     \item `record`, a data frame of `step` and `value` to
 #'       print, whose `"selection"` attribute holds the settings used. Its
 #'       `"Source"` row names the file read, the dated version for a
@@ -802,7 +803,9 @@
 #'       new file. A stale analysis set read in a draft gets a `"Note"`
 #'       row the same way. With `join`, rows name the joined dataset
 #'       and the rows read from it, count its records outside the cohort and
-#'       the cohort patients with none, and name the reduction;
+#'       the cohort patients with none, and name the reduction. When the
+#'       study has a `labels_overrides.yml` beside `_study.yml`, a
+#'       `"Labels"` row counts the columns it labeled;
 #'     \item `provenance`, the read's provenance record;
 #'     \item `provenance_join`, the joined dataset's provenance record,
 #'       naming the version read, or `NULL` without `join`;
@@ -979,8 +982,10 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
     }
     if (repeated) .stop_repeated_patients(kept$data, who$id, counts, imputation_col)
   }
+  labelled <- .apply_study_labels(kept$data, cfg$root)
+  kept$data <- labelled$data
   record <- .job_record(read$source, rows_read, who, ids$dropped, kept$steps, counts, notes = unique(notes),
-                        join = joined$summary)
+                        join = joined$summary, labels = labelled$applied)
   # Recorded in the order written, wherever each condition ran, so a downstream
   # job's WHERE in that order agrees.
   steps <- rbind(joined$summary$steps, kept$steps)[order(c(which(on_records), which(!on_records))), , drop = FALSE]
@@ -1433,7 +1438,8 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   })
 }
 
-.job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL) {
+.job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL,
+                        labels = NULL) {
   rows <- list(
     c("Source", source),
     c("Rows read", format(rows_read, big.mark = ",")),
@@ -1470,8 +1476,35 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
                                                        paste0(", in ", counts$imputations, " imputation",
                                                               if (counts$imputations != 1L) "s")
                                                      }))
+  if (!is.null(labels)) {
+    rows[[length(rows) + 1L]] <- c("Labels", paste0(.label_overrides_file, ", ", labels, " applied"))
+  }
   for (note in notes) rows[[length(rows) + 1L]] <- c("Note", note)
   data.frame(step = vapply(rows, `[[`, "", 1L), value = vapply(rows, `[[`, "", 2L))
+}
+
+# A study's labels_overrides.yml, at its root beside _study.yml, labels the columns it names in every job's data
+# (#726). hvtiRutilities::label_map() tells a job whose columns lack labels, as a joined CSV's do, to add one, and
+# apply_label_overrides() documents the file at the study root, but no job read it. Read here, it labels the cohort
+# and the joined columns alike, after the join and WHERE, so every template gets it. A name is matched ignoring case,
+# since the data's names are read in lowercase (#724). A name the data lacks is passed over without a word: one file
+# serves every job, and a joined dataset's columns are absent from a job that does not join it. Returns the data and
+# the number of columns labeled, NULL when the study has no such file.
+.label_overrides_file <- "labels_overrides.yml"
+
+.apply_study_labels <- function(d, root) {
+  path <- if (is.character(root) && length(root) == 1L) file.path(root, .label_overrides_file)
+  if (is.null(path) || !file.exists(path)) return(list(data = d, applied = NULL))
+  overrides <- .read_label_yaml(path, "label")
+  cols <- names(d)[match(tolower(names(overrides)), tolower(names(d)))]
+  for (i in which(!is.na(cols))) {
+    label <- overrides[[i]]
+    if (!(is.character(label) || is.numeric(label)) || length(label) != 1L || is.na(label) || !nzchar(label)) {
+      stop(.label_overrides_file, " must give ", names(overrides)[[i]], " one label as text.", call. = FALSE)
+    }
+    attr(d[[cols[[i]]]], "label") <- as.character(label)
+  }
+  list(data = d, applied = length(unique(cols[!is.na(cols)])))
 }
 
 # A downstream job reuses its upstream job's selection. A setting the job sets

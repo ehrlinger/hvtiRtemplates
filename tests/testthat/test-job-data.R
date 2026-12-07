@@ -1125,6 +1125,32 @@ join_study <- function(env = parent.frame(), echo_kind = "ancillary") {
   hvtiRutilities::study_config(root)
 }
 
+test_that("a study's labels_overrides.yml labels the cohort and the joined columns, and the record counts them (#726)", {
+  cfg <- join_study()
+  # Without the file nothing is labeled and the record has no Labels row.
+  plain <- read_job_data(cfg, id_col = "ccfid", join = "echo", keep_unjoined = TRUE)
+  expect_false("Labels" %in% plain$record$step)
+  expect_null(attr(plain$data$ef, "label", exact = TRUE))
+  # Keys are matched ignoring case, since the data's names are read in lowercase (#724), and a key
+  # the data lacks, as another job's joined column, is passed over without a word.
+  writeLines(c("EF: Ejection fraction (%)", "age: Age at operation", "lvedd: Not in this job", "dt_surg: No"),
+             file.path(cfg$root, "labels_overrides.yml"))
+  expect_no_warning(out <- read_job_data(cfg, id_col = "ccfid", join = "echo", keep_unjoined = TRUE))
+  expect_identical(attr(out$data$ef, "label", exact = TRUE), "Ejection fraction (%)")
+  expect_identical(attr(out$data$age, "label", exact = TRUE), "Age at operation")
+  # YAML's unquoted No is a label as written, not FALSE.
+  expect_identical(attr(out$data$dt_surg, "label", exact = TRUE), "No")
+  rec <- stats::setNames(out$record$value, out$record$step)
+  expect_identical(rec[["Labels"]], "labels_overrides.yml, 3 applied")
+  # The labels reach what a template's label check reads.
+  lm <- hvtiRutilities::label_map(out$data)
+  expect_identical(lm$label[lm$key == "ef"], "Ejection fraction (%)")
+  # A label that is not one piece of text is refused, naming the variable.
+  writeLines(c("ef:", "  - one", "  - two"), file.path(cfg$root, "labels_overrides.yml"))
+  expect_error(read_job_data(cfg, id_col = "ccfid", join = "echo", keep_unjoined = TRUE),
+               "labels_overrides.yml must give ef one label as text.", fixed = TRUE)
+})
+
 test_that("a job joins an ancillary dataset in long form and records the counts", {
   cfg <- join_study()
   # An old-style call, a long join with no keep_unjoined, says itself how many

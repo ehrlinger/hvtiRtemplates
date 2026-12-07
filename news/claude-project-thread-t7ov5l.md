@@ -13,3 +13,9 @@
   The hint is in every template that stops on an unknown column: `dc-eda`, `dc-general`, `dc-gfup`, `dc-stddiff`,
   `dc-tables`, `dc-trends`, `nb-boostmtree_fit`, `rfc-fit`, `rfr-fit`, `rfs-fit`, `rhf-fit`, `vp-dependence`,
   `vp-fit`, `vt-eligibility` and `vt-survival_fit`. The choice still stops the job; what was typed is not rewritten.
+* `read_job_data()` applies a study's `labels_overrides.yml`, at the study root beside `_study.yml`, to every job's
+  data: the cohort and any joined dataset's columns alike, matched ignoring case (#726). The warning that columns
+  lack labels has long said to add that file, and `hvtiRutilities::apply_label_overrides()` documents it there,
+  but no job read it, so a joined CSV's columns stayed unlabeled whatever the file said. A name the data lacks is
+  passed over quietly, since one file serves every job in the study, and the data table gains a `Labels` row
+  counting the columns labeled.
