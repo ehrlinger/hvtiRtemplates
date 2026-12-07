@@ -848,7 +848,8 @@ if (length(.unknown)) {
 }
 .unknown <- setdiff(unlist(.offer), names(d))
 if (length(.unknown)) {
-  stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".", call. = FALSE)
+  stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.unknown, names(d)), call. = FALSE)
 }
 .outside <- setdiff(unlist(.offer), .pool)
 if (length(.outside)) {

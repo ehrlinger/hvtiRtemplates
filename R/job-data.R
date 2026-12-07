@@ -39,7 +39,9 @@
   meant <- present[match(tolower(unknown), tolower(present))]
   meant <- unique(meant[!is.na(meant)])
   if (!length(meant)) return("")
-  paste0(" Column names are read in lowercase: did you mean ", paste0("\"", meant, "\"", collapse = ", "), "?")
+  # Only what read_built() lowercased is said to be read that way: a column kept in its own case is not.
+  lead <- if (all(meant == tolower(meant))) "Column names are read in lowercase" else "Column names must match in case"
+  paste0(" ", lead, ": did you mean ", paste0("\"", meant, "\"", collapse = ", "), "?")
 }
 
 # Direct identifiers no analysis job needs, matched on the whole column name
@@ -1496,14 +1498,20 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   path <- if (is.character(root) && length(root) == 1L) file.path(root, .label_overrides_file)
   if (is.null(path) || !file.exists(path)) return(list(data = d, applied = NULL))
   overrides <- .read_label_yaml(path, "label")
-  cols <- names(d)[match(tolower(names(overrides)), tolower(names(d)))]
-  for (i in which(!is.na(cols))) {
-    label <- overrides[[i]]
+  # The whole file is checked, not only the names this job's data has, so a malformed file fails in every job alike.
+  for (key in names(overrides)) {
+    label <- overrides[[key]]
     if (!(is.character(label) || is.numeric(label)) || length(label) != 1L || is.na(label) || !nzchar(label)) {
-      stop(.label_overrides_file, " must give ", names(overrides)[[i]], " one label as text.", call. = FALSE)
+      stop(.label_overrides_file, " must give ", key, " one label as text.", call. = FALSE)
     }
-    attr(d[[cols[[i]]]], "label") <- as.character(label)
   }
+  twice <- unique(tolower(names(overrides))[duplicated(tolower(names(overrides)))])
+  if (length(twice)) {
+    stop(.label_overrides_file, " names ", paste(twice, collapse = ", "), " more than once, in different cases. ",
+         "Column names are read in lowercase, so keep one entry for each.", call. = FALSE)
+  }
+  cols <- names(d)[match(tolower(names(overrides)), tolower(names(d)))]
+  for (i in which(!is.na(cols))) attr(d[[cols[[i]]]], "label") <- as.character(overrides[[i]])
   list(data = d, applied = length(unique(cols[!is.na(cols)])))
 }
 

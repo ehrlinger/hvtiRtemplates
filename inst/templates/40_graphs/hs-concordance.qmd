@@ -591,7 +591,8 @@ if (length(.carry_clash)) {
 }
 .carry_miss <- setdiff(CARRY, names(d))
 if (length(.carry_miss)) {
-  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".", call. = FALSE)
+  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.carry_miss, names(d)), call. = FALSE)
 }
 patients <- data.frame(row = seq_len(nrow(d)), group = .actual)
 patients <- cbind(patients, d[, CARRY, drop = FALSE])

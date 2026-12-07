@@ -470,7 +470,8 @@ if (length(DERIVED)) {
   .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(ac_data))
   if (length(.miss)) {
     stop("DERIVED names column(s) not in the data: ", paste(.miss, collapse = ", "),
-         ". Name each derived column and its source as the derive chunk made them.", call. = FALSE)
+         ". Name each derived column and its source as the derive chunk made them.",
+         hvtiRtemplates:::.column_case_hint(.miss, names(ac_data)), call. = FALSE)
   }
   derived_rows <- function(cat) {
     src <- DERIVED[[cat]]

@@ -614,14 +614,18 @@ test_that("an unknown column that differs from one only in case is named in the 
                    " Column names are read in lowercase: did you mean \"d_recovered\"?")
   expect_identical(.column_case_hint(c("AGE", "Age", "BMI"), c("age", "bmi")),
                    " Column names are read in lowercase: did you mean \"age\", \"bmi\"?")
+  # A column the data keeps in its own case is not said to be read in lowercase.
+  expect_identical(.column_case_hint("age", c("AGE", "bmi")), " Column names must match in case: did you mean \"AGE\"?")
   expect_identical(.column_case_hint("absent", c("age", "bmi")), "")
   expect_identical(.column_case_hint(character(), c("age", "bmi")), "")
 })
 
 test_that("every template that stops on a study choice's unknown column gives the lowercase hint (#724)", {
   qmd <- list.files(system.file("templates", package = "hvtiRtemplates"), "[.]qmd$", recursive = TRUE, full.names = TRUE)
+  # sid-fit is not here: it lowercases VARS before its check, so case cannot be why a name is unknown.
   stops <- paste0("stop[(]\"(Unknown [A-Za-z -]*(column|variable)[(]s[)]|Not in the data this job read|",
-                  "ELIGIBILITY_VARS not in the data|TRENDS names column[(]s[)] not in the data)")
+                  "[A-Z_]+ not in the data|[A-Z_]+ names column[(]s[)] not in the (data|cohort)|",
+                  "CANDIDATES names columns the cohort does not have)")
   checked <- 0L
   for (f in qmd) {
     lines <- readLines(f, warn = FALSE)
@@ -633,7 +637,7 @@ test_that("every template that stops on a study choice's unknown column gives th
     }
   }
   # The scan found the stops it exists for, so a renamed message cannot pass it by finding none.
-  expect_gte(checked, 15L)
+  expect_gte(checked, 20L)
 })
 
 test_that("a WHERE that fails to evaluate names the condition", {
@@ -1145,10 +1149,15 @@ test_that("a study's labels_overrides.yml labels the cohort and the joined colum
   # The labels reach what a template's label check reads.
   lm <- hvtiRutilities::label_map(out$data)
   expect_identical(lm$label[lm$key == "ef"], "Ejection fraction (%)")
-  # A label that is not one piece of text is refused, naming the variable.
-  writeLines(c("ef:", "  - one", "  - two"), file.path(cfg$root, "labels_overrides.yml"))
+  # A label that is not one piece of text is refused, naming the variable, even when this job's data lacks it,
+  # so a malformed file fails in every job alike.
+  writeLines(c("lvedd:", "  - one", "  - two"), file.path(cfg$root, "labels_overrides.yml"))
   expect_error(read_job_data(cfg, id_col = "ccfid", join = "echo", keep_unjoined = TRUE),
-               "labels_overrides.yml must give ef one label as text.", fixed = TRUE)
+               "labels_overrides.yml must give lvedd one label as text.", fixed = TRUE)
+  # Two entries for one column, in different cases, would let the later one win without a word.
+  writeLines(c("AGE: Age (years)", "age: Age at operation"), file.path(cfg$root, "labels_overrides.yml"))
+  expect_error(read_job_data(cfg, id_col = "ccfid", join = "echo", keep_unjoined = TRUE),
+               "labels_overrides.yml names age more than once, in different cases.", fixed = TRUE)
 })
 
 test_that("a job joins an ancillary dataset in long form and records the counts", {

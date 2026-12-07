@@ -1173,6 +1173,34 @@ test_that("a release whose folder a share holds open still frees the lock for th
   expect_false(dir.exists(lock))
   expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
 
+  # The waits come after the sentinel is gone: a render that takes the freed lock meanwhile releases it in full.
+  held <- 99L
+  raced <- FALSE
+  local_mocked_bindings(.race_sleep = function(s) {
+    if (!raced) {
+      raced <<- TRUE
+      testthat::with_mocked_bindings({
+        expect_true(.acquire_provenance_lock(root))
+        .release_provenance_lock(root)
+      }, .provenance_render_owner = function() nxt, .package = "hvtiRtemplates")
+      expect_false(dir.exists(lock))
+      expect_false(dir.exists(.provenance_takeover_path(lock)))
+    }
+  })
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_true(raced)
+  expect_false(dir.exists(lock))
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+  held <- 0L
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+
   # A share that lets go within the waits leaves nothing.
   held <- 2L
   testthat::with_mocked_bindings({
@@ -1370,8 +1398,8 @@ test_that("an old lock whose render never wrote its owner file refuses and is na
   testthat::with_mocked_bindings(
     expect_error(.acquire_provenance_lock(root), paste0(
       "Another Quarto render is in progress in this study (its render lock has no owner recorded yet). Wait for it ",
-      "to finish, then render again. If no Quarto render is running in this study, on this node or any other, the ",
-      "lock was left behind: delete the directory ", lock, " and render again."
+      "to finish, then render again. If no Quarto render is running in this study, render again in a minute, and ",
+      "the lock it left will be named for you to delete."
     ), fixed = TRUE),
     .provenance_render_owner = function() live,
     .package = "hvtiRtemplates"

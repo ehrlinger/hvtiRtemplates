@@ -10,9 +10,10 @@
 * A study choice naming a column in the source's case, such as `D_recovered` from a CSV, now stops with the column
   it meant: `Unknown EDA column(s): D_recovered. Column names are read in lowercase: did you mean "d_recovered"?`
   (#724). `read_job_data()` reads column names in lowercase, and the error said only that the column was unknown.
-  The hint is in every template that stops on an unknown column: `dc-eda`, `dc-general`, `dc-gfup`, `dc-stddiff`,
-  `dc-tables`, `dc-trends`, `nb-boostmtree_fit`, `rfc-fit`, `rfr-fit`, `rfs-fit`, `rhf-fit`, `vp-dependence`,
-  `vp-fit`, `vt-eligibility` and `vt-survival_fit`. The choice still stops the job; what was typed is not rewritten.
+  The hint is in every template that stops on a study choice naming an unknown column: `ac`, `dc-eda`,
+  `dc-general`, `dc-gfup`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hm`, `hs-concordance`, `hs-score`,
+  `nb-boostmtree_fit`, `rfc-fit`, `rfr-fit`, `rfs-fit`, `rhf-fit`, `vp-dependence`, `vp-fit`, `vt-eligibility` and
+  `vt-survival_fit`. The choice still stops the job; what was typed is not rewritten.
 * `read_job_data()` applies a study's `labels_overrides.yml`, at the study root beside `_study.yml`, to every job's
   data: the cohort and any joined dataset's columns alike, matched ignoring case (#726). The warning that columns
   lack labels has long said to add that file, and `hvtiRutilities::apply_label_overrides()` documents it there,

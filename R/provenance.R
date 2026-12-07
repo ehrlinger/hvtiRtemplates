@@ -1159,11 +1159,11 @@
              "creating the lock and recording itself.", .left_claim_fix(lock), call. = FALSE)
       }
       # The lock may instead have been left behind: a render that stopped as it claimed it, or a release that a
-      # network share defeated (#723). Nothing here can tell those from a render a moment old, so the lock is not
-      # taken, but the message says what it found and how to clear it rather than only that a render is running.
+      # network share defeated (#723). Nothing here can tell those from a render a moment old, so the lock is neither
+      # taken nor named for deleting, but the message says what it found, and when it will say how to clear it.
       stop("Another Quarto render is in progress in this study (its render lock has no owner recorded yet). ",
-           "Wait for it to finish, then render again. If no Quarto render is running in this study, on this node or ",
-           "any other, the lock was left behind: delete the directory ", lock, " and render again.", call. = FALSE)
+           "Wait for it to finish, then render again. If no Quarto render is running in this study, render again ",
+           "in a minute, and the lock it left will be named for you to delete.", call. = FALSE)
     }
     if (.provenance_lock_held(current, lock)) {
       about <- .provenance_about(lock, current)
@@ -1187,40 +1187,54 @@
   # lock over. The lock is removed only under the takeover sentinel, so it never vanishes beneath a takeover, where a
   # fresh render could claim it and have its owner overwritten. If the sentinel is held, the lock is left to the
   # render holding it, which records itself as owner.
-  sentinel <- .provenance_takeover_path(lock)
-  if (!.create_provenance_lock(sentinel)) return(invisible(NULL))
-  token <- basename(tempfile(pattern = "release-"))
-  writeLines(token, file.path(sentinel, "token"))
-  on.exit(if (identical(.read_takeover_token(sentinel), token)) unlink(sentinel, recursive = TRUE), add = TRUE)
-  if (identical(.read_provenance_owner(owner_path), me)) .remove_provenance_lock(lock, me)
+  aside <- .set_aside_provenance_lock(lock, me)
+  # Outside the sentinel: the lock's name is already free, and a wait here on a share must not hold off the takeover
+  # or the release of the render that claims it next.
+  if (!is.null(aside)) .clear_released_locks(lock, aside)
   invisible(NULL)
 }
 
 # Removing the lock in place left it behind on the lri share (#723). The heartbeat loop reads its file every second, and
 # a file a share still holds open when it is deleted is renamed to .nfsXXXX rather than removed, so the directory could
-# not go. Once the share let go, the lock was an empty directory with no owner, refusing every render after it. So the
-# heartbeat's file goes first, which ends the loop, and the lock is renamed aside, which frees its name at once for the
-# next render, however long the share holds a file inside. The aside folder is then removed, with a few short waits for
-# the share; one that is still held is no lock, and the next release removes it. A rename that fails falls back to the
-# removal in place.
-.remove_provenance_lock <- function(lock, me, waits = c(0.25, 0.5, 1, 2)) {
+# not go. Once the share let go, the lock was an empty directory with no owner, refusing every render after it. So,
+# under the takeover sentinel, the heartbeat's file goes first, which ends the loop, and the lock is renamed aside,
+# which frees its name at once for the next render, however long the share holds a file inside. Returns the folder to
+# remove, or NULL when there is none: the sentinel was held, the lock is no longer this owner's, or the rename failed and
+# the lock was removed in place, as before.
+.set_aside_provenance_lock <- function(lock, me) {
+  sentinel <- .provenance_takeover_path(lock)
+  if (!.create_provenance_lock(sentinel)) return(NULL)
+  token <- basename(tempfile(pattern = "release-"))
+  writeLines(token, file.path(sentinel, "token"))
+  on.exit(if (identical(.read_takeover_token(sentinel), token)) unlink(sentinel, recursive = TRUE), add = TRUE)
+  if (!identical(.read_provenance_owner(file.path(lock, "owner.json")), me)) return(NULL)
   unlink(.provenance_heartbeat_path(lock, me))
-  prefix <- paste0(lock, ".released-")
-  aside <- paste0(prefix, basename(tempfile("")))
-  if (!file.rename(lock, aside)) aside <- lock
+  aside <- paste0(lock, .released_lock_infix, basename(tempfile("")))
+  if (file.rename(lock, aside)) return(aside)
+  .unlink_dir(lock)
+  NULL
+}
+
+.released_lock_infix <- ".released-"
+
+# The folder set aside, with a few short waits for the share to let go; one still held is no lock, and a later release
+# removes it with any other a share kept.
+.clear_released_locks <- function(lock, aside, waits = c(0.25, 0.5, 1, 2)) {
   .unlink_dir(aside)
   for (s in waits) {
-    if (!dir.exists(aside) || identical(aside, lock)) break
+    if (!dir.exists(aside)) break
     .race_sleep(s)
     .unlink_dir(aside)
   }
-  earlier <- Sys.glob(paste0(prefix, "*"))
-  for (path in earlier[earlier != aside]) .unlink_dir(path)
+  earlier <- list.files(dirname(lock), all.files = TRUE, full.names = TRUE, no.. = TRUE)
+  earlier <- earlier[startsWith(basename(earlier), paste0(basename(lock), .released_lock_infix)) & earlier != aside]
+  for (path in earlier) .unlink_dir(path)
   invisible(!dir.exists(aside))
 }
 
 # The one place a lock folder is deleted, so a test can stand in for a share that holds a file open.
 .unlink_dir <- function(path) unlink(path, recursive = TRUE)
+
 
 .provenance_pre_render <- function(root = Sys.getenv("QUARTO_PROJECT_DIR", unset = getwd()), inputs = NULL) {
   root <- normalizePath(root, winslash = "/", mustWork = TRUE)
