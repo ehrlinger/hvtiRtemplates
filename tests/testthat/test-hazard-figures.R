@@ -126,6 +126,9 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
   expect_equal(line$data$slope, 1)
   expect_equal(line$data$intercept + log10(env$.mid$time), log10(env$.mid$fit))
   expect_true(env$.mid$time > min(env$.lcum$time) && env$.mid$time < max(env$.lcum$time))
+  # The y range is the fit's and the points', not the far tail of the 68% lower limit.
+  expect_identical(env$.fig$coordinates$limits$y, env$.ylim)
+  expect_gte(env$.ylim[[1L]], min(env$.lcum$fit[env$.lcum$fit > 0], env$.km$cumhaz[env$.km$cumhaz > 0]))
 
   expect_identical(figure_warnings("hz", c("fig-hazard-log", "fig-phase-hazard", "fig-phase-components"), env),
                    character(0))
@@ -170,6 +173,8 @@ test_that("hz reports observed against expected events, in total and by phase, a
   expect_identical(env$.fig$labels$y, "Observed events")
   expect_false(is.null(unit_slope_line(env$.fig)))
   expect_gte(env$.lim[[2]], max(env$.running$expected, env$.running$observed))
+  # The path starts at the origin, before the first event.
+  expect_identical(unlist(env$.fig$data[1L, c("expected", "observed")], use.names = FALSE), c(0, 0))
   expect_identical(grDevices::dev.cur(), c("null device" = 1L))
 })
 
