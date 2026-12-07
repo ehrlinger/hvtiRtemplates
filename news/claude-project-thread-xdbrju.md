@@ -9,3 +9,6 @@
   "As the SAS listing prints them" table is now "On the fitting scale, with Wald tests". When `ALT_PHASES` is
   NULL the report now says the alternative-model check was skipped, and that a constant phase is tested only when
   one is named there.
+* Optional chunks a study may edit carry an `optional-` label, so the editor's chunk outline lists them beside the
+  `edit-` chunks: `ac`'s `optional-derive` (was `derive`) and `hz`'s `optional-alt-model-choices` (was
+  `alt-model-choices`). A job upgraded across the rename lists the old label for review.

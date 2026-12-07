@@ -440,7 +440,7 @@ is made here and named in `DERIVED`. A grouping that more than one job needs
 belongs in the dataset build instead.
 
 ```{r}
-#| label: derive
+#| label: optional-derive
 # Optional: derive a grouping STRATA names that the dataset lacks, then name it
 # and its source in DERIVED in the study choices, so the table below reads one
 # against the other.
@@ -470,7 +470,7 @@ if (length(DERIVED)) {
   .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(ac_data))
   if (length(.miss)) {
     stop("DERIVED names column(s) not in the data: ", paste(.miss, collapse = ", "),
-         ". Name each derived column and its source as the derive chunk made them.",
+         ". Name each derived column and its source as the optional-derive chunk made them.",
          hvtiRtemplates:::.column_case_hint(.miss, names(ac_data)), call. = FALSE)
   }
   derived_rows <- function(cat) {

@@ -929,7 +929,7 @@ early and a late phase, and a constant phase is tested only when you add one
 here.
 
 ```{r}
-#| label: alt-model-choices
+#| label: optional-alt-model-choices
 # Optional, and needs no edit: NULL skips the check. To compare a model with a
 # phase added or removed, name its phases and starting values here, in the
 # order hzr_theta_names(ALT_PHASES) gives, for example a constant phase added:
