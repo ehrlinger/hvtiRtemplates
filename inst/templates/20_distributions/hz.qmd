@@ -1506,12 +1506,17 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
 ```{r}
 #| label: fig-cumhaz-log
 #| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% limits (dotted), over the Nelson-Aalen estimate
-#|   (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
+#|   (points), both axes logarithmic and drawn to the same scale. The dashed line has slope 1: a stretch of constant
+#|   hazard runs parallel to it, a falling hazard is flatter and a rising one steeper. With WEIGHT, the estimate carries
+#|   the fit's weights."
 # %hazplot's log-log plot, the one to read when choosing phases. A Weibull phase
 # is a straight line here, its slope the shape, so the bends in the points say
 # how many phases the data carry and where each takes over. The curve should
 # follow the points from the first event to the last; on linear axes the early
 # months are a few pixels wide.
+# A decade of time and a decade of hazard are drawn the same length, so a slope
+# reads as itself: the dashed line is slope 1, a constant hazard, laid through
+# the middle of the fit. Its height is arbitrary; only its angle is read.
 # A log axis cannot draw zero, so the grid runs from the first positive time.
 .tt <- unlist(resp[intersect(c("time", "lo", "hi"), names(resp))], use.names = FALSE)
 .tt <- .tt[is.finite(.tt) & .tt > 0]
@@ -1528,7 +1533,15 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
   }
 }
 .lcum <- .band(.lgrid, "cumulative_hazard")
+# On log axes geom_abline() takes its intercept in log10 units.
+.lpos <- which(is.finite(.lcum$fit) & .lcum$fit > 0)
+.mid <- .lcum[.lpos[ceiling(length(.lpos) / 2)], ]
+# The y range is the fit's and the points'. The 68% lower limit can fall decades
+# below both near the first time, and on equal decades that would leave a sliver.
+.yy <- c(.lcum$fit, .lcum$upper, if ("status" %in% names(resp)) .km$cumhaz)
+.ylim <- range(.yy[is.finite(.yy) & .yy > 0])
 .fig <- ggplot2::ggplot(.lcum, ggplot2::aes(x = .data$time)) +
+  ggplot2::geom_abline(slope = 1, intercept = log10(.mid$fit) - log10(.mid$time), linetype = "dashed") +
   ggplot2::geom_line(ggplot2::aes(y = .data$lower), linetype = "dotted", na.rm = TRUE) +
   ggplot2::geom_line(ggplot2::aes(y = .data$upper), linetype = "dotted", na.rm = TRUE) +
   ggplot2::geom_line(ggplot2::aes(y = .data$fit))
@@ -1540,6 +1553,7 @@ if ("status" %in% names(resp)) {
 .fig <- .fig +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
+  ggplot2::coord_fixed(ylim = .ylim) +
   ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = "Cumulative hazard (log scale)") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-cumhaz-log")
@@ -1612,7 +1626,8 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-hazard.png"), "fig
 ```{r}
 #| label: fig-phase-components
 #| fig-cap: "Each phase's cumulative hazard (line) against its nonparametric component, the Nelson-Aalen estimate less the
-#|   other phases (points), both axes logarithmic. With WEIGHT, the estimate carries the fit's weights."
+#|   other phases (points), both axes logarithmic and drawn to the same scale. The dashed line has slope 1, a constant
+#|   hazard, as in the plot above. With WEIGHT, the estimate carries the fit's weights."
 # %hazplot's phase-by-phase check (PLOTI, PDETAIL): subtract the other phases'
 # fitted cumulative hazard from the Nelson-Aalen estimate, and what is left is
 # what the data say this phase must carry. A phase whose line misses its points
@@ -1632,14 +1647,31 @@ if ("status" %in% names(resp)) {
     data.frame(time = .lgrid$time, phase = p, cumhaz = .dec_l[[p]])
   }))
   .phase_fit <- .phase_fit[.phase_fit$cumhaz > 0, ]
+  # Each panel's slope-1 line runs through the middle of its own phase's curve.
+  # The panels share one y scale: coord_fixed() cannot draw a free one, and a
+  # common scale also shows which phase carries how much of the hazard. It runs
+  # down only as far as the lowest point: a late phase's curve falls decades
+  # below any data near time zero, and drawn to there it squeezes every panel.
+  .phase_mid <- do.call(rbind, lapply(split(.phase_fit, .phase_fit$phase), function(p) p[ceiling(nrow(p) / 2), ]))
+  # With no point to draw, the fit's own range.
+  .ylim <- if (nrow(.phase_np)) {
+    c(min(.phase_np$component), max(.phase_np$component, .phase_fit$cumhaz))
+  } else {
+    range(.phase_fit$cumhaz)
+  }
   .fig <- ggplot2::ggplot(.phase_fit, ggplot2::aes(x = .data$time, y = .data$cumhaz)) +
+    ggplot2::geom_abline(data = .phase_mid, ggplot2::aes(slope = 1, intercept = log10(.data$cumhaz) - log10(.data$time)),
+                         linetype = "dashed") +
     ggplot2::geom_line() +
     ggplot2::geom_point(data = .phase_np, ggplot2::aes(y = .data$component), shape = 1) +
-    ggplot2::facet_wrap(~phase, scales = "free_y") +
+    ggplot2::facet_wrap(~phase) +
     ggplot2::scale_x_log10() +
     ggplot2::scale_y_log10() +
+    ggplot2::coord_fixed(ylim = .ylim) +
     ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = "Cumulative hazard (log scale)") +
-    hvtiPlotR::theme_hv_manuscript(base_size = 12)
+    hvtiPlotR::theme_hv_manuscript(base_size = 12) +
+    # Room between the panels, so one panel's last time label does not run into the next one's first.
+    ggplot2::theme(panel.spacing = ggplot2::unit(2, "lines"))
   save_figure(.fig, "hz-phase-components")
   hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-phase-components.png"), "figure")
   .fig
@@ -1648,7 +1680,8 @@ if ("status" %in% names(resp)) {
 
 ```{r}
 #| label: fig-conservation
-#| fig-cap: "Expected minus observed events, accumulated to each event time. The dashed line is perfect agreement."
+#| fig-cap: "Expected minus observed events, accumulated to each event time. The dashed line is perfect agreement. Above
+#|   it the model expects more events than were observed (it overestimates); below it, fewer (it underestimates)."
 # The goodness-of-fit plot %hazplot drew from Conservation of Events: by time
 # tau, the rows have accrued sum_i H(min(t_i, tau)) expected events against the
 # observed count to tau. Conservation makes the two agree at the end of
@@ -1676,6 +1709,31 @@ if ("status" %in% names(resp)) {
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   save_figure(.fig, "hz-conservation")
   hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-conservation.png"), "figure")
+  .fig
+}
+```
+
+```{r}
+#| label: fig-observed-expected
+#| fig-cap: "Observed against expected events, each accumulated to the same event times as the figure above. The dashed
+#|   line is perfect agreement. Above it more events were observed than the model expects (it underestimates); below it,
+#|   fewer (it overestimates)."
+# The figure above, drawn the way hm draws its calibration: the two counts on
+# one scale, each event time a point on the path. The difference above is this
+# path's distance from the line, so the two cannot disagree; this one is read
+# at a glance, that one shows a small gap that this scale flattens.
+if ("status" %in% names(resp)) {
+  .lim <- c(0, 1.05 * max(.running$expected, .running$observed))
+  # The path starts where follow-up does, at no events of either kind.
+  .path <- rbind(data.frame(time = 0, expected = 0, observed = 0), .running)
+  .fig <- ggplot2::ggplot(.path, ggplot2::aes(x = .data$expected, y = .data$observed)) +
+    ggplot2::geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+    ggplot2::geom_step() +
+    ggplot2::coord_equal(xlim = .lim, ylim = .lim) +
+    ggplot2::labs(x = "Expected events", y = "Observed events") +
+    hvtiPlotR::theme_hv_manuscript(base_size = 12)
+  save_figure(.fig, "hz-observed-expected")
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-observed-expected.png"), "figure")
   .fig
 }
 ```
