@@ -276,7 +276,9 @@ if (length(.reserved)) {
 }
 .missing <- setdiff(c(START, STOP, EVENT, PREDICTORS), names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 # A forest splits a text column only as a factor, so text predictors are
 # converted here, and named, rather than left for the fit to refuse or coerce.

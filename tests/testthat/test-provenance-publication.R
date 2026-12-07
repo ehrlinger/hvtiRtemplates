@@ -1041,8 +1041,10 @@ test_that("a render held off by another names the job it is rendering and who st
   }
   err <- tryCatch(second_render(), error = conditionMessage)
   expect_match(err, "(process 101, rendering distributions/ac.dead.hz.qmd for jdoe)", fixed = TRUE)
-  expect_match(err, 'job_status("distributions/ac.dead.hz.qmd")', fixed = TRUE)
-  expect_match(err, "cancel_job(", fixed = TRUE)
+  # The calls name the job by its full path, so they work from any directory.
+  job <- encodeString(file.path(normalizePath(root, winslash = "/"), "distributions", "ac.dead.hz.qmd"), quote = '"')
+  expect_match(err, paste0("job_status(", job, ")"), fixed = TRUE)
+  expect_match(err, paste0("cancel_job(", job, ")"), fixed = TRUE)
   # A note left by an earlier owner is not read as this one's: after a takeover the
   # lock may hold the last render's note until the new owner writes its own.
   about <- file.path(.provenance_lock_path(root), "about.json")
@@ -1075,8 +1077,138 @@ test_that("a held-off render names the output_file run of the job holding the lo
     .provenance_owner_alive = function(owner) TRUE,
     .package = "hvtiRtemplates"
   ), error = conditionMessage))
-  expect_match(err, 'job_status("distributions/ac.dead.hz.qmd", output_file = "ac.dead.hz.M1000.html")', fixed = TRUE)
-  expect_match(err, 'cancel_job("distributions/ac.dead.hz.qmd", output_file = "ac.dead.hz.M1000.html")', fixed = TRUE)
+  job <- encodeString(file.path(normalizePath(root, winslash = "/"), "distributions", "ac.dead.hz.qmd"), quote = '"')
+  expect_match(err, paste0("job_status(", job, ', output_file = "ac.dead.hz.M1000.html")'), fixed = TRUE)
+  expect_match(err, paste0("cancel_job(", job, ', output_file = "ac.dead.hz.M1000.html")'), fixed = TRUE)
+})
+
+test_that("a held lock's hint reaches the holder's run from a directory outside the study", {
+  # render_job() may be called from any directory, and a study-relative path in the
+  # hint resolved against the reader's working directory, not the study.
+  root <- make_hook_study(withr::local_tempdir())
+  .install_provenance_hooks(root)
+  first <- list(pid = 101L, created = "1.000000")
+  second <- list(pid = 202L, created = "2.000000")
+  dir.create(file.path(root, "distributions"))
+  source <- file.path(root, "distributions", "ac.dead.hz.qmd")
+  writeLines("hvtiRtemplates:::.embed_provenance()", source)
+  out <- "ac.dead.hz.M1000.html"
+  # The job's own run and the output_file run, told apart by their states.
+  yaml::write_yaml(list(state = "cancelled"), .run_files(source)$status)
+  yaml::write_yaml(list(state = "finished", job = basename(source), output_file = out),
+                   .run_files(.run_key(source, out))$status)
+  withr::with_envvar(c(HVTI_OUTPUT_FILE = out), testthat::with_mocked_bindings(
+    .provenance_pre_render(root, inputs = source),
+    .provenance_render_owner = function() first,
+    .package = "hvtiRtemplates"
+  ))
+  err <- withr::with_envvar(c(HVTI_OUTPUT_FILE = NA), tryCatch(testthat::with_mocked_bindings(
+    .provenance_pre_render(root, inputs = source),
+    .provenance_render_owner = function() second,
+    .provenance_owner_alive = function(owner) TRUE,
+    .package = "hvtiRtemplates"
+  ), error = conditionMessage))
+  status_call <- regmatches(err, regexpr("job_status[(][^)]*[)]", err))
+  cancel_call <- regmatches(err, regexpr("cancel_job[(][^)]*[)]", err))
+  expect_length(status_call, 1L)
+  expect_identical(sub("^cancel_job", "job_status", cancel_call), status_call)
+  # Run as printed, from a directory outside the study, the call reads the holder's run.
+  st <- withr::with_dir(withr::local_tempdir(), {
+    eval(parse(text = sub("[)]$", ", quiet = TRUE)", status_call)), envir = asNamespace("hvtiRtemplates"))
+  })
+  expect_identical(st$state, "finished")
+})
+
+test_that("a released lock leaves nothing behind, its heartbeat stopped first (#723)", {
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  lock <- .provenance_lock_path(root)
+  removed <- character()
+  local_mocked_bindings(.provenance_render_owner = function() me,
+                        .unlink_dir = function(path) {
+                          # The heartbeat's file is gone before any folder is removed, so its loop has ended.
+                          expect_false(file.exists(.provenance_heartbeat_path(path, me)))
+                          removed <<- c(removed, path)
+                          unlink(path, recursive = TRUE)
+                        })
+  .acquire_provenance_lock(root)
+  .release_provenance_lock(root)
+  expect_false(dir.exists(lock))
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+  # The lock is renamed aside before it is removed, so its name is free whatever the removal meets.
+  expect_length(removed, 1L)
+  expect_true(startsWith(removed, paste0(lock, ".released-")))
+})
+
+test_that("a release whose folder a share holds open still frees the lock for the next render (#723)", {
+  # On the lri share a file still open as the lock was removed stayed as .nfsXXXX, the folder with it, and the
+  # empty, ownerless lock left behind refused every later render as "in progress".
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  nxt <- list(pid = 202L, created = "2.000000")
+  lock <- .provenance_lock_path(root)
+  held <- 99L
+  local_mocked_bindings(.race_sleep = function(s) NULL,
+                        .unlink_dir = function(path) {
+                          unlink(path, recursive = TRUE)
+                          if (held > 0L) {
+                            held <<- held - 1L
+                            dir.create(path)
+                            writeLines("", file.path(path, ".nfs0000000000000001"))
+                          }
+                        })
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_false(dir.exists(lock))
+  aside <- Sys.glob(paste0(lock, ".released-*"))
+  expect_length(aside, 1L)
+  # The next render takes the lock at once, and its release clears the folder the share has let go of.
+  held <- 0L
+  testthat::with_mocked_bindings({
+    expect_true(.acquire_provenance_lock(root))
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() nxt, .package = "hvtiRtemplates")
+  expect_false(dir.exists(lock))
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+
+  # The waits come after the sentinel is gone: a render that takes the freed lock meanwhile releases it in full.
+  held <- 99L
+  raced <- FALSE
+  local_mocked_bindings(.race_sleep = function(s) {
+    if (!raced) {
+      raced <<- TRUE
+      testthat::with_mocked_bindings({
+        expect_true(.acquire_provenance_lock(root))
+        .release_provenance_lock(root)
+      }, .provenance_render_owner = function() nxt, .package = "hvtiRtemplates")
+      expect_false(dir.exists(lock))
+      expect_false(dir.exists(.provenance_takeover_path(lock)))
+    }
+  })
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_true(raced)
+  expect_false(dir.exists(lock))
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+  held <- 0L
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+
+  # A share that lets go within the waits leaves nothing.
+  held <- 2L
+  testthat::with_mocked_bindings({
+    .acquire_provenance_lock(root)
+    .release_provenance_lock(root)
+  }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
+  expect_false(dir.exists(lock))
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
 })
 
 test_that("a lock whose render has exited is taken over", {
@@ -1264,13 +1396,20 @@ test_that("an old lock whose render never wrote its owner file refuses and is na
   dir.create(lock, recursive = TRUE)
   # Young: its render has only just created it.
   testthat::with_mocked_bindings(
-    expect_error(.acquire_provenance_lock(root), "Another Quarto render is in progress in this study. Wait", fixed = TRUE),
+    expect_error(.acquire_provenance_lock(root), paste0(
+      "Another Quarto render is in progress in this study (its render lock has no owner recorded yet). Wait for it ",
+      "to finish, then render again. If no Quarto render is running in this study, render again in a minute, and ",
+      "the lock it left will be named for you to delete."
+    ), fixed = TRUE),
     .provenance_render_owner = function() live,
     .package = "hvtiRtemplates"
   )
   Sys.setFileTime(lock, Sys.time() - 600)
   testthat::with_mocked_bindings(
-    expect_error(.acquire_provenance_lock(root), paste0("delete the directory ", lock), fixed = TRUE),
+    expect_error(.acquire_provenance_lock(root), paste0(
+      "no owner file and is over a minute old: a render stopped between creating the lock and recording itself. ",
+      "Check that no Quarto render is running in this study, on this node or any other, then delete the directory ", lock
+    ), fixed = TRUE),
     .provenance_render_owner = function() live,
     .rename_provenance_file = lock_never_moves(lock),
     .package = "hvtiRtemplates"
@@ -1292,7 +1431,7 @@ test_that("a render suspended between creating the lock and recording itself kee
       taker_tried <<- TRUE
       Sys.setFileTime(lock, Sys.time() - 600)
       testthat::with_mocked_bindings(
-        expect_error(.acquire_provenance_lock(root), paste0("delete the directory ", lock), fixed = TRUE),
+        expect_error(.acquire_provenance_lock(root), "no owner file and is over a minute old", fixed = TRUE),
         .provenance_render_owner = function() taker,
         .create_provenance_lock = real_create,
         .package = "hvtiRtemplates"

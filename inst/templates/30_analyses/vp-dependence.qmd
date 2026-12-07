@@ -305,7 +305,9 @@ if (length(.identifiers)) {
 }
 .missing <- setdiff(.cols, names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 .not_listed <- setdiff(ORDINAL, .cols)
 if (length(.not_listed)) {

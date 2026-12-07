@@ -235,7 +235,8 @@ EVENTS <- list()
 # The follow-up columns are drawn too, like any other column, but the ODS list
 # carries only dead and iv_dead: name an event's columns here to draw them.
 # A named column that is not in the data stops the render, and the error
-# lists every missing name at once.
+# lists every missing name at once. Column names are read in lowercase, so
+# name them that way: D_recovered in a CSV is d_recovered here.
 # GRID_NCOL by GRID_NROW panels make a page, and a page is drawn on the printed
 # page, 6.5 by 9 in: two panels across keep each one's title and year axis
 # readable at 8 pt, and more than two crowd them.
@@ -449,7 +450,7 @@ if (!is.null(ABBREVIATIONS) && (!(is.character(ABBREVIATIONS) || is.list(ABBREVI
 }
 unknown <- setdiff(c(X_VAR, VARIABLES, EXCLUDE), names(dc_data))
 if (length(unknown)) {
-  stop("Unknown EDA column(s): ", paste(unknown, collapse = ", "), ".",
+  stop("Unknown EDA column(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(dc_data)),
        if (isTRUE(X_VAR %in% unknown)) " Set X_VAR in the study choices to the study's reference date or year column.",
        call. = FALSE)
 }

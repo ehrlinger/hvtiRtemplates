@@ -30,6 +30,20 @@
   ifelse(cols %in% present | is.na(hit), cols, present[hit])
 }
 
+# The same lowercasing makes a study choice typed as the source spells it, such as
+# D_recovered, name no column, and an "unknown column" error alone does not say why
+# (#724). This is the sentence a template's error adds: the column each name was
+# meant for, or "" when no name differs from a column only in case. The choice
+# still stops the job, so what the author typed is never rewritten.
+.column_case_hint <- function(unknown, present) {
+  meant <- present[match(tolower(unknown), tolower(present))]
+  meant <- unique(meant[!is.na(meant)])
+  if (!length(meant)) return("")
+  # Only what read_built() lowercased is said to be read that way: a column kept in its own case is not.
+  lead <- if (all(meant == tolower(meant))) "Column names are read in lowercase" else "Column names must match in case"
+  paste0(" ", lead, ": did you mean ", paste0("\"", meant, "\"", collapse = ", "), "?")
+}
+
 # Direct identifiers no analysis job needs, matched on the whole column name
 # ignoring case. ccfid, MRN, eMRN, masterid (masterid0, masterid1) and a Social
 # Security number are dropped whatever the column holds. A patient name or contact detail is dropped only as
@@ -779,7 +793,8 @@
 #'
 #' @return A list:
 #'   \itemize{
-#'     \item `data`, the selected rows;
+#'     \item `data`, the selected rows, each column named in the study's
+#'       `labels_overrides.yml` carrying that label;
 #'     \item `record`, a data frame of `step` and `value` to
 #'       print, whose `"selection"` attribute holds the settings used. Its
 #'       `"Source"` row names the file read, the dated version for a
@@ -790,7 +805,9 @@
 #'       new file. A stale analysis set read in a draft gets a `"Note"`
 #'       row the same way. With `join`, rows name the joined dataset
 #'       and the rows read from it, count its records outside the cohort and
-#'       the cohort patients with none, and name the reduction;
+#'       the cohort patients with none, and name the reduction. When the
+#'       study has a `labels_overrides.yml` beside `_study.yml`, a
+#'       `"Labels"` row counts the columns it labeled;
 #'     \item `provenance`, the read's provenance record;
 #'     \item `provenance_join`, the joined dataset's provenance record,
 #'       naming the version read, or `NULL` without `join`;
@@ -967,8 +984,10 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
     }
     if (repeated) .stop_repeated_patients(kept$data, who$id, counts, imputation_col)
   }
+  labeled <- .apply_study_labels(kept$data, cfg$root)
+  kept$data <- labeled$data
   record <- .job_record(read$source, rows_read, who, ids$dropped, kept$steps, counts, notes = unique(notes),
-                        join = joined$summary)
+                        join = joined$summary, labels = labeled$applied)
   # Recorded in the order written, wherever each condition ran, so a downstream
   # job's WHERE in that order agrees.
   steps <- rbind(joined$summary$steps, kept$steps)[order(c(which(on_records), which(!on_records))), , drop = FALSE]
@@ -1421,7 +1440,8 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   })
 }
 
-.job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL) {
+.job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL,
+                        labels = NULL) {
   rows <- list(
     c("Source", source),
     c("Rows read", format(rows_read, big.mark = ",")),
@@ -1458,8 +1478,41 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
                                                        paste0(", in ", counts$imputations, " imputation",
                                                               if (counts$imputations != 1L) "s")
                                                      }))
+  if (!is.null(labels)) {
+    rows[[length(rows) + 1L]] <- c("Labels", paste0(.label_overrides_file, ", ", labels, " applied"))
+  }
   for (note in notes) rows[[length(rows) + 1L]] <- c("Note", note)
   data.frame(step = vapply(rows, `[[`, "", 1L), value = vapply(rows, `[[`, "", 2L))
+}
+
+# A study's labels_overrides.yml, at its root beside _study.yml, labels the columns it names in every job's data
+# (#726). hvtiRutilities::label_map() tells a job whose columns lack labels, as a joined CSV's do, to add one, and
+# apply_label_overrides() documents the file at the study root, but no job read it. Read here, it labels the cohort
+# and the joined columns alike, after the join and WHERE, so every template gets it. A name is matched ignoring case,
+# since the data's names are read in lowercase (#724). A name the data lacks is passed over without a word: one file
+# serves every job, and a joined dataset's columns are absent from a job that does not join it. Returns the data and
+# the number of columns labeled, NULL when the study has no such file.
+.label_overrides_file <- "labels_overrides.yml"
+
+.apply_study_labels <- function(d, root) {
+  path <- if (is.character(root) && length(root) == 1L) file.path(root, .label_overrides_file)
+  if (is.null(path) || !file.exists(path)) return(list(data = d, applied = NULL))
+  overrides <- .read_label_yaml(path, "label")
+  # The whole file is checked, not only the names this job's data has, so a malformed file fails in every job alike.
+  for (key in names(overrides)) {
+    label <- overrides[[key]]
+    if (!(is.character(label) || is.numeric(label)) || length(label) != 1L || is.na(label) || !nzchar(label)) {
+      stop(.label_overrides_file, " must give ", key, " one label as text.", call. = FALSE)
+    }
+  }
+  twice <- unique(tolower(names(overrides))[duplicated(tolower(names(overrides)))])
+  if (length(twice)) {
+    stop(.label_overrides_file, " names ", paste(twice, collapse = ", "), " more than once, in different cases. ",
+         "Column names are read in lowercase, so keep one entry for each.", call. = FALSE)
+  }
+  cols <- names(d)[match(tolower(names(overrides)), tolower(names(d)))]
+  for (i in which(!is.na(cols))) attr(d[[cols[[i]]]], "label") <- as.character(overrides[[i]])
+  list(data = d, applied = length(unique(cols[!is.na(cols)])))
 }
 
 # A downstream job reuses its upstream job's selection. A setting the job sets

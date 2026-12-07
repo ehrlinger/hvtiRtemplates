@@ -310,7 +310,7 @@ trend_long <- function(d, spec) {
   absent <- setdiff(spec$cols, names(d))
   if (length(absent)) {
     stop("TRENDS names column(s) not in the data: ",
-         paste(absent, collapse = ", "), call. = FALSE)
+         paste(absent, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(absent, names(d)), call. = FALSE)
   }
   labels <- if (is.null(spec$labels)) spec$cols else spec$labels
   if (length(labels) != length(spec$cols)) {

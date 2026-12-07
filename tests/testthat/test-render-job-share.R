@@ -78,6 +78,43 @@ test_that("a link this render placed is removed when Quarto stops before removin
   expect_false(dir.exists(dirname(.execute_results_dir(job))))
 })
 
+test_that("a job that fails in a chunk can be rendered again at once, on a share that holds the lock's files (#723)", {
+  # On lri a render that stopped in a chunk left the study's render lock as an empty folder with no owner, and the
+  # rerun a minute later was told another render was in progress. The render's own clean-up takes the lock over from
+  # the failed render and releases it; the share held a file inside, so the folder outlived the release.
+  skip_if_not_installed("quarto")
+  skip_on_os("windows")
+  job <- project_job()
+  project <- dirname(job)
+  lock <- .provenance_lock_path(project)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    # Quarto's pre-render hook takes the lock for its own process, which has exited by the time render_job() goes on.
+    .acquire_provenance_lock(project, owner = list(pid = 999999999L, created = sprintf("%d.000000", calls),
+                                                   host = Sys.info()[["nodename"]]))
+    stop("Unknown EDA column(s): D_recovered.")
+  }, .package = "quarto")
+  held <- 1L
+  local_mocked_bindings(.race_sleep = function(s) NULL,
+                        .unlink_dir = function(path) {
+                          unlink(path, recursive = TRUE)
+                          if (held > 0L) {
+                            held <<- held - 1L
+                            dir.create(path)
+                            writeLines("", file.path(path, ".nfs0000000000000001"))
+                          }
+                        })
+
+  expect_error(render_job(job), "Unknown EDA column(s): D_recovered.", fixed = TRUE)
+  expect_false(dir.exists(lock))
+  # The second render meets its own chunk's error, not the first render's lock.
+  expect_error(render_job(job), "Unknown EDA column(s): D_recovered.", fixed = TRUE)
+  expect_identical(calls, 2L)
+  expect_false(dir.exists(lock))
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+})
+
 test_that("a real execute-results folder is left alone, for the race path to settle", {
   skip_if_not_installed("quarto")
   skip_on_os("windows")

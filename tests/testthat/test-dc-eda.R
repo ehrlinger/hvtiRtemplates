@@ -414,6 +414,13 @@ test_that("a missing X_VAR stops and says where to set it", {
                fixed = TRUE)
 })
 
+test_that("a column named in the source's case says names are read in lowercase (#724)", {
+  env <- eda_spec_env(data.frame(year = 2001:2010, d_recovered = 0:9), VARIABLES = "D_recovered")
+  expect_error(eval(eda_chunk("spec"), env),
+               'Unknown EDA column(s): D_recovered. Column names are read in lowercase: did you mean "d_recovered"?',
+               fixed = TRUE)
+})
+
 test_that("dc-eda VARIABLES = NULL draws every column but ids, dates and exclusions, and says so", {
   spec <- eda_chunk("spec")
   env <- eda_spec_env(data.frame(year = 1:10, age = 41:50, patient_id = 11:20, op_date = Sys.Date() + 0:9,

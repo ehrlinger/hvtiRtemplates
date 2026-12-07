@@ -380,7 +380,11 @@ if (length(.leaks)) {
        call. = FALSE)
 }
 .missing <- setdiff(.predictors, names(d))
-if (length(.missing)) stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+if (length(.missing)) {
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
+}
 if (!length(.predictors)) stop("No predictors are left after EXCLUDE.", call. = FALSE)
 # The eligibility set's age cap, when it had one: the forests see the ages it judged,
 # and vt-survival_explain caps the age it re-reads by the same number (eligibility$age_cap).

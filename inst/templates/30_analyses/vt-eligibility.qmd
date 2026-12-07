@@ -329,7 +329,11 @@ if (length(.leaks)) {
        call. = FALSE)
 }
 .missing <- setdiff(.elig_vars, names(d))
-if (length(.missing)) stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
+if (length(.missing)) {
+  stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
+}
 if (!length(.elig_vars)) stop("No eligibility variables are left after EXCLUDE.", call. = FALSE)
 if (!is.null(AGE_CAP)) {
   if (!is.numeric(AGE_CAP) || length(AGE_CAP) != 1L || !is.finite(AGE_CAP) || is.null(names(AGE_CAP)) ||
@@ -1215,7 +1219,10 @@ if (is.null(KEY_VARS)) {
   cat("KEY_VARS is NULL, so no covariate is drawn.\n")
 } else {
   .missing <- setdiff(KEY_VARS, names(.d_read))
-  if (length(.missing)) stop("KEY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
+  if (length(.missing)) {
+    stop("KEY_VARS not in the data: ", paste(.missing, collapse = ", "), ".",
+         hvtiRtemplates:::.column_case_hint(.missing, names(.d_read)), call. = FALSE)
+  }
   .kv <- .d_read[!.no_arm, c(ARM, KEY_VARS), drop = FALSE]
   .kv[[ARM]] <- factor(.kv[[ARM]], ARMS)
   .num <- KEY_VARS[vapply(.kv[KEY_VARS], function(x) is.numeric(x) && !all(stats::na.omit(x) %in% c(0, 1)), logical(1L))]

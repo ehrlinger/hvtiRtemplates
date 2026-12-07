@@ -256,7 +256,8 @@ if (length(.carry_clash)) {
 }
 .carry_miss <- setdiff(CARRY, names(d))
 if (length(.carry_miss)) {
-  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".", call. = FALSE)
+  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.carry_miss, names(d)), call. = FALSE)
 }
 score <- data.frame(row = seq_len(nrow(d)), patient = match(d[[.id_col]], unique(d[[.id_col]])))
 score[c(START, TIME, EVENT)] <- d[c(START, TIME, EVENT)]
