@@ -797,6 +797,18 @@ test_that("uncommitted recovery keeps an unreplaced sidecar whose backup is gone
   expect_false(file.exists(.provenance_state_path(root)))
 })
 
+test_that("uncommitted recovery withholds an unreplaced sidecar whose backup is gone and output changed", {
+  root <- make_hook_study(withr::local_tempdir())
+  run <- abandon_before_replacement(root)
+  writeLines("new html", file.path(root, "managed.html"))
+  unlink(run$backup)
+
+  expect_warning(.recover_abandoned_render(root), "recorded output hash does not match", fixed = TRUE)
+
+  expect_false(file.exists(run$sidecar))
+  expect_false(file.exists(.provenance_state_path(root)))
+})
+
 test_that("uncommitted recovery still refuses a replaced sidecar whose backup is gone", {
   root <- make_hook_study(withr::local_tempdir())
   run <- abandon_before_replacement(root)
