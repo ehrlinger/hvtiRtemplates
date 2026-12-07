@@ -49,7 +49,10 @@ goes on in this order:
 2. The `hm` selection runner, `hm.<subject>.<type>.runner.R`, which `add_job()`
    writes beside the `hm` job. It reads `hz.rds`, screens the candidate
    covariates, and saves `hm-selection.rds`. It is a long run: start it with
-   `submit_job()`, not inside a render.
+   `submit_job()`, not inside a render. On Windows, where `submit_job()` cannot
+   start a runner, run `Rscript <folder>/hm.<subject>.<type>.runner.R` from a
+   terminal at the study root and leave that window open until it finishes. The
+   runner's opening comments give both commands in full.
 3. The `hm` job itself, which reads both `hz.rds` and `hm-selection.rds`. Render
    it only after the runner has finished; without the runner's file, its
    Selection section reports "not run".

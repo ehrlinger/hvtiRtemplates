@@ -49,7 +49,11 @@ significant.
 
 1. `ac`, then `hz`, which saves the `hz.rds` this job and its runner read.
 2. The runner, which screens the candidates and saves `hm-selection.rds`. It is
-   a long run: start it with `submit_job()` and wait for it to finish.
+   a long run: start it with `submit_job()` and wait for it to finish. On
+   Windows, where `submit_job()` cannot start a runner, run
+   `Rscript <folder>/hm.<subject>.<type>.runner.R` from a terminal at the study
+   root and leave that window open until it finishes. The runner's opening
+   comments give both commands in full.
 3. This job.
 
 Rendering before the runner has finished does not stop: the Selection section
