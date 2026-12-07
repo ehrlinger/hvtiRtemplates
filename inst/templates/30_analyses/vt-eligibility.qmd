@@ -404,7 +404,8 @@ for each flag names the variables the score is highest on.
 nearest patients in the arm rather than the one nearest, with every variable
 standardized by the arm's own spread (varPro's `outpro()`, `distancef = "knn"`).
 No outcome enters: the forest it is handed is grown without one, and every
-eligibility variable weighs the same. The arm's own patients are scored among
+eligibility variable weighs the same, a factor's columns sharing one variable's
+weight among them. The arm's own patients are scored among
 their fellow members, never against themselves, and the line is `OUTPRO_CUTOFF`,
 a quantile of those scores. A distance needs every value, so a patient missing
 one stops the job; read a completed imputation for it. A variable that never
@@ -716,6 +717,7 @@ vt_elig_imputeood <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivit
 # two-level factor as one 0/1 column, and a factor of more levels as one 0/1
 # column per level. One column for a binary variable, not two, so a sex mismatch
 # counts once. Encoded on every patient together, so each arm gets the same columns.
+# Attribute "variable" names the eligibility variable each column came from.
 vt_outpro_x <- function(x) {
   cols <- lapply(names(x), function(v) {
     col <- x[[v]]
@@ -726,13 +728,18 @@ vt_outpro_x <- function(x) {
     stats::setNames(as.data.frame(lapply(keep, function(l) as.numeric(col == l))), paste0(v, "_", keep))
   })
   out <- do.call(base::cbind, cols)
+  variable <- rep(names(x), vapply(cols, ncol, integer(1L)))
   names(out) <- make.names(names(out), unique = TRUE)
-  out
+  structure(out, variable = stats::setNames(variable, names(out)))
 }
 
 # The outpro judgment (varPro), with distancef = "knn": a patient's score is the
 # mean distance to their nearest patients in the arm, each variable standardized by
-# the arm's own mean and standard deviation, all weighted equally. The forest
+# the arm's own mean and standard deviation, every eligibility variable weighted
+# equally. outpro() squares the weights it is given and scales them to sum to 1,
+# so each of a factor's k columns gets 1 / sqrt(k): together they weigh what one
+# number or one binary does, and a many-level factor does not outweigh the rest.
+# The weights are set per arm, over the columns that vary in it. The forest
 # outpro() is handed is unsupervised, grown with no outcome, and the knn distance
 # never consults its trees; it carries the arm's data and variable list. outpro's
 # own variable selection would rank variables by their importance for an outcome,
@@ -757,8 +764,9 @@ vt_elig_outpro <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivity =
          "Read a completed imputation (IMPUTATION), or leave \"outpro\" out of ELIGIBILITY.", call. = FALSE)
   }
   cols <- names(x)
+  variable <- attr(x, "variable")
   # An unsupervised forest needs two variables. With one, a constant column is
-  # added for the forest alone; reduce = cols leaves it out of the distance.
+  # added for the forest alone; the weights below leave it out of the distance.
   if (length(cols) < 2L) x$.outpro_pad <- 0
   probs <- sort(unique(c(sensitivity, cutoff)))
   sens <- list()
@@ -772,13 +780,21 @@ vt_elig_outpro <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivity =
     }
     set.seed(seed)
     fit <- randomForestSRC::rfsrc(data = x[members, , drop = FALSE], ntree = ntree, seed = -abs(seed))
-    ref <- varPro::outpro(fit, distancef = "knn", reduce = cols)$distance
+    varying <- cols[vapply(x[members, cols, drop = FALSE], function(v) isTRUE(stats::sd(v) > 0), logical(1L))]
+    if (!length(varying)) {
+      stop("No eligibility variable varies within arm ", a, ", so outpro has no distance there. ",
+           "Leave \"outpro\" out of ELIGIBILITY.", call. = FALSE)
+    }
+    k <- table(variable[varying])
+    weights <- stats::setNames(1 / sqrt(as.numeric(k[variable[varying]])), varying)
+    set.seed(seed)
+    ref <- varPro::outpro(fit, distancef = "knn", reduce = weights)$distance
     if (!isTRUE(attr(ref, "knn.self.excluded"))) {
       stop("varPro::outpro() counted the arm's own patients among their neighbors, so arm ", a,
            "'s line would sit too low. Check the varPro version.", call. = FALSE)
     }
     set.seed(seed)
-    score <- varPro::outpro(fit, newdata = x[judged, , drop = FALSE], distancef = "knn", reduce = cols)$distance
+    score <- varPro::outpro(fit, newdata = x[judged, , drop = FALSE], distancef = "knn", reduce = weights)$distance
     got <- vt_cutoff_rows(a, ids[judged], as.numeric(ref), as.numeric(score), cutoff, probs, "outpro distance")
     sens[[a]] <<- got$sensitivity
     got$rows

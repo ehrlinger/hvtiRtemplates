@@ -275,7 +275,8 @@ agreed.
   check on 2026-12-07 (165 trained, 1000 scored, four variables) found 5.9%, so the choice rests on consistency.
   The reason names the variables the score is highest on. `vt_elig_outpro()` is varPro's `outpro()` with
   `distancef = "knn"` on an unsupervised `rfsrc()` forest of the arm, factors one-hot encoded (one column for a
-  binary), every variable weighted equally; the line is `OUTPRO_CUTOFF` (0.99), a quantile of the arm's scores
+  binary), every eligibility variable weighted equally through a named `reduce` (each of a factor's k
+  columns 1/sqrt(k), since `outpro()` squares and normalizes the weights, set per arm over the columns that vary); the line is `OUTPRO_CUTOFF` (0.99), a quantile of the arm's scores
   with each patient left out of their own neighbors. `outpro()` on a `uvarpro()` fit, the other outcome-blind
   route, is refused by varPro 3.4.0 ("requires a 'varpro' object or an 'rfsrc' object"). outpro needs every value
   observed and stops otherwise. Both carry a `sensitivity` attribute, shown in `tbl-cutoff-sensitivity` and saved

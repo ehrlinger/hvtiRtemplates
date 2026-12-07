@@ -451,3 +451,26 @@ test_that("vt-eligibility judges by impute.ood and outpro beside gower, and the 
   expect_equal(h$impute_ood$cutoff, 0.99)
   expect_setequal(h$outpro$sensitivity$arm, c("A", "B"))
 })
+
+test_that("outpro weighs each eligibility variable the same, however many columns a factor takes", {
+  skip_if_not_installed("varPro", "3.3.0")
+  withr::local_seed(46L)
+  withr::local_options(rf.cores = 1L, mc.cores = 1L)
+  h <- vt_helpers()
+  d <- withr::with_seed(46L, data.frame(ID = as.character(1:120), n = stats::rnorm(120), b = stats::rbinom(120, 1, 0.5),
+                                        g = factor(sample(c("u", "v", "w"), 120, replace = TRUE))))
+  used <- list()
+  real <- varPro::outpro
+  local_mocked_bindings(outpro = function(object, newdata, ...) {
+    got <- if (missing(newdata)) real(object, ...) else real(object, newdata, ...)
+    used[[length(used) + 1L]] <<- stats::setNames(got$distance.args$weights.used, got$selected.variables)
+    got
+  }, .package = "varPro")
+  h$vt_elig_outpro(d, c("n", "b", "g"), d$ID, rep(c("A", "B"), each = 60L), c("A", "B"), ntree = 5L)
+  expect_length(used, 4L)
+  for (w in used) {
+    expect_named(w, c("n", "b", "g_u", "g_v", "g_w"))
+    by_var <- tapply(w, c("n", "b", "g", "g", "g"), sum)
+    expect_equal(as.numeric(by_var), rep(1 / 3, 3L))
+  }
+})
