@@ -396,8 +396,12 @@ job.
 
 ```{r}
 #| label: tbl-audit
-#| tbl-cap: "Covariate storage and the conversion applied"
-audit <- covariate_audit(d, unlist(COVARIATES))
+#| tbl-cap: "Covariate storage, the conversion applied (★ automatic) and what each column needs next"
+# `action` is what was done; a star marks what covariates_to_numeric() below did
+# without being asked. `next_step` is what should happen: None, Check (look, the
+# rule cannot tell) or Remove (it cannot be a covariate).
+audit <- hvtiRtemplates:::.audit_next_step(covariate_audit(d, unlist(COVARIATES)), d,
+                                           response = c(START, TIME, EVENT), id = .up$selection$id)
 knitr::kable(audit, row.names = FALSE)
 
 # Fail rather than fit a model whose covariates are not what the job specifies.
@@ -419,12 +423,16 @@ dd <- covariates_to_numeric(d[unique(c(START, TIME, EVENT, unlist(COVARIATES)))]
 ```
 
 One column can be genuinely categorical, and there a factor is the right call.
-The `action` column records what was done to each one. Read it before you read
-any coefficient.
+The `action` column records what was done to each one, and a ★ marks an action
+taken automatically. The `next_step` column says what should happen next: a
+`Remove` is a column that cannot be a covariate, such as part of the response or
+the patient identifier, and a `Check` is one the rule cannot decide, such as a
+small whole-number column that may be a count or a set of categories. Read both
+before you read any coefficient.
 
 ```{r}
 #| label: tbl-collinear
-#| tbl-cap: "Candidate pairs at |r| >= 0.99"
+#| tbl-cap: "Candidate pairs at |r| >= 0.90, in three tiers"
 # What concept grouping structurally CANNOT catch. Grouping works on
 # transformations; two candidates that are the same information under unrelated
 # names share no affix relationship and are invisible to it.
@@ -432,18 +440,27 @@ any coefficient.
 # `male` and `female` are the case that got through a real screen: exact
 # complements, both offered, and 101 of 500 replicates selected BOTH. A design
 # holding both is singular, and nothing in the output said so.
-collinear <- pool_collinear_pairs(dd, unlist(COVARIATES))
+#
+# Reported from 0.90, not only at 0.99: a model with room for five covariates
+# spends one of them on a pair at 0.95 as surely as on a pair at 0.99, and
+# neither fit can say which of the two carries the effect.
+collinear <- pool_collinear_pairs(dd, unlist(COVARIATES), threshold = 0.90)
+collinear$tier <- cut(abs(collinear$r), c(0.90, 0.95, 0.99, Inf), right = FALSE,
+                      labels = c("0.90 to 0.95", "0.95 to 0.99", "0.99 or more"))
 if (nrow(collinear)) {
   knitr::kable(collinear, row.names = FALSE, digits = 4)
 } else {
-  knitr::kable(data.frame(result = "no candidate pair reaches |r| = 0.99"))
+  knitr::kable(data.frame(result = "no candidate pair reaches |r| = 0.90"))
 }
 ```
 
 An exact `complement` is a coding duplicate and one of the pair should simply
 not be a candidate. A high correlation between genuinely different measurements
 is a judgment call about what the model can identify — make it here, not after
-reading a coefficient.
+reading a coefficient. The `tier` says how close a pair is. At 0.99 or more the
+two are one variable as far as the model can tell. Below that the model can fit
+both, but the data say little about how to divide the effect between them, and a
+selection that keeps few covariates is the case where that matters most.
 
 ## Phases
 
@@ -697,7 +714,8 @@ if (length(.no_se)) {
 
 ```{r}
 #| label: tbl-estimates
-#| tbl-cap: "Covariate estimates with standard errors and hazard ratios per interquartile range, largest first"
+#| tbl-cap: "Covariate estimates with standard errors and hazard ratios per interquartile range, by phase, the largest
+#|   effect per IQR first"
 cf <- coef(reported)
 se <- se_of(reported)
 cov_names <- setdiff(names(cf), SHAPE_PARAMS)
@@ -713,6 +731,7 @@ iqr_of <- function(v) {
 iqr <- vapply(cov_names, iqr_of, numeric(1))
 
 est <- data.frame(
+  phase     = sub("[.].*$", "", cov_names),
   parameter = cov_names,
   estimate  = unname(cf[cov_names]),
   se        = unname(se[cov_names]),
@@ -723,15 +742,28 @@ est <- data.frame(
                              exp(cf[cov_names] * iqr), NA_real_)),
   row.names = NULL
 )
-knitr::kable(est[order(-abs(est$estimate)), ], digits = 6, row.names = FALSE)
+# Each phase's covariates together, in the fit's phase order, and within a phase
+# the largest effect first. Effect is the hazard ratio per IQR, either side of
+# 1: a raw coefficient's size depends on its covariate's units, so a creatinine
+# in mg/dL would outrank an age in years for no reason but the scale. A
+# covariate with no IQR to scale by follows the rest of its phase.
+est <- est[order(match(est$phase, unique(est$phase)), -abs(log(est$hr_per_iqr)), -abs(est$estimate)), ]
+knitr::kable(est, digits = 6, row.names = FALSE)
 ```
 
-### As the SAS listing prints them
+### On the fitting scale, with Wald tests
 
 The three tables a `%final` step's listing printed for the final model: its Parameter Estimate
 Summary, then the asymptotic covariance and correlation matrices. They are how a fit is checked
 against the SAS one, parameter by parameter, and the correlations say which estimates the data
 cannot separate.
+
+A shape parameter appears here on the scale it is estimated on, which `scale` names: `ln(mu)`,
+`ln(t_half)`, `ln(|nu|)` and so on. These are the scales of the `hz` job's table of the same name,
+so a shape compares with that table row for row. The `hz` job also prints its shapes on the
+natural scale, as `MUE`, `THALF` and the rest. The exponential of a value here is that natural
+value, or for `nu`, `m` and `eta` its size without its sign. A shape held at the `hz` estimate is
+not estimated and does not appear.
 
 ```{r}
 #| label: tbl-estimates-theta

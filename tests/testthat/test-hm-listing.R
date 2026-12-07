@@ -12,6 +12,15 @@ test_that("hm prints its free parameters by phase on PROC HAZARD's scale, with c
     hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-estimates-theta", "tbl-covariance", "tbl-correlation"), env)
   ))
   fit <- env$reported
+  # The covariate estimates: each phase's together, in the fit's order, the largest
+  # hazard ratio per IQR first within a phase, whichever side of 1 it falls.
+  est <- env$est
+  expect_identical(unique(est$phase), unique(sub("[.].*$", "", est$parameter)))
+  expect_false(is.unsorted(match(est$phase, unique(est$phase))))
+  for (p in unique(est$phase)) {
+    effect <- abs(log(est$hr_per_iqr[est$phase == p]))
+    expect_false(is.unsorted(rev(effect[is.finite(effect)])), label = p)
+  }
   ts <- env$theta_sas
   # Shapes held at hz are not estimated and are left out; each phase lists its 0 (mu) before its covariates.
   expect_identical(paste(ts$phase, ts$parameter), c("early E0", "early x1", "late L0", "late x1", "late age"))
