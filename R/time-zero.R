@@ -18,7 +18,8 @@
           format(one_day, digits = 4), "), one day in ", time, "'s unit. hazard() would drop a time of zero, as ",
           "PROC HAZARD does, and with it every death on the day of operation. The calibration, goodness of fit and ",
           "Kaplan-Meier overlay cannot take an interval-censored row, and place these events at one day. ",
-          "TemporalHazard does not apply Conservation of Events to a fit with an interval-censored row.",
+          "Conservation of Events, where it applies, counts each as one event, with its cumulative hazard at ONE_DAY, as PROC HAZARD ",
+          "counts an ICENSOR row.",
           call. = FALSE)
 }
 
