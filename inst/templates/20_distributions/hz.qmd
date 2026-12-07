@@ -42,6 +42,21 @@ only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. The estimates it saves are what
 `hm` then holds the shapes at while it tests covariate transforms, so `hm` is
 where a fixed value can be any number.
 
+**What comes next.** Once this job has rendered and saved `hz.rds`, the chain
+goes on in this order:
+
+1. `hp`, the figures over this fit, whenever they are wanted.
+2. The `hm` selection runner, `hm.<subject>.<type>.runner.R`, which `add_job()`
+   writes beside the `hm` job. It reads `hz.rds`, screens the candidate
+   covariates, and saves `hm-selection.rds`. It is a long run: start it with
+   `submit_job()`, not inside a render.
+3. The `hm` job itself, which reads both `hz.rds` and `hm-selection.rds`. Render
+   it only after the runner has finished; without the runner's file, its
+   Selection section reports "not run".
+
+`bh`, the bootstrap of the screen, is not a step in this chain. It runs beside
+`hm` with a runner of its own, and `hm` does not read its result.
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the

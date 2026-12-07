@@ -44,6 +44,19 @@ shape at the estimate `hz` reached, whatever number that is, and spends its fits
 on the covariates: which transform of each candidate enters, and whether it is
 significant.
 
+⚠️ **Before you render this job, run its selection runner.** `add_job()` wrote
+`hm.<subject>.<type>.runner.R` beside this file. The order is:
+
+1. `ac`, then `hz`, which saves the `hz.rds` this job and its runner read.
+2. The runner, which screens the candidates and saves `hm-selection.rds`. It is
+   a long run: start it with `submit_job()` and wait for it to finish.
+3. This job.
+
+Rendering before the runner has finished does not stop: the Selection section
+reports "not run" and the rest of the report is built without it, so render
+again once the runner is done. `bh`, the bootstrap of the screen, is a separate
+job with its own runner; this job does not need it and does not read it.
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
