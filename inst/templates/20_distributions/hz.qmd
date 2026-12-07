@@ -711,6 +711,22 @@ knitr::kable(data.frame(
 
 ### Fit 2 — did the starting point matter?
 
+The multiphase likelihood can have more than one optimum, and an optimizer
+stops at the one nearest where it starts. This check refits the model from three
+starting points and compares each log-likelihood with the reported fit's.
+
+As shipped, probe 1 starts exactly where the reported fit did, from `theta0`.
+Probe 2 moves every free parameter up by 0.5 on the scale the model fits it on,
+and probe 3 moves them down by 0.5. Fixed parameters never move, because a
+probe that moved one would fit a different model.
+
+Read the `vs_reported` column. Zero, to within 0.001, means the probe found the
+same optimum, so the start did not matter. A positive value means the probe
+found a higher likelihood and the reported fit is not the best one: re-seed
+`theta0` from it, as the note below the table says. A negative value from a
+converged probe is a lower optimum that the reported fit beats; nothing needs to
+change, but the likelihood has more than one optimum.
+
 ```{r}
 #| label: edit-multistart
 # The probes run at n_starts = 1 ON PURPOSE. Multi-start is what makes the
@@ -907,6 +923,11 @@ figure under *Fit against the data*, as a curve that leaves the Kaplan-Meier
 band, late for a missing constant phase or early for a missing early one. To
 test it, fit the alternative here.
 
+The check is off until `ALT_PHASES` names an alternative, and the report says
+so when it is skipped. That includes a constant phase: the shipped model has an
+early and a late phase, and a constant phase is tested only when you add one
+here.
+
 ```{r}
 #| label: alt-model-choices
 # Optional, and needs no edit: NULL skips the check. To compare a model with a
@@ -967,6 +988,12 @@ nested_by_mu <- function(big, small) {
   length(extra) == 1L && all(names(small) %in% names(big)) && identical(big[[extra]]$type, "constant") &&
     all(vapply(names(small), function(nm) same_phase(big[[nm]], small[[nm]]), logical(1)))
 }
+if (is.null(ALT_PHASES)) {
+  callout("note", "No alternative model was fitted", paste(
+    "`ALT_PHASES` is NULL, so this check was skipped and no phase was added or removed. A constant phase is not",
+    "tested unless one is named there. Read the figure under *Fit against the data* for a phase the model lacks."
+  ))
+}
 if (!is.null(ALT_PHASES) && !all(alt$converged)) {
   callout("caution", "The comparison is inconclusive", paste(
     "The", paste(alt$model[!alt$converged], collapse = " and "), "fit did not converge, so its log-likelihood",
@@ -1016,6 +1043,21 @@ if (!is.null(ALT_PHASES) && !all(alt$converged)) {
 only a conservation reference if it changes conservation *and nothing else*,
 and in practice these fits often add a covariate at the same time, which
 confounds the two changes.
+
+Conservation of events makes the fitted model expect exactly as many events as
+were observed. This section refits the same model without that constraint, to
+show how much the constraint is doing.
+
+The first table's `excess` column is the expected minus the observed events.
+For the conserved fit it is close to zero by design. For the unconserved fit it
+is the number of events the unconstrained model gets wrong. A fraction of one
+event means conservation barely changes the fit. Several events mean it is
+shaping the estimates, so compare the two fits before reading either.
+
+The second table splits the expected events by phase. The total row should
+match the observed count when conservation was applied; each phase row is how
+many events that phase accounts for, and its share of the total. A phase that
+accounts for almost none has left the model.
 
 ```{r}
 #| label: noconserve
@@ -1143,6 +1185,13 @@ if (any(.zero) && "status" %in% names(resp)) {
 
 ## Estimates
 
+The first table gives each parameter on its natural scale, the value the model
+uses: `MUE` and `MUL` are the early and late phases' rates, `THALF` the early
+phase's half-time in the units of TIME, and `NU`, `M` and `ETA` its shapes.
+`se_on_r_scale` is the standard error on the scale the model was fitted on,
+which `r_scale` names: a `log` row's standard error belongs to the parameter's
+logarithm, not to the estimate beside it.
+
 ```{r}
 #| label: edit-estimates
 cf <- coef(fit_det)
@@ -1220,7 +1269,13 @@ if (!se_available) {
 }
 ```
 
-### As the SAS listing prints them
+### On the fitting scale, with Wald tests
+
+The same free parameters on the scale each is estimated on, so that a standard
+error, its Wald Z and its p value can be read side by side. `scale` names that
+scale for each row, and `sas` gives the parameter's name in a PROC HAZARD
+listing, for a reader comparing the two. A held parameter is not estimated and
+does not appear.
 
 ```{r}
 #| label: tbl-estimates-theta
@@ -1310,6 +1365,13 @@ quantity that actually reaches a clinician.
 
 ## Fit against the data
 
+These figures lay the reported fit over the nonparametric estimates. They are
+the checks to make before `hp` or `hm` reads this fit. The bands are 68%, one
+standard error either side, and they belong to the parametric fit, not to the
+Kaplan-Meier or Nelson-Aalen estimate. The fit is adequate where the steps stay
+near the solid curve and inside its band. Where they leave it, the phase whose
+share rises there is the one to look at.
+
 ```{r}
 #| label: fig-fit
 #| fig-cap: "Parametric survival from the reported fit (solid) over the Kaplan-Meier estimate (dashed) and its 68% band (dotted).
@@ -1388,8 +1450,8 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard.png"), "figure")
 
 ```{r}
 #| label: fig-cumhaz
-#| fig-cap: "Cumulative hazard of the reported fit (solid) with its 68% confidence limits (dotted), and each phase's share
-#|   of it (dashed, one color per phase), over the Nelson-Aalen estimate (stepped)."
+#| fig-cap: "Cumulative hazard: the reported fit (solid) with its 68% confidence limits (dotted), each phase's share of it
+#|   (dashed, one color per phase), and the Nelson-Aalen estimate (stepped)."
 # The figure to read when the survival overlay above leaves its band: the
 # phase whose curve rises where the Nelson-Aalen step pulls away from the total
 # is the one misspecified. Decomposition is supported on the CUMULATIVE hazard

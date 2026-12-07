@@ -2,3 +2,10 @@
   `hz`, then the `hm` selection runner (`hm.<subject>.<type>.runner.R`, which writes
   `hm-selection.rds`), then `hm`. `hm` says to run the runner before rendering, and both
   say that `bh` runs beside `hm` and is not a step `hm` depends on.
+* `ac`'s manuscript figure titles its at-risk row "Number at risk".
+* `hz` explains its checks in the report, not only in the code: what the seed probes start from and how to read
+  `vs_reported`, what the `noconserve` refit shows and how to read `excess` and the expected-events table, what
+  each estimates column means, and what the fit-against-the-data figures and their 68% bands are for. The
+  "As the SAS listing prints them" table is now "On the fitting scale, with Wald tests". When `ALT_PHASES` is
+  NULL the report now says the alternative-model check was skipped, and that a constant phase is tested only when
+  one is named there.

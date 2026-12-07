@@ -1009,6 +1009,10 @@ km_figure <- function(strata = NULL, data = ac_data) {
   out[[2]]$coordinates$clip <- "off"
   # The count at 0 is centered on the axis, so the row's labels stand clear of it.
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
+  # The row is titled, as a journal figure titles it, so a reader knows the counts
+  # are patients still at risk at each tick and not events.
+  out[[2]] <- out[[2]] + ggplot2::labs(title = "Number at risk") +
+    ggplot2::theme(plot.title = ggplot2::element_text(size = 11), plot.title.position = "plot")
   out
 }
 

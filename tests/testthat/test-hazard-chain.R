@@ -569,9 +569,11 @@ test_that("hz compares the reported model with an alternative, by half the chi-s
   env <- hz_fit_run(last = "fit-deterministic")
   # The table is a knit_child(), which outside a render opens a device and a figure folder of its own.
   local_child_chunks()
-  # Off by default: nothing is fitted and nothing is printed.
-  out <- utils::capture.output(hazard_run("hz", c("alt-model-choices", "alt-model", "alt-verdict"), env))
-  expect_false(any(nzchar(out)))
+  # Off by default: nothing is fitted, and the report says the check was skipped (2026-12-07 check-in).
+  out <- paste(utils::capture.output(hazard_run("hz", c("alt-model-choices", "alt-model", "alt-verdict"), env)),
+               collapse = "\n")
+  expect_match(out, "No alternative model was fitted", fixed = TRUE)
+  expect_false(grepl("preferred", out, fixed = TRUE))
   expect_false(exists("fit_alt", envir = env, inherits = FALSE))
 
   hazard_run("hz", "alt-model-choices", env)

@@ -370,6 +370,8 @@ test_that("the manuscript figure's axes meet at (0, 0) and tick at the numbers a
     expect_identical(fig[[1]]$coordinates$clip, "on")
     # The counts at 0 and PLOT_MAX stand on the row's ends, and are drawn whole.
     expect_identical(fig[[2]]$coordinates$clip, "off")
+    # The 2026-12-07 check-in: the row is titled "Number at risk".
+    expect_identical(fig[[2]]$labels$title, "Number at risk")
   }
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
