@@ -31,6 +31,12 @@ format:
 <!-- EDIT: name the SAS job this replaces, and say what its %KAPLAN calls do.
      Replace this comment with that text. -->
 
+<!-- How to work this job: every line you must change carries an EDIT
+     marker (search for EDIT followed by a colon), and the report opens with a
+     DRAFT banner until none is left. A chunk labeled optional-, such as
+     optional-derive, works as shipped: search for optional- to find the
+     sections you may change, and change them only when the study needs to. -->
+
 An `ac` job is the first look at an outcome: the Kaplan-Meier life table,
 survival and patients at risk at the reporting horizons, the follow-up, the
 strata compared, and the figures read before any hazard model. Those are the
@@ -440,7 +446,7 @@ is made here and named in `DERIVED`. A grouping that more than one job needs
 belongs in the dataset build instead.
 
 ```{r}
-#| label: derive
+#| label: optional-derive
 # Optional: derive a grouping STRATA names that the dataset lacks, then name it
 # and its source in DERIVED in the study choices, so the table below reads one
 # against the other.
@@ -470,7 +476,7 @@ if (length(DERIVED)) {
   .miss <- setdiff(c(names(DERIVED), unname(DERIVED)), names(ac_data))
   if (length(.miss)) {
     stop("DERIVED names column(s) not in the data: ", paste(.miss, collapse = ", "),
-         ". Name each derived column and its source as the derive chunk made them.",
+         ". Name each derived column and its source as the optional-derive chunk made them.",
          hvtiRtemplates:::.column_case_hint(.miss, names(ac_data)), call. = FALSE)
   }
   derived_rows <- function(cat) {
@@ -1009,6 +1015,10 @@ km_figure <- function(strata = NULL, data = ac_data) {
   out[[2]]$coordinates$clip <- "off"
   # The count at 0 is centered on the axis, so the row's labels stand clear of it.
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
+  # The row is titled, as a journal figure titles it, so a reader knows the counts
+  # are patients still at risk at each tick and not events.
+  out[[2]] <- out[[2]] + ggplot2::labs(title = "Number at risk") +
+    ggplot2::theme(plot.title = ggplot2::element_text(size = 11), plot.title.position = "plot")
   out
 }
 

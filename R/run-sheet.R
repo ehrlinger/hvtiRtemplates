@@ -128,7 +128,8 @@
   datasets <- unique(vapply(assigns[names(assigns) == "DATASET"], .literal, character(1L)))
   list(name = sub("[.]qmd$", "", basename(file)), folder = basename(dirname(file)), file = file, src = src,
        layout = layout, calls = .template_calls(src, layout), bindings = .estimates_bindings(assigns),
-       dataset = if (length(datasets) == 1L) datasets else NA_character_, markers = .edit_marker_lines(src))
+       dataset = if (length(datasets) == 1L) datasets else NA_character_, markers = .edit_marker_lines(src),
+       optional_chunks = grep("^optional-", .qmd_chunks(src)$label, value = TRUE))
 }
 
 # The signatures the sheet reads arguments through, so a call is read the same
@@ -412,8 +413,8 @@
   for (i in which(up$route == "none" & !duplicated(up[c("file", "rebuild")]))) {
     who <- if (is.na(up$rebuild[i])) "the step that writes it" else up$rebuild[i]
     out <- c(out, if (optional) {
-      paste0("- **Optional: ", who, ".** It writes `", up$file[i], "`. This job reads it when it is there, and ",
-             "runs without it otherwise.")
+      paste0("- **Run ", who, " before you render.** It writes `", up$file[i], "`. This job still renders without ",
+             "it, but leaves out what it reads from that file, so a report rendered first is not the result.")
     } else {
       paste0("- **Run ", who, " first.** It writes `", up$file[i], "`, which this job reads.")
     })
@@ -476,7 +477,11 @@
     "## Outline", "",
     paste0("These are the job's own sections, in order. The detail lives in the template: the comments at each ",
            "`EDIT:` marker say what to set and why, and [Work a job](", .site,
-           "work-a-job.html#find-what-you-have-to-change) shows three ways to find them."), "",
+           "work-a-job.html#find-what-you-have-to-change) shows three ways to find them.",
+           if (length(facts$optional_chunks)) {
+             paste0(" A chunk labeled `optional-` (", paste0("`", facts$optional_chunks, "`", collapse = ", "),
+                    ") works as shipped: change it only when the study needs to.")
+           }), "",
     .sheet_outline(facts, graph), "",
     "## Run it", "", .sheet_run(facts),
     if (length(nxt)) c("", "## Where to go next", "", nxt))

@@ -3,7 +3,7 @@
 # tests, the follow-up summary, missing strata dropped as %KAPLAN drops them,
 # optional expected counts, and the figures.
 
-ac_chunks <- c("tbl-data", "tbl-cohort", "tbl-event-freq", "tbl-followup", "derive", "tbl-derive-check", "km-helpers",
+ac_chunks <- c("tbl-data", "tbl-cohort", "tbl-event-freq", "tbl-followup", "optional-derive", "tbl-derive-check", "km-helpers",
                "tbl-km-overall", "tbl-horizons", "km-strata", "km-figures", "fig-km-views", "fig-km-survival",
                "km-strata-figures")
 
@@ -132,7 +132,7 @@ test_that("ac's expected counts, when given, still stop an unreconciled cohort",
 
 test_that("ac's derivation check reads each derived category against its source", {
   skip_ac()
-  env <- ac_run(hazard_data(), labels = c("tbl-data", "tbl-cohort", "derive"))
+  env <- ac_run(hazard_data(), labels = c("tbl-data", "tbl-cohort", "optional-derive"))
   env$ac_data$age_grp <- 2L
   env$ac_data$age_grp[which(env$ac_data$age < 50)] <- 1L
   env$DERIVED <- c(age_grp = "age")
@@ -370,6 +370,8 @@ test_that("the manuscript figure's axes meet at (0, 0) and tick at the numbers a
     expect_identical(fig[[1]]$coordinates$clip, "on")
     # The counts at 0 and PLOT_MAX stand on the row's ends, and are drawn whole.
     expect_identical(fig[[2]]$coordinates$clip, "off")
+    # The 2026-12-07 check-in: the row is titled "Number at risk".
+    expect_identical(fig[[2]]$labels$title, "Number at risk")
   }
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
