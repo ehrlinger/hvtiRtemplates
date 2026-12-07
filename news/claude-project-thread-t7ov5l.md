@@ -1,0 +1,9 @@
+* A render that fails in a chunk no longer leaves the study's render lock behind on a network share, where the
+  next render was told "Another Quarto render is in progress" with nothing running (#723). `render_job()`'s
+  clean-up takes the lock over from the failed render and releases it; on the lri share a file still open inside
+  kept the folder from going, and it was left empty with no owner. A release now stops its heartbeat first and
+  renames the lock aside before removing it, so the lock's name is free at once; a folder the share still holds
+  is removed by the next release. A lock with no owner recorded now says so, and says how to clear it if no render
+  is running, rather than only that a render is in progress.
+* The `job_status()` and `cancel_job()` calls a held-off render suggests name the holding job by its full path,
+  so they work from any working directory, not only from the study root.
