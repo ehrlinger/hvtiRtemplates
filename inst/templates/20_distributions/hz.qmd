@@ -1235,21 +1235,33 @@ fit_nc_x <- cross_fit(FALSE, fit_det)
 # How far the unconstrained likelihood rises from `theta`: its slope over the
 # free parameters by central differences, then the best of three short steps
 # along it. hzr_evaluate() scores the likelihood at parameters supplied, and
-# fit_nc's model is the unconserved one. A slope the likelihood cannot be
-# evaluated across, a shape at its bound, counts as flat. NA where it cannot be
-# evaluated at `theta` itself, so the verdict says it could not decide. No fit is run.
+# fit_nc's model is the unconserved one. No fit is run.
+#
+# At a bound, a shape such as nu near 0, the likelihood can be evaluated on one
+# side only, and a central difference there is NaN even where the likelihood
+# rises. So the feasible side's one-sided difference is used: it counts when the
+# likelihood rises into the feasible side, and is zero when it falls away from
+# the bound, as it does at a maximum on the bound. Where neither side, or the
+# point itself, or every step can be evaluated, the result is NA: the check could
+# not decide, and the verdict says so rather than call the fit a maximum.
 rise <- function(theta, h = 1e-5, steps = c(0.01, 0.03, 0.1)) {
   ll_at <- function(x) suppressWarnings(hzr_evaluate(fit_nc, x)$logLik)
   base <- ll_at(theta)
   if (!is.finite(base)) return(NA_real_)
   slope <- vapply(which(free), function(j) {
     e <- replace(0 * theta, j, h)
-    (ll_at(theta + e) - ll_at(theta - e)) / (2 * h)
+    fwd <- ll_at(theta + e)
+    bwd <- ll_at(theta - e)
+    if (is.finite(fwd) && is.finite(bwd)) return((fwd - bwd) / (2 * h))
+    if (is.finite(fwd)) return(max(0, (fwd - base) / h))
+    if (is.finite(bwd)) return(min(0, (base - bwd) / h))
+    NA_real_
   }, numeric(1))
-  slope[!is.finite(slope)] <- 0
+  if (anyNA(slope)) return(NA_real_)
   if (!any(slope != 0)) return(0)
   step <- replace(0 * theta, which(free), slope / sqrt(sum(slope^2)))
   up <- vapply(steps, function(s) ll_at(theta + s * step), numeric(1)) - base
+  if (!any(is.finite(up))) return(NA_real_)
   max(0, up[is.finite(up)])
 }
 ```
@@ -1290,21 +1302,22 @@ up <- cross_table$rises[3:4]
 # above `best_u` says conservation costs nothing that the fits can find. The rise
 # is a short straight step, so it can miss a curved ridge (nu -> 0 with m -> Inf);
 # the conserved fit sent along that ridge is what catches it there.
+# A rise the check could not compute adds nothing to that bound.
 best_c <- max(ll[1:2])
-best_u <- max(ll[3:4] + up)
+best_u <- max(ll[3:4] + ifelse(is.na(up), 0, up))
 cost <- best_u - best_c
 short <- which(up > tol_x)
 knitr::kable(data.frame(
   question = c("Do the two conserved fits agree?", "Do the two unconserved fits agree?",
                "Is each unconserved fit a maximum?", "Best unconserved minus best conserved log-likelihood"),
   answer = c(format(abs(ll[[2L]] - ll[[1L]]) <= tol_x), format(abs(ll[[4L]] - ll[[3L]]) <= tol_x),
-             if (anyNA(up)) "not computed" else format(!length(short)),
-             if (anyNA(ll) || anyNA(up)) "not computed" else format(cost, digits = 4))
+             if (anyNA(up)) "could not be checked" else format(!length(short)),
+             if (anyNA(ll)) "not computed" else format(cost, digits = 4))
 ), row.names = FALSE)
 if (!conservation$applied[[1L]]) {
   callout("note", "No gap to explain",
           "Conservation was not applied to the reported fit, so the conserved and unconserved fits are one model.")
-} else if (anyNA(ll) || anyNA(up)) {
+} else if (anyNA(ll)) {
   callout("caution", "A cross-started fit did not fit",
           paste("The table shows `NA` for it, so the check cannot say whether the gap is the constraint.",
                 "Raise `maxit` in `noconserve-cross`, or re-seed `theta0`, and render again."))
@@ -1326,9 +1339,17 @@ if (!conservation$applied[[1L]]) {
     callout("important", "The gap is the constraint", c(
       sprintf(paste("The unconstrained likelihood reaches %s%.4g above the best conserved fit, and the conserved fit",
                     "started at the unconserved estimates did not follow it there. Conservation is shaping the",
-                    "estimates."), if (length(short)) "at least " else "", cost),
+                    "estimates."), if (length(short) || anyNA(up)) "at least " else "", cost),
       paste("Compare the two fits before reading either, and say in the Model section that the reported fit is",
             "constrained below the maximum of the likelihood.")
+    ))
+  } else if (anyNA(up)) {
+    callout("caution", "The slope check could not decide", c(
+      sprintf(paste("The likelihood could not be evaluated on either side of a parameter at the unconserved fit from",
+                    "%s, typically a shape at its bound, so the check cannot say whether that fit is a maximum."),
+              paste(cross_table$start[2L + which(is.na(up))], collapse = " and from ")),
+      paste("Without that it cannot tell the constraint from a second optimum. Read the two fits as they stand, and",
+            "say in the Model section that the comparison was inconclusive.")
     ))
   } else if (max(ll) - min(ll) <= tol_x && !length(short)) {
     callout("tip", "Conservation costs nothing here",

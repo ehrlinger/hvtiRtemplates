@@ -6,3 +6,6 @@
   the constraint. The verdict never reads `converged`: an unconserved fit started at conserved estimates can stop
   there and report converged (TemporalHazard#787), so the new `rises` column measures how far the unconstrained
   likelihood still climbs from each unconserved fit, with `hzr_evaluate()` and no further fit.
+  At a shape's bound, such as `nu` near 0, the slope is taken from the side the likelihood can be evaluated on,
+  and where it cannot be evaluated the report says the check could not decide rather than call the fit a
+  maximum.

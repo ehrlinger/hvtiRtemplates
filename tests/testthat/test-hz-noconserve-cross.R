@@ -153,3 +153,49 @@ test_that("hz finds that conservation costs nothing on exact data, where the con
   expect_false(grepl("The gap is", out, fixed = TRUE))
   expect_false(grepl("is not a maximum", out, fixed = TRUE))
 })
+
+test_that("hz's slope check uses the feasible side at a bound, and says when it cannot decide", {
+  # rise() alone, on a likelihood written out by hand: hzr_evaluate() is replaced in the chunk's environment, and
+  # hazard() fails, so the chunk's two cross fits are NULL and no model is fitted.
+  env <- new.env(parent = globalenv())
+  env$free <- c(TRUE, TRUE)
+  env$hazard <- function(...) stop("no fit in this test")
+  env$fit_nc <- env$fit_det <- list(fit = list(theta = c(a = 0, b = 0)))
+  hazard_run("hz", "noconserve-cross", env)  # nolint: object_usage_linter.
+  loglik <- function(f) env$hzr_evaluate <- function(object, x) list(logLik = f(unname(x)))
+  # `a` is a shape at its bound, 0: the likelihood is NaN below it, so a central difference in `a` is NaN.
+  loglik(function(x) if (x[[1L]] < 0) NaN else -(x[[1L]] - 1)^2 - x[[2L]]^2)
+  # It rises into the feasible side, so the point is not a maximum.
+  expect_gt(env$rise(c(a = 0, b = 0)), 0.01)
+  # It falls away from the bound: a maximum on the bound.
+  loglik(function(x) if (x[[1L]] < 0) NaN else -(x[[1L]] + 1)^2 - x[[2L]]^2)
+  expect_equal(env$rise(c(a = 0, b = 0)), 0)
+  # Neither side can be evaluated, nor can the point itself: the check cannot decide.
+  loglik(function(x) if (x[[1L]] != 0) NaN else -x[[2L]]^2)
+  expect_true(is.na(env$rise(c(a = 0, b = 0))))
+  loglik(function(x) NaN)
+  expect_true(is.na(env$rise(c(a = 0, b = 0))))
+})
+
+test_that("hz's verdict says it cannot decide when a slope check could not, unless the gap settles it anyway", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  withr::local_package("TemporalHazard")
+  phases <- list(early = TemporalHazard::hzr_phase("cdf", t_half = 0.3, nu = 1, m = -0.5),
+                 const = TemporalHazard::hzr_phase("constant"))
+  env <- noconserve_cross_run(noconserve_778(), phases, c(log(1), log(0.3), 1, -0.5, log(0.1)))
+  x <- env$fit_det$fit$objective
+  # Two fits that tie, one of them unchecked: it may have stopped short, so nothing is decided.
+  env$cross_table$logLik <- c(x, x, x - 0.5, x)
+  env$cross_table$rises[3:4] <- c(0, NA)
+  out <- noconserve_verdict(env)
+  expect_match(out, "The slope check could not decide", fixed = TRUE)
+  expect_match(out, "the unconserved fit from conserved estimates", fixed = TRUE)
+  expect_false(grepl("The gap is", out, fixed = TRUE))
+  expect_false(grepl("costs nothing", out, fixed = TRUE))
+  # An unconserved fit above the conserved ones settles it without the check: the gap is at least the constraint.
+  env$cross_table$logLik <- c(x, x, x + 1, x)
+  out <- noconserve_verdict(env)
+  expect_match(out, "The gap is the constraint", fixed = TRUE)
+  expect_match(out, "reaches at least", fixed = TRUE)
+})
