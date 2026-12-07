@@ -1057,8 +1057,10 @@ show how much the constraint is doing.
 The first table's `excess` column is the expected minus the observed events.
 For the conserved fit it is close to zero by design. For the unconserved fit it
 is the number of events the unconstrained model gets wrong. A fraction of one
-event means conservation barely changes the fit. Several events mean it is
-shaping the estimates, so compare the two fits before reading either.
+event means conservation barely changes the fit. Several events, or a large gap
+between the two log-likelihoods, need not mean conservation is shaping the
+estimates: the two fits may have stopped at two different optima. The
+cross-start check at the end of this section says which.
 
 The second table splits the expected events by phase. The total row should
 match the observed count when conservation was applied; each phase row is how
@@ -1186,6 +1188,198 @@ if (any(.zero) && "status" %in% names(resp)) {
     "table and the expected-minus-observed figure count them as exact events at ", .day, ", the upper bound of ",
     "that interval. The counts approximate the fitted likelihood rather than reproduce it.", .unconserved
   ))
+}
+```
+
+**Is the gap the constraint, or a second optimum?** The two fits above both
+start from `theta0`, and the multiphase likelihood can have more than one
+optimum, so a gap between them can mean either of two things. This check
+refits each model from the other's estimates: the conserved model from the
+unconserved fit's, and the unconserved model from the conserved fit's.
+
+Read the `vs_reported` column, each fit's log-likelihood minus the reported
+fit's. If the conserved fit started at the unconserved estimates reaches the
+unconserved log-likelihood, conservation costs nothing there, and the gap is a
+second optimum: report the better fit. If it stays below, the gap is the
+constraint.
+
+`rises` is how far the unconstrained likelihood climbs in a short step from an
+unconserved fit, along its slope. At a maximum it is zero. An unconserved fit
+can report `converged` at a point where it is not
+([TemporalHazard#787](https://github.com/ehrlinger/temporal_hazard/issues/787)),
+so the verdict reads `rises`, never that flag.
+
+```{r}
+#| label: noconserve-cross
+# One start each, as the probes in Fit 2 run: a single start goes where it is
+# sent, which is the point. A conserved fit sent to the unconserved optimum says
+# whether conservation can reach it. An unconserved fit sent to the conserved
+# optimum says whether the unconserved surface rises from there.
+#
+# Neither cross fit settles it alone, and `converged` cannot referee them.
+# Measured on 2026-12-07: on one study the conserved fit started at the
+# unconserved estimates reached them to 2e-7, so the 0.77 gap from theta0 was two
+# optima (TemporalHazard#754). On wide intervals an unconserved fit started at
+# the conserved estimates stayed there and reported converged with a score of 14
+# (TemporalHazard#787), which shows no gap where the constraint costs 1.4.
+cross_fit <- function(conserve, from) {
+  f <- try(hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
+                  phases = phases, theta = from$fit$theta, fit = TRUE,
+                  control = list(conserve = conserve,
+                                 n_starts = 1, maxit = 2000)), silent = TRUE)
+  if (inherits(f, "try-error")) NULL else f
+}
+fit_det_x <- cross_fit(TRUE, fit_nc)
+fit_nc_x <- cross_fit(FALSE, fit_det)
+
+# How far the unconstrained likelihood rises from `theta`: its slope over the
+# free parameters by central differences, then the best of three short steps
+# along it. hzr_evaluate() scores the likelihood at parameters supplied, and
+# fit_nc's model is the unconserved one. No fit is run.
+#
+# At a bound, a shape such as nu near 0, the likelihood can be evaluated on one
+# side only, and a central difference there is NaN even where the likelihood
+# rises. So the feasible side's one-sided difference is used: it counts when the
+# likelihood rises into the feasible side, and is zero when it falls away from
+# the bound, as it does at a maximum on the bound. Where neither side, or the
+# point itself, or every step can be evaluated, the result is NA: the check could
+# not decide, and the verdict says so rather than call the fit a maximum.
+rise <- function(theta, h = 1e-5, steps = c(0.01, 0.03, 0.1)) {
+  ll_at <- function(x) suppressWarnings(hzr_evaluate(fit_nc, x)$logLik)
+  base <- ll_at(theta)
+  if (!is.finite(base)) return(NA_real_)
+  slope <- vapply(which(free), function(j) {
+    e <- replace(0 * theta, j, h)
+    fwd <- ll_at(theta + e)
+    bwd <- ll_at(theta - e)
+    if (is.finite(fwd) && is.finite(bwd)) return((fwd - bwd) / (2 * h))
+    if (is.finite(fwd)) return(max(0, (fwd - base) / h))
+    if (is.finite(bwd)) return(min(0, (base - bwd) / h))
+    NA_real_
+  }, numeric(1))
+  if (anyNA(slope)) return(NA_real_)
+  if (!any(slope != 0)) return(0)
+  step <- replace(0 * theta, which(free), slope / sqrt(sum(slope^2)))
+  up <- vapply(steps, function(s) ll_at(theta + s * step), numeric(1)) - base
+  if (!any(is.finite(up))) return(NA_real_)
+  max(0, up[is.finite(up)])
+}
+```
+
+```{r}
+#| label: tbl-noconserve-cross
+#| tbl-cap: "The conserved and unconserved fits, each from theta0 and from the other's estimates"
+# `rises` is left empty for a conserved fit: it is held off the unconstrained
+# maximum on purpose, so a rise there is the constraint, which the verdict
+# measures against the unconserved fits instead.
+.cross <- list(fit_det, fit_det_x, fit_nc, fit_nc_x)
+cross_table <- data.frame(
+  conserve  = c(TRUE, TRUE, FALSE, FALSE),
+  start     = c("theta0 (reported)", "unconserved estimates", "theta0", "conserved estimates"),
+  logLik    = vapply(.cross, function(f) if (is.null(f)) NA_real_ else f$fit$objective, numeric(1))
+)
+cross_table$vs_reported <- cross_table$logLik - fit_det$fit$objective
+cross_table$converged <- vapply(.cross, function(f) if (is.null(f)) NA else isTRUE(f$fit$converged), logical(1))
+cross_table$rises <- c(NA, NA, vapply(.cross[3:4], function(f) if (is.null(f)) NA_real_ else rise(f$fit$theta),
+                                      numeric(1)))
+knitr::kable(cross_table, digits = 6, row.names = FALSE)
+```
+
+```{r}
+#| label: noconserve-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+# Two log-likelihoods within `tol_x` are the same optimum, and a rise within it
+# is flat. It is ten times Fit 2's `tol`: a fit near the nu -> 0 ridge moves
+# about 0.002 between starts of one optimum (TemporalHazard#778's data), and the
+# gaps this check separates were 0.77 and 1.42.
+tol_x <- 0.01
+ll <- cross_table$logLik
+up <- cross_table$rises[3:4]
+# An unconserved fit that is not a maximum still bounds the unconserved maximum
+# from below, by its log-likelihood plus the rise found from it. So does every
+# conserved fit, which scores the same likelihood: a best conserved fit at or
+# above `best_u` says conservation costs nothing that the fits can find. The rise
+# is a short straight step, so it can miss a curved ridge (nu -> 0 with m -> Inf);
+# the conserved fit sent along that ridge is what catches it there.
+# A rise the check could not compute adds nothing to that bound.
+best_c <- max(ll[1:2])
+best_u <- max(ll[3:4] + ifelse(is.na(up), 0, up))
+cost <- best_u - best_c
+short <- which(up > tol_x)
+knitr::kable(data.frame(
+  question = c("Do the two conserved fits agree?", "Do the two unconserved fits agree?",
+               "Is each unconserved fit a maximum?", "Best unconserved minus best conserved log-likelihood"),
+  answer = c(format(abs(ll[[2L]] - ll[[1L]]) <= tol_x), format(abs(ll[[4L]] - ll[[3L]]) <= tol_x),
+             if (anyNA(up)) "could not be checked" else format(!length(short)),
+             if (anyNA(ll)) "not computed" else format(cost, digits = 4))
+), row.names = FALSE)
+if (!conservation$applied[[1L]]) {
+  callout("note", "No gap to explain",
+          "Conservation was not applied to the reported fit, so the conserved and unconserved fits are one model.")
+} else if (anyNA(ll)) {
+  callout("caution", "A cross-started fit did not fit",
+          paste("The table shows `NA` for it, so the check cannot say whether the gap is the constraint.",
+                "Raise `maxit` in `noconserve-cross`, or re-seed `theta0`, and render again."))
+} else {
+  # The reported fit is not the best conserved optimum: the cross fit beat it.
+  if (ll[[2L]] - ll[[1L]] > tol_x) {
+    new_theta <- coef(fit_det_x)
+    values <- format(unname(new_theta), digits = 8)
+    commas <- c(rep(",", length(values) - 1L), " ")
+    callout("warning", "The reported fit is not the best conserved optimum", c(
+      sprintf(paste("The conserved fit started at the unconserved estimates reached a log-likelihood %.4g higher",
+                    "than the reported fit, so the reported fit sits on a lower optimum."), ll[[2L]] - ll[[1L]]),
+      "**Re-seed `theta0` from it** in the study choices, and render again. Its estimates, in `theta0`'s order:",
+      paste0("```r\ntheta0 <- c(\n", paste0("  ", values, commas, "  # ", names(new_theta), collapse = "\n"),
+             "\n)\n```")
+    ))
+  }
+  if (cost > tol_x) {
+    callout("important", "The gap is the constraint", c(
+      sprintf(paste("The unconstrained likelihood reaches %s%.4g above the best conserved fit, and the conserved fit",
+                    "started at the unconserved estimates did not follow it there. Conservation is shaping the",
+                    "estimates."), if (length(short) || anyNA(up)) "at least " else "", cost),
+      paste("Compare the two fits before reading either, and say in the Model section that the reported fit is",
+            "constrained below the maximum of the likelihood.")
+    ))
+  } else if (anyNA(up)) {
+    callout("caution", "The slope check could not decide", c(
+      sprintf(paste("The likelihood could not be evaluated on either side of a parameter at the unconserved fit from",
+                    "%s, typically a shape at its bound, so the check cannot say whether that fit is a maximum."),
+              paste(cross_table$start[2L + which(is.na(up))], collapse = " and from ")),
+      paste("Without that it cannot tell the constraint from a second optimum. Read the two fits as they stand, and",
+            "say in the Model section that the comparison was inconclusive.")
+    ))
+  } else if (max(ll) - min(ll) <= tol_x && !length(short)) {
+    callout("tip", "Conservation costs nothing here",
+            sprintf(paste("All four fits reach the same log-likelihood within %g. Conservation does not move the",
+                          "estimates, and the start did not matter."), tol_x))
+  } else {
+    callout("important", "The gap is a second optimum, not the constraint", c(
+      sprintf(paste("The four fits span %.4g in log-likelihood, but the best conserved fit reaches or passes the",
+                    "best unconserved one within %g. Conservation costs nothing at that optimum: the gap is two",
+                    "local maxima of the likelihood, not the constraint."), max(ll) - min(ll), tol_x),
+      if (cost < -tol_x) {
+        sprintf(paste("The best conserved fit is even %.4g above every unconserved fit. The unconstrained",
+                      "likelihood is at least as high there, so the unconserved fits stopped short, typically on a",
+                      "ridge where a shape runs toward its limit, and conservation is not what holds the fit down."),
+                -cost)
+      },
+      paste("**Report the better one.**", if (ll[[2L]] - ll[[1L]] > tol_x) {
+        "That is the conserved fit the warning above names: re-seed `theta0` from it."
+      } else {
+        "That is the reported fit."
+      }, "Say in the Model section that the likelihood has more than one optimum, and which one is reported.")
+    ))
+  }
+  for (i in short) {
+    body <- paste0(sprintf("The likelihood rises %.4g in a short step from it", up[[i]]),
+                   if (isTRUE(cross_table$converged[[i + 2L]])) ", though it reports converged (TemporalHazard#787)",
+                   ". Its log-likelihood is where the optimizer stopped, and the verdict counts it only with that",
+                   " rise added.")
+    callout("note", sprintf("The unconserved fit from %s is not a maximum", cross_table$start[[i + 2L]]), body)
+  }
 }
 ```
 
