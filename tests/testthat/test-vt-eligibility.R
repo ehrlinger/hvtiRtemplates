@@ -329,3 +329,125 @@ test_that("vt-survival_fit refuses an eligibility set judged on another imputati
   expect_error(vt_fit_first(data = rbind(d1, d2), choices = ch, elig = elig),
                "judged on imp = 1, and this job reads imp = 2", fixed = TRUE)
 })
+
+# impute.ood and outpro: two arms on three variables, one arm B patient far outside arm A in x (iso_data()), and
+# five patients with no arm, judged against both arms.
+ood_arm <- c(rep(c("A", "B"), c(150L, 85L)), rep(NA, 5L))
+ood_cols <- c("ID", "method", "arm", "nn_id", "distance", "reference", "ratio", "in_distribution", "reason")
+
+test_that("impute.ood keeps vt_ood's row shape, judges per arm and flags the planted patient", {
+  skip_if_not_installed("randomForestSRC", "3.8.0")
+  withr::local_seed(41L)
+  withr::local_options(rf.cores = 1L, mc.cores = 1L)
+  h <- vt_helpers()
+  d <- iso_data()
+  r <- h$vt_elig_imputeood(d, c("x", "y", "g"), d$ID, ood_arm, c("A", "B"), seed = 1L, ntree = 25L)
+  expect_named(r, ood_cols)
+  # A treated patient once, against the other arm; a patient with no arm against both.
+  expect_equal(nrow(r), 235L + 2L * 5L)
+  treated <- !is.na(ood_arm[match(r$ID, d$ID)])
+  expect_true(all(r$arm[treated] != ood_arm[match(r$ID[treated], d$ID)]))
+  expect_setequal(r$arm[!treated], c("A", "B"))
+  expect_identical(r$in_distribution, !(r$distance > r$reference))
+  expect_true(all(is.na(r$nn_id)))
+  far <- r[r$ID == "161", ]
+  expect_false(far$in_distribution)
+  expect_match(far$reason, "impute.ood score .* above A's 0.99 quantile .*; highest on x \\(")
+  # A typical patient is kept, with no reason.
+  expect_true(r$in_distribution[r$ID == "200"])
+  expect_true(all(r$reason[r$in_distribution] == ""))
+  s <- attr(r, "sensitivity")
+  expect_equal(s$quantile, rep(c(0.95, 0.99, 0.995), 2L))
+  for (a in c("A", "B")) expect_equal(s$cutoff[s$arm == a & s$quantile == 0.99], unique(r$reference[r$arm == a]))
+  # Seeded, so a rerun gives the same scores.
+  again <- h$vt_elig_imputeood(d, c("x", "y", "g"), d$ID, ood_arm, c("A", "B"), seed = 1L, ntree = 25L)
+  expect_identical(again$distance, r$distance)
+})
+
+test_that("impute.ood leaves a missing value out of the score and flags a patient with nothing observed", {
+  skip_if_not_installed("randomForestSRC", "3.8.0")
+  withr::local_seed(42L)
+  withr::local_options(rf.cores = 1L, mc.cores = 1L)
+  h <- vt_helpers()
+  d <- iso_data()
+  d$y[c(170L, 5L)] <- NA
+  d[171L, c("x", "y", "g")] <- NA
+  r <- h$vt_elig_imputeood(d, c("x", "y", "g"), d$ID, ood_arm, c("A", "B"), seed = 1L, ntree = 25L)
+  expect_false(is.na(r$distance[r$ID == "170"]))
+  none <- r[r$ID == "171", ]
+  expect_true(is.na(none$distance))
+  expect_false(none$in_distribution)
+  expect_match(none$reason, "no impute.ood score: no eligibility variable observed")
+  expect_error(h$vt_elig_imputeood(d, "x", d$ID, ood_arm, c("A", "B")), "needs at least two")
+  expect_error(h$vt_elig_imputeood(d, c("x", "y"), d$ID, ood_arm, c("A", "B"), cutoff = 2), "IMPUTE_OOD_CUTOFF")
+})
+
+test_that("outpro keeps vt_ood's row shape, judges per arm, leaves self out of the reference and flags the planted patient", {
+  skip_if_not_installed("varPro", "3.3.0")
+  withr::local_seed(43L)
+  withr::local_options(rf.cores = 1L, mc.cores = 1L)
+  h <- vt_helpers()
+  d <- iso_data()
+  refs <- list()
+  real <- varPro::outpro
+  local_mocked_bindings(outpro = function(object, newdata, ...) {
+    got <- if (missing(newdata)) real(object, ...) else real(object, newdata, ...)
+    if (missing(newdata)) refs[[length(refs) + 1L]] <<- got$distance
+    got
+  }, .package = "varPro")
+  r <- h$vt_elig_outpro(d, c("x", "y", "g"), d$ID, ood_arm, c("A", "B"), seed = 1L, ntree = 10L)
+  expect_named(r, ood_cols)
+  expect_equal(nrow(r), 235L + 2L * 5L)
+  treated <- !is.na(ood_arm[match(r$ID, d$ID)])
+  expect_true(all(r$arm[treated] != ood_arm[match(r$ID[treated], d$ID)]))
+  expect_setequal(r$arm[!treated], c("A", "B"))
+  expect_identical(r$in_distribution, !(r$distance > r$reference))
+  # Each arm's reference is scored among its fellow members, never against itself.
+  expect_length(refs, 2L)
+  expect_true(all(vapply(refs, function(x) isTRUE(attr(x, "knn.self.excluded")), logical(1L))))
+  expect_equal(unique(r$reference[r$arm == "A"]), stats::quantile(as.numeric(refs[[1]]), 0.99, names = FALSE))
+  far <- r[r$ID == "161", ]
+  expect_false(far$in_distribution)
+  expect_match(far$reason, "outpro distance .* above A's 0.99 quantile")
+  expect_true(r$in_distribution[r$ID == "200"])
+  # The knn distance never consults the forest's trees, so the seed does not move a score.
+  other <- h$vt_elig_outpro(d, c("x", "y", "g"), d$ID, ood_arm, c("A", "B"), seed = 99L, ntree = 10L)
+  expect_equal(other$distance, r$distance)
+})
+
+test_that("outpro encodes a binary as one column, refuses missing values, and runs on one variable", {
+  skip_if_not_installed("varPro", "3.3.0")
+  withr::local_seed(44L)
+  withr::local_options(rf.cores = 1L, mc.cores = 1L)
+  h <- vt_helpers()
+  x <- h$vt_outpro_x(data.frame(n = c(1, 2, 3), b = factor(c("F", "M", "F")), g = factor(c("u", "v", "w"))))
+  expect_named(x, c("n", "b_M", "g_u", "g_v", "g_w"))
+  expect_equal(x$b_M, c(0, 1, 0))
+  d <- iso_data()
+  one <- h$vt_elig_outpro(d, "x", d$ID, ood_arm, c("A", "B"), ntree = 5L)
+  expect_false(one$in_distribution[one$ID == "161"])
+  d$y[3L] <- NA
+  expect_error(h$vt_elig_outpro(d, c("x", "y"), d$ID, ood_arm, c("A", "B")), "1 patient\\(s\\) are missing one")
+  expect_error(h$vt_elig_outpro(d, "x", d$ID, ood_arm, c("A", "B"), cutoff = 1), "OUTPRO_CUTOFF")
+})
+
+test_that("vt-eligibility judges by impute.ood and outpro beside gower, and the set and decision carry them", {
+  skip_on_cran()
+  skip_if_not_installed("randomForestSRC", "3.8.0")
+  skip_if_not_installed("varPro", "3.3.0")
+  withr::local_seed(45L)
+  ch <- utils::modifyList(vt_elig_choices, list(ELIGIBILITY = c("gower", "impute.ood", "outpro")))
+  env <- vt_elig_first(choices = ch, labels = c(vt_elig_core[-7], "tbl-cutoff-sensitivity", "tbl-overlap", "save"))
+  expect_setequal(unique(env$.elig_rows$method), c("gower", "impute.ood", "outpro"))
+  expect_identical(env$.elig$elig, env$.elig$elig_gower & env$.elig$elig_impute.ood & env$.elig$elig_outpro)
+  planted <- vt_digest(env, which(vt_data()$arm == "A")[1:5])
+  expect_false(any(env$.elig$elig_impute.ood[match(planted, env$.elig$ID)]))
+  expect_false(any(env$.elig$elig_outpro[match(planted, env$.elig$ID)]))
+  # Most patients stay eligible: the lines sit at the arms' own 99th percentiles.
+  expect_gt(mean(env$.elig$elig_outpro), 0.9)
+  expect_gt(mean(env$.elig$elig_impute.ood), 0.9)
+  expect_true(all(c("impute.ood", "outpro") %in% names(env$.flags)))
+  h <- readRDS(env$set_path("estimates", "elig.rds"))
+  expect_equal(h$impute_ood$cutoff, 0.99)
+  expect_setequal(h$outpro$sensitivity$arm, c("A", "B"))
+})
