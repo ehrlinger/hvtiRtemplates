@@ -32,6 +32,12 @@ format:
      fits: which phases, which parameters are free, and which are fixed.
      Replace this comment with that text. -->
 
+<!-- How to work this job: every line you must change carries an EDIT
+     marker (search for EDIT followed by a colon), and the report opens with a
+     DRAFT banner until none is left. A chunk labeled optional-, such as
+     optional-alt-model-choices, works as shipped: search for optional- to find the
+     sections you may change, and change them only when the study needs to. -->
+
 An `hz` job produces a parametric fit and persists it. The life table it is read
 against is an `ac` job, the figures over it are `hp`, and the covariate model
 built on its shape parameters is `hm`; none of those belong here. **Nor does SAS

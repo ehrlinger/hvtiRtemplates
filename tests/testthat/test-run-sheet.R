@@ -194,7 +194,8 @@ test_that("the shipped sheets say an optional read is optional, and never as a s
   expect_match(md("vt-survival_explain"),
                "**Optional: the job it can read from.** Some of its choices read a saved result from **sid-clusters**", fixed = TRUE)
   expect_no_match(md("vt-survival_explain"), "Render **sid-clusters** first", fixed = TRUE)
-  expect_match(md("hm"), "**Optional: the companion hm selection runner.**", fixed = TRUE)
+  # The runner is optional to the render but not to the result: hm's Selection reports "not run" without it.
+  expect_match(md("hm"), "**Run the companion hm selection runner before you render.**", fixed = TRUE)
   expect_no_match(md("hm"), "Run the companion hm selection runner first", fixed = TRUE)
   expect_match(md("hm"), "Render **hz** first", fixed = TRUE)
 })
@@ -332,4 +333,12 @@ test_that("the sheets survive the JSON the gallery reads", {
   files <- list.files(.templates_dir(), "[.]qmd$", recursive = TRUE)
   expect_setequal(back$name, sub("[.]qmd$", "", basename(files)))
   expect_false(anyNA(back$html))
+})
+
+test_that("a sheet names the template's optional- chunks, and only a template that has them", {
+  sheets <- .run_sheets()
+  md <- function(n) sheets[[which(vapply(sheets, `[[`, "", "name") == n)]]$markdown
+  expect_match(md("ac"), "A chunk labeled `optional-` (`optional-derive`) works as shipped", fixed = TRUE)
+  expect_match(md("hz"), "(`optional-alt-model-choices`)", fixed = TRUE)
+  expect_no_match(md("dc-gfup"), "labeled `optional-`", fixed = TRUE)
 })

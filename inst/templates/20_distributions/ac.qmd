@@ -31,6 +31,12 @@ format:
 <!-- EDIT: name the SAS job this replaces, and say what its %KAPLAN calls do.
      Replace this comment with that text. -->
 
+<!-- How to work this job: every line you must change carries an EDIT
+     marker (search for EDIT followed by a colon), and the report opens with a
+     DRAFT banner until none is left. A chunk labeled optional-, such as
+     optional-derive, works as shipped: search for optional- to find the
+     sections you may change, and change them only when the study needs to. -->
+
 An `ac` job is the first look at an outcome: the Kaplan-Meier life table,
 survival and patients at risk at the reporting horizons, the follow-up, the
 strata compared, and the figures read before any hazard model. Those are the

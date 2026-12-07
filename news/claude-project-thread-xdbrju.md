@@ -12,3 +12,8 @@
 * Optional chunks a study may edit carry an `optional-` label, so the editor's chunk outline lists them beside the
   `edit-` chunks: `ac`'s `optional-derive` (was `derive`) and `hz`'s `optional-alt-model-choices` (was
   `alt-model-choices`). A job upgraded across the rename lists the old label for review.
+
+- The README's job instructions, the `ac` and `hz` headers, *Work a job* and the gallery now say how to find the work in
+  a job: search `EDIT:` for what you must change and `optional-` for what you may. Each run sheet's outline names the
+  template's `optional-` chunks, and `hm`'s sheet now says to run the selection runner before rendering rather than
+  calling it optional. The gallery's opening paragraph gives the `ac`, `hz`, runner, `hm` order.

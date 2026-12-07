@@ -588,8 +588,13 @@ the markers are placed so that a job which still contains one has not been
 finished. **Every chunk holding a marker is labeled `edit-`**, so the
 editor's chunk outline lists the work to do: `edit-study-choices` first, then
 any others such as `edit-derive`. Markers in prose, outside a chunk, are found
-by searching for `EDIT:`, and the guard below lists them all. The comments around them record why a choice matters, not merely what
-to type. Several exist because the alternative fails quietly rather than
+by searching for `EDIT:`, and the guard below lists them all.
+
+A chunk labeled `optional-`, such as `ac`'s `optional-derive` or `hz`'s
+`optional-alt-model-choices`, works as shipped and holds no marker: change it
+only when the study needs to. So search for `EDIT:` to find what you must
+change, and for `optional-` to find the sections you may. The comments around
+the markers record why a choice matters, not merely what to type. Several exist because the alternative fails quietly rather than
 loudly.
 
 **That property is enforced, not merely stated.** Each template's
