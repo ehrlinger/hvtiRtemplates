@@ -99,6 +99,45 @@ test_that("hz draws the log-scale and per-phase plots %hazplot drew with ploti a
   expect_identical(grDevices::dev.cur(), c("null device" = 1L))
 })
 
+# A log-log plot of the cumulative hazard is read by its slopes, so it is drawn with
+# a decade the same length on both axes and a dashed slope-1 line laid on the fit.
+unit_slope_line <- function(fig) {
+  geom <- vapply(fig$layers, function(l) class(l$geom)[[1L]], character(1))
+  if (!any(geom == "GeomAbline")) return(NULL)
+  fig$layers[[which(geom == "GeomAbline")[[1L]]]]
+}
+
+test_that("hz draws its cumulative hazard log-log plots to one scale, with a slope-1 line on the fit", {
+  skip_on_cran()
+  skip_if_not_installed("ragg")
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("noconserve")
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
+                                           "fig-cumhaz-log"), env),
+                   character(0))
+  expect_identical(env$.fig$coordinates$ratio, 1)
+  line <- unit_slope_line(env$.fig)
+  expect_false(is.null(line))
+  expect_identical(line$aes_params$linetype, "dashed")
+  # The line passes through the fit at the point it was laid on.
+  expect_equal(line$data$slope, 1)
+  expect_equal(line$data$intercept + log10(env$.mid$time), log10(env$.mid$fit))
+  expect_true(env$.mid$time > min(env$.lcum$time) && env$.mid$time < max(env$.lcum$time))
+
+  expect_identical(figure_warnings("hz", c("fig-hazard-log", "fig-phase-hazard", "fig-phase-components"), env),
+                   character(0))
+  expect_identical(env$.fig$coordinates$ratio, 1)
+  line <- unit_slope_line(env$.fig)
+  expect_false(is.null(line))
+  # One line per phase panel, each through the middle of that phase's own curve.
+  expect_setequal(env$.phase_mid$phase, unique(env$.phase_fit$phase))
+  expect_true(all(env$.phase_mid$cumhaz > 0))
+  expect_identical(grDevices::dev.cur(), c("null device" = 1L))
+})
+
 test_that("hz reports observed against expected events, in total and by phase, as %hazplot did", {
   skip_on_cran()
   skip_if_not_installed("ragg")
@@ -121,6 +160,16 @@ test_that("hz reports observed against expected events, in total and by phase, a
   expect_identical(nrow(.run), length(unique(env$resp$time[env$resp$status == 1])))
   expect_identical(.run$observed[nrow(.run)], ee$count[ee$quantity == "observed"])
   expect_true(all(figure_files(env, "hz-conservation")))
+  expect_identical(grDevices::dev.cur(), c("null device" = 1L))
+
+  # Beside it, the same two counts against each other on one scale, with the line of agreement.
+  expect_identical(figure_warnings("hz", "fig-observed-expected", env), character(0))
+  expect_true(all(figure_files(env, "hz-observed-expected")))
+  expect_identical(env$.fig$coordinates$ratio, 1)
+  expect_identical(env$.fig$labels$x, "Expected events")
+  expect_identical(env$.fig$labels$y, "Observed events")
+  expect_false(is.null(unit_slope_line(env$.fig)))
+  expect_gte(env$.lim[[2]], max(env$.running$expected, env$.running$observed))
   expect_identical(grDevices::dev.cur(), c("null device" = 1L))
 })
 
