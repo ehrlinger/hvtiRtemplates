@@ -50,7 +50,7 @@
     }
     "Check: enters linearly, as a count or a score. Make it a factor if its values are categories, not amounts."
   }, character(1))
-  audit$action <- ifelse(automatic, paste("★", audit$action), audit$action)
+  audit$action <- ifelse(automatic, paste("\u2605", audit$action), audit$action)
   audit$next_step <- next_step
   audit
 }
