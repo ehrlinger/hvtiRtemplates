@@ -984,10 +984,10 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
     }
     if (repeated) .stop_repeated_patients(kept$data, who$id, counts, imputation_col)
   }
-  labelled <- .apply_study_labels(kept$data, cfg$root)
-  kept$data <- labelled$data
+  labeled <- .apply_study_labels(kept$data, cfg$root)
+  kept$data <- labeled$data
   record <- .job_record(read$source, rows_read, who, ids$dropped, kept$steps, counts, notes = unique(notes),
-                        join = joined$summary, labels = labelled$applied)
+                        join = joined$summary, labels = labeled$applied)
   # Recorded in the order written, wherever each condition ran, so a downstream
   # job's WHERE in that order agrees.
   steps <- rbind(joined$summary$steps, kept$steps)[order(c(which(on_records), which(!on_records))), , drop = FALSE]
