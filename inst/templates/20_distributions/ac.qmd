@@ -193,6 +193,17 @@ EVENT  <- "dead"
 STRATA <- NULL
 # MIGRATE-END: ac-strata
 
+# How the manuscript figures name each stratum. A figure labels each curve where it
+# ends, in the curve's color, and carries no legend. NULL labels a curve with its
+# value (0, 1) and titles the figure with the variable's name. Name a variable's
+# levels, and optionally a title, so a reader needs no codebook:
+# STRATA_LABELS <- list(female = c("0" = "Male", "1" = "Female"),
+#                       hx_htn = list(label = "History of hypertension", levels = c("0" = "No", "1" = "Yes")))
+# Levels alone give no title, as for female above, where Male and Female say it;
+# label = "" drops the title from a variable given no levels. Only the figures change:
+# the tables and tests list the values as the data holds them.
+STRATA_LABELS <- NULL
+
 # Optional, and only for a grouping made in "Derived strata" below. DERIVED does
 # not make the grouping and does not stratify by it: name it in STRATA for that.
 # DERIVED names each derived column with the column it was cut from, e.g.
@@ -297,9 +308,10 @@ EXTEND <- FALSE
 
 # What the manuscript figure's curve shows. FALSE draws survival, falling from
 # 100%. TRUE draws its complement, 1 minus Kaplan-Meier, rising from 0; its
-# limits and bars flip with it. "both" draws the two on one figure, each stratum
-# in its own color and line type, the survival curve falling to meet its
-# complement rising. The tables report survival either way.
+# limits and bars flip with it. "both" stacks the two: survival in one panel, its
+# complement in a panel under it on the same time axis, and one row of patients
+# at risk beneath both. The two are never drawn on one set of axes. The tables
+# report survival either way.
 # For all-cause death, 1 minus Kaplan-Meier IS the cumulative mortality. For an
 # event death can pre-empt (reoperation, readmission), a death here is a
 # censoring, and 1 minus Kaplan-Meier then overstates the event's cumulative
@@ -308,9 +320,10 @@ EXTEND <- FALSE
 COMPLEMENT <- FALSE
 
 # The manuscript figure's y-axis title. NULL gives "Survival (%)", or
-# "1 - Kaplan-Meier (%)" under COMPLEMENT, or "Survival and 1 - Kaplan-Meier (%)"
-# under COMPLEMENT <- "both"; name the event for a reader,
-# e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death.
+# "1 - Kaplan-Meier (%)" under COMPLEMENT; name the event for a reader,
+# e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death. Under
+# COMPLEMENT <- "both" give two titles, survival's panel first, e.g.
+# Y_LABEL <- c("Survival (%)", "Mortality (%)").
 Y_LABEL <- NULL
 
 # The figures' x-axis title, naming the unit TIME_SCALE shows time in,
@@ -418,18 +431,23 @@ A row whose event is missing is counted here but is not part of that check.
 
 ```{r}
 #| label: tbl-followup
-#| tbl-cap: !expr paste0("Follow-up in ", X_LABEL, ", of all patients and of those censored (event-free)")
+#| tbl-cap: !expr paste0("Follow-up in ", X_LABEL, ", of all patients, of those with the event and of those censored (event-free)")
 # Percentiles are SAS's PROC UNIVARIATE default definition (PCTLDEF=5), which is
 # R's quantile type 2, so the median follow-up quoted in a manuscript matches.
+# The upper tail is where follow-up is judged, so it is read at 75, 85, 90 and 95
+# (decided 2026-12-07); the lower tail needs only the 15th.
 fu_row <- function(who, t) {
-  q <- stats::quantile(t, c(0.10, 0.25, 0.50, 0.75, 0.90), type = 2, names = FALSE)
+  q <- stats::quantile(t, c(0.15, 0.50, 0.75, 0.85, 0.90, 0.95), type = 2, names = FALSE)
   data.frame(patients = who, n = length(t), mean = mean(t), sd = stats::sd(t), min = min(t),
-             p10 = q[1], p25 = q[2], median = q[3], p75 = q[4], p90 = q[5], max = max(t))
+             p15 = q[1], median = q[2], p75 = q[3], p85 = q[4], p90 = q[5], p95 = q[6], max = max(t))
 }
 .fu <- ac_data[!is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]]), , drop = FALSE]
 .fu_t <- as.numeric(.fu[[TIME]])
 .censored <- as.numeric(.fu[[EVENT]]) == 0
-knitr::kable(rbind(fu_row("all", .fu_t), if (any(.censored)) fu_row("censored", .fu_t[.censored])),
+# All patients, those with the event and those censored, so the counts and their
+# follow-up are read here without going back to dc-gfup. A group with no patient has no row.
+knitr::kable(rbind(fu_row("all", .fu_t), if (any(!.censored)) fu_row(paste0("event (", EVENT, ")"), .fu_t[!.censored]),
+                   if (any(.censored)) fu_row("censored", .fu_t[.censored])),
              row.names = FALSE, digits = 2)
 ```
 
@@ -697,6 +715,37 @@ if (!(isFALSE(COMPLEMENT) || isTRUE(COMPLEMENT) || identical(COMPLEMENT, "both")
   stop('COMPLEMENT must be FALSE, TRUE or "both".', call. = FALSE)
 }
 .both <- identical(COMPLEMENT, "both")
+if (!is.null(Y_LABEL) && !(is.character(Y_LABEL) && length(Y_LABEL) == (if (.both) 2L else 1L))) {
+  stop(if (.both) 'Under COMPLEMENT <- "both", Y_LABEL must be NULL or two titles, survival\'s first.' else
+    "Y_LABEL must be NULL or one title.", call. = FALSE)
+}
+if (!is.null(STRATA_LABELS) && (!is.list(STRATA_LABELS) || is.null(names(STRATA_LABELS)) || !all(nzchar(names(STRATA_LABELS))))) {
+  stop("STRATA_LABELS must be NULL or a list named by stratification variable.", call. = FALSE)
+}
+for (.v in names(STRATA_LABELS)) {
+  .spec <- STRATA_LABELS[[.v]]
+  .lv <- if (is.character(.spec)) .spec else if (is.list(.spec)) .spec$levels
+  if (!(is.character(.spec) || is.list(.spec)) || (length(.lv) && (!is.character(.lv) || is.null(names(.lv))))) {
+    stop("STRATA_LABELS$", .v, ' must be level labels named by value, e.g. c("0" = "Male", "1" = "Female"), ',
+         "or a list(label = , levels = ) holding them.", call. = FALSE)
+  }
+  .unknown <- if (.v %in% names(ac_data)) setdiff(names(.lv), as.character(unique(ac_data[[.v]])))
+  if (length(.unknown)) {
+    stop("STRATA_LABELS$", .v, " labels values ", .v, " does not take: ", toString(.unknown), ".", call. = FALSE)
+  }
+}
+# How a figure names the strata of `v` whose values are `values`: a label for each,
+# its value where STRATA_LABELS gives none, and the figure's title, or NULL for none.
+.strata_display <- function(v, values) {
+  spec <- STRATA_LABELS[[v]]
+  if (is.character(spec)) spec <- list(levels = spec)
+  values <- as.character(values)
+  labels <- stats::setNames(values, values)
+  given <- spec$levels[intersect(names(spec$levels), values)]
+  labels[names(given)] <- given
+  heading <- if (identical(spec$label, "")) NULL else spec$label %||% if (!length(spec$levels)) v
+  list(levels = labels, heading = heading)
+}
 if (!(is.character(POINTS) && length(POINTS) == 1L && POINTS %in% c("events", "ci", "none"))) {
   stop('POINTS must be "events", "ci" or "none".', call. = FALSE)
 }
@@ -729,11 +778,11 @@ if (!is.null(X_TICK_LABELS) && (is.null(RISK_TIMES) || length(X_TICK_LABELS) != 
 # none, or under "ci" the last event at or before each CI_TIMES time in each
 # stratum, where the manuscript figure's bar stands under straight lines. The
 # manuscript figure takes its "ci" points from its bars.
-.point_rows <- function(time, stratum, event) {
+.point_rows <- function(time, stratum, event, to = plot_max) {
   if (identical(POINTS, "events")) return(event)
   keep <- rep(FALSE, length(time))
   if (identical(POINTS, "none")) return(keep)
-  for (t in CI_TIMES[CI_TIMES <= plot_max]) {
+  for (t in CI_TIMES[CI_TIMES <= to]) {
     for (s in unique(as.character(stratum))) {
       i <- which(event & as.character(stratum) == s & time <= t)
       if (length(i)) keep[i[which.max(time[i])]] <- TRUE
@@ -763,7 +812,9 @@ km_views <- function(fit) {
   # or a cohort with none, has no rows, and would otherwise vanish from the page.
   counts <- attr(fit, "counts")
   if (is.null(fit$stratum)) fit$stratum <- rep("All", nrow(fit))
-  fit <- fit[fit$time <= plot_max, , drop = FALSE]
+  # The reading page always runs to the end of follow-up, whatever PLOT_MAX says
+  # (decided 2026-12-07): its views are for reading the hazard's shape, and the
+  # late stretch is part of it. PLOT_MAX sets the manuscript figure alone.
   # Each stratum runs from 100% at time 0 to the end of its own follow-up.
   last <- vapply(counts$stratum, function(s) {
     v <- fit$survival[fit$stratum == s]
@@ -772,9 +823,9 @@ km_views <- function(fit) {
   # Only the event rows carry a point; time zero and the end of follow-up do not.
   surv <- rbind(data.frame(stratum = counts$stratum, time = 0, survival = 1, event = FALSE),
                 data.frame(fit[, c("stratum", "time", "survival")], event = rep(TRUE, nrow(fit))),
-                data.frame(stratum = counts$stratum, time = pmin(counts$max_fup, plot_max), survival = last, event = FALSE))
+                data.frame(stratum = counts$stratum, time = counts$max_fup, survival = last, event = FALSE))
   surv$stratum <- factor(surv$stratum, levels = counts$stratum)
-  surv$point <- .point_rows(surv$time, surv$stratum, surv$event)
+  surv$point <- .point_rows(surv$time, surv$stratum, surv$event, to = max(counts$max_fup))
   # The cumulative hazard is infinite once survival reaches zero; it is left off a figure.
   haz <- fit[is.finite(fit$cumhaz) & fit$cumhaz > 0, , drop = FALSE]
   haz$event <- rep(TRUE, nrow(haz))
@@ -791,7 +842,8 @@ km_views <- function(fit) {
   view <- function(data, y, ylab) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
                                        linetype = .data$stratum, shape = .data$stratum)) +
-      (if (isTRUE(STEPS)) ggplot2::geom_step() else ggplot2::geom_line()) +
+      # The line is faded so the points along it, where the estimate moves, read apart.
+      (if (isTRUE(STEPS)) ggplot2::geom_step(alpha = 0.5) else ggplot2::geom_line(alpha = 0.5)) +
       ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
@@ -800,22 +852,43 @@ km_views <- function(fit) {
       ggplot2::labs(x = X_LABEL, y = ylab, color = NULL, linetype = NULL, shape = NULL) +
       hvtiPlotR::theme_hv_manuscript(base_size = 12)
   }
-  log_x <- ggplot2::scale_x_log10()
-  log_y <- ggplot2::scale_y_log10()
+  # The log views are natural logs, as SAS's %KAPLAN takes them (decided 2026-12-07),
+  # and the axes print the logs themselves: ln of a time under 1 is negative. Time zero
+  # has no log, so a death on the day of operation is left off the log-time views.
+  ln_t <- haz[haz$time > 0, , drop = FALSE]
+  ln_t$time <- log(ln_t$time)
+  ln_h <- haz
+  ln_h$cumhaz <- log(ln_h$cumhaz)
+  ln_th <- ln_t
+  ln_th$cumhaz <- log(ln_th$cumhaz)
+  ln_x <- paste0("ln(", X_LABEL, ")")
   patchwork::wrap_plots(
     view(surv, "survival", "Survival (%)") + ggplot2::scale_y_continuous(labels = function(p) 100 * p),
     view(haz, "cumhaz", "Cumulative hazard"),
-    view(haz, "cumhaz", "Cumulative hazard") + log_x + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
-    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_y,
-    view(haz, "cumhaz", "Cumulative hazard (log scale)") + log_x + log_y + ggplot2::labs(x = paste(X_LABEL, "(log scale)")),
+    view(ln_t, "cumhaz", "Cumulative hazard") + ggplot2::labs(x = ln_x),
+    view(ln_h, "cumhaz", "ln(Cumulative hazard)"),
+    view(ln_th, "cumhaz", "ln(Cumulative hazard)") + ggplot2::labs(x = ln_x),
     ncol = 2, guides = "collect"
   ) & ggplot2::theme(legend.position = "bottom")
 }
 
 # The manuscript figure: the curve in the house theme, with patients at risk beneath it.
-km_figure <- function(strata = NULL, data = ac_data) {
+# `complement` and `y_label` default to the study choices; `heading` FALSE leaves the
+# strata's title off, for the lower panel of a stacked pair.
+km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_label = Y_LABEL, heading = TRUE) {
   if (!is.null(strata) && (!strata %in% names(data) || all(is.na(data[[strata]])))) {
     stop("km_figure(): the grouping '", strata, "' is not a column of the data it was given.", call. = FALSE)
+  }
+  # "both" stacks survival over its complement, each in a panel of its own on one time
+  # axis, with one row of patients at risk beneath the two: the curves are never drawn
+  # on the same axes (decided 2026-12-07). The row stays at the bottom, under both.
+  if (identical(complement, "both")) {
+    titles <- if (length(y_label) == 2L) as.list(y_label) else list(NULL, NULL)
+    upper <- km_figure(strata, data, complement = FALSE, y_label = titles[[1]])
+    lower <- km_figure(strata, data, complement = TRUE, y_label = titles[[2]], heading = FALSE)
+    return(patchwork::wrap_plots(upper[[1]] + ggplot2::theme(axis.title.x = ggplot2::element_blank()),
+                                 lower[[1]], upper[[2]], ncol = 1) +
+             patchwork::plot_layout(heights = c(3, 3, 1)))
   }
   dd <- data[hvtiRtemplates::life_table_keep(data, TIME, EVENT, strata), , drop = FALSE]
   # A subset can leave a grouping with one level, which is one curve; drawn as strata it
@@ -844,6 +917,9 @@ km_figure <- function(strata = NULL, data = ac_data) {
   risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
                      report_time = risk$time, n.risk = risk$n_risk)
+  # The at-risk rows name the strata as the curves do.
+  .lab <- if (!is.null(strata)) .strata_display(strata, levels(dd[[strata]]))
+  if (!is.null(strata)) levels(risk$strata) <- unname(.lab$levels)
   hv <- hvtiPlotR::hv_survival(dd, time_col = TIME, event_col = EVENT, group_col = strata,
                                conf_level = CLEVEL, report_times = at)
   # The logit limits are undefined where survival reaches zero, and the band would
@@ -853,7 +929,7 @@ km_figure <- function(strata = NULL, data = ac_data) {
   hv$data$upper[.zero] <- 0
   # Under COMPLEMENT every layer drawn from hv$data, the line, the band and the
   # event points, follows the flipped curve.
-  if (isTRUE(COMPLEMENT)) hv$data <- .flip_km(hv$data)
+  if (isTRUE(complement)) hv$data <- .flip_km(hv$data)
   # Straight lines join the events alone, from time zero to the end of follow-up:
   # a censored row between two events would put a corner where survival did not change.
   if (!isTRUE(STEPS)) {
@@ -891,8 +967,6 @@ km_figure <- function(strata = NULL, data = ac_data) {
     }))
   }
   rownames(hv$data) <- NULL
-  # Under "both", the complement is drawn from its own copy, in layers of its own.
-  comp <- if (.both) .flip_km(hv$data)
   # The same colors as the page above: black for one curve, red and blue for the first two strata.
   cols <- hvtiRtemplates:::.group_colors(if (is.null(strata)) "All" else levels(dd[[strata]]))
   ltys <- hvtiRtemplates:::.group_linetypes(names(cols))
@@ -914,7 +988,7 @@ km_figure <- function(strata = NULL, data = ac_data) {
     # follow-up, and only the clip stops it there, at the cost of halving a point
     # that sits on an axis.
     ggplot2::coord_cartesian(xlim = c(0, plot_max), ylim = c(0, 100), expand = FALSE) +
-    ggplot2::labs(x = X_LABEL, y = Y_LABEL %||% paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " (%)")) +
+    ggplot2::labs(x = X_LABEL, y = y_label %||% if (isTRUE(complement)) "1 - Kaplan-Meier (%)" else "Survival (%)") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # hv_survival()'s plot draws steps; its curve is redrawn as a line. A layer is
   # changed in place, and an hvtiPlotR that draws no step layer is left as it draws.
@@ -934,16 +1008,6 @@ km_figure <- function(strata = NULL, data = ac_data) {
                        alpha = 0.4, linewidth = 0.3, inherit.aes = FALSE, show.legend = FALSE)
   }
   if (!is.null(tail)) curve <- curve + .tail_layer(tail)
-  # The complement's band, curve and event points, drawn as the survival's are. A
-  # layer of its own keeps the two curves from being joined into one path.
-  if (.both) {
-    if (isTRUE(CI_BAND)) {
-      curve <- curve + ggplot2::geom_ribbon(data = comp, ggplot2::aes(ymin = .data$lower * 100, ymax = .data$upper * 100),
-                                            alpha = 0.2, color = NA)
-    }
-    curve <- curve + (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(data = comp, alpha = 0.8) + .pts(comp)
-    if (!is.null(tail)) curve <- curve + .tail_layer(transform(tail, surv = 1 - surv))
-  }
   # Bars at the chosen times, from the same life table as the horizon tables, so a
   # bar and the table row for its time give the same limits.
   bars <- CI_TIMES[CI_TIMES <= plot_max]
@@ -966,18 +1030,10 @@ km_figure <- function(strata = NULL, data = ac_data) {
     }
   }
   if (length(bars) && nrow(ci)) {
-    # The table's limits, flipped with the curve under COMPLEMENT; under "both",
-    # each time carries a bar on each curve.
-    ci$bar_lower <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_upper else ci$cl_lower
-    ci$bar_upper <- if (isTRUE(COMPLEMENT)) 1 - ci$cl_lower else ci$cl_upper
-    ci$bar_estimate <- if (isTRUE(COMPLEMENT)) 1 - ci$survival else ci$survival
-    if (.both) {
-      .flipped <- ci
-      .flipped$bar_lower <- 1 - ci$cl_upper
-      .flipped$bar_upper <- 1 - ci$cl_lower
-      .flipped$bar_estimate <- 1 - ci$survival
-      ci <- rbind(ci, .flipped)
-    }
+    # The table's limits, flipped with the curve under COMPLEMENT.
+    ci$bar_lower <- if (isTRUE(complement)) 1 - ci$cl_upper else ci$cl_lower
+    ci$bar_upper <- if (isTRUE(complement)) 1 - ci$cl_lower else ci$cl_upper
+    ci$bar_estimate <- if (isTRUE(complement)) 1 - ci$survival else ci$survival
     # The strata's bars at one time are dodged apart, across a width that must stay
     # inside the gap to the next chosen time and the distance to zero, or bars for
     # neighboring times interleave and one is drawn before time zero. A fortieth of
@@ -1000,12 +1056,24 @@ km_figure <- function(strata = NULL, data = ac_data) {
       )
     }
   }
-  # The house theme drops the legend; a stratified figure needs it to tell the curves apart.
-  # A shape title with no point layer to carry it would draw nothing and only be warned about.
-  .has_points <- any(vapply(curve$layers, function(l) "shape" %in% names(l$mapping), logical(1)))
+  # Each curve is named where it ends, in its own color, and the figure carries no
+  # legend (decided 2026-12-07): a reader finds a stratum on its curve, not in a key.
+  # The label sits above the curve's end, or below it near 100%, and inside the panel.
   if (!is.null(strata)) {
-    curve <- curve + ggplot2::theme(legend.position = "top") +
-      ggplot2::labs(color = strata, fill = strata, linetype = strata, shape = if (.has_points) strata)
+    .ends <- if (is.null(tail)) hv$data else tail
+    .ends <- .ends[!duplicated(.ends$strata, fromLast = TRUE), c("time", "surv", "strata"), drop = FALSE]
+    .ends$time <- pmin(.ends$time, plot_max)
+    .ends$label <- unname(.lab$levels[as.character(.ends$strata)])
+    .ends$vjust <- ifelse(.ends$surv > 0.9, 1.6, -0.6)
+    curve <- curve +
+      ggplot2::geom_text(data = .ends, ggplot2::aes(x = .data$time, y = 100 * .data$surv, label = .data$label,
+                                                    color = .data$strata, vjust = .data$vjust),
+                         hjust = 1, size = 3.5, inherit.aes = FALSE, show.legend = FALSE) +
+      ggplot2::theme(legend.position = "none")
+    if (isTRUE(heading) && !is.null(.lab$heading)) {
+      curve <- curve + ggplot2::labs(title = .lab$heading) +
+        ggplot2::theme(plot.title = ggplot2::element_text(size = 11))
+    }
   }
   out <- hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(risk))
   # The row ends exactly at 0 and PLOT_MAX, like the curve, so the counts there
@@ -1055,9 +1123,9 @@ km_views(km)
 ```{r}
 #| label: fig-km-survival
 #| fig-cap: !expr .cap_km_survival
-#| fig-height: 7.5
+#| fig-height: !expr if (identical(COMPLEMENT, "both")) 11 else 7.5
 .fig <- km_figure()
-save_figure(.fig, "ac-survival", width = 6, height = 5)
+save_figure(.fig, "ac-survival", width = 6, height = if (.both) 8.5 else 5)
 hvtiRtemplates:::.record_exhibit(set_path("graphs", "ac-survival.png"), "figure")
 .fig
 ```
@@ -1071,9 +1139,9 @@ for (v in names(strata_fits)) {
   .child(paste("fig km views", v), paste0("By ", v, ": survival and the cumulative hazard on four scales"),
          ".views", opts = c("#| fig-width: 9.75", "#| fig-height: 12"))
   .fig <- km_figure(v)
-  save_figure(.fig, paste0("ac-survival-", v), width = 6, height = 5)
+  save_figure(.fig, paste0("ac-survival-", v), width = 6, height = if (.both) 8.5 else 5)
   .child(paste("fig km survival", v), .cap_km_survival_by(v), ".fig",
-         opts = "#| fig-height: 7.5")
+         opts = paste("#| fig-height:", if (.both) 11 else 7.5))
 }
 ```
 
