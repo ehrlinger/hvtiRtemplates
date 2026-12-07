@@ -716,8 +716,9 @@ if (!(isFALSE(COMPLEMENT) || isTRUE(COMPLEMENT) || identical(COMPLEMENT, "both")
 }
 .both <- identical(COMPLEMENT, "both")
 if (!is.null(Y_LABEL) && !(is.character(Y_LABEL) && length(Y_LABEL) == (if (.both) 2L else 1L))) {
-  stop(if (.both) 'Under COMPLEMENT <- "both", Y_LABEL must be NULL or two titles, survival\'s first.' else
-    "Y_LABEL must be NULL or one title.", call. = FALSE)
+  .msg <- "Y_LABEL must be NULL or one title."
+  if (.both) .msg <- 'Under COMPLEMENT <- "both", Y_LABEL must be NULL or two titles, survival\'s first.'
+  stop(.msg, call. = FALSE)
 }
 if (!is.null(STRATA_LABELS) && (!is.list(STRATA_LABELS) || is.null(names(STRATA_LABELS)) || !all(nzchar(names(STRATA_LABELS))))) {
   stop("STRATA_LABELS must be NULL or a list named by stratification variable.", call. = FALSE)
