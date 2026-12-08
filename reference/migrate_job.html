@@ -214,13 +214,14 @@ candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
 The <code>br</code> converter is <code>bl</code>'s for a <code>PROC=REG</code> call, which <code>bl</code> refuses, and
 ignores <code>ORDER=</code>, as the macro does for any PROC but LOGISTIC.
-The <code>bh</code> converter reads the job's one <code>%HAZBOOT</code> call and its
-<code>%MACRO HMMODEL</code>, the latter through TemporalHazard's translator, into the
-runner's <code>POOL</code>, phases, base fit, scope, <code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code>,
-a positive <code>SEED</code> and <code>DATASET</code>, and into the report's <code>EXPECT_BOOT</code> and
-<code>PHASE_OF</code>. The replicates per chunk stay the author's. Start/stop rows
-(<code>_TVC=1</code>), a fraction of the rows, a test run, a model the translator does
-not carry whole or a study copy of the macro migrates nothing.
+The <code>bh</code> converter reads the job's one <code>%HAZBOOT</code> call into the runner's
+<code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code> and a positive <code>SEED</code>, and into the
+report's <code>EXPECT_BOOT</code> and <code>PHASE_OF</code>. The replicates per chunk stay the
+author's. The runner reads its model from <code>hz.rds</code> and <code>hm-selection.rds</code>,
+so <code>%MACRO HMMODEL</code> is listed for review, with the candidates it offered
+each phase as TemporalHazard's translator reads them, for comparison with
+<code>hm</code>'s selection runner. Start/stop rows (<code>_TVC=1</code>), a fraction of the
+rows, a test run or a study copy of the macro migrates nothing.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
