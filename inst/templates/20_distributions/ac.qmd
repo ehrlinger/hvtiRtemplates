@@ -1097,9 +1097,10 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     }))
     .ends$label <- unname(.lab$levels[as.character(.ends$strata)])
     # A label's center, on the 0 to 100 axis: about one line of text above its point,
-    # or below it near 100%, then spread to a line and a half apart inside the panel.
+    # or below it near 100%, then spread to a line and a half apart inside the panel, in
+    # the order the curves end: one above 90% and one below would otherwise swap names.
     .ends$label_y <- hvtiRtemplates:::.spread_labels(100 * .ends$surv + ifelse(.ends$surv > 0.9, -4, 4),
-                                                     gap = 6, lower = 3, upper = 97)
+                                                     gap = 6, lower = 3, upper = 97, by = .ends$surv)
     curve <- curve +
       ggplot2::geom_text(data = .ends, ggplot2::aes(x = .data$time, y = .data$label_y, label = .data$label,
                                                     color = .data$strata),

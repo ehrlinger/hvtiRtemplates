@@ -34,3 +34,16 @@ test_that("a missing position stays missing, and one label or none passes throug
   expect_equal(.spread_labels(42, gap = 6, lower = 0, upper = 100), 42)
   expect_equal(.spread_labels(numeric(0), gap = 6), numeric(0))
 })
+
+test_that("labels keep the order of what they name, not of where they would stand", {
+  # The review of #764: curves ending at 91% and 89% put their labels below and above
+  # them, at 87 and 93, which named each curve with the other's label.
+  out <- .spread_labels(c(87, 93), gap = 6, lower = 3, upper = 97, by = c(91, 89))
+  expect_gt(out[[1]], out[[2]])
+  expect_gte(out[[1]] - out[[2]], 6)
+  expect_equal(mean(out), 90)
+  # Already in order and a gap apart, they stay put.
+  expect_equal(.spread_labels(c(20, 80), gap = 6, by = c(10, 90)), c(20, 80))
+  # A missing `by` leaves its label missing.
+  expect_equal(.spread_labels(c(20, 80), gap = 6, by = c(NA, 90)), c(NA, 80))
+})
