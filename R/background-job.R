@@ -347,8 +347,8 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
       cat("  log     ", files$log, "\n", "  stop    hvtiRtemplates::cancel_job(", arg, ")\n", sep = "")
     }
     if (identical(st$state, "finished") && !.is_runner(.run_name(path))) {
-      report <- file.path(dirname(job_path), if (is.character(st$output_file)) st$output_file else
-        sub("[.]qmd$", ".html", basename(job_path)))
+      out <- if (is.character(st$output_file)) st$output_file else sub("[.]qmd$", ".html", basename(job_path))
+      report <- file.path(dirname(job_path), out)
       if (file.exists(report)) cat("  report  ", report, "\n", sep = "")
     }
   }
@@ -503,7 +503,8 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
   on.exit(close(con))
   if (size > 65536) seek(con, size - 65536)
   text <- rawToChar(readBin(con, "raw", 65536))
-  lines <- trimws(strsplit(text, "[\r\n]+")[[1]])
+  # Quarto colours the block even into a file, and the first progress line starts with the escape.
+  lines <- trimws(gsub("\033\\[[0-9;]*m", "", strsplit(text, "[\r\n]+")[[1]]))
   hit <- rev(grep("^([0-9]+/[0-9]+|[|].*[0-9]+%)( \\[.*\\])?$", lines, value = TRUE))
   if (!length(hit)) return(NULL)
   m <- regmatches(hit[1], regexec("([0-9]+)/([0-9]+)|([0-9]+)%", hit[1]))[[1]]

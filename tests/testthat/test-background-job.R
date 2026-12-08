@@ -1,3 +1,6 @@
+# submit_job() says how to follow each job it starts; the tests that check that message turn it back on.
+withr::local_options(hvti.quiet = TRUE)
+
 test_that("a job never submitted reads none", {
   job <- status_job()
   expect_identical(job_status(job, quiet = TRUE)$state, "none")
@@ -797,7 +800,8 @@ test_that("submit_job says how to check on and stop the job", {
 test_that("the log's knitr progress gives the chunk, in either form knitr writes", {
   log <- withr::local_tempfile()
   expect_null(.log_chunk(log))
-  writeLines(c("processing file: x.rmarkdown", "1/23", "2/23 [setup]", "3/23", "4/23 [fit model]"), log)
+  writeLines(c("processing file: x.rmarkdown", "\033[39m1/23   ", "2/23 [setup]   ", "3/23", "4/23 [fit model]",
+               "\033[31moutput file: x.knit.md"), log)
   expect_identical(.log_chunk(log), list(at = "4/23", label = "fit model"))
   writeLines("  |.......         |  30% [fit]\r  |........        |  35%\n", log)
   expect_identical(.log_chunk(log), list(at = "35%", label = NULL))
