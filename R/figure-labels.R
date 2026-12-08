@@ -1,24 +1,27 @@
 # Spreads labels that stand at one place on a figure's axis apart, so none prints over another:
 # the ac figure names each curve where it ends, and curves that end close together would
 # otherwise print their names over each other. `y` holds where each label would stand on its
-# own, in the axis's units; the labels keep the order of `y`, sit at least `gap` apart, and stay
-# inside `lower` to `upper`, each moving as little as the others allow. Labels already `gap`
+# own, in the axis's units; the labels keep the order of `by`, sit at least `gap` apart, and stay
+# inside `lower` to `upper`, each moving as little as the others allow. `by` is what each label
+# names, such as where its curve ends, and defaults to `y`: a label set off its curve, above one
+# and below another, must still stand in its curves' order, or it names the wrong curve. Labels already `gap`
 # apart do not move. Where `lower` to `upper` cannot hold them all `gap` apart, they share the
 # room evenly. A label `y` gives as NA stays NA.
 #
 # Returns the new positions, in the order of `y`.
-.spread_labels <- function(y, gap, lower = -Inf, upper = Inf) {
+.spread_labels <- function(y, gap, lower = -Inf, upper = Inf, by = y) {
   out <- y
-  ok <- which(!is.na(y))
+  ok <- which(!is.na(y) & !is.na(by))
+  out[is.na(by)] <- NA
   n <- length(ok)
   if (n == 0L) return(out)
-  ord <- ok[order(y[ok])]
+  ord <- ok[order(by[ok], y[ok])]
   v <- pmin(pmax(y[ord], lower), upper)
   if (n > 1L && (upper - lower) < gap * (n - 1L)) {
     out[ord] <- seq(lower, upper, length.out = n)
     return(out)
   }
-  # Clusters of labels closer than `gap` are pooled and centered on their mean, the
+  # Clusters of labels closer than `gap`, or out of `by`'s order, are pooled and centered on their mean, the
   # placement that moves them least, and a pooled cluster that then reaches its
   # neighbor merges with it, until every label stands clear of the next.
   start <- seq_len(n)

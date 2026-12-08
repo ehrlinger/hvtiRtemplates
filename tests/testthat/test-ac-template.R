@@ -656,7 +656,7 @@ test_that("a curve's label stands on the curve at PLOT_MAX when follow-up runs p
       if (steps) path$y[max(which(path$x <= 3))] else stats::approx(path$x, path$y, xout = 3, ties = "ordered")$y
     }, numeric(1))
     # The label stands a line off its point, above it or below it near 100%, spread from the other.
-    expected <- .spread_labels(on_curve + ifelse(on_curve > 90, -4, 4), gap = 6, lower = 3, upper = 97)
+    expected <- .spread_labels(on_curve + ifelse(on_curve > 90, -4, 4), gap = 6, lower = 3, upper = 97, by = on_curve)
     expect_equal(labels$y[match(groups, labels$group)], expected, info = steps)
   }
   # The anchor on the steps is the life table's survival at 3, which the final survival is not.
