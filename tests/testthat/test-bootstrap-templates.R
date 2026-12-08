@@ -395,5 +395,12 @@ test_that("bh saves no MRN in its report, in or outside the global environment",
                 list(EXPECT_BOOT = 4L, EXPECT_CHUNKS = 2L, CLUSTERS = list(early.Age = "early.age")))
     expect_true("mrn" %in% names(env$d))
     expect_identical(rf_files_holding(dir, data$MRN), character())
+    # The ranking hm's check pass reads, beside the report, from the same frequency table.
+    ranking <- readRDS(file.path(dir, "bh-ranking.rds"))
+    expect_identical(names(ranking$ranking),
+                     c("phase", "variable", "n", "pct", "mc_error", "near_threshold", "retained"))
+    expect_identical(nrow(ranking$ranking), nrow(env$freq))
+    expect_true(ranking$complete)
+    expect_false(is.null(attr(ranking, "hvti_provenance")))
   }
 })

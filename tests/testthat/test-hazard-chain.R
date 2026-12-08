@@ -715,3 +715,85 @@ test_that("hm's first and check passes save files of their own and leave the fin
     expect_identical(tools::md5sum(final), before)
   }
 })
+
+test_that(".bh_ranking() keeps the frequency table's ranking columns, and refuses one without them", {
+  freq <- data.frame(phase = "early", variable = "age", n = 3L, pct = 75, mc_error = 2, near_threshold = FALSE,
+                     retained = TRUE, extra = 1)
+  r <- .bh_ranking(freq, 50, 4L, TRUE)
+  expect_identical(names(r$ranking), setdiff(names(freq), "extra"))
+  expect_identical(r[c("retain_pct", "n_boot", "complete")], list(retain_pct = 50, n_boot = 4L, complete = TRUE))
+  expect_error(.bh_ranking(freq["phase"], 50, 4L, TRUE), "no column variable, n, pct")
+})
+
+test_that(".ranking_beside_model() marks each ranked candidate the phase's COVARIATES name", {
+  ranking <- data.frame(phase = c("early", "early", "late"), variable = c("x1", "age", "x1"), pct = c(40, 90, 60))
+  out <- .ranking_beside_model(ranking, list(early = "x1", late = character(0)))
+  expect_identical(out$variable, c("age", "x1", "x1"))
+  expect_identical(out$in_model, c(FALSE, TRUE, FALSE))
+})
+
+test_that(".check_ranking_data() refuses a ranking from other data, rows or patients than hz's", {
+  hz <- list(data = list(list(sha256 = "a")), selection = list(where = NULL, key_hash = "k1"))
+  expect_true(.check_ranking_data(hz, hz))
+  expect_error(.check_ranking_data(list(data = list(list(sha256 = "b")), selection = list()), hz),
+               "bh ranked its candidates on other data than hz fitted: bh read b and hz read a")
+  expect_error(.check_ranking_data(list(data = hz$data, selection = list(where = "age >= 18", key_hash = "k1")), hz),
+               "other rows than hz fitted: bh's WHERE is age >= 18 and hz's is none")
+  # The message shows WHERE as a report may, masked, never the value the contract hides.
+  masked <- list(data = hz$data, selection = list(where = "iv_echo < 5", where_shown = "iv_echo < <value>"))
+  expect_error(.check_ranking_data(masked, hz))
+  err <- tryCatch(.check_ranking_data(masked, hz), error = conditionMessage)
+  expect_match(err, "bh's WHERE is iv_echo < <value> and hz's is none", fixed = TRUE)
+  expect_no_match(err, "< 5", fixed = TRUE)
+  # The same datasets and WHERE over other patients: the key hash decides, and is never printed.
+  other <- list(data = hz$data, selection = list(where = NULL, key_hash = "k2"))
+  expect_error(.check_ranking_data(other, hz))
+  err <- tryCatch(.check_ranking_data(other, hz), error = conditionMessage)
+  expect_match(err, "bh ranked its candidates on other patients than hz fitted", fixed = TRUE)
+  expect_no_match(err, "k1|k2")
+  # A record with no key hash cannot be checked, and says which job to run again.
+  expect_error(.check_ranking_data(list(data = hz$data, selection = list(where = NULL)), hz),
+               "records no fingerprint of the patients it read.*Run bh's runner again")
+  expect_error(.check_ranking_data(hz, list(data = hz$data, selection = list(where = NULL))),
+               "records no fingerprint of the patients it read.*Run hz again")
+  expect_identical(.where_shown(list(where = "iv_echo < 5", where_shown = "iv_echo < <value>")), "iv_echo < <value>")
+  expect_identical(.where_shown(list(where = NULL)), character(0))
+  # A WHERE recorded as a call or a list of calls reads as the same text.
+  expect_identical(.where_text(quote(age >= 18)), "age >= 18")
+  expect_identical(.where_text(list(quote(age >= 18), "male == 1")), c("age >= 18", "male == 1"))
+  expect_identical(.where_text(NULL), character(0))
+})
+
+test_that("hm's check pass prints bh's ranking beside its covariates, and refuses one from other rows", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("hvtiRlifetables")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  withr::local_package("hvtiRlifetables")
+  local_child_chunks()
+  data <- hazard_data()
+  root <- hazard_study(data)
+  env <- hazard_chain_run(root, data, hm_env = new.env(parent = globalenv()))
+  path <- hazard_set_path(root, "bh-ranking.rds")
+  ranking <- .bh_ranking(data.frame(phase = c("early", "late", "late"), variable = c("x1", "age", "male"),
+                                    n = c(4L, 3L, 1L), pct = c(100, 75, 25), mc_error = 0, near_threshold = FALSE,
+                                    retained = c(TRUE, TRUE, FALSE)), 50, 4L, TRUE)
+  run <- function() {
+    env$PASS <- "check"
+    utils::capture.output(suppressWarnings(hazard_run("hm", c("pass", "bh-ranking"), env)))
+  }
+  expect_error(run(), "The check pass prints bh's ranking, and there is no bh-ranking.rds")
+  hazard_save(ranking, hazard_lineage(root), path)
+  out <- run()
+  expect_identical(env$.ranking_cap, "bh's ranking over 4 replicates, retained at 50%, beside this pass's covariates")
+  # COVARIATES are list(early = "x1", late = c("x1", "age")).
+  expect_identical(env$bh_ranking$variable, c("x1", "age", "male"))
+  expect_identical(env$bh_ranking$in_model, c(TRUE, TRUE, FALSE))
+  # Not in another pass.
+  env$PASS <- "first"
+  out <- utils::capture.output(hazard_run("hm", "bh-ranking", env))
+  expect_true(any(grepl("Not in this pass: `bh`'s ranking", out, fixed = TRUE)))
+  # A ranking of other rows is refused.
+  hazard_save(ranking, hazard_lineage(root, where = quote(age >= 18)), path)
+  expect_error(run(), "bh ranked its candidates on other rows than hz fitted: bh's WHERE is age >= 18 and hz's is none")
+})
