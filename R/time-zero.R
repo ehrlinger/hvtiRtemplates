@@ -12,6 +12,17 @@
   !is.na(t) & !is.na(e) & t == 0 & e == 1
 }
 
+# The data with each event at time zero moved to `at`, as hz moved them under
+# ZERO_EVENT_TIME, so a job that builds on hz (hm, its selection runner) fits the
+# response hz fitted. `at` is hz.rds's censoring$zero_event_time; NULL, the
+# default, leaves the data as read, and the events stay interval-censored.
+.apply_zero_event_time <- function(data, time, event, at) {
+  if (is.null(at)) return(data)
+  zero <- .zero_time_events(data, time, event)
+  data[[time]][zero] <- at
+  data
+}
+
 # The warning hz and hm raise when they fit events at time zero as (0, one_day].
 .zero_time_warning <- function(n, time, one_day) {
   warning(n, " event(s) at a ", time, " of exactly zero are fitted as interval-censored between 0 and ONE_DAY (",

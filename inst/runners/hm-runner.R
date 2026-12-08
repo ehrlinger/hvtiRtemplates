@@ -120,6 +120,9 @@ invisible(hvtiRtemplates:::.check_upstream_cohort(d, hz_read$lineage, event = ev
 # used Shape B, whose bounds are not in the data: the screen would be on another
 # response, and would say nothing.
 n_interval <- sum(hz_art$deterministic$data$status == 2, na.rm = TRUE)
+# Events at time zero that hz's ZERO_EVENT_TIME moved are moved here too, to the
+# same time, so the screen fits the response hz fitted.
+d <- hvtiRtemplates:::.apply_zero_event_time(d, time_col, event_col, hz_art$censoring$zero_event_time)
 n_zero <- sum(hvtiRtemplates:::.zero_time_events(d, time_col, event_col))
 if (n_interval != n_zero) {
   stop("hz fitted ", n_interval, " interval-censored row(s), and this runner can rebuild ", n_zero, " from ", time_col,
