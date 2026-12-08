@@ -34,15 +34,18 @@ format:
      replicate count. Prose describing it is a paraphrase that drifts; the call
      does not. Replace this comment with that text. -->
 
-This job **does not fit the final model**. It screens. The companion `hm` job
-fits the multivariable model.
+This job **does not fit the final model**. It screens, and its ranking goes
+back to `hm`, which fits the multivariable model. The order is `ac`, `hz`, then
+`hm`'s first pass on the mean-imputed data, with its runner's stepwise screen;
+then this job on the same mean-imputed data and `hz`'s shapes; then `hm`'s check
+pass, on the covariates the analyst chose with this ranking in hand, which can
+repeat; then multiple imputation, and `hm`'s final pass on the imputed data.
 
-⚠️ `bh` and `hm` are **parallel analyses, not a pipeline.** `%hazboot` and
-`%model` were parallel in SAS and these jobs reproduce that. Do not describe
-this job's retained set as what `hm` fits, and do not write a handoff file for
-it — an earlier study report did both, and nothing read the file. A reader who
-believes the claim will assume the `hm` model was screened for reliability
-first. It was not.
+⚠️ **The ranking informs that choice; it does not make it.** Do not describe
+this job's retained set as the model `hm` fits unless `hm`'s `COVARIATES` are
+that set, and say which variables were kept or added against it. An earlier
+study report claimed `hm` had been screened by `bh` when it had not, and a
+reader who believes such a claim assumes a reliability screen that never ran.
 
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
@@ -766,10 +769,9 @@ save_figure(.fig, "bh-frequencies", height = 7)
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# There is deliberately NO handoff file here -- no selection_bh.csv, no retained
-# set written for `hm` to read. `bh` and `hm` are parallel analyses and the
-# study report that wrote such a file also claimed `hm` fits what `bh` retained.
-# Nothing read the file, and the claim was not true. A file whose existence
+# This report saves no file for `hm` yet; the analyst carries the ranking to
+# hm's check pass. A study report once wrote a retained-set file that nothing
+# read, and claimed `hm` fitted what `bh` retained when it did not: a file that
 # implies a dependency that does not exist is worse than no file.
 #
 # NOT `<BOOT_PREFIX>.rds`. An unchunked run's INPUT is exactly that name, so
