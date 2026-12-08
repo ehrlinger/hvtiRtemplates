@@ -136,6 +136,7 @@ test_that("the hand-off graph on the shipped templates", {
   expect_true(edge("ac", "hp"))
   expect_true(edge("hz", "hp"))
   expect_true(edge("hz", "hm"))
+  expect_true(edge("bh", "hm"))
   expect_true(edge("hm", "hs-setup"))
   expect_true(edge("rfs-fit", "rfs-explain"))
   expect_true(edge("sid-fit", "sid-clusters"))
@@ -156,11 +157,14 @@ test_that("the hand-off graph on the shipped templates", {
   expect_identical(g$consumer[g$route == "none"], "hm")
   expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")
   # The reads a default run does not make: vt-eligibility's screen and SID distance (VP_SET and
-  # SID_SET are NULL), vt-survival_fit's screen, vt-survival_explain's SID strata (STRATIFY is NULL) and hm's selection
-  # runner (the selection reports "not run" without it). Every other read is required.
+  # SID_SET are NULL), vt-survival_fit's screen, vt-survival_explain's SID strata (STRATIFY is NULL), hm's selection
+  # runner (the selection reports "not run" without it) and bh's ranking, which only hm's check pass reads. Every
+  # other read is required.
   opt <- g[g$optional, , drop = FALSE]
   expect_setequal(paste(opt$consumer, opt$route),
-                  c("vt-eligibility catalog", "vt-survival_fit catalog", "vt-survival_explain catalog", "hm none"))
+                  c("vt-eligibility catalog", "vt-survival_fit catalog", "vt-survival_explain catalog", "hm none",
+                    "hm literal"))
+  expect_identical(g$file[g$optional & g$consumer == "hm" & g$route == "literal"], "bh-ranking.rds")
   # A catalog read whose rebuild text names one upstream job is that job's alone: vt-survival_fit's eligibility set is
   # required, and does not make its optional screen, vp-fit, a prerequisite.
   expect_identical(g$producer[!g$optional & g$consumer == "vt-survival_fit"], "vt-eligibility")

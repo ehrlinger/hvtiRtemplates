@@ -65,9 +65,9 @@ significant.
 
 Rendering before the runner has finished does not stop: the Selection section
 reports "not run" and the rest of the report is built without it, so render
-again once the runner is done. This job reads no file from `bh` yet: the
-analyst carries its ranking to the check pass, and the report names the
-covariates it fits.
+again once the runner is done. The check pass reads `bh`'s ranking,
+`bh-ranking.rds`, and prints it beside the covariates it fits; the analyst
+chooses `COVARIATES`, and the ranking does not.
 
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
@@ -224,6 +224,7 @@ cat("::: {.callout-note}\n## This render is ", hvtiRtemplates:::.hm_passes[[PASS
     "It saves `", .pass_file, "`.",
     if (PASS == "final") " The `hs` jobs read it." else
       " The `hs` jobs read only the final pass's `hm.rds`, which this render leaves alone.",
+    if (PASS == "check") " It prints `bh`'s ranking beside the covariates it fits." else "",
     if (PASS == "first") " The Selection section prints the selection runner's screen." else
       " The selection runner's screen belongs to the first pass, so the Selection section says so and prints nothing.",
     "\n:::\n", sep = "")
@@ -966,6 +967,42 @@ if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inher
   not_in_model$p_value <- hvtiRtemplates:::.format_p(not_in_model$p_value)
 }
 knitr::kable(not_in_model, digits = 6, row.names = FALSE)
+```
+
+### `bh`'s ranking beside the model
+
+The check pass reads the ranking `bh` saved, `bh-ranking.rds`: how often the
+bootstrap screen selected each candidate, by phase, on the data `hz` fitted.
+It is printed beside the covariates this pass fits so the choice can be made
+with it in hand. It informs the choice and does not make it: a candidate the
+screen retained is in the model only when `COVARIATES` names it.
+
+```{r}
+#| label: tbl-bh-ranking
+#| results: asis
+if (PASS != "check") {
+  cat("Not in this pass: `bh`'s ranking is printed by the check pass, `PASS <- \"check\"`.\n\n")
+} else {
+  .ranking_path <- set_path("estimates", "bh-ranking.rds")
+  if (!file.exists(.ranking_path)) {
+    stop("The check pass prints bh's ranking, and there is no ", basename(.ranking_path), " in this set. Render the ",
+         "bh job, after its runner has run, then render this pass again.", call. = FALSE)
+  }
+  # The file is written out, not the name above, so the job's run sheet sees that this pass reads bh's ranking.
+  .ranking_read <- hvtiRtemplates:::.read_handoff(set_path("estimates", "bh-ranking.rds"), "bootstrap-ranking", .cfg,
+                                                  "the bh job")
+  hvtiRtemplates:::.check_ranking_data(.ranking_read$lineage, .hz_read$lineage)
+  .provenance_artifacts <- c(.provenance_artifacts, list(.ranking_read$record))
+  bh_ranking <- hvtiRtemplates:::.ranking_beside_model(.ranking_read$value$ranking, COVARIATES)
+  if (!.ranking_read$value$complete) {
+    cat("::: {.callout-warning}\n`bh`'s pool was incomplete when it was rendered: this ranking is provisional.\n:::\n\n")
+  }
+  bh_ranking$pct <- round(bh_ranking$pct, 1)
+  cat(knitr::kable(bh_ranking, row.names = FALSE, digits = 3,
+                   caption = paste0("bh's ranking over ", .ranking_read$value$n_boot, " replicates, retained at ",
+                                    .ranking_read$value$retain_pct, "%, beside this pass's covariates")),
+      sep = "\n")
+}
 ```
 
 ## Selection

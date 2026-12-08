@@ -769,10 +769,10 @@ save_figure(.fig, "bh-frequencies", height = 7)
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# This report saves no file for `hm` yet; the analyst carries the ranking to
-# hm's check pass. A study report once wrote a retained-set file that nothing
-# read, and claimed `hm` fitted what `bh` retained when it did not: a file that
-# implies a dependency that does not exist is worse than no file.
+# Beside the report, bh-ranking.rds holds the ranking for hm's check pass,
+# which prints it beside the covariates it fits. It is a ranking, never a
+# model: a study report once claimed `hm` fitted what `bh` retained when it did
+# not, so the check pass shows which ranked candidates its COVARIATES name.
 #
 # NOT `<BOOT_PREFIX>.rds`. An unchunked run's INPUT is exactly that name, so
 # writing the report there overwrites the screen it just read -- and this is
@@ -784,9 +784,12 @@ save_figure(.fig, "bh-frequencies", height = 7)
 # can set it to anything, including this name. Checked rather than assumed,
 # because the failure destroys data instead of erroring.
 report_file <- set_path("estimates", "bh-report.rds")
+ranking_file <- set_path("estimates", "bh-ranking.rds")
 inputs <- normalizePath(c(.single_file, .chunk_files), mustWork = FALSE)
-if (normalizePath(report_file, mustWork = FALSE) %in% inputs) {
-  stop("This report would be written to ", basename(report_file), ", which is ",
+.outputs <- c(report_file, ranking_file)
+.collide <- .outputs[normalizePath(.outputs, mustWork = FALSE) %in% inputs]
+if (length(.collide)) {
+  stop("This report would be written to ", basename(.collide[[1L]]), ", which is ",
        "the bootstrap output it just read. That file is the screen -- days of ",
        "compute, written only at the final replicate -- and overwriting it ",
        "cannot be undone.\nChange BOOT_PREFIX so the runner's output and this ",
@@ -802,6 +805,12 @@ report <- hvtiRtemplates:::.attach_handoff_lineage(
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
 )
 saveRDS(report, report_file)
+ranking <- hvtiRtemplates:::.bh_ranking(freq, RETAIN_PCT, bag$n_boot, is.null(.shortfall))
+ranking <- hvtiRtemplates:::.attach_handoff_lineage(
+  ranking, data = .provenance_data, artifacts = .provenance_artifacts,
+  analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
+)
+saveRDS(ranking, ranking_file)
 ```
 
 ```{r}
