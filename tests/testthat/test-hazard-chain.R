@@ -330,6 +330,44 @@ test_that("hz stops on a censored time of zero or a negative time, and keeps an 
   expect_identical(sum(env$.zero), 2L)
 })
 
+test_that("ZERO_EVENT_TIME fits an event at zero as an exact event there, and the report says either way", {
+  # The 2026-12-07 review: interval censoring stays the default, a study choice can bypass it as
+  # the SAS jobs hard-coded a death on the table, and the report shows a warning a reader cannot miss.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  clean <- hazard_data()
+  at_zero <- which(clean$dead == 1)[1:2]
+  events <- clean
+  events$iv_dead[at_zero] <- 0
+  run <- function(data, choices = list()) {
+    root <- hazard_study(data)
+    env <- hazard_env(root)
+    cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
+    expected <- list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored))
+    hazard_run("hz", c("set", "edit-study-choices"), env, c(expected, choices))
+    env$.out <- utils::capture.output(hazard_run("hz", c("tbl-data", "tbl-cohort", "zero-time-notice"), env))
+    env
+  }
+  half_day <- 0.5 / 365.2425
+  env <- expect_counts_warning(expect_warning(run(events, list(ZERO_EVENT_TIME = half_day)), "moved to ZERO_EVENT_TIME"))
+  expect_false(any(env$.zero))
+  expect_identical(env$.zero_n, 2L)
+  expect_equal(env$d$iv_dead[env$d$iv_dead < 1 / 365.2425 & env$d$dead == 1], rep(half_day, 2))
+  expect_true(any(grepl("callout-warning", env$.out, fixed = TRUE)))
+  expect_true(any(grepl("they are moved to `ZERO_EVENT_TIME`", env$.out, fixed = TRUE)))
+  # The default fits them on (0, ONE_DAY], and the callout names the choice that changes it.
+  env <- expect_counts_warning(expect_warning(run(events), "2 event\\(s\\) at a iv_dead of exactly zero"))
+  expect_identical(sum(env$.zero), 2L)
+  expect_true(any(grepl("set `ZERO_EVENT_TIME` in the study choices", env$.out, fixed = TRUE)))
+  # No event at zero, no callout.
+  env <- run(clean)
+  expect_identical(env$.zero_n, 0L)
+  expect_false(any(grepl("callout-warning", env$.out, fixed = TRUE)))
+  # More than a day is not a time of zero.
+  expect_counts_warning(expect_error(run(events, list(ZERO_EVENT_TIME = 2 / 365.2425)), "ZERO_EVENT_TIME must be NULL"))
+})
+
 test_that("hm's stage 1 holds every shape of each phase (rollup review, 1.2.6)", {
   # make_phases(TRUE) read names(ph$par), a field an hzr_phase does not have,
   # so stage 1 held nothing beyond hz's own fixed set and fitted stage 2's model.

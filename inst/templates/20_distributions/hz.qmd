@@ -237,6 +237,14 @@ WEIGHT <- NULL
 # fitted as interval-censored between 0 and ONE_DAY; hazard() would drop it.
 ONE_DAY <- 1 / 365.2425
 
+# How an event at a time of zero is fitted. NULL fits it as interval-censored on
+# (0, ONE_DAY], above. A time instead, e.g. ZERO_EVENT_TIME <- ONE_DAY / 2, moves
+# each such event to it and fits it as an exact event there, as SAS jobs often
+# hard-coded a death on the day of operation. It must be more than zero and at most
+# ONE_DAY. Either way the report says how many there were and what was done, and
+# only this job moves them: set the same in the hm job that builds on this fit.
+ZERO_EVENT_TIME <- NULL
+
 # EDIT: the death indicator and its time. When EVENT is not death (reoperation,
 # say), a death ends that event's follow-up, and the cohort section counts how
 # many censored patients the death censored. Ignored when EVENT is DEATH.
@@ -342,10 +350,26 @@ if (.n_zero + .n_neg > 0) {
        "follow-up; a negative time is an error in the data: trace each to its source.",
        call. = FALSE)
 }
+# ZERO_EVENT_TIME moves the events at zero to a time of its own, where they are exact
+# events: nothing is then fitted as interval-censored, and .zero is all FALSE below.
+.zero_n <- sum(.zero)
+.zero_ok <- is.numeric(ZERO_EVENT_TIME) && length(ZERO_EVENT_TIME) == 1L && is.finite(ZERO_EVENT_TIME)
+.zero_ok <- is.null(ZERO_EVENT_TIME) || (.zero_ok && ZERO_EVENT_TIME > 0 && ZERO_EVENT_TIME <= ONE_DAY)
+if (!.zero_ok) {
+  stop("ZERO_EVENT_TIME must be NULL or one time more than zero and at most ONE_DAY, e.g. ONE_DAY / 2.", call. = FALSE)
+}
+if (any(.zero) && !is.null(ZERO_EVENT_TIME)) {
+  d[[TIME]][.zero] <- ZERO_EVENT_TIME
+  warning(.zero_n, " event(s) at a ", TIME, " of exactly zero are moved to ZERO_EVENT_TIME (",
+          format(ZERO_EVENT_TIME, digits = 4), ") and fitted as exact events there, as the study choices ask.",
+          call. = FALSE)
+  .zero <- rep(FALSE, length(.zero))
+}
 if (any(.zero)) {
   if (!is.null(START)) {
     stop(sum(.zero), " event(s) at a ", TIME, " of zero, and START is set: this template does not combine ",
-         "interval censoring with start/stop rows. Correct them in the dataset build.", call. = FALSE)
+         "interval censoring with start/stop rows. Correct them in the dataset build, or set ZERO_EVENT_TIME.",
+         call. = FALSE)
   }
   hvtiRtemplates:::.zero_time_warning(sum(.zero), TIME, ONE_DAY)
 }
@@ -354,6 +378,26 @@ knitr::kable(data.frame(
   quantity = c("n_analysable", "n_events", "n_censored"),
   n        = c(cc$n, cc$n_events, cc$n_censored)
 ))
+```
+
+```{r}
+#| label: zero-time-notice
+#| results: asis
+# unnumbered: a callout, shown only when events sit at a time of zero. The warning
+# above goes to the console; this puts the same fact where the report's reader sees it.
+if (.zero_n > 0) {
+  .how <- if (is.null(ZERO_EVENT_TIME)) {
+    paste0("They are fitted as interval-censored between 0 and one day (`ONE_DAY`, ", format(ONE_DAY, digits = 4),
+           "), because `hazard()` drops a time of zero, as PROC HAZARD does. To fit them instead as exact events ",
+           "at a fixed time, as SAS jobs often hard-coded them, set `ZERO_EVENT_TIME` in the study choices, ",
+           "e.g. `ONE_DAY / 2`.")
+  } else {
+    paste0("As the study choices ask, they are moved to `ZERO_EVENT_TIME` (", format(ZERO_EVENT_TIME, digits = 4),
+           ") and fitted as exact events there. Only this job moves them: set the same in the `hm` job.")
+  }
+  cat("\n::: {.callout-warning title=\"", .zero_n, " event(s) at a time of zero\"}\n", .zero_n, " event(s) have a `", TIME,
+      "` of exactly zero: as a rule, deaths on the day of operation. ", .how, "\n:::\n\n", sep = "")
+}
 ```
 
 ```{r}
