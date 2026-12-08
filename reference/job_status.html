@@ -5,6 +5,11 @@ end, so a recorded running is checked against the process itself.
 A render also keeps &amp;lt;job&amp;gt;.run.progress, read here; a render started
 without submit_job(), after the last submitted run or with none, is reported from that file alone.
 A progress file older than the run the status file records is ignored.
+The printed summary of a running report gives the time so far, its log and
+the cancel_job() call that stops it. With no progress record, as before the
+job's setup chunk has run or for a job without one, it gives the chunk
+knitr last reported in the log instead. A finished report names its output
+file when that file exists.
 Given a runner, &amp;lt;stem&amp;gt;.runner.R, it reads the runner's own status,
 &amp;lt;stem&amp;gt;@runner.run.yml. A runner keeps no progress file, so the printed
 line names its log, &amp;lt;stem&amp;gt;@runner.run.log, instead."><meta property="og:description" content="Reads the status submit_job() keeps beside a job,
@@ -13,6 +18,11 @@ end, so a recorded running is checked against the process itself.
 A render also keeps &amp;lt;job&amp;gt;.run.progress, read here; a render started
 without submit_job(), after the last submitted run or with none, is reported from that file alone.
 A progress file older than the run the status file records is ignored.
+The printed summary of a running report gives the time so far, its log and
+the cancel_job() call that stops it. With no progress record, as before the
+job's setup chunk has run or for a job without one, it gives the chunk
+knitr last reported in the log instead. A finished report names its output
+file when that file exists.
 Given a runner, &amp;lt;stem&amp;gt;.runner.R, it reads the runner's own status,
 &amp;lt;stem&amp;gt;@runner.run.yml. A runner keeps no progress file, so the printed
 line names its log, &amp;lt;stem&amp;gt;@runner.run.log, instead."></head><body>
@@ -64,6 +74,11 @@ end, so a recorded <code>running</code> is checked against the process itself.
 A render also keeps <code>&lt;job&gt;.run.progress</code>, read here; a render started
 without <code><a href="submit_job.html">submit_job()</a></code>, after the last submitted run or with none, is reported from that file alone.
 A progress file older than the run the status file records is ignored.</p>
+<p>The printed summary of a running report gives the time so far, its log and
+the <code><a href="cancel_job.html">cancel_job()</a></code> call that stops it. With no progress record, as before the
+job's setup chunk has run or for a job without one, it gives the chunk
+knitr last reported in the log instead. A finished report names its output
+file when that file exists.</p>
 <p>Given a runner, <code>&lt;stem&gt;.runner.R</code>, it reads the runner's own status,
 <code>&lt;stem&gt;@runner.run.yml</code>. A runner keeps no progress file, so the printed
 line names its log, <code>&lt;stem&gt;@runner.run.log</code>, instead.</p>

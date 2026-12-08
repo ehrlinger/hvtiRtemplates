@@ -80,6 +80,12 @@ submitted or running. The two submits share the runner's `.run.lock`, so
 a runner and its report started at the same moment cannot both pass that
 check.
 
+Once started, it says how to follow the job: the
+[`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+call, the log file and the
+[`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
+call. `options(hvti.quiet = TRUE)` silences that message.
+
 ## Examples
 
 ``` r

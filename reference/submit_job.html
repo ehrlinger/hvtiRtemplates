@@ -112,6 +112,9 @@ runner is submitted or running. The other way round, a runner is refused
 while its report, or an <code>output_file</code> render of it, is submitted or
 running. The two submits share the runner's <code>.run.lock</code>, so a runner and
 its report started at the same moment cannot both pass that check.</p>
+<p>Once started, it says how to follow the job: the <code><a href="job_status.html">job_status()</a></code> call, the
+log file and the <code><a href="cancel_job.html">cancel_job()</a></code> call. <code>options(hvti.quiet = TRUE)</code> silences
+that message.</p>
     </div>
 
     <div class="section level2">
