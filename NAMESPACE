@@ -2,6 +2,7 @@
 
 S3method(print,hvti_template_list)
 export(add_job)
+export(add_vars)
 export(ar_item)
 export(ar_paste_methods)
 export(ar_review)
