@@ -977,7 +977,8 @@ if (!is.null(K)) {
     list(patients = as.integer(attr(D, "Size")), variables = length(sid$vars), K = K,
          clusters = paste(sprintf("%s %d", names(.n_at), .n_at), collapse = ", "),
          groups = if (is.null(.g_at)) NA_character_ else paste(sprintf("%s %d", names(.g_at), .g_at), collapse = ", ")),
-    "value", set_path("estimates", "sid-clusters-methods.rds"))
+    "value", set_path("estimates", "sid-clusters-methods.rds")
+  )
   hvtiRtemplates:::.methods_text(paste0(
     sprintf(paste("Patients were clustered without reference to any outcome by random forest unsupervised",
                   "clustering (sidClustering, randomForestSRC %s) on %d variables. The %d patients were partitioned",
@@ -997,7 +998,9 @@ if (!is.null(K)) {
       sprintf(" At K = %d, %s.", K, paste(vapply(names(COLLAPSE), function(g) {
         sprintf("clusters %s were combined into group %s", paste(sort(COLLAPSE[[g]]), collapse = ", "), g)
       }, ""), collapse = "; "))
-    } else ""
+    } else {
+      ""
+    }
   ))
 }
 ```

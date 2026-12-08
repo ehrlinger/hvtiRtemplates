@@ -605,7 +605,8 @@ hvtiRtemplates:::.methods_text(sprintf(
         "imputations and settings fixed, and clustering each refit the same way. Each refit's clusters took the",
         "letter of the reported cluster they overlapped most; its groups were compared with the reported groups",
         "by the adjusted Rand index and, group by group, by the Jaccard index."),
-  REPEATS))
+  REPEATS
+))
 cat("Adjusted Rand index between each refit's groups and the reported groups, median (range) over ",
     REPEATS, " refits: **", stab_q(.a), "**.\n\n", sep = "")
 .gap <- if (length(.a) > 2) max(diff(sort(.a))) else 0
