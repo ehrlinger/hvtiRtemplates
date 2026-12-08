@@ -54,16 +54,19 @@ significant.
    `Rscript <folder>/hm.<subject>.<type>.runner.R` from a terminal at the study
    root and leave that window open until it finishes. The runner's opening
    comments give both commands in full.
-3. This job, the first cut.
-4. `bh`, the bootstrap of the screen, on the same data and shapes. It ranks the
-   candidates by how often the screen selects them.
-5. This job again, with `COVARIATES` revised against `bh`'s ranking: forced in,
-   left out, or kept. This step can repeat.
+3. This job's first pass, on the mean-imputed data.
+4. `bh`, the bootstrap of the screen, on the same mean-imputed data and `hz`'s
+   shapes. It ranks the candidates by how often the screen selects them.
+5. This job's check pass, with `COVARIATES` revised against `bh`'s ranking:
+   forced in, left out, or kept. This step can repeat.
+6. Multiple imputation, then this job's final pass on the imputed data: the
+   model `hs` and `hp` read.
 
 Rendering before the runner has finished does not stop: the Selection section
 reports "not run" and the rest of the report is built without it, so render
-again once the runner is done. This job reads no file from `bh`: the analyst
-carries its ranking here, and the report names the covariates it fits.
+again once the runner is done. This job reads no file from `bh` yet: the
+analyst carries its ranking to the check pass, and the report names the
+covariates it fits.
 
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They

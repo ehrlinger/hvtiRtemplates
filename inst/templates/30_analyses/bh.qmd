@@ -35,10 +35,11 @@ format:
      does not. Replace this comment with that text. -->
 
 This job **does not fit the final model**. It screens, and its ranking goes
-back to `hm`, which fits the multivariable model. The order is `ac`, `hz`, a
-first `hm` with its runner's stepwise screen, then this job on the same data
-and shapes, then `hm` again, on the covariates the analyst chose with this
-ranking in hand.
+back to `hm`, which fits the multivariable model. The order is `ac`, `hz`, then
+`hm`'s first pass on the mean-imputed data, with its runner's stepwise screen;
+then this job on the same mean-imputed data and `hz`'s shapes; then `hm`'s check
+pass, on the covariates the analyst chose with this ranking in hand, which can
+repeat; then multiple imputation, and `hm`'s final pass on the imputed data.
 
 ⚠️ **The ranking informs that choice; it does not make it.** Do not describe
 this job's retained set as the model `hm` fits unless `hm`'s `COVARIATES` are
@@ -768,10 +769,9 @@ save_figure(.fig, "bh-frequencies", height = 7)
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# This report saves no file for `hm` to read: the analyst carries the ranking
-# to `hm` by hand. Do not add a selection_bh.csv or a retained set beside it. A
-# study report that wrote one also claimed `hm` fitted what `bh` retained;
-# nothing read the file, and the claim was not true. A file whose existence
+# This report saves no file for `hm` yet; the analyst carries the ranking to
+# hm's check pass. A study report once wrote a retained-set file that nothing
+# read, and claimed `hm` fitted what `bh` retained when it did not: a file that
 # implies a dependency that does not exist is worse than no file.
 #
 # NOT `<BOOT_PREFIX>.rds`. An unchunked run's INPUT is exactly that name, so
