@@ -47,6 +47,12 @@ A render also keeps \verb{<job>.run.progress}, read here; a render started
 without \code{\link[=submit_job]{submit_job()}}, after the last submitted run or with none, is reported from that file alone.
 A progress file older than the run the status file records is ignored.
 
+The printed summary of a running report gives the time so far, its log and
+the \code{\link[=cancel_job]{cancel_job()}} call that stops it. With no progress record, as before the
+job's setup chunk has run or for a job without one, it gives the chunk
+knitr last reported in the log instead. A finished report names its output
+file when that file exists.
+
 Given a runner, \verb{<stem>.runner.R}, it reads the runner's own status,
 \verb{<stem>@runner.run.yml}. A runner keeps no progress file, so the printed
 line names its log, \verb{<stem>@runner.run.log}, instead.

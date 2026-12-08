@@ -1,3 +1,6 @@
+# submit_job() says how to follow each job it starts; the tests that check that message turn it back on.
+withr::local_options(hvti.quiet = TRUE)
+
 test_that("a job never submitted reads none", {
   job <- status_job()
   expect_identical(job_status(job, quiet = TRUE)$state, "none")
@@ -778,4 +781,66 @@ test_that("submit_job exports the submitter's R version as HVTI_RUN_R_VERSION", 
   .submit_job(job, FALSE, "TRUE", dirname(job))
   expect_match(captured, "HVTI_RUN_R_VERSION='4.5.3'", fixed = TRUE)
   expect_match(captured, "export [A-Za-z0-9_]+ HVTI_JOB_MARKER HVTI_RUN_R HVTI_RUN_R_VERSION ")
+})
+
+test_that("submit_job says how to check on and stop the job", {
+  skip_on_os("windows")
+  testthat::local_mocked_bindings(.launch = function(cmd) NULL)
+  withr::local_options(hvti.quiet = FALSE)
+  job <- status_job()
+  msg <- testthat::capture_messages(.submit_job(job, FALSE, "TRUE", dirname(job)))
+  expect_match(paste(msg, collapse = ""), sprintf('hvtiRtemplates::job_status("%s")', job), fixed = TRUE)
+  expect_match(paste(msg, collapse = ""), sprintf('hvtiRtemplates::cancel_job("%s")', job), fixed = TRUE)
+  expect_match(paste(msg, collapse = ""), .run_files(job)$log, fixed = TRUE)
+  withr::local_options(hvti.quiet = TRUE)
+  unlink(.run_files(job)$status)
+  expect_silent(.submit_job(job, FALSE, "TRUE", dirname(job)))
+})
+
+test_that("the log's knitr progress gives the chunk, in either form knitr writes", {
+  log <- withr::local_tempfile()
+  expect_null(.log_chunk(log))
+  writeLines(c("processing file: x.rmarkdown", "\033[39m1/23   ", "2/23 [setup]   ", "3/23", "4/23 [fit model]",
+               "\033[31moutput file: x.knit.md"), log)
+  expect_identical(.log_chunk(log), list(at = "4/23", label = "fit model"))
+  writeLines("  |.......         |  30% [fit]\r  |........        |  35%\n", log)
+  expect_identical(.log_chunk(log), list(at = "35%", label = NULL))
+  writeLines(c("Loading required package: x", "output file: x.knit.md"), log)
+  expect_null(.log_chunk(log))
+})
+
+test_that("a running job's status names its time so far, chunk, log and how to stop it", {
+  job <- status_job()
+  f <- .run_files(job)
+  .write_status(f$status, state = "running", pid = Sys.getpid(), host = Sys.info()[["nodename"]],
+                started = .stamp(Sys.time() - 600))
+  writeLines(c("1/9", "2/9 [setup]", "3/9 [fit]"), f$log)
+  out <- capture.output(job_status(job))
+  expect_match(out[1], "10m so far)", fixed = TRUE)
+  expect_true(any(grepl("chunk   3/9 [fit]", out, fixed = TRUE)))
+  expect_true(any(grepl(paste0("log     ", f$log), out, fixed = TRUE)))
+  expect_true(any(grepl(sprintf('stop    hvtiRtemplates::cancel_job("%s")', job), out, fixed = TRUE)))
+  file.create(f$log)
+  expect_true(any(grepl("chunk   none reported in the log yet", capture.output(job_status(job)), fixed = TRUE)))
+})
+
+test_that("a finished job's status names its report", {
+  job <- status_job()
+  .write_status(.run_files(job)$status, state = "finished", exit_code = 0L, elapsed_s = 3725L)
+  expect_false(any(grepl("report", capture.output(job_status(job)))))
+  report <- sub("[.]qmd$", ".html", job)
+  file.create(report)
+  out <- capture.output(job_status(job))
+  expect_match(out[1], "finished in 3725 s (1h02m)", fixed = TRUE)
+  expect_true(any(grepl(paste0("report  ", report), out, fixed = TRUE)))
+})
+
+test_that("a printed follow-up call parses back to the job's path and output_file", {
+  d <- withr::local_tempdir()
+  job <- file.path(d, "a\"b\\c.qmd")
+  expect_identical(eval(parse(text = paste0("list(", .run_arg(job), ")")))[[1]], job)
+  key <- .run_key(job, "o\"ut.html")
+  .write_status(.run_files(key)$status, state = "running", job = basename(job), output_file = "o\"ut.html")
+  args <- eval(parse(text = paste0("list(", .run_arg(key, job), ")")))
+  expect_identical(args, list(job, output_file = "o\"ut.html"))
 })

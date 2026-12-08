@@ -56,6 +56,10 @@ runner is submitted or running. The other way round, a runner is refused
 while its report, or an \code{output_file} render of it, is submitted or
 running. The two submits share the runner's \code{.run.lock}, so a runner and
 its report started at the same moment cannot both pass that check.
+
+Once started, it says how to follow the job: the \code{\link[=job_status]{job_status()}} call, the
+log file and the \code{\link[=cancel_job]{cancel_job()}} call. \code{options(hvti.quiet = TRUE)} silences
+that message.
 }
 \examples{
 # Not run by check: it would start a real render.

@@ -311,7 +311,7 @@ test_that("a running job prints its stage, step, estimate, what is next and when
   expect_match(out[2], "stage   fit (2 of 3)", fixed = TRUE)
   expect_match(out[3], "step    iteration 412/1000, ~", fixed = TRUE)
   expect_match(paste(out, collapse = "\n"), "next    effects", fixed = TRUE)
-  expect_match(paste(out, collapse = "\n"), "updated 2m ago$")
+  expect_match(paste(out, collapse = "\n"), "updated 2m ago\n  log     ")
   expect_false(st$progress$stale)
   expect_true(st$progress$eta_s > 0)
 })

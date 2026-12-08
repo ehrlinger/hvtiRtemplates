@@ -61,10 +61,14 @@
   if (is.list(st) && is.character(st$job) && length(st$job) == 1L && is.character(st$output_file) &&
         length(st$output_file) == 1L) {
     d <- dirname(shown)
-    return(sprintf('"%s", output_file = "%s"', if (identical(d, ".")) st$job else file.path(d, st$job), st$output_file))
+    return(paste0(.r_string(if (identical(d, ".")) st$job else file.path(d, st$job)), ", output_file = ",
+                  .r_string(st$output_file)))
   }
-  sprintf('"%s"', .run_name(shown))
+  .r_string(.run_name(shown))
 }
+
+# A path as an R string literal, so a printed call parses whatever quote, backslash or newline the name holds.
+.r_string <- function(x) encodeString(x, quote = '"')
 
 # NULL, or one file name with an extension and no directory, whose stem names no other job beside this one.
 .check_output_file <- function(output_file, path, fn) {
@@ -141,6 +145,12 @@
 #' A render also keeps `<job>.run.progress`, read here; a render started
 #' without [submit_job()], after the last submitted run or with none, is reported from that file alone.
 #' A progress file older than the run the status file records is ignored.
+#'
+#' The printed summary of a running report gives the time so far, its log and
+#' the [cancel_job()] call that stops it. With no progress record, as before the
+#' job's setup chunk has run or for a job without one, it gives the chunk
+#' knitr last reported in the log instead. A finished report names its output
+#' file when that file exists.
 #'
 #' Given a runner, `<stem>.runner.R`, it reads the runner's own status,
 #' `<stem>@runner.run.yml`. A runner keeps no progress file, so the printed
@@ -272,13 +282,18 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
     detail <- switch(st$state,
                      running = if (is.null(other_host)) {
                        # A runner writes no progress file, so its log is the only way to follow it.
-                       sprintf(" (process %s, since %s)%s", st$pid, st$started,
+                       sprintf(" (process %s, since %s%s)%s", st$pid, st$started, .so_far(st$started),
                                if (.is_runner(.run_name(path))) paste0("; see ", files$log) else "")
                      } else {
                        sprintf(" (process %s, since %s, on host %s, so it cannot be checked from here)",
                                st$pid, st$started, other_host)
                      },
-                     finished = sprintf(" in %s s", st$elapsed_s),
+                     finished = sprintf(" in %s s%s", st$elapsed_s,
+                                        if (is.numeric(st$elapsed_s) && st$elapsed_s >= 60) {
+                                          paste0(" (", .fmt_dur(st$elapsed_s), ")")
+                                        } else {
+                                          ""
+                                        }),
                      failed = if (is.null(st$reason)) {
                        sprintf(" with exit code %s; see %s", st$exit_code, files$log)
                      } else {
@@ -321,11 +336,37 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
     }
     lines <- tryCatch(.progress_lines(st$progress, st$state), error = function(e) paste0("  progress: ", unreadable$error))
     if (length(lines)) cat(lines, sep = "\n")
+    # A running report with no progress record yet, or one whose job never writes it: say where it is from the log,
+    # where to read more, and how to stop it.
+    if (identical(st$state, "running") && is.null(other_host) && !.is_runner(.run_name(path))) {
+      if (is.null(st$progress)) {
+        ch <- tryCatch(.log_chunk(files$log), error = function(e) NULL)
+        cat(if (is.null(ch)) {
+          "  chunk   none reported in the log yet\n"
+        } else {
+          paste0("  chunk   ", ch$at, if (!is.null(ch$label)) paste0(" [", ch$label, "]"), "\n")
+        })
+      }
+      arg <- .run_arg(path, job_path)
+      cat("  log     ", files$log, "\n", "  stop    hvtiRtemplates::cancel_job(", arg, ")\n", sep = "")
+    }
+    if (identical(st$state, "finished") && !.is_runner(.run_name(path))) {
+      out <- if (is.character(st$output_file)) st$output_file else sub("[.]qmd$", ".html", basename(job_path))
+      report <- file.path(dirname(job_path), out)
+      if (file.exists(report)) cat("  report  ", report, "\n", sep = "")
+    }
   }
   invisible(st)
 }
 
 .is_windows <- function() .Platform$OS.type == "windows"
+
+# ", 12m so far" from a recorded start, or nothing when it cannot be read.
+.so_far <- function(started) {
+  at <- if (is.character(started) && length(started) == 1L) .parse_stamp(started) else NA
+  if (is.na(at)) return("")
+  paste0(", ", .fmt_dur(as.numeric(difftime(.now(), at, units = "secs"))), " so far")
+}
 
 # The runner is a separate Rscript process, so it uses only yaml and base R. Its status writes are atomic
 # (write to .tmp, rename) because job_status() may read while it writes.
@@ -449,7 +490,30 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
                  shQuote(root), marker, marker, shQuote(.r_home()), shQuote(as.character(.session_r())), marker, setsid,
                  shQuote(rscript), shQuote(files$runner), shQuote(files$log))
   .launch(cmd)
+  arg <- .run_arg(key, path)
+  .hvti_inform("submit_job(): ", basename(.run_name(key)), " is running in the background. Check on it with\n",
+               "  hvtiRtemplates::job_status(", arg, ")\n",
+               "Its log is ", files$log, ". Stop it with hvtiRtemplates::cancel_job(", arg, ").")
   invisible(job_status(key, quiet = TRUE))
+}
+
+# Where a render is, read from knitr's progress lines in its log: "7/23 [fit]" from knitr 1.43 on, and the older
+# "|....|  30% [fit]" bar. For a run with no progress record, which a job without .job_setup() never writes and any
+# job lacks until its setup chunk runs. Only the log's last 64 KB is read. NULL when none is found.
+.log_chunk <- function(log) {
+  size <- file.size(log)
+  if (is.na(size) || size == 0) return(NULL)
+  con <- file(log, "rb")
+  on.exit(close(con))
+  if (size > 65536) seek(con, size - 65536)
+  text <- rawToChar(readBin(con, "raw", 65536))
+  # Quarto colors the block even into a file, and the first progress line starts with the escape.
+  lines <- trimws(gsub("\033\\[[0-9;]*m", "", strsplit(text, "[\r\n]+")[[1]]))
+  hit <- rev(grep("^([0-9]+/[0-9]+|[|].*[0-9]+%)( \\[.*\\])?$", lines, value = TRUE))
+  if (!length(hit)) return(NULL)
+  m <- regmatches(hit[1], regexec("([0-9]+)/([0-9]+)|([0-9]+)%", hit[1]))[[1]]
+  label <- regmatches(hit[1], regexec("\\[(.*)\\]$", hit[1]))[[1]][2]
+  list(at = if (nzchar(m[2])) paste0(m[2], "/", m[3]) else paste0(m[4], "%"), label = if (is.na(label)) NULL else label)
 }
 
 #' Render a job in the background, detached from the session
@@ -494,6 +558,10 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' while its report, or an `output_file` render of it, is submitted or
 #' running. The two submits share the runner's `.run.lock`, so a runner and
 #' its report started at the same moment cannot both pass that check.
+#'
+#' Once started, it says how to follow the job: the [job_status()] call, the
+#' log file and the [cancel_job()] call. `options(hvti.quiet = TRUE)` silences
+#' that message.
 #'
 #' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
 #' @param final Logical(1). Passed to [render_job()].
