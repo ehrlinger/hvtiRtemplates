@@ -384,7 +384,7 @@ test_that("ORDER_BY orders every K's clusters by their median, and sid-stability
   expect_identical(out$group_order, by_a)
   # Tables and the Methods values are recorded for an ar report; SAVE_FIGURES = FALSE writes no figure to record.
   ex <- hvtiRtemplates:::.run_state$exhibits
-  expect_setequal(names(ex), c("tbl-sizes", "tbl-silhouette", "methods"))
+  expect_setequal(names(ex), c("tbl-sizes", "tbl-lineage", "lineage-formed", "tbl-silhouette", "methods"))
   saved <- readRDS(file.path(env$.root, ex[["tbl-sizes"]]$file))
   expect_identical(saved$letter[saved$K == 3L], by_a)
   expect_match(hvtiRtemplates:::.run_state$methods$text, "listed by their median a, smallest first")
@@ -393,7 +393,7 @@ test_that("ORDER_BY orders every K's clusters by their median, and sid-stability
   expect_identical(env$groups, by_a)
   expect_identical(unique(env$stab$by_group$group), by_a)
   ex <- hvtiRtemplates:::.run_state$exhibits
-  expect_setequal(names(ex), c("agreement-text", "tbl-stability"))
+  expect_setequal(names(ex), c("agreement-text", "tbl-stability", "tbl-stability-by-k"))
   expect_identical(readRDS(file.path(env$.root, ex[["tbl-stability"]]$file))$group, by_a)
   expect_match(hvtiRtemplates:::.run_state$methods$text, "growing the clustering forests again 3 times")
 })
@@ -405,4 +405,101 @@ test_that("ORDER_BY names a numeric column of the clustered data", {
   expect_error(run("zz"), "ORDER_BY, zz, is not a column of the clustered data")
   expect_error(run("f"), "names a numeric column; f is not")
   expect_error(run(c("a", "b")), "ORDER_BY names one column")
+})
+
+# ---- Stability in layers: clusters before COLLAPSE, across K, and patient subsamples ----------------
+
+test_that("sid-clusters reports each cluster's share kept in one child at the next K", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  lin <- env$sid_lineage
+  expect_identical(sort(unique(lin$K)), 2:5)
+  # Every K's clusters hold every patient once.
+  expect_true(all(tapply(lin$n, lin$K, sum) == 150L))
+  expect_true(all(is.na(lin$to_child[lin$K == 5L])) && all(is.na(lin$from_parent[lin$K == 2L])))
+  inner <- lin$to_child[lin$K < 5L]
+  expect_true(all(inner > 0 & inner <= 1))
+  expect_identical(readRDS(file.path(env$.root, hvtiRtemplates:::.run_state$exhibits[["tbl-lineage"]]$file)), lin)
+  # Each cluster new at a K is listed once, with shares of its patients from the K before that sum to 1.
+  fm <- env$sid_formed
+  born <- unlist(lapply(3:5, function(k) {
+    setdiff(unique(env$sid_letters[[paste0("C", k)]]), unique(env$sid_letters[[paste0("C", k - 1L)]]))
+  }))
+  expect_setequal(unique(fm$cluster), born)
+  expect_true(all(abs(tapply(fm$share, fm$cluster, sum) - 1) < 1e-12))
+  expect_true(all(tapply(fm$patients, fm$cluster, sum) == tapply(fm$n, fm$cluster, `[`, 1L)))
+})
+
+test_that("with COLLAPSE the refits also measure each cluster, and subsamples measure clusters on the patients drawn", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  two <- sort(unique(env$sid_letters$C3))[1:2]
+  expect_warning(sid_clusters_after(env, utils::modifyList(sid_clusters_choices, list(COLLAPSE = list(Z = two)))),
+                 "COLLAPSE merges this render's own letters")
+  sid_stability_after(env, utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 2)))
+  expect_true(env$collapsed)
+  expect_setequal(env$clusters, unique(env$sid_cl$clusters$cluster))
+  expect_setequal(unique(env$stab_cl$by_group$group), env$clusters)
+  # The planted clusters come back from other seeds and from other patients.
+  expect_true(all(env$stab_cl$by_group$jaccard > 0.8))
+  expect_true(all(env$stab_boot_cl$by_group$jaccard > 0.8))
+  expect_setequal(unique(env$stab_boot$by_group$group), c("Z", setdiff(env$clusters, two)))
+  # Each subsample holds 80% of the 150 patients; the others are not measured.
+  expect_true(all(lengths(env$boot_rows) == 120L))
+  expect_true(all(colSums(!is.na(env$stab_boot$mapped)) == 120L))
+  expect_true(all(file.exists(file.path(env$CACHE_DIR, sprintf("sid-stability-sub80-%d.rds", env$boot_seeds)))))
+  expect_setequal(unique(env$.by_k$sample), c("seeds", "patients"))
+  expect_setequal(unique(env$.by_k$k), 2:5)
+  ex <- hvtiRtemplates:::.run_state$exhibits
+  expect_true(all(c("tbl-stability-clusters", "tbl-coassoc-clusters", "tbl-stability-by-k", "tbl-boot") %in% names(ex)))
+  boot <- readRDS(file.path(env$.root, ex[["tbl-boot"]]$file))
+  expect_setequal(boot$level_of, c("group", "cluster"))
+  out <- readRDS(env$set_path("estimates", "sid-stability.rds"))
+  expect_identical(out$subsamples$fraction, 0.8)
+  expect_identical(out$settings$boot_repeats, 2)
+})
+
+test_that("without COLLAPSE or subsamples the new sections stay empty", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  sid_stability_after(env)
+  expect_false(env$collapsed)
+  expect_null(env$stab_cl)
+  expect_null(env$refits_boot)
+  expect_identical(unique(env$.by_k$sample), "seeds")
+})
+
+test_that("BOOT_REPEATS and BOOT_FRACTION are checked", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  expect_error(sid_stability_after(env, utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 1))),
+               "BOOT_REPEATS must be 0")
+  too_big <- utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 2, BOOT_FRACTION = 1))
+  expect_error(sid_stability_after(env, too_big), "BOOT_FRACTION must be a whole percentage")
+  # 0.804 would share 0.8's cache name, sub80, and stop on its stale cache.
+  near <- utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 2, BOOT_FRACTION = 0.804))
+  expect_error(sid_stability_after(env, near), "BOOT_FRACTION must be a whole percentage")
+})
+
+test_that("a subsample that drew none of a cluster's patients is left out of that cluster's summary", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  sid_stability_after(env)
+  gone <- env$clusters[1L]
+  rows <- which(env$ref_letter != gone)
+  # Two draws: one without any of `gone`'s patients, one holding everyone.
+  lab <- list(`1` = env$refits[[1L]][rows, , drop = FALSE], `2` = env$refits[[1L]])
+  st <- env$summarize_refits(lab, env$ref_letter, env$ref_letter, rows = list(`1` = rows, `2` = seq_along(env$ref_letter)))
+  miss <- st$by_group[st$by_group$group == gone, ]
+  expect_true(is.na(miss$jaccard[miss$seed == 1L]) && is.na(miss$matched[miss$seed == 1L]))
+  expect_false(is.na(miss$jaccard[miss$seed == 2L]))
+  tab <- env$stab_jac_tab(st, env$clusters, env$ref_letter)
+  expect_identical(tab$refits[tab$level == gone], 1L)
+  expect_identical(tab$jaccard_median[tab$level == gone], miss$jaccard[miss$seed == 2L])
+  expect_true(all(tab$refits[tab$level != gone] == 2L))
 })

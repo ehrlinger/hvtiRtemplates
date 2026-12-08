@@ -54,7 +54,8 @@ sid_clusters_choices <- list(K_RANGE = 2:5, K = 3L, OVERRIDES = list(), REFERENC
 
 # Every chunk of sid-clusters, in order.
 sid_clusters_labels <- c("setup", "edit-study-choices", "sid-helpers", "handoff", "pam", "fig-metrics", "tbl-metrics",
-                         "tbl-sizes", "tbl-reference", "small-clusters", "fig-sankey", "sankey-single", "k-unset",
+                         "tbl-sizes", "tbl-reference", "small-clusters", "fig-sankey", "sankey-single", "tbl-lineage",
+                         "lineage-formed", "k-unset",
                          "fig-silhouette", "tbl-silhouette",
                          "fig-mds", "tbl-collapse", "save", "methods")
 
@@ -119,14 +120,17 @@ sid_stability_helpers_env <- function() {
 
 # Three refits of the small sid_fit_choices forest: enough to exercise every
 # summary, each fit well under a second.
-sid_stability_choices <- list(REPEATS = 3, SEED_OFFSET = 100, TRACK = NULL, DROP_VARS = NULL, PAC_BAND = c(0.1, 0.9),
+sid_stability_choices <- list(REPEATS = 3, SEED_OFFSET = 100, TRACK = NULL, DROP_VARS = NULL, BOOT_REPEATS = 0,
+                              BOOT_FRACTION = 0.8, PAC_BAND = c(0.1, 0.9),
                               SAVE_FIGURES = FALSE, FIGURES = NULL, REFIT = FALSE)
 
 # Every chunk of sid-stability, in order.
 sid_stability_labels <- c("setup", "edit-study-choices", "stability-helpers", "handoff", "refit-data", "refits",
                           "summarize", "agreement-text", "tbl-stability", "fig-agreement", "tbl-reference",
                           "tbl-reference-groups", "tbl-label-free",
-                          "tbl-lost", "coassoc", "tbl-coassoc", "fig-coassoc", "tbl-drop", "save")
+                          "tbl-lost", "coassoc", "tbl-coassoc", "fig-coassoc", "stab-cluster-helpers",
+                          "tbl-stability-clusters", "tbl-lost-clusters", "tbl-coassoc-clusters", "tbl-stability-by-k",
+                          "tbl-boot", "tbl-boot-by-k", "tbl-drop", "save")
 
 # sid-stability run in the set a sid-fit and a sid-clusters just wrote, in the same study. Its fig-agreement chunk
 # prints the plot, so the run gets a null device of its own, as sid_clusters_after() does (#494).

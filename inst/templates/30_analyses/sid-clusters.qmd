@@ -727,6 +727,88 @@ if (length(K_RANGE) < 2L) {
 A cluster that keeps its letter and most of its patients across several K
 is stable; one that forms and dissolves between neighboring K is not.
 
+**How to read the lineage table.** Each row follows one cluster letter across
+K. Letters are carried by lineage, so a row is the same cluster wherever it
+appears, and a blank cell is a K where it does not exist yet. A cell gives the
+cluster's patients at that K and where they go at the next: `120: 95% to C`
+means 120 patients, 95% of whom are together in one cluster at the next K,
+named C. About 90% or more to its own letter is a cluster carried forward
+intact; about 50 to 70% is a split, and a row that begins in the next column
+shows what formed. Read down, a column is the solution at that K; the last K
+drawn has no column, as there is no next K. The list under the table gives,
+for each cluster at the K it first appears, the clusters its patients came
+from.
+
+```{r}
+#| label: tbl-lineage
+#| tbl-cap: "Each cluster's patients at the next K: the share in its largest child, and that child"
+#| include: !expr 'length(K_RANGE) > 1'
+# Persistence across K, read from the letters alone: for each cluster at K, the share of its patients that
+# land in one cluster at the next K, and the share of it that came from one cluster at the K before. A cluster
+# that splits shows a low share to its child; one formed by a merge shows a low share from its parent.
+# sid-stability measures the same clusters against the forest's randomness and against resampled patients.
+if (length(K_RANGE) > 1L) {
+  .ks <- sort(K_RANGE)
+  sid_lineage <- do.call(rbind, lapply(seq_along(.ks), function(i) {
+    at <- .letters[, paste0("pm", .ks[i])]
+    do.call(rbind, lapply(sid_orders[[paste0("pm", .ks[i])]], function(g) {
+      inn <- at == g
+      share <- function(j) {
+        if (j < 1L || j > length(.ks)) return(list(share = NA_real_, to = NA_character_))
+        tab <- sort(table(.letters[inn, paste0("pm", .ks[j])]), decreasing = TRUE)
+        list(share = as.numeric(tab[1L]) / sum(inn), to = names(tab)[1L])
+      }
+      nx <- share(i + 1L)
+      pv <- share(i - 1L)
+      data.frame(K = .ks[i], cluster = g, n = sum(inn), child = nx$to, to_child = nx$share,
+                 parent = pv$to, from_parent = pv$share)
+    }))
+  }))
+  .lin <- sid_lineage[sid_lineage$K < max(.ks), ]
+  .lin_cells <- data.frame(cluster = .lin$cluster, K = .lin$K,
+                           cell = sprintf("%d: %.0f%% to %s", .lin$n, 100 * .lin$to_child, .lin$child))
+  .lin_w <- stats::reshape(.lin_cells, idvar = "cluster", timevar = "K", direction = "wide")
+  names(.lin_w) <- c("Cluster", paste0("K = ", sort(unique(.lin$K))))
+  .lin_w[is.na(.lin_w)] <- ""
+  # Rows in the order the largest K lists its clusters, so a lineage reads across.
+  .lin_w <- .lin_w[order(match(.lin_w$Cluster, sid_orders[[paste0("pm", max(.ks))]])), ]
+  hvtiRtemplates:::.save_exhibit(sid_lineage, "table", set_path("documents", "sid-clusters-lineage.rds"))
+  knitr::kable(.lin_w, row.names = FALSE, align = "l")
+}
+```
+
+```{r}
+#| label: lineage-formed
+#| results: asis
+#| include: !expr 'length(K_RANGE) > 1'
+# Where each cluster came from, at the K it first appears: the share of its patients from each cluster at the
+# K before. Shares under 5% are summed as "others".
+if (length(K_RANGE) > 1L) {
+  .ks <- sort(K_RANGE)
+  sid_formed <- do.call(rbind, lapply(seq_along(.ks)[-1L], function(i) {
+    at <- .letters[, paste0("pm", .ks[i])]
+    before <- .letters[, paste0("pm", .ks[i - 1L])]
+    born <- setdiff(sid_orders[[paste0("pm", .ks[i])]], unique(before))
+    do.call(rbind, lapply(born, function(g) {
+      tab <- sort(table(before[at == g]), decreasing = TRUE)
+      data.frame(K = .ks[i], cluster = g, n = sum(at == g), from = names(tab), patients = as.integer(tab),
+                 share = as.numeric(tab) / sum(at == g))
+    }))
+  }))
+  if (!is.null(sid_formed)) {
+    hvtiRtemplates:::.save_exhibit(sid_formed, "table", set_path("documents", "sid-clusters-formed.rds"))
+    cat("Where each cluster came from, at the K it first appears:\n\n")
+    for (.f in split(sid_formed, paste(sid_formed$K, sid_formed$cluster))[unique(paste(sid_formed$K, sid_formed$cluster))]) {
+      .big <- .f$share >= 0.05
+      .parts <- sprintf("%.0f%% from %s", 100 * .f$share[.big], .f$from[.big])
+      if (any(!.big)) .parts <- c(.parts, sprintf("%.0f%% from others", 100 * sum(.f$share[!.big])))
+      cat("- **", .f$cluster[1L], "** (K = ", .f$K[1L], ", ", .f$n[1L], " patients): ", toString(.parts), "\n",
+          sep = "")
+    }
+  }
+}
+```
+
 ## The solution at K
 
 ```{r}
