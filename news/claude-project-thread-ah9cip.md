@@ -11,3 +11,4 @@
   and `vars_all()`, which runs every piece. It never overwrites a study's own file.
 * The Suggests floor on hvtiRdatabuild rises to 0.3.8, the first version with
   `transform_ln()`, which the `R/vars.R` template that `add_vars()` writes calls.
+  The `bd` template's own version check rises with it, from 0.3.5 to 0.3.8.
