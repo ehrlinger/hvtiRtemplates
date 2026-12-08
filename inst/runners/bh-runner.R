@@ -196,7 +196,7 @@ base_params <- paste0(names(phases), ".log_mu")
 # recorded one, says which codebase ran; a version alone cannot.
 th_sha <- utils::packageDescription("TemporalHazard")$RemoteSha
 if (is.null(th_sha)) th_sha <- NA_character_
-model_text <- paste0(deparse1(stats::formula(base)), "; ",
+model_text <- paste0(deparse1(resp$form), "; ",
                      paste0(names(bs$scope), ": ", vapply(bs$scope, deparse1, character(1)), collapse = "; "),
                      "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases))
 bag <- list(
