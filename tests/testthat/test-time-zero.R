@@ -123,7 +123,7 @@ test_that("hz's ZERO_EVENT_TIME carries through hz.rds to hm and its selection r
   half_day <- 0.5 / 365.2425
   data <- hazard_data()
   data$iv_dead[which(data$dead == 1)[1:3]] <- 0
-  e <- hm_runner_estate(data = data, choices = list(ZERO_EVENT_TIME = half_day))
+  e <- expect_counts_warning(hm_runner_estate(data = data, choices = list(ZERO_EVENT_TIME = half_day)))
   censoring <- readRDS(hazard_set_path(e$root, "hz.rds"))$censoring
   expect_identical(censoring$zero_event_time, half_day)
 
