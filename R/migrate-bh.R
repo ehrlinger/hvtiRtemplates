@@ -260,5 +260,5 @@
   terms <- terms[lengths(terms) > 0L]
   if (!length(terms)) return("%HMMODEL offers no candidates to screen")
   list(text = paste0("%HMMODEL offered ", paste0(names(terms), ": ", vapply(terms, paste, character(1L), collapse = ", "),
-                                                collapse = "; ")))
+                                                 collapse = "; ")))
 }
