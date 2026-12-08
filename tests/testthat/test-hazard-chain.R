@@ -350,14 +350,14 @@ test_that("ZERO_EVENT_TIME fits an event at zero as an exact event there, and th
     env
   }
   half_day <- 0.5 / 365.2425
-  env <- expect_counts_warning(expect_warning(run(events, list(ZERO_EVENT_TIME = half_day)), "moved to ZERO_EVENT_TIME"))
+  expect_counts_warning(expect_warning(env <- run(events, list(ZERO_EVENT_TIME = half_day)), "moved to ZERO_EVENT_TIME"))
   expect_false(any(env$.zero))
   expect_identical(env$.zero_n, 2L)
   expect_equal(env$d$iv_dead[env$d$iv_dead < 1 / 365.2425 & env$d$dead == 1], rep(half_day, 2))
   expect_true(any(grepl("callout-warning", env$.out, fixed = TRUE)))
   expect_true(any(grepl("they are moved to `ZERO_EVENT_TIME`", env$.out, fixed = TRUE)))
   # The default fits them on (0, ONE_DAY], and the callout names the choice that changes it.
-  env <- expect_counts_warning(expect_warning(run(events), "2 event\\(s\\) at a iv_dead of exactly zero"))
+  expect_counts_warning(expect_warning(env <- run(events), "2 event\\(s\\) at a iv_dead of exactly zero"))
   expect_identical(sum(env$.zero), 2L)
   expect_true(any(grepl("set `ZERO_EVENT_TIME` in the study choices", env$.out, fixed = TRUE)))
   # No event at zero, no callout.
