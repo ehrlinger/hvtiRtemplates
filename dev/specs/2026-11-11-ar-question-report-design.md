@@ -158,6 +158,9 @@ div and records the pasted text's sha in an HTML comment inside the div. It
 runs from the console, never during render: a render that edits its own
 source breaks the source checksum `.embed_provenance()` records, and that
 guard exists on purpose. **It never touches a div that already holds text.**
+A job's paragraph is written once, under the first item that cites the job;
+its later items get the stamp and "As in Item N." (2026-12-08, after the first
+study report repeated one paragraph under five items).
 
 At render, `ar` compares the sha in each div with the sha in the source job's
 current sidecar. A mismatch prints a callout on that item: the job was

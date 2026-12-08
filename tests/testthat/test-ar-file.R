@@ -44,6 +44,22 @@ test_that("ar_paste_methods() fills an empty div with the stamp and the boilerpl
   expect_true(any(readLines(path) == "A hazard was modeled."))
 })
 
+test_that("ar_paste_methods() writes a job's paragraph once, and its later items point back to it", {
+  root <- ar_fake_study()
+  ar_fake_job(root)
+  path <- ar_report(root, ar_lines(c("hz.dead.hz#fig-fit", "hz.dead.hz#tbl-estimates")))
+  expect_identical(ar_paste_methods(path), c("hz.dead.hz#fig-fit", "hz.dead.hz#tbl-estimates"))
+  lines <- readLines(path)
+  expect_identical(sum(lines == "A hazard was modeled."), 1L)
+  expect_identical(sum(lines == "As in Item 1."), 1L)
+  p <- hvtiRtemplates:::.ar_parse(lines)
+  # Both carry a stamp, so a changed paragraph still calls out on each.
+  expect_false(is.na(p[[2]]$stamp_line))
+  expect_identical(p[[1]]$stamp$methods_sha256, p[[2]]$stamp$methods_sha256)
+  at <- which(lines == "A hazard was modeled.")
+  expect_true(at > p[[1]]$open && at < p[[1]]$close)
+})
+
 test_that("ar_paste_methods() never touches a div that holds text, byte for byte", {
   root <- ar_fake_study()
   ar_fake_job(root)
@@ -100,7 +116,9 @@ test_that("two empty items are both filled, placeholders are replaced, and nothi
   p <- hvtiRtemplates:::.ar_parse(after)
   expect_false(p[[1]]$empty)
   expect_false(p[[2]]$empty)
-  expect_identical(sum(after == "A hazard was modeled."), 2L)
+  # One job: its paragraph under the first item, a pointer under the second.
+  expect_identical(sum(after == "A hazard was modeled."), 1L)
+  expect_identical(sum(after == "As in Item 1."), 1L)
   # Every line outside the two methods divs is unchanged.
   outside <- function(x) {
     q <- hvtiRtemplates:::.ar_parse(x)

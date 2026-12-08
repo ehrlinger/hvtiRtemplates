@@ -18,7 +18,10 @@ The ids of the items pasted, invisibly, in file order.
 Writes the Methods paragraph each cited job recorded into every
 \strong{empty} \verb{::: methods} div of an \code{ar} analysis report, with a
 review stamp, so the analyst edits text that starts from the job's own
-choices. A div that already holds text is never touched.
+choices. A div that already holds text is never touched. A job's paragraph
+is written once, under the first item that cites the job; later items
+from the same job say "As in Item N." beneath their own stamp, so a change
+to the paragraph still shows on each of them.
 }
 \details{
 Run from the console, not from inside the render: a render that

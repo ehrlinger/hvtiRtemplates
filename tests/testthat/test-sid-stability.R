@@ -369,3 +369,40 @@ test_that("sid-stability refits with the hierarchical cut sid-clusters used, and
   s <- readRDS(env$set_path("estimates", "sid-stability.rds"))$settings
   expect_identical(s$cluster_method, "hclust")
 })
+
+test_that("ORDER_BY orders every K's clusters by their median, and sid-stability lists its groups the same way", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env, utils::modifyList(sid_clusters_choices, list(ORDER_BY = "A")))
+  # Matched ignoring case; the planted groups' medians of a are about -3, 0 and 3.
+  by_a <- names(sort(tapply(env$sid_order_x, env$sid_letters$C3, stats::median, na.rm = TRUE)))
+  expect_identical(env$sid_orders$pm3, by_a)
+  expect_identical(env$.sizes$letter[env$.sizes$K == 3L], by_a)
+  expect_identical(levels(env$.sil_d$letter), by_a)
+  out <- readRDS(env$set_path("estimates", "sid-clusters.rds"))
+  expect_identical(out$order_by, "A")
+  expect_identical(out$group_order, by_a)
+  # Tables and the Methods values are recorded for an ar report; SAVE_FIGURES = FALSE writes no figure to record.
+  ex <- hvtiRtemplates:::.run_state$exhibits
+  expect_setequal(names(ex), c("tbl-sizes", "tbl-silhouette", "methods"))
+  saved <- readRDS(file.path(env$.root, ex[["tbl-sizes"]]$file))
+  expect_identical(saved$letter[saved$K == 3L], by_a)
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "listed by their median a, smallest first")
+  expect_identical(readRDS(file.path(env$.root, ex[["methods"]]$file))$K, 3L)
+  sid_stability_after(env)
+  expect_identical(env$groups, by_a)
+  expect_identical(unique(env$stab$by_group$group), by_a)
+  ex <- hvtiRtemplates:::.run_state$exhibits
+  expect_setequal(names(ex), c("agreement-text", "tbl-stability"))
+  expect_identical(readRDS(file.path(env$.root, ex[["tbl-stability"]]$file))$group, by_a)
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "growing the clustering forests again 3 times")
+})
+
+test_that("ORDER_BY names a numeric column of the clustered data", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  run <- function(ob) sid_clusters_after(env, utils::modifyList(sid_clusters_choices, list(ORDER_BY = ob)))
+  expect_error(run("zz"), "ORDER_BY, zz, is not a column of the clustered data")
+  expect_error(run("f"), "names a numeric column; f is not")
+  expect_error(run(c("a", "b")), "ORDER_BY names one column")
+})

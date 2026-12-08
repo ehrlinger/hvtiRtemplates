@@ -49,6 +49,26 @@
   x
 }
 
+# A table is saved unrounded so the publication phase can format it; the
+# report shows it to three significant digits, which is enough to read. Whole
+# numbers stay whole, entry by entry, so a count of 123456 in a column that also
+# holds a fraction is shown as 123456, not 123000 or 123456.000. The saved file
+# is never changed.
+.ar_round_table <- function(x, digits = 3L) {
+  for (col in names(x)) {
+    v <- x[[col]]
+    if (!is.double(v)) next
+    frac <- is.finite(v) & v != round(v)
+    if (any(frac)) {
+      v[frac] <- signif(v[frac], digits)
+      # Formatted cell by cell: kable would give the whole column the decimals
+      # of its longest fraction, so 123456 would read 123456.000.
+      x[[col]] <- trimws(formatC(v, format = "fg", digits = 15L))
+    }
+  }
+  x
+}
+
 # A figure is embedded by Quarto's embed-resources; the download link carries
 # the PNG itself, so it still works in the one HTML file researchers receive.
 .ar_exhibit_body <- function(r, from) {
@@ -59,7 +79,12 @@
       c(sprintf("![](%s)", rel), "",
         sprintf('<a href="data:image/png;base64,%s" download="%s">Download the figure (PNG)</a>', png, basename(rel)))
     },
-    table = knitr::kable(.ar_escape_table(readRDS(r$path)), format = "pipe", row.names = FALSE),
+    table = {
+      tab <- readRDS(r$path)
+      # Numbers stay right-aligned, though a column holding a fraction comes back as text.
+      knitr::kable(.ar_escape_table(.ar_round_table(tab)), format = "pipe", row.names = FALSE,
+                   align = ifelse(vapply(tab, is.numeric, logical(1)), "r", "l"))
+    },
     value = sprintf("Values saved for the text: %s.", paste0("`", .ar_escape(names(readRDS(r$path))), "`", collapse = ", ")),
     stop("Item '", r$id, "' has an exhibit of unknown kind '", r$exhibit$kind, "'.", call. = FALSE)
   )
