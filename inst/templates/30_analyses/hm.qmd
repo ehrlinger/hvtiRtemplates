@@ -978,8 +978,9 @@ with it in hand. It informs the choice and does not make it: a candidate the
 screen retained is in the model only when `COVARIATES` names it.
 
 ```{r}
-#| label: tbl-bh-ranking
+#| label: bh-ranking
 #| results: asis
+# unnumbered: the ranking is a child chunk with its own label and caption, since the caption names the replicates
 if (PASS != "check") {
   cat("Not in this pass: `bh`'s ranking is printed by the check pass, `PASS <- \"check\"`.\n\n")
 } else {
@@ -1000,10 +1001,13 @@ if (PASS != "check") {
     cat("::: {.callout-warning}\n`bh`'s pool was incomplete when it was rendered: this ranking is provisional.\n:::\n\n")
   }
   bh_ranking$pct <- round(bh_ranking$pct, 1)
-  cat(knitr::kable(bh_ranking, row.names = FALSE, digits = 3,
-                   caption = paste0("bh's ranking over ", .ranking_read$value$n_boot, " replicates, retained at ",
-                                    .ranking_read$value$retain_pct, "%, beside this pass's covariates")),
-      sep = "\n")
+  .ranking_cap <- paste0("bh's ranking over ", .ranking_read$value$n_boot, " replicates, retained at ",
+                         .ranking_read$value$retain_pct, "%, beside this pass's covariates")
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), "#| label: tbl-bh-ranking",
+                                 paste0("#| tbl-cap: ", encodeString(.ranking_cap, quote = "\"")),
+                                 "knitr::kable(bh_ranking, row.names = FALSE, digits = 3)", .fence),
+                        envir = environment(), quiet = TRUE), sep = "\n")
 }
 ```
 

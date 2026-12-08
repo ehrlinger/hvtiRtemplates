@@ -780,18 +780,18 @@ test_that("hm's check pass prints bh's ranking beside its covariates, and refuse
                                     retained = c(TRUE, TRUE, FALSE)), 50, 4L, TRUE)
   run <- function() {
     env$PASS <- "check"
-    utils::capture.output(suppressWarnings(hazard_run("hm", c("pass", "tbl-bh-ranking"), env)))
+    utils::capture.output(suppressWarnings(hazard_run("hm", c("pass", "bh-ranking"), env)))
   }
   expect_error(run(), "The check pass prints bh's ranking, and there is no bh-ranking.rds")
   hazard_save(ranking, hazard_lineage(root), path)
   out <- run()
-  expect_true(any(grepl("bh's ranking over 4 replicates", out, fixed = TRUE)))
+  expect_identical(env$.ranking_cap, "bh's ranking over 4 replicates, retained at 50%, beside this pass's covariates")
   # COVARIATES are list(early = "x1", late = c("x1", "age")).
   expect_identical(env$bh_ranking$variable, c("x1", "age", "male"))
   expect_identical(env$bh_ranking$in_model, c(TRUE, TRUE, FALSE))
   # Not in another pass.
   env$PASS <- "first"
-  out <- utils::capture.output(hazard_run("hm", "tbl-bh-ranking", env))
+  out <- utils::capture.output(hazard_run("hm", "bh-ranking", env))
   expect_true(any(grepl("Not in this pass: `bh`'s ranking", out, fixed = TRUE)))
   # A ranking of other rows is refused.
   hazard_save(ranking, hazard_lineage(root, where = quote(age >= 18)), path)
