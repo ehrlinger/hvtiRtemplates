@@ -138,7 +138,8 @@ DROP_VARS <- NULL
 # as a refit. 0 runs none.
 BOOT_REPEATS <- 0
 
-# EDIT: the share of the patients in each subsample. Drawn without
+# EDIT: the share of the patients in each subsample, a whole percentage such
+# as 0.8 (the cache names carry it). Drawn without
 # replacement: a patient drawn twice would share every leaf with its copy, and
 # the clusters would look more stable than they are.
 BOOT_FRACTION <- 0.8
@@ -567,8 +568,11 @@ refits_drop <- if (!is.null(DROP_VARS)) {
 if (!.boot_ok) {
   stop("BOOT_REPEATS must be 0, or a whole number 2 or more.", call. = FALSE)
 }
-if (!is.numeric(BOOT_FRACTION) || length(BOOT_FRACTION) != 1L || !(BOOT_FRACTION >= 0.5 && BOOT_FRACTION < 1)) {
-  stop("BOOT_FRACTION must be a share of the patients, at least 0.5 and less than 1.", call. = FALSE)
+# A whole percentage, because the cache names carry it: 0.8 and 0.804 would share the name sub80 and the second
+# would stop on the first's stale cache.
+if (!is.numeric(BOOT_FRACTION) || length(BOOT_FRACTION) != 1L || !(BOOT_FRACTION >= 0.5 && BOOT_FRACTION < 1) ||
+      abs(100 * BOOT_FRACTION - round(100 * BOOT_FRACTION)) > 1e-8) {
+  stop("BOOT_FRACTION must be a whole percentage of the patients, from 0.5 to 0.99, such as 0.8.", call. = FALSE)
 }
 boot_seeds <- as.integer(SEED_OFFSET) + (seq_len(BOOT_REPEATS) - 1L) * M + 1L
 if (length(intersect(as.vector(outer(boot_seeds, seq_len(M) - 1L, `+`)), .s$seed + seq_len(M) - 1L))) {
@@ -616,8 +620,11 @@ summarize_refits <- function(lab, letter = ref_letter, group = ref_group, k = K,
     mapped[u] <- unname(to_group[stab_best_match(draw[keep[r]], letter[u])])
     by_group <- do.call(rbind, lapply(grps, function(g) {
       inn <- !is.na(mapped) & mapped == g
-      data.frame(seed = as.integer(s), group = g, matched = any(inn), n = sum(inn),
-                 jaccard = stab_jaccard(mapped[u], group[u], g),
+      # A subsample that drew none of the group's patients cannot measure it: NA, left out of its summary.
+      # Every refit holds every patient, so this arises only in subsamples.
+      held <- any(group[u] == g)
+      data.frame(seed = as.integer(s), group = g, matched = if (held) any(inn) else NA, n = sum(inn),
+                 jaccard = if (held) stab_jaccard(mapped[u], group[u], g) else NA_real_,
                  track = if (!is.null(TRACK) && any(inn)) mean(track[inn], na.rm = TRUE) else NA_real_)
     }))
     ari_k <- vapply(.k_range, function(kk) stab_ari(ref_pam[[as.character(kk)]][r], lab[[s]][, paste0("pm", kk)]),
@@ -868,13 +875,14 @@ again. Shown only when sid-clusters set `COLLAPSE`.
 
 ```{r}
 #| label: stab-cluster-helpers
-# Each level's overlap across a set of refits, unformatted: the exhibit an ar report reads.
+# Each level's overlap across a set of refits, unformatted: the exhibit an ar report reads. `refits` counts the
+# draws that could assess the level: a subsample that drew none of its patients is left out, not counted as 0.
 stab_jac_tab <- function(st, levels, ref, k = K) {
   do.call(rbind, lapply(levels, function(g) {
-    s <- st$by_group[st$by_group$group == g, ]
-    data.frame(k = k, level = g, patients = sum(ref == g, na.rm = TRUE), jaccard_median = stats::median(s$jaccard),
-               jaccard_min = min(s$jaccard), jaccard_max = max(s$jaccard), refits_matched = sum(s$matched),
-               refits = nrow(s))
+    s <- st$by_group[st$by_group$group == g & !is.na(st$by_group$jaccard), ]
+    j <- if (nrow(s)) s$jaccard else NA_real_
+    data.frame(k = k, level = g, patients = sum(ref == g, na.rm = TRUE), jaccard_median = stats::median(j),
+               jaccard_min = min(j), jaccard_max = max(j), refits_matched = sum(s$matched), refits = nrow(s))
   }))
 }
 # The same, formatted for the page.
@@ -882,7 +890,7 @@ stab_jac_show <- function(tab, what = "Cluster") {
   out <- data.frame(tab$level, tab$patients,
                     sprintf("%.2f (%.2f to %.2f)", tab$jaccard_median, tab$jaccard_min, tab$jaccard_max),
                     sprintf("%d of %d", tab$refits_matched, tab$refits))
-  stats::setNames(out, c(what, "Patients", "Jaccard, median (range)", "Found in"))
+  stats::setNames(out, c(what, "Patients", "Jaccard, median (range)", "Found in, of the draws that hold it"))
 }
 ```
 

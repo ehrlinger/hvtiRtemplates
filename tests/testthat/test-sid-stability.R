@@ -479,5 +479,27 @@ test_that("BOOT_REPEATS and BOOT_FRACTION are checked", {
   expect_error(sid_stability_after(env, utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 1))),
                "BOOT_REPEATS must be 0")
   too_big <- utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 2, BOOT_FRACTION = 1))
-  expect_error(sid_stability_after(env, too_big), "BOOT_FRACTION must be a share")
+  expect_error(sid_stability_after(env, too_big), "BOOT_FRACTION must be a whole percentage")
+  # 0.804 would share 0.8's cache name, sub80, and stop on its stale cache.
+  near <- utils::modifyList(sid_stability_choices, list(BOOT_REPEATS = 2, BOOT_FRACTION = 0.804))
+  expect_error(sid_stability_after(env, near), "BOOT_FRACTION must be a whole percentage")
+})
+
+test_that("a subsample that drew none of a cluster's patients is left out of that cluster's summary", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  sid_stability_after(env)
+  gone <- env$clusters[1L]
+  rows <- which(env$ref_letter != gone)
+  # Two draws: one without any of `gone`'s patients, one holding everyone.
+  lab <- list(`1` = env$refits[[1L]][rows, , drop = FALSE], `2` = env$refits[[1L]])
+  st <- env$summarize_refits(lab, env$ref_letter, env$ref_letter, rows = list(`1` = rows, `2` = seq_along(env$ref_letter)))
+  miss <- st$by_group[st$by_group$group == gone, ]
+  expect_true(is.na(miss$jaccard[miss$seed == 1L]) && is.na(miss$matched[miss$seed == 1L]))
+  expect_false(is.na(miss$jaccard[miss$seed == 2L]))
+  tab <- env$stab_jac_tab(st, env$clusters, env$ref_letter)
+  expect_identical(tab$refits[tab$level == gone], 1L)
+  expect_identical(tab$jaccard_median[tab$level == gone], miss$jaccard[miss$seed == 2L])
+  expect_true(all(tab$refits[tab$level != gone] == 2L))
 })
