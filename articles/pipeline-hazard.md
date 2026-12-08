@@ -222,9 +222,10 @@ mean-imputed data, with its runner’s stepwise screen; then `bh` on the
 same mean-imputed data and `hz`’s shapes, which ranks the candidates by
 how often the screen selects them; then `hm`’s check pass, with
 `COVARIATES` revised against that ranking, which can repeat; then
-multiple imputation, and `hm`’s final pass on the imputed data. No file
-passes from `bh` to `hm` yet: the analyst carries the ranking to the
-check pass.
+multiple imputation, and `hm`’s final pass on the imputed data. `bh`
+saves its ranking as `bh-ranking.rds`, and `hm`’s check pass prints it
+beside the covariates it fits, after checking that `bh` screened the
+data `hz` fitted.
 
 ⚠️ **The ranking informs the choice; it does not make it.** `bh`’s
 retained set is not what `hm` fits unless `hm`’s `COVARIATES` are that
