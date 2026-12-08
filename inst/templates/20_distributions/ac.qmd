@@ -1059,11 +1059,23 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   }
   # Each curve is named where it ends, in its own color, and the figure carries no
   # legend (decided 2026-12-07): a reader finds a stratum on its curve, not in a key.
-  # The label sits above the curve's end, or below it near 100%, and inside the panel.
+  # The label stands where the drawn curve leaves the panel: at the stratum's last time,
+  # or at PLOT_MAX when follow-up runs past it, at the curve's value there and not at its
+  # final one, which an event past PLOT_MAX would put beside another curve. It sits above
+  # that point, or below it near 100%.
   if (!is.null(strata)) {
-    .ends <- if (is.null(tail)) hv$data else tail
-    .ends <- .ends[!duplicated(.ends$strata, fromLast = TRUE), c("time", "surv", "strata"), drop = FALSE]
-    .ends$time <- pmin(.ends$time, plot_max)
+    .path <- rbind(hv$data[c("time", "surv", "strata")], if (!is.null(tail)) tail[c("time", "surv", "strata")])
+    .ends <- do.call(rbind, lapply(split(.path, .path$strata, drop = TRUE), function(x) {
+      x <- x[order(x$time), , drop = FALSE]
+      at <- min(max(x$time), plot_max)
+      # Steps hold their level until the next time; straight lines are read between their ends.
+      y <- if (nrow(x) == 1L || isTRUE(STEPS)) {
+        x$surv[max(which(x$time <= at))]
+      } else {
+        stats::approx(x$time, x$surv, xout = at, ties = "ordered")$y
+      }
+      data.frame(time = at, surv = y, strata = x$strata[[1]])
+    }))
     .ends$label <- unname(.lab$levels[as.character(.ends$strata)])
     .ends$vjust <- ifelse(.ends$surv > 0.9, 1.6, -0.6)
     curve <- curve +

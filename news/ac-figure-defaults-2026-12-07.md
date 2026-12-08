@@ -9,3 +9,6 @@
   the axes, and its lines are faded so the points along them read apart.
 * `ac`'s follow-up table adds a row for the patients with the event, beside all patients and the censored, and reports
   the 15th, 75th, 85th, 90th and 95th percentiles with the median, in place of the 10th and 25th.
+* A stratified figure's curve label stands on the curve where it leaves the panel: at `PLOT_MAX` when follow-up runs
+  past it, at the curve's value there rather than its final value, which an event past `PLOT_MAX` would put beside
+  another curve.

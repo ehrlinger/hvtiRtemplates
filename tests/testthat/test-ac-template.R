@@ -605,6 +605,36 @@ test_that("bars at close early times on a long axis stay at their own time and a
 layer_data <- function(curve, i) ggplot2::ggplot_build(curve)$data[[i]]
 layers_of <- function(curve, geom) which(vapply(curve$layers, function(l) inherits(l$geom, geom), logical(1)))
 
+test_that("a curve's label stands on the curve at PLOT_MAX when follow-up runs past it", {
+  # The 2026-12-08 review of #753: the label took the stratum's final survival and only its
+  # time moved back to PLOT_MAX, so an event past PLOT_MAX put it beside another curve.
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", PLOT_MAX = 3))
+  counts <- attr(env$strata_fits$grp, "counts")
+  expect_true(all(counts$max_fup > 3))
+  for (steps in c(TRUE, FALSE)) {
+    env$STEPS <- steps
+    curve <- env$km_figure("grp")[[1]]
+    labels <- built_layers(curve)$GeomText
+    expect_equal(labels$x, rep(3, 2L), info = steps)
+    lines <- layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])
+    for (g in unique(labels$group)) {
+      path <- lines[lines$group == g, ]
+      path <- path[order(path$x), ]
+      on_curve <- if (steps) path$y[max(which(path$x <= 3))] else stats::approx(path$x, path$y, xout = 3, ties = "ordered")$y
+      expect_equal(labels$y[labels$group == g], on_curve, info = paste(steps, g))
+    }
+  }
+  # On the steps that is the life table's survival at 3, which the final survival is not.
+  env$STEPS <- TRUE
+  on_steps <- built_layers(env$km_figure("grp")[[1]])$GeomText$y
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = 3, strata_col = "grp", conf_level = env$CLEVEL)
+  expect_equal(sort(on_steps), sort(100 * at$survival))
+  last <- tapply(env$strata_fits$grp$survival, env$strata_fits$grp$stratum, function(v) v[length(v)])
+  expect_false(isTRUE(all.equal(sort(on_steps), sort(100 * unname(last)))))
+})
+
 test_that("X_LABEL titles the x-axis of the manuscript figure and the reading page", {
   skip_ac()
   local_child_chunks()
