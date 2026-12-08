@@ -268,10 +268,12 @@ report reads a bag; its runner, a job of its own that runs first, screens and
 saves that bag. `add_job()` writes the runner beside the report, from
 `inst/runners/<prefix>-runner.R`, as `<prefix>.<subject>.<type>.runner.R`,
 with the same `SUBJECT` and `TYPE` substitution, and refuses to overwrite one.
-Its study choices carry `EDIT:` markers. It reads its rows with
-`hvtiRtemplates::read_job_data()` and saves the selection that call records in
-the bag's lineage; the report prints that selection and stops on a bag without
-one.
+Its study choices carry `EDIT:` markers. The `bl`, `br` and `bc` runners read
+their rows with `hvtiRtemplates::read_job_data()`; `bh`'s reads `hz`'s rows
+and shapes from `hz.rds` and the candidates from `hm-selection.rds`, so it
+runs after `hz` and `hm`'s selection runner. Each saves the selection its rows
+were read with in the bag's lineage; the report prints that selection and
+stops on a bag without one.
 
 `bh`'s runner is chunked: the screen is days of compute and `hzr_bootstrap()`
 writes nothing until its final replicate, so the runner is run once per chunk
@@ -560,7 +562,7 @@ the population matching from the job's `%USMATCHD` call, `bd` reads the
 one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`, and `lg`
 reads the covariates, event and link from the job's `%LOGIT` and `%LOGITGR` calls, and `bl` reads the
 model and screen settings of the job's `%BOOTREG` call into its runner (`br` the same for `PROC=REG`), and `bh` reads its `%HAZBOOT` call
-and `%HMMODEL` the same way. A template with a runner gets the
+the same way and lists `%HMMODEL`'s candidates for review, since its runner reads the model from `hz` and `hm`. A template with a runner gets the
 runner too, as from `add_job()`. It writes a report
 beside the job with evidence checksums, source lines, translated values, and
 unresolved choices. The existing source and evidence files remain in place.

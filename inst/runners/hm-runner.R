@@ -200,7 +200,7 @@ final <- sw$step_tables[[length(sw$step_tables)]]$in_model
 selected <- unique(intersect(substring(final$parameter, nchar(final$phase) + 2L), pool))
 selection_rds <- list(
   slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS, direction = DIRECTION, criterion = CRITERION,
-  candidates = CANDIDATES, force_in = FORCE_IN, seed = SEED,
+  candidates = CANDIDATES, force_in = FORCE_IN, control = CONTROL, seed = SEED,
   steps = sw$steps, step_tables = sw$step_tables, criteria = sw$criteria,
   hit_cap = nrow(sw$steps) >= MAX_STEPS, selected = selected, concept_aliases = CONCEPT_ALIASES,
   converged = isTRUE(sw$fit$converged), th_version = format(utils::packageVersion("TemporalHazard")),

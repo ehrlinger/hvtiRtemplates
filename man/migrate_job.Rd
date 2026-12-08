@@ -144,13 +144,14 @@ candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
 The \code{br} converter is \code{bl}'s for a \code{PROC=REG} call, which \code{bl} refuses, and
 ignores \verb{ORDER=}, as the macro does for any PROC but LOGISTIC.
-The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call and its
-\verb{\%MACRO HMMODEL}, the latter through TemporalHazard's translator, into the
-runner's \code{POOL}, phases, base fit, scope, \code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS},
-a positive \code{SEED} and \code{DATASET}, and into the report's \code{EXPECT_BOOT} and
-\code{PHASE_OF}. The replicates per chunk stay the author's. Start/stop rows
-(\verb{_TVC=1}), a fraction of the rows, a test run, a model the translator does
-not carry whole or a study copy of the macro migrates nothing.
+The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call into the runner's
+\code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS} and a positive \code{SEED}, and into the
+report's \code{EXPECT_BOOT} and \code{PHASE_OF}. The replicates per chunk stay the
+author's. The runner reads its model from \code{hz.rds} and \code{hm-selection.rds},
+so \verb{\%MACRO HMMODEL} is listed for review, with the candidates it offered
+each phase as TemporalHazard's translator reads them, for comparison with
+\code{hm}'s selection runner. Start/stop rows (\verb{_TVC=1}), a fraction of the
+rows, a test run or a study copy of the macro migrates nothing.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

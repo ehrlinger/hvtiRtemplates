@@ -764,6 +764,19 @@ test_that(".check_ranking_data() refuses a ranking from other data, rows or pati
   expect_identical(.where_text(NULL), character(0))
 })
 
+test_that(".check_selection_hz() refuses an hm-selection.rds screened on another hz.rds", {
+  hz <- list(path = "estimates/dead-hz/hz.rds", role = "hazard-shape-model", sha256 = "h1")
+  read_it <- list(artifacts = list(list(path = "datasets/x.csv", sha256 = "d1"), hz))
+  expect_true(.check_selection_hz(read_it, hz))
+  # hz ran again after hm's selection runner: the same path, another checksum.
+  expect_error(.check_selection_hz(read_it, utils::modifyList(hz, list(sha256 = "h2"))),
+               "hm-selection.rds was not screened on this hz.rds.*Run hm's selection runner again")
+  # Another set's hz.rds.
+  expect_error(.check_selection_hz(read_it, utils::modifyList(hz, list(path = "estimates/dead-rf/hz.rds"))),
+               "was not screened on this hz.rds")
+  expect_error(.check_selection_hz(list(artifacts = list()), hz), "was not screened on this hz.rds")
+})
+
 test_that("hm's check pass prints bh's ranking beside its covariates, and refuses one from other rows", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
   skip_if_not_installed("hvtiRlifetables")
