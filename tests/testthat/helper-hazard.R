@@ -33,7 +33,12 @@ hazard_run <- function(prefix, labels, env, choices = list(), src = readLines(ha
       tryCatch(suppressMessages(eval(parse(text = code), envir = env)),
                finally = knitr::opts_current$set(label = was))
     }
-    if (identical(label, "edit-study-choices")) list2env(choices, envir = env)
+    if (identical(label, "edit-study-choices")) {
+      # hm starts at its first pass; the chain tests fit the final model, whose
+      # hm.rds hs and hp read, unless a test names the pass it wants.
+      if (identical(prefix, "hm") && is.null(choices$PASS)) env$PASS <- "final"
+      list2env(choices, envir = env)
+    }
   }
   invisible(env)
 }

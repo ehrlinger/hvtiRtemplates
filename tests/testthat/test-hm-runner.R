@@ -78,7 +78,8 @@ test_that("the hm report prints the two tables PROC HAZARD prints at each step o
   local_child_chunks()  # nolint: object_usage_linter.
   # The model this job fits is the one the screen selected: x1 in the late phase.
   env$COVARIATES <- list(early = character(0), late = "x1")
-  out <- utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices", "selection"), env)))
+  first <- list(PASS = "first")
+  out <- utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices", "selection"), env, first)))
   # Both tables at the base and after the one step: the screen stopped on the
   # entry level, so the final model's candidates were scored too.
   expect_setequal(ls(env$.seen), c("tbl-selection-summary", "tbl-selection-path", "tbl-selection-step-0-in",
@@ -101,7 +102,7 @@ test_that("the hm report says, phase by phase, where the model it fits is not th
   hm_run_runner(e$root)
   env <- hazard_env(e$root)
   local_child_chunks()  # nolint: object_usage_linter.
-  utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices"), env)))
+  utils::capture.output(suppressWarnings(hazard_run("hm", c("set", "edit-study-choices"), env, list(PASS = "first"))))
   # The screen chose x1 in the late phase alone; this job fits x1 early and age late.
   env$COVARIATES <- list(early = "x1", late = "age")
   expect_warning(utils::capture.output(hazard_run("hm", "selection", env)),

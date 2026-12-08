@@ -54,13 +54,14 @@ significant.
    `Rscript <folder>/hm.<subject>.<type>.runner.R` from a terminal at the study
    root and leave that window open until it finishes. The runner's opening
    comments give both commands in full.
-3. This job's first pass, on the mean-imputed data.
+3. This job's first pass, `PASS <- "first"`, on the mean-imputed data.
 4. `bh`, the bootstrap of the screen, on the same mean-imputed data and `hz`'s
    shapes. It ranks the candidates by how often the screen selects them.
-5. This job's check pass, with `COVARIATES` revised against `bh`'s ranking:
-   forced in, left out, or kept. This step can repeat.
-6. Multiple imputation, then this job's final pass on the imputed data: the
-   model `hs` and `hp` read.
+5. This job's check pass, `PASS <- "check"`, with `COVARIATES` revised against
+   `bh`'s ranking: forced in, left out, or kept. This step can repeat.
+6. Multiple imputation, then this job's final pass, `PASS <- "final"`, on the
+   imputed data: the `hm.rds` that the `hs` jobs read. Each pass saves its own
+   file, so none overwrites another.
 
 Rendering before the runner has finished does not stop: the Selection section
 reports "not run" and the rest of the report is built without it, so render
@@ -159,6 +160,14 @@ EVENT <- NULL
 # No expected counts here: they are typed once, in the hz job, and hz.rds
 # carries them. The cohort chunk checks this job's rows against them.
 
+# Which pass of the hm workflow this render is. "first" is the first pass, with
+# the selection runner's screen; "check" is the model after bh, with COVARIATES
+# revised against bh's ranking, and can repeat; "final" is the model the hs jobs
+# read. Each pass saves its own file, hm-first.rds, hm-check.rds or
+# hm.rds, so a later pass never overwrites an earlier one, and only "final"
+# writes the hm.rds downstream jobs read. A new job starts at the first pass.
+PASS <- "first"
+
 # MIGRATE-BEGIN: hm-sas
 # EDIT: SAS job and macro holding covariate blocks. NULL for a study with no
 # SAS job, which then lists COVARIATES per phase in the edit-covariates chunk.
@@ -206,6 +215,20 @@ CANDIDATES <- NULL
 SAVE_FIGURES <- TRUE
 FIGURES <- NULL
 ```
+
+```{r}
+#| label: pass
+#| results: asis
+.pass_file <- hvtiRtemplates:::.hm_pass_file(PASS)
+cat("::: {.callout-note}\n## This render is ", hvtiRtemplates:::.hm_passes[[PASS]], " (`PASS <- \"", PASS, "\"`)\n\n",
+    "It saves `", .pass_file, "`.",
+    if (PASS == "final") " The `hs` jobs read it." else
+      " The `hs` jobs read only the final pass's `hm.rds`, which this render leaves alone.",
+    if (PASS == "first") " The Selection section prints the selection runner's screen." else
+      " The selection runner's screen belongs to the first pass, so the Selection section says so and prints nothing.",
+    "\n:::\n", sep = "")
+```
+
 ## Cohort
 
 <!-- This job fits the rows the hz job fitted. hz.rds records how it chose
@@ -983,8 +1006,14 @@ tested by Wald instead; its row in the step's table reads `fallback` TRUE.
   cat("\n")
 }
 sel_rds   <- set_path("estimates", "hm-selection.rds")
+# The screen belongs to the first pass. A later pass fits the COVARIATES the
+# analyst chose against bh's ranking, and printing the first pass's screen
+# beside them would read as though it had selected them.
+.sel_used <- PASS == "first" && file.exists(sel_rds)
 
-if (!file.exists(sel_rds)) {
+if (PASS != "first") {
+  cat("Not in this pass: the selection runner's screen is printed by the first pass, `PASS <- \"first\"`.\n\n")
+} else if (!file.exists(sel_rds)) {
   not_run <- data.frame(
     selection = "not run",
     how       = paste0("Run hm.", SUBJECT, ".", TYPE, ".runner.R, the companion selection runner, which writes ",
@@ -1097,7 +1126,7 @@ if (!file.exists(sel_rds)) {
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
   cat("\n")
 }
-if (file.exists(sel_rds)) {
+if (.sel_used) {
   sel <- .selection_read$value
   # A screen that admitted nothing is a real outcome, not a broken run: it says
   # no candidate cleared the entry level. Report that and skip the check, since
@@ -1159,7 +1188,7 @@ if (file.exists(sel_rds)) {
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
   cat("\n")
 }
-if (file.exists(sel_rds)) {
+if (.sel_used) {
   sel <- .selection_read$value
   al  <- if (is.null(sel$concept_aliases)) character(0) else sel$concept_aliases
   cr  <- selection_crowding(sel$selected, aliases = al)
@@ -1243,9 +1272,10 @@ knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
 ```{r}
 #| label: save
 # `hs` builds patient-level predictions from this model and `bh` bootstraps
-# this screen, both by set.
+# this screen, both by set. Each pass saves its own file, named in the pass
+# chunk; only the final pass writes the hm.rds the hs jobs read.
 hm_art <- list(reported = reported, stage1 = stage1, stage2 = stage2,
-               covariates = COVARIATES, audit = audit, deciles = dec)
+               covariates = COVARIATES, audit = audit, deciles = dec, pass = PASS)
 hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   hm_art,
   data = .provenance_data,
@@ -1258,7 +1288,15 @@ hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   # hz's record, which hs rebuilds its rows from.
   selection = .up$selection
 )
-saveRDS(hm_art, set_path("estimates", "hm.rds"))
+# Each file is written out, not computed, so the job's run sheet can see which
+# pass saves the hm.rds the hs jobs read.
+if (PASS == "final") {
+  saveRDS(hm_art, set_path("estimates", "hm.rds"))
+} else if (PASS == "check") {
+  saveRDS(hm_art, set_path("estimates", "hm-check.rds"))
+} else {
+  saveRDS(hm_art, set_path("estimates", "hm-first.rds"))
+}
 ```
 
 ```{r}
