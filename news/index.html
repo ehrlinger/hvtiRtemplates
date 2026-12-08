@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">hvtiRtemplates</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,6 +40,10 @@
       <small>Source: <a href="https://github.com/ehrlinger/hvtiRtemplates/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.7.2" id="hvtirtemplates-172">hvtiRtemplates 1.7.2<a class="anchor" aria-label="anchor" href="#hvtirtemplates-172"></a></h2>
+<ul><li>A render that stopped before it replaced any provenance sidecar no longer blocks every later render when its recovery backup has since gone. Recovery now clears that render’s state and warns that the backup is missing. It keeps the sidecar, which the stopped render never changed, only if the sidecar’s recorded output hash still matches the output, and withholds it otherwise, as it does with a backup in hand. A sidecar the render had begun to replace still stops recovery, as before. The failure message no longer says the original bytes remain at a backup path that does not exist.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.7.1" id="hvtirtemplates-171">hvtiRtemplates 1.7.1<a class="anchor" aria-label="anchor" href="#hvtirtemplates-171"></a></h2>
 <ul><li><p>Every runner (<code>bh</code>, <code>bl</code>, <code>br</code>, <code>bc</code> and <code>hm</code>) now says, in its header, to start it from a terminal on the server with <code>nohup</code> and <code>Rscript</code> from the study root, not with <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code> in an RStudio console. A runner takes hours, and a sourced run ends with the RStudio or Posit Workbench session at a time limit or a dropped connection, and that run saves nothing. The templates README (“Run a runner from a terminal on the server”) gives the command and why each part of it matters, and the hazard pipeline article points to it for <code>hm</code>.</p></li>
