@@ -548,13 +548,19 @@ cat("Refits: ", length(refits), .drop_note, "\n", sep = "")
 
 ```{r}
 #| label: summarize
-groups <- sort(unique(ref_group))
+# Groups in the order sid-clusters showed them (its ORDER_BY, or by letter); a group it gave no
+# place, such as a reference's, follows by letter. A sid-clusters.rds from before group_order lists by letter.
+stab_levels <- function(g) {
+  u <- unique(stats::na.omit(as.character(g)))
+  c(intersect(sid_cl$group_order, u), sort(setdiff(u, sid_cl$group_order)))
+}
+groups <- stab_levels(ref_group)
 # Each refit measured against `group`, the reported groups by default, or the reference's. A refit's
 # clusters take the `letter` they overlap most, then collapse as `letter` collapsed to `group`. Patients
 # with no group (a reference that leaves some unassigned) are left out of the match and the measures.
 summarize_refits <- function(lab, letter = ref_letter, group = ref_group) {
   keep <- !is.na(group)
-  grps <- sort(unique(group[keep]))
+  grps <- stab_levels(group[keep])
   to_group <- tapply(group[keep], letter[keep], unique)
   per <- lapply(names(lab), function(s) {
     draw <- lab[[s]][, paste0("pm", K)]
@@ -588,6 +594,18 @@ stab_ref <- if (!is.null(ref_pub_letter)) summarize_refits(refits, ref_pub_lette
 #| label: agreement-text
 #| results: asis
 .a <- stab$by_refit$ari_groups
+# The ARI summary an ar analysis report quotes, and the paragraph it pastes into
+# its Methods slot. Reword it here when the method changes, not in each study.
+# The file name must not start with "sid-stability-": that prefix marks the refit
+# caches in the same folder.
+hvtiRtemplates:::.save_exhibit(list(refits = REPEATS, ari_median = stats::median(.a), ari_min = min(.a),
+                                    ari_max = max(.a)), "value", set_path("estimates", "ar-sid-stability.rds"))
+hvtiRtemplates:::.methods_text(sprintf(
+  paste("Stability was assessed by growing the clustering forests again %d times with new seeds, holding the data,",
+        "imputations and settings fixed, and clustering each refit the same way. Each refit's clusters took the",
+        "letter of the reported cluster they overlapped most; its groups were compared with the reported groups",
+        "by the adjusted Rand index and, group by group, by the Jaccard index."),
+  REPEATS))
 cat("Adjusted Rand index between each refit's groups and the reported groups, median (range) over ",
     REPEATS, " refits: **", stab_q(.a), "**.\n\n", sep = "")
 .gap <- if (length(.a) > 2) max(diff(sort(.a))) else 0
@@ -605,7 +623,7 @@ if (.gap >= 0.15) {
 #| tbl-cap: "Each reported group across the refits"
 # `group` and `with` name what the refits were measured against: the reported groups, or the reference's.
 tbl_stability <- function(st, group = ref_group, with = "reported") {
-  do.call(rbind, lapply(sort(unique(stats::na.omit(group))), function(g) {
+  do.call(rbind, lapply(stab_levels(group), function(g) {
     s <- st$by_group[st$by_group$group == g, ]
     at <- which(group == g)
     out <- data.frame(Group = g, Patients = length(at),
@@ -626,6 +644,13 @@ tbl_stability <- function(st, group = ref_group, with = "reported") {
   }))
 }
 knitr::kable(tbl_stability(stab), align = "l")
+# The same per-group summary, unformatted, for an ar analysis report.
+hvtiRtemplates:::.save_exhibit(do.call(rbind, lapply(groups, function(g) {
+  s <- stab$by_group[stab$by_group$group == g, ]
+  data.frame(group = g, patients = sum(ref_group == g, na.rm = TRUE), jaccard_median = stats::median(s$jaccard),
+             jaccard_min = min(s$jaccard), jaccard_max = max(s$jaccard), refits_matched = sum(s$matched),
+             refits = nrow(s))
+})), "table", set_path("documents", "sid-stability-groups.rds"))
 ```
 
 A refit with no cluster matched to a group counts as Jaccard 0 for that
@@ -659,6 +684,7 @@ group, so the median includes the refits that lost it.
   .p1
 }
 save_figure(.plt_agree, "sid-stability-agreement", width = 6.5, height = 3.5)
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "sid-stability-agreement.png"), "figure")
 print(.plt_agree)
 ```
 

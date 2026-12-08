@@ -49,6 +49,17 @@
   x
 }
 
+# A table is saved unrounded so the publication phase can format it; the
+# report shows it to three significant digits, which is enough to read. Whole
+# numbers stay whole, and the saved file is never changed.
+.ar_round_table <- function(x, digits = 3L) {
+  for (col in names(x)) {
+    v <- x[[col]]
+    if (is.double(v) && any(is.finite(v) & v != round(v))) x[[col]] <- signif(v, digits)
+  }
+  x
+}
+
 # A figure is embedded by Quarto's embed-resources; the download link carries
 # the PNG itself, so it still works in the one HTML file researchers receive.
 .ar_exhibit_body <- function(r, from) {
@@ -59,7 +70,7 @@
       c(sprintf("![](%s)", rel), "",
         sprintf('<a href="data:image/png;base64,%s" download="%s">Download the figure (PNG)</a>', png, basename(rel)))
     },
-    table = knitr::kable(.ar_escape_table(readRDS(r$path)), format = "pipe", row.names = FALSE),
+    table = knitr::kable(.ar_escape_table(.ar_round_table(readRDS(r$path))), format = "pipe", row.names = FALSE),
     value = sprintf("Values saved for the text: %s.", paste0("`", .ar_escape(names(readRDS(r$path))), "`", collapse = ", ")),
     stop("Item '", r$id, "' has an exhibit of unknown kind '", r$exhibit$kind, "'.", call. = FALSE)
   )

@@ -157,6 +157,18 @@ COLLAPSE <- NULL
 # and a vp-fit with the cluster as outcome need enough patients in each.
 MIN_SIZE <- 20
 
+# EDIT: optionally, a numeric column of the clustered data whose median orders
+# the clusters for reading, such as
+#   ORDER_BY <- "lv_width"
+# At each K the tables and figures list the clusters by their median of it,
+# smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks
+# them the same way, smallest at the bottom, and sid-stability lists its groups
+# in this order. It changes no cluster and no letter, only the order they are
+# shown in. A clinical scale, such as a ventricle's size, lets the tables, the
+# figures and the Sankey read as one story; OVERRIDES can then pin letters to
+# the ends of it. NULL lists the clusters by letter.
+ORDER_BY <- NULL
+
 # EDIT: how far the K metrics run. They are drawn beyond K_RANGE on purpose: an
 # elbow is only visible with points on both sides of it.
 K_METRICS_MAX <- 15
@@ -396,6 +408,26 @@ sid_hclust_cut <- function(tree, d, k) {
   }
   fit
 }
+
+# The order clusters are shown in: by their median of `x`, smallest first, ties
+# and clusters with no value of it by letter; by letter when `x` is NULL. Never
+# by PAM's numbers, which change with every refit.
+sid_order <- function(letters, x = NULL) {
+  l <- sort(unique(stats::na.omit(as.character(letters))))
+  if (is.null(x)) return(l)
+  m <- vapply(l, function(a) stats::median(x[!is.na(letters) & letters == a], na.rm = TRUE), numeric(1))
+  l[order(m, l, na.last = TRUE)]
+}
+
+# One stacking order for the Sankey, which takes a single order for every
+# column: each letter's mean place in its K's order (0 first, 1 last), so a
+# letter sits where it sits on average across the K it appears in.
+sid_node_order <- function(orders) {
+  # unname(): unlist() would prefix each letter with its K's name ("pm2.A").
+  pos <- unlist(lapply(unname(orders), function(o) stats::setNames((seq_along(o) - 1) / max(length(o) - 1, 1), o)))
+  m <- tapply(pos, names(pos), mean)
+  names(m)[order(m, names(m))]
+}
 ```
 
 ## The dissimilarity
@@ -435,6 +467,20 @@ job_data <- .up$job_data
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 .at_fit <- match(rownames(sid$dist), hvtiRtemplates:::.id_digest(.rebuilt, .key))
 if (anyNA(.at_fit)) stop("The rebuilt cohort lacks patients the SID fit clustered; rerun sid-fit.", call. = FALSE)
+# ORDER_BY's values for the clustered patients, in the distance's order. Matched
+# ignoring case, as every column setting is. NULL lists clusters by letter.
+sid_order_x <- NULL
+if (!is.null(ORDER_BY)) {
+  if (!is.character(ORDER_BY) || length(ORDER_BY) != 1L || is.na(ORDER_BY)) {
+    stop("ORDER_BY names one column, such as ORDER_BY <- \"lv_width\", or is NULL.", call. = FALSE)
+  }
+  .ob <- names(job_data$data)[tolower(names(job_data$data)) == tolower(ORDER_BY)][1L]
+  if (is.na(.ob)) stop("ORDER_BY, ", ORDER_BY, ", is not a column of the clustered data.", call. = FALSE)
+  sid_order_x <- job_data$data[[.ob]][.at_fit]
+  if (!is.numeric(sid_order_x)) {
+    stop("ORDER_BY orders clusters by a median, so it names a numeric column; ", .ob, " is not.", call. = FALSE)
+  }
+}
 sid_ids <- .rebuilt[.at_fit]
 if (any(diff(K_RANGE) != 1) || min(K_RANGE) < 2L) {
   stop("K_RANGE must be consecutive and start at 2 or more, such as 2:9.", call. = FALSE)
@@ -585,14 +631,19 @@ if (!is.null(REFERENCE) && !is.null(K)) {
 .letters <- sid_align_labels(.pm, OVERRIDES)
 sid_letters <- data.frame(sid_ids, .letters, check.names = FALSE)
 names(sid_letters) <- c(.id, paste0("C", K_RANGE))
+# The order each K's clusters are shown in, by ORDER_BY or by letter.
+sid_orders <- lapply(stats::setNames(K_RANGE, paste0("pm", K_RANGE)),
+                     function(k) sid_order(.letters[, paste0("pm", k)], sid_order_x))
 .sizes <- do.call(rbind, lapply(K_RANGE, function(k) {
-  tab <- table(.letters[, paste0("pm", k)], .pm[[paste0("pm", k)]])
+  tab <- table(.letters[, paste0("pm", k)], .pm[[paste0("pm", k)]])[sid_orders[[paste0("pm", k)]], , drop = FALSE]
   data.frame(K = k, letter = rownames(tab), pam = colnames(tab)[apply(tab, 1, which.max)],
              n = as.integer(rowSums(tab)))
 }))
 .shown <- .sizes
 .shown$smallest <- ifelse(.sizes$n == stats::ave(.sizes$n, .sizes$K, FUN = min), "smallest at this K", "")
 knitr::kable(.shown, row.names = FALSE)
+# Saved unformatted for an ar analysis report; the report formats it.
+hvtiRtemplates:::.save_exhibit(.sizes, "table", set_path("documents", "sid-clusters-sizes.rds"))
 .small <- if (!is.null(K)) .sizes[.sizes$K == K & .sizes$n < MIN_SIZE, ] else .sizes[0, ]
 if (nrow(.small)) {
   warning("At K = ", K, ", cluster(s) ", toString(.small$letter), " hold fewer than ", MIN_SIZE, " patients.",
@@ -652,10 +703,14 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 #| include: !expr 'length(K_RANGE) > 1'
 # A Sankey needs two or more K to follow patients between.
 if (length(K_RANGE) > 1L) {
-  .sk <- hvtiPlotR::hv_sankey(sid_letters, cluster_cols = paste0("C", K_RANGE))
+  # With ORDER_BY, stacked in its order, smallest at the bottom; otherwise in
+  # hv_sankey's own order, which follows the splits.
+  .sk <- hvtiPlotR::hv_sankey(sid_letters, cluster_cols = paste0("C", K_RANGE),
+                              node_levels = if (!is.null(sid_order_x)) sid_node_order(sid_orders))
   .plt_sankey <- plot(.sk) + hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # The page is 6.5 in wide; the Sankey's columns need its full width.
   save_figure(.plt_sankey, "sid-clusters-sankey", width = 6.5, height = 6)
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "sid-clusters-sankey.png"), "figure")
   .plt_sankey
 }
 ```
@@ -692,7 +747,10 @@ if (!is.null(K)) {
   .at <- sid_letters[[paste0("C", K)]]
   # The fit already holds the widths; pam() returns them ordered by cluster, so put them in the patients' order.
   .w <- sid_pam[[K]]$silinfo$widths
-  .sil_d <- data.frame(letter = .at, width = .w[match(rownames(sid$dist), rownames(.w)), "sil_width"])
+  # The clusters at K in ORDER_BY's order (or by letter), the first at the bottom.
+  .lev <- sid_orders[[paste0("pm", K)]]
+  .sil_d <- data.frame(letter = factor(.at, levels = .lev),
+                       width = .w[match(rownames(sid$dist), rownames(.w)), "sil_width"])
   .sil_d <- .sil_d[order(.sil_d$letter, -.sil_d$width), ]
   .sil_d$rank <- seq_len(nrow(.sil_d))
   .plt_sil <- ggplot2::ggplot(.sil_d, ggplot2::aes(rank, width, fill = letter)) +
@@ -701,6 +759,7 @@ if (!is.null(K)) {
     hvtiPlotR::theme_hv_manuscript(base_size = 12) +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
   save_figure(.plt_sil, "sid-clusters-silhouette")
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "sid-clusters-silhouette.png"), "figure")
   print(.plt_sil)
 }
 ```
@@ -710,9 +769,13 @@ if (!is.null(K)) {
 #| tbl-cap: "Average silhouette width and share of negative widths, by cluster at K"
 #| include: !expr '!is.null(K)'
 if (!is.null(K)) {
-  knitr::kable(do.call(rbind, lapply(split(.sil_d$width, .sil_d$letter), function(w) {
-    data.frame(n = length(w), average = round(mean(w), 3), negative = sprintf("%.0f%%", 100 * mean(w < 0)))
-  })))
+  .sil_tab <- do.call(rbind, lapply(split(.sil_d$width, .sil_d$letter), function(w) {
+    data.frame(n = length(w), average = mean(w), negative = mean(w < 0))
+  }))
+  # Saved unformatted for an ar analysis report, the negative widths as a share.
+  hvtiRtemplates:::.save_exhibit(data.frame(cluster = rownames(.sil_tab), .sil_tab, row.names = NULL), "table",
+                                 set_path("documents", "sid-clusters-silhouette.rds"))
+  knitr::kable(transform(.sil_tab, average = round(average, 3), negative = sprintf("%.0f%%", 100 * negative)))
 }
 ```
 
@@ -726,7 +789,7 @@ acceptable.
 #| include: !expr '!is.null(K)'
 if (!is.null(K)) {
   sid_mds <- sid_mds_signs(stats::cmdscale(D, k = 2))
-  .plt_mds <- ggplot2::ggplot(data.frame(x = sid_mds[, 1], y = sid_mds[, 2], letter = .at),
+  .plt_mds <- ggplot2::ggplot(data.frame(x = sid_mds[, 1], y = sid_mds[, 2], letter = factor(.at, levels = .lev)),
                               ggplot2::aes(x, y, color = letter)) +
     ggplot2::geom_point(alpha = 0.7) +
     ggplot2::labs(x = "Dimension 1", y = "Dimension 2", color = "Cluster") +
@@ -766,15 +829,21 @@ if (!is.null(K) && !is.null(COLLAPSE)) {
             "REFERENCE to take its letters, or pin them with OVERRIDES$pm", K, ".", call. = FALSE)
   }
   sid_letters[[paste0("G", K)]] <- sid_collapse(.at, COLLAPSE)
-  knitr::kable(as.data.frame.matrix(table(cluster = .at, group = sid_letters[[paste0("G", K)]])))
+  .grp <- factor(sid_letters[[paste0("G", K)]], levels = sid_order(sid_letters[[paste0("G", K)]], sid_order_x))
+  .tab <- table(cluster = factor(.at, levels = .lev), group = .grp)
+  # Saved for an ar analysis report: each cluster at K, the group it joins and its patients.
+  .grp_tab <- as.data.frame(.tab, stringsAsFactors = FALSE)
+  hvtiRtemplates:::.save_exhibit(.grp_tab[.grp_tab$Freq > 0, ], "table", set_path("documents", "sid-clusters-collapse.rds"))
+  knitr::kable(as.data.frame.matrix(.tab))
 }
 ```
 
 ## Reading the result
 
 A SID cluster is a region of the clustering variables where patients are
-alike, found without any outcome. It is a description, not a diagnosis, and
-the letters carry no order. Read the Sankey for stability, the silhouette
+alike, found without any outcome. It is a description, not a diagnosis. The
+letters are names, not ranks; with `ORDER_BY` set, the tables and figures list
+the clusters by its median, which gives them an order to read. Read the Sankey for stability, the silhouette
 for separation, and the sizes for whether a cluster is large enough to say
 anything about. To describe the clusters, a `dc-tables` job joins the
 registered dataset below; to ask which variables separate them, a `vp-fit`
@@ -850,7 +919,13 @@ sid_clusters_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
        }),
        # The overrides as written, so they can be copied back beside REFERENCE.
        k = K, overrides = .overrides_given, reference = REFERENCE, collapse = COLLAPSE, pam_on = PAM_ON,
-       cluster_method = CLUSTER_METHOD),
+       cluster_method = CLUSTER_METHOD,
+       # The order the clusters at each K, and the groups reported at K, are shown in, so
+       # sid-stability lists its groups the same way.
+       order_by = ORDER_BY, orders = sid_orders,
+       group_order = if (!is.null(K)) {
+         sid_order(sid_letters[[if (is.null(COLLAPSE)) paste0("C", K) else paste0("G", K)]], sid_order_x)
+       }),
   data = .provenance_data,
   artifacts = .provenance_artifacts,
   cohort = .cohort
@@ -883,6 +958,48 @@ if (!is.null(.reg)) {
 cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job to use these clusters.\n",
     "A job that models one row per patient also sets REDUCE <- list(rule = \"first\", by = \"", .id, "\").\n",
     sep = "")
+```
+
+```{r}
+#| label: methods
+#| include: false
+# The paragraph an ar analysis report pastes into its Methods slot, filled from
+# this job's own choices, and the counts it quotes. A report whose pasted copy
+# no longer matches it says so. Reword it here when the method changes, not in
+# each study. Written only once K is set: before that there is no solution to report.
+if (!is.null(K)) {
+  .n_at <- table(factor(sid_letters[[paste0("C", K)]], levels = sid_orders[[paste0("pm", K)]]))
+  .g_at <- if (!is.null(COLLAPSE)) {
+    g <- sid_letters[[paste0("G", K)]]
+    table(factor(g, levels = sid_order(g, sid_order_x)))
+  }
+  hvtiRtemplates:::.save_exhibit(
+    list(patients = as.integer(attr(D, "Size")), variables = length(sid$vars), K = K,
+         clusters = paste(sprintf("%s %d", names(.n_at), .n_at), collapse = ", "),
+         groups = if (is.null(.g_at)) NA_character_ else paste(sprintf("%s %d", names(.g_at), .g_at), collapse = ", ")),
+    "value", set_path("estimates", "sid-clusters-methods.rds"))
+  hvtiRtemplates:::.methods_text(paste0(
+    sprintf(paste("Patients were clustered without reference to any outcome by random forest unsupervised",
+                  "clustering (sidClustering, randomForestSRC %s) on %d variables. The %d patients were partitioned",
+                  "by %s on %s for K = %d to %d, and the solution at K = %d is reported."),
+            as.character(utils::packageVersion("randomForestSRC")), length(sid$vars), attr(D, "Size"),
+            if (CLUSTER_METHOD == "pam") "partitioning around medoids (PAM)" else "complete-linkage hierarchical clustering",
+            if (PAM_ON == "sid") "the SID distance" else "the Euclidean distance between patients' rows of SID distances",
+            min(K_RANGE), max(K_RANGE), K),
+    if (!is.null(REFERENCE)) {
+      sprintf(" Clusters at K took the letters of an earlier assignment (%s), matched by the patients they share.",
+              REFERENCE$dataset)
+    } else {
+      " Cluster letters were carried from each K to the next by the cluster each was drawn from."
+    },
+    if (!is.null(sid_order_x)) sprintf(" Clusters are listed by their median %s, smallest first.", .ob) else "",
+    if (!is.null(COLLAPSE)) {
+      sprintf(" At K = %d, %s.", K, paste(vapply(names(COLLAPSE), function(g) {
+        sprintf("clusters %s were combined into group %s", paste(sort(COLLAPSE[[g]]), collapse = ", "), g)
+      }, ""), collapse = "; "))
+    } else ""
+  ))
+}
 ```
 
 ```{r}

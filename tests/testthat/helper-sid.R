@@ -50,13 +50,13 @@ sid_fit_first <- function(data = sid_data(), choices = sid_fit_choices, .local_e
 }
 
 sid_clusters_choices <- list(K_RANGE = 2:5, K = 3L, OVERRIDES = list(), REFERENCE = NULL, COLLAPSE = NULL, MIN_SIZE = 20,
-                             K_METRICS_MAX = 8, SAVE_FIGURES = FALSE, FIGURES = NULL)
+                             K_METRICS_MAX = 8, SAVE_FIGURES = FALSE, FIGURES = NULL, ORDER_BY = NULL)
 
 # Every chunk of sid-clusters, in order.
 sid_clusters_labels <- c("setup", "edit-study-choices", "sid-helpers", "handoff", "pam", "fig-metrics", "tbl-metrics",
                          "tbl-sizes", "tbl-reference", "small-clusters", "fig-sankey", "sankey-single", "k-unset",
                          "fig-silhouette", "tbl-silhouette",
-                         "fig-mds", "tbl-collapse", "save")
+                         "fig-mds", "tbl-collapse", "save", "methods")
 
 # sid-clusters run in the set a sid-fit just wrote, in the same study. Its fig-silhouette chunk prints the plot,
 # which a render captures; run here, it would open R's default device, pdf() writing Rplots.pdf into

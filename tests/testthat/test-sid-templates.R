@@ -88,6 +88,24 @@ test_that("sid_collapse maps letters, keeps unmapped ones and rejects a bad map"
   expect_identical(h$sid_collapse(x, list(C = c("C", "D"))), c("A", "C", "C", "B", "E"))
 })
 
+test_that("sid_order lists clusters by their median, ties and missing medians by letter, and by letter with no variable", {
+  h <- sid_helpers_env()
+  l <- c("A", "A", "B", "B", "C", "C", "D", NA)
+  x <- c(9, 11, 1, 3, 1, 3, NA, 5)
+  expect_identical(h$sid_order(l), c("A", "B", "C", "D"))
+  # B and C tie at 2: by letter. D has no value: last. The NA letter is no cluster.
+  expect_identical(h$sid_order(l, x), c("B", "C", "A", "D"))
+})
+
+test_that("sid_node_order stacks each letter at its mean place across K", {
+  h <- sid_helpers_env()
+  # Named by solution, as sid_orders is.
+  expect_identical(h$sid_node_order(list(pm2 = c("B", "A"), pm3 = c("B", "C", "A"), pm4 = c("B", "E", "C", "A"))),
+                   c("B", "E", "C", "A"))
+  # One K with one cluster gives no place to divide by; it sits first.
+  expect_identical(h$sid_node_order(list("A")), "A")
+})
+
 test_that("sid_collapse stops on a map that does not name its groups", {
   h <- sid_helpers_env()
   x <- c("A", "C", "D", "B", "E")

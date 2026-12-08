@@ -67,7 +67,10 @@
 #' @description Writes the Methods paragraph each cited job recorded into every
 #'   **empty** `::: methods` div of an `ar` analysis report, with a
 #'   review stamp, so the analyst edits text that starts from the job's own
-#'   choices. A div that already holds text is never touched.
+#'   choices. A div that already holds text is never touched. A job's paragraph
+#'   is written once, under the first item that cites the job; later items
+#'   from the same job say "As in Item N." beneath their own stamp, so a change
+#'   to the paragraph still shows on each of them.
 #'
 #' @details Run from the console, not from inside the render: a render that
 #'   edits its own source would break the checksum its provenance records. Every
@@ -98,11 +101,16 @@ ar_paste_methods <- function(path, root = NULL) {
   if (is.null(root)) root <- .ar_root(path)
   items <- .ar_parse(lines)
   if (!length(items)) stop("No ar_item() calls in '", path, "'.", call. = FALSE)
-  plans <- lapply(items, function(it) {
+  # The first item citing each job, in file order, holds its paragraph.
+  jobs <- vapply(items, function(it) .ar_parse_id(it$id)$job, "")
+  first <- vapply(seq_along(items), function(i) items[[match(jobs[[i]], jobs)]]$index, integer(1))
+  plans <- lapply(seq_along(items), function(i) {
+    it <- items[[i]]
     .ar_need_div(it)
     if (!it$empty) return(NULL)
     r <- .ar_resolve(it$id, root)
-    list(it = it, insert = c(.ar_stamp_line(r), "", .ar_methods(r)$text))
+    body <- if (first[[i]] == it$index) .ar_methods(r)$text else sprintf("As in Item %d.", first[[i]])
+    list(it = it, insert = c(.ar_stamp_line(r), "", body))
   })
   plans <- Filter(Negate(is.null), plans)
   for (p in rev(plans)) {
