@@ -98,6 +98,14 @@ only when freeing the shapes gains nothing and costs the covariance, and
 say so, because the SAS `%final` frees them. Either way the shapes start
 from `hz`; neither stage fits them from scratch.
 
+`hm` is one job rendered in passes, chosen by its study choice `PASS`:
+`"first"`, the default, on the mean-imputed data with the selection
+runner’s screen; `"check"`, after `bh`, with `COVARIATES` revised
+against its ranking, as often as it takes; and `"final"`, the model the
+`hs` jobs read. Each pass saves its own file, `hm-first.rds`,
+`hm-check.rds` or `hm.rds`, and only the final pass writes the `hm.rds`
+the jobs below read.
+
 Its data settings, `DATASET` through `EVENT`, are `NULL`, and `NULL`
 means *the value `hz` used*. Leave them that way. A value set here only
 confirms `hz`’s, and one that differs stops the job, because a
