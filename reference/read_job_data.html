@@ -71,6 +71,7 @@ patient identifier, drops the medical record number columns, keeps the rows
 <span>  imputation_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  whole_patients <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  keep_unjoined <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  vars <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">id</span>,</span>
 <span>  <span class="va">key</span>,</span>
 <span>  <span class="va">join_vars</span>,</span>
@@ -252,6 +253,24 @@ read also warns, with class <code>hvtiRtemplates_unjoined</code>, so a rendered
 report says how many.</p></dd>
 
 
+<dt id="arg-vars">vars<a class="anchor" aria-label="anchor" href="#arg-vars"></a></dt>
+<dd><p><code>NULL</code>, the default, or the names of functions in the study's
+<code>R/</code> (the pieces of its <code>R/vars.R</code>), run in order on the whole study
+dataset after the identifiers are dropped and before any <code>join</code> or
+<code>where</code>, as SAS runs <code>%vars</code> before it subsets. An aggregate a piece
+computes, such as a screening mean, therefore sees every built row
+whatever rows the job keeps. With <code>analysis_set</code>, the pieces run on the
+whole study dataset as well, and the columns they write are carried onto
+the set's rows by the study's key, which the set must keep. A piece takes
+the data and returns it, and writes only through actions that record
+what they did in the data's <code>"vars_actions"</code> attribute, such as
+<code><a href="https://ehrlinger.github.io/hvtiRdatabuild/reference/transform_ln.html" class="external-link">hvtiRdatabuild::transform_ln()</a></code>: it may add the columns its record names
+in <code>into</code> and fill missing values of those it names in <code>fills</code>, and stops
+if it adds or removes rows, adds or removes any other column, or changes
+any other value. Names, not functions, so a downstream job can replay
+them.</p></dd>
+
+
 <dt id="arg-id-key-join-vars-join-key-imputation">id, key, join_vars, join_key, imputation<a class="anchor" aria-label="anchor" href="#arg-id-key-join-vars-join-key-imputation"></a></dt>
 <dd><p>Deprecated: the old names of
 <code>id_col</code>, <code>key_cols</code>, <code>join_cols</code>, <code>join_key_cols</code> and
@@ -297,6 +316,12 @@ key being the joined result's when there is a join;</p></li>
 <li><p><code>imputation</code>, the resolved name of the imputation column in
 the data's own spelling, present only when <code>imputation_col</code> was
 given, so a job can pass it on to a fit;</p></li>
+<li><p><code>vars</code>, present only with <code>vars</code>: <code>pieces</code>, the names run;
+<code>actions</code>, each piece's action record; and <code>digest</code>, per piece a
+SHA-256 hash of the whole-build values it wrote, rows ordered by the
+key. A downstream job reruns the pieces and stops when either
+differs, so a changed piece cannot pass as the one the upstream fit
+used;</p></li>
 <li><p><code>join</code>, <code>join_vars</code>, <code>reduce</code> and
 <code>join_key</code>, the join as read, with <code>join_vars</code>,
 <code>join_key</code> and <code>reduce</code>'s columns spelled as the data
@@ -351,10 +376,10 @@ that order; the selection records them as written.</p>
 <span class="r-in"><span><span class="va">root</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"job-data-example"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">root</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hvtiRutilities</span><span class="fu">::</span><span class="fu"><a href="https://ehrlinger.github.io/hvtiRutilities/reference/study_setup.html" class="external-link">study_setup</a></span><span class="op">(</span><span class="va">root</span>, <span class="st">"Example"</span>, <span class="fl">1L</span>, adopt <span class="op">=</span> <span class="cn">TRUE</span>, cleanup <span class="op">=</span> <span class="cn">FALSE</span>, renv <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/RtmpFlLdry/job-data-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/Rtmp9swiua/job-data-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [x] _study.yml — study: Example</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFlLdry/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp9swiua/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] manifest.yaml — no manifest.yaml; register_data() creates it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] dataset — no default dataset registered; run register_data()</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars</span>
@@ -364,10 +389,10 @@ that order; the selection records them as written.</p>
 <span class="r-in"><span><span class="fu">utils</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/utils/write.table.html" class="external-link">write.csv</a></span><span class="op">(</span><span class="va">d</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu">hvtiRutilities</span><span class="fu">::</span><span class="fu"><a href="https://ehrlinger.github.io/hvtiRutilities/reference/study_dir.html" class="external-link">study_dir</a></span><span class="op">(</span><span class="st">"datasets"</span>, <span class="va">root</span><span class="op">)</span>, <span class="st">"built.csv"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                 row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hvtiRutilities</span><span class="fu">::</span><span class="fu"><a href="https://ehrlinger.github.io/hvtiRutilities/reference/register_data.html" class="external-link">register_data</a></span><span class="op">(</span>root <span class="op">=</span> <span class="va">root</span>, file <span class="op">=</span> <span class="st">"built.csv"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/RtmpFlLdry/job-data-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/Rtmp9swiua/job-data-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [x] _study.yml — study: Example</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFlLdry/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp9swiua/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [x] manifest.yaml — 1 dataset entry verified by checksum</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [x] dataset — built.csv, registered as built_20261208.parquet</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars</span>

@@ -23,6 +23,7 @@ read_job_data(
   imputation_col = NULL,
   whole_patients = FALSE,
   keep_unjoined = NULL,
+  vars = NULL,
   id,
   key,
   join_vars,
@@ -208,6 +209,25 @@ read_job_data(
   out the read also warns, with class `hvtiRtemplates_unjoined`, so a
   rendered report says how many.
 
+- vars:
+
+  `NULL`, the default, or the names of functions in the study's `R/`
+  (the pieces of its `R/vars.R`), run in order on the whole study
+  dataset after the identifiers are dropped and before any `join` or
+  `where`, as SAS runs `%vars` before it subsets. An aggregate a piece
+  computes, such as a screening mean, therefore sees every built row
+  whatever rows the job keeps. With `analysis_set`, the pieces run on
+  the whole study dataset as well, and the columns they write are
+  carried onto the set's rows by the study's key, which the set must
+  keep. A piece takes the data and returns it, and writes only through
+  actions that record what they did in the data's `"vars_actions"`
+  attribute, such as
+  [`hvtiRdatabuild::transform_ln()`](https://ehrlinger.github.io/hvtiRdatabuild/reference/transform_ln.html):
+  it may add the columns its record names in `into` and fill missing
+  values of those it names in `fills`, and stops if it adds or removes
+  rows, adds or removes any other column, or changes any other value.
+  Names, not functions, so a downstream job can replay them.
+
 - id, key, join_vars, join_key, imputation:
 
   Deprecated: the old names of `id_col`, `key_cols`, `join_cols`,
@@ -266,6 +286,12 @@ so a downstream job can rebuild the same rows:
   own spelling, present only when `imputation_col` was given, so a job
   can pass it on to a fit;
 
+- `vars`, present only with `vars`: `pieces`, the names run; `actions`,
+  each piece's action record; and `digest`, per piece a SHA-256 hash of
+  the whole-build values it wrote, rows ordered by the key. A downstream
+  job reruns the pieces and stops when either differs, so a changed
+  piece cannot pass as the one the upstream fit used;
+
 - `join`, `join_vars`, `reduce` and `join_key`, the join as read, with
   `join_vars`, `join_key` and `reduce`'s columns spelled as the data
   spell them and `reduce`'s fields in name order, so the same join
@@ -321,10 +347,10 @@ written.
 root <- file.path(tempdir(), "job-data-example")
 dir.create(root)
 hvtiRutilities::study_setup(root, "Example", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
-#> Study: /tmp/RtmpFlLdry/job-data-example
+#> Study: /tmp/Rtmp9swiua/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFlLdry/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp9swiua/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -334,10 +360,10 @@ d <- data.frame(ccfid = 1:4, age = c(15, 40, 55, 70))
 utils::write.csv(d, file.path(hvtiRutilities::study_dir("datasets", root), "built.csv"),
                  row.names = FALSE)
 hvtiRutilities::register_data(root = root, file = "built.csv")
-#> Study: /tmp/RtmpFlLdry/job-data-example
+#> Study: /tmp/Rtmp9swiua/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpFlLdry/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp9swiua/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
 #> [x] dataset — built.csv, registered as built_20261208.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
