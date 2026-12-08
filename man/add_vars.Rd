@@ -18,7 +18,7 @@ Writes \code{R/vars.R} into a study from the package's template: the study's
 vars pieces, the R form of SAS's \code{vars.sas}, as small named functions that
 a job runs through \code{\link[=read_job_data]{read_job_data()}}'s \code{vars} argument. The file starts with
 one piece, \code{vars_transforms()}, holding one \code{hvtiRdatabuild::transform_ln()}
-call marked \verb{EDIT:}, and \code{vars()}, which runs every piece in order.
+call marked \verb{EDIT:}, and \code{vars_all()}, which runs every piece in order.
 }
 \details{
 Every job sources the study's \verb{R/} when it starts, so the pieces are found
