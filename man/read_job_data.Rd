@@ -19,6 +19,7 @@ read_job_data(
   imputation_col = NULL,
   whole_patients = FALSE,
   keep_unjoined = NULL,
+  vars = NULL,
   id,
   key,
   join_vars,
@@ -168,6 +169,22 @@ cohort patient keeps one row either way. When patients are left out the
 read also warns, with class \code{hvtiRtemplates_unjoined}, so a rendered
 report says how many.}
 
+\item{vars}{\code{NULL}, the default, or the names of functions in the study's
+\verb{R/} (the pieces of its \code{R/vars.R}), run in order on the whole study
+dataset after the identifiers are dropped and before any \code{join} or
+\code{where}, as SAS runs \verb{\%vars} before it subsets. An aggregate a piece
+computes, such as a screening mean, therefore sees every built row
+whatever rows the job keeps. With \code{analysis_set}, the pieces run on the
+whole study dataset as well, and the columns they write are carried onto
+the set's rows by the study's key, which the set must keep. A piece takes
+the data and returns it, and writes only through actions that record
+what they did in the data's \code{"vars_actions"} attribute, such as
+\code{hvtiRdatabuild::transform_ln()}: it may add the columns its record names
+in \code{into} and fill missing values of those it names in \code{fills}, and stops
+if it adds or removes rows, adds or removes any other column, or changes
+any other value. Names, not functions, so a downstream job can replay
+them.}
+
 \item{id, key, join_vars, join_key, imputation}{Deprecated: the old names of
 \code{id_col}, \code{key_cols}, \code{join_cols}, \code{join_key_cols} and
 \code{imputation_col}. They work, with a warning, for one more release;
@@ -215,6 +232,12 @@ key being the joined result's when there is a join;
 \item \code{imputation}, the resolved name of the imputation column in
 the data's own spelling, present only when \code{imputation_col} was
 given, so a job can pass it on to a fit;
+\item \code{vars}, present only with \code{vars}: \code{pieces}, the names run;
+\code{actions}, each piece's action record; and \code{digest}, per piece a
+SHA-256 hash of the whole-build values it wrote, rows ordered by the
+key. A downstream job reruns the pieces and stops when either
+differs, so a changed piece cannot pass as the one the upstream fit
+used;
 \item \code{join}, \code{join_vars}, \code{reduce} and
 \code{join_key}, the join as read, with \code{join_vars},
 \code{join_key} and \code{reduce}'s columns spelled as the data
