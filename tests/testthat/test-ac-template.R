@@ -271,6 +271,31 @@ test_that("X_TICK_LABELS labels the manuscript figure's ticks, and NULL rounds t
   expect_error(ac_run(ac_cohort(), list(RISK_TIMES = 0:3, X_TICK_LABELS = c("0", "1"))),
                "X_TICK_LABELS must be NULL or one label per RISK_TIMES time")
   expect_error(ac_run(ac_cohort(), list(X_TICK_LABELS = c("0", "1"))), "one label per RISK_TIMES time")
+  # Under X_BREAKS the labels name its ticks instead.
+  expect_error(ac_run(ac_cohort(), list(RISK_TIMES = c(0, 5), X_BREAKS = 0:5, X_TICK_LABELS = c("0", "5"))),
+               "X_TICK_LABELS must be NULL or one label per X_BREAKS time")
+  expect_error(ac_run(ac_cohort(), list(X_BREAKS = c(0, -1))), "X_BREAKS must be NULL or nonnegative times")
+})
+
+test_that("X_BREAKS ticks the axis apart from the times the row counts at risk", {
+  # Austin's request of 2026-12-08: a tick every year, a number at risk every few.
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", RISK_TIMES = c(0, 2, 4), X_BREAKS = 0:5, PLOT_MAX = 5))
+  expect_identical(env$.warnings, character(0))
+  for (strata in list(NULL, "grp")) {
+    fig <- env$km_figure(strata)
+    panel <- ggplot2::ggplot_build(fig[[1]])$layout$panel_params[[1]]
+    expect_equal(panel$x$breaks[!is.na(panel$x$breaks)], 0:5)
+    expect_identical(panel$x$get_labels(), as.character(0:5))
+    # The row still counts at RISK_TIMES alone, under the ticks at those times.
+    expect_setequal(ggplot2::ggplot_build(fig[[2]])$data[[1]]$x, c(0, 2, 4))
+  }
+  # Named ticks follow X_BREAKS, and a tick past PLOT_MAX drops its label with it.
+  env$X_TICK_LABELS <- c("0", "", "2", "", "4", "")
+  env$plot_max <- 4
+  ticks <- ggplot2::ggplot_build(env$km_figure()[[1]])$layout$panel_params[[1]]$x$get_labels()
+  expect_identical(ticks, c("0", "", "2", "", "4"))
 })
 
 test_that("under straight lines a bar stands at the last event before its time, on the line", {
@@ -374,6 +399,7 @@ test_that("the manuscript figure's axes meet at (0, 0) and tick at the numbers a
     expect_equal(panel$y.range, c(0, 100))
     at <- env$risk_times(3)
     expect_equal(panel$x$breaks[!is.na(panel$x$breaks)], at)
+    expect_equal(env$axis_times(3), at)
     # The at-risk row spans the same axis, so each count stands under its tick.
     expect_equal(ggplot2::ggplot_build(fig[[2]])$layout$panel_params[[1]]$x.range, c(0, 3))
     # The curve is clipped: follow-up runs past PLOT_MAX = 3, and nothing may be
@@ -542,7 +568,8 @@ test_that("one curve is black, and strata take the group palette led by red and 
   expect_identical(sort(views), sort(three))
 })
 
-test_that("strata differ by line type and point shape as well as color, so they read apart in grayscale", {
+test_that("strata differ by point shape as well as color, and every curve is solid", {
+  # The 2026-12-08 review: the second stratum's curve was dashed, and a curve is always solid.
   skip_ac()
   local_child_chunks()
   d <- hazard_data()
@@ -551,22 +578,22 @@ test_that("strata differ by line type and point shape as well as color, so they 
   # The manuscript figure: hv_survival()'s own curve layer and the event points.
   curve <- env$km_figure("grp3")[[1]]
   layers <- built_layers(curve)
-  expect_length(unique(layers$GeomLine$linetype), 3L)
-  expect_true("solid" %in% layers$GeomLine$linetype)
+  expect_length(unique(layers$GeomLine$group), 3L)
+  expect_identical(unique(layers$GeomLine$linetype), "solid")
   expect_length(unique(layers$GeomPoint$shape), 3L)
   # Each curve is named at its end, and the figure has no legend (decided 2026-12-07).
   expect_setequal(layers$GeomText$label, c("1", "2", "10"))
   expect_identical(curve$theme$legend.position, "none")
   # The page of views: its curves and points.
   views <- ggplot2::ggplot_build(env$km_views(env$strata_fits$grp3)[[1]])$data
-  expect_length(unique(views[[1]]$linetype), 3L)
+  expect_identical(unique(views[[1]]$linetype), "solid")
   expect_length(unique(views[[2]]$shape), 3L)
   # A single curve is solid.
   expect_identical(unique(built_layers(env$km_figure()[[1]])$GeomLine$linetype), "solid")
   expect_identical(unique(ggplot2::ggplot_build(env$km_views(env$km)[[1]])$data[[1]]$linetype), "solid")
 })
 
-test_that("seven strata each take their own line type and shape", {
+test_that("seven strata each take their own shape, on solid curves", {
   skip_ac()
   local_child_chunks()
   d <- hazard_data()
@@ -574,9 +601,9 @@ test_that("seven strata each take their own line type and shape", {
   env <- ac_run(d, list(STRATA = "grp7"))
   curve <- env$km_figure("grp7")[[1]]
   layers <- built_layers(curve)
-  expect_length(unique(layers$GeomLine$linetype), 7L)
+  expect_identical(unique(layers$GeomLine$linetype), "solid")
   expect_length(unique(layers$GeomPoint$shape), 7L)
-  expect_identical(nrow(ggplot2::get_guide_data(curve, "linetype")), 7L)
+  expect_identical(nrow(ggplot2::get_guide_data(curve, "shape")), 7L)
 })
 
 test_that("bars at close early times on a long axis stay at their own time and after zero", {
@@ -619,16 +646,20 @@ test_that("a curve's label stands on the curve at PLOT_MAX when follow-up runs p
     labels <- built_layers(curve)$GeomText
     expect_equal(labels$x, rep(3, 2L), info = steps)
     lines <- layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])
-    for (g in unique(labels$group)) {
+    groups <- unique(labels$group)
+    on_curve <- vapply(groups, function(g) {
       path <- lines[lines$group == g, ]
       path <- path[order(path$x), ]
-      on_curve <- if (steps) path$y[max(which(path$x <= 3))] else stats::approx(path$x, path$y, xout = 3, ties = "ordered")$y
-      expect_equal(labels$y[labels$group == g], on_curve, info = paste(steps, g))
-    }
+      if (steps) path$y[max(which(path$x <= 3))] else stats::approx(path$x, path$y, xout = 3, ties = "ordered")$y
+    }, numeric(1))
+    # The label stands a line off its point, above it or below it near 100%, spread from the other.
+    expected <- .spread_labels(on_curve + ifelse(on_curve > 90, -4, 4), gap = 6, lower = 3, upper = 97)
+    expect_equal(labels$y[match(groups, labels$group)], expected, info = steps)
   }
-  # On the steps that is the life table's survival at 3, which the final survival is not.
+  # The anchor on the steps is the life table's survival at 3, which the final survival is not.
   env$STEPS <- TRUE
-  on_steps <- built_layers(env$km_figure("grp")[[1]])$GeomText$y
+  curve <- env$km_figure("grp")[[1]]
+  on_steps <- 100 * curve$layers[[layers_of(curve, "GeomText")]]$data$surv
   at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = 3, strata_col = "grp", conf_level = env$CLEVEL)
   expect_equal(sort(on_steps), sort(100 * at$survival))
   last <- tapply(env$strata_fits$grp$survival, env$strata_fits$grp$stratum, function(v) v[length(v)])
@@ -714,7 +745,7 @@ test_that('START = "flat" holds 100% until the first event and drops there', {
   expect_lt(line$y[[2]], 100)
 })
 
-test_that("EXTEND ends the curve at the last event and carries its estimate on, faded, to the last time", {
+test_that("EXTEND ends the curve at the last event and carries its estimate on, dashed, to the last time", {
   skip_ac()
   local_child_chunks()
   d <- ac_cohort()
@@ -730,26 +761,69 @@ test_that("EXTEND ends the curve at the last event and carries its estimate on, 
     tail <- layer_data(curve, lines[[2]])
     expect_equal(tail$x, c(last, 20))
     expect_equal(tail$y, rep(100 * env$km$survival[nrow(env$km)], 2))
-    expect_equal(unique(tail$alpha), 0.4)
-    # Each stratum's tail starts at its own last event, in its own line type.
+    # Dashed, and as opaque and wide as the curve: the 2026-12-08 review found the faded one hard to see.
+    expect_identical(unique(tail$linetype), "dashed")
+    expect_equal(unique(tail$alpha), 0.8)
+    expect_equal(unique(tail$linewidth), unique(layer_data(curve, lines[[1]])$linewidth))
+    # Each stratum's tail starts at its own last event, dashed, and its curve stays solid.
     curve <- env$km_figure("grp")[[1]]
     tail <- layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[2]])
     fits <- env$strata_fits$grp
     expect_equal(sort(tail$x[tail$x < 20]), sort(tapply(fits$time, fits$stratum, max)), ignore_attr = TRUE)
-    expect_length(unique(tail$linetype), 2L)
+    expect_identical(unique(tail$linetype), "dashed")
+    expect_identical(unique(layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])$linetype), "solid")
   }
   # Under COMPLEMENT = "both" each panel carries its own tail, the lower one flipped.
   env$COMPLEMENT <- "both"
   env$.both <- TRUE
   fig <- env$km_figure()
   tail_of <- function(p) {
-    i <- which(vapply(p$layers, function(l) identical(l$aes_params$alpha, 0.4), logical(1)))
+    i <- which(vapply(p$layers, function(l) identical(l$aes_params$linetype, "dashed"), logical(1)))
     expect_length(i, 1L)
     layer_data(p, i)
   }
   expect_equal(tail_of(fig[[2]])$y, 100 - tail_of(fig[[1]])$y)
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
+})
+
+test_that("EXTEND draws a stratum with no event as a dashed line at 100% from time zero", {
+  # The 2026-12-08 review: an all-censored stratum (unroofing) showed no line at all.
+  skip_ac()
+  local_child_chunks()
+  d <- hazard_data()
+  d$grp <- ifelse(seq_len(nrow(d)) <= 20, "b", "a")
+  d$dead[d$grp == "b"] <- 0L
+  env <- ac_run(d, list(STRATA = "grp", EXTEND = TRUE, PLOT_MAX = 6))
+  expect_identical(env$.warnings, character(0))
+  curve <- env$km_figure("grp")[[1]]
+  lines <- layers_of(curve, c("GeomLine", "GeomStep"))
+  tail <- layer_data(curve, lines[[2]])
+  b_group <- match("b", attr(env$strata_fits$grp, "counts")$stratum)
+  b <- tail[tail$group == b_group, ]
+  expect_equal(b$x, c(0, 6))
+  expect_equal(b$y, c(100, 100))
+  expect_identical(unique(b$linetype), "dashed")
+  # Its name stands below the line, inside the panel.
+  labels <- built_layers(curve)$GeomText
+  expect_lt(labels$y[labels$group == b_group], 100)
+})
+
+test_that("curve names that would print over each other are spread apart", {
+  # Austin's request of 2026-12-08. Two strata of the same patients draw the same curve.
+  skip_ac()
+  local_child_chunks()
+  d <- hazard_data()
+  twin <- d
+  twin$ccfid <- twin$ccfid + 1000L
+  d$grp <- "a"
+  twin$grp <- "b"
+  env <- ac_run(rbind(d, twin), list(STRATA = "grp", PLOT_MAX = 5))
+  expect_identical(env$.warnings, character(0))
+  labels <- built_layers(env$km_figure("grp")[[1]])$GeomText
+  expect_setequal(labels$label, c("a", "b"))
+  expect_equal(abs(diff(labels$y)), 6)
+  expect_true(all(labels$y >= 3 & labels$y <= 97))
 })
 
 test_that("ac names its cohort ac_data, not d", {

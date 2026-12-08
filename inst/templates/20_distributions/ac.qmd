@@ -255,16 +255,23 @@ CLEVEL <- 0.68268948
 PLOT_MAX <- NULL
 
 # The times the manuscript figure counts patients at risk, e.g. 0:10; NULL
-# takes evenly spaced times across the axis. The figure's x-axis ticks at these
-# times, so each count stands under its tick; times closer together than about a
+# takes evenly spaced times across the axis. Times closer together than about a
 # twentieth of the axis, such as 30 days beside 0, print over each other.
 RISK_TIMES <- NULL
+
+# The times the manuscript figure's x-axis ticks at. NULL ticks at RISK_TIMES, so
+# each count stands under a tick of its own. Set it to tick more often than the
+# counts are taken, e.g. X_BREAKS <- 0:15 with RISK_TIMES <- c(0, 5, 10, 15): every
+# year carries a tick, and only every fifth a number at risk. Keep each RISK_TIMES
+# time among X_BREAKS, or its count stands under no tick.
+X_BREAKS <- NULL
 
 # The labels under those ticks. NULL prints each time rounded to two decimals,
 # so 30 / 365.2425 reads 0.08 rather than every tick carrying eight digits, and
 # a time under 0.01 to one significant digit, so a day in years reads 0.003, not 0.
 # Where two times would print alike, as 0.011 and 0.014 would, both get a digit more.
-# Name them instead with one label per RISK_TIMES time, in the same order, e.g.
+# Name them instead with one label per tick, in the same order: per X_BREAKS time,
+# or per RISK_TIMES time when X_BREAKS is NULL, e.g.
 # RISK_TIMES <- c(0, 30 / 365.2425, 1:10) with X_TICK_LABELS <- c(0, "30 d", 1:10).
 # Keep the times themselves unrounded: they set where the counts are taken.
 X_TICK_LABELS <- NULL
@@ -298,10 +305,12 @@ POINTS <- "events"
 # zero straight to the first event, as the SAS figures do; "flat" holds 100%
 # until the first event and drops there. Under STEPS it is flat either way.
 # EXTEND <- TRUE ends the solid curve at the last event and carries the last
-# estimate on, thinner and faded, to the figure's last time (PLOT_MAX, or the
+# estimate on as a dashed line to the figure's last time (PLOT_MAX, or the
 # longest follow-up of any stratum, which may lie past a stratum's own), so a
-# stretch with no event does not read as one estimated
-# throughout. Both change only the drawing: no time or estimate in the data, the
+# stretch with no event does not read as one estimated throughout. A stratum
+# with no event is that dashed line alone, level from time zero. The curves
+# themselves are always solid: the dash marks the carried estimate and nothing
+# else. Both change only the drawing: no time or estimate in the data, the
 # tables or the saved life table moves.
 START <- "line"
 EXTEND <- FALSE
@@ -524,6 +533,10 @@ with the level.
 risk_times <- function(plot_max) {
   at <- if (is.null(RISK_TIMES)) pretty(c(0, plot_max)) else RISK_TIMES
   at[at <= plot_max]
+}
+# The times its x-axis ticks at: X_BREAKS, or the times it counts at risk.
+axis_times <- function(plot_max) {
+  if (is.null(X_BREAKS)) risk_times(plot_max) else X_BREAKS[X_BREAKS <= plot_max]
 }
 .fence <- strrep("`", 3)
 .seen <- new.env()
@@ -758,10 +771,16 @@ if (!(isTRUE(EXTEND) || isFALSE(EXTEND))) stop("EXTEND must be TRUE or FALSE.", 
 if (!is.null(CI_TIMES) && (!is.numeric(CI_TIMES) || anyNA(CI_TIMES) || any(CI_TIMES < 0))) {
   stop("CI_TIMES must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
 }
-if (!is.null(X_TICK_LABELS) && (is.null(RISK_TIMES) || length(X_TICK_LABELS) != length(RISK_TIMES))) {
-  stop("X_TICK_LABELS must be NULL or one label per RISK_TIMES time.", call. = FALSE)
+if (!is.null(X_BREAKS) && (!is.numeric(X_BREAKS) || anyNA(X_BREAKS) || any(X_BREAKS < 0))) {
+  stop("X_BREAKS must be NULL or nonnegative times, in the report's unit.", call. = FALSE)
 }
-# The tick labels for the times `at`, which risk_times() kept from RISK_TIMES.
+# The times X_TICK_LABELS names, one label each.
+.ticks_given <- if (is.null(X_BREAKS)) RISK_TIMES else X_BREAKS
+if (!is.null(X_TICK_LABELS) && (is.null(.ticks_given) || length(X_TICK_LABELS) != length(.ticks_given))) {
+  stop(if (is.null(X_BREAKS)) "X_TICK_LABELS must be NULL or one label per RISK_TIMES time." else
+         "X_TICK_LABELS must be NULL or one label per X_BREAKS time.", call. = FALSE)
+}
+# The tick labels for the times `at`, which axis_times() kept from X_BREAKS or RISK_TIMES.
 .x_tick_labels <- function(at) {
   if (is.null(X_TICK_LABELS)) {
     .label <- function(digits) {
@@ -773,7 +792,7 @@ if (!is.null(X_TICK_LABELS) && (is.null(RISK_TIMES) || length(X_TICK_LABELS) != 
     while (anyDuplicated(.label(digits)) > 0 && digits < 8) digits <- digits + 1
     return(.label(digits))
   }
-  as.character(X_TICK_LABELS)[match(at, RISK_TIMES)]
+  as.character(X_TICK_LABELS)[match(at, .ticks_given)]
 }
 # The reading page's survival rows that carry a point under POINTS: each event,
 # none, or under "ci" the last event at or before each CI_TIMES time in each
@@ -836,21 +855,20 @@ km_views <- function(fit) {
   # order, and six or seven all take Paul Tol's muted colors.
   # Red and blue mean the event and censored only in figures that color by outcome.
   cols <- hvtiRtemplates:::.group_colors(counts$stratum)
-  # Color is never the only channel: each stratum also has its own line type and
-  # point shape, so the curves still read apart printed in grayscale.
-  ltys <- hvtiRtemplates:::.group_linetypes(counts$stratum)
+  # Color is never the only channel: each stratum also has its own point shape, so
+  # the curves still read apart printed in grayscale. The curves are always solid
+  # (decided 2026-12-08); a dash on the manuscript figure means a carried estimate.
   shps <- hvtiRtemplates:::.group_shapes(counts$stratum)
   view <- function(data, y, ylab) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
-                                       linetype = .data$stratum, shape = .data$stratum)) +
+                                       shape = .data$stratum)) +
       # The line is faded so the points along it, where the estimate moves, read apart.
       (if (isTRUE(STEPS)) ggplot2::geom_step(alpha = 0.5) else ggplot2::geom_line(alpha = 0.5)) +
       ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
-      ggplot2::scale_linetype_manual(values = ltys, limits = names(ltys)) +
       ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +
-      ggplot2::labs(x = X_LABEL, y = ylab, color = NULL, linetype = NULL, shape = NULL) +
+      ggplot2::labs(x = X_LABEL, y = ylab, color = NULL, shape = NULL) +
       hvtiPlotR::theme_hv_manuscript(base_size = 12)
   }
   # The log views are natural logs, as SAS's %KAPLAN takes them (decided 2026-12-07),
@@ -913,6 +931,7 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     dd[[strata]] <- factor(as.character(dd[[strata]]), levels = .levels)
   }
   at <- risk_times(plot_max)
+  ticks <- axis_times(plot_max)
   # The numbers at risk are the tables' own, counted after each time, so the
   # figure and the tables agree where a patient is followed to exactly that time.
   risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
@@ -970,20 +989,17 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   rownames(hv$data) <- NULL
   # The same colors as the page above: black for one curve, red and blue for the first two strata.
   cols <- hvtiRtemplates:::.group_colors(if (is.null(strata)) "All" else levels(dd[[strata]]))
-  ltys <- hvtiRtemplates:::.group_linetypes(names(cols))
   shps <- hvtiRtemplates:::.group_shapes(names(cols))
-  # The stratum is mapped to line type at the plot, so hv_survival()'s own curve layer
-  # takes it too, and to shape on the event points below: the curves read apart in grayscale.
+  # The curves are solid, every one (decided 2026-12-08): the strata read apart by
+  # color, by the shape of their event points and by the label at each curve's end.
   curve <- plot(hv, conf_int = isTRUE(CI_BAND)) +
-    ggplot2::aes(linetype = .data$strata) +
     ggplot2::scale_color_manual(values = cols) +
     ggplot2::scale_fill_manual(values = cols) +
     # The limits keep a cohort with no event, so no event points, from warning.
-    ggplot2::scale_linetype_manual(values = ltys, limits = names(ltys)) +
     ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +
-    # A tick at each time the row beneath counts patients at risk, so every count
-    # stands under a tick of its own.
-    ggplot2::scale_x_continuous(breaks = at, labels = .x_tick_labels(at)) +
+    # A tick at each X_BREAKS time, or at each time the row beneath counts patients
+    # at risk, so every count stands under a tick of its own.
+    ggplot2::scale_x_continuous(breaks = ticks, labels = .x_tick_labels(ticks)) +
     # The axes meet at (0, 0) and stop at PLOT_MAX and 100%, with no padding past
     # them. The panel stays clipped: the curve runs on past a PLOT_MAX shorter than
     # follow-up, and only the clip stops it there, at the cost of halving a point
@@ -1002,11 +1018,13 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     }
   }
   curve <- curve + .pts(hv$data)
-  # The carried-on estimate, in each stratum's own color and line type, thinner and faded.
+  # The carried-on estimate, dashed in each stratum's own color, as opaque and as wide
+  # as the curve so it reads at a glance (the 2026-12-08 review found the faded one
+  # hard to see). The dash is what tells it from the curve.
   .tail_layer <- function(x) {
     ggplot2::geom_line(data = x, ggplot2::aes(x = .data$time, y = 100 * .data$surv, color = .data$strata,
-                                              linetype = .data$strata, group = .data$strata),
-                       alpha = 0.4, linewidth = 0.3, inherit.aes = FALSE, show.legend = FALSE)
+                                              group = .data$strata),
+                       linetype = "dashed", alpha = 0.8, linewidth = 0.5, inherit.aes = FALSE, show.legend = FALSE)
   }
   if (!is.null(tail)) curve <- curve + .tail_layer(tail)
   # Bars at the chosen times, from the same life table as the horizon tables, so a
@@ -1062,7 +1080,8 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   # The label stands where the drawn curve leaves the panel: at the stratum's last time,
   # or at PLOT_MAX when follow-up runs past it, at the curve's value there and not at its
   # final one, which an event past PLOT_MAX would put beside another curve. It sits above
-  # that point, or below it near 100%.
+  # that point, or below it near 100%, and labels that would overlap are spread apart
+  # along the y-axis, in the order of their curves, as few points as it takes.
   if (!is.null(strata)) {
     .path <- rbind(hv$data[c("time", "surv", "strata")], if (!is.null(tail)) tail[c("time", "surv", "strata")])
     .ends <- do.call(rbind, lapply(split(.path, .path$strata, drop = TRUE), function(x) {
@@ -1077,10 +1096,13 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
       data.frame(time = at, surv = y, strata = x$strata[[1]])
     }))
     .ends$label <- unname(.lab$levels[as.character(.ends$strata)])
-    .ends$vjust <- ifelse(.ends$surv > 0.9, 1.6, -0.6)
+    # A label's center, on the 0 to 100 axis: about one line of text above its point,
+    # or below it near 100%, then spread to a line and a half apart inside the panel.
+    .ends$label_y <- hvtiRtemplates:::.spread_labels(100 * .ends$surv + ifelse(.ends$surv > 0.9, -4, 4),
+                                                     gap = 6, lower = 3, upper = 97)
     curve <- curve +
-      ggplot2::geom_text(data = .ends, ggplot2::aes(x = .data$time, y = 100 * .data$surv, label = .data$label,
-                                                    color = .data$strata, vjust = .data$vjust),
+      ggplot2::geom_text(data = .ends, ggplot2::aes(x = .data$time, y = .data$label_y, label = .data$label,
+                                                    color = .data$strata),
                          hjust = 1, size = 3.5, inherit.aes = FALSE, show.legend = FALSE) +
       ggplot2::theme(legend.position = "none")
     if (isTRUE(heading) && !is.null(.lab$heading)) {
