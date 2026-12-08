@@ -359,6 +359,67 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
   invisible(st)
 }
 
+# Wrapped so tests can wait without sleeping.
+.wait_sleep <- function(seconds) Sys.sleep(seconds)
+
+#' Wait for a background job to end
+#'
+#' @description
+#' Blocks until a job [submit_job()] started has ended, then prints the
+#' summary [job_status()] prints and returns its list. It reads the job's
+#' `<job>.run.yml` every `poll` seconds, as [job_status()] does, so a run
+#' whose process is gone without recording an end is reported `vanished`
+#' rather than waited on.
+#'
+#' @details
+#' A run ends when its state is `finished`, `failed`, `vanished` or
+#' `cancelled`; while it is `submitted` or `running` the wait goes on. A run
+#' recorded `running` on another host cannot be checked for a live process
+#' from this one, so the wait there ends only when that run records its end.
+#'
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
+#' @param poll Numeric(1). Seconds between reads of the status file.
+#' @param timeout Numeric(1). Seconds to wait before stopping with an error
+#'   naming the log file. `Inf`, the default, waits for as long as the run
+#'   takes.
+#' @param quiet Logical(1). `FALSE`, the default, prints the summary
+#'   [job_status()] prints once the run has ended.
+#' @return Invisibly, the run's status once it has ended, as [job_status()]
+#'   returns it.
+#' @examples
+#' # Not run by check: it waits on a real render.
+#' \dontrun{
+#' submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+#' wait_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+#' }
+#' @export
+wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE) {
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
+    stop("wait_job(): `path` must be an existing job file.", call. = FALSE)
+  }
+  if (!is.numeric(poll) || length(poll) != 1L || is.na(poll) || !is.finite(poll) || poll <= 0) {
+    stop("wait_job(): `poll` must be a positive number of seconds.", call. = FALSE)
+  }
+  if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout < 0) {
+    stop("wait_job(): `timeout` must be a number of seconds, 0 or more, or Inf.", call. = FALSE)
+  }
+  start <- .now()
+  repeat {
+    st <- job_status(path, quiet = TRUE)
+    if (identical(st$state, "none")) {
+      stop("wait_job(): no run of ", basename(path), " was ever submitted, so there is nothing to wait for; ",
+           "start one with submit_job().", call. = FALSE)
+    }
+    if (!st$state %in% c("submitted", "running")) return(invisible(job_status(path, quiet = quiet)))
+    left <- timeout - as.numeric(difftime(.now(), start, units = "secs"))
+    if (left <= 0) {
+      .abort("wait_job(): ", basename(path), " is still ", st$state, " after ", .fmt_dur(timeout), "; see ", st$log,
+             ". It goes on in the background: wait again, or stop it with cancel_job().", class = "wait_timeout")
+    }
+    .wait_sleep(min(poll, left))
+  }
+}
+
 .is_windows <- function() .Platform$OS.type == "windows"
 
 # ", 12m so far" from a recorded start, or nothing when it cannot be read.
