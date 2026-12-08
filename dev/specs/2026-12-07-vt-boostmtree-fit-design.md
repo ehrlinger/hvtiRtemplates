@@ -4,8 +4,10 @@
 `vt-boostmtree_fit` row of the conversion roadmap. Nothing is built from it until a second study
 exercises the shape (see "The gate"). It extends
 [`2026-12-03-vt-longitudinal-boostmtree-design.md`](2026-12-03-vt-longitudinal-boostmtree-design.md),
-whose decisions stand and are not reopened here: one fit per arm, the own-arm trajectory cross-fitted
-by patient, baseline predictors only, and the mean difference over a window as the per-patient effect.
+whose decisions stand and are not reopened here: the own-arm trajectory cross-fitted by patient,
+baseline predictors only, and the mean difference over a window as the per-patient effect. One fit per
+arm is **assumed, not settled**: that choice is still open with EHB, and this design takes it as given
+until that decision is made.
 That note asked which choices a template would have to make; this one makes them, names the study
 choices, and fixes the handoff.
 
