@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">hvtiRtemplates</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,6 +40,13 @@
       <small>Source: <a href="https://github.com/ehrlinger/hvtiRtemplates/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.7.3" id="hvtirtemplates-173">hvtiRtemplates 1.7.3<a class="anchor" aria-label="anchor" href="#hvtirtemplates-173"></a></h2>
+<ul><li>
+<code><a href="../reference/render_job.html">render_job()</a></code> no longer loses its guard against the network share’s “Directory not empty (os error 39)” failure after one bad render. A real <code>_files/execute-results</code> folder left by an earlier render, which used to stop the folder being made a link to local disk on every render after it, is now cleared first when it holds nothing or only <code>.nfs</code> entries: an empty one is removed, and one of <code>.nfs</code> entries is waited on and moved aside, as before a rerun. Both happen holding the study’s render lock. A folder holding anything else is still left alone.</li>
+<li>
+<code><a href="../reference/render_job.html">render_job()</a></code> now reruns on that failure when the quarto package fails while reporting it (“Internal error in <code><a href="https://cli.r-lib.org/reference/ansi_strwrap.html" class="external-link">cli::ansi_strwrap()</a></code>”), which drops Quarto’s message. A render in the foreground writes no run log to read it from, so a real folder this render wrote that holds nothing or only <code>.nfs</code> entries is taken as the same failure. A readable Quarto error is never overridden, and a folder that still holds results, or that this render did not write, is not taken as that failure. Nor is any other error that hides its cause, such as a permission error.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.7.2" id="hvtirtemplates-172">hvtiRtemplates 1.7.2<a class="anchor" aria-label="anchor" href="#hvtirtemplates-172"></a></h2>
 <ul><li>A render that stopped before it replaced any provenance sidecar no longer blocks every later render when its recovery backup has since gone. Recovery now clears that render’s state and warns that the backup is missing. It keeps the sidecar, which the stopped render never changed, only if the sidecar’s recorded output hash still matches the output, and withholds it otherwise, as it does with a backup in hand. A sidecar the render had begun to replace still stops recovery, as before. The failure message no longer says the original bytes remain at a backup path that does not exist.</li>

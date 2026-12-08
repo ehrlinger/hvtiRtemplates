@@ -1,5 +1,28 @@
 # Changelog
 
+## hvtiRtemplates 1.7.3
+
+- [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  no longer loses its guard against the network share’s “Directory not
+  empty (os error 39)” failure after one bad render. A real
+  `_files/execute-results` folder left by an earlier render, which used
+  to stop the folder being made a link to local disk on every render
+  after it, is now cleared first when it holds nothing or only `.nfs`
+  entries: an empty one is removed, and one of `.nfs` entries is waited
+  on and moved aside, as before a rerun. Both happen holding the study’s
+  render lock. A folder holding anything else is still left alone.
+- [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  now reruns on that failure when the quarto package fails while
+  reporting it (“Internal error in
+  [`cli::ansi_strwrap()`](https://cli.r-lib.org/reference/ansi_strwrap.html)”),
+  which drops Quarto’s message. A render in the foreground writes no run
+  log to read it from, so a real folder this render wrote that holds
+  nothing or only `.nfs` entries is taken as the same failure. A
+  readable Quarto error is never overridden, and a folder that still
+  holds results, or that this render did not write, is not taken as that
+  failure. Nor is any other error that hides its cause, such as a
+  permission error.
+
 ## hvtiRtemplates 1.7.2
 
 - A render that stopped before it replaced any provenance sidecar no
