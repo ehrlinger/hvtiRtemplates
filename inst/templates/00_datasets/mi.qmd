@@ -61,6 +61,7 @@ TYPE     <- "imputation"
 suppressPackageStartupMessages({
   library(hvtiRutilities)
   library(hvtiRimputation)
+  library(hvtiPlotR)
 })
 # impute_multiple() requires predictors from 0.1.5, so no draw can leave the outcome out by accident.
 if (utils::packageVersion("hvtiRimputation") < "0.1.5") {
@@ -103,6 +104,21 @@ ID <- "ccfid"
 
 # EDIT: the column or columns that make each row unique, checked as the data are read.
 KEY <- ID
+
+# Optional, and needs no edit: NULL reads the cohort alone. To join one
+# registered ancillary dataset (echoes, labs), name it in JOIN. The cohort
+# above decides the patients, one row each; the joined records of other
+# patients are dropped and counted in the data table.
+#   JOIN_VARS: the cohort columns each joined row carries; NULL carries all,
+#     and a column both datasets have stops, so list only those the job needs.
+#   REDUCE: list(rule = "first", by = "echo_date") keeps one row per patient
+#     ("last", or "nearest" with to = a cohort date column). A tie stops.
+#     The imputation models treat rows as patients, so a long JOIN without REDUCE stops here.
+#   JOIN_KEY: overrides the joined dataset's registered key.
+JOIN <- NULL
+JOIN_VARS <- NULL
+REDUCE <- NULL
+JOIN_KEY <- NULL
 
 # EDIT: the study's vars pieces to run first, functions in its R/vars.R, such as
 # VARS <- "vars_transforms". add_vars() writes that file. They make the transformed
@@ -209,9 +225,11 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root)
 # The vars pieces run on the whole study dataset before WHERE, so a transform is the one every job sees.
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE,
-                                          id_col = ID, key_cols = KEY, vars = VARS)
+                                          id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS, reduce = REDUCE,
+                                          join_key_cols = JOIN_KEY, one_row_per_patient = TRUE, vars = VARS)
 d <- job_data$data
-.provenance_data <- c(.provenance_data, list(job_data$provenance))
+.provenance_data <- c(.provenance_data, list(job_data$provenance),
+                      if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 .sel <- attr(job_data$record, "selection")
 .id <- .sel$id
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -330,7 +348,7 @@ if (.multi) {
           ggplot2::geom_line(color = "gray35") +
           ggplot2::facet_wrap(ggplot2::vars(panel), scales = "free_y") +
           ggplot2::labs(x = "Iteration", y = "Mean of the filled values") +
-          ggplot2::theme_bw())
+          hvtiPlotR::theme_hv_manuscript(base_size = 12))
 }
 ```
 

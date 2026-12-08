@@ -38,14 +38,21 @@ mi_fixture <- function(lines = character(), data = mi_data(), vars = FALSE, .loc
 }
 
 mi_skip <- function() {
-  skip_if_not_installed("hvtiRimputation", "0.1.5")
-  skip_if_not_installed("mice")
+  testthat::skip_if_not_installed("hvtiRimputation", "0.1.5")
+  testthat::skip_if_not_installed("mice")
+}
+
+# The job's convergence figure prints, and outside a render that opens a graphics device; this one is closed after.
+mi_eval <- function(job) {
+  withr::local_pdf(tempfile(fileext = ".pdf"))
+  lm_eval_job(job)
 }
 
 test_that("mi is a datasets template that add_job() scaffolds", {
   expect_true(file.exists(template_path("mi")))
   root <- withr::local_tempdir()
-  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, renv = FALSE))
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, adopt = TRUE,
+                                               cleanup = FALSE, renv = FALSE))
   job <- add_job("mi", "study", "imputation", root = root)
   expect_identical(basename(dirname(job)), "00_datasets")
   expect_match(basename(job), "^mi[.]study[.]imputation[.]qmd$")
@@ -96,7 +103,7 @@ test_that("mean imputation fills each column's mean, within each group when aske
   mi_skip()
   d <- data.frame(g = c(0, 0, 0, 1, 1, 1), x = c(1, NA, 3, 10, NA, 30))
   out <- .mi_impute(d, "x", "mean", m = 1L, maxit = 1L, seed = 1L, predictors = character())$data
-  expect_equal(out$x, c(1, 13.5, 3, 10, 13.5, 30))
+  expect_equal(out$x, c(1, 11, 3, 10, 11, 30))
   expect_identical(out$ms_x, c(FALSE, TRUE, FALSE, FALSE, TRUE, FALSE))
   grouped <- .mi_impute(d, "x", "mean", m = 1L, maxit = 1L, seed = 1L, predictors = character(), group = "g")$data
   expect_equal(grouped$x, c(1, 2, 3, 10, 20, 30))
@@ -150,7 +157,7 @@ test_that(".mi_check_completed() refuses a changed observed value, an unfilled o
 test_that("the job writes M stacked datasets, leaves out patients with no outcome and the sparse column", {
   mi_skip()
   s <- mi_fixture(c("IMPUTE <- c(\"age\", \"lvef\", \"sparse\")", "M <- 3L", "MAXIT <- 2L"))
-  env <- lm_eval_job(s$job)
+  env <- mi_eval(s$job)
   out <- readRDS(env$.out)
   expect_identical(basename(env$.out), "imputed_mi.rds")
   expect_identical(nrow(out), 3L * 118L)
@@ -167,7 +174,7 @@ test_that("the job writes M stacked datasets, leaves out patients with no outcom
 
 test_that("mean imputation writes one row per patient as imputed_mean", {
   mi_skip()
-  env <- lm_eval_job(mi_fixture(c("METHOD <- \"mean\""))$job)
+  env <- mi_eval(mi_fixture(c("METHOD <- \"mean\""))$job)
   out <- readRDS(env$.out)
   expect_identical(basename(env$.out), "imputed_mean.rds")
   expect_identical(nrow(out), 118L)
@@ -180,10 +187,10 @@ test_that("a transform from the study's vars pieces is imputed itself, and its i
   skip_if_not_installed("hvtiRdatabuild", "0.3.8")
   refused <- mi_fixture(c("VARS <- \"vars_transforms\"", "IMPUTE <- c(\"age\", \"lvef\")", "M <- 2L", "MAXIT <- 1L"),
                         vars = TRUE)
-  expect_error(lm_eval_job(refused$job), "`age` is imputed, and `age_ln`")
+  expect_error(mi_eval(refused$job), "`age` is imputed, and `age_ln`")
   s <- mi_fixture(c("VARS <- \"vars_transforms\"", "IMPUTE <- c(\"age_ln\", \"lvef\")", "M <- 2L", "MAXIT <- 1L"),
                   vars = TRUE)
-  env <- lm_eval_job(s$job)
+  env <- mi_eval(s$job)
   out <- readRDS(env$.out)
   # The log is filled as a column of its own, and age, which was not imputed, is left missing beside it: nothing
   # recomputed the log from a filled age.
