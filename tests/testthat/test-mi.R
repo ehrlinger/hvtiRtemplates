@@ -45,7 +45,7 @@ mi_skip <- function() {
 # The job's convergence figure prints, and outside a render that opens a graphics device; this one is closed after.
 mi_eval <- function(job) {
   withr::local_pdf(tempfile(fileext = ".pdf"))
-  lm_eval_job(job)
+  lm_eval_job(job)  # nolint: object_usage_linter. helper-lm.R defines it, which lintr does not read.
 }
 
 test_that("mi is a datasets template that add_job() scaffolds", {
