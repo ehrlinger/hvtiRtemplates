@@ -1018,13 +1018,13 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     }
   }
   curve <- curve + .pts(hv$data)
-  # The carried-on estimate, dashed in each stratum's own color, as opaque and as wide
-  # as the curve so it reads at a glance (the 2026-12-08 review found the faded one
+  # The carried-on estimate, dashed in each stratum's own color, as opaque as the curve
+  # and as wide, the theme's line width for both, so it reads at a glance (the 2026-12-08 review found the faded one
   # hard to see). The dash is what tells it from the curve.
   .tail_layer <- function(x) {
     ggplot2::geom_line(data = x, ggplot2::aes(x = .data$time, y = 100 * .data$surv, color = .data$strata,
                                               group = .data$strata),
-                       linetype = "dashed", alpha = 0.8, linewidth = 0.5, inherit.aes = FALSE, show.legend = FALSE)
+                       linetype = "dashed", alpha = 0.8, inherit.aes = FALSE, show.legend = FALSE)
   }
   if (!is.null(tail)) curve <- curve + .tail_layer(tail)
   # Bars at the chosen times, from the same life table as the horizon tables, so a

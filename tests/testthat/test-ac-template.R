@@ -45,6 +45,9 @@ skip_ac <- function(env = parent.frame()) {
 }
 
 # Built layers of the manuscript figure's curve, by geom, from ggplot_build().
+# A layer drawn solid: ggplot2 4 reports the theme's default line type as 1, an explicit one as "solid".
+expect_solid <- function(linetype) expect_true(all(linetype %in% c("solid", "1", 1)), info = toString(unique(linetype)))
+
 built_layers <- function(curve) {
   b <- ggplot2::ggplot_build(curve)
   stats::setNames(b$data, vapply(curve$layers, function(l) class(l$geom)[[1]], ""))
@@ -579,18 +582,18 @@ test_that("strata differ by point shape as well as color, and every curve is sol
   curve <- env$km_figure("grp3")[[1]]
   layers <- built_layers(curve)
   expect_length(unique(layers$GeomLine$group), 3L)
-  expect_identical(unique(layers$GeomLine$linetype), "solid")
+  expect_solid(layers$GeomLine$linetype)
   expect_length(unique(layers$GeomPoint$shape), 3L)
   # Each curve is named at its end, and the figure has no legend (decided 2026-12-07).
   expect_setequal(layers$GeomText$label, c("1", "2", "10"))
   expect_identical(curve$theme$legend.position, "none")
   # The page of views: its curves and points.
   views <- ggplot2::ggplot_build(env$km_views(env$strata_fits$grp3)[[1]])$data
-  expect_identical(unique(views[[1]]$linetype), "solid")
+  expect_solid(views[[1]]$linetype)
   expect_length(unique(views[[2]]$shape), 3L)
   # A single curve is solid.
-  expect_identical(unique(built_layers(env$km_figure()[[1]])$GeomLine$linetype), "solid")
-  expect_identical(unique(ggplot2::ggplot_build(env$km_views(env$km)[[1]])$data[[1]]$linetype), "solid")
+  expect_solid(built_layers(env$km_figure()[[1]])$GeomLine$linetype)
+  expect_solid(ggplot2::ggplot_build(env$km_views(env$km)[[1]])$data[[1]]$linetype)
 })
 
 test_that("seven strata each take their own shape, on solid curves", {
@@ -601,7 +604,7 @@ test_that("seven strata each take their own shape, on solid curves", {
   env <- ac_run(d, list(STRATA = "grp7"))
   curve <- env$km_figure("grp7")[[1]]
   layers <- built_layers(curve)
-  expect_identical(unique(layers$GeomLine$linetype), "solid")
+  expect_solid(layers$GeomLine$linetype)
   expect_length(unique(layers$GeomPoint$shape), 7L)
   expect_identical(nrow(ggplot2::get_guide_data(curve, "shape")), 7L)
 })
@@ -771,7 +774,7 @@ test_that("EXTEND ends the curve at the last event and carries its estimate on, 
     fits <- env$strata_fits$grp
     expect_equal(sort(tail$x[tail$x < 20]), sort(tapply(fits$time, fits$stratum, max)), ignore_attr = TRUE)
     expect_identical(unique(tail$linetype), "dashed")
-    expect_identical(unique(layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])$linetype), "solid")
+    expect_solid(layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])$linetype)
   }
   # Under COMPLEMENT = "both" each panel carries its own tail, the lower one flipped.
   env$COMPLEMENT <- "both"
