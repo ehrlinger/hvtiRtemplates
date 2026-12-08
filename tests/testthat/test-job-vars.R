@@ -157,3 +157,25 @@ test_that("an analysis set's aggregate is the whole build's, not the subset's", 
   expect_equal(out$data$age_mean, rep(whole_mean, 5L))
   expect_equal(out$data$hx_chf, c(1, 0.5, 0, 1, 0.5))
 })
+
+test_that("the carry refuses a repeated key, keeps a set's observed values and matches keys of either type", {
+  carry <- hvtiRtemplates:::.carry_vars
+  whole <- data.frame(ccfid = c(1, 1), age_mean = c(10, 20))
+  expect_error(carry(data.frame(ccfid = 1L), whole, "age_mean", "ccfid", "eda"), "repeats in the study dataset")
+  # A set's own observed value is never replaced; one that disagrees with the build stops.
+  whole <- data.frame(ccfid = c(1e5, 2e5), hx_chf = c(0.5, 1))
+  expect_identical(carry(data.frame(ccfid = c(200000L, 100000L), hx_chf = c(1, NA)), whole, "hx_chf", "ccfid", "eda")$hx_chf,
+                   c(1, 0.5))
+  expect_error(carry(data.frame(ccfid = 200000L, hx_chf = 0), whole, "hx_chf", "ccfid", "eda"),
+               "holds values of `hx_chf` that differ from the study dataset's")
+})
+
+test_that("a piece is found in the job's environments, never in a package", {
+  find <- hvtiRtemplates:::.find_vars_piece
+  expect_null(find("vars", environment()))
+  expect_null(find("read_job_data", environment()))
+  my_piece <- function(d) d
+  expect_identical(find("my_piece", environment()), my_piece)
+  cfg <- vars_study()
+  expect_error(read_job_data(cfg, id_col = "ccfid", vars = "vars"), "`vars`, which is not a function in the study's R/")
+})

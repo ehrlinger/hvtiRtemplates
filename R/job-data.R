@@ -935,7 +935,12 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
       ids$data <- vars_run$data
     } else {
       # The read returned the subset; the pieces run on the whole study dataset and their columns are carried over.
-      whole <- .read_job_source(cfg, dataset, NULL)$value
+      whole_read <- .read_job_source(cfg, dataset, NULL)
+      whole <- whole_read$value
+      # What the pieces read is part of what this job read: a working study build makes the job a draft, and its
+      # notes are shown, though the source named is the analysis set.
+      if (isTRUE(whole_read$record$working)) read$record$working <- TRUE
+      read$notes <- unique(c(read$notes, whole_read$notes))
       whole_key <- .resolve_job_key(NULL, .registered_shape(cfg, dataset)$key, who$id, "KEY", "the registered key")$key
       whole_key <- .match_columns(replace(whole_key, whole_key == id, who$id), names(whole))
       vars_run <- .run_vars_pieces(.drop_identifiers(whole, who$id, whole_key)$data, vars, parent.frame(), whole_key)

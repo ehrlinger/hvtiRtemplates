@@ -5,7 +5,7 @@
 #' vars pieces, the R form of SAS's `vars.sas`, as small named functions that
 #' a job runs through [read_job_data()]'s `vars` argument. The file starts with
 #' one piece, `vars_transforms()`, holding one `hvtiRdatabuild::transform_ln()`
-#' call marked `EDIT:`, and `vars()`, which runs every piece in order.
+#' call marked `EDIT:`, and `vars_all()`, which runs every piece in order.
 #'
 #' @details
 #' Every job sources the study's `R/` when it starts, so the pieces are found

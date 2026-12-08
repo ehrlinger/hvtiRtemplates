@@ -8,4 +8,4 @@
   downstream job replays them and stops if any of these changed.
 * New `add_vars()` writes a study's `R/vars.R`, the file that holds its vars pieces:
   `vars_transforms()`, with one `hvtiRdatabuild::transform_ln()` call marked `EDIT:`,
-  and `vars()`, which runs every piece. It never overwrites a study's own file.
+  and `vars_all()`, which runs every piece. It never overwrites a study's own file.

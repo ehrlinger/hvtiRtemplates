@@ -14,7 +14,7 @@ test_that("the vars.R template defines vars_transforms() and vars(), and marks i
   env <- new.env()
   sys.source(path, envir = env)
   expect_true(is.function(env$vars_transforms))
-  expect_true(is.function(env$vars))
+  expect_true(is.function(env$vars_all))
   expect_length(grep("EDIT:", readLines(path)), 1L)
 })
 
@@ -28,7 +28,7 @@ test_that("the template's pieces run through read_job_data(vars =)", {
   suppressMessages(hvtiRutilities::register_data(root = root, file = "built.csv"))
   cfg <- hvtiRutilities::study_config(start = root)
   sys.source(add_vars(root), envir = environment())
-  out <- read_job_data(cfg, id_col = "ccfid", where = quote(age >= 55), vars = "vars")
+  out <- read_job_data(cfg, id_col = "ccfid", where = quote(age >= 55), vars = "vars_all")
   expect_equal(out$data$age_ln, log(c(60, 70)))
   expect_match(out$record$value[out$record$step == "Vars"], "transform_ln\\(`age`, scale = 1, offset = 0\\) -> `age_ln`, 3 set")
 })

@@ -33,9 +33,26 @@
 }
 
 # Values compared, not storage: a fill that widens an integer column to double changes no observed value.
+# A key or value as text that does not depend on its storage: 100000L and 1e5 both give "100000".
+.vars_text <- function(x) if (is.numeric(x)) sprintf("%.17g", as.double(x)) else as.character(x)
+
 .vars_same <- function(a, b) {
   if (is.numeric(a) && is.numeric(b)) return(identical(as.double(a), as.double(b)))
   identical(as.vector(a), as.vector(b)) && identical(class(a), class(b))
+}
+
+# A piece is the study's: looked up from the job's environment up to the global environment, where a render sources
+# the study's R/, never in a package namespace or on the search path, so `vars` cannot resolve to ggplot2::vars().
+.find_vars_piece <- function(name, env) {
+  while (!identical(env, emptyenv())) {
+    if (!isNamespace(env) && !identical(env, baseenv()) && !startsWith(environmentName(env), "imports:")) {
+      f <- get0(name, envir = env, mode = "function", inherits = FALSE)
+      if (!is.null(f)) return(f)
+    }
+    if (identical(env, globalenv())) break
+    env <- parent.env(env)
+  }
+  NULL
 }
 
 # Runs the pieces in order on `d`. Returns the data with the attribute removed, the columns written, and the record
@@ -45,7 +62,7 @@
   digests <- character()
   written <- character()
   for (piece in pieces) {
-    f <- get0(piece, envir = env, mode = "function", inherits = TRUE)
+    f <- .find_vars_piece(piece, env)
     if (is.null(f)) {
       stop("VARS names `", piece, "`, which is not a function in the study's R/. Define it in the study's ",
            "R/vars.R, or take it out of VARS.", call. = FALSE)
@@ -87,7 +104,8 @@
       }
       observed <- !is.na(b)
       if (!.vars_same(a[observed], b[observed])) {
-        stop(who, " changed ", sum(is.na(a[observed]) | a[observed] != b[observed], na.rm = TRUE),
+        changed <- is.na(a[observed]) | .vars_text(a[observed]) != .vars_text(b[observed])
+        stop(who, " changed ", sum(changed),
              " non-missing value(s) of `", col, "`, which it fills. A fill only replaces missing values.",
              call. = FALSE)
       }
@@ -112,14 +130,38 @@
          "set's vars in _study.yml and write the set again, or read the study dataset with WHERE.", call. = FALSE)
   }
   set_key <- .match_columns(key, names(set))
-  tuple <- function(x, k) do.call(paste, c(unname(lapply(x[k], as.character)), sep = "\r"))
-  at <- match(tuple(set, set_key), tuple(whole, key))
+  tuple <- function(x, k) do.call(paste, c(unname(lapply(x[k], .vars_text)), sep = "\r"))
+  whole_tuples <- tuple(whole, key)
+  if (anyDuplicated(whole_tuples)) {
+    stop("The study key (", paste0("`", key, "`", collapse = ", "), ") repeats in the study dataset, so the columns VARS ",
+         "writes cannot be matched to ANALYSIS_SET `", analysis_set, "`'s rows one to one. Register the study dataset with ",
+         "a key that names one row, or read it with WHERE.", call. = FALSE)
+  }
+  at <- match(tuple(set, set_key), whole_tuples)
   if (anyNA(at)) {
     stop(sum(is.na(at)), " row(s) of ANALYSIS_SET `", analysis_set, "` have no row in the study dataset, so VARS ",
          "cannot carry its columns to them. The set was written from another version of the study dataset: ",
          "write it again.", call. = FALSE)
   }
-  for (col in written) set[[col]] <- whole[[col]][at]
+  for (col in written) {
+    value <- whole[[col]][at]
+    have <- .match_columns(col, names(set))
+    if (length(have) && have %in% names(set)) {
+      # A column the set holds keeps its own values: only its missing cells take the whole build's, and an observed
+      # value that differs means the set and the build disagree.
+      mine <- set[[have]]
+      observed <- !is.na(mine)
+      if (!.vars_same(mine[observed], value[observed])) {
+        stop("ANALYSIS_SET `", analysis_set, "` holds values of `", have, "` that differ from the study dataset's, so ",
+             "VARS cannot fill it from the whole build. The set was written from another version of the study ",
+             "dataset: write it again.", call. = FALSE)
+      }
+      mine[!observed] <- value[!observed]
+      set[[have]] <- mine
+    } else {
+      set[[col]] <- value
+    }
+  }
   set
 }
 

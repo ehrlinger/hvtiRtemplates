@@ -1,8 +1,7 @@
 # The study's vars pieces: what SAS's vars.sas did, as small named functions.
 #
-# A job lists the pieces it wants, in the order they run, in its VARS study choice,
-#   VARS <- c("vars_transforms")
-# and read_job_data() runs them on the whole study dataset, after the identifiers are
+# A job lists the names of the pieces it wants, in the order they run, in its VARS
+# study choice, and read_job_data() runs them on the whole study dataset, after the identifiers are
 # dropped and before the job's WHERE. A mean or a missingness rate a piece computes
 # therefore sees every built row, as SAS's %vars did before a job subset its data.
 #
@@ -25,9 +24,10 @@ vars_transforms <- function(d) {
     hvtiRdatabuild::transform_ln("age")  # EDIT: one call per column vars.sas log-transforms, with its scale = and offset =.
 }
 
-# Every piece in the order a job that wants them all runs them, for VARS <- c("vars").
-# A job that needs less lists only the pieces it wants.
-vars <- function(d) {
+# Every piece, in order, for a job that wants them all: VARS names "vars_all". A job
+# that needs less lists only the pieces it wants. Not named vars(), which would hide
+# ggplot2's vars() in every job of the study.
+vars_all <- function(d) {
   d |>
     vars_transforms()
 }
