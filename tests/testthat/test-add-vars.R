@@ -19,8 +19,8 @@ test_that("the vars.R template defines vars_transforms() and vars(), and marks i
 })
 
 test_that("the template's pieces run through read_job_data(vars =)", {
-  skip_if_not_installed("hvtiRdatabuild")
-  skip_if_not("transform_ln" %in% getNamespaceExports("hvtiRdatabuild"))
+  # 0.3.8 is the first with transform_ln(), and the Suggests floor.
+  skip_if_not_installed("hvtiRdatabuild", "0.3.8")
   root <- withr::local_tempdir()
   suppressMessages(hvtiRutilities::study_setup(root, "Vars", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE))
   d <- data.frame(ccfid = 1:4, age = c(50, 60, NA, 70))

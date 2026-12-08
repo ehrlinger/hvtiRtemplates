@@ -9,3 +9,5 @@
 * New `add_vars()` writes a study's `R/vars.R`, the file that holds its vars pieces:
   `vars_transforms()`, with one `hvtiRdatabuild::transform_ln()` call marked `EDIT:`,
   and `vars_all()`, which runs every piece. It never overwrites a study's own file.
+* The Suggests floor on hvtiRdatabuild rises to 0.3.8, the first version with
+  `transform_ln()`, which the `R/vars.R` template that `add_vars()` writes calls.
