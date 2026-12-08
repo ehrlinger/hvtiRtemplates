@@ -722,6 +722,21 @@
 #'   cohort patient keeps one row either way. When patients are left out the
 #'   read also warns, with class `hvtiRtemplates_unjoined`, so a rendered
 #'   report says how many.
+#' @param vars `NULL`, the default, or the names of functions in the study's
+#'   `R/` (the pieces of its `R/vars.R`), run in order on the whole study
+#'   dataset after the identifiers are dropped and before any `join` or
+#'   `where`, as SAS runs `%vars` before it subsets. An aggregate a piece
+#'   computes, such as a screening mean, therefore sees every built row
+#'   whatever rows the job keeps. With `analysis_set`, the pieces run on the
+#'   whole study dataset as well, and the columns they write are carried onto
+#'   the set's rows by the study's key, which the set must keep. A piece takes
+#'   the data and returns it, and writes only through actions that record
+#'   what they did in the data's `"vars_actions"` attribute, such as
+#'   `hvtiRdatabuild::transform_ln()`: it may add the columns its record names
+#'   in `into` and fill missing values of those it names in `fills`, and stops
+#'   if it adds or removes rows, adds or removes any other column, or changes
+#'   any other value. Names, not functions, so a downstream job can replay
+#'   them.
 #' @param join_key_cols Columns that make the joined dataset's rows unique,
 #'   overriding its registered key. A join needs one or the other.
 #' @param one_row_per_patient `TRUE` for a job that models one row per
@@ -832,6 +847,12 @@
 #'     \item `imputation`, the resolved name of the imputation column in
 #'       the data's own spelling, present only when `imputation_col` was
 #'       given, so a job can pass it on to a fit;
+#'     \item `vars`, present only with `vars`: `pieces`, the names run;
+#'       `actions`, each piece's action record; and `digest`, per piece a
+#'       SHA-256 hash of the whole-build values it wrote, rows ordered by the
+#'       key. A downstream job reruns the pieces and stops when either
+#'       differs, so a changed piece cannot pass as the one the upstream fit
+#'       used;
 #'     \item `join`, `join_vars`, `reduce` and
 #'       `join_key`, the join as read, with `join_vars`,
 #'       `join_key` and `reduce`'s columns spelled as the data
@@ -863,7 +884,8 @@
 read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = NULL,
                           id_col, key_cols = NULL, join = NULL, join_cols = NULL, reduce = NULL,
                           join_key_cols = NULL, one_row_per_patient = FALSE, imputation_col = NULL,
-                          whole_patients = FALSE, keep_unjoined = NULL, id, key, join_vars, join_key, imputation) {
+                          whole_patients = FALSE, keep_unjoined = NULL, vars = NULL, id, key, join_vars, join_key,
+                          imputation) {
   fn <- "read_job_data"
   if (!missing(id)) id_col <- .take_renamed(fn, "id", "id_col", id, !missing(id_col))
   if (!missing(key)) key_cols <- .take_renamed(fn, "key", "key_cols", key, !missing(key_cols))
@@ -883,6 +905,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   imputation <- imputation_col
   .check_job_settings(dataset, analysis_set, where, id, key, join, join_vars, reduce, join_key, one_row_per_patient,
                       imputation, whole_patients)
+  .check_vars_setting(vars)
   if (!is.null(keep_unjoined) && (!is.logical(keep_unjoined) || length(keep_unjoined) != 1L || is.na(keep_unjoined))) {
     stop("keep_unjoined must be NULL, TRUE or FALSE.", call. = FALSE)
   }
@@ -904,6 +927,21 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
                                "the registered key")
   key <- .match_columns(replace(resolved$key, resolved$key == id, who$id), names(d))
   ids <- .drop_identifiers(d, who$id, key)
+  # VARS runs here, on the whole study dataset, before any join or WHERE (decision 5 of the vars design).
+  vars_run <- NULL
+  if (!is.null(vars)) {
+    if (is.null(analysis_set)) {
+      vars_run <- .run_vars_pieces(ids$data, vars, parent.frame(), if (length(key)) key else who$id)
+      ids$data <- vars_run$data
+    } else {
+      # The read returned the subset; the pieces run on the whole study dataset and their columns are carried over.
+      whole <- .read_job_source(cfg, dataset, NULL)$value
+      whole_key <- .resolve_job_key(NULL, .registered_shape(cfg, dataset)$key, who$id, "KEY", "the registered key")$key
+      whole_key <- .match_columns(replace(whole_key, whole_key == id, who$id), names(whole))
+      vars_run <- .run_vars_pieces(.drop_identifiers(whole, who$id, whole_key)$data, vars, parent.frame(), whole_key)
+      ids$data <- .carry_vars(ids$data, vars_run$data, vars_run$written, whole_key, analysis_set)
+    }
+  }
   notes <- c(read$notes, resolved$note, .ssn_notes(ids$by_value))
   # MRN, eMRN and every other identifier number dropped, an SSN or masterid,
   # are refused even when dropped: the condition would be saved.
@@ -987,7 +1025,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   labeled <- .apply_study_labels(kept$data, cfg$root)
   kept$data <- labeled$data
   record <- .job_record(read$source, rows_read, who, ids$dropped, kept$steps, counts, notes = unique(notes),
-                        join = joined$summary, labels = labeled$applied)
+                        join = joined$summary, labels = labeled$applied, vars = vars_run$record)
   # Recorded in the order written, wherever each condition ran, so a downstream
   # job's WHERE in that order agrees.
   steps <- rbind(joined$summary$steps, kept$steps)[order(c(which(on_records), which(!on_records))), , drop = FALSE]
@@ -1002,6 +1040,8 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   # Only with stacked imputations, and in the data's own spelling, as the ID is: a
   # selection without them keeps the fields it had before, so the two compare identical.
   if (!is.null(imputation_col)) attr(record, "selection")$imputation <- imputation_col
+  # Only with VARS, so a selection saved before the hook compares identical to one read without it.
+  if (!is.null(vars_run)) attr(record, "selection")$vars <- vars_run$record
   # Only with a join: a selection without one keeps the fields it had before
   # joins existed, so the two compare identical. A NULL field reads as absent.
   if (!is.null(join)) {
@@ -1441,13 +1481,15 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
 }
 
 .job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL,
-                        labels = NULL) {
+                        labels = NULL, vars = NULL) {
   rows <- list(
     c("Source", source),
     c("Rows read", format(rows_read, big.mark = ",")),
     c("ID", if (who$fallback) paste0("`", who$id, "` (no ccfid; fell back to ", who$id, ")") else paste0("`", who$id, "`")),
     c("Identifiers dropped", if (length(dropped)) paste0("`", dropped, "`", collapse = ", ") else "none")
   )
+  # VARS runs on the whole study dataset, before the join and WHERE.
+  if (!is.null(vars)) rows <- c(rows, .vars_rows(vars))
   # The join comes before WHERE, which runs on the joined rows.
   if (!is.null(join)) {
     rows[[length(rows) + 1L]] <- c("Joined", paste0(join$source, ", ", format(join$rows, big.mark = ","), " rows read"))
@@ -1590,7 +1632,8 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
     do.call(read_job_data, list(cfg, dataset = sel$dataset, analysis_set = sel$analysis_set,
                                 where = where, id_col = sel$id, key_cols = if (is.null(sel$join)) sel$key else sel$cohort_key,
                                 join = sel$join, join_cols = sel$join_vars, reduce = sel$reduce,
-                                join_key_cols = sel$join_key, keep_unjoined = keep_unjoined),
+                                join_key_cols = sel$join_key, keep_unjoined = keep_unjoined,
+                                vars = sel$vars$pieces),
             quote = TRUE, envir = parent.frame()),
     # A file saved before WHERE on the identifier was refused can carry one.
     hvtiRtemplates_where_identifier = function(e) {
@@ -1608,6 +1651,14 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
          now$rows, " rows on ", now$patients, " patients. This job did not rebuild the upstream cohort: ",
          "WHERE may refer to a variable rather than a value, or the data changed since the upstream job ran. ",
          "Rerun the upstream job.", call. = FALSE)
+  }
+  # The vars pieces were rerun from the study's R/ as it stands now: what they did, and the values they wrote, must
+  # be what the upstream fit used. Without this the row, patient and key checks all pass over changed columns.
+  if (!is.null(upstream$vars) &&
+        (!identical(now$vars$actions, upstream$vars$actions) || !identical(now$vars$digest, upstream$vars$digest))) {
+    stop("The study's vars pieces (", paste0("`", upstream$vars$pieces, "`", collapse = ", "), ") changed since the ",
+         "upstream job ran: they now ", if (!identical(now$vars$actions, upstream$vars$actions)) "record other actions"
+         else "write other values", ". Rerun the upstream job.", call. = FALSE)
   }
   # A selection recorded before key_hash existed is checked on its counts alone.
   if (!is.null(upstream$key_hash) && !identical(now$key_hash, upstream$key_hash)) {
