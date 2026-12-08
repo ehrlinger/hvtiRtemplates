@@ -844,3 +844,139 @@ test_that("a printed follow-up call parses back to the job's path and output_fil
   args <- eval(parse(text = paste0("list(", .run_arg(key, job), ")")))
   expect_identical(args, list(job, output_file = "o\"ut.html"))
 })
+
+# wait_job(): a fake .run.yml flips state from inside the mocked sleep, so no render runs and no time passes.
+wait_flip <- function(status, states, env = parent.frame()) {
+  calls <- new.env()
+  calls$n <- 0L
+  calls$slept <- numeric(0)
+  testthat::local_mocked_bindings(.wait_sleep = function(seconds) {
+    calls$n <- calls$n + 1L
+    calls$slept <- c(calls$slept, seconds)
+    do.call(.write_status, c(list(status), states[[min(calls$n, length(states))]]))
+  }, .env = env)
+  calls
+}
+
+test_that("wait_job() polls until a running job finishes and returns its status", {
+  job <- status_job()
+  status <- .run_files(job)$status
+  .write_status(status, state = "running", pid = Sys.getpid())
+  calls <- wait_flip(status, list(list(state = "running", pid = Sys.getpid()),
+                                  list(state = "finished", exit_code = 0L, elapsed_s = 5L, pid = Sys.getpid())))
+  expect_output(st <- wait_job(job, poll = 7), "nb.boostmtree.x.boost.qmd: finished in 5 s", fixed = TRUE)
+  expect_identical(st$state, "finished")
+  expect_identical(st$exit_code, 0L)
+  expect_identical(calls$slept, c(7, 7))
+})
+
+test_that("wait_job() returns a failed run with its exit code", {
+  job <- status_job()
+  status <- .run_files(job)$status
+  .write_status(status, state = "submitted", submitted = .stamp())
+  wait_flip(status, list(list(state = "failed", exit_code = 1L, pid = 999999L)))
+  expect_output(st <- wait_job(job), "failed with exit code 1", fixed = TRUE)
+  expect_identical(st$state, "failed")
+  expect_identical(st$exit_code, 1L)
+})
+
+test_that("wait_job() stops at once on a run whose process vanished", {
+  job <- status_job()
+  .write_status(.run_files(job)$status, state = "running", pid = 999999L)
+  calls <- wait_flip(.run_files(job)$status, list(list(state = "running", pid = 999999L)))
+  st <- wait_job(job, quiet = TRUE)
+  expect_identical(st$state, "vanished")
+  expect_identical(calls$n, 0L)
+})
+
+test_that("wait_job() refuses a job that was never submitted", {
+  job <- status_job()
+  expect_error(wait_job(job), "no run of nb.boostmtree.x.boost.qmd was ever submitted", fixed = TRUE)
+})
+
+test_that("wait_job() stops on timeout, naming the log", {
+  job <- status_job()
+  status <- .run_files(job)$status
+  .write_status(status, state = "running", pid = Sys.getpid())
+  clock <- new.env()
+  clock$t <- Sys.time()
+  local_mocked_bindings(.now = function() clock$t, .wait_sleep = function(seconds) clock$t <- clock$t + seconds)
+  expect_error(wait_job(job, poll = 15, timeout = 40), class = "hvtiRtemplates_wait_timeout")
+  expect_error(wait_job(job, poll = 15, timeout = 40), .run_files(job)$log, fixed = TRUE)
+  expect_error(wait_job(job, poll = 15, timeout = 40), "still running after 40s", fixed = TRUE)
+})
+
+test_that("wait_job() never sleeps past the timeout", {
+  job <- status_job()
+  .write_status(.run_files(job)$status, state = "running", pid = Sys.getpid())
+  clock <- new.env()
+  clock$t <- Sys.time()
+  clock$slept <- numeric(0)
+  local_mocked_bindings(.now = function() clock$t, .wait_sleep = function(seconds) {
+    clock$slept <- c(clock$slept, seconds)
+    clock$t <- clock$t + seconds
+  })
+  expect_error(wait_job(job, poll = 15, timeout = 40), class = "hvtiRtemplates_wait_timeout")
+  expect_identical(clock$slept, c(15, 15, 10))
+})
+
+test_that("wait_job() takes a runner and reads the runner's own status", {
+  dir <- withr::local_tempdir()
+  runner <- file.path(dir, "nb.x.runner.R")
+  writeLines("1", runner)
+  status <- .run_files(.run_key(runner))$status
+  expect_identical(basename(status), "nb.x@runner.run.yml")
+  .write_status(status, state = "running", pid = Sys.getpid())
+  wait_flip(status, list(list(state = "finished", exit_code = 0L, elapsed_s = 3L, pid = Sys.getpid())))
+  expect_output(st <- wait_job(runner), "nb.x.runner.R: finished", fixed = TRUE)
+  expect_identical(st$state, "finished")
+})
+
+test_that("wait_job() checks its arguments", {
+  job <- status_job()
+  expect_error(wait_job(file.path(dirname(job), "missing.qmd")), "must be an existing job file", fixed = TRUE)
+  expect_error(wait_job(job, poll = 0), "`poll` must be", fixed = TRUE)
+  expect_error(wait_job(job, poll = Inf), "`poll` must be", fixed = TRUE)
+  expect_error(wait_job(job, timeout = -1), "`timeout` must be", fixed = TRUE)
+})
+
+test_that("wait_job() follows a run given an output_file, apart from the job's own run", {
+  job <- status_job()
+  own <- .run_files(job)$status
+  out <- .run_files(.run_key(job, "fit.html"))$status
+  .write_status(own, state = "running", pid = Sys.getpid())
+  .write_status(out, state = "running", pid = Sys.getpid(), job = basename(job), output_file = "fit.html")
+  calls <- wait_flip(out, list(list(state = "finished", exit_code = 0L, elapsed_s = 4L, pid = Sys.getpid(),
+                                    job = basename(job), output_file = "fit.html")))
+  st <- wait_job(job, quiet = TRUE, output_file = "fit.html")
+  expect_identical(st$state, "finished")
+  expect_identical(st$output_file, "fit.html")
+  expect_identical(calls$n, 1L)
+  # The job's own run, still going, was neither waited on nor touched.
+  expect_identical(job_status(job, quiet = TRUE)$state, "running")
+})
+
+test_that("wait_job() does not take the job's own run for an output_file run never submitted", {
+  job <- status_job()
+  .write_status(.run_files(job)$status, state = "running", pid = Sys.getpid())
+  expect_error(wait_job(job, output_file = "fit.html"),
+               "no run of nb.boostmtree.x.boost.qmd to fit.html was ever submitted", fixed = TRUE)
+})
+
+test_that("wait_job() names the output_file run on timeout, with its own log", {
+  job <- status_job()
+  key <- .run_key(job, "fit.html")
+  .write_status(.run_files(key)$status, state = "running", pid = Sys.getpid(), job = basename(job), output_file = "fit.html")
+  clock <- new.env()
+  clock$t <- Sys.time()
+  local_mocked_bindings(.now = function() clock$t, .wait_sleep = function(seconds) clock$t <- clock$t + seconds)
+  expect_error(wait_job(job, timeout = 1, output_file = "fit.html"), .run_files(key)$log, fixed = TRUE)
+})
+
+test_that("wait_job() refuses an output_file for a runner, and a bad one for a report", {
+  dir <- withr::local_tempdir()
+  runner <- file.path(dir, "nb.x.runner.R")
+  writeLines("1", runner)
+  expect_error(wait_job(runner, output_file = "fit.html"), "wait_job(): `output_file` is for a report", fixed = TRUE)
+  expect_error(wait_job(status_job(), output_file = "no_extension"), "`output_file` must be one file name", fixed = TRUE)
+})
