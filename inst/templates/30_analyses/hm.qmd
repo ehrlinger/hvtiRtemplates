@@ -1288,7 +1288,15 @@ hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   # hz's record, which hs rebuilds its rows from.
   selection = .up$selection
 )
-saveRDS(hm_art, set_path("estimates", hvtiRtemplates:::.hm_pass_file(PASS)))
+# Each file is written out, not computed, so the job's run sheet can see which
+# pass saves the hm.rds the hs jobs read.
+if (PASS == "final") {
+  saveRDS(hm_art, set_path("estimates", "hm.rds"))
+} else if (PASS == "check") {
+  saveRDS(hm_art, set_path("estimates", "hm-check.rds"))
+} else {
+  saveRDS(hm_art, set_path("estimates", "hm-first.rds"))
+}
 ```
 
 ```{r}
