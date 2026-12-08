@@ -56,3 +56,5 @@
   : Path to a supported template
 - [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
   : Rewrite a job from the current version of its template
+- [`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+  : Wait for a background job to end
