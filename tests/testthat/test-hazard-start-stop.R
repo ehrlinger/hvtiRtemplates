@@ -158,56 +158,56 @@ test_that("hz's start settings stop before the read", {
   expect_error(check("iv_start", c("ccfid", "iv_start"), join = "labs"), "JOIN has no REDUCE")
 })
 
-# The bh runner add_job() writes in `root`, edited as a study author would for
-# start/stop rows, run in `env` with hzr_bootstrap() traced to record its `id`.
-# `with_start = FALSE` keeps the shipped formula and columns, which leave the start
-# out. Returns what hzr_bootstrap() was called with, NULL when it was not.
-start_stop_runner <- function(root, env, with_start = TRUE) {
-  path <- boot_scaffold("bh", root)  # nolint: object_usage_linter.
-  runner <- readLines(path, warn = FALSE)
-  # Each edit as text to find and its replacement; the scope's is on two phases.
-  edits <- list(c("FINISHED <- FALSE", "FINISHED <- TRUE"), c('POOL <- c("age", "female")', 'POOL <- c("age", "x1")'),
-                c("KEY <- ID", 'KEY <- c(ID, "iv_start")'), c("N_BOOT <- 20L", "N_BOOT <- 4L"),
-                c("~ age + female", "~ age + x1"))
-  if (with_start) {
-    edits <- c(edits, list(c('job$data[c("iv_dead", "dead", POOL)]', 'job$data[c("iv_start", "iv_dead", "dead", POOL)]'),
-                           c("survival::Surv(iv_dead, dead)", "survival::Surv(iv_start, iv_dead, dead)")))
-  }
-  for (e in edits) {
-    at <- grep(e[[1L]], runner, fixed = TRUE)
-    testthat::expect_gte(length(at), 1L)
-    runner[at] <- gsub(e[[1L]], e[[2L]], runner[at], fixed = TRUE)
-  }
-  writeLines(runner, path)
+# The bh runner add_job() writes, run in `env` after hz and hm's selection
+# runner on the start/stop rows of `data`, with hzr_bootstrap() traced to record
+# its `id`. Returns the study's root and what hzr_bootstrap() was called with,
+# NULL when it was not.
+start_stop_runner <- function(env, data, .local_envir = parent.frame()) {
+  root <- hm_runner_estate(.local_envir, data = data, choices = start_stop_choices)$root  # nolint: object_usage_linter.
+  hm_run_runner(root, hm_runner_settings(CANDIDATES = list(early = "x1", late = c("age", "x1"))))  # nolint: object_usage_linter.
   seen <- new.env()
   # Traced where the runner finds it, on the search path: skip_start_stop() attached it.
   suppressMessages(trace("hzr_bootstrap", where = as.environment("package:TemporalHazard"), print = FALSE,
                          tracer = bquote(assign("id", id, envir = .(seen)))))
   on.exit(suppressMessages(untrace("hzr_bootstrap", where = as.environment("package:TemporalHazard"))), add = TRUE)
-  withr::local_dir(root)
-  suppressWarnings(suppressMessages(sys.source(path, envir = env)))
-  if (exists("id", envir = seen, inherits = FALSE)) list(id = seen$id) else NULL
+  settings <- list(FINISHED = TRUE, N_BOOT = 4L)
+  suppressWarnings(suppressMessages(boot_run_runner("bh", root, env, settings)))  # nolint: object_usage_linter.
+  list(root = root, called = if (exists("id", envir = seen, inherits = FALSE)) list(id = seen$id))
 }
 
-test_that("the bh runner resamples patients on start/stop rows, and its replicates differ", {
+test_that("the bh runner screens hm's candidates with hz's shapes and resamples start/stop patients", {
   skip_start_stop()
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.17")
+  skip_hm_runner()  # nolint: object_usage_linter.
   boot_skip_unless_stack("bh")  # nolint: object_usage_linter.
   data <- start_stop_data(60L)
-  root <- hazard_study(data)
   env <- new.env(parent = globalenv())
-  called <- start_stop_runner(root, env)
+  run <- start_stop_runner(env, data)
+  root <- run$root
+  called <- run$called
   expect_false(is.null(called))
   # One patient per row, in the rows the fit used: each patient's segments travel together.
-  expect_identical(as.numeric(called$id), as.numeric(env$job$data$ccfid))
+  expect_identical(as.numeric(called$id), as.numeric(env$d$ccfid))
   expect_gt(length(called$id), length(unique(called$id)))
+  # The start came from hz's selection, with no edit: the base fit has entry times.
+  expect_identical(env$start_col, "iv_start")
+  # The candidates are hm-selection.rds's, and the shapes hz's, held.
+  expect_identical(env$candidates, list(early = "x1", late = c("age", "x1")))
+  hz_coef <- coef(env$hz_art$deterministic)
+  early <- grep("^early[.](log_t_half|nu|m)$", names(hz_coef), value = TRUE)
+  expect_equal(coef(env$fit_env$base)[early], hz_coef[early], tolerance = 1e-6)
   bag <- readRDS(file.path(hvtiRutilities::study_dir("estimates", root), "dead-hz", "bh.chunk01.rds"))
   expect_identical(bag$resampled, "patients")
+  expect_identical(bag$requested, c(early = 1L, late = 2L))
+  expect_identical(bag$base_params, c("early.log_mu", "late.log_mu"))
+  # The bag carries hz's selection, and both hand-offs it read.
+  lineage <- attr(bag, "hvti_provenance")
+  expect_identical(lineage$selection, attr(readRDS(hazard_set_path(root, "hz.rds")), "hvti_provenance")$selection)
+  expect_true(all(c("hz.rds", "hm-selection.rds") %in% basename(vapply(lineage$artifacts, `[[`, "", "path"))))
   # The screen's definition, as boot_bag() records it for the other runners.
   expect_identical(bag$fitter, "TemporalHazard::hzr_bootstrap")
   expect_identical(bag$method, "stepwise")
   expect_identical(bag$fraction, 1)
-  expect_match(bag$formula, "Surv(iv_start, iv_dead, dead) ~ 1; early: ~age + x1", fixed = TRUE)
+  expect_match(bag$formula, "Surv(iv_start, iv_dead, dead) ~ 1; early: ~x1; late: ~age + x1", fixed = TRUE)
   expect_match(bag$formula, paste0("; phases: ", hvtiRtemplates:::.hazard_phase_text(env$phases)), fixed = TRUE)
   # A second chunk of the same screen pools; one whose phases hold another
   # shape fitted a different model, and is refused rather than pooled.
@@ -235,6 +235,8 @@ test_that("the bh runner resamples patients on start/stop rows, and its replicat
   expect_gt(length(unique(reps$replicate)), 1L)
   first <- reps$estimate[reps$parameter == unique(reps$parameter)[[1L]]]
   expect_gt(stats::sd(first), 0)
+  # What it saves holds no patient identifier.
+  expect_false(hazard_file_holds_any(root, "bh.chunk01.rds", data$ccfid))  # nolint: object_usage_linter.
   # The report reads the bag; one that resampled rows stops it.
   report <- c("set", "edit-study-choices", "load", "tbl-data")
   settings <- list(EXPECT_BOOT = bag$n_boot, EXPECT_CHUNKS = 1L)
@@ -252,15 +254,10 @@ test_that("the bh runner resamples patients on start/stop rows, and its replicat
                "found one pooled bag rather than the runner's chunk files")
 })
 
-test_that("the bh runner stops on start/stop rows fitted without their start, before the screen", {
-  skip_start_stop()
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.17")
-  boot_skip_unless_stack("bh")  # nolint: object_usage_linter.
-  root <- hazard_study(start_stop_data(60L))
-  env <- new.env(parent = globalenv())
-  # The shipped formula, Surv(iv_dead, dead), fits every segment from zero.
-  expect_error(start_stop_runner(root, env, with_start = FALSE), "base fit has no entry times")
-  expect_false(exists("bs", envir = env, inherits = FALSE))
+test_that("the bh runner's check stops on start/stop rows fitted without their start", {
+  local_mocked_bindings(.has_entry_times = function(fit) FALSE)
+  expect_error(.check_segmented_fit(TRUE, NULL), "base fit has no entry times")
+  expect_true(.check_segmented_fit(FALSE, NULL))
 })
 
 test_that("hm refuses start/stop rows on a TemporalHazard whose calibration ignores entry", {

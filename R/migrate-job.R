@@ -78,13 +78,14 @@
 #' markers.
 #' The `br` converter is `bl`'s for a `PROC=REG` call, which `bl` refuses, and
 #' ignores `ORDER=`, as the macro does for any PROC but LOGISTIC.
-#' The `bh` converter reads the job's one `%HAZBOOT` call and its
-#' `%MACRO HMMODEL`, the latter through TemporalHazard's translator, into the
-#' runner's `POOL`, phases, base fit, scope, `SLENTRY`, `SLSTAY`, `MAX_STEPS`,
-#' a positive `SEED` and `DATASET`, and into the report's `EXPECT_BOOT` and
-#' `PHASE_OF`. The replicates per chunk stay the author's. Start/stop rows
-#' (`_TVC=1`), a fraction of the rows, a test run, a model the translator does
-#' not carry whole or a study copy of the macro migrates nothing.
+#' The `bh` converter reads the job's one `%HAZBOOT` call into the runner's
+#' `SLENTRY`, `SLSTAY`, `MAX_STEPS` and a positive `SEED`, and into the
+#' report's `EXPECT_BOOT` and `PHASE_OF`. The replicates per chunk stay the
+#' author's. The runner reads its model from `hz.rds` and `hm-selection.rds`,
+#' so `%MACRO HMMODEL` is listed for review, with the candidates it offered
+#' each phase as TemporalHazard's translator reads them, for comparison with
+#' `hm`'s selection runner. Start/stop rows (`_TVC=1`), a fraction of the
+#' rows, a test run or a study copy of the macro migrates nothing.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its

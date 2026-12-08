@@ -5,11 +5,19 @@
 # ---- the runners ---------------------------------------------------------------
 
 test_that("every runner reads through read_job_data(), keeps the ID out, and saves the selection", {
+  runner_text <- function(prefix) {
+    code <- parse(file = hvtiRtemplates:::.runner_template(prefix), keep.source = FALSE)
+    paste(vapply(code, function(e) paste(deparse(e, width.cutoff = 500L), collapse = " "), ""), collapse = "\n")
+  }
   for (prefix in boot_all) {
-    path <- hvtiRtemplates:::.runner_template(prefix)
-    expect_true(nzchar(path), info = prefix)
-    code <- parse(file = path, keep.source = FALSE)
-    text <- paste(vapply(code, function(e) paste(deparse(e, width.cutoff = 500L), collapse = " "), ""), collapse = "\n")
+    expect_true(nzchar(hvtiRtemplates:::.runner_template(prefix)), info = prefix)
+    # add_job() substitutes these, so each appears exactly once.
+    src <- readLines(hvtiRtemplates:::.runner_template(prefix), warn = FALSE)
+    expect_length(grep("^SUBJECT\\s+<- ", src), 1L)
+    expect_length(grep("^TYPE\\s+<- ", src), 1L)
+  }
+  for (prefix in boot_thin) {
+    text <- runner_text(prefix)
     expect_match(text, "hvtiRtemplates::read_job_data(cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE,",
                  fixed = TRUE, info = prefix)
     expect_match(text, "selection <- attr(job$record, \"selection\")", fixed = TRUE, info = prefix)
@@ -17,19 +25,32 @@ test_that("every runner reads through read_job_data(), keeps the ID out, and sav
                      "analysis = NULL, cohort = NULL, selection = selection)")
     expect_match(text, lineage, fixed = TRUE, info = prefix)
     # Only the model's columns reach the screen, never job$data whole.
-    expect_match(text, if (prefix == "bh") "d <- job$data[c(\"iv_dead\", \"dead\", POOL)]" else "d <- job$data[all.vars(model)]",
-                 fixed = TRUE, info = prefix)
-    expect_false(grepl("(boot_select|hazard)\\(job\\$data", text), info = prefix)
-    # add_job() substitutes these, so each appears exactly once.
-    src <- readLines(path, warn = FALSE)
-    expect_length(grep("^SUBJECT\\s+<- ", src), 1L)
-    expect_length(grep("^TYPE\\s+<- ", src), 1L)
+    expect_match(text, "d <- job$data[all.vars(model)]", fixed = TRUE, info = prefix)
+    expect_false(grepl("boot_select\\(job\\$data", text), info = prefix)
   }
+  # bh screens hz's rows, rebuilt from hz.rds as hm's selection runner rebuilds
+  # them, and the candidates that runner saved in hm-selection.rds. The bag
+  # carries hz's selection and both hand-offs in its lineage.
+  bh <- runner_text("bh")
+  expect_match(bh, "hz_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, \"hz.rds\"), \"hazard-shape-model\",",
+               fixed = TRUE)
+  expect_match(bh, "up <- hvtiRtemplates:::.read_upstream_job_data(cfg, hz_read$lineage, list(), source = \"hz.rds\")",
+               fixed = TRUE)
+  expect_match(bh, "sel_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, \"hm-selection.rds\"), \"selection\",",
+               fixed = TRUE)
+  expect_match(bh, "hvtiRtemplates:::.check_selection_hz(sel_read$lineage, hz_read$record)", fixed = TRUE)
+  expect_match(bh, "artifacts = c(hz_read$lineage$artifacts, list(hz_read$record), list(sel_read$record))", fixed = TRUE)
+  expect_match(bh, "cohort = NULL, selection = selection)", fixed = TRUE)
+  # Only the model's columns reach the screen, never the rows whole.
+  expect_match(bh, "dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)",
+               fixed = TRUE)
+  expect_false(grepl("(hazard|hzr_bootstrap)\\((d|up\\$job_data\\$data)\\b", bh))
+  expect_false(grepl("data = d\\b", bh))
   # A hazard bag is written by hand: its boot field takes four fields of the
   # result, and not `scope`, whose formulas carry the environment they were
   # written in.
-  bh <- paste(readLines(hvtiRtemplates:::.runner_template("bh"), warn = FALSE), collapse = "\n")
-  expect_match(bh, 'boot = bs[c("replicates", "summary", "n_success", "n_failed")]', fixed = TRUE)
+  bh_src <- paste(readLines(hvtiRtemplates:::.runner_template("bh"), warn = FALSE), collapse = "\n")
+  expect_match(bh_src, 'boot = bs[c("replicates", "summary", "n_success", "n_failed")]', fixed = TRUE)
 })
 
 test_that("every study choice in a runner is marked EDIT", {
@@ -60,6 +81,7 @@ test_that("every runner stops until FINISHED is set, before it reads or writes a
                         "the `", prefix, "` report"), info = prefix)
     # It stopped before reading the data or loading the screen's package.
     expect_false(exists("job", envir = env, inherits = FALSE), info = prefix)
+    expect_false(exists("cfg", envir = env, inherits = FALSE), info = prefix)
     expect_length(list.files(hvtiRutilities::study_dir("estimates", root), recursive = TRUE), 0L)
   }
 })
@@ -78,16 +100,16 @@ test_that("each boot_select() runner refuses an hvtiRbootstrap below 0.9.8 befor
   }
 })
 
-test_that("the bh runner refuses a TemporalHazard below 1.2.17 before it fits", {
+test_that("the bh runner refuses a TemporalHazard below 1.3.2 before it reads anything", {
   boot_skip_unless_stack("bh")
   root <- rf_study(rf_mrn_data(id = "ccfid"))
   env <- new.env(parent = globalenv())
   testthat::with_mocked_bindings(
     expect_error(boot_run_runner("bh", root, env, list(FINISHED = TRUE)),
-                 "^This runner needs TemporalHazard >= 1[.]2[.]17; 1[.]2[.]16 is installed"),
-    packageVersion = function(pkg, ...) package_version("1.2.16"), .package = "utils"
+                 "^This runner needs TemporalHazard >= 1[.]3[.]2; 1[.]3[.]1 is installed"),
+    packageVersion = function(pkg, ...) package_version("1.3.1"), .package = "utils"
   )
-  expect_false(exists("job", envir = env, inherits = FALSE))
+  expect_false(exists("cfg", envir = env, inherits = FALSE))
 })
 
 test_that("each boot_select() runner saves a bag the report reads, with the selection it prints", {
