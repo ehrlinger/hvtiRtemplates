@@ -1,0 +1,1 @@
+- `submit_job()` now says how to follow the job it started: the `job_status()` call, the log file and the `cancel_job()` call. `job_status()` gives a running report's time so far, its log and how to stop it, the chunk knitr last reported in the log when the job has no progress record yet, and a finished report's output file.
