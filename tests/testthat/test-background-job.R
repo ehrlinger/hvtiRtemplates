@@ -939,3 +939,44 @@ test_that("wait_job() checks its arguments", {
   expect_error(wait_job(job, poll = Inf), "`poll` must be", fixed = TRUE)
   expect_error(wait_job(job, timeout = -1), "`timeout` must be", fixed = TRUE)
 })
+
+test_that("wait_job() follows a run given an output_file, apart from the job's own run", {
+  job <- status_job()
+  own <- .run_files(job)$status
+  out <- .run_files(.run_key(job, "fit.html"))$status
+  .write_status(own, state = "running", pid = Sys.getpid())
+  .write_status(out, state = "running", pid = Sys.getpid(), job = basename(job), output_file = "fit.html")
+  calls <- wait_flip(out, list(list(state = "finished", exit_code = 0L, elapsed_s = 4L, pid = Sys.getpid(),
+                                    job = basename(job), output_file = "fit.html")))
+  st <- wait_job(job, quiet = TRUE, output_file = "fit.html")
+  expect_identical(st$state, "finished")
+  expect_identical(st$output_file, "fit.html")
+  expect_identical(calls$n, 1L)
+  # The job's own run, still going, was neither waited on nor touched.
+  expect_identical(job_status(job, quiet = TRUE)$state, "running")
+})
+
+test_that("wait_job() does not take the job's own run for an output_file run never submitted", {
+  job <- status_job()
+  .write_status(.run_files(job)$status, state = "running", pid = Sys.getpid())
+  expect_error(wait_job(job, output_file = "fit.html"),
+               "no run of nb.boostmtree.x.boost.qmd to fit.html was ever submitted", fixed = TRUE)
+})
+
+test_that("wait_job() names the output_file run on timeout, with its own log", {
+  job <- status_job()
+  key <- .run_key(job, "fit.html")
+  .write_status(.run_files(key)$status, state = "running", pid = Sys.getpid(), job = basename(job), output_file = "fit.html")
+  clock <- new.env()
+  clock$t <- Sys.time()
+  local_mocked_bindings(.now = function() clock$t, .wait_sleep = function(seconds) clock$t <- clock$t + seconds)
+  expect_error(wait_job(job, timeout = 1, output_file = "fit.html"), .run_files(key)$log, fixed = TRUE)
+})
+
+test_that("wait_job() refuses an output_file for a runner, and a bad one for a report", {
+  dir <- withr::local_tempdir()
+  runner <- file.path(dir, "nb.x.runner.R")
+  writeLines("1", runner)
+  expect_error(wait_job(runner, output_file = "fit.html"), "wait_job(): `output_file` is for a report", fixed = TRUE)
+  expect_error(wait_job(status_job(), output_file = "no_extension"), "`output_file` must be one file name", fixed = TRUE)
+})

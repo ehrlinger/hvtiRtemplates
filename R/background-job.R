@@ -384,6 +384,9 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #'   takes.
 #' @param quiet Logical(1). `FALSE`, the default, prints the summary
 #'   [job_status()] prints once the run has ended.
+#' @param output_file Character(1) or `NULL`. The output file name a run was given with
+#'   [submit_job()]'s `output_file`; its run files are kept under that name. `NULL` waits for
+#'   the job's own run.
 #' @return Invisibly, the run's status once it has ended, as [job_status()]
 #'   returns it.
 #' @examples
@@ -393,7 +396,7 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' wait_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 #' }
 #' @export
-wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE) {
+wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("wait_job(): `path` must be an existing job file.", call. = FALSE)
   }
@@ -403,17 +406,20 @@ wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE) {
   if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout < 0) {
     stop("wait_job(): `timeout` must be a number of seconds, 0 or more, or Inf.", call. = FALSE)
   }
+  if (.is_runner(path)) .refuse_runner_args("wait_job", output_file = output_file)
+  .check_output_file(output_file, path, "wait_job")
+  run <- if (is.null(output_file)) basename(path) else paste0(basename(path), " to ", output_file)
   start <- .now()
   repeat {
-    st <- job_status(path, quiet = TRUE)
+    st <- job_status(path, quiet = TRUE, output_file = output_file)
     if (identical(st$state, "none")) {
-      stop("wait_job(): no run of ", basename(path), " was ever submitted, so there is nothing to wait for; ",
+      stop("wait_job(): no run of ", run, " was ever submitted, so there is nothing to wait for; ",
            "start one with submit_job().", call. = FALSE)
     }
-    if (!st$state %in% c("submitted", "running")) return(invisible(job_status(path, quiet = quiet)))
+    if (!st$state %in% c("submitted", "running")) return(invisible(job_status(path, quiet = quiet, output_file = output_file)))
     left <- timeout - as.numeric(difftime(.now(), start, units = "secs"))
     if (left <= 0) {
-      .abort("wait_job(): ", basename(path), " is still ", st$state, " after ", .fmt_dur(timeout), "; see ", st$log,
+      .abort("wait_job(): ", run, " is still ", st$state, " after ", .fmt_dur(timeout), "; see ", st$log,
              ". It goes on in the background: wait again, or stop it with cancel_job().", class = "wait_timeout")
     }
     .wait_sleep(min(poll, left))

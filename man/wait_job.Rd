@@ -4,7 +4,7 @@
 \alias{wait_job}
 \title{Wait for a background job to end}
 \usage{
-wait_job(path, poll = 15, timeout = Inf, quiet = FALSE)
+wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)
 }
 \arguments{
 \item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R}.}
@@ -17,6 +17,10 @@ takes.}
 
 \item{quiet}{Logical(1). \code{FALSE}, the default, prints the summary
 \code{\link[=job_status]{job_status()}} prints once the run has ended.}
+
+\item{output_file}{Character(1) or \code{NULL}. The output file name a run was given with
+\code{\link[=submit_job]{submit_job()}}'s \code{output_file}; its run files are kept under that name. \code{NULL} waits for
+the job's own run.}
 }
 \value{
 Invisibly, the run's status once it has ended, as \code{\link[=job_status]{job_status()}}
