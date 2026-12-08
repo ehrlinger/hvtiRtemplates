@@ -265,3 +265,20 @@ agreed.
 - **Checked on a real study.** On ST1319 (703 patients, gower and isolation), `vt-eligibility`
   agreed with the old `vt-fit` on every patient, method and row, and its ID file matched the
   one-off script's row for row.
+- **Two more methods (2026-12-07).** `ELIGIBILITY` takes `"impute.ood"` and `"outpro"` beside `"gower"`, `"sid"`
+  and `"isolation"`, each in `vt_ood()`'s row shape, so `vt_combine()`, `vt_overlap()`, the tables and `elig.rds`
+  take them unchanged. Both judge per arm as the others do, read no outcome and never score the arm.
+  `vt_elig_imputeood()` grows randomForestSRC's `impute.learn()` on the arm, cross-fitted in five folds as the
+  isolation forest is, and scores with `impute.ood()`; the line is `IMPUTE_OOD_CUTOFF` (0.99), a quantile of the
+  arm's own cross-fitted scores, drawn as the isolation forest's line is, rather than `impute.ood()`'s own
+  percentile. That percentile was reported flagging 12.6% of typical patients at a nominal 5% (n = 165); a
+  check on 2026-12-07 (165 trained, 1000 scored, four variables) found 5.9%, so the choice rests on consistency.
+  The reason names the variables the score is highest on. `vt_elig_outpro()` is varPro's `outpro()` with
+  `distancef = "knn"` on an unsupervised `rfsrc()` forest of the arm, factors one-hot encoded (one column for a
+  binary), every eligibility variable weighted equally through a named `reduce` (each of a factor's k
+  columns 1/sqrt(k), since `outpro()` squares and normalizes the weights, set per arm over the columns that vary); the line is `OUTPRO_CUTOFF` (0.99), a quantile of the arm's scores
+  with each patient left out of their own neighbors. `outpro()` on a `uvarpro()` fit, the other outcome-blind
+  route, is refused by varPro 3.4.0 ("requires a 'varpro' object or an 'rfsrc' object"). outpro needs every value
+  observed and stops otherwise. Both carry a `sensitivity` attribute, shown in `tbl-cutoff-sensitivity` and saved
+  in `elig.rds` under `impute_ood` and `outpro`. The job checks randomForestSRC >= 3.8.0 (the release that
+  corrected scores above the training reference) and varPro >= 3.3.0 only when the method is chosen.
