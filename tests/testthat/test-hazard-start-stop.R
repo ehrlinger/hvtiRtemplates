@@ -177,7 +177,9 @@ start_stop_runner <- function(env, data, .local_envir = parent.frame()) {
 
 test_that("the bh runner screens hm's candidates with hz's shapes and resamples start/stop patients", {
   skip_start_stop()
-  skip_hm_runner()  # nolint: object_usage_linter.
+  # skip_start_stop() attaches the packages skip_hm_runner() would attach again; only its checks are needed here.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  skip_if_not_installed("numDeriv")
   boot_skip_unless_stack("bh")  # nolint: object_usage_linter.
   data <- start_stop_data(60L)
   env <- new.env(parent = globalenv())

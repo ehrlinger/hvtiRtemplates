@@ -171,7 +171,7 @@
   # phase, or why they could not be read: the runner takes its model from hz and hm.
   offered <- if (is.character(model)) paste("The job", model) else .bh_model_candidates(model, s)
   model_rows <- if (is.list(model)) which(in_model & listed) else integer()
-  note <- paste0(if (is.character(offered)) paste0(offered, ", so its candidates are not listed") else offered,
+  note <- paste0(if (is.list(offered)) offered$text else paste0(offered, ", so its candidates are not listed"),
                  ". The runner reads its model from hz.rds and hm-selection.rds.")
   num <- function(x) format(x, scientific = FALSE, trim = TRUE)
   runner <- c(`bh-screen` = paste(c(
@@ -208,8 +208,8 @@
          extra = extra, regions = regions, runner = runner)
 }
 
-# The candidates %HMMODEL offers each phase, as one sentence, or a string saying
-# why they could not be read. Read by TemporalHazard's translator from exactly
+# The candidates %HMMODEL offers each phase, as list(text =) holding one
+# sentence, or a string saying why they could not be read. Read by TemporalHazard's translator from exactly
 # the PROC HAZARD step %HAZBOOT runs, less its printing and optimizer options.
 .bh_model_candidates <- function(model, s) {
   translate <- .hz_translator()
@@ -259,6 +259,6 @@
   names(terms) <- phase_names[at]
   terms <- terms[lengths(terms) > 0L]
   if (!length(terms)) return("%HMMODEL offers no candidates to screen")
-  paste0("%HMMODEL offered ", paste0(names(terms), ": ", vapply(terms, paste, character(1L), collapse = ", "),
-                                     collapse = "; "))
+  list(text = paste0("%HMMODEL offered ", paste0(names(terms), ": ", vapply(terms, paste, character(1L), collapse = ", "),
+                                                collapse = "; ")))
 }
