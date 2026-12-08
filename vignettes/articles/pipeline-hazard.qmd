@@ -27,8 +27,8 @@ knitr::opts_chunk$set(eval = FALSE)
 <figure style="margin: 1.5rem 0;">
 <svg viewBox="0 0 660 300" role="img" aria-labelledby="hz-chain-title" style="width: 100%; height: auto; color: inherit;"
      xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="13">
-  <title id="hz-chain-title">The hazard chain: ac and hz feed hp; hz feeds hm; hm feeds the hs jobs; bh runs
-    beside hm</title>
+  <title id="hz-chain-title">The hazard chain: ac and hz feed hp; hz feeds hm; hm feeds the hs jobs; bh ranks
+    the candidates between hm's first cut and its revision</title>
   <defs>
     <marker id="hz-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
@@ -75,7 +75,8 @@ knitr::opts_chunk$set(eval = FALSE)
   </g>
 </svg>
 <figcaption>Each arrow is a file one job saves and another reads, in the set's own folder. <code>bh</code>
-is dashed because it runs beside <code>hm</code>, not before it.</figcaption>
+is dashed because no file passes from it: the analyst carries its ranking from the first <code>hm</code>
+to the revised one.</figcaption>
 </figure>
 ```
 
@@ -219,16 +220,20 @@ reason as `hm`'s: they predict for the patients the model was fitted on, as `hm.
   treatment received in `GROUP`. With a single model and `GROUP <- NULL`, it scores a cohort
   through a model fitted on another one.
 
-### Beside `hm`: the bootstrap screen, `bh`
+### Between two `hm` renders: the bootstrap screen, `bh`
 
 `bh` reports how often each candidate survived stepwise selection across bootstrap resamples. It
 reads a screen its runner saved, `bh.<subject>.<type>.runner.R`, which `add_job()` writes beside
 the report. The candidate pool and the entry and stay levels are set in the runner.
 
-⚠️ `bh` and `hm` are **parallel analyses, not a pipeline.** The SAS `%hazboot` and `%model` jobs
-ran side by side, and these jobs reproduce that. `bh`'s retained set is not what `hm` fits, and
-nothing passes from one to the other. A reader told otherwise would assume the `hm` model was
-screened for reliability first, and it was not.
+The order, as the group builds a model: `hm`'s first cut, with its runner's stepwise screen; then
+`bh` on the same data and shapes, which ranks the candidates by how often the screen selects them;
+then `hm` again, with `COVARIATES` revised against that ranking. The revision can repeat. No file
+passes from `bh` to `hm` yet: the analyst carries the ranking.
+
+⚠️ **The ranking informs the choice; it does not make it.** `bh`'s retained set is not what `hm`
+fits unless `hm`'s `COVARIATES` are that set. A reader told the `hm` model was screened by `bh`
+when it was not would assume a reliability screen that never ran.
 
 ## Provenance: how the chain holds to `hz`'s patients
 
