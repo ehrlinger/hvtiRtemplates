@@ -81,15 +81,22 @@
 #' made a symbolic link to a temporary folder on local disk, and Quarto writes,
 #' reads and removes it there; the share sees only the link, which Quarto
 #' removes. Execution is not frozen: every chunk runs as before, and the job's
-#' caches stay beside it. A folder already there is left alone, and so is a
-#' link while another render in the study is running. A render that stops with
+#' caches stay beside it. A real folder an earlier render left there is cleared
+#' first when it holds nothing or only `.nfs` entries: an empty one is removed,
+#' and one of `.nfs` entries is settled as before a rerun (below). A folder
+#' holding anything else is left alone, and so is everything while another
+#' render in the study is running. A render that stops with
 #' the link still there removes it only holding the study's render lock, so it
 #' never removes one another render is writing through. On Windows, or where the
 #' link cannot be made, the render goes ahead without it.
 #'
-#' A render that still fails with that error, read from Quarto's own message or
-#' from what the render added to the job's run log, is rendered again, up to three
-#' renders in all, with messages saying so; each rerun runs every chunk again,
+#' A render that still fails with that error is rendered again. The error is read
+#' from Quarto's own message or from what the render added to the job's run log.
+#' When the quarto package fails while reporting Quarto's error, so that no
+#' message can be read, a real folder this render wrote that holds nothing or only
+#' `.nfs` entries counts as the same error. Only that failure does: any other
+#' error that hides its cause is passed on as it is. A render is tried up to three times
+#' in all, with messages saying so; each rerun runs every chunk again,
 #' which for a long fit means that much more time. Before a rerun it waits up to a
 #' minute for the share to let go of the folder's `.nfs` entries, the files it
 #' deleted while something still held them. If they outlast the wait and are all
@@ -213,6 +220,7 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
   attempt <- function() {
     from <- .file_size(log)
     local <- .local_execute_results(.execute_results_dir(path), project)
+    started <- Sys.time()
     on.exit(.drop_local_execute_results(local, project), add = TRUE)
     tryCatch(render(), error = function(e) {
       if (.quarto_crashed(e)) {
@@ -222,7 +230,7 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
                "Quarto said: ", conditionMessage(e),
                class = "quarto_crashed", parent = e)
       }
-      if (.execute_results_race(e, log, from, .execute_results_dir(path))) {
+      if (.execute_results_race(e, log, from, .execute_results_dir(path), since = started)) {
         .abort("Quarto could not remove execute-results.", class = "execute_results_race", parent = e)
       }
       stop(e)
@@ -282,7 +290,8 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
 # If another render holds the lock, both are left to that render: its Quarto removes the link, and its own clean-up
 # the folder. The folder is made beside this session's temporary folder, not in it, so it outlives this session.
 #
-# Placed only where nothing is in the way. A real folder is left alone, for the race path to settle. A dangling link
+# Placed only where nothing is in the way. A real folder an earlier render left is cleared first when it is empty or
+# holds only .nfs entries (.clear_stale_execute_results()); one holding anything else is left alone. A dangling link
 # is a killed session's on this node, or a live render's on another, whose local folder this node cannot see; it is
 # replaced only while no live render holds the study's render lock. Not on Windows, where a link needs a privilege. If
 # the link cannot be made, as on a share that refuses symbolic links, the render goes ahead as before. Returns what to
@@ -290,6 +299,7 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
 .local_execute_results <- function(results, project) {
   if (is.null(project) || .Platform$OS.type == "windows") return(NULL)
   if (.study_render_running(project)) return(NULL)
+  .clear_stale_execute_results(results, project)
   if (.is_symlink(results)) {
     if (dir.exists(results)) return(list(link = results, target = Sys.readlink(results), files = NULL))
     unlink(results)
@@ -326,6 +336,28 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
         !length(list.files(local$files, all.files = TRUE, no.. = TRUE))) {
     unlink(local$files, recursive = TRUE)
   }
+  invisible(NULL)
+}
+
+# A real folder an earlier render left, one that failed or rendered outside render_job(), would keep the link from being
+# placed for this job on every render after it, each meeting the race again (aaolca, 2026-12-07). Cleared only when it
+# holds nothing a render could want: no entries, or only .nfs entries, which are files already deleted. Those are left
+# to .settle_execute_results(), which waits for the share and moves the folder aside holding the study's render lock;
+# an empty folder is removed holding the lock too, so no render starts between the look and the remove. A folder
+# holding anything else, or one met while another render holds the lock, is left as it is.
+.clear_stale_execute_results <- function(results, project) {
+  entries <- function() list.files(results, all.files = TRUE, no.. = TRUE)
+  if (.is_symlink(results) || !dir.exists(results) || !all(startsWith(entries(), ".nfs"))) return(invisible(NULL))
+  if (length(entries())) {
+    .hvti_inform("render_job(): an earlier render left ", results, " behind, holding files already deleted. ",
+                 .settle_execute_results(results, project))
+  }
+  if (!dir.exists(results) || length(entries())) return(invisible(NULL))
+  me <- .provenance_self_owner()
+  locked <- tryCatch(.acquire_provenance_lock(project, owner = me), error = function(e) NULL)
+  if (!isTRUE(locked)) return(invisible(NULL))
+  on.exit(.release_settled_lock(project, me, "an empty execute-results folder was removed"), add = TRUE)
+  if (!length(entries())) unlink(results, recursive = TRUE)
   invisible(NULL)
 }
 
@@ -395,20 +427,48 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
   any(vapply(removed[!is.na(removed)], same, logical(1L)))
 }
 
-.execute_results_race <- function(e, log, from, expected) {
+.execute_results_race <- function(e, log, from, expected, since = NULL) {
+  quarto_said <- FALSE
+  quarto_wrapped <- FALSE
+  cli_failed <- FALSE
   while (!is.null(e)) {
     text <- c(if (is.character(e$stderr)) e$stderr, tryCatch(conditionMessage(e), error = function(x) ""))
     if (.is_execute_results_race(text, expected)) return(TRUE)
+    # The two links quarto 1.5.1 leaves when cli fails while wrapping Quarto's stderr: its own message, and cli's
+    # internal error as that message's parent.
+    if (any(grepl("Error running quarto CLI from R", text, fixed = TRUE))) quarto_wrapped <- TRUE
+    if (any(grepl("Internal error in `?cli::ansi_strwrap\\(\\)", text))) cli_failed <- TRUE
+    # Quarto's stderr, or a message carrying a line of Quarto's own "ERROR: " form, is an error that can be read.
+    if (is.character(e$stderr) && any(nzchar(e$stderr)) ||
+          any(grepl("^ERROR: ", unlist(strsplit(text, "\n", fixed = TRUE))))) {
+      quarto_said <- TRUE
+    }
     e <- e$parent
   }
   size <- .file_size(log)
-  if (size <= from) return(FALSE)
-  con <- file(log, "rb")
-  on.exit(close(con))
-  seek(con, from)
-  added <- strsplit(rawToChar(readBin(con, "raw", size - from)), "\n")[[1L]]
-  last <- utils::tail(grep("^ERROR: ", gsub("\033\\[[0-9;]*m", "", added), value = TRUE, useBytes = TRUE), 1L)
-  length(last) == 1L && .is_execute_results_race(last, expected)
+  if (size > from) {
+    con <- file(log, "rb")
+    on.exit(close(con))
+    seek(con, from)
+    added <- strsplit(rawToChar(readBin(con, "raw", size - from)), "\n")[[1L]]
+    last <- utils::tail(grep("^ERROR: ", gsub("\033\\[[0-9;]*m", "", added), value = TRUE, useBytes = TRUE), 1L)
+    if (length(last) == 1L) return(.is_execute_results_race(last, expected))
+  }
+  # A render in the foreground writes no run log, so when cli's failure took Quarto's stderr from the chain (aaolca,
+  # 2026-12-07) nothing above can read the error. Only then is the folder the evidence, judged narrowly: a real folder
+  # this attempt wrote, holding nothing or only .nfs entries. Quarto deletes the results before it removes the folder,
+  # so that is what the race leaves; a failure earlier in the freezer step leaves the results in it, and a folder
+  # untouched since the attempt began is an earlier render's. A readable Quarto error that is not the race is never
+  # overridden, and neither is any other error that hides its cause: a permission error beside an empty folder this
+  # render made would otherwise rerun every chunk and be reported as the race.
+  !quarto_said && quarto_wrapped && cli_failed && !is.null(since) && .execute_results_left_by_race(expected, since)
+}
+
+.execute_results_left_by_race <- function(dir, since) {
+  if (.is_symlink(dir) || !dir.exists(dir)) return(FALSE)
+  # Two seconds of slack for a share's coarse or skewed file times.
+  if (!isTRUE(file.mtime(dir) >= since - 2)) return(FALSE)
+  all(startsWith(list.files(dir, all.files = TRUE, no.. = TRUE), ".nfs"))
 }
 
 # Renders in all, the first included. Each rerun runs every chunk again, so the bound is small.

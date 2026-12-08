@@ -133,6 +133,142 @@ test_that("a real execute-results folder is left alone, for the race path to set
   expect_true(file.exists(file.path(results, "html.json")))
 })
 
+test_that("an empty execute-results folder an earlier render left is cleared, so the link is placed", {
+  # On lri a render outside the link left a real, empty folder, and every render_job() after it left that folder
+  # alone and met the race again.
+  skip_if_not_installed("quarto")
+  skip_on_os("windows")
+  job <- project_job()
+  results <- .execute_results_dir(job)
+  dir.create(results, recursive = TRUE)
+  seen <- new.env()
+  local_mocked_bindings(quarto_render = share_quarto(job, seen), .package = "quarto")
+
+  expect_silent(render_job(job))
+  expect_identical(seen$calls, 1L)
+  expect_false(is.na(seen$link))
+  expect_false(file.exists(results) || .is_symlink(results))
+})
+
+test_that("a leftover folder of held .nfs entries is moved aside, so the link is placed", {
+  skip_if_not_installed("quarto")
+  skip_on_os("windows")
+  job <- project_job()
+  results <- .execute_results_dir(job)
+  dir.create(results, recursive = TRUE)
+  writeLines("", file.path(results, ".nfs0000000000000001"))
+  seen <- new.env()
+  local_mocked_bindings(quarto_render = share_quarto(job, seen), .package = "quarto")
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+
+  expect_message(render_job(job), "an earlier render left", fixed = TRUE)
+  expect_identical(seen$calls, 1L)
+  expect_false(is.na(seen$link))
+  aside <- Sys.glob(file.path(dirname(job), "job.execute-results.stale-*"))
+  expect_length(aside, 1L)
+  expect_true(file.exists(file.path(aside, ".nfs0000000000000001")))
+})
+
+# quarto 1.5.1 wraps Quarto's stderr in cli::cli_abort() inside a handler; when cli fails formatting it, quarto's outer
+# handler raises again with cli's error as the parent, and Quarto's message, with its stderr, is gone from the chain.
+cli_crash <- function() {
+  rlang::abort("Error running quarto CLI from R.",
+               parent = simpleError("Internal error in `cli::ansi_strwrap()`"))
+}
+
+test_that("the race is found when cli's crash hides Quarto's message, by the folder this render left", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    results <- .execute_results_dir(job)
+    dir.create(results, recursive = TRUE, showWarnings = FALSE)
+    writeLines("", file.path(results, sprintf(".nfs%016d", calls)))
+    cli_crash()
+  }, .package = "quarto")
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+
+  expect_error(suppressMessages(render_job(job)), class = "hvtiRtemplates_execute_results_stuck")
+  expect_identical(calls, .race_attempts)
+})
+
+test_that("a hidden message with an empty folder this render left counts as the race too", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    dir.create(.execute_results_dir(job), recursive = TRUE, showWarnings = FALSE)
+    cli_crash()
+  }, .package = "quarto")
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+
+  expect_error(suppressMessages(render_job(job)), class = "hvtiRtemplates_execute_results_stuck")
+  expect_identical(calls, .race_attempts)
+})
+
+test_that("a hidden message is passed through when the folder holds results, or is not this render's", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  results <- .execute_results_dir(job)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    dir.create(results, recursive = TRUE, showWarnings = FALSE)
+    writeLines("{}", file.path(results, "html.json"))
+    cli_crash()
+  }, .package = "quarto")
+  # A freezer failure leaves the results in the folder: not the race.
+  expect_error(render_job(job), "Error running quarto CLI from R.", fixed = TRUE)
+  expect_identical(calls, 1L)
+
+  # An empty folder from an earlier render, which this one never wrote, is no evidence either.
+  unlink(file.path(results, "html.json"))
+  Sys.setFileTime(results, Sys.time() - 3600)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    cli_crash()
+  }, .package = "quarto")
+  expect_error(render_job(job), "Error running quarto CLI from R.", fixed = TRUE)
+  expect_identical(calls, 1L)
+})
+
+test_that("a hidden cause other than cli's crash is passed through, even beside an empty folder this render made", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  results <- .execute_results_dir(job)
+  for (fail in list(
+    # A plain error from the render, with no Quarto message at all.
+    function() stop("permission denied"),
+    # quarto's own wrapper over a parent that is not cli's crash.
+    function() rlang::abort("Error running quarto CLI from R.", parent = simpleError("permission denied")),
+    # cli's crash with no quarto wrapper above it.
+    function() stop(simpleError("Internal error in `cli::ansi_strwrap()`"))
+  )) {
+    unlink(results, recursive = TRUE)
+    calls <- 0L
+    local_mocked_bindings(quarto_render = function(...) {
+      calls <<- calls + 1L
+      dir.create(results, recursive = TRUE, showWarnings = FALSE)
+      fail()
+    }, .package = "quarto")
+    local_mocked_bindings(.race_sleep = function(s) NULL)
+    err <- tryCatch(suppressMessages(render_job(job)), error = function(e) e)
+    expect_false(inherits(err, "hvtiRtemplates_execute_results_stuck"))
+    expect_identical(calls, 1L)
+  }
+})
+
 test_that("a link that resolves is used as it is, and removed once no render holds the lock", {
   skip_if_not_installed("quarto")
   skip_on_os("windows")
