@@ -151,7 +151,18 @@ test_that("ac's follow-up summary uses SAS's percentile definition", {
   row <- env$fu_row("all", c(1, 2, 3, 4))
   # PCTLDEF=5 takes the mean of the two middle values at an even split.
   expect_identical(row$median, 2.5)
-  expect_identical(row$p25, 1.5)
+  expect_identical(row$p75, 3.5)
+  expect_identical(row$p15, 1)
+  # The percentiles decided on 2026-12-07: the 15th, then the upper tail.
+  expect_named(row, c("patients", "n", "mean", "sd", "min", "p15", "median", "p75", "p85", "p90", "p95", "max"))
+})
+
+test_that("ac's follow-up table has rows for all patients, those with the event and those censored", {
+  skip_ac()
+  env <- ac_run(hazard_data(), labels = c("tbl-data", "tbl-cohort", "tbl-followup"))
+  src <- readLines(hazard_template("ac"), warn = FALSE)
+  expect_true(any(grepl('fu_row(paste0("event (", EVENT, ")"), .fu_t[!.censored])', src, fixed = TRUE)))
+  expect_identical(sum(!env$.censored) + sum(env$.censored), length(env$.fu_t))
 })
 
 test_that("an ac job completes when one stratum is all censored", {
@@ -415,8 +426,9 @@ test_that("COMPLEMENT draws the manuscript figure as 100% minus survival, limits
   expect_no_warning(print(inc$km_figure("grp")))
 })
 
-test_that('COMPLEMENT = "both" draws survival and its complement on one figure', {
-  # The 2026-11-24 ask: both curves at once, each with its band, points and bars.
+test_that('COMPLEMENT = "both" stacks survival over its complement, with one at-risk row beneath', {
+  # The 2026-11-24 ask drew both curves on one figure; the 2026-12-07 meeting found that a mess and
+  # asked for a panel each, stacked so the numbers at risk stay under both.
   skip_ac()
   local_child_chunks()
   choices <- list(STRATA = "grp", CI_TIMES = c(1, 3))
@@ -425,26 +437,90 @@ test_that('COMPLEMENT = "both" draws survival and its complement on one figure',
   both <- ac_run(ac_cohort(), c(choices, list(COMPLEMENT = "both")))
   expect_identical(both$.warnings, character(0))
   for (strata in list(NULL, "grp")) {
+    fig <- both$km_figure(strata)
+    expect_length(fig, 3L)
+    upper <- built_layers(fig[[1]])
+    lower <- built_layers(fig[[2]])
     s <- built_layers(surv$km_figure(strata)[[1]])
     i <- built_layers(inc$km_figure(strata)[[1]])
-    # Layers of one geom stacked in drawing order, since "both" draws two of each.
-    b <- built_layers(both$km_figure(strata)[[1]])
-    b <- lapply(split(b, names(b)), function(l) {
-      do.call(rbind, lapply(l, function(x) x[intersect(c("y", "ymin", "ymax"), names(x))]))
-    })
-    # Each curve is its own layer, so neither is joined to the other.
-    expect_length(b, length(unique(names(s))))
-    expect_equal(b$GeomLine$y, c(s$GeomLine$y, i$GeomLine$y))
-    expect_equal(b$GeomPoint$y, c(s$GeomPoint$y, i$GeomPoint$y))
-    expect_equal(b$GeomRibbon$ymin, c(s$GeomRibbon$ymin, i$GeomRibbon$ymin))
-    expect_equal(sort(b$GeomErrorbar$ymin), sort(c(s$GeomErrorbar$ymin, i$GeomErrorbar$ymin)))
+    # The upper panel is the survival figure and the lower its complement: never one set of axes.
+    expect_equal(upper$GeomLine$y, s$GeomLine$y)
+    expect_equal(lower$GeomLine$y, i$GeomLine$y)
+    expect_equal(lower$GeomPoint$y, i$GeomPoint$y)
+    expect_equal(lower$GeomRibbon$ymin, i$GeomRibbon$ymin)
+    expect_equal(sort(lower$GeomErrorbar$ymin), sort(i$GeomErrorbar$ymin))
+    # One row of patients at risk, at the bottom, the same as the survival figure's.
+    expect_identical(ggplot2::ggplot_build(fig[[3]])$data[[1]]$label,
+                     ggplot2::ggplot_build(surv$km_figure(strata)[[2]])$data[[1]]$label)
   }
-  expect_identical(both$km_figure()[[1]]$labels$y, "Survival and 1 - Kaplan-Meier (%)")
+  expect_identical(both$km_figure()[[1]]$labels$y, "Survival (%)")
+  expect_identical(both$km_figure()[[2]]$labels$y, "1 - Kaplan-Meier (%)")
+  # The upper panel's x-axis title gives way to the lower one's.
+  expect_s3_class(both$km_figure()[[1]]$theme$axis.title.x, "element_blank")
   expect_identical(both$.cap_km_survival, "Overall survival and 1 - Kaplan-Meier, with patients at risk")
   expect_identical(both$.cap_km_survival_by("grp"), "Survival and 1 - Kaplan-Meier by grp, with patients at risk")
+  # Two y titles under "both", survival's first; one is refused.
+  both$Y_LABEL <- c("Survival (%)", "Mortality (%)")
+  expect_identical(both$km_figure()[[2]]$labels$y, "Mortality (%)")
+  expect_error(ac_run(ac_cohort(), c(choices, list(COMPLEMENT = "both", Y_LABEL = "Mortality (%)"))), "two titles")
   expect_error(ac_run(ac_cohort(), c(choices, list(COMPLEMENT = "yes"))), "COMPLEMENT must be")
   withr::local_pdf(NULL)
+  both$Y_LABEL <- NULL
   expect_no_warning(print(both$km_figure("grp")))
+})
+
+test_that("STRATA_LABELS names the strata on the curves and titles the figure", {
+  skip_ac()
+  local_child_chunks()
+  d <- hazard_data()
+  d$sex <- rep(c(0, 1), length.out = nrow(d))
+  d$htn <- rep(c(1, 0, 0), length.out = nrow(d))
+  labels <- list(sex = c("0" = "Male", "1" = "Female"),
+                 htn = list(label = "History of hypertension", levels = c("0" = "No", "1" = "Yes")))
+  env <- ac_run(d, list(STRATA = c("sex", "htn"), STRATA_LABELS = labels))
+  expect_identical(env$.warnings, character(0))
+  sex <- env$km_figure("sex")[[1]]
+  expect_setequal(built_layers(sex)$GeomText$label, c("Male", "Female"))
+  # Levels alone need no title: Male and Female say what the variable is.
+  expect_null(sex$labels$title)
+  htn <- env$km_figure("htn")[[1]]
+  expect_setequal(built_layers(htn)$GeomText$label, c("No", "Yes"))
+  expect_identical(htn$labels$title, "History of hypertension")
+  # A variable STRATA_LABELS does not name keeps its values, under its own name as the title.
+  env$STRATA_LABELS <- NULL
+  plain <- env$km_figure("sex")[[1]]
+  expect_setequal(built_layers(plain)$GeomText$label, c("0", "1"))
+  expect_identical(plain$labels$title, "sex")
+  # The tables keep the data's own values.
+  expect_setequal(as.character(attr(env$strata_fits$sex, "counts")$stratum), c("0", "1"))
+  expect_error(ac_run(d, list(STRATA = "sex", STRATA_LABELS = list(sex = c("2" = "Other")))),
+               "STRATA_LABELS\\$sex labels values sex does not take: 2")
+  expect_error(ac_run(d, list(STRATA = "sex", STRATA_LABELS = list(sex = c("Male", "Female")))),
+               "level labels named by value")
+  expect_error(ac_run(d, list(STRATA = "sex", STRATA_LABELS = c(sex = "Male"))), "a list named by stratification variable")
+  withr::local_pdf(NULL)
+  env$STRATA_LABELS <- labels
+  expect_no_warning(print(env$km_figure("htn")))
+})
+
+test_that("the reading page runs to the end of follow-up, on natural-log scales", {
+  # Decided 2026-12-07: PLOT_MAX sets the manuscript figure alone, and the logs are SAS's natural logs.
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(PLOT_MAX = 3))
+  page <- env$km_views(env$km)
+  expect_equal(max(page[[1]]$data$time), max(attr(env$km, "counts")$max_fup))
+  expect_gt(max(page[[2]]$data$time), 3)
+  haz <- page[[2]]$data
+  expect_equal(page[[3]]$data$time, log(haz$time[haz$time > 0]))
+  expect_equal(page[[4]]$data$cumhaz, log(haz$cumhaz))
+  expect_equal(page[[5]]$data$cumhaz, log(haz$cumhaz[haz$time > 0]))
+  expect_identical(vapply(1:5, function(i) page[[i]]$labels$y, ""),
+                   c("Survival (%)", "Cumulative hazard", "Cumulative hazard", "ln(Cumulative hazard)", "ln(Cumulative hazard)"))
+  # The lines are faded so the points along them read apart.
+  expect_equal(page[[2]]$layers[[1]]$aes_params$alpha, 0.5)
+  # The manuscript figure still stops at PLOT_MAX.
+  expect_equal(ggplot2::ggplot_build(env$km_figure()[[1]])$layout$panel_params[[1]]$x.range, c(0, 3))
 })
 
 test_that("one curve is black, and strata take the group palette led by red and blue", {
@@ -478,14 +554,9 @@ test_that("strata differ by line type and point shape as well as color, so they 
   expect_length(unique(layers$GeomLine$linetype), 3L)
   expect_true("solid" %in% layers$GeomLine$linetype)
   expect_length(unique(layers$GeomPoint$shape), 3L)
-  # The legend carries the line types too, merged into the one stratum key.
-  expect_identical(nrow(ggplot2::get_guide_data(curve, "linetype")), 3L)
-  expect_identical(nrow(ggplot2::get_guide_data(curve, "shape")), 3L)
-  # One legend, not a color key beside a line-type key beside a shape key.
-  withr::local_pdf(NULL)
-  g <- ggplot2::ggplotGrob(curve)
-  box <- g$grobs[[which(grepl("guide-box", g$layout$name) & vapply(g$grobs, inherits, NA, "gtable"))[1]]]
-  expect_identical(sum(box$layout$name == "guides"), 1L)
+  # Each curve is named at its end, and the figure has no legend (decided 2026-12-07).
+  expect_setequal(layers$GeomText$label, c("1", "2", "10"))
+  expect_identical(curve$theme$legend.position, "none")
   # The page of views: its curves and points.
   views <- ggplot2::ggplot_build(env$km_views(env$strata_fits$grp3)[[1]])$data
   expect_length(unique(views[[1]]$linetype), 3L)
@@ -534,6 +605,36 @@ test_that("bars at close early times on a long axis stay at their own time and a
 layer_data <- function(curve, i) ggplot2::ggplot_build(curve)$data[[i]]
 layers_of <- function(curve, geom) which(vapply(curve$layers, function(l) inherits(l$geom, geom), logical(1)))
 
+test_that("a curve's label stands on the curve at PLOT_MAX when follow-up runs past it", {
+  # The 2026-12-08 review of #753: the label took the stratum's final survival and only its
+  # time moved back to PLOT_MAX, so an event past PLOT_MAX put it beside another curve.
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "grp", PLOT_MAX = 3))
+  counts <- attr(env$strata_fits$grp, "counts")
+  expect_true(all(counts$max_fup > 3))
+  for (steps in c(TRUE, FALSE)) {
+    env$STEPS <- steps
+    curve <- env$km_figure("grp")[[1]]
+    labels <- built_layers(curve)$GeomText
+    expect_equal(labels$x, rep(3, 2L), info = steps)
+    lines <- layer_data(curve, layers_of(curve, c("GeomLine", "GeomStep"))[[1]])
+    for (g in unique(labels$group)) {
+      path <- lines[lines$group == g, ]
+      path <- path[order(path$x), ]
+      on_curve <- if (steps) path$y[max(which(path$x <= 3))] else stats::approx(path$x, path$y, xout = 3, ties = "ordered")$y
+      expect_equal(labels$y[labels$group == g], on_curve, info = paste(steps, g))
+    }
+  }
+  # On the steps that is the life table's survival at 3, which the final survival is not.
+  env$STEPS <- TRUE
+  on_steps <- built_layers(env$km_figure("grp")[[1]])$GeomText$y
+  at <- life_table_at(env$ac_data, env$TIME, env$EVENT, times = 3, strata_col = "grp", conf_level = env$CLEVEL)
+  expect_equal(sort(on_steps), sort(100 * at$survival))
+  last <- tapply(env$strata_fits$grp$survival, env$strata_fits$grp$stratum, function(v) v[length(v)])
+  expect_false(isTRUE(all.equal(sort(on_steps), sort(100 * unname(last)))))
+})
+
 test_that("X_LABEL titles the x-axis of the manuscript figure and the reading page", {
   skip_ac()
   local_child_chunks()
@@ -541,7 +642,7 @@ test_that("X_LABEL titles the x-axis of the manuscript figure and the reading pa
   expect_identical(env$km_figure()[[1]]$labels$x, "Months")
   page <- env$km_views(env$km)
   expect_identical(vapply(1:5, function(i) page[[i]]$labels$x, ""),
-                   c("Months", "Months", "Months (log scale)", "Months", "Months (log scale)"))
+                   c("Months", "Months", "ln(Months)", "Months", "ln(Months)"))
 })
 
 test_that("TIME_SCALE shows time in another unit, and hp's life table stays in TIME's own", {
@@ -637,12 +738,16 @@ test_that("EXTEND ends the curve at the last event and carries its estimate on, 
     expect_equal(sort(tail$x[tail$x < 20]), sort(tapply(fits$time, fits$stratum, max)), ignore_attr = TRUE)
     expect_length(unique(tail$linetype), 2L)
   }
-  # Under COMPLEMENT = "both" the complement carries its own tail, flipped.
+  # Under COMPLEMENT = "both" each panel carries its own tail, the lower one flipped.
   env$COMPLEMENT <- "both"
   env$.both <- TRUE
-  curve <- env$km_figure()[[1]]
-  tails <- vapply(curve$layers, function(l) identical(l$aes_params$alpha, 0.4), logical(1))
-  expect_equal(sum(tails), 2L)
+  fig <- env$km_figure()
+  tail_of <- function(p) {
+    i <- which(vapply(p$layers, function(l) identical(l$aes_params$alpha, 0.4), logical(1)))
+    expect_length(i, 1L)
+    layer_data(p, i)
+  }
+  expect_equal(tail_of(fig[[2]])$y, 100 - tail_of(fig[[1]])$y)
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
 })
