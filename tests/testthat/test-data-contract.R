@@ -11,7 +11,7 @@ pending_contract_families <- setdiff(template_stems(), c(
   "lm-balancing_count", "lm-binary", "lm-checkpred", "lm-nominal", "lm-ordinal",
   "lm-propensity_binary", "lm-propensity_nominal", "lm-propensity_ordinal", "rm-balancing_continuous", "rm-linear",
   "rfs-fit", "rfs-explain", "rfc-fit", "rfc-explain", "rfr-fit", "rfr-explain",
-  "bl", "br", "bc", "bh", "nb-boostmtree_fit", "nb-boostmtree_explain"
+  "bl", "br", "bc", "bh", "nb-boostmtree_fit", "nb-boostmtree_explain", "mi"
 ))
 
 template_chunk <- function(src, label) {

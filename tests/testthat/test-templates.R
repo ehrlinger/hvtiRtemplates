@@ -607,7 +607,7 @@ test_that("DESCRIPTION's Suggests bounds match what the templates enforce", {
   skip_if(is.na(desc) || is.null(desc), "Suggests is not readable here")
 
   for (pkg in c(
-    "hvtiRbootstrap", "hvtiRlifetables", "hvtiPlotR",
+    "hvtiRbootstrap", "hvtiRlifetables", "hvtiPlotR", "hvtiRimputation",
     "hvtiRtables", "randomForestSRC", "ggRandomForests", "varPro",
     "ggBoostedTrees"
   )) {

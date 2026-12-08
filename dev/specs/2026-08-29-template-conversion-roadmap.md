@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**83 templates in scope**, of which 54 exist on disk.
+**83 templates in scope**, of which 55 exist on disk.
 
 ## By family
 
@@ -171,7 +171,7 @@ row has no template on disk.
 | template | status | breadth | jobs | R exemplars | blocked on |
 |---|---|---|---|---|---|
 | `bd` | *in flight* | 1134 | 1094 | 15 | — |
-| `mi` | queued | — | 18 | — | hvtiRimputation |
+| `mi` | *in flight* | — | 18 | — | — |
 | `si` | queued | — | 1 | — | — |
 | `vars` | queued | 959 | 912 | 2 | hvtiRdatabuild |
 
