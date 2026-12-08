@@ -33,10 +33,12 @@ why some of the choices that will feel strange were made on purpose.
 ## A design, not yet a package
 
 This article describes the design in `dev/specs/2026-10-14-bd-vars-action-items-design.md`.
-**None of the new functions exist yet.** Their names (`recode()`, `missing_flags()`,
-`join_artifact()` and the rest) are working names that will settle when the pieces are built,
-and every code chunk below is illustrative and is not run. `read_job_data()` exists today; its
-`vars` argument does not. Where this article and the spec disagree, the spec wins.
+**Three pieces exist so far:** `hvtiRdatabuild::transform_ln()`, the first action;
+`read_job_data(vars = )`, which runs a study's named pieces on the whole study dataset before
+`WHERE`; and `add_vars()`, which writes a study's `R/vars.R`. The other names (`recode()`,
+`missing_flags()`, `join_artifact()` and the rest) are working names that will settle when they
+are built, and every code chunk below is illustrative and is not run. Where this article and the
+spec disagree, the spec wins.
 :::
 
 ## What `vars.sas` does today
@@ -222,7 +224,7 @@ vars <- function(d) {
     hvtiRdatabuild::dichotomize("age", at = 70, into = "age_ge70") |>  # V2
     hvtiRdatabuild::dummies("nyha") |>                # V3
     apply_rules(RULES) |>                             # V4
-    hvtiRdatabuild::transform_ln("age") |>            # V5, writes age_ln
+    hvtiRdatabuild::transform_ln("age", scale = 1, offset = 0) |>  # V5, writes age_ln; the study's constants
     hvtiRdatabuild::transform_inv("creat") |>         # V5
     hvtiRdatabuild::missing_flags(c("lvef", "creat"), rule = c(0.05, 0.30)) |>  # V6
     hvtiRdatabuild::informative_fill("hx_smoke", value = 0)                    # V9; the spec names no primitive yet
