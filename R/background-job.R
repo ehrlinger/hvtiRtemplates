@@ -61,10 +61,14 @@
   if (is.list(st) && is.character(st$job) && length(st$job) == 1L && is.character(st$output_file) &&
         length(st$output_file) == 1L) {
     d <- dirname(shown)
-    return(sprintf('"%s", output_file = "%s"', if (identical(d, ".")) st$job else file.path(d, st$job), st$output_file))
+    return(paste0(.r_string(if (identical(d, ".")) st$job else file.path(d, st$job)), ", output_file = ",
+                  .r_string(st$output_file)))
   }
-  sprintf('"%s"', .run_name(shown))
+  .r_string(.run_name(shown))
 }
+
+# A path as an R string literal, so a printed call parses whatever quote, backslash or newline the name holds.
+.r_string <- function(x) encodeString(x, quote = '"')
 
 # NULL, or one file name with an extension and no directory, whose stem names no other job beside this one.
 .check_output_file <- function(output_file, path, fn) {

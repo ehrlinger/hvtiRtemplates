@@ -834,3 +834,13 @@ test_that("a finished job's status names its report", {
   expect_match(out[1], "finished in 3725 s (1h02m)", fixed = TRUE)
   expect_true(any(grepl(paste0("report  ", report), out, fixed = TRUE)))
 })
+
+test_that("a printed follow-up call parses back to the job's path and output_file", {
+  d <- withr::local_tempdir()
+  job <- file.path(d, "a\"b\\c.qmd")
+  expect_identical(eval(parse(text = paste0("list(", .run_arg(job), ")")))[[1]], job)
+  key <- .run_key(job, "o\"ut.html")
+  .write_status(.run_files(key)$status, state = "running", job = basename(job), output_file = "o\"ut.html")
+  args <- eval(parse(text = paste0("list(", .run_arg(key, job), ")")))
+  expect_identical(args, list(job, output_file = "o\"ut.html"))
+})
