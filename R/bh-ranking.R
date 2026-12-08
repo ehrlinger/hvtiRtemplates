@@ -17,7 +17,10 @@
 }
 
 # A ranking is hm's to print only when bh screened the data hz fitted: the same
-# datasets, by checksum, and the same rows. Anything else ranks other patients.
+# datasets, by checksum, the same WHERE, and the same patients, by the key hash
+# read_job_data() records. Datasets and WHERE can agree while the rows differ (a
+# join, a reduction or a study helper in WHERE that changed), so the key hash
+# decides. A message shows WHERE as a report may (its masked form), and never a hash.
 .check_ranking_data <- function(bh_lineage, hz_lineage) {
   bh_sha <- .lineage_sha(bh_lineage)
   hz_sha <- .lineage_sha(hz_lineage)
@@ -26,12 +29,24 @@
          " and hz read ", paste(hz_sha, collapse = ", "), ". Point bh's runner at hz's data, run it again, ",
          "and render bh before this check pass.", call. = FALSE)
   }
-  bh_where <- .where_text(bh_lineage$selection$where)
-  hz_where <- .where_text(hz_lineage$selection$where)
-  if (!identical(bh_where, hz_where)) {
+  bh_sel <- bh_lineage$selection
+  hz_sel <- hz_lineage$selection
+  if (!identical(.where_text(bh_sel$where), .where_text(hz_sel$where))) {
+    bh_where <- .where_shown(bh_sel)
+    hz_where <- .where_shown(hz_sel)
     stop("bh ranked its candidates on other rows than hz fitted: bh's WHERE is ",
          if (length(bh_where)) paste(bh_where, collapse = "; ") else "none", " and hz's is ",
          if (length(hz_where)) paste(hz_where, collapse = "; ") else "none", ".", call. = FALSE)
+  }
+  if (is.null(bh_sel$key_hash) || is.null(hz_sel$key_hash)) {
+    stop("bh's ranking or hz's model records no fingerprint of the patients it read, so this check pass cannot ",
+         "tell whether bh screened hz's patients. Run ", if (is.null(hz_sel$key_hash)) "hz" else "bh's runner",
+         " again with this version, render it, then render this pass again.", call. = FALSE)
+  }
+  if (!identical(bh_sel$key_hash, hz_sel$key_hash)) {
+    stop("bh ranked its candidates on other patients than hz fitted: the datasets and WHERE agree, but the rows ",
+         "each one read differ. The data or the cohort settings changed between the two runs. Run bh's runner ",
+         "again on hz's data, render bh, then render this pass again.", call. = FALSE)
   }
   invisible(TRUE)
 }
@@ -52,4 +67,14 @@
   if (is.language(where)) return(deparse1(where))
   if (is.list(where)) return(vapply(where, function(w) if (is.language(w)) deparse1(w) else as.character(w), ""))
   as.character(where)
+}
+
+# A selection's WHERE as a report may show it: the masked form read_job_data()
+# records, or, for a record without one, the conditions masked here on its ID and
+# key columns.
+.where_shown <- function(selection) {
+  if (!is.null(selection$where_shown)) return(as.character(selection$where_shown))
+  where <- .where_text(selection$where)
+  if (!length(where)) return(character(0))
+  .mask_conditions(where, unique(c(selection$id, selection$key)))
 }

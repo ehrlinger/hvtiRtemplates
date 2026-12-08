@@ -732,13 +732,32 @@ test_that(".ranking_beside_model() marks each ranked candidate the phase's COVAR
   expect_identical(out$in_model, c(FALSE, TRUE, FALSE))
 })
 
-test_that(".check_ranking_data() refuses a ranking from other data or other rows than hz's", {
-  hz <- list(data = list(list(sha256 = "a")), selection = list(where = NULL))
+test_that(".check_ranking_data() refuses a ranking from other data, rows or patients than hz's", {
+  hz <- list(data = list(list(sha256 = "a")), selection = list(where = NULL, key_hash = "k1"))
   expect_true(.check_ranking_data(hz, hz))
   expect_error(.check_ranking_data(list(data = list(list(sha256 = "b")), selection = list()), hz),
                "bh ranked its candidates on other data than hz fitted: bh read b and hz read a")
-  expect_error(.check_ranking_data(list(data = hz$data, selection = list(where = "age >= 18")), hz),
+  expect_error(.check_ranking_data(list(data = hz$data, selection = list(where = "age >= 18", key_hash = "k1")), hz),
                "other rows than hz fitted: bh's WHERE is age >= 18 and hz's is none")
+  # The message shows WHERE as a report may, masked, never the value the contract hides.
+  masked <- list(data = hz$data, selection = list(where = "iv_echo < 5", where_shown = "iv_echo < <value>"))
+  expect_error(.check_ranking_data(masked, hz))
+  err <- tryCatch(.check_ranking_data(masked, hz), error = conditionMessage)
+  expect_match(err, "bh's WHERE is iv_echo < <value> and hz's is none", fixed = TRUE)
+  expect_no_match(err, "< 5", fixed = TRUE)
+  # The same datasets and WHERE over other patients: the key hash decides, and is never printed.
+  other <- list(data = hz$data, selection = list(where = NULL, key_hash = "k2"))
+  expect_error(.check_ranking_data(other, hz))
+  err <- tryCatch(.check_ranking_data(other, hz), error = conditionMessage)
+  expect_match(err, "bh ranked its candidates on other patients than hz fitted", fixed = TRUE)
+  expect_no_match(err, "k1|k2")
+  # A record with no key hash cannot be checked, and says which job to run again.
+  expect_error(.check_ranking_data(list(data = hz$data, selection = list(where = NULL)), hz),
+               "records no fingerprint of the patients it read.*Run bh's runner again")
+  expect_error(.check_ranking_data(hz, list(data = hz$data, selection = list(where = NULL))),
+               "records no fingerprint of the patients it read.*Run hz again")
+  expect_identical(.where_shown(list(where = "iv_echo < 5", where_shown = "iv_echo < <value>")), "iv_echo < <value>")
+  expect_identical(.where_shown(list(where = NULL)), character(0))
   # A WHERE recorded as a call or a list of calls reads as the same text.
   expect_identical(.where_text(quote(age >= 18)), "age >= 18")
   expect_identical(.where_text(list(quote(age >= 18), "male == 1")), c("age >= 18", "male == 1"))

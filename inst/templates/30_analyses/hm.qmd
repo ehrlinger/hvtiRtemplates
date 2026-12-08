@@ -992,7 +992,9 @@ if (PASS != "check") {
   .ranking_read <- hvtiRtemplates:::.read_handoff(set_path("estimates", "bh-ranking.rds"), "bootstrap-ranking", .cfg,
                                                   "the bh job")
   hvtiRtemplates:::.check_ranking_data(.ranking_read$lineage, .hz_read$lineage)
-  .provenance_artifacts <- c(.provenance_artifacts, list(.ranking_read$record))
+  # The ranking's own lineage comes with it, so this report names the bootstrap bag and chunks behind it.
+  .provenance_data <- c(.provenance_data, .ranking_read$lineage$data)
+  .provenance_artifacts <- c(.provenance_artifacts, .ranking_read$lineage$artifacts, list(.ranking_read$record))
   bh_ranking <- hvtiRtemplates:::.ranking_beside_model(.ranking_read$value$ranking, COVARIATES)
   if (!.ranking_read$value$complete) {
     cat("::: {.callout-warning}\n`bh`'s pool was incomplete when it was rendered: this ranking is provisional.\n:::\n\n")
