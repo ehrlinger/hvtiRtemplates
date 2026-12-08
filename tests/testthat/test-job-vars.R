@@ -179,3 +179,9 @@ test_that("a piece is found in the job's environments, never in a package", {
   cfg <- vars_study()
   expect_error(read_job_data(cfg, id_col = "ccfid", vars = "vars"), "`vars`, which is not a function in the study's R/")
 })
+
+test_that("an all-missing set column of another type is filled whole, with the build's type", {
+  out <- hvtiRtemplates:::.carry_vars(data.frame(id = 1:2, x = c(NA, NA)), data.frame(id = 1:2, x = c(1, 2)),
+                                      "x", "id", "eda")
+  expect_identical(out$x, c(1, 2))
+})

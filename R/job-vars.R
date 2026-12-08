@@ -151,6 +151,12 @@
       # value that differs means the set and the build disagree.
       mine <- set[[have]]
       observed <- !is.na(mine)
+      # A column with nothing observed has nothing to disagree with, and takes the build's values and type whole,
+      # rather than a logical NA column's.
+      if (!any(observed)) {
+        set[[have]] <- value
+        next
+      }
       if (!.vars_same(mine[observed], value[observed])) {
         stop("ANALYSIS_SET `", analysis_set, "` holds values of `", have, "` that differ from the study dataset's, so ",
              "VARS cannot fill it from the whole build. The set was written from another version of the study ",
