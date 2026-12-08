@@ -131,6 +131,18 @@ TRACK <- NULL
 # doubles the run time.
 DROP_VARS <- NULL
 
+# EDIT: optionally, the number of patient subsamples. Each grows sid-fit's
+# forests on a random BOOT_FRACTION of the patients, drawn without replacement,
+# and clusters them as sid-clusters does, so it asks whether the clusters come
+# back from other patients, not only from other seeds. Each costs about as much
+# as a refit. 0 runs none.
+BOOT_REPEATS <- 0
+
+# EDIT: the share of the patients in each subsample. Drawn without
+# replacement: a patient drawn twice would share every leaf with its copy, and
+# the clusters would look more stable than they are.
+BOOT_FRACTION <- 0.8
+
 # EDIT: the co-association band counted as ambiguous: a pair of patients
 # clustered together in more than the first share of refits and fewer than the
 # second (PAC, the proportion of ambiguous clustering).
@@ -506,16 +518,20 @@ if (length(.clash)) {
 } else {
   .refit_code
 }
-run_refits <- function(refit_x, tag, unit) {
+# `x_for` is the M completed datasets every refit uses, or a function of the refit's index that returns them
+# (a patient subsample draws its own rows).
+run_refits <- function(x_for, tag, unit, use_seeds = seeds) {
   refit_ntree <- .s$ntree
   refit_reduce <- .s$sid_reduce
   refit_k <- .k_range
   # Profile and hclust refits are cached under names of their own, so switching PAM_ON or CLUSTER_METHOD in
   # sid-clusters and back reuses each.
   .variant <- if (cluster_method == "hclust") "hclust-" else if (pam_on == "profile") "profile-" else ""
-  names <- sprintf("sid-stability-%s%s-%d", .variant, tag, seeds)
-  todo <- vapply(seq_along(seeds), function(i) {
-    refit_seed <- seeds[i]
+  names <- sprintf("sid-stability-%s%s-%d", .variant, tag, use_seeds)
+  x_at <- function(i) if (is.function(x_for)) x_for(i) else x_for
+  todo <- vapply(seq_along(use_seeds), function(i) {
+    refit_seed <- use_seeds[i]
+    refit_x <- x_at(i)
     hvtiRutilities::cache_would_fit(names[i], .refit_pam, seed = refit_seed, dir = CACHE_DIR, refit = REFIT,
                                     packages = c("randomForestSRC", "cluster"))
   }, logical(1))
@@ -527,23 +543,51 @@ run_refits <- function(refit_x, tag, unit) {
   # what is left. Refits read from the cache are not counted, so they do not make the estimate look fast.
   # Outside a render the reporter is NULL.
   tick <- .job$progress(unit)
-  lab <- vector("list", length(seeds))
-  for (i in seq_along(seeds)) {
-    refit_seed <- seeds[i]
+  lab <- vector("list", length(use_seeds))
+  for (i in seq_along(use_seeds)) {
+    refit_seed <- use_seeds[i]
+    refit_x <- x_at(i)
     m <- cache_fit(names[i], .refit_pam, seed = refit_seed, dir = CACHE_DIR, refit = REFIT,
                    packages = c("randomForestSRC", "cluster"))
     colnames(m) <- paste0("pm", refit_k)
     lab[[i]] <- m
     if (todo[i] && !is.null(tick)) tick(sum(todo[seq_len(i)]), sum(todo))
   }
-  stats::setNames(lab, seeds)
+  stats::setNames(lab, use_seeds)
 }
 refits <- run_refits(x_m, "all", "refit")
 refits_drop <- if (!is.null(DROP_VARS)) {
   run_refits(lapply(x_m, function(d) d[setdiff(sid$vars, DROP_VARS)]), "drop", "refit without DROP_VARS")
 }
 .drop_note <- if (!is.null(DROP_VARS)) paste0(" and ", length(refits_drop), " without ", toString(DROP_VARS))
-cat("Refits: ", length(refits), .drop_note, "\n", sep = "")
+# Patient subsamples. Subsample b draws its patients from its own seed, then grows its forests from that seed as a
+# refit does; its cache name carries the fraction, so changing BOOT_FRACTION starts a new set.
+.boot_ok <- is.numeric(BOOT_REPEATS) && length(BOOT_REPEATS) == 1L && BOOT_REPEATS >= 0 &&
+  BOOT_REPEATS == trunc(BOOT_REPEATS) && BOOT_REPEATS != 1
+if (!.boot_ok) {
+  stop("BOOT_REPEATS must be 0, or a whole number 2 or more.", call. = FALSE)
+}
+if (!is.numeric(BOOT_FRACTION) || length(BOOT_FRACTION) != 1L || !(BOOT_FRACTION >= 0.5 && BOOT_FRACTION < 1)) {
+  stop("BOOT_FRACTION must be a share of the patients, at least 0.5 and less than 1.", call. = FALSE)
+}
+boot_seeds <- as.integer(SEED_OFFSET) + (seq_len(BOOT_REPEATS) - 1L) * M + 1L
+if (length(intersect(as.vector(outer(boot_seeds, seq_len(M) - 1L, `+`)), .s$seed + seq_len(M) - 1L))) {
+  stop("The subsample seeds include sid-fit's own forest seed(s). Move SEED_OFFSET.", call. = FALSE)
+}
+# The rows of subsample b, in their original order.
+boot_rows <- lapply(boot_seeds, function(s) {
+  set.seed(s)
+  sort(sample.int(length(.ids), round(BOOT_FRACTION * length(.ids))))
+})
+names(boot_rows) <- boot_seeds
+refits_boot <- if (BOOT_REPEATS > 0) {
+  run_refits(function(i) lapply(x_m, function(d) d[boot_rows[[i]], , drop = FALSE]),
+             sprintf("sub%02.0f", 100 * BOOT_FRACTION), "patient subsample", use_seeds = boot_seeds)
+}
+.boot_note <- if (BOOT_REPEATS > 0) {
+  sprintf(", and %d subsamples of %.0f%% of the patients", BOOT_REPEATS, 100 * BOOT_FRACTION)
+}
+cat("Refits: ", length(refits), .drop_note, .boot_note, "\n", sep = "")
 ```
 
 ```{r}
@@ -558,24 +602,28 @@ groups <- stab_levels(ref_group)
 # Each refit measured against `group`, the reported groups by default, or the reference's. A refit's
 # clusters take the `letter` they overlap most, then collapse as `letter` collapsed to `group`. Patients
 # with no group (a reference that leaves some unassigned) are left out of the match and the measures.
-summarize_refits <- function(lab, letter = ref_letter, group = ref_group) {
+# `k` is the K whose clusters are matched, K by default. `rows`, for patient subsamples, gives each draw's
+# rows (named by seed): a draw is measured on the patients it holds, and the others are NA in `mapped`.
+summarize_refits <- function(lab, letter = ref_letter, group = ref_group, k = K, rows = NULL) {
   keep <- !is.na(group)
   grps <- stab_levels(group[keep])
   to_group <- tapply(group[keep], letter[keep], unique)
   per <- lapply(names(lab), function(s) {
-    draw <- lab[[s]][, paste0("pm", K)]
-    mapped <- rep(NA_character_, length(draw))
-    mapped[keep] <- unname(to_group[stab_best_match(draw[keep], letter[keep])])
+    r <- if (is.null(rows)) seq_along(group) else rows[[s]]
+    u <- r[keep[r]]
+    draw <- lab[[s]][, paste0("pm", k)]
+    mapped <- rep(NA_character_, length(group))
+    mapped[u] <- unname(to_group[stab_best_match(draw[keep[r]], letter[u])])
     by_group <- do.call(rbind, lapply(grps, function(g) {
-      inn <- keep & mapped == g
+      inn <- !is.na(mapped) & mapped == g
       data.frame(seed = as.integer(s), group = g, matched = any(inn), n = sum(inn),
-                 jaccard = stab_jaccard(mapped[keep], group[keep], g),
+                 jaccard = stab_jaccard(mapped[u], group[u], g),
                  track = if (!is.null(TRACK) && any(inn)) mean(track[inn], na.rm = TRUE) else NA_real_)
     }))
-    ari_k <- vapply(.k_range, function(k) stab_ari(ref_pam[[as.character(k)]], lab[[s]][, paste0("pm", k)]),
+    ari_k <- vapply(.k_range, function(kk) stab_ari(ref_pam[[as.character(kk)]][r], lab[[s]][, paste0("pm", kk)]),
                     numeric(1))
     list(by_group = by_group, mapped = mapped,
-         by_refit = data.frame(seed = as.integer(s), ari_groups = stab_ari(group[keep], mapped[keep]),
+         by_refit = data.frame(seed = as.integer(s), ari_groups = stab_ari(group[u], mapped[u]),
                                t(stats::setNames(ari_k, paste0("ari_k", .k_range)))))
   })
   list(by_group = do.call(rbind, lapply(per, `[[`, "by_group")),
@@ -586,6 +634,20 @@ summarize_refits <- function(lab, letter = ref_letter, group = ref_group) {
 stab <- summarize_refits(refits)
 stab_drop <- if (!is.null(refits_drop)) summarize_refits(refits_drop)
 stab_ref <- if (!is.null(ref_pub_letter)) summarize_refits(refits, ref_pub_letter, ref_pub_group)
+stab_boot <- if (!is.null(refits_boot)) summarize_refits(refits_boot, rows = boot_rows)
+# The clusters at K before COLLAPSE, each measured on its own: the same refits, matched to the letters.
+collapsed <- !identical(as.character(ref_letter), as.character(ref_group))
+clusters <- {
+  u <- sort(unique(stats::na.omit(as.character(ref_letter))))
+  o <- sid_cl$orders[[paste0("pm", K)]]
+  c(intersect(o, u), setdiff(u, o))
+}
+stab_cl <- if (collapsed) summarize_refits(refits, ref_letter, ref_letter)
+stab_boot_cl <- if (collapsed && !is.null(refits_boot)) summarize_refits(refits_boot, ref_letter, ref_letter, rows = boot_rows)
+# Each patient's letter at every K, from sid-clusters' map of PAM numbers to letters.
+letters_at <- lapply(stats::setNames(.k_range, .k_range), function(k) {
+  unname(sid_cl$letters[[paste0("pm", k)]][as.character(ref_pam[[as.character(k)]])])
+})
 ```
 
 ## Agreement with the reported groups
@@ -796,6 +858,155 @@ save_figure(.plt_co, "sid-stability-coassociation", width = 6.5, height = 5.5)
 print(.plt_co)
 ```
 
+## The clusters before COLLAPSE
+
+When sid-clusters combined clusters with `COLLAPSE`, the tables above measure
+the groups it made. Here the same refits are measured against the clusters
+at K, so each combined cluster has its own overlap, and the co-association
+between clusters shows which of them the refits keep apart. No refit is grown
+again. Shown only when sid-clusters set `COLLAPSE`.
+
+```{r}
+#| label: stab-cluster-helpers
+# Each level's overlap across a set of refits, unformatted: the exhibit an ar report reads.
+stab_jac_tab <- function(st, levels, ref, k = K) {
+  do.call(rbind, lapply(levels, function(g) {
+    s <- st$by_group[st$by_group$group == g, ]
+    data.frame(k = k, level = g, patients = sum(ref == g, na.rm = TRUE), jaccard_median = stats::median(s$jaccard),
+               jaccard_min = min(s$jaccard), jaccard_max = max(s$jaccard), refits_matched = sum(s$matched),
+               refits = nrow(s))
+  }))
+}
+# The same, formatted for the page.
+stab_jac_show <- function(tab, what = "Cluster") {
+  out <- data.frame(tab$level, tab$patients,
+                    sprintf("%.2f (%.2f to %.2f)", tab$jaccard_median, tab$jaccard_min, tab$jaccard_max),
+                    sprintf("%d of %d", tab$refits_matched, tab$refits))
+  stats::setNames(out, c(what, "Patients", "Jaccard, median (range)", "Found in"))
+}
+```
+
+```{r}
+#| label: tbl-stability-clusters
+#| tbl-cap: "Each cluster at K across the refits, before COLLAPSE"
+#| include: !expr collapsed
+if (collapsed) {
+  .cl_tab <- stab_jac_tab(stab_cl, clusters, ref_letter)
+  .cl_tab$group <- vapply(.cl_tab$level, function(g) unique(ref_group[ref_letter == g]), "")
+  hvtiRtemplates:::.save_exhibit(.cl_tab, "table", set_path("documents", "sid-stability-clusters.rds"))
+  .show <- stab_jac_show(.cl_tab)
+  .show <- cbind(.show[1L], `Reported group` = .cl_tab$group, .show[-1L])
+  knitr::kable(.show, row.names = FALSE, align = "l")
+}
+```
+
+```{r}
+#| label: tbl-lost-clusters
+#| tbl-cap: "Where a cluster's patients go in the refits that do not find it (share of patient-refits)"
+#| include: !expr collapsed
+if (collapsed) {
+  .lost_cl <- do.call(rbind, lapply(clusters, function(g) {
+    s <- stab_cl$by_group$seed[stab_cl$by_group$group == g & !stab_cl$by_group$matched]
+    if (!length(s)) return(NULL)
+    dest <- stab_cl$mapped[ref_letter == g, as.character(s), drop = FALSE]
+    shares <- table(factor(dest, clusters)) / length(dest)
+    stats::setNames(data.frame(g, length(s), t(stab_pct(as.numeric(shares)))),
+                    c("Cluster", "Refits without it", paste("to", clusters)))
+  }))
+  if (is.null(.lost_cl)) cat("Every cluster was matched in every refit.\n") else knitr::kable(.lost_cl, row.names = FALSE)
+}
+```
+
+```{r}
+#| label: tbl-coassoc-clusters
+#| tbl-cap: "Mean co-association within (diagonal) and between the clusters at K"
+#| include: !expr collapsed
+if (collapsed) {
+  .between_cl <- outer(clusters, clusters, Vectorize(function(a, b) {
+    m <- co[ref_letter == a, ref_letter == b, drop = FALSE]
+    if (a == b) mean(m[upper.tri(m)]) else mean(m)
+  }))
+  dimnames(.between_cl) <- list(clusters, clusters)
+  hvtiRtemplates:::.save_exhibit(data.frame(cluster = clusters, .between_cl, row.names = NULL, check.names = FALSE),
+                                 "table", set_path("documents", "sid-stability-coassoc-clusters.rds"))
+  knitr::kable(round(.between_cl, 2))
+}
+```
+
+## Across K
+
+Each cluster's median overlap with its refits at every K that sid-clusters
+drew, by the letters it carried across K. A lineage that holds at small K and
+fades as K grows is a cluster the data support only coarsely; the Sankey and
+lineage table in sid-clusters show where its patients go.
+
+```{r}
+#| label: tbl-stability-by-k
+#| tbl-cap: "Median Jaccard of each cluster with the refits, at each K (blank where the cluster does not exist)"
+stab_by_k <- function(lab, rows = NULL) {
+  do.call(rbind, lapply(.k_range, function(k) {
+    at <- letters_at[[as.character(k)]]
+    st <- summarize_refits(lab, at, at, k = k, rows = rows)
+    stab_jac_tab(st, sort(unique(at)), at, k = k)
+  }))
+}
+.by_k <- stab_by_k(refits)
+.by_k$sample <- "seeds"
+if (!is.null(refits_boot)) {
+  .by_k_boot <- stab_by_k(refits_boot, boot_rows)
+  .by_k_boot$sample <- "patients"
+  .by_k <- rbind(.by_k, .by_k_boot)
+}
+hvtiRtemplates:::.save_exhibit(.by_k, "table", set_path("documents", "sid-stability-by-k.rds"))
+.wide_k <- function(tab) {
+  w <- stats::reshape(data.frame(level = tab$level, k = tab$k, j = sprintf("%.2f", tab$jaccard_median)),
+                      idvar = "level", timevar = "k", direction = "wide")
+  names(w) <- c("Cluster", paste0("K = ", unique(tab$k)))
+  w[is.na(w)] <- ""
+  o <- sid_cl$orders[[paste0("pm", max(.k_range))]]
+  w[order(match(w$Cluster, o), w$Cluster), , drop = FALSE]
+}
+knitr::kable(.wide_k(.by_k[.by_k$sample == "seeds", ]), row.names = FALSE, align = "l")
+```
+
+## Patient subsamples
+
+The refits above change only the forest's seed. Here each draw grows the
+forests on `BOOT_FRACTION` of the patients, drawn without replacement, and
+clusters them as sid-clusters does. A cluster is measured on the patients the
+draw holds (the subset logic of Hennig's clusterboot), so a cluster that
+holds here comes back from other patients, not only from other seeds. Shown
+when `BOOT_REPEATS` is above 0.
+
+```{r}
+#| label: tbl-boot
+#| tbl-cap: "Each reported group, and each cluster at K, across the patient subsamples"
+#| include: !expr 'BOOT_REPEATS > 0'
+if (!is.null(refits_boot)) {
+  .bt <- stab_jac_tab(stab_boot, groups, ref_group)
+  .bt$level_of <- "group"
+  if (collapsed) {
+    .bt_cl <- stab_jac_tab(stab_boot_cl, clusters, ref_letter)
+    .bt_cl$level_of <- "cluster"
+    .bt <- rbind(.bt, .bt_cl)
+  }
+  hvtiRtemplates:::.save_exhibit(.bt, "table", set_path("documents", "sid-stability-subsamples.rds"))
+  cat("Adjusted Rand index of each subsample's groups with the reported groups, on the patients it holds, ",
+      "median (range) over ", BOOT_REPEATS, " subsamples of ", sprintf("%.0f%%", 100 * BOOT_FRACTION), ": ",
+      stab_q(stab_boot$by_refit$ari_groups), ".\n", sep = "")
+  .show <- stab_jac_show(.bt, "Group or cluster")
+  .show <- cbind(.show[1L], Level = .bt$level_of, .show[-1L])
+  knitr::kable(.show, row.names = FALSE, align = "l")
+}
+```
+
+```{r}
+#| label: tbl-boot-by-k
+#| tbl-cap: "Median Jaccard of each cluster with the patient subsamples, at each K"
+#| include: !expr 'BOOT_REPEATS > 0'
+if (!is.null(refits_boot)) knitr::kable(.wide_k(.by_k[.by_k$sample == "patients", ]), row.names = FALSE, align = "l")
+```
+
 ## Without the dropped variables
 
 ```{r}
@@ -826,9 +1037,14 @@ sid_stability_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
        coassoc = co, pac = pac, stays = stats::setNames(.stays, .ids),
        drop = if (!is.null(DROP_VARS)) list(vars = DROP_VARS, by_refit = stab_drop$by_refit,
                                             by_group = stab_drop$by_group),
+       clusters = if (collapsed) list(by_group = stab_cl$by_group),
+       subsamples = if (!is.null(refits_boot)) list(fraction = BOOT_FRACTION, rows = boot_rows,
+                                                    by_refit = stab_boot$by_refit, by_group = stab_boot$by_group,
+                                                    clusters = if (collapsed) stab_boot_cl$by_group),
+       by_k = .by_k,
        reference = if (!is.null(stab_ref)) list(dataset = sid_cl$reference$dataset, assigned = ref_assigned,
                                                 by_refit = stab_ref$by_refit, by_group = stab_ref$by_group),
-       settings = list(repeats = REPEATS, seed_offset = SEED_OFFSET, track = TRACK, pac_band = PAC_BAND,
+       settings = list(repeats = REPEATS, seed_offset = SEED_OFFSET, boot_repeats = BOOT_REPEATS, track = TRACK, pac_band = PAC_BAND,
                        pam_on = pam_on, cluster_method = cluster_method)),
   data = .provenance_data,
   artifacts = .provenance_artifacts,
