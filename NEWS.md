@@ -9,7 +9,7 @@
   `cli::ansi_strwrap()`"), which drops Quarto's message. A render in the foreground writes no run log to read it
   from, so a real folder this render wrote that holds nothing or only `.nfs` entries is taken as the same failure.
   A readable Quarto error is never overridden, and a folder that still holds results, or that this render did not
-  write, is not taken as that failure.
+  write, is not taken as that failure. Nor is any other error that hides its cause, such as a permission error.
 
 # hvtiRtemplates 1.7.2
 

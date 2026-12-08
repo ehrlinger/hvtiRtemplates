@@ -106,7 +106,8 @@ A render that still fails with that error is rendered again. The error is read
 from Quarto's own message or from what the render added to the job's run log.
 When the quarto package fails while reporting Quarto's error, so that no
 message can be read, a real folder this render wrote that holds nothing or only
-\code{.nfs} entries counts as the same error. A render is tried up to three times
+\code{.nfs} entries counts as the same error. Only that failure does: any other
+error that hides its cause is passed on as it is. A render is tried up to three times
 in all, with messages saying so; each rerun runs every chunk again,
 which for a long fit means that much more time. Before a rerun it waits up to a
 minute for the share to let go of the folder's \code{.nfs} entries, the files it

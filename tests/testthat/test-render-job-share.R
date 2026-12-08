@@ -241,6 +241,34 @@ test_that("a hidden message is passed through when the folder holds results, or 
   expect_identical(calls, 1L)
 })
 
+test_that("a hidden cause other than cli's crash is passed through, even beside an empty folder this render made", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  results <- .execute_results_dir(job)
+  for (fail in list(
+    # A plain error from the render, with no Quarto message at all.
+    function() stop("permission denied"),
+    # quarto's own wrapper over a parent that is not cli's crash.
+    function() rlang::abort("Error running quarto CLI from R.", parent = simpleError("permission denied")),
+    # cli's crash with no quarto wrapper above it.
+    function() stop(simpleError("Internal error in `cli::ansi_strwrap()`"))
+  )) {
+    unlink(results, recursive = TRUE)
+    calls <- 0L
+    local_mocked_bindings(quarto_render = function(...) {
+      calls <<- calls + 1L
+      dir.create(results, recursive = TRUE, showWarnings = FALSE)
+      fail()
+    }, .package = "quarto")
+    local_mocked_bindings(.race_sleep = function(s) NULL)
+    err <- tryCatch(suppressMessages(render_job(job)), error = function(e) e)
+    expect_false(inherits(err, "hvtiRtemplates_execute_results_stuck"))
+    expect_identical(calls, 1L)
+  }
+})
+
 test_that("a link that resolves is used as it is, and removed once no render holds the lock", {
   skip_if_not_installed("quarto")
   skip_on_os("windows")
