@@ -6,6 +6,12 @@ test_that(".zero_time_events() marks events at time zero, and nothing censored o
   expect_identical(.zero_time_events(d, "t", "e"), c(TRUE, FALSE, FALSE, FALSE, FALSE, TRUE))
 })
 
+test_that(".apply_zero_event_time() moves only events at time zero, and NULL moves nothing", {
+  d <- data.frame(t = c(0, 0, 0, 1, NA), e = c(1, 0, NA, 1, 1))
+  expect_identical(.apply_zero_event_time(d, "t", "e", NULL), d)
+  expect_identical(.apply_zero_event_time(d, "t", "e", 0.001)$t, c(0.001, 0, 0, 1, NA))
+})
+
 test_that(".right_censored_fit() places interval rows at their upper bound and leaves others alone", {
   fit <- list(data = list(time = c(0, 2, 3), status = c(2, 1, 0), time_lower = c(0, 0, 0), time_upper = c(0.1, 2, 3)))
   rc <- .right_censored_fit(fit)
@@ -85,7 +91,7 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   expect_true(any(grepl("Events at time zero are counted at one day", out, fixed = TRUE)))
   expect_false(any(grepl("Conservation was not applied to this fit", out, fixed = TRUE)))
   expect_identical(readRDS(hazard_set_path(root, "hz.rds"))$censoring,
-                   list(one_day = 1 / 365.2425, death = "dead", death_time = "iv_dead"))
+                   list(one_day = 1 / 365.2425, zero_event_time = NULL, death = "dead", death_time = "iv_dead"))
   # EVENT is the death, so there is no death-censoring table.
   expect_null(env$.death_cens)
 
@@ -106,6 +112,41 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   nim <- hm_env$not_in_model
   expect_identical(paste(nim$phase, nim$variable),
                    paste(rep(c("early", "late"), each = 3L), c("age", "male", "other")))
+})
+
+test_that("hz's ZERO_EVENT_TIME carries through hz.rds to hm and its selection runner (#754 review)", {
+  # hz moved the events at zero and fitted them as exact events; hm and the runner
+  # reread the cohort, so they must move the same events to the same time, or they
+  # fit a response hz did not, and the guard on interval rows stops them.
+  skip_hm_runner()
+  local_child_chunks()
+  half_day <- 0.5 / 365.2425
+  data <- hazard_data()
+  data$iv_dead[which(data$dead == 1)[1:3]] <- 0
+  e <- hm_runner_estate(data = data, choices = list(ZERO_EVENT_TIME = half_day))
+  censoring <- readRDS(hazard_set_path(e$root, "hz.rds"))$censoring
+  expect_identical(censoring$zero_event_time, half_day)
+
+  hm_env <- hazard_env(e$root)
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env, list(DECILE_TIME = 3))
+  hm_env$COVARIATES <- list(early = "x1", late = "x1")
+  warned <- character()
+  withCallingHandlers(utils::capture.output(
+    hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit"), hm_env)
+  ), warning = function(w) {
+    warned <<- c(warned, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_true(any(grepl("^3 event\\(s\\) at a iv_dead of exactly zero are moved to", warned)))
+  expect_false(any(grepl("fitted as interval-censored", warned)))
+  expect_identical(hm_env$.n_zero, 0L)
+  expect_identical(sum(hm_env$d$iv_dead == half_day & hm_env$d$dead == 1), 3L)
+  expect_identical(sum(hm_env$stage1$data$status == 2), 0L)
+
+  env <- hm_run_runner(e$root)
+  expect_identical(env$n_zero, 0L)
+  expect_identical(sum(env$d$iv_dead == half_day & env$d$dead == 1), 3L)
+  expect_true(file.exists(hazard_set_path(e$root, "hm-selection.rds")))
 })
 
 test_that("hz counts the deaths that censored a reoperation", {

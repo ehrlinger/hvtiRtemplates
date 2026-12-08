@@ -265,7 +265,16 @@ knitr::kable(data.frame(
 
 # hz fitted an event at a time of zero on (0, one day], and so does this job: its
 # fit is hz's model with covariates, on the same response. hz.rds records the day.
+# When hz's ZERO_EVENT_TIME moved those events to a time of their own and fitted
+# them as exact events, this job moves them to the same time, and they are then
+# no longer at zero. A choice hz did not record leaves them where they are.
 .censoring <- hz_art$censoring
+.n_moved <- if (is.null(.censoring$zero_event_time)) 0L else sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))
+d <- hvtiRtemplates:::.apply_zero_event_time(d, TIME, EVENT, .censoring$zero_event_time)
+if (.n_moved > 0) {
+  warning(.n_moved, " event(s) at a ", TIME, " of exactly zero are moved to ", format(.censoring$zero_event_time, digits = 4),
+          " and fitted as exact events there, as the hz job's ZERO_EVENT_TIME moved them.", call. = FALSE)
+}
 .n_zero <- sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))
 # This job rebuilds its response from TIME and EVENT, and can rebuild an interval
 # only for an event at time zero. An hz fit with any other interval-censored row

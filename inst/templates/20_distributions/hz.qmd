@@ -241,8 +241,9 @@ ONE_DAY <- 1 / 365.2425
 # (0, ONE_DAY], above. A time instead, e.g. ZERO_EVENT_TIME <- ONE_DAY / 2, moves
 # each such event to it and fits it as an exact event there, as SAS jobs often
 # hard-coded a death on the day of operation. It must be more than zero and at most
-# ONE_DAY. Either way the report says how many there were and what was done, and
-# only this job moves them: set the same in the hm job that builds on this fit.
+# ONE_DAY. Either way the report says how many there were and what was done.
+# hz.rds records the choice, and hm and its selection runner move the same events
+# to the same time, so the model built on this fit has the response it had.
 ZERO_EVENT_TIME <- NULL
 
 # EDIT: the death indicator and its time. When EVENT is not death (reoperation,
@@ -393,7 +394,8 @@ if (.zero_n > 0) {
            "e.g. `ONE_DAY / 2`.")
   } else {
     paste0("As the study choices ask, they are moved to `ZERO_EVENT_TIME` (", format(ZERO_EVENT_TIME, digits = 4),
-           ") and fitted as exact events there. Only this job moves them: set the same in the `hm` job.")
+           ") and fitted as exact events there. `hz.rds` records the choice, and `hm` and its selection runner ",
+           "move the same events to the same time.")
   }
   cat("\n::: {.callout-warning title=\"", .zero_n, " event(s) at a time of zero\"}\n", .zero_n, " event(s) have a `", TIME,
       "` of exactly zero: as a rule, deaths on the day of operation. ", .how, "\n:::\n\n", sep = "")
@@ -2040,11 +2042,13 @@ if (!length(.horizons)) {
 #| label: save
 # `hp` plots what this writes and `hm` fixes its shape parameters at these
 # values, both by set. A job that persists nothing cannot be chained from.
-# censoring: hm fits events at time zero on (0, one_day] as this job did, and
-# counts the deaths that censored EVENT from the same columns.
+# censoring: hm fits events at time zero on (0, one_day] as this job did, or at
+# zero_event_time when ZERO_EVENT_TIME moved them, and counts the deaths that
+# censored EVENT from the same columns.
 hz_art <- list(deterministic = fit_det, noconserve = fit_nc,
                phases = phases, theta0 = theta0,
-               censoring = list(one_day = ONE_DAY, death = DEATH, death_time = DEATH_TIME))
+               censoring = list(one_day = ONE_DAY, zero_event_time = ZERO_EVENT_TIME, death = DEATH,
+                                death_time = DEATH_TIME))
 hz_art <- hvtiRtemplates:::.attach_handoff_lineage(
   hz_art,
   data = .provenance_data,
