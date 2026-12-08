@@ -45,6 +45,8 @@ test_that("the hm runner screens hz's rows with hz's shapes held, and saves the 
   expect_false(sel$hit_cap)
   expect_identical(c(sel$slentry, sel$slstay), c(0.1, 0.07))
   expect_identical(c(sel$direction, sel$criterion), c("both", "score"))
+  # The fit controls, which bh's runner fits its base and replicates under.
+  expect_identical(sel$control, list(n_starts = 5, maxit = 2000, conserve = FALSE))
   # One step table per model the screen passed through: the base, then each step.
   expect_identical(names(sel$step_tables), c("0", "1"))
   base <- sel$step_tables[["0"]]

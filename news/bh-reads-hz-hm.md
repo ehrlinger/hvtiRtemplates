@@ -7,3 +7,7 @@
 * `migrate_job()`'s `bh` converter writes the screen settings from `%HAZBOOT` and no longer writes a model. It lists
   `%HMMODEL`'s lines for review with the candidates it offered each phase, for comparison with `hm`'s selection runner,
   and a model it cannot read, or a `WEIGHT`, `RCENSOR` or `LCENSOR` statement, is a note rather than a refusal.
+* `hm`'s selection runner records its fit controls (`CONTROL`) in `hm-selection.rds`, and `bh`'s runner fits its base
+  and every replicate under them, so a `noconserve` study's screen keeps `conserve = FALSE`. The chunk signature
+  `boot_pool_chunks()` checks now includes the screen's direction, criterion and controls, so chunks from a screen run
+  with other settings are refused rather than pooled.

@@ -116,6 +116,12 @@ sel_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, "hm-selection.rds"
                                            "the companion hm selection runner")
 hvtiRtemplates:::.check_selection_hz(sel_read$lineage, hz_read$record)
 hm_sel <- sel_read$value
+# The fit controls hm's screen ran under: `conserve` decides the likelihood's
+# constraint, so a screen without them would rank another model's candidates.
+if (is.null(hm_sel$control)) {
+  stop("hm-selection.rds records no fit controls, so this screen cannot fit the model hm's selection ran. ",
+       "Run hm's selection runner again, then this runner.", call. = FALSE)
+}
 candidates <- Filter(length, hm_sel$candidates)
 force_in <- hm_sel$force_in
 pool <- unique(c(unlist(candidates), unlist(force_in)))
@@ -145,7 +151,8 @@ segmented <- hvtiRtemplates:::.repeats_patients(selection)
 
 # ---- the screen ------------------------------------------------------------------
 # The base model is hz's, shapes held at hz's estimates, with hm's forced-in
-# variables in each phase, as hm's selection runner fits it.
+# variables in each phase, under hm's fit controls, as hm's selection runner
+# fits it. hzr_bootstrap() refits each replicate under the base fit's controls.
 phases <- hvtiRtemplates:::.hold_hz_shapes(hz_art$phases, coef(hz_art$deterministic))
 for (p in names(phases)) {
   rhs <- if (length(force_in[[p]])) paste(force_in[[p]], collapse = " + ") else "1"
@@ -157,6 +164,7 @@ scope <- lapply(candidates, function(v) stats::as.formula(paste("~", paste(v, co
 # given as values rather than a column of the data, so the identifier still
 # never reaches the screen's data. NULL resamples rows.
 fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, wts = resp$weights,
+                         control = hm_sel$control,
                          force_in = unique(unlist(force_in)), direction = hm_sel$direction,
                          criterion = hm_sel$criterion, n_boot = N_BOOT, seed = SEED, slentry = SLENTRY,
                          slstay = SLSTAY, max_steps = MAX_STEPS, id = if (segmented) d[[selection$id]]),
@@ -164,7 +172,8 @@ fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scop
 environment(fit_env$form) <- fit_env
 for (p in names(fit_env$phases)) environment(fit_env$phases[[p]]$formula) <- fit_env
 for (p in names(fit_env$scope)) environment(fit_env$scope[[p]]) <- fit_env
-local(base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE),
+local(base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE,
+                     control = control),
       envir = fit_env)
 # Segmented rows fitted without their start stop here, before the screen.
 hvtiRtemplates:::.check_segmented_fit(segmented, fit_env$base)
@@ -190,15 +199,18 @@ base_params <- paste0(names(phases), ".log_mu")
 # the bc, bl and br runners, so boot_pool_chunks() checks that chunks ran the
 # same model rather than reading them as "hazard runner (unrecorded)". The
 # formula is the base fit's with each phase's scope and then the phases, each
-# one's shapes and which are held, as text: a formula object carries its
-# environment, and with it the data. Chunks whose phases differ fit different
+# one's shapes and which are held, then the screen's direction and criterion and
+# the fit controls, as text: a formula object carries its environment, and with
+# it the data. Chunks whose screen or controls differ selected differently. Chunks whose phases differ fit different
 # models and are refused rather than pooled. A commit, when the installer
 # recorded one, says which codebase ran; a version alone cannot.
 th_sha <- utils::packageDescription("TemporalHazard")$RemoteSha
 if (is.null(th_sha)) th_sha <- NA_character_
 model_text <- paste0(deparse1(resp$form), "; ",
                      paste0(names(bs$scope), ": ", vapply(bs$scope, deparse1, character(1)), collapse = "; "),
-                     "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases))
+                     "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases),
+                     "; selection: direction = ", hm_sel$direction, ", criterion = ", hm_sel$criterion,
+                     "; control: ", deparse1(hm_sel$control))
 bag <- list(
   n_boot = bs$n_success, seed = SEED, slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,
   base_params = base_params, requested = offered, usable = offered, n_rows = nrow(d),

@@ -197,6 +197,12 @@ test_that("the bh runner screens hm's candidates with hz's shapes and resamples 
   hz_coef <- coef(env$hz_art$deterministic)
   early <- grep("^early[.](log_t_half|nu|m)$", names(hz_coef), value = TRUE)
   expect_equal(coef(env$fit_env$base)[early], hz_coef[early], tolerance = 1e-6)
+  # Under hm's fit controls: hm's selection runner fits with conserve = FALSE, and
+  # TemporalHazard's multiphase default is TRUE, another likelihood constraint.
+  hm_sel <- readRDS(hazard_set_path(root, "hm-selection.rds"))
+  expect_false(hm_sel$control$conserve)
+  expect_identical(env$fit_env$control, hm_sel$control)
+  expect_false(env$fit_env$base$spec$control$conserve)
   bag <- readRDS(file.path(hvtiRutilities::study_dir("estimates", root), "dead-hz", "bh.chunk01.rds"))
   expect_identical(bag$resampled, "patients")
   expect_identical(bag$requested, c(early = 1L, late = 2L))
@@ -211,6 +217,8 @@ test_that("the bh runner screens hm's candidates with hz's shapes and resamples 
   expect_identical(bag$fraction, 1)
   expect_match(bag$formula, "Surv(iv_start, iv_dead, dead) ~ 1; early: ~x1; late: ~age + x1", fixed = TRUE)
   expect_match(bag$formula, paste0("; phases: ", hvtiRtemplates:::.hazard_phase_text(env$phases)), fixed = TRUE)
+  expect_match(bag$formula, "; selection: direction = both, criterion = score; control: list(", fixed = TRUE)
+  expect_match(bag$formula, "conserve = FALSE", fixed = TRUE)
   # A second chunk of the same screen pools; one whose phases hold another
   # shape fitted a different model, and is refused rather than pooled.
   again <- bag
@@ -222,6 +230,16 @@ test_that("the bh runner screens hm's candidates with hz's shapes and resamples 
                        bag$formula, fixed = TRUE)
   expect_false(identical(again$formula, bag$formula))
   expect_error(hvtiRbootstrap::boot_pool_chunks(list(bag, again)), "the model formula")
+  # So is one from a screen hm's selection runner reran with another criterion,
+  # direction or fit controls: each selected differently.
+  for (change in list(c("criterion = score", "criterion = wald"), c("direction = both", "direction = forward"),
+                      c("conserve = FALSE", "conserve = TRUE"))) {
+    again <- bag
+    again$seed <- bag$seed + 1L
+    again$formula <- sub(change[[1L]], change[[2L]], bag$formula, fixed = TRUE)
+    expect_false(identical(again$formula, bag$formula), info = change[[2L]])
+    expect_error(hvtiRbootstrap::boot_pool_chunks(list(bag, again)), "the model formula", info = change[[2L]])
+  }
   expect_type(bag$rng_kind, "character")
   # As long as this R's RNGkind(): three fields to 4.6, four from 4.7, which adds binom.kind.
   expect_length(bag$rng_kind, length(RNGkind()))
