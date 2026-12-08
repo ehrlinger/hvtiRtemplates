@@ -752,6 +752,75 @@ test_that("committed abandoned recovery tolerates already removed backups", {
   expect_false(file.exists(.provenance_state_path(root)))
 })
 
+abandon_before_replacement <- function(root) {
+  .install_provenance_hooks(root)
+  source <- file.path(root, "managed.qmd")
+  output <- file.path(root, "managed.html")
+  writeLines("hvtiRtemplates:::.embed_provenance()", source)
+  writeLines("old html", output)
+  prior <- c(
+    hvtiRutilities::capture_provenance("managed", data = list(), cfg = hvtiRutilities::study_config(root)),
+    list(source = "managed.qmd")
+  )
+  hvtiRutilities::publish_provenance(output, prior)
+  state <- .provenance_pre_render(root, inputs = source)
+  list(
+    source = source,
+    state = state,
+    sidecar = .provenance_normalize_path(hvtiRutilities::provenance_path(output)),
+    backup = state$sidecar_backups[[1L]]$backup
+  )
+}
+
+test_that("uncommitted recovery clears state when backup and unreplaced sidecar are both gone", {
+  root <- make_hook_study(withr::local_tempdir())
+  run <- abandon_before_replacement(root)
+  unlink(c(run$backup, run$sidecar))
+
+  expect_warning(.recover_abandoned_render(root), "No prior sidecar remains", fixed = TRUE)
+
+  expect_false(file.exists(.provenance_state_path(root)))
+  expect_false(file.exists(run$sidecar))
+  current <- .provenance_pre_render(root, inputs = run$source)
+  expect_length(current$sidecar_backups, 0L)
+})
+
+test_that("uncommitted recovery keeps an unreplaced sidecar whose backup is gone", {
+  root <- make_hook_study(withr::local_tempdir())
+  run <- abandon_before_replacement(root)
+  bytes <- readBin(run$sidecar, "raw", n = file.info(run$sidecar)$size)
+  unlink(run$backup)
+
+  expect_warning(.recover_abandoned_render(root), "The sidecar was left as it is", fixed = TRUE)
+
+  expect_identical(readBin(run$sidecar, "raw", n = file.info(run$sidecar)$size), bytes)
+  expect_false(file.exists(.provenance_state_path(root)))
+})
+
+test_that("uncommitted recovery withholds an unreplaced sidecar whose backup is gone and output changed", {
+  root <- make_hook_study(withr::local_tempdir())
+  run <- abandon_before_replacement(root)
+  writeLines("new html", file.path(root, "managed.html"))
+  unlink(run$backup)
+
+  expect_warning(.recover_abandoned_render(root), "recorded output hash does not match", fixed = TRUE)
+
+  expect_false(file.exists(run$sidecar))
+  expect_false(file.exists(.provenance_state_path(root)))
+})
+
+test_that("uncommitted recovery still refuses a replaced sidecar whose backup is gone", {
+  root <- make_hook_study(withr::local_tempdir())
+  run <- abandon_before_replacement(root)
+  run$state$replacement_started <- list(run$sidecar)
+  .write_json_atomic(run$state, .provenance_state_path(root))
+  unlink(run$backup)
+
+  error <- expect_error(.recover_abandoned_render(root), "The recovery backup is missing.", fixed = TRUE)
+  expect_no_match(conditionMessage(error), "Original bytes remain", fixed = TRUE)
+  expect_true(file.exists(.provenance_state_path(root)))
+})
+
 test_that("committed abandoned recovery removes surviving backups without rollback", {
   root <- make_hook_study(withr::local_tempdir())
   .install_provenance_hooks(root)

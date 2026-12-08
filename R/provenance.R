@@ -558,6 +558,29 @@
     tryCatch(
       {
         state <- .provenance_file_state(record$backup)
+        if (!state$exists && !record$path %in% remove) {
+          # The render never began replacing this sidecar, so the sidecar still
+          # holds the prior bytes the backup would have restored. Keep it only if
+          # it still describes the current output, as with a backup in hand.
+          missing <- paste0(
+            record$path, ": its recovery backup '", record$backup, "' is missing, and this render never ",
+            "replaced the sidecar. "
+          )
+          if (!file.exists(record$path)) {
+            withheld <- c(withheld, paste0(missing, "No prior sidecar remains."))
+          } else if (.provenance_pair_matches(list(path = record$path, backup = record$path))) {
+            withheld <- c(withheld, paste0(missing, "The sidecar was left as it is."))
+          } else {
+            if (unlink(record$path) != 0L) {
+              stop("Could not withhold the sidecar whose output changed.", call. = FALSE)
+            }
+            withheld <- c(
+              withheld,
+              paste0(missing, "Its recorded output hash does not match the current output, so it was withheld.")
+            )
+          }
+          next
+        }
         if (!state$exists) stop("The recovery backup is missing.", call. = FALSE)
         matches <- .provenance_pair_matches(record)
         if (!matches) {
@@ -585,7 +608,10 @@
       error = function(error) {
         failures <<- c(
           failures,
-          paste0(record$path, ": ", conditionMessage(error), " Original bytes remain at '", record$backup, "'.")
+          paste0(
+            record$path, ": ", conditionMessage(error),
+            if (file.exists(record$backup)) paste0(" Original bytes remain at '", record$backup, "'.")
+          )
         )
       }
     )
