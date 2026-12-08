@@ -670,3 +670,48 @@ test_that("hz's phase-share table says so rather than stopping when the fit repo
   expect_match(out, "The fit reported no phase shares", fixed = TRUE)
   expect_false(grepl("Every phase carries", out, fixed = TRUE))
 })
+
+test_that(".hm_pass_file() names each pass's file and refuses anything else", {
+  expect_identical(.hm_pass_file("first"), "hm-first.rds")
+  expect_identical(.hm_pass_file("check"), "hm-check.rds")
+  expect_identical(.hm_pass_file("final"), "hm.rds")
+  for (bad in list("Final", c("first", "check"), NA_character_, 1, NULL)) {
+    expect_error(.hm_pass_file(bad), "PASS must be \"first\", \"check\" or \"final\"", fixed = TRUE)
+  }
+})
+
+test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
+  # The hm workflow plan (2026-12-08): hm is one job rendered as a first pass, a
+  # check pass after bh, and a final pass, and only the final pass writes the
+  # hm.rds that hs and hp read.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("hvtiRlifetables")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  withr::local_package("hvtiRlifetables")
+  local_child_chunks()
+  data <- hazard_data()
+  root <- hazard_study(data)
+  # hm in an environment of its own: hs-setup, run after it, flattens COVARIATES.
+  env <- hazard_chain_run(root, data, hm_env = new.env(parent = globalenv()))
+  final <- hazard_set_path(root, "hm.rds")
+  expect_identical(readRDS(final)$pass, "final")
+  before <- tools::md5sum(final)
+  for (pass in c("first", "check")) {
+    env$PASS <- pass
+    out <- utils::capture.output(suppressWarnings(
+      hazard_run("hm", c("pass", "edit-fit", "edit-reported", "tbl-calibration", "selection", "save"), env)
+    ))
+    if (pass == "first") {
+      expect_true(any(grepl("not run", out, fixed = TRUE)))
+    } else {
+      expect_true(any(grepl("Not in this pass: the selection runner's screen", out, fixed = TRUE)))
+      expect_false(env$.sel_used)
+    }
+    saved <- readRDS(hazard_set_path(root, paste0("hm-", pass, ".rds")))
+    expect_identical(saved$pass, pass)
+    expect_true(any(grepl(paste0("It saves `hm-", pass, ".rds`"), out, fixed = TRUE)))
+    expect_true(any(grepl("read only the final pass's `hm.rds`", out, fixed = TRUE)))
+    expect_identical(tools::md5sum(final), before)
+  }
+})
