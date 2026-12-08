@@ -93,15 +93,21 @@ copies them to the project's freezer. So before Quarto starts, the folder is
 made a symbolic link to a temporary folder on local disk, and Quarto writes,
 reads and removes it there; the share sees only the link, which Quarto
 removes. Execution is not frozen: every chunk runs as before, and the job's
-caches stay beside it. A folder already there is left alone, and so is a
-link while another render in the study is running. A render that stops with
+caches stay beside it. A real folder an earlier render left there is cleared
+first when it holds nothing or only \code{.nfs} entries: an empty one is removed,
+and one of \code{.nfs} entries is settled as before a rerun (below). A folder
+holding anything else is left alone, and so is everything while another
+render in the study is running. A render that stops with
 the link still there removes it only holding the study's render lock, so it
 never removes one another render is writing through. On Windows, or where the
 link cannot be made, the render goes ahead without it.
 
-A render that still fails with that error, read from Quarto's own message or
-from what the render added to the job's run log, is rendered again, up to three
-renders in all, with messages saying so; each rerun runs every chunk again,
+A render that still fails with that error is rendered again. The error is read
+from Quarto's own message or from what the render added to the job's run log.
+When the quarto package fails while reporting Quarto's error, so that no
+message can be read, a real folder this render wrote that holds nothing or only
+\code{.nfs} entries counts as the same error. A render is tried up to three times
+in all, with messages saying so; each rerun runs every chunk again,
 which for a long fit means that much more time. Before a rerun it waits up to a
 minute for the share to let go of the folder's \code{.nfs} entries, the files it
 deleted while something still held them. If they outlast the wait and are all
