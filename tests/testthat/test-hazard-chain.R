@@ -683,7 +683,7 @@ test_that(".hm_pass_file() names each pass's file and refuses anything else", {
 test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
   # The hm workflow plan (2026-12-08): hm is one job rendered as a first pass, a
   # check pass after bh, and a final pass, and only the final pass writes the
-  # hm.rds that hs and hp read.
+  # hm.rds that the hs jobs read.
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
   skip_if_not_installed("hvtiRlifetables")
   withr::local_package("TemporalHazard")

@@ -1,6 +1,6 @@
 # The passes of the hm workflow, and the file each one saves. The first pass and
 # the check pass save files of their own, so a later pass never overwrites
-# an earlier one; only the final pass writes the hm.rds the hs and hp jobs read.
+# an earlier one; only the final pass writes the hm.rds the hs jobs read.
 .hm_passes <- c(first = "the first pass", check = "the check pass", final = "the final pass")
 
 .hm_pass_file <- function(pass) {

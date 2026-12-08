@@ -60,7 +60,7 @@ significant.
 5. This job's check pass, `PASS <- "check"`, with `COVARIATES` revised against
    `bh`'s ranking: forced in, left out, or kept. This step can repeat.
 6. Multiple imputation, then this job's final pass, `PASS <- "final"`, on the
-   imputed data: the `hm.rds` that `hs` and `hp` read. Each pass saves its own
+   imputed data: the `hm.rds` that the `hs` jobs read. Each pass saves its own
    file, so none overwrites another.
 
 Rendering before the runner has finished does not stop: the Selection section
@@ -162,8 +162,8 @@ EVENT <- NULL
 
 # Which pass of the hm workflow this render is. "first" is the first pass, with
 # the selection runner's screen; "check" is the model after bh, with COVARIATES
-# revised against bh's ranking, and can repeat; "final" is the model the hs and
-# hp jobs read. Each pass saves its own file, hm-first.rds, hm-check.rds or
+# revised against bh's ranking, and can repeat; "final" is the model the hs jobs
+# read. Each pass saves its own file, hm-first.rds, hm-check.rds or
 # hm.rds, so a later pass never overwrites an earlier one, and only "final"
 # writes the hm.rds downstream jobs read. A new job starts at the first pass.
 PASS <- "first"
@@ -222,8 +222,8 @@ FIGURES <- NULL
 .pass_file <- hvtiRtemplates:::.hm_pass_file(PASS)
 cat("::: {.callout-note}\n## This render is ", hvtiRtemplates:::.hm_passes[[PASS]], " (`PASS <- \"", PASS, "\"`)\n\n",
     "It saves `", .pass_file, "`.",
-    if (PASS == "final") " The `hs` and `hp` jobs read it." else
-      " The `hs` and `hp` jobs read only the final pass's `hm.rds`, which this render leaves alone.",
+    if (PASS == "final") " The `hs` jobs read it." else
+      " The `hs` jobs read only the final pass's `hm.rds`, which this render leaves alone.",
     if (PASS == "first") " The Selection section prints the selection runner's screen." else
       " The selection runner's screen belongs to the first pass, so the Selection section says so and prints nothing.",
     "\n:::\n", sep = "")
@@ -1273,7 +1273,7 @@ knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
 #| label: save
 # `hs` builds patient-level predictions from this model and `bh` bootstraps
 # this screen, both by set. Each pass saves its own file, named in the pass
-# chunk; only the final pass writes the hm.rds hs and hp read.
+# chunk; only the final pass writes the hm.rds the hs jobs read.
 hm_art <- list(reported = reported, stage1 = stage1, stage2 = stage2,
                covariates = COVARIATES, audit = audit, deciles = dec, pass = PASS)
 hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
