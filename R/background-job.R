@@ -503,7 +503,7 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
   on.exit(close(con))
   if (size > 65536) seek(con, size - 65536)
   text <- rawToChar(readBin(con, "raw", 65536))
-  # Quarto colours the block even into a file, and the first progress line starts with the escape.
+  # Quarto colors the block even into a file, and the first progress line starts with the escape.
   lines <- trimws(gsub("\033\\[[0-9;]*m", "", strsplit(text, "[\r\n]+")[[1]]))
   hit <- rev(grep("^([0-9]+/[0-9]+|[|].*[0-9]+%)( \\[.*\\])?$", lines, value = TRUE))
   if (!length(hit)) return(NULL)
