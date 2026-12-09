@@ -91,7 +91,15 @@
 #' with `TIME <- NULL`, becomes the `vt-eligibility` job and no `vt-survival_fit` job is
 #' written. The split refuses when a `vt-eligibility` job of that name exists.
 #'
-#' A message says what happened and, after an upgrade, names both archived files.
+#' A job with a runner beside it, such as `bh` or `hm`, has its runner upgraded
+#' with it. A runner's choices are its top-level upper-case assignments, such as
+#' `N_BOOT <- 20L`, and each is carried, left open or set aside under a marker
+#' as a job's is; every other line comes from the template's current runner. The
+#' old runner goes to `_archive` under the job's stamp, and the report gains a
+#' Runner section. A job with no runner gets the template's, as [add_job()]
+#' gives it, and a runner the template no longer has is left as it is.
+#'
+#' A message says what happened and, after an upgrade, names the archived files.
 #' A job the upgrade would not change is left alone: the message says so, and no
 #' new pair is added to `_archive`. A pair an older upgrade left beside the job
 #' still moves there. A job holding code outside its choices is one the upgrade
@@ -167,9 +175,12 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   # An upgrade takes well under the stamp's one second, so a stamp already
   # used takes a suffix, -2 and on, shared by both files so they stay a pair.
   stamp <- .upgrade_stamp()
+  # A runner beside the job is upgraded with it, and its old copy archived under the same stamp.
+  old_runner <- .job_runner(path)
   pair <- function(s) {
     c(file.path(archive, paste0(sub("[.]qmd$", "", basename(path)), ".", s, ".pre-upgrade")),
-      file.path(archive, paste0(sub("[.]qmd$", "", basename(target)), ".", s, "-upgrade.md")))
+      file.path(archive, paste0(sub("[.]qmd$", "", basename(target)), ".", s, "-upgrade.md")),
+      if (length(old_runner)) file.path(archive, paste0(sub("[.]R$", "", basename(old_runner)), ".", s, ".pre-upgrade")))
   }
   files <- pair(stamp)
   n <- 1L
@@ -228,10 +239,11 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       elig <- list(target = elig_target, upgraded = elig_lines, old = elig_old)
     }
   }
+  runner <- .upgrade_runner(old_runner, sub("[.]qmd$", ".runner.R", staged), sub("[.]qmd$", ".runner.R", target))
   # Nothing to change means nothing to archive: a pair per call buried the pairs
   # that record a real change. A job under an old spelling still has its rename to do.
   current <- is.null(split) && identical(upgraded$lines, old) &&
-    normalizePath(target, winslash = "/", mustWork = FALSE) == path
+    normalizePath(target, winslash = "/", mustWork = FALSE) == path && !runner$changed
   jobs <- unique(c(path, target, others_all))
   if (current && !length(.legacy_upgrade_files(jobs))) {
     .install_provenance_hooks(root)
@@ -242,6 +254,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   report <- .upgrade_report(upgraded, row$name[[1L]], if (is.null(split)) old else
                               if (split$eligibility_only) elig_old else fit_old, path, backup, root)
   if (!is.null(split)) report <- c(report, .vt_split_report(split, elig, elig_old, path, backup, root))
+  report <- c(report, .runner_report(runner, if (length(files) > 2L) files[[3L]], root))
   # A renamed template can live in another folder, which the study may not have
   # yet. Wherever it resolves to, it must be inside the study.
   if (!dir.exists(dirname(target))) dir.create(dirname(target), recursive = TRUE)
@@ -265,19 +278,33 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   # study older than them may lack; add_job() installs them the same way.
   .install_provenance_hooks(root)
   mode <- file.info(path)$mode
+  runner_mode <- if (length(old_runner)) file.info(old_runner)$mode else mode
   if (!file.rename(path, backup)) stop("upgrade_job(): could not set the old job aside as '", backup, "'.", call. = FALSE)
   ok <- FALSE
+  runner_moved <- FALSE
   on.exit(if (!ok) {
-    unlink(c(target, report_path, elig$target))
+    unlink(c(target, report_path, elig$target, if (!is.null(runner$lines)) runner$target))
     file.rename(backup, path)
+    if (runner_moved) file.rename(files[[3L]], old_runner)
   }, add = TRUE)
+  if (length(old_runner) && !is.null(runner$lines)) {
+    if (!file.rename(old_runner, files[[3L]])) {
+      stop("upgrade_job(): could not set the old runner aside as '", files[[3L]], "'.", call. = FALSE)
+    }
+    runner_moved <- TRUE
+  }
   writeLines(upgraded$lines, target)
   if (!is.null(elig)) writeLines(elig$upgraded$lines, elig$target)
+  if (!is.null(runner$lines)) writeLines(runner$lines, runner$target)
   writeLines(report, report_path)
   # The job keeps its permissions: a job closed to other readers stays closed.
   Sys.chmod(c(target, report_path, elig$target), mode, use_umask = FALSE)
+  if (!is.null(runner$lines)) Sys.chmod(runner$target, runner_mode, use_umask = FALSE)
   ok <- TRUE
-  .hvti_inform("upgrade_job(): upgraded ", basename(target), ". The old job is ", backup,
+  .hvti_inform("upgrade_job(): upgraded ", basename(target),
+               if (runner$changed) paste0(" and its runner, ", basename(runner$target)),
+               ". The old job is ", backup,
+               if (runner_moved) paste0(", its old runner ", files[[3L]]),
                "; the report, with the chunks to check, is ", report_path, ".",
                if (!is.null(split)) .vt_split_message(split, elig))
   if (isTRUE(open)) .open_in_editor(target) else invisible(target)
@@ -633,6 +660,84 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     }
   }
   notes
+}
+
+# The runner beside a job, under its current name or its name before 2026-10,
+# or character() when it has none.
+.job_runner <- function(path) {
+  r <- c(sub("[.]qmd$", ".runner.R", path), sub("[.]qmd$", "-runner.R", path))
+  r <- r[file.exists(r) & !dir.exists(r)]
+  r[seq_len(min(1L, length(r)))]
+}
+
+# A runner is an R script whose choices are its top-level upper-case
+# assignments, as an `edit-*` chunk's are; .upgrade_lines() reads it as a job
+# with that script as its one `edit-study-choices` chunk, so a choice is
+# carried, left open or not placed exactly as a job's is. The template history
+# holds no runner texts, so every comment above a choice that the current
+# runner lacks is carried, and the report names it.
+.upgrade_runner_lines <- function(old, new) {
+  wrap <- function(x) c("```{r}", "#| label: edit-study-choices", x, "```")
+  u <- .upgrade_lines(wrap(old), wrap(new))
+  u$lines <- u$lines[3:(max(which(u$lines == "```")) - 1L)]
+  u$unplaced$start <- u$unplaced$start - 2L
+  u
+}
+
+# What an upgrade does to the job's runner. `old` is the runner beside the job,
+# if any; `staged` the current template's, written by add_job() beside the
+# staged job, if the template has one; `target` where the upgraded runner goes.
+# A runner the template no longer has is left as it is. A job with no runner
+# gets the template's, as add_job() would give it.
+.upgrade_runner <- function(old, staged, target) {
+  has_new <- file.exists(staged)
+  if (!has_new) return(list(status = if (length(old)) "kept" else "none", old = old, changed = FALSE))
+  if (.path_taken(target) && (!length(old) || normalizePath(target, winslash = "/") != normalizePath(old, winslash = "/"))) {
+    stop("upgrade_job(): '", target, "' is another runner for this job; refusing to write a second.", call. = FALSE)
+  }
+  new <- readLines(staged, warn = FALSE)
+  if (!length(old)) return(list(status = "added", old = old, target = target, lines = new, changed = TRUE))
+  old_lines <- readLines(old, warn = FALSE)
+  u <- .upgrade_runner_lines(old_lines, new)
+  changed <- !identical(u$lines, old_lines) ||
+    normalizePath(target, winslash = "/", mustWork = FALSE) != normalizePath(old, winslash = "/")
+  list(status = "upgraded", old = old, target = target, lines = if (changed) u$lines, u = u, changed = changed)
+}
+
+.runner_report <- function(r, backup, root) {
+  if (identical(r$status, "none")) return(character())
+  rel <- function(p) {
+    p <- .canonical_path(p)
+    if (startsWith(p, paste0(root, "/"))) substring(p, nchar(root) + 2L) else p
+  }
+  lst <- function(x) if (length(x)) paste0("- ", x) else "None."
+  head <- c("## Runner", "")
+  switch(r$status,
+    kept = c(head, paste0("The current template has no runner, so ", rel(r$old), " is left as it is."), ""),
+    added = c(head, paste0("The old job had no runner beside it; ", rel(r$target), " is the template's, as ",
+                           "add_job() writes it. Work its markers before running it."), ""),
+    upgraded = if (!r$changed) c(head, "Already current with the template's runner; left as it is.", "") else {
+      u <- r$u
+      c(head,
+        paste0("- Old runner: ", rel(backup)),
+        paste0("- Upgraded runner: ", rel(r$target)), "",
+        "Its choices, the top-level upper-case assignments, are carried as the job's are, and every other line ",
+        "comes from the current template's runner.", "",
+        "### Carried", "", lst(paste0("`", u$carried, "`", recycle0 = TRUE)), "",
+        "### Not placed", "",
+        "Set in the old runner, absent from the current one. Each is commented out at the end of the runner ",
+        "under a marker.", "",
+        lst(paste0("`", u$unplaced$name, "`, old line ", u$unplaced$start, recycle0 = TRUE)), "",
+        "### New", "", "In the current runner only, left at its default.", "",
+        lst(paste0("`", u$new, "`", recycle0 = TRUE)), "",
+        "### Comments carried", "",
+        "Comment lines above a carried choice that the current runner does not have. They may be the study's ",
+        "notes or an older runner's wording; keep the study's and delete the rest.", "",
+        lst(unlist(lapply(names(u$comments), function(n) {
+          at <- u$comments[[n]] - 2L
+          if (length(at)) paste0("`", n, "`, old line", if (length(at) > 1L) "s", " ", paste(at, collapse = ", "))
+        }))), "")
+    })
 }
 
 .upgrade_report <- function(u, template, old, path, backup, root,
