@@ -290,3 +290,24 @@
   if (!any(nzchar(out$Label))) out$Label <- NULL
   out
 }
+
+# The start TemporalHazard assembles for a fit given no theta, for the shapes
+# and rates of `phases` (.hzr_phase_start()): each phase's shapes at the values
+# it declares, on the scale hazard() fits them, and each rate at `mu_start`,
+# 0.1 unless the fit was told otherwise. Named as coef() names them. hm's stage 1
+# starts here, its held shapes at hz's estimates; Conservation of Events then
+# rescales the rates inside the fit, which the fit does not report.
+.hm_model_start <- function(phases, mu_start = 0.1) {
+  .hz_check_phase_names(phases)
+  unlist(lapply(names(phases), function(nm) {
+    rows <- .hz_sas_rows[[nm]]
+    rows <- rows[!is.na(rows$r), , drop = FALSE]
+    v <- vapply(rows$r, function(r) {
+      if (r == "log_mu") return(log(mu_start))
+      p <- sub("^log_", "", r)
+      x <- as.numeric(phases[[nm]][[p]])
+      if (startsWith(r, "log_")) log(x) else x
+    }, numeric(1L))
+    stats::setNames(v, paste0(nm, ".", rows$r))
+  }))
+}

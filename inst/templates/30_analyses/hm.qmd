@@ -895,14 +895,17 @@ if (length(.no_se)) {
 The model as PROC HAZARD's listing states it before the final fit, one row per
 shape and rate of each phase, laid out as the `hz` job's table of the same name.
 `Specified` is the `hz` estimate this job takes, and `Used` the value the
-reported fit starts from: the same for stage 1, and stage 1's estimate for stage
-2, with a `*` where the two differ. `Estimated?` is `No` for a shape the reported
-fit holds at its `hz` value, as SAS's `fixthalf fixnu fixm fixeta` do; each
-phase's rate is always estimated. A rate's start is rescaled inside the fit by
-Conservation of Events, which TemporalHazard does not report, so its `Used` is
-the `hz` or stage 1 value, without the `*` or `#` SAS adds. The covariates
-are not listed here: they appear, each in its phase, in the Parameter Estimate
-Summary below.
+reported fit is started from, with a `*` where the two differ. Stage 1 is given
+no start: its shapes are held at the `hz` estimates, and TemporalHazard starts
+each rate at 0.1, so the rates carry a `*`. Stage 2 starts from stage 1's
+estimates. The final pass refits the stage it pools on each imputation from that
+stage's estimates, and `Used` shows them. `Estimated?` is `No` for a shape the
+reported fit holds at its `hz` value, as SAS's `fixthalf fixnu fixm fixeta` do;
+each phase's rate is always estimated. With `conserve = TRUE` in the fit's
+control, Conservation of Events also rescales the rates inside the fit, which
+TemporalHazard does not report, so `Used` is the start before that, without the
+`#` SAS adds. Of `n_starts` restarts, `Used` is the first, the one not perturbed. The covariates are not listed here:
+they appear, each in its phase, in the Parameter Estimate Summary below.
 
 ```{r}
 #| label: tbl-model-spec
@@ -911,9 +914,18 @@ Summary below.
 .stage <- if (!is.null(reported$fit$pooled)) reported$fit$pooled$stage else
   hvtiRtemplates:::.hm_pooled_stage(reported, stage1, stage2)
 .phases_reported <- if (is.null(reported$fit$phases)) reported$spec$phases else reported$fit$phases
-model_spec <- hvtiRtemplates:::.hz_model_spec(
-  .phases_reported, coef(hz_fit), if (.stage == "stage2") coef(stage1) else coef(hz_fit)
-)
+# The start each path hands hazard(): the pool refits from the pooled stage's own estimates
+# (fit-imputations), stage 2 from stage 1's (edit-fit), and stage 1, given none, from
+# TemporalHazard's assembled start, its shapes held at hz's.
+.theta_of <- function(f) stats::setNames(f$fit$theta, names(coef(f)))
+.used <- if (!is.null(reported$fit$pooled)) {
+  .theta_of(if (.stage == "stage1") stage1 else stage2)
+} else if (.stage == "stage2") {
+  .theta_of(stage1)
+} else {
+  hvtiRtemplates:::.hm_model_start(fit_env$ph1)
+}
+model_spec <- hvtiRtemplates:::.hz_model_spec(.phases_reported, coef(hz_fit), .used)
 knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
 ```
 

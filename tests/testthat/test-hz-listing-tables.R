@@ -157,3 +157,16 @@ test_that(".hm_summary_display prints hm's estimates in the listing's layout, la
   ts$phase <- c("one", "one", "two")
   expect_identical(hvtiRtemplates:::.hm_summary_display(ts)$Phase, c("one:", "", "two:"))
 })
+
+test_that(".hm_model_start assembles the start hazard() builds when given no theta", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- list(early = TemporalHazard::hzr_phase("cdf", t_half = 0.4, nu = 1.5, m = 0),
+                 late = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 2, alpha = 1, eta = 0.7))
+  start <- hvtiRtemplates:::.hm_model_start(phases)
+  expect_equal(start[["early.log_mu"]], log(0.1))
+  expect_equal(start[["early.log_t_half"]], log(0.4))
+  expect_equal(start[["early.nu"]], 1.5)
+  expect_equal(start[["late.log_tau"]], 0)
+  expect_equal(start[["late.gamma"]], 2)
+  expect_equal(hvtiRtemplates:::.hm_model_start(phases, mu_start = 0.03)[["late.log_mu"]], log(0.03))
+})
