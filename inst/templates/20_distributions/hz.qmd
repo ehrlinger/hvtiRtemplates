@@ -1816,8 +1816,8 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-log.png"), "figur
 
 ```{r}
 #| label: fig-hazard-log
-#| fig-cap: "Hazard of the reported fit, in percent per unit of time, with its 68% limits (dotted), both axes logarithmic and drawn to the same
-#|   scale."
+#| fig-cap: "Hazard of the reported fit, in percent per unit of time, with its 68% limits (dotted), both axes
+#|   logarithmic and drawn to the same scale."
 # The hazard above, where the early phase's fall from the operation and the
 # late phase's rise both show as straight runs rather than a spike and a
 # flat line. %hazplot drew it on log time and log hazard both.
