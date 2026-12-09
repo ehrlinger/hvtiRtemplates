@@ -129,6 +129,24 @@ test_that(".hm_imputations() refuses a copy whose observed covariates are not hz
   expect_error(.hm_imputations(d, flagged, "id", ".imp", "time", "x1"), "`ms_x1` in imputation 1 flags other cells")
 })
 
+test_that(".hm_imputations() wants every copy to flag the same cells, and every flag present, when hz has none", {
+  # John's case on #771: hz's x is (3, 4) with no flag; each copy changes the other value and flags it.
+  d <- data.frame(id = 9001:9002, time = c(1, 2), x = c(3, 4))
+  stack <- data.frame(id = rep(9001:9002, 2L), .imp = rep(1:2, each = 2L), time = rep(c(1, 2), 2L),
+                      x = c(30, 4, 3, 40), ms_x = c(TRUE, FALSE, FALSE, TRUE))
+  expect_error(.hm_imputations(d, stack, "id", ".imp", "time", "x"),
+               "`ms_x` in imputation 2 flags other cells than in imputation 1")
+  # The same filled cell in both copies is one pattern, and its values may differ.
+  same <- stack
+  same$x <- c(30, 4, 31, 4)
+  same$ms_x <- c(TRUE, FALSE, TRUE, FALSE)
+  expect_length(.hm_imputations(d, same, "id", ".imp", "time", "x"), 2L)
+  # A missing flag cannot say whether its value was filled.
+  holed <- same
+  holed$ms_x[[4]] <- NA
+  expect_error(.hm_imputations(d, holed, "id", ".imp", "time", "x"), "`ms_x` in imputation 2 is missing for 1")
+})
+
 test_that(".hm_imputations() never names a patient when it refuses a copy", {
   d <- data.frame(id = c(73500003L, 73500001L, 73500002L), time = c(1, 2, 3), x1 = c(0.1, 0.2, 0.3))
   stack <- data.frame(id = rep(73500001:73500003, 2L), .imp = rep(1:2, each = 3L), time = rep(c(2, 3, 1), 2L),

@@ -40,9 +40,11 @@
 # twice, an outcome column that differs from d's (the outcome is never imputed),
 # a covariate absent from the copies or still missing in one, or a covariate
 # whose observed values differ from d's. A value may differ only where the
-# copy's ms_ flag says it was filled, and where d carries the flag too, as the
-# mean-imputed data does, the two must flag the same cells. No message names a
-# patient: a render log is no place for an identifier.
+# copy's ms_ flag says it was filled. Every copy must flag the same cells, since
+# copies of one imputation share one pattern of missing values, and where d
+# carries the flag too, as the mean-imputed data does, d must flag those cells
+# as well. No message names a patient: a render log is no place for an
+# identifier.
 .hm_imputations <- function(d, stack, id, imputation, outcome, covariates, prefix = "ms_") {
   absent <- setdiff(c(id, imputation, outcome, covariates), names(stack))
   if (length(absent)) {
@@ -54,6 +56,8 @@
     stop("The imputed data hold ", length(imps), " imputation, and pooling needs at least two. Set M in the mi job.",
          call. = FALSE)
   }
+  # Each covariate's filled cells in the first copy, which every later copy must match.
+  pattern <- list()
   copies <- lapply(imps, function(i) {
     rows <- stack[stack[[imputation]] == i, , drop = FALSE]
     twice <- unique(rows[[id]][duplicated(rows[[id]])])
@@ -78,7 +82,9 @@
       stop("Imputation ", i, " still has missing values in ", paste0("`", open, "`", collapse = ", "),
            ". Impute them in the mi job, or leave them out of COVARIATES.", call. = FALSE)
     }
-    for (v in covariates) .hm_check_observed(d, rows, v, i, prefix)
+    for (v in covariates) {
+      pattern[[v]] <<- .hm_check_observed(d, rows, v, i, prefix, pattern[[v]], imps[[1L]])
+    }
     rownames(rows) <- NULL
     rows
   })
@@ -94,12 +100,21 @@
 }
 
 # A covariate's observed values in one copy against d's. Cells the copy flags as
-# filled may differ; every other cell must hold d's value. Where d flags its own
-# filled cells, the two sets of flags must agree, or the copy was imputed from
-# another pattern of missing values.
-.hm_check_observed <- function(d, rows, v, i, prefix) {
+# filled may differ; every other cell must hold d's value. The copy's flags must
+# be complete, must match `ref`, the cells the first copy (`ref_i`) flags, and,
+# where d flags its own filled cells, must match d's, or the copy was imputed
+# from another pattern of missing values. Returns the cells the copy flags.
+.hm_check_observed <- function(d, rows, v, i, prefix, ref = NULL, ref_i = NULL) {
   flag <- paste0(prefix, v)
+  if (flag %in% names(rows) && anyNA(as.logical(rows[[flag]]))) {
+    stop("`", flag, "` in imputation ", i, " is missing for ", sum(is.na(as.logical(rows[[flag]]))), " of hz's ",
+         "patients, so it cannot say which values were filled: run the mi job again.", call. = FALSE)
+  }
   filled <- if (flag %in% names(rows)) as.logical(rows[[flag]]) %in% TRUE else rep(FALSE, nrow(rows))
+  if (!is.null(ref) && !identical(filled, ref)) {
+    stop("`", flag, "` in imputation ", i, " flags other cells than in imputation ", ref_i, ", so the copies were not ",
+         "imputed from one pattern of missing values: run the mi job again.", call. = FALSE)
+  }
   if (flag %in% names(d) && !identical(filled, as.logical(d[[flag]]) %in% TRUE)) {
     stop("`", flag, "` in imputation ", i, " flags other cells than the data hz fitted, so the copy was imputed ",
          "from another pattern of missing values: run the mi job on the data hz read.", call. = FALSE)
@@ -114,7 +129,7 @@
     stop("`", v, "` in imputation ", i, " differs from the data hz fitted where it does not flag a value as filled, ",
          "so the copy is from another version of the data: run the mi job on the data hz read.", call. = FALSE)
   }
-  invisible(TRUE)
+  filled
 }
 
 # Rubin's rules over the free parameters of fits of one model. Each fit's
