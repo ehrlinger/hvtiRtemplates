@@ -5,6 +5,29 @@
 # on the scale they are estimated on, where each phase's mu is a log, and the
 # calibration averages each patient's predictions across the copies.
 
+# The registered datasets the imputed data came from must be the ones hz's data
+# came from: the parents an mi job records, or hz's dataset itself when hz fitted
+# the data the mi job read. `cfg` is the study configuration.
+.hm_check_imputed_parents <- function(cfg, hz_dataset, imputed) {
+  canonical <- function(x) sub("^built$", "study", as.character(x))
+  parents_of <- function(name) {
+    name <- canonical(name)
+    if (identical(name, "study")) NULL else canonical(unlist(cfg$additional_datasets[[name]]$parents))
+  }
+  have <- parents_of(imputed)
+  if (!length(have)) {
+    stop("`", imputed, "` records no dataset it was made from, so nothing shows it came from the data hz fitted. ",
+         "Register it by rendering the mi job with REGISTER <- TRUE.", call. = FALSE)
+  }
+  want <- parents_of(hz_dataset)
+  if (!length(want)) want <- canonical(hz_dataset)
+  if (!setequal(have, want)) {
+    stop("`", imputed, "` was made from ", paste0("`", sort(have), "`", collapse = ", "), ", and the data hz fitted ",
+         "from ", paste0("`", sort(want), "`", collapse = ", "), ". Run the mi job on the data hz read.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # The copies of hz's rows in a stacked imputed dataset. `d` is the data hz
 # fitted, one row per patient; `stack` holds every copy, numbered in
 # `imputation`. Returns one data frame per copy, its rows in d's order, with
@@ -12,7 +35,11 @@
 # read from the ms_ flags the mi job writes. Stops on anything that would make
 # the copies another cohort: a patient of hz's missing from a copy or in it
 # twice, an outcome column that differs from d's (the outcome is never imputed),
-# or a covariate absent from the copies or still missing in one.
+# a covariate absent from the copies or still missing in one, or a covariate
+# whose observed values differ from d's. A value may differ only where the
+# copy's ms_ flag says it was filled, and where d carries the flag too, as the
+# mean-imputed data does, the two must flag the same cells. No message names a
+# patient: a render log is no place for an identifier.
 .hm_imputations <- function(d, stack, id, imputation, outcome, covariates, prefix = "ms_") {
   absent <- setdiff(c(id, imputation, outcome, covariates), names(stack))
   if (length(absent)) {
@@ -28,13 +55,12 @@
     rows <- stack[stack[[imputation]] == i, , drop = FALSE]
     twice <- unique(rows[[id]][duplicated(rows[[id]])])
     if (length(twice)) {
-      stop("Imputation ", i, " holds ", length(twice), " patient(s) more than once, the first ", twice[[1L]], ".",
-           call. = FALSE)
+      stop("Imputation ", i, " holds ", length(twice), " patient(s) more than once.", call. = FALSE)
     }
     at <- match(d[[id]], rows[[id]])
     if (anyNA(at)) {
-      stop("Imputation ", i, " is missing ", sum(is.na(at)), " of the ", nrow(d), " patients hz fitted, the first ",
-           d[[id]][is.na(at)][[1L]], ". Run the mi job on the data hz read.", call. = FALSE)
+      stop("Imputation ", i, " is missing ", sum(is.na(at)), " of the ", nrow(d), " patients hz fitted. Run the mi ",
+           "job on the data hz read.", call. = FALSE)
     }
     rows <- rows[at, , drop = FALSE]
     for (v in outcome) {
@@ -49,6 +75,7 @@
       stop("Imputation ", i, " still has missing values in ", paste0("`", open, "`", collapse = ", "),
            ". Impute them in the mi job, or leave them out of COVARIATES.", call. = FALSE)
     }
+    for (v in covariates) .hm_check_observed(d, rows, v, i, prefix)
     rownames(rows) <- NULL
     rows
   })
@@ -61,6 +88,30 @@
     0
   }
   copies
+}
+
+# A covariate's observed values in one copy against d's. Cells the copy flags as
+# filled may differ; every other cell must hold d's value. Where d flags its own
+# filled cells, the two sets of flags must agree, or the copy was imputed from
+# another pattern of missing values.
+.hm_check_observed <- function(d, rows, v, i, prefix) {
+  flag <- paste0(prefix, v)
+  filled <- if (flag %in% names(rows)) as.logical(rows[[flag]]) %in% TRUE else rep(FALSE, nrow(rows))
+  if (flag %in% names(d) && !identical(filled, as.logical(d[[flag]]) %in% TRUE)) {
+    stop("`", flag, "` in imputation ", i, " flags other cells than the data hz fitted, so the copy was imputed ",
+         "from another pattern of missing values: run the mi job on the data hz read.", call. = FALSE)
+  }
+  same <- function(x, y) {
+    if (is.factor(x) || is.character(x) || is.factor(y) || is.character(y)) {
+      return(identical(as.character(x), as.character(y)))
+    }
+    isTRUE(all.equal(as.numeric(x), as.numeric(y), check.attributes = FALSE))
+  }
+  if (!same(rows[[v]][!filled], d[[v]][!filled])) {
+    stop("`", v, "` in imputation ", i, " differs from the data hz fitted where it does not flag a value as filled, ",
+         "so the copy is from another version of the data: run the mi job on the data hz read.", call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 # Rubin's rules over the free parameters of fits of one model. Each fit's
@@ -122,14 +173,24 @@
 # The pooled model as a fit hs can read: the first imputation's fit with the
 # pooled estimates and their total variance in place. Its stored data are that
 # imputation's, which no prediction for a new patient reads. It has no
-# likelihood of its own, so its objective is NA.
-.hm_pooled_fit <- function(fits, pool) {
+# likelihood of its own, so its objective is NA. `stage` names the model pooled.
+.hm_pooled_fit <- function(fits, pool, stage = "stage1") {
   fit <- fits[[1L]]
   fit$fit$theta <- pool$theta
   fit$fit$vcov <- pool$vcov
   fit$fit$objective <- NA_real_
-  fit$fit$pooled <- list(m = pool$m, method = "Rubin's rules over the free parameters, shapes held at hz")
+  fit$fit$pooled <- list(m = pool$m, stage = stage, method = "Rubin's rules over the free parameters")
   fit
+}
+
+# Which stage's model the final pass pools: the one `reported` names. Anything
+# else is refused, since the pool refits the model on each copy and needs to
+# know which model that is.
+.hm_pooled_stage <- function(reported, stage1, stage2) {
+  if (identical(reported, stage1)) return("stage1")
+  if (identical(reported, stage2)) return("stage2")
+  stop("The final pass pools the model `reported` names, and it is neither stage1 nor stage2. Set ",
+       "`reported <- stage1` or `reported <- stage2` in the edit-reported chunk.", call. = FALSE)
 }
 
 # Every fit converged, with a finite variance for each free parameter, or the
