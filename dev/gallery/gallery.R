@@ -114,9 +114,14 @@ gallery_study <- function(root) {
 # renders one job again with a choice changed, such as hm's PASS. `done` holds
 # the files of the jobs scaffolded so far, by gallery name. When the job it
 # renders again is not among them, as when `only` selects one hm pass, the job
-# file an earlier build left in the study is used.
+# file an earlier build left in the study is used. A job marked `reuse` was
+# scaffolded by an earlier job's prepare, as bh's runs hm's selection runner,
+# and is taken as it stands when its file exists.
 gallery_job <- function(root, name, spec, done = list(), jobs = gallery_jobs()) {
-  if (!is.null(spec$again)) {
+  reused <- if (isTRUE(spec$reuse)) gallery_job_file(root, name, spec)
+  if (!is.null(reused)) {
+    job <- reused
+  } else if (!is.null(spec$again)) {
     job <- done[[spec$again]] %||% gallery_job_file(root, spec$again, jobs[[spec$again]])
     if (is.null(job)) {
       stop("Gallery job ", name, " renders ", spec$again, " again, and ", spec$again,

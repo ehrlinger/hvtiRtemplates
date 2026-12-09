@@ -63,9 +63,9 @@ goes on in this order:
    it only after the runner has finished; without the runner's file, its
    Selection section reports "not run".
 
-After `hm`'s first pass, on the mean-imputed data, `bh` bootstraps the screen
-on the same data and this job's shapes, and its ranking goes to `hm`'s check
-pass. Multiple imputation and `hm`'s final pass come last.
+After `hm`'s runner, and before its first pass, `bh` bootstraps the screen on
+the mean-imputed data and this job's shapes, and its ranking goes to `hm`'s
+check pass. Multiple imputation and `hm`'s final pass come last.
 
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They

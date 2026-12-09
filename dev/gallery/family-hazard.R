@@ -103,9 +103,14 @@ hm_runner_choices <- list(
   )
 )
 
-# hm's first pass: the companion SAS job, then the selection runner, whose
-# hm-selection.rds the report prints and bh screens.
-hm_first <- function(root, job) {
+# hm's selection runner runs before bh, which screens the candidates it saves
+# in hm-selection.rds, and before hm's first pass, which prints its screen.
+# The runner sits beside hm's job, so bh's prepare scaffolds hm when no build
+# has yet, writes the companion SAS job, and runs the runner. The hm-first
+# entry then renders that job file (`reuse`).
+hm_selection <- function(root) {
+  spec <- list(template = "hm", subject = "dead", type = "hz")
+  job <- gallery_job_file(root, "hm-first", spec) %||% add_job("hm", "dead", "hz", root = root)
   hazard_write_sas(root)
   runner <- bootstrap_runner(job)
   set_choices(runner, hm_runner_choices)
@@ -130,6 +135,7 @@ bh_runner_choices <- list(
 )
 
 bh_screen <- function(root, job) {
+  hm_selection(root)
   runner <- bootstrap_runner(job)
   set_choices(runner, bh_runner_choices)
   # mclapply() forks, which Windows cannot; run the chunks one after another there.
@@ -287,16 +293,12 @@ gallery_family(
     ))),
     hz = list(subject = "dead", type = "hz", prepare = hazard_chain_counts,
               choices = c(hazard_chain_rows, hazard_hz_choices)),
-    # hm, bh, hp and hs-setup take the data, rows, ID, time and event from
+    # bh, hm, hp and hs-setup take the data, rows, ID, time and event from
     # hz.rds. Their counts too: hz.rds carries hz's EXPECTED, so they set none
-    # (#177). hm renders three times, one job file at three PASS settings; its
+    # (#177). The order is Andrew's: hm's selection runner, then bh on the
+    # mean-imputed data, then hm's passes. hm renders three times, one job file at three PASS settings; its
     # first and check passes keep copies of their reports, and the final pass
     # is the gallery's hm page.
-    "hm-first" = list(
-      template = "hm", subject = "dead", type = "hz", prepare = hm_first,
-      # SAS_JOB already names analyses/hm.dead.sas, which prepare() writes.
-      choices = list()
-    ),
     bh = list(
       subject = "dead", type = "hz", prepare = bh_screen,
       choices = list(
@@ -312,6 +314,9 @@ gallery_family(
         )
       )
     ),
+    # hm's first pass, after bh: bh's prepare scaffolded this job and ran its
+    # selection runner. SAS_JOB already names analyses/hm.dead.sas, written then.
+    "hm-first" = list(template = "hm", subject = "dead", type = "hz", reuse = TRUE, choices = list()),
     "hm-check" = list(template = "hm", subject = "dead", type = "hz", again = "hm-first",
                       choices = list("^PASS <- \"" = "PASS <- \"check\"")),
     # The final pass pools the M copies the datasets family's mi job registers.

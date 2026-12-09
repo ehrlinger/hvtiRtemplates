@@ -125,7 +125,8 @@ each one does.
 # with its extension, such as "match_set.rds", reads an unregistered file from
 # the study's datasets folder, and marks the report a draft.
 # In the hazard chain (ac, hz, hm), name "imputed_mean", the mean-imputed data
-# an `mi` job writes, so this job describes the rows hz and hm fit.
+# an `mi` job writes, so this job describes the rows hz and hm fit. hp stops
+# when ac and hz read different data, so name the same DATASET in both.
 DATASET <- "built"
 # MIGRATE-END: ac-data
 
