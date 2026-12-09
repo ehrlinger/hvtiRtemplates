@@ -54,9 +54,9 @@ significant.
    `Rscript <folder>/hm.<subject>.<type>.runner.R` from a terminal at the study
    root and leave that window open until it finishes. The runner's opening
    comments give both commands in full.
-3. `bh`, the bootstrap of the screen, on the mean-imputed data and `hz`'s
+3. This job's first pass, `PASS <- "first"`, on the mean-imputed data.
+4. `bh`, the bootstrap of the screen, on the same mean-imputed data and `hz`'s
    shapes. It ranks the candidates by how often the screen selects them.
-4. This job's first pass, `PASS <- "first"`, on the same mean-imputed data.
 5. This job's check pass, `PASS <- "check"`, with `COVARIATES` revised against
    `bh`'s ranking: forced in, left out, or kept. This step can repeat.
 6. Multiple imputation, then this job's final pass, `PASS <- "final"`, on the
@@ -64,10 +64,9 @@ significant.
    file, so none overwrites another.
 
 The mean-imputed data is `imputed_mean`, which an `mi` job writes with
-`METHOD <- "mean"` before `ac` runs. This job reads the dataset `hz` fitted,
-so `hz` names `imputed_mean` as its `DATASET`, and the first and check passes
-follow. `ac` names it too, only because `hp` checks that `ac` and `hz` read the
-same data. The Cohort section says
+`METHOD <- "mean"` before `ac` runs. This job reads
+the dataset `hz` fitted, so `ac` and `hz` name `imputed_mean` as their
+`DATASET`, and the first and check passes follow. The Cohort section says
 which data each pass fits. The final pass fits the model to each copy of the
 multiply imputed data, `imputed_mi`, which an `mi` job writes with
 `METHOD <- "mice"` or `"rf"`, and pools the fits by Rubin's rules: the

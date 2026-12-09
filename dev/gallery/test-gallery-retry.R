@@ -144,15 +144,3 @@ test_that("an again job selected alone renders the job file already in the study
     expect_true(any(grepl(sprintf("^PASS <- \"%s\"", want), readLines(first))), label = pass)
   }
 })
-
-# bh's prepare scaffolds hm's job to run its selection runner before bh, so the
-# hm-first entry renders that file rather than asking add_job() for a second
-# one, which it refuses.
-test_that("a reuse job renders the job file an earlier prepare scaffolded", {
-  first <- gallery_job_file(root, "hm-first", gallery_jobs()[["hm-first"]])
-  expect_false(is.null(first))
-  b <- build("hm-first", function(job, n) write_report(job))
-  expect_identical(counter$n, 1L)
-  expect_true(is.na(b$error))
-  expect_identical(basename(b$report), "hm-first.html")
-})

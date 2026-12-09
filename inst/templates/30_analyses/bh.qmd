@@ -35,12 +35,11 @@ format:
      does not. Replace this comment with that text. -->
 
 This job **does not fit the final model**. It screens, and its ranking goes
-back to `hm`, which fits the multivariable model. The order is `ac`, `hz` on the
-mean-imputed data, and `hm`'s selection runner, whose stepwise screen this job
-bootstraps; then this job on the same mean-imputed data and `hz`'s shapes; then
-`hm`'s first pass, and its check pass on the covariates the analyst chose with
-this ranking in hand, which can repeat; then multiple imputation, and `hm`'s
-final pass on the imputed data.
+back to `hm`, which fits the multivariable model. The order is `ac`, `hz`, then
+`hm`'s first pass on the mean-imputed data, with its runner's stepwise screen;
+then this job on the same mean-imputed data and `hz`'s shapes; then `hm`'s check
+pass, on the covariates the analyst chose with this ranking in hand, which can
+repeat; then multiple imputation, and `hm`'s final pass on the imputed data.
 
 ⚠️ **The ranking informs that choice; it does not make it.** Do not describe
 this job's retained set as the model `hm` fits unless `hm`'s `COVARIATES` are

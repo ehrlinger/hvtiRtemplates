@@ -28,7 +28,7 @@ knitr::opts_chunk$set(eval = FALSE)
 <svg viewBox="0 0 660 300" role="img" aria-labelledby="hz-chain-title" style="width: 100%; height: auto; color: inherit;"
      xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="13">
   <title id="hz-chain-title">The hazard chain: ac and hz feed hp; hz feeds hm; hm feeds the hs jobs; bh ranks
-    the candidates after hm's runner and before hm's first pass</title>
+    the candidates between hm's first pass and its check pass</title>
   <defs>
     <marker id="hz-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
@@ -75,8 +75,8 @@ knitr::opts_chunk$set(eval = FALSE)
   </g>
 </svg>
 <figcaption>Each arrow is a file one job saves and another reads, in the set's own folder. <code>bh</code>
-is dashed because no file passes from it: it ranks the candidates after <code>hm</code>'s runner, and the analyst
-carries that ranking to <code>hm</code>'s check pass.</figcaption>
+is dashed because no file passes from it: the analyst carries its ranking from <code>hm</code>'s first pass
+to its check pass.</figcaption>
 </figure>
 ```
 
@@ -227,16 +227,16 @@ reason as `hm`'s: they predict for the patients the model was fitted on, as `hm.
   treatment received in `GROUP`. With a single model and `GROUP <- NULL`, it scores a cohort
   through a model fitted on another one.
 
-### Before `hm`'s first pass: the bootstrap screen, `bh`
+### Between two `hm` renders: the bootstrap screen, `bh`
 
 `bh` reports how often each candidate survived stepwise selection across bootstrap resamples. It
 reads a screen its runner saved, `bh.<subject>.<type>.runner.R`, which `add_job()` writes beside
 the report. The candidate pool and the entry and stay levels are set in the runner.
 
-The order, as the group builds a model: `hz` on the mean-imputed data, then `hm`'s runner and its
-stepwise screen; then `bh` on the same mean-imputed data and `hz`'s shapes, which ranks the
-candidates by how often the screen selects them; then `hm`'s first pass; then its check pass, with
-`COVARIATES` revised against that ranking, which can repeat; then multiple imputation, and `hm`'s final pass on the
+The order, as the group builds a model: `hm`'s first pass on the mean-imputed data, with its
+runner's stepwise screen; then `bh` on the same mean-imputed data and `hz`'s shapes, which ranks the
+candidates by how often the screen selects them; then `hm`'s check pass, with `COVARIATES` revised
+against that ranking, which can repeat; then multiple imputation, and `hm`'s final pass on the
 imputed data. `bh` saves its ranking as `bh-ranking.rds`, and `hm`'s check pass prints it beside
 the covariates it fits, after checking that `bh` screened the data `hz` fitted.
 
