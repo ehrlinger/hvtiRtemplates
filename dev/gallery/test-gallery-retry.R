@@ -1,4 +1,4 @@
-# Tests for gallery_build()'s retry after a Quarto CLI crash. dev/ is left out
+# Tests for gallery_build(): its retry after a Quarto CLI crash, and its `again` jobs. dev/ is left out
 # of the package build, so R CMD check never runs these. Run them from the
 # repository root, against a private library (other sessions overwrite the
 # default one):
@@ -83,7 +83,9 @@ test_that("a plain error is not a crash", {
 
 # ---- gallery_build() ---------------------------------------------------------
 root <- suppressMessages(gallery_study(file.path(scratch, "study")))
-first_jobs <- names(gallery_jobs())[1:3]
+# Jobs that render once, through gallery_build()'s render: a finish() hook may
+# render a job itself (mi's draft), and a job rendered `again` needs another first.
+first_jobs <- names(Filter(function(spec) is.null(spec$finish) && is.null(spec$again), gallery_jobs()))[1:3]
 # Counts the renders gallery_build() asks for, so a test can see the retry.
 counter <- new.env()
 build <- function(only, render) {
@@ -118,4 +120,27 @@ test_that("a job error fails at once, with no retry", {
   expect_identical(counter$n, 1L)
   expect_identical(b$retries, 0L)
   expect_true(is.na(b$report))
+})
+
+# hm's check and final passes render hm-first's job file again. `only` can
+# select one of them on its own, so it must find that file in the study rather
+# than only among the jobs this build scaffolded.
+test_that("an again job selected alone names its missing prerequisite", {
+  for (pass in c("hm-check", "hm")) {
+    b <- build(pass, function(job, n) write_report(job))
+    expect_identical(counter$n, 0L, label = pass)
+    expect_match(b$error, "hm-first has not been scaffolded in this study", fixed = TRUE, label = pass)
+  }
+})
+
+test_that("an again job selected alone renders the job file already in the study", {
+  first <- suppressMessages(add_job("hm", "dead", "hz", root = root))
+  for (pass in c("hm-check", "hm")) {
+    b <- build(pass, function(job, n) write_report(job))
+    expect_identical(counter$n, 1L, label = pass)
+    expect_true(is.na(b$error), label = pass)
+    expect_identical(basename(b$report), paste0(pass, ".html"), label = pass)
+    want <- if (pass == "hm") "final" else "check"
+    expect_true(any(grepl(sprintf("^PASS <- \"%s\"", want), readLines(first))), label = pass)
+  }
 })

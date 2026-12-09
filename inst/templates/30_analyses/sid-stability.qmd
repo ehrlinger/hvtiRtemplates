@@ -663,19 +663,32 @@ letters_at <- lapply(stats::setNames(.k_range, .k_range), function(k) {
 #| label: agreement-text
 #| results: asis
 .a <- stab$by_refit$ari_groups
+# The subsamples' ARI with the reported groups, NA when none were drawn.
+.b_ari <- function(f) if (is.null(stab_boot)) NA_real_ else match.fun(f)(stab_boot$by_refit$ari_groups)
 # The ARI summary an ar analysis report quotes, and the paragraph it pastes into
 # its Methods slot. Reword it here when the method changes, not in each study.
 # The file name must not start with "sid-stability-": that prefix marks the refit
 # caches in the same folder.
 hvtiRtemplates:::.save_exhibit(list(refits = REPEATS, ari_median = stats::median(.a), ari_min = min(.a),
-                                    ari_max = max(.a)), "value", set_path("estimates", "ar-sid-stability.rds"))
-hvtiRtemplates:::.methods_text(sprintf(
+                                    ari_max = max(.a), boot_draws = BOOT_REPEATS, boot_fraction = BOOT_FRACTION,
+                                    boot_ari_median = .b_ari("median"), boot_ari_min = .b_ari("min"),
+                                    boot_ari_max = .b_ari("max")),
+                               "value", set_path("estimates", "ar-sid-stability.rds"))
+# With patient subsamples the paragraph says so: the report quotes their results, so its Methods must name them.
+.boot_methods <- if (BOOT_REPEATS > 0) {
+  sprintf(paste(" Stability to the patients was assessed by growing the forests again on %d random subsamples of %.0f%%",
+                "of the patients, drawn without replacement, and measuring each group on the patients each subsample held."),
+          BOOT_REPEATS, 100 * BOOT_FRACTION)
+} else {
+  ""
+}
+hvtiRtemplates:::.methods_text(paste0(sprintf(
   paste("Stability was assessed by growing the clustering forests again %d times with new seeds, holding the data,",
         "imputations and settings fixed, and clustering each refit the same way. Each refit's clusters took the",
         "letter of the reported cluster they overlapped most; its groups were compared with the reported groups",
         "by the adjusted Rand index and, group by group, by the Jaccard index."),
   REPEATS
-))
+), .boot_methods))
 cat("Adjusted Rand index between each refit's groups and the reported groups, median (range) over ",
     REPEATS, " refits: **", stab_q(.a), "**.\n\n", sep = "")
 .gap <- if (length(.a) > 2) max(diff(sort(.a))) else 0
