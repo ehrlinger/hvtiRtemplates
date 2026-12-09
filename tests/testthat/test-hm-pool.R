@@ -1,0 +1,175 @@
+# The final pass of hm fits each copy of the multiply imputed data and pools the
+# fits by Rubin's rules (hm plan, accepted 2026-12-08): one model with its shapes
+# held at hz, the pool over the free parameters, and calibration on each
+# patient's prediction averaged across the copies.
+
+# A stand-in for a fitted hazard object: coef() and vcov() read $fit$theta and $fit$vcov.
+pool_fit <- function(theta, var, fixed = c(FALSE, FALSE, TRUE)) {
+  v <- diag(ifelse(fixed, NA_real_, var))
+  dimnames(v) <- list(names(theta), names(theta))
+  structure(list(fit = list(theta = theta, vcov = v, fixed_mask = fixed, converged = TRUE)), class = "hazard")
+}
+
+pool_fits <- function() {
+  nm <- c("early.log_mu", "early.x1", "early.nu")
+  list(pool_fit(stats::setNames(c(-1.0, 0.30, 1.4), nm), c(0.04, 0.010, 0)),
+       pool_fit(stats::setNames(c(-1.2, 0.36, 1.4), nm), c(0.05, 0.012, 0)),
+       pool_fit(stats::setNames(c(-0.9, 0.27, 1.4), nm), c(0.04, 0.011, 0)))
+}
+
+test_that(".rubin_pool() is Rubin's rules with Barnard-Rubin degrees of freedom, over the free parameters only", {
+  skip_if_not_installed("TemporalHazard")
+  fits <- pool_fits()
+  pool <- .rubin_pool(fits, dfcom = 100)
+  expect_identical(pool$table$parameter, c("early.log_mu", "early.x1"))
+  q <- c(-1.0, -1.2, -0.9)
+  u <- c(0.04, 0.05, 0.04)
+  b <- stats::var(q)
+  t <- mean(u) + (1 + 1 / 3) * b
+  lambda <- (1 + 1 / 3) * b / t
+  df_old <- 2 / lambda^2
+  df_obs <- (101 / 103) * 100 * (1 - lambda)
+  expect_equal(pool$table$estimate[[1]], mean(q))
+  expect_equal(pool$table$se[[1]], sqrt(t))
+  expect_equal(pool$table$df[[1]], df_old * df_obs / (df_old + df_obs))
+  expect_equal(pool$table$riv[[1]], (1 + 1 / 3) * b / mean(u))
+  # The fixed shape is the same in every fit: it keeps its value, and its variance stays NA.
+  expect_equal(pool$theta[["early.nu"]], 1.4)
+  expect_equal(pool$theta[["early.x1"]], mean(c(0.30, 0.36, 0.27)))
+  expect_true(all(is.na(pool$vcov["early.nu", ])))
+  expect_equal(pool$vcov["early.log_mu", "early.log_mu"], t)
+  if (requireNamespace("mice", quietly = TRUE)) {
+    ref <- mice::pool.scalar(q, u, n = 103, k = 3)
+    expect_equal(pool$table$df[[1]], ref$df)
+    expect_equal(pool$table$fmi[[1]], ref$fmi)
+  }
+  # Infinite complete-data degrees of freedom give Rubin's large-sample ones.
+  expect_equal(.rubin_pool(fits)$table$df[[1]], df_old)
+})
+
+test_that(".rubin_pool() refuses fits of different models, a single fit, and a fit with no variance", {
+  skip_if_not_installed("TemporalHazard")
+  fits <- pool_fits()
+  other <- fits
+  names(other[[2]]$fit$theta)[[2]] <- "early.age"
+  expect_error(.rubin_pool(other), "not one model")
+  expect_error(.rubin_pool(fits[1]), "at least two")
+  bare <- fits
+  bare[[3]]$fit$vcov <- NULL
+  expect_error(.rubin_pool(bare), "no variance matrix")
+})
+
+test_that(".hm_pooled_fit() puts the pool in place of the first fit's estimates", {
+  skip_if_not_installed("TemporalHazard")
+  fits <- pool_fits()
+  pool <- .rubin_pool(fits)
+  fit <- .hm_pooled_fit(fits, pool)
+  expect_identical(stats::coef(fit), pool$theta)
+  expect_identical(stats::vcov(fit), pool$vcov)
+  expect_identical(fit$fit$pooled$m, 3L)
+  expect_true(is.na(fit$fit$objective))
+})
+
+test_that(".hm_check_imputation_fits() names the imputation whose fit did not settle or has no variance", {
+  skip_if_not_installed("TemporalHazard")
+  fits <- stats::setNames(pool_fits(), c("1", "2", "3"))
+  expect_true(.hm_check_imputation_fits(fits))
+  stuck <- fits
+  stuck[[2]]$fit$converged <- FALSE
+  expect_error(.hm_check_imputation_fits(stuck), "imputation 2 did not converge")
+  flat <- fits
+  flat[[3]]$fit$vcov["early.x1", "early.x1"] <- -1
+  expect_error(.hm_check_imputation_fits(flat), "imputation 3 has no finite standard error for early.x1")
+})
+
+test_that(".hm_imputations() returns each copy in hz's patient order and checks it is hz's cohort", {
+  d <- data.frame(id = c(3L, 1L, 2L), time = c(1, 2, 3), dead = c(1L, 0L, 1L), x1 = c(0.1, 0.2, 0.3))
+  stack <- data.frame(id = rep(1:4, 2L), .imp = rep(1:2, each = 4L), time = rep(c(2, 3, 1, 9), 2L),
+                      dead = rep(c(0L, 1L, 1L, 0L), 2L), x1 = c(0.2, 0.3, 0.1, 5, 0.2, 0.35, 0.1, 5),
+                      ms_x1 = rep(c(FALSE, TRUE, FALSE, FALSE), 2L))
+  copies <- .hm_imputations(d, stack, "id", ".imp", c("time", "dead"), "x1")
+  expect_named(copies, c("1", "2"))
+  expect_identical(copies[["2"]]$id, d$id)
+  expect_identical(copies[["2"]]$x1, c(0.1, 0.2, 0.35))
+  # One of hz's three patients has x1 filled; patient 4, outside hz's rows, is not counted.
+  expect_equal(attr(copies, "incomplete"), 1 / 3)
+
+  expect_error(.hm_imputations(d, stack[stack$.imp == 1L, ], "id", ".imp", "time", "x1"), "at least two")
+  expect_error(.hm_imputations(d, stack, "id", ".imp", "time", "age"), "no column `age`")
+  expect_error(.hm_imputations(d, stack[-2, ], "id", ".imp", "time", "x1"),
+               "Imputation 1 is missing 1 of the 3 patients hz fitted, the first 2")
+  expect_error(.hm_imputations(d, rbind(stack, stack[1, ]), "id", ".imp", "time", "x1"),
+               "Imputation 1 holds 1 patient\\(s\\) more than once")
+  moved <- stack
+  moved$time[[6]] <- 4
+  expect_error(.hm_imputations(d, moved, "id", ".imp", c("time", "dead"), "x1"), "`time` in imputation 2 differs")
+  open <- stack
+  open$x1[[7]] <- NA
+  expect_error(.hm_imputations(d, open, "id", ".imp", "time", "x1"), "Imputation 2 still has missing values in `x1`")
+})
+
+test_that(".hm_imputation_count() holds m against the percentage of incomplete patients", {
+  expect_match(.hm_imputation_count(20L, 0.12), "That meets the rule", fixed = TRUE)
+  low <- .hm_imputation_count(5L, 0.234)
+  expect_match(low, "callout-warning", fixed = TRUE)
+  expect_match(low, "5 imputations for 23.4% incomplete patients", fixed = TRUE)
+  expect_match(low, "here 24", fixed = TRUE)
+})
+
+test_that("hm's final pass pools a fit to each imputation, and saves the pooled model as the one hs reads", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  root <- pool_study(list(imputed_mi = pool_stack(3L, same = 1L)))
+  data <- concordance_data()
+
+  run <- pool_run(root, data, "imputed_mi")
+  env <- run$env
+  expect_true(any(grepl("The final pass pools the imputations in `imputed_mi`", run$out, fixed = TRUE)))
+  expect_length(env$imputation_fits, 3L)
+  expect_true(all(vapply(env$imputation_fits, function(f) isTRUE(f$fit$converged), logical(1))))
+  # Refilled x1 moves its estimate between the copies, and the pool carries that spread.
+  x1 <- env$pool$table[env$pool$table$parameter == "early.x1", ]
+  expect_gt(stats::sd(env$pool$estimates["early.x1", ]), 0)
+  expect_gt(x1$se^2, mean(vapply(env$imputation_fits, function(f) stats::vcov(f)["early.x1", "early.x1"], 0)))
+  expect_gt(x1$fmi, 0)
+  # The two tables the section shows: the pool, and each copy's estimate beside it.
+  expect_identical(env$pooled_table$parameter, env$pool$table$parameter)
+  expect_named(env$per_imputation, c("parameter", paste0("imputation_", 1:3), "pooled", "between_sd"))
+  # The shapes stay where hz held them in every copy.
+  shapes <- names(stats::coef(env$stage1))[as.logical(env$stage1$fit$fixed_mask)]
+  for (f in env$imputation_fits) expect_identical(stats::coef(f)[shapes], stats::coef(env$stage1)[shapes])
+  saved <- readRDS(hazard_set_path(root, "hm.rds"))
+  expect_identical(saved$pass, "final")
+  expect_identical(stats::coef(saved$reported), env$pool$theta)
+  expect_length(saved$imputations, 3L)
+  expect_identical(saved$pool$m, 3L)
+  # The calibration counts every patient once, with the events of hz's rows.
+  expect_identical(attr(saved$deciles, "overall")$n_included, sum(data$group == "a"))
+  expect_equal(attr(saved$deciles, "overall")$total_events, sum(data$dead[data$group == "a"]))
+  # No patient identifier rides along in the fits.
+  expect_false(hazard_file_holds_any(root, "hm.rds", data$ccfid))
+})
+
+test_that("pooling identical copies gives each copy's fit back, and its calibration is hzr_deciles()'s", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  root <- pool_study(list(imputed_same = pool_stack(2L)))
+  env <- pool_run(root, concordance_data(), "imputed_same")$env
+  one <- env$imputation_fits[[1]]
+  # Each copy's fit restarts at random, so the two agree to the optimizer's tolerance, not to the bit.
+  expect_equal(stats::coef(env$imputation_fits[[2]]), stats::coef(one), tolerance = 1e-5)
+  expect_equal(env$pool$theta, stats::coef(one), tolerance = 1e-5)
+  expect_lt(max(env$pool$table$lambda), 1e-4)
+  ref <- hzr_deciles(.right_censored_fit(one), time = 3, groups = 10)
+  cols <- c("group", "n", "events", "expected", "chi_sq", "mean_cumhaz")
+  expect_equal(as.data.frame(env$dec)[cols], as.data.frame(ref)[cols], tolerance = 1e-4)
+  expect_equal(attr(env$dec, "overall")$chi_sq, attr(ref, "overall")$chi_sq, tolerance = 1e-4)
+})

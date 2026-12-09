@@ -67,9 +67,10 @@ The mean-imputed data is `imputed_mean`, which an `mi` job writes with
 `METHOD <- "mean"` before `ac` runs. This job reads
 the dataset `hz` fitted, so `ac` and `hz` name `imputed_mean` as their
 `DATASET`, and the first and check passes follow. The Cohort section says
-which data each pass fits. Fitting each copy of the multiply imputed data,
-`imputed_mi`, in the final pass and pooling them is not built yet: the final
-pass fits `hz`'s data and says so.
+which data each pass fits. The final pass fits the model to each copy of the
+multiply imputed data, `imputed_mi`, which an `mi` job writes with
+`METHOD <- "mice"` or `"rf"`, and pools the fits by Rubin's rules: the
+Pooling section says how.
 
 Rendering before the runner has finished does not stop: the Selection section
 reports "not run" and the rest of the report is built without it, so render
@@ -175,6 +176,11 @@ EVENT <- NULL
 # hm.rds, so a later pass never overwrites an earlier one, and only "final"
 # writes the hm.rds downstream jobs read. A new job starts at the first pass.
 PASS <- "first"
+
+# The multiply imputed data the final pass pools: the M copies an `mi` job with
+# METHOD "mice" or "rf" registers, stacked and numbered in `.imp`. The first and
+# check passes do not read it.
+IMPUTED <- "imputed_mi"
 
 # MIGRATE-BEGIN: hm-sas
 # EDIT: SAS job and macro holding covariate blocks. NULL for a study with no
@@ -295,7 +301,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 #| label: pass-data
 #| results: asis
 # The data this pass fits, against the data the hm workflow means it to fit.
-cat(hvtiRtemplates:::.hm_pass_dataset(PASS, .up$selection$dataset))
+cat(hvtiRtemplates:::.hm_pass_dataset(PASS, .up$selection$dataset, IMPUTED))
 ```
 
 ```{r}
@@ -652,6 +658,9 @@ stage1 <- fit_env$stage1
 stage2 <- fit_env$stage2
 
 if (!is.null(old_seed)) .GlobalEnv$.Random.seed <- old_seed
+# The final pass fills these in the Pooling section: a fit to each imputation, and their pool.
+imputation_fits <- NULL
+pool <- NULL
 ```
 
 ```{r}
@@ -730,6 +739,94 @@ without a variance matrix gives `hs` no limits to work with.
 ```{r}
 #| label: edit-reported
 reported <- stage1   # EDIT: stage2 if the table above favors it
+```
+
+## Pooling the imputations
+
+The final pass fits the model once to each copy in `IMPUTED`, the data an `mi`
+job filled M times, and pools the fits by Rubin's rules. It is one model in every
+copy: stage 1's, the shapes held at the `hz` values and the covariates free,
+started from stage 1's estimates. Only the covariates' filled values differ
+between the copies, so the spread of an estimate across them is the uncertainty
+the filling adds, and the pooled standard error carries it.
+
+The pool is taken on the scale the parameters are estimated on, where each
+phase's mu is a logarithm and each covariate a log hazard ratio. The pooled
+model replaces the reported fit above for everything that follows: the
+estimates, the calibration, and the `hm.rds` the `hs` jobs read. The stage fits
+above are on the data `hz` fitted and serve as the starting point.
+
+`fmi`, the fraction of missing information, is the share of a parameter's
+variance that the filling contributes. A large one is an estimate the imputation
+moves; read it beside the per-imputation table, where that movement shows.
+
+```{r}
+#| label: fit-imputations
+#| results: asis
+if (PASS != "final") {
+  cat("Not in this pass: the imputations are pooled by the final pass, `PASS <- \"final\"`.\n\n")
+} else {
+  .id <- attr(job_data$record, "selection")$id
+  .stack <- hvtiRtemplates::read_job_data(.cfg, dataset = IMPUTED, id_col = .id, key_cols = c(.id, ".imp"),
+                                          imputation_col = ".imp")
+  .provenance_data <- c(.provenance_data, list(.stack$provenance))
+  .covs <- unique(unlist(COVARIATES))
+  # Each copy's rows in d's order, checked to be hz's patients with hz's outcome.
+  .copies <- hvtiRtemplates:::.hm_imputations(d, .stack$data, .id, attr(.stack$record, "selection")$imputation,
+                                              outcome = c(START, TIME, EVENT, WEIGHT), covariates = .covs)
+  cat(hvtiRtemplates:::.hm_imputation_count(length(.copies), attr(.copies, "incomplete")), "\n\n")
+  old_seed <- if (exists(".Random.seed", .GlobalEnv)) .GlobalEnv$.Random.seed else NULL
+  set.seed(20260827)
+  # Each fit runs in an environment holding only its own data, as the stage fits do, so a
+  # saved fit carries no patient identifier. The response columns are fit_env$dd's.
+  imputation_fits <- lapply(.copies, function(copy) {
+    env <- new.env(parent = globalenv())
+    env$dd <- fit_env$dd
+    env$dd[.covs] <- covariates_to_numeric(copy[.covs], .covs)
+    env$form <- fit_env$form
+    env$phases <- fit_env$ph1
+    env$ctl <- fit_env$ctl1
+    env$wts <- fit_env$wts
+    env$theta0 <- stage1$fit$theta
+    environment(env$form) <- env
+    for (p in names(env$phases)) environment(env$phases[[p]]$formula) <- env
+    local({
+      fit <- suppressWarnings(
+        hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
+               control = ctl)
+      )
+    }, envir = env)
+    env$fit
+  })
+  if (!is.null(old_seed)) .GlobalEnv$.Random.seed <- old_seed
+  hvtiRtemplates:::.hm_check_imputation_fits(imputation_fits)
+  # Barnard and Rubin's degrees of freedom, with the complete data's taken as the rows less the free parameters.
+  pool <- hvtiRtemplates:::.rubin_pool(imputation_fits,
+                                       dfcom = nrow(fit_env$dd) - sum(!as.logical(stage1$fit$fixed_mask)))
+  reported <- hvtiRtemplates:::.hm_pooled_fit(imputation_fits, pool)
+}
+```
+
+```{r}
+#| label: pooled-estimates
+#| results: asis
+# unnumbered: each table is a child chunk with its own label and caption, shown only by the final pass
+if (PASS == "final") {
+  pooled_table <- pool$table
+  pooled_table$p <- hvtiRtemplates:::.format_p(pooled_table$p)
+  per_imputation <- hvtiRtemplates:::.hm_imputation_estimates(pool)
+  .fence <- strrep("`", 3)
+  .child <- function(label, cap, code) {
+    cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), paste0("#| label: ", label),
+                                   paste0("#| tbl-cap: ", encodeString(cap, quote = "\"")), code, .fence),
+                          envir = environment(), quiet = TRUE), sep = "\n")
+  }
+  .child("tbl-pooled", paste0("Free parameters pooled over ", pool$m, " imputations by Rubin's rules, with ",
+                              "Barnard-Rubin degrees of freedom and the fraction of missing information"),
+         "knitr::kable(pooled_table, digits = 4, row.names = FALSE)")
+  .child("tbl-imputation-estimates", "Each imputation's estimate of each free parameter, beside the pooled one",
+         "knitr::kable(per_imputation, digits = 4, row.names = FALSE)")
+}
 ```
 
 ```{r}
@@ -1278,7 +1375,15 @@ predicted risk and compare observed against expected within each group.
 
 # An event at a time of zero, fitted on (0, one day], is counted here at one day:
 # hzr_deciles() and hzr_gof() take only a right-censored response. The model is not refitted.
-dec <- hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
+# The final pass groups by each patient's prediction averaged over the imputations,
+# on the log scale, each imputation's predicted from the pooled estimates.
+dec <- if (is.null(pool)) {
+  hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
+} else {
+  .at_pool <- lapply(imputation_fits, function(f) hvtiRtemplates:::.hm_pooled_fit(list(f), pool))
+  hvtiRtemplates:::.hm_pooled_deciles(lapply(.at_pool, hvtiRtemplates:::.right_censored_fit), time = DECILE_TIME,
+                                      groups = 10)
+}
 
 # print(), NOT knitr::kable(). The print method carries the OVERALL chi-square,
 # its degrees of freedom and its p value -- the one number that answers "does
@@ -1319,6 +1424,7 @@ save_figure(.fig, "hm-calibration")
 # factors the screen may have overlooked -- that statistic has no R equivalent
 # yet, so this checks the FIT rather than the omitted variables. Stated, rather
 # than presented as the same thing.
+# In the final pass `reported` is the pooled model, and this reads it on the first imputation's rows.
 gof <- hzr_gof(hvtiRtemplates:::.right_censored_fit(reported))
 knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
                                            "cum_observed", "cum_expected",
@@ -1333,8 +1439,10 @@ knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
 # `hs` builds patient-level predictions from this model and `bh` bootstraps
 # this screen, both by set. Each pass saves its own file, named in the pass
 # chunk; only the final pass writes the hm.rds the hs jobs read.
+# The final pass adds the fit to each imputation and the pool: `reported` is then the pooled model.
 hm_art <- list(reported = reported, stage1 = stage1, stage2 = stage2,
-               covariates = COVARIATES, audit = audit, deciles = dec, pass = PASS)
+               covariates = COVARIATES, audit = audit, deciles = dec, pass = PASS,
+               imputations = imputation_fits, pool = pool)
 hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   hm_art,
   data = .provenance_data,

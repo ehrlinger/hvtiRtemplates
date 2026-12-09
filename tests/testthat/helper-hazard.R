@@ -470,3 +470,58 @@ skip_hm_runner <- function() {
   withr::local_package("TemporalHazard", .local_envir = parent.frame())
   withr::local_package("hvtiRutilities", .local_envir = parent.frame())
 }
+
+# ---- hm final pass: pooling the imputations (test-hm-pool.R) -------------------
+
+# hz and hm's first stages on group "a" of a study that also registers `imputed`,
+# a stack of copies of the data, as an mi job would. Returns the root.
+pool_study <- function(imputed, .local_envir = parent.frame()) {
+  data <- concordance_data()
+  root <- hazard_study(data, .local_envir = .local_envir)
+  dir <- hvtiRutilities::study_dir("datasets", root)
+  for (name in names(imputed)) {
+    saveRDS(imputed[[name]](data), file.path(dir, paste0(name, ".rds")))
+    suppressWarnings(suppressMessages(
+      hvtiRutilities::register_data(root = root, file = paste0(name, ".rds"), dataset = name, role = "named")
+    ))
+  }
+  root
+}
+
+# Copies of `data`: the first `same` as they are, the rest with x1 refilled for a fifth of the patients.
+pool_stack <- function(m, same = m) {
+  function(data) {
+    withr::local_seed(20261209)
+    filled <- stats::runif(nrow(data)) < 0.2
+    do.call(rbind, lapply(seq_len(m), function(i) {
+      copy <- data
+      if (i > same) copy$x1[filled] <- stats::rnorm(sum(filled))
+      copy$ms_x1 <- filled
+      copy$.imp <- i
+      copy
+    }))
+  }
+}
+
+# hm's final pass on group "a", pooling `imputed`.
+pool_run <- function(root, data, imputed, .local_envir = parent.frame()) {
+  env <- globalenv()
+  before <- ls(env, all.names = TRUE)
+  withr::defer(rm(list = setdiff(ls(env, all.names = TRUE), before), envir = env), envir = .local_envir)
+  rows <- data[data$group == "a", , drop = FALSE]
+  cc <- hvtiRutilities::cohort_counts(rows, event_col = "dead", time_col = "iv_dead")
+  expected <- list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)
+  list2env(as.list(hazard_env(root), all.names = TRUE), envir = env)
+  out <- suppressWarnings(utils::capture.output({
+    hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected, WHERE = quote(group == "a")))
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+                       "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
+                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+    hazard_run("hm", c("set", "edit-study-choices"), env, list(DECILE_TIME = 3, IMPUTED = imputed))
+    env$COVARIATES <- list(early = "x1", late = c("x1", "age"))
+    hazard_run("hm", c("read-upstream", "tbl-data", "pass-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit",
+                       "edit-reported", "fit-imputations", "pooled-estimates", "guard-variance", "tbl-calibration",
+                       "save"), env)
+  }))
+  list(env = env, out = out)
+}

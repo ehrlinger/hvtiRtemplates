@@ -690,13 +690,14 @@ test_that(".hm_pass_dataset() says which data a pass fits, and warns off the dat
     expect_match(off, "This pass fits `built`, not `imputed_mean`", fixed = TRUE)
     expect_match(off, "set `DATASET <- \"imputed_mean\"` in the ac and hz jobs", fixed = TRUE)
   }
-  # The final pass does not pool yet, whatever hz fitted, and says so.
+  # The final pass pools the multiply imputed data, whatever hz fitted, and names both.
   for (ds in c("built", "imputed_mean")) {
     final <- .hm_pass_dataset("final", ds)
-    expect_match(final, "callout-warning", fixed = TRUE)
-    expect_match(final, paste0("The final pass fits hz's data, `", ds, "`"), fixed = TRUE)
-    expect_match(final, "`imputed_mi`", fixed = TRUE)
+    expect_match(final, "callout-note", fixed = TRUE)
+    expect_match(final, "The final pass pools the imputations in `imputed_mi`", fixed = TRUE)
+    expect_match(final, paste0("The stage fits are on `", ds, "`"), fixed = TRUE)
   }
+  expect_match(.hm_pass_dataset("final", "built", "mi_dead"), "pools the imputations in `mi_dead`", fixed = TRUE)
   expect_error(.hm_pass_dataset("Final", "built"), "PASS must be")
 })
 
