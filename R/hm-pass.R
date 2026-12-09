@@ -13,17 +13,17 @@
 # What the pass chunk says about the data a pass fits. hm takes its data from hz,
 # so the dataset is hz's. The first and check passes are meant to fit the
 # mean-imputed data an `mi` job writes, imputed_mean, so that bh resamples the
-# rows those passes fitted. The final pass is meant to fit each copy of the
-# multiply imputed data, imputed_mi, and pool them; until that is built it fits
-# hz's data, and says so.
-.hm_pass_dataset <- function(pass, dataset) {
+# rows those passes fitted. The final pass fits the model to each copy of the
+# multiply imputed data, `imputed` (imputed_mi), and pools them; its stage fits
+# are on hz's data and start the pooled ones.
+.hm_pass_dataset <- function(pass, dataset, imputed = "imputed_mi") {
   .hm_pass_file(pass)
   ds <- paste0("`", dataset, "`")
   if (pass == "final") {
-    return(paste0("::: {.callout-warning}\n## The final pass fits hz's data, ", ds, "\n\n",
-                  "The final pass is meant to fit each copy in `imputed_mi`, the multiply imputed data an `mi` job ",
-                  "writes, and pool them. That step is not built yet, so this render is the model on ", ds,
-                  ", the data the hz job fitted.\n:::\n"))
+    return(paste0("::: {.callout-note}\n## The final pass pools the imputations in `", imputed, "`\n\n",
+                  "It fits the model to each copy in `", imputed, "`, the multiply imputed data an `mi` job writes, ",
+                  "and pools them by Rubin's rules (the Pooling section). The stage fits are on ", ds,
+                  ", the data the hz job fitted, and give each copy's fit its starting values.\n:::\n"))
   }
   if (identical(dataset, "imputed_mean")) {
     return(paste0("::: {.callout-note}\n## This pass fits `imputed_mean`\n\n",
