@@ -646,10 +646,12 @@ if (length(OUTCOMES)) {
   .weighted <- function(dat, w) {
     mw <- hvtiRpropensity::ps_mw_var(dat, treatment_col = group_col, outcome_cols = OUTCOMES, weight_col = w,
                                      n_boot = as.integer(N_BOOT), seed = SEED)$tables$mw_var
-    .summ <- function(k) ifelse(.binary[mw$outcome],
-                                sprintf("%.1f of %.1f (%.1f%%)", mw[[paste0("mean_", k)]] * mw[[paste0("sumwgt_", k)]],
-                                        mw[[paste0("sumwgt_", k)]], 100 * mw[[paste0("mean_", k)]]),
-                                paste0(.fmt(mw[[paste0("mean_", k)]]), " \u00b1 ", .fmt(mw[[paste0("sd_", k)]])))
+    .summ <- function(k) {
+      m <- mw[[paste0("mean_", k)]]
+      w <- mw[[paste0("sumwgt_", k)]]
+      ifelse(.binary[mw$outcome], sprintf("%.1f of %.1f (%.1f%%)", m * w, w, 100 * m),
+             paste0(.fmt(m), " \u00b1 ", .fmt(mw[[paste0("sd_", k)]])))
+    }
     data.frame(outcome = vapply(mw$outcome, .label, character(1)), g0 = .summ(0), g1 = .summ(1),
                estimate = paste0(.fmt(mw$estimate), " \u00b1 ", .fmt(mw$sd)),
                p2_5 = .fmt(mw$p2_5), p16 = .fmt(mw$p16), p50 = .fmt(mw$p50), p84 = .fmt(mw$p84),
