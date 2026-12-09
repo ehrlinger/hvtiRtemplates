@@ -282,20 +282,26 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   if (!file.rename(path, backup)) stop("upgrade_job(): could not set the old job aside as '", backup, "'.", call. = FALSE)
   ok <- FALSE
   runner_moved <- FALSE
+  runner_writing <- FALSE
+  # A runner is removed only once this call has begun writing it, which is after
+  # the old one, often at the same path, is safe in _archive.
   on.exit(if (!ok) {
-    unlink(c(target, report_path, elig$target, if (!is.null(runner$lines)) runner$target))
+    unlink(c(target, report_path, elig$target, if (runner_writing) runner$target))
     file.rename(backup, path)
     if (runner_moved) file.rename(files[[3L]], old_runner)
   }, add = TRUE)
   if (length(old_runner) && !is.null(runner$lines)) {
-    if (!file.rename(old_runner, files[[3L]])) {
+    if (!.move_file(old_runner, files[[3L]])) {
       stop("upgrade_job(): could not set the old runner aside as '", files[[3L]], "'.", call. = FALSE)
     }
     runner_moved <- TRUE
   }
   writeLines(upgraded$lines, target)
   if (!is.null(elig)) writeLines(elig$upgraded$lines, elig$target)
-  if (!is.null(runner$lines)) writeLines(runner$lines, runner$target)
+  if (!is.null(runner$lines)) {
+    runner_writing <- TRUE
+    writeLines(runner$lines, runner$target)
+  }
   writeLines(report, report_path)
   # The job keeps its permissions: a job closed to other readers stays closed.
   Sys.chmod(c(target, report_path, elig$target), mode, use_umask = FALSE)
@@ -661,6 +667,9 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   }
   notes
 }
+
+# file.rename(), named so a test can make the old runner's move to _archive fail.
+.move_file <- function(from, to) file.rename(from, to)
 
 # The runner beside a job, under its current name or its name before 2026-10,
 # or character() when it has none.

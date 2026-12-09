@@ -854,3 +854,18 @@ test_that("upgrade_job() gives a job without a runner the template's", {
   report <- readLines(upgrade_report(upgraded))
   expect_true(any(grepl("had no runner beside it", report, fixed = TRUE)))
 })
+
+test_that("upgrade_job() leaves the job and its runner as they were when the runner cannot be archived", {
+  # Review of #778: the rollback removed the runner at its own path though it had never moved.
+  root <- migration_study_fixture()
+  job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  old_job <- readLines(job)
+  old <- c(readLines(runner), "stray_old_code <- TRUE")
+  writeLines(old, runner)
+  local_mocked_bindings(.move_file = function(from, to) FALSE)
+  expect_error(upgrade_job(job, open = FALSE), "could not set the old runner aside")
+  expect_identical(readLines(runner), old)
+  expect_identical(readLines(job), old_job)
+  expect_length(Sys.glob(file.path(dirname(job), "_archive", "*")), 0L)
+})
