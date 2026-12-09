@@ -34,7 +34,8 @@ test_that("action = 'stop' names the columns and their counts instead of fitting
   d <- data.frame(time = c(1, 2, 3), event = c(1, 0, 1), age = c(NA, 2, NA), ef = c(1, NA, 3))
   expect_error(hvtiRtemplates:::.missing_cases(d, TIME = "time", COVARIATES = c("age", "ef"), action = "stop"),
                paste0("^3 of 3 rows have a missing value in the model's variables: age \\(2\\), ef \\(1\\)[.] ",
-                      "Resolve them in the dataset build, or leave the variable out of COVARIATES[.]$"))
+                      "Resolve them in the dataset build, fill them with an `mi` job and fit hz on its imputed_mean, ",
+                      "or leave the variable out of COVARIATES[.]$"))
   # Nothing missing: no error, and the table is returned as usual.
   expect_identical(hvtiRtemplates:::.missing_cases(d[2L, c("time", "event")], TIME = "time", action = "stop")$Variable,
                    "Complete cases")

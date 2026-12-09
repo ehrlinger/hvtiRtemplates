@@ -148,6 +148,9 @@ Edit these values for this study before rendering.
 # "built" is the study's built dataset, whatever its file is called. A file name
 # with its extension, such as "match_set.rds", reads an unregistered file from
 # the study's datasets folder, and marks the report a draft.
+# In the hazard chain, name "imputed_mean", the mean-imputed data an `mi` job
+# writes: hm fits this job's data, and its first and check passes are meant to
+# fit imputed_mean. "built" serves only when no hm covariate has a missing value.
 DATASET <- "built"
 # MIGRATE-END: hz-data
 
