@@ -228,7 +228,7 @@ job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set 
                                           id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS, reduce = REDUCE,
                                           join_key_cols = JOIN_KEY, one_row_per_patient = TRUE, vars = VARS)
 d <- job_data$data
-.provenance_data <- c(.provenance_data, list(job_data$provenance),
+.provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 .sel <- attr(job_data$record, "selection")
 .id <- .sel$id
