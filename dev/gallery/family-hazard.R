@@ -141,6 +141,14 @@ bh_screen <- function(root, job) {
   if (any(failed)) stop(conditionMessage(runs[[which(failed)[[1L]]]]), call. = FALSE)
 }
 
+# hm's final pass on rows nothing was filled in: hs-concordance's per-group
+# models, on complete cases, and hs-score's start/stop segments, which the pool
+# cannot take. IMPUTED NULL makes the reported stage fit the final model.
+hazard_final_unpooled <- list(
+  "^PASS <- \"" = "PASS <- \"final\"",
+  "^IMPUTED <- \"imputed_mi\"$" = "IMPUTED <- NULL"
+)
+
 # ---- hs-score ----------------------------------------------------------------
 # hs-score scores start/stop segments, so it needs an hz and an hm fitted on
 # them, in a set of their own (subject "dead_segments"). The segments are the
@@ -251,10 +259,12 @@ concordance_upstream <- function(root, job) {
       "^EXPECTED <- (NULL$|list\\(n = NA_integer_)" = concordance_counts(root, g)
     )
     hz <- set_choices(add_job("hz", "dead", g, root = root), c(rows, concordance_hz_choices))
-    # hm takes its counts from this group's hz.rds, so only the SAS job is set.
-    hm <- set_choices(add_job("hm", "dead", g, root = root), list(
+    # hm takes its counts from this group's hz.rds, so only the SAS job is set,
+    # and its final pass, which writes the hm.rds hs-concordance reads. A
+    # group's rows are complete cases on creatinine, so nothing is pooled.
+    hm <- set_choices(add_job("hm", "dead", g, root = root), c(hazard_final_unpooled, list(
       "^SAS_JOB   <- c\\(\"analyses\", \"hm.dead.sas\"\\)$" = "SAS_JOB   <- c(\"analyses\", \"hm.dead_group.sas\")"
-    ))
+    )))
     for (upstream in c(hz, hm)) {
       tryCatch(render_job(upstream, final = TRUE, quiet = TRUE), error = function(e) {
         stop("hs-concordance's upstream ", basename(upstream), " did not render: ", conditionMessage(e), call. = FALSE)
@@ -347,7 +357,7 @@ gallery_family(
     "hm-segments" = list(
       template = "hm", subject = "dead_segments", type = "hz",
       prepare = function(root, job) hazard_write_sas(root),
-      choices = list()
+      choices = hazard_final_unpooled
     ),
     "hs-score" = list(subject = "dead_segments", type = "hz", choices = list(
       "^CARRY <- character\\(\\)$" = "CARRY <- \"creat_pr\""
