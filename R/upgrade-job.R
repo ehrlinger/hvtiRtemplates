@@ -712,11 +712,14 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   }
   lst <- function(x) if (length(x)) paste0("- ", x) else "None."
   head <- c("## Runner", "")
-  switch(r$status,
+  switch(
+    r$status,
     kept = c(head, paste0("The current template has no runner, so ", rel(r$old), " is left as it is."), ""),
     added = c(head, paste0("The old job had no runner beside it; ", rel(r$target), " is the template's, as ",
                            "add_job() writes it. Work its markers before running it."), ""),
-    upgraded = if (!r$changed) c(head, "Already current with the template's runner; left as it is.", "") else {
+    upgraded = if (!r$changed) {
+      c(head, "Already current with the template's runner; left as it is.", "")
+    } else {
       u <- r$u
       c(head,
         paste0("- Old runner: ", rel(backup)),
@@ -737,7 +740,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
           at <- u$comments[[n]] - 2L
           if (length(at)) paste0("`", n, "`, old line", if (length(at) > 1L) "s", " ", paste(at, collapse = ", "))
         }))), "")
-    })
+    }
+  )
 }
 
 .upgrade_report <- function(u, template, old, path, backup, root,
