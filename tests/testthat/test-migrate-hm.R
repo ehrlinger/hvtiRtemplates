@@ -256,7 +256,9 @@ test_that("a refused hm job still carries the translator's notes the report poin
   out <- hm_migrate(c(screen("model"), screen("other")))
   sas <- hm_region(out$job, "hm-sas")
   expect_true(any(grepl("^# EDIT: review these SAS constructs", sas)))
-  expect_true(any(grepl("^#   MOVE", sas)))
+  # Each note is a construct and the reason it was not carried. TemporalHazard 1.4.0 maps MOVE= onto
+  # max_move (#584) and no longer notes it, so this asserts a note, not which one.
+  expect_true(any(grepl("^#   \\S", sas)))
   expect_true(all(hm_template_region("hm-sas") %in% sas))
 })
 
