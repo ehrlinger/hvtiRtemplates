@@ -11,3 +11,14 @@
 * Every log-log figure is drawn with equal units on both axes, so a slope reads as itself: `hz`'s
   log-log hazard and phase-hazard figures join its cumulative-hazard ones, and the
   ln(cumulative hazard) against ln(time) panel of `ac`'s reading page is now drawn the same way.
+* `hz` follows the Dec 9 training's requests. A fit that did not converge, whose Hessian is not positive
+  definite or that has no standard errors says so in a callout beside the fit. A new step refits the model
+  from its own estimates, shows that it converges in a few evaluations, and prints the `theta0` line to paste
+  so the next render and `hm` start at the optimum. The phase comparison names each model's estimated and
+  held parameters. The hazard figure's y axis is no longer cut and runs from just past time zero, so an early
+  hazard that falls from the operation reads apart from one that peaks. The cumulative hazard is split into
+  the total and a figure of its phases. The observed and expected events table moves below the residual
+  figures, beside which expected minus observed and observed against expected now sit side by side. The
+  `noconserve` section says "difference" for what it called a "gap", and names its `excess` column
+  `expected_minus_observed`. A callout asks whether `ONE_DAY` is in TIME's unit when follow-up in that unit
+  would be longer than 60 years or shorter than a week, since `ONE_DAY` is the only place the job learns it.

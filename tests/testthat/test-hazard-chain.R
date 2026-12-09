@@ -624,6 +624,10 @@ test_that("hz compares the reported model with an alternative, by half the chi-s
   out <- paste(suppressWarnings(utils::capture.output(hazard_run("hz", c("alt-model", "alt-verdict"), env))),
                collapse = "\n")
   expect_identical(env$alt$free[2L] - env$alt$free[1L], 1L)
+  # The table names each model's estimated and held parameters, not only their count.
+  expect_false(grepl("MUC", env$alt$estimated[[1L]], fixed = TRUE))
+  expect_match(env$alt$estimated[[2L]], "MUC", fixed = TRUE)
+  expect_identical(lengths(strsplit(env$alt$estimated, ", ", fixed = TRUE)), env$alt$free)
   lr <- 2 * (env$alt$logLik[2L] - env$alt$logLik[1L])
   expect_match(out, sprintf("p = %.4g, half the chi-square p", stats::pchisq(lr, 1, lower.tail = FALSE) / 2),
                fixed = TRUE)

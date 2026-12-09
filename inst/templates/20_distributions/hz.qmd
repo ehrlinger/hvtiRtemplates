@@ -397,6 +397,7 @@ knitr::kable(data.frame(
 if (.zero_n > 0) {
   .how <- if (is.null(ZERO_EVENT_TIME)) {
     paste0("They are fitted as interval-censored between 0 and one day (`ONE_DAY`, ", format(ONE_DAY, digits = 4),
+           if (length(.unit)) paste0(", which reads ", TIME, " in ", .unit),
            "), because `hazard()` drops a time of zero, as PROC HAZARD does. To fit them instead as exact events ",
            "at a fixed time, as SAS jobs often hard-coded them, set `ZERO_EVENT_TIME` in the study choices, ",
            "e.g. `ONE_DAY / 2`.")
@@ -407,6 +408,29 @@ if (.zero_n > 0) {
   }
   cat("\n::: {.callout-warning title=\"", .zero_n, " event(s) at a time of zero\"}\n", .zero_n, " event(s) have a `", TIME,
       "` of exactly zero: as a rule, deaths on the day of operation. ", .how, "\n:::\n\n", sep = "")
+}
+```
+
+```{r}
+#| label: time-unit-check
+#| results: asis
+# unnumbered: a callout, shown only when TIME's range does not fit its unit.
+# The job knows TIME's unit only from ONE_DAY in the study choices: the events at
+# time zero are fitted on (0, ONE_DAY], ZERO_EVENT_TIME is checked against it, and
+# the figures and HORIZONS take their unit from it. Nothing in the data says what
+# the unit is, so a ONE_DAY left in years over times in days fits the events at zero
+# on a day 1/365th as long, and draws every axis in years. Follow-up that would
+# be longer than 60 years, or shorter than a week, in ONE_DAY's unit is
+# a sign of exactly that.
+.span_years <- max(.t, na.rm = TRUE) * ONE_DAY * 365.2425
+if (is.finite(.span_years) && (.span_years > 60 || .span_years < 7 / 365.2425)) {
+  callout_unit <- paste0(
+    "The longest ", TIME, " is ", format(max(.t, na.rm = TRUE), digits = 4), ", which with `ONE_DAY` = ",
+    format(ONE_DAY, digits = 4), if (length(.unit)) paste0(" (", TIME, " in ", .unit, ")"), " is ",
+    format(.span_years, digits = 3), " years of follow-up. Check `ONE_DAY` in the study choices: it is one day in ",
+    TIME, "'s unit, 1 / 365.2425 in years, 12 / 365.2425 in months, 1 in days, and the events at time zero, ",
+    "the axes and HORIZONS all take their unit from it.")
+  cat("\n::: {.callout-warning title=\"Is ONE_DAY in TIME's unit?\"}\n", callout_unit, "\n:::\n\n", sep = "")
 }
 ```
 
@@ -795,6 +819,80 @@ knitr::kable(data.frame(
 ))
 ```
 
+```{r}
+#| label: convergence-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+# Non-convergence is said here, beside the fit, in a callout no reader scrolls
+# past, and not left for the covariance matrix to reveal. A fit that did not
+# converge has estimates, standard errors and figures like any other, and every
+# one of them is where the optimizer stopped, not a maximum.
+.no_se <- !(is.matrix(vcov(fit_det)) && any(is.finite(diag(vcov(fit_det)))))
+if (!isTRUE(fit_det$fit$converged) || !isTRUE(fit_det$fit$pd) || .no_se) {
+  callout("important", "THE REPORTED FIT IS NOT A CONVERGED MAXIMUM", c(
+    paste0("**Do not read the estimates, tests or figures below as results.** ", paste(c(
+      if (!isTRUE(fit_det$fit$converged)) "The optimizer did not converge.",
+      if (!isTRUE(fit_det$fit$pd)) "The Hessian is not positive definite, so the point is not a maximum.",
+      if (.no_se) "No standard errors could be computed."
+    ), collapse = " ")),
+    paste("Usual causes: a shape running to its limit (read the correlation matrix under Estimates for a pair near",
+          "+1 or -1, and a row of zeros in the covariance matrix for the parameter at fault), a phase the data do",
+          "not support, or starting values far from the optimum. Hold the shape, drop the phase, or re-seed",
+          "`theta0`, and render again.")
+  ))
+}
+```
+
+### Fit 1 again: refit from its own estimates
+
+Standard practice is to refit with the converged estimates as the starting
+values. A fit at its optimum then converges in a few evaluations, and `hm`,
+which starts from this job's estimates, runs far faster from them. This refit
+starts the same model from the reported estimates. It should reach the same
+log-likelihood in a handful of evaluations; if it climbs higher, the reported
+fit stopped short of the optimum.
+
+```{r}
+#| label: refit
+fit_refit <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
+                    phases = phases, theta = coef(fit_det), fit = TRUE,
+                    control = list(conserve = TRUE, n_starts = 1, maxit = 2000))
+check_fit(fit_refit, "refit")
+```
+
+```{r}
+#| label: tbl-refit
+#| tbl-cap: "The reported fit, from theta0, against the same model refit from its estimates"
+refit_table <- data.frame(
+  start = c("theta0 (reported)", "the reported estimates"),
+  logLik = c(fit_det$fit$objective, fit_refit$fit$objective),
+  converged = c(isTRUE(fit_det$fit$converged), isTRUE(fit_refit$fit$converged)),
+  function_evaluations = c(.one(fit_det$fit$counts["function"]), .one(fit_refit$fit$counts["function"]))
+)
+knitr::kable(refit_table, digits = c(0, 6, 0, 0), row.names = FALSE)
+```
+
+```{r}
+#| label: refit-verdict
+#| results: asis
+# unnumbered: a callout, not a table
+# The line to paste is printed whatever the outcome: it is the next render's
+# theta0. The same tolerance as the probes in Fit 2 separates a real rise from
+# the optimizer's noise.
+.rise <- fit_refit$fit$objective - fit_det$fit$objective
+.next <- hvtiRtemplates:::.hz_theta_call(if (.rise > 1e-3) fit_refit else fit_det, phases)
+callout(if (.rise > 1e-3) "important" else "tip",
+        if (.rise > 1e-3) "The refit climbed higher: the reported fit stopped short" else "Start the next render here",
+        c(if (.rise > 1e-3) {
+          sprintf(paste("Refit from its own estimates, the model gains %.4g in log-likelihood, so the reported fit",
+                        "was not at its optimum. Paste the line below into the study choices and render again."), .rise)
+        } else {
+          paste("Paste this line over `theta0` in the study choices, so the next render, and `hm` after it, start",
+                "at this optimum.")
+        },
+        paste0("```r\n", .next, "\n```")))
+```
+
 ### Fit 2 — did the starting point matter?
 
 The multiphase likelihood can have more than one optimum, and an optimizer
@@ -1010,17 +1108,20 @@ band, late for a missing constant phase or early for a missing early one. To
 test it, fit the alternative here.
 
 The check is off until `ALT_PHASES` names an alternative, and the report says
-so when it is skipped. That includes a constant phase: the shipped model has an
+so when it is skipped. Its table names, for each model, the parameters it
+estimates and the ones it holds, by their names in the Model Specifications,
+since two models with the same count can free different shapes. That includes a constant phase: the shipped model has an
 early and a late phase, and a constant phase is tested only when you add one
 here.
 
 ```{r}
 #| label: optional-alt-model-choices
 # Optional, and needs no edit: NULL skips the check. To compare a model with a
-# phase added or removed, name its phases and starting values here, in the
-# order hzr_theta_names(ALT_PHASES) gives, for example a constant phase added:
+# phase added or removed, name its phases and starting values here, the values
+# by their SAS names as theta0's are, for example a constant phase added:
 #   ALT_PHASES <- c(phases, list(constant = hzr_phase("constant")))
-#   ALT_THETA  <- c(theta0, log(0.01))  # theta0 already holds the fixed values
+#   ALT_THETA  <- hvtiRtemplates:::.hz_theta(ALT_PHASES, THALF = 0.2, NU = 1, M = 1, MUE = 0.3,
+#                                            MUC = 0.01, MUL = 0.1, ETA = 1)
 ALT_PHASES <- NULL
 ALT_THETA  <- NULL
 ```
@@ -1042,10 +1143,18 @@ if (!is.null(ALT_PHASES)) {
     if (is.null(f$fit$fixed_mask)) stop("The alternative-model check needs TemporalHazard 1.2.13 or later.", call. = FALSE)
     sum(!f$fit$fixed_mask)
   }
+  # Each model's free and held parameters by name, as the Model Specifications
+  # names them: two models with the same count can free different shapes.
+  named <- function(f, held) {
+    nm <- names(coef(f))[if (held) f$fit$fixed_mask else !f$fit$fixed_mask]
+    if (length(nm)) paste(hvtiRtemplates:::.hz_sas_names(nm), collapse = ", ") else "none"
+  }
   alt <- data.frame(
     model  = c("reported", "alternative"),
-    phases = c(length(phases), length(ALT_PHASES)),
+    phases = c(paste(names(phases), collapse = ", "), paste(names(ALT_PHASES), collapse = ", ")),
     free   = c(n_free(fit_det), n_free(fit_alt)),
+    estimated = c(named(fit_det, FALSE), named(fit_alt, FALSE)),
+    held = c(named(fit_det, TRUE), named(fit_alt, TRUE)),
     logLik = c(fit_det$fit$objective, fit_alt$fit$objective),
     converged = c(isTRUE(fit_det$fit$converged), isTRUE(fit_alt$fit$converged))
   )
@@ -1134,18 +1243,13 @@ Conservation of events makes the fitted model expect exactly as many events as
 were observed. This section refits the same model without that constraint, to
 show how much the constraint is doing.
 
-The first table's `excess` column is the expected minus the observed events.
+The table's `expected_minus_observed` column is what its name says: the events the fit expects, less those observed.
 For the conserved fit it is close to zero by design. For the unconserved fit it
 is the number of events the unconstrained model gets wrong. A fraction of one
-event means conservation barely changes the fit. Several events, or a large gap
+event means conservation barely changes the fit. Several events, or a large difference
 between the two log-likelihoods, need not mean conservation is shaping the
 estimates: the two fits may have stopped at two different optima. The
 cross-start check at the end of this section says which.
-
-The second table splits the expected events by phase. The total row should
-match the observed count when conservation was applied; each phase row is how
-many events that phase accounts for, and its share of the total. A phase that
-accounts for almost none has left the model.
 
 ```{r}
 #| label: noconserve
@@ -1206,7 +1310,9 @@ if (!is.null(wts) || !is.null(START)) {
   if (!is.null(wts)) conservation$events <- sum(wts * resp$status)
 }
 conservation$excess <- conservation$sum_lambda - conservation$events
-knitr::kable(conservation, digits = 6)
+# Shown with the difference named for what it is: expected less observed events.
+knitr::kable(stats::setNames(conservation, c("conserve", "applied", "expected", "observed", "expected_minus_observed")),
+             digits = 6)
 if (!conservation$applied[[1L]]) {
   warning("Conservation of Events was asked for and NOT applied to the reported fit (TemporalHazard: ",
           fit_det$spec$control$conserve_disabled_reason, "). ",
@@ -1215,72 +1321,16 @@ if (!conservation$applied[[1L]]) {
 }
 ```
 
-```{r}
-#| label: tbl-expected-events
-#| tbl-cap: "Observed events against the events the reported fit expects, in total and by phase"
-# The table %hazplot printed (PROC MEANS SUM, PLOTG=1): each row's cumulative
-# hazard over the time it was at risk, summed over the rows, is the number of
-# events the model expects. Conservation pins the total to the observed count,
-# so the total row checks the fit and the phase rows say how many events each
-# phase accounts for. A phase expecting almost none has left the model.
-# With START each row is at risk from its start, so it adds H(stop) - H(start).
-# An interval-censored response (Shape B) has no observed event times to count,
-# as %hazplot ran for no weighted or repeated-event fit; the table says so.
-# With WEIGHT both sides carry each row's weight, as the fit conserves them:
-# the observed count is the weighted events, so it need not be a whole number.
-.cum_at <- function(t) {
-  .d <- predict(fit_det, newdata = data.frame(time = t), type = "cumulative_hazard", decompose = TRUE)
-  .d[setdiff(names(.d), "time")]
-}
-.w <- if (is.null(wts)) rep(1, nrow(resp)) else wts
-if ("status" %in% names(resp)) {
-  .stop <- .cum_at(resp$time)
-  .start <- if (is.null(START)) 0 * .stop else .cum_at(resp$start)
-  .expected <- colSums(.w * (.stop - .start))
-  .ph <- setdiff(names(.expected), "total")
-  expected_events <- data.frame(
-    quantity = c("observed", "expected, all phases", paste("expected,", .ph)),
-    count = c(sum(.w * resp$status), .expected[["total"]], unname(.expected[.ph]))
-  )
-  expected_events$share <- expected_events$count / .expected[["total"]]
-  expected_events$share[1L] <- NA_real_
-} else {
-  expected_events <- data.frame(quantity = "not computed", count = NA_real_,
-                                share = NA_real_)
-}
-knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
-```
-
-```{r}
-#| label: expected-events-note
-#| results: asis
-# unnumbered: a callout, not a table
-# An event at time zero is fitted on (0, ONE_DAY], and this table and the
-# expected-minus-observed figure below count it as an exact event at ONE_DAY,
-# as a SAS job counts it at the small positive time it gives it. That is close
-# to the fitted likelihood, not the same, so the report says so beside them.
-if (any(.zero) && "status" %in% names(resp)) {
-  .day <- format(ONE_DAY, digits = 4)
-  .unconserved <- if (conservation$applied[[1L]]) "" else
-    " Conservation was not applied to this fit, so the expected total need not equal the observed count."
-  callout("note", "Events at time zero are counted at one day", paste0(
-    "The ", sum(.zero), " event(s) at a time of zero were fitted as interval-censored on (0, ", .day, "], and this ",
-    "table and the expected-minus-observed figure count them as exact events at ", .day, ", the upper bound of ",
-    "that interval. The counts approximate the fitted likelihood rather than reproduce it.", .unconserved
-  ))
-}
-```
-
-**Is the gap the constraint, or a second optimum?** The two fits above both
+**Is the log-likelihood difference the constraint, or a second optimum?** The two fits above both
 start from `theta0`, and the multiphase likelihood can have more than one
-optimum, so a gap between them can mean either of two things. This check
+optimum, so a difference between them can mean either of two things. This check
 refits each model from the other's estimates: the conserved model from the
 unconserved fit's, and the unconserved model from the conserved fit's.
 
 Read the `vs_reported` column, each fit's log-likelihood minus the reported
 fit's. If the conserved fit started at the unconserved estimates reaches the
-unconserved log-likelihood, conservation costs nothing there, and the gap is a
-second optimum: report the better fit. If it stays below, the gap is the
+unconserved log-likelihood, conservation costs nothing there, and the difference is a
+second optimum: report the better fit. If it stays below, the difference is the
 constraint.
 
 `rises` is how far the unconstrained likelihood climbs in a short step from an
@@ -1298,10 +1348,10 @@ so the verdict reads `rises`, never that flag.
 #
 # Neither cross fit settles it alone, and `converged` cannot referee them.
 # Measured on 2026-12-07: on one study the conserved fit started at the
-# unconserved estimates reached them to 2e-7, so the 0.77 gap from theta0 was two
+# unconserved estimates reached them to 2e-7, so the 0.77 difference from theta0 was two
 # optima (TemporalHazard#754). On wide intervals an unconserved fit started at
 # the conserved estimates stayed there and reported converged with a score of 14
-# (TemporalHazard#787), which shows no gap where the constraint costs 1.4.
+# (TemporalHazard#787), which shows no difference where the constraint costs 1.4.
 cross_fit <- function(conserve, from) {
   f <- try(hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                   phases = phases, theta = from$fit$theta, fit = TRUE,
@@ -1372,7 +1422,7 @@ knitr::kable(cross_table, digits = 6, row.names = FALSE)
 # Two log-likelihoods within `tol_x` are the same optimum, and a rise within it
 # is flat. It is ten times Fit 2's `tol`: a fit near the nu -> 0 ridge moves
 # about 0.002 between starts of one optimum (TemporalHazard#778's data), and the
-# gaps this check separates were 0.77 and 1.42.
+# differences this check separates were 0.77 and 1.42.
 tol_x <- 0.01
 ll <- cross_table$logLik
 up <- cross_table$rises[3:4]
@@ -1395,11 +1445,11 @@ knitr::kable(data.frame(
              if (anyNA(ll)) "not computed" else format(cost, digits = 4))
 ), row.names = FALSE)
 if (!conservation$applied[[1L]]) {
-  callout("note", "No gap to explain",
+  callout("note", "No difference to explain",
           "Conservation was not applied to the reported fit, so the conserved and unconserved fits are one model.")
 } else if (anyNA(ll)) {
   callout("caution", "A cross-started fit did not fit",
-          paste("The table shows `NA` for it, so the check cannot say whether the gap is the constraint.",
+          paste("The table shows `NA` for it, so the check cannot say whether the difference is the constraint.",
                 "Raise `maxit` in `noconserve-cross`, or re-seed `theta0`, and render again."))
 } else {
   # The reported fit is not the best conserved optimum: the cross fit beat it.
@@ -1416,7 +1466,7 @@ if (!conservation$applied[[1L]]) {
     ))
   }
   if (cost > tol_x) {
-    callout("important", "The gap is the constraint", c(
+    callout("important", "The difference is the constraint", c(
       sprintf(paste("The unconstrained likelihood reaches %s%.4g above the best conserved fit, and the conserved fit",
                     "started at the unconserved estimates did not follow it there. Conservation is shaping the",
                     "estimates."), if (length(short) || anyNA(up)) "at least " else "", cost),
@@ -1436,9 +1486,9 @@ if (!conservation$applied[[1L]]) {
             sprintf(paste("All four fits reach the same log-likelihood within %g. Conservation does not move the",
                           "estimates, and the start did not matter."), tol_x))
   } else {
-    callout("important", "The gap is a second optimum, not the constraint", c(
+    callout("important", "The difference is a second optimum, not the constraint", c(
       sprintf(paste("The four fits span %.4g in log-likelihood, but the best conserved fit reaches or passes the",
-                    "best unconserved one within %g. Conservation costs nothing at that optimum: the gap is two",
+                    "best unconserved one within %g. Conservation costs nothing at that optimum: the difference is two",
                     "local maxima of the likelihood, not the constraint."), max(ll) - min(ll), tol_x),
       if (cost < -tol_x) {
         sprintf(paste("The best conserved fit is even %.4g above every unconserved fit. The unconstrained",
@@ -1687,19 +1737,22 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-fit.png"), "figure")
 
 ```{r}
 #| label: fig-hazard
-#| fig-cap: "Hazard of the reported fit, in percent per unit of time."
+#| fig-cap: "Hazard of the reported fit, in percent per unit of time, from as near time zero as the fit can be read."
 # The shape the phases add up to, as the SAS listing plots it: an early phase
 # falling from the operation, a late phase rising, and the constant between.
-# A hazard falling from time zero is unbounded there, so the curve starts at
-# the first grid point past zero, and the top of the axis is read past the
-# first 5% of follow-up so that peak does not flatten the rest.
-.haz <- .grid[.grid$time > 0, "time", drop = FALSE]
+# The y axis is not cut (decided 2026-12-09): the curve runs up to where it
+# meets time zero, so an early hazard that falls from the operation reads apart
+# from one that rises to an early peak first. A hazard falling from time zero is
+# unbounded there, so the curve starts just past zero, on points spaced finely
+# over the first 1% of follow-up, where the grid's even steps would miss the turn.
+.t_max <- max(.grid$time)
+.haz <- data.frame(time = sort(unique(c(.t_max * 10^seq(-4, -2, length.out = 40), .grid$time[.grid$time > 0]))))
 .haz$hazard <- 100 * unname(predict(fit_det, newdata = .haz, type = "hazard"))
-.late <- .haz$hazard[.haz$time >= 0.05 * max(.haz$time)]
-.top <- max(pretty(c(0, max(if (length(.late)) .late else .haz$hazard))))
 .fig <- ggplot2::ggplot(.haz, ggplot2::aes(x = .data$time, y = .data$hazard)) +
   ggplot2::geom_line() +
-  ggplot2::coord_cartesian(ylim = c(0, .top)) +
+  # Zero at the corner: both axes start at 0 with no padding below it.
+  ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0, 0.02))) +
+  ggplot2::scale_y_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0, 0.05))) +
   ggplot2::labs(x = .time_lab, y = paste0("Hazard (", .rate_lab, ")")) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-hazard")
@@ -1709,24 +1762,17 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard.png"), "figure")
 
 ```{r}
 #| label: fig-cumhaz
-#| fig-cap: "Cumulative hazard: the reported fit (solid) with its 68% confidence limits (dotted), each phase's share of it
-#|   (dashed, one color per phase), and the Nelson-Aalen estimate (stepped)."
-# The figure to read when the survival overlay above leaves its band: the
-# phase whose curve rises where the Nelson-Aalen step pulls away from the total
-# is the one misspecified. Decomposition is supported on the CUMULATIVE hazard
-# only, and the phases add up to the total, which is checked here.
+#| fig-cap: "Cumulative hazard: the reported fit (solid) with its 68% confidence limits (dotted), over the Nelson-Aalen
+#|   estimate (stepped)."
+# The total, on its own (decided 2026-12-09): the figure to read when the
+# survival overlay above leaves its band. The phases are in the next figure.
 .dec <- predict(fit_det, newdata = .grid["time"], type = "cumulative_hazard", decompose = TRUE)
 .parts <- setdiff(names(.dec), c("time", "total"))
 if (max(abs(rowSums(.dec[, .parts, drop = FALSE]) - .dec$total)) > 1e-8) {
   stop("The phase components do not sum to the total: that is not a decomposition.", call. = FALSE)
 }
-.cum <- do.call(rbind, lapply(c(.parts, "total"), function(p) {
-  data.frame(time = .grid$time, component = p, cumhaz = .dec[[p]])
-}))
-.fig <- ggplot2::ggplot(.cum, ggplot2::aes(x = .data$time, y = .data$cumhaz, color = .data$component,
-                                           linetype = .data$component == "total")) +
-  ggplot2::geom_line() +
-  ggplot2::scale_linetype_manual(values = c(`TRUE` = "solid", `FALSE` = "dashed"), guide = "none")
+.fig <- ggplot2::ggplot(.dec, ggplot2::aes(x = .data$time, y = .data$total)) +
+  ggplot2::geom_line()
 # The total's limits, 68% as %hazplot drew them. A fit whose Hessian could not
 # be inverted has none: the Estimates section says so, and the curve is drawn alone.
 .cum_cl <- NULL
@@ -1745,12 +1791,31 @@ if ("status" %in% names(resp)) {
                                     inherit.aes = FALSE, color = "gray40")
 }
 .fig <- .fig +
+  ggplot2::labs(x = .time_lab, y = "Cumulative hazard") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig, "hz-cumhaz")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
+.fig
+```
+
+```{r}
+#| label: fig-cumhaz-phases
+#| fig-cap: "Cumulative hazard of each phase of the reported fit, one color per phase. They add up to the total in the
+#|   figure above."
+# Which phase carries the hazard when. Where the Nelson-Aalen step above pulls
+# away from the total, the phase rising here at that time is the one to look at.
+# Decomposition is supported on the cumulative hazard only.
+.cum <- do.call(rbind, lapply(.parts, function(p) {
+  data.frame(time = .grid$time, component = p, cumhaz = .dec[[p]])
+}))
+.fig <- ggplot2::ggplot(.cum, ggplot2::aes(x = .data$time, y = .data$cumhaz, color = .data$component)) +
+  ggplot2::geom_line() +
   ggplot2::labs(x = .time_lab, y = "Cumulative hazard", color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +
   # The manuscript theme hides the legend; the phases need it to be read.
   ggplot2::theme(legend.position = "bottom")
-save_figure(.fig, "hz-cumhaz")
-hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz.png"), "figure")
+save_figure(.fig, "hz-cumhaz-phases")
+hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-phases.png"), "figure")
 .fig
 ```
 
@@ -1943,6 +2008,79 @@ if ("status" %in% names(resp)) {
 }
 ```
 
+### Observed against expected events
+
+The table counts the events the fit expects, in total and phase by phase,
+against those observed, as the SAS listing prints it beside these figures.
+The total row should match the observed count when conservation was applied;
+each phase row is how many events that phase accounts for, and its share of
+the total. A phase that accounts for almost none has left the model.
+
+```{r}
+#| label: tbl-expected-events
+#| tbl-cap: "Observed events against the events the reported fit expects, in total and by phase"
+# The table %hazplot printed (PROC MEANS SUM, PLOTG=1): each row's cumulative
+# hazard over the time it was at risk, summed over the rows, is the number of
+# events the model expects. Conservation pins the total to the observed count,
+# so the total row checks the fit and the phase rows say how many events each
+# phase accounts for. A phase expecting almost none has left the model.
+# With START each row is at risk from its start, so it adds H(stop) - H(start).
+# An interval-censored response (Shape B) has no observed event times to count,
+# as %hazplot ran for no weighted or repeated-event fit; the table says so.
+# With WEIGHT both sides carry each row's weight, as the fit conserves them:
+# the observed count is the weighted events, so it need not be a whole number.
+.cum_at <- function(t) {
+  .d <- predict(fit_det, newdata = data.frame(time = t), type = "cumulative_hazard", decompose = TRUE)
+  .d[setdiff(names(.d), "time")]
+}
+.w <- if (is.null(wts)) rep(1, nrow(resp)) else wts
+if ("status" %in% names(resp)) {
+  .stop <- .cum_at(resp$time)
+  .start <- if (is.null(START)) 0 * .stop else .cum_at(resp$start)
+  .expected <- colSums(.w * (.stop - .start))
+  .ph <- setdiff(names(.expected), "total")
+  expected_events <- data.frame(
+    quantity = c("observed", "expected, all phases", paste("expected,", .ph)),
+    count = c(sum(.w * resp$status), .expected[["total"]], unname(.expected[.ph]))
+  )
+  expected_events$share <- expected_events$count / .expected[["total"]]
+  expected_events$share[1L] <- NA_real_
+} else {
+  expected_events <- data.frame(quantity = "not computed", count = NA_real_,
+                                share = NA_real_)
+}
+knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
+```
+
+```{r}
+#| label: expected-events-note
+#| results: asis
+# unnumbered: a callout, not a table
+# An event at time zero is fitted on (0, ONE_DAY], and this table and the
+# expected-minus-observed figure below count it as an exact event at ONE_DAY,
+# as a SAS job counts it at the small positive time it gives it. That is close
+# to the fitted likelihood, not the same, so the report says so beside them.
+if (any(.zero) && "status" %in% names(resp)) {
+  .day <- format(ONE_DAY, digits = 4)
+  .unconserved <- if (conservation$applied[[1L]]) "" else
+    " Conservation was not applied to this fit, so the expected total need not equal the observed count."
+  callout("note", "Events at time zero are counted at one day", paste0(
+    "The ", sum(.zero), " event(s) at a time of zero were fitted as interval-censored on (0, ", .day, "], and this ",
+    "table and the expected-minus-observed figure count them as exact events at ", .day, ", the upper bound of ",
+    "that interval. The counts approximate the fitted likelihood rather than reproduce it.", .unconserved
+  ))
+}
+```
+
+The two figures accumulate the same counts over follow-up. On the left,
+expected minus observed events: a run above zero is a stretch where the model
+expects too many events, a run below one where it expects too few. A single
+late event the model does not expect shows as a run below zero to the end. On
+the right, the two counts on one scale, where the path should follow the
+dashed line.
+
+::: {layout-ncol="2"}
+
 ```{r}
 #| label: fig-conservation
 #| fig-cap: "Expected minus observed events, accumulated to each event time. The dashed line is perfect agreement. Above
@@ -1980,7 +2118,7 @@ if ("status" %in% names(resp)) {
 
 ```{r}
 #| label: fig-observed-expected
-#| fig-cap: "Observed against expected events, each accumulated to the same event times as the figure above. The dashed
+#| fig-cap: "Observed against expected events, each accumulated to the same event times as the figure beside it. The dashed
 #|   line is perfect agreement. Above it more events were observed than the model expects (it underestimates); below it,
 #|   fewer (it overestimates)."
 # The figure above, drawn the way hm draws its calibration: the two counts on
@@ -2002,6 +2140,8 @@ if ("status" %in% names(resp)) {
   .fig
 }
 ```
+
+:::
 
 ## Nomogram
 

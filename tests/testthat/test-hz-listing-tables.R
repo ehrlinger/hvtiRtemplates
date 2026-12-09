@@ -99,3 +99,23 @@ test_that("the Parameter Estimate Summary lists each phase's shapes before its r
   expect_identical(shown$Z, c("-2.357", "0.633", "-1.628", "0.602", "-2.169"))
   expect_identical(shown$`Prob>|Z|`, c("0.0184", "0.5267", "0.1036", "0.5469", "0.0301"))
 })
+
+test_that("the refit's theta0 line names each rate and free shape, and rebuilds the same theta", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  theta <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015)
+  fit <- structure(list(coefficients = theta, fit = list(phases = phases)), class = "fake_fit")
+  line <- hvtiRtemplates:::.hz_theta_call(fit, phases)
+  expect_identical(line, paste0("theta0 <- hvtiRtemplates:::.hz_theta(phases, THALF = 0.2036443, NU = -1.17484, ",
+                                "MUE = 0.4770884, ETA = 1.24195, MUL = 0.1040015)"))
+  # Pasted back, it gives the theta it was read from.
+  env <- new.env()
+  env$phases <- phases
+  eval(parse(text = line), envir = env)
+  expect_equal(env$theta0, theta, tolerance = 1e-6)
+})
+
+test_that(".hz_sas_names() reads theta names as the listing names them", {
+  expect_identical(hvtiRtemplates:::.hz_sas_names(c("early.log_t_half", "constant.log_mu", "late.eta", "other.x")),
+                   c("THALF", "MUC", "ETA", "other.x"))
+})

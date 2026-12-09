@@ -237,3 +237,33 @@
     check.names = FALSE
   )
 }
+
+# The study choices' theta0 line that restarts the job from a fit's estimates:
+# each rate and each parameter `phases` leaves free, on the natural scale and
+# named as .hz_theta() takes them. A held parameter is left out, since
+# .hz_theta() takes it from its phase.
+.hz_theta_call <- function(fit, phases) {
+  .hz_check_phase_names(phases)
+  est <- .hz_estimates(fit)
+  keep <- vapply(seq_len(nrow(est)), function(i) {
+    nm <- est$phase[[i]]
+    row <- .hz_sas_rows[[nm]]
+    r <- row$r[match(est$parameter[[i]], row$sas)]
+    !is.na(r) && (r == "log_mu" || !(sub("^log_", "", r) %in% phases[[nm]]$fixed))
+  }, logical(1L))
+  args <- paste0(est$parameter[keep], " = ", signif(est$estimate[keep], 7))
+  paste0("theta0 <- hvtiRtemplates:::.hz_theta(phases, ", paste(args, collapse = ", "), ")")
+}
+
+# SAS names for TemporalHazard theta names, e.g. early.log_t_half -> THALF; a
+# name with no SAS counterpart is kept as it is.
+.hz_sas_names <- function(theta_names) {
+  phase <- sub("\\..*$", "", theta_names)
+  par <- sub("^[^.]*\\.", "", theta_names)
+  vapply(seq_along(theta_names), function(i) {
+    rows <- .hz_sas_rows[[phase[[i]]]]
+    if (is.null(rows)) return(theta_names[[i]])
+    at <- match(par[[i]], rows$r)
+    if (is.na(at)) theta_names[[i]] else rows$sas[[at]]
+  }, character(1L))
+}
