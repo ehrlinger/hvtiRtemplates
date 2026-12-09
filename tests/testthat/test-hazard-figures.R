@@ -27,7 +27,7 @@ test_that("hz draws its fit over the Kaplan-Meier estimate, with no warning", {
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit"), env),
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit"), env),
                    character(0))
   expect_true(all(figure_files(env, "hz-fit")))
   # The figure draws the step function from every analyzed row, and the curve to the last time.
@@ -44,7 +44,7 @@ test_that("hz draws the hazard and the cumulative hazard by phase, as the SAS li
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit",
                                            "fig-hazard", "fig-cumhaz"), env),
                    character(0))
   expect_true(all(figure_files(env, "hz-hazard")))
@@ -76,7 +76,7 @@ test_that("hz draws the log-scale and per-phase plots %hazplot drew with ploti a
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  labels <- c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit", "fig-cumhaz-log",
+  labels <- c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit", "fig-cumhaz-log",
               "fig-hazard-log", "fig-phase-hazard", "fig-phase-components")
   expect_identical(figure_warnings("hz", labels, env), character(0))
   for (f in c("hz-cumhaz-log", "hz-hazard-log", "hz-phase-hazard", "hz-phase-components")) {
@@ -115,7 +115,7 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit",
                                            "fig-cumhaz-log"), env),
                    character(0))
   expect_identical(env$.fig$coordinates$ratio, 1)
@@ -135,8 +135,8 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
     expect_identical(figure_warnings("hz", label, env), character(0))
     expect_identical(env$.fig$coordinates$ratio, 1)
   }
-  expect_identical(figure_warnings("hz", c("fig-hazard-log", "fig-phase-hazard", "fig-phase-components"), env),
-                   character(0))
+  # The loop above drew the other two in this env; an exhibit is recorded once a run.
+  expect_identical(figure_warnings("hz", "fig-phase-components", env), character(0))
   expect_identical(env$.fig$coordinates$ratio, 1)
   line <- unit_slope_line(env$.fig)
   expect_false(is.null(line))

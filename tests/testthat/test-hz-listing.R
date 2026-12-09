@@ -10,7 +10,7 @@ test_that("hz prints the free parameters, covariance and correlation on PROC HAZ
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
   utils::capture.output(suppressWarnings(hazard_run(
-    "hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "estimates-warning", "tbl-estimates-theta",
+    "hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "estimates-warning", "tbl-estimates-theta",
             "tbl-covariance", "tbl-correlation"),
     env
   )))
@@ -50,7 +50,7 @@ test_that("hz prints the nomogram at each horizon within follow-up, with limits 
   env <- hz_fit_run("noconserve")
   max_t <- max(env$d[[env$TIME]])
   env$HORIZONS <- c(30 / 365.2425, 1, max_t / 2, max_t + 1)
-  utils::capture.output(suppressWarnings(hazard_run("hz", c("edit-estimates", "tbl-nomogram", "nomogram-note"), env)))
+  utils::capture.output(suppressWarnings(hazard_run("hz", c("estimates", "tbl-nomogram", "nomogram-note"), env)))
   nm <- env$nomogram
   # The horizon past the last follow-up is left out, and the note names it.
   expect_identical(nm$time, c(30 / 365.2425, 1, max_t / 2))
@@ -70,7 +70,7 @@ test_that("hz says so, rather than stopping, when the Hessian gives no standard 
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  utils::capture.output(suppressWarnings(hazard_run("hz", "edit-estimates", env)))
+  utils::capture.output(suppressWarnings(hazard_run("hz", "estimates", env)))
   # As a degenerate fit leaves them: vcov() a scalar NA, not a matrix.
   env$se_available <- FALSE
   env$V <- NA
@@ -91,7 +91,7 @@ test_that("hz gives an empty nomogram and a note, rather than stopping, when no 
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  utils::capture.output(suppressWarnings(hazard_run("hz", "edit-estimates", env)))
+  utils::capture.output(suppressWarnings(hazard_run("hz", "estimates", env)))
   max_t <- max(env$d[[env$TIME]])
   for (se in c(TRUE, FALSE)) {
     env$se_available <- se

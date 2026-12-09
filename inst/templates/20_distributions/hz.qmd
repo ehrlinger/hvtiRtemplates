@@ -1471,7 +1471,7 @@ Estimates for Model Parameters then gives every parameter on its natural scale,
 the value the model uses.
 
 ```{r}
-#| label: edit-estimates
+#| label: estimates
 cf <- coef(fit_det)
 
 # vcov() returns a scalar NA rather than a matrix when the Hessian could not be

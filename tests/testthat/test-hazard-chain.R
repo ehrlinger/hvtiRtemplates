@@ -510,7 +510,7 @@ test_that("hz holds a fixed parameter at its phase's value, not theta0's (Tempor
   expect_equal(unname(cf[["late.eta"]]), 1)
   # The estimates table reads as PROC HAZARD's listing does after the same hold: TAU 1, the product in
   # GAMMA, ETA 1, all three fixed.
-  hazard_run("hz", "edit-estimates", env)
+  hazard_run("hz", "estimates", env)
   late <- env$est[env$est$phase == "late", ]
   expect_identical(late$parameter, c("TAU", "GAMMA", "ALPHA", "ETA", "MUL"))
   expect_equal(late$estimate[1:4], c(1, 1.3, 1, 1))
