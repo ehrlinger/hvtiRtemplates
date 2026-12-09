@@ -1092,7 +1092,10 @@ if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inher
   not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
 } else {
   .data <- cbind(fit_env$dd, .num[setdiff(.cand, names(fit_env$dd))])
-  not_in_model <- hzr_score_candidates(reported, scope = .scope, data = .data)
+  # The pooled model of the final pass carries the first imputation's rows, not
+  # these, so the candidates are scored against the stage it pools, fitted here.
+  .scored <- if (is.null(pool)) reported else if (.stage == "stage1") stage1 else stage2
+  not_in_model <- hzr_score_candidates(.scored, scope = .scope, data = .data)
   not_in_model$p_value <- hvtiRtemplates:::.format_p(not_in_model$p_value)
 }
 knitr::kable(not_in_model, digits = 6, row.names = FALSE)

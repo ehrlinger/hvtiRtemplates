@@ -524,7 +524,8 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
     hazard_run("hm", c("read-upstream", "tbl-data", "pass-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit",
                        "edit-reported"), env)
     env$reported <- env[[stage]]
-    hazard_run("hm", c("fit-imputations", "pooled-estimates", "guard-variance", "tbl-calibration", "save"), env)
+    hazard_run("hm", c("fit-imputations", "pooled-estimates", "guard-variance", "tbl-not-in-model", "tbl-calibration",
+                       "save"), env)
   }))
   list(env = env, out = out)
 }

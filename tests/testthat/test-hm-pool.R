@@ -255,6 +255,21 @@ test_that("hm's final pass pools stage 2's model, shapes free, when reported nam
   expect_identical(env$reported$fit$pooled$stage, "stage2")
 })
 
+test_that("hm's final pass scores the candidates against the stage it pools when every copy differs from hz's data", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  # No copy is hz's data as it stands, as with imputed_mi beside hz's mean-filled imputed_mean.
+  root <- pool_study(list(imputed_mi = pool_stack(2L, same = 0L)))
+  env <- pool_run(root, concordance_data(), "imputed_mi")$env
+  expect_s3_class(env$not_in_model, "data.frame")
+  expect_false("note" %in% names(env$not_in_model))
+  expect_gt(nrow(env$not_in_model), 0L)
+})
+
 test_that("hm's final pass with IMPUTED NULL pools nothing, and saves the reported stage fit as hm.rds", {
   skip_on_cran()
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
