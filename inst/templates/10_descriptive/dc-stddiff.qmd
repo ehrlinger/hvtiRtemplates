@@ -52,8 +52,8 @@ suppressPackageStartupMessages({
   library(hvtiPlotR)
   library(ggplot2)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
-  stop("This job needs hvtiRpropensity >= 0.2.7, the floor hvtiRtemplates declares; ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.8") {
+  stop("This job needs hvtiRpropensity >= 0.2.8, the floor hvtiRtemplates declares; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
@@ -177,8 +177,9 @@ MATCH_WEIGHT <- NULL
 
 # EDIT: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
-# A cm-match job's match_set carries its inverse-probability weights as
-# WEIGHT <- "weight", for the ESTIMAND that job chose.
+# A cm-match job's match_set carries its weights as WEIGHT <- "weight", for the
+# ESTIMAND that job chose: ESTIMAND "ATM" there gives the matching weights, the
+# SAS mt_wt.
 WEIGHT <- NULL
 
 # EDIT: the absolute difference above which a variable is called imbalanced.

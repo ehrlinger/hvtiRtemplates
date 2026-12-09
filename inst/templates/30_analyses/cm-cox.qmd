@@ -206,12 +206,12 @@ if (is.null(.made_by$sha256) || is.null(.made_by$estimand)) {
        "upgrade, render it with REGISTER <- FALSE, read the draft, then render it with REGISTER <- TRUE to register ",
        "the new set.", call. = FALSE)
 }
-# cm-match accepts only these three, so any other value was changed after it
+# cm-match accepts only these five, so any other value was changed after it
 # wrote the record, and upgrading the job would not mend it.
-if (!isTRUE(.made_by$estimand %in% c("ATT", "ATE", "ATC"))) {
-  stop(DATASET, " records the weights' estimand as \"", toString(.made_by$estimand), "\", which is not ATT, ATE or ",
-       "ATC. cm-match writes only those, so the record was changed after it was written: render the cm-match job ",
-       "again to write the matched set afresh.", call. = FALSE)
+if (!isTRUE(.made_by$estimand %in% c("ATT", "ATM", "ATO", "ATE", "ATC"))) {
+  stop(DATASET, " records the weights' estimand as \"", toString(.made_by$estimand), "\", which is not ATT, ATM, ",
+       "ATO, ATE or ATC. cm-match writes only those, so the record was changed after it was written: render the ",
+       "cm-match job again to write the matched set afresh.", call. = FALSE)
 }
 if (!identical(.made_by$sha256, .model_read$record$sha256)) {
   stop("The match was made on ", .made_by$file, ", not on the bundle this job read (", basename(MODEL_PATH), "): ",

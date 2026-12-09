@@ -66,7 +66,7 @@ options(rf.cores = 1L, mc.cores = 1L)
 # The floors hvtiRtemplates declares for these packages; hvtiPlotR has
 # its own check, below. Below them a call here can fail or change meaning, and
 # the message would arrive mid-render rather than here.
-for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.7"))) {
+for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.8"))) {
   if (utils::packageVersion(.floor[1]) < .floor[2]) {
     stop("This job needs ", .floor[1], " >= ", .floor[2], "; ", utils::packageVersion(.floor[1]),
          " is installed.\nUpdate it, then re-render.", call. = FALSE)
