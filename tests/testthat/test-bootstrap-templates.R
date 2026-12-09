@@ -149,6 +149,29 @@ test_that("each boot_select() report reads the runner's rows, not the whole data
   }
 })
 
+test_that("each boot_select() report prints the SAS summary job's two tables over every screened term", {
+  data <- rf_mrn_data(id = "ccfid")
+  for (prefix in boot_thin) {
+    boot_skip_unless_stack(prefix)
+    root <- rf_study(data)
+    boot_run_runner(prefix, root, new.env(parent = globalenv()))
+    env <- boot_report(prefix, boot_env(root))
+    src <- readLines(template_path(prefix), warn = FALSE)
+    summ <- eval(parse(text = rf_chunk(src, "tbl-boot-summary")), envir = env)
+    expect_match(summ[[1L]], "Obs.*Variable.*N.*PCT.*MIN.*MAX.*MEAN.*STD", info = prefix)
+    # Every term the frequency table reports has a row, with the same count.
+    tab <- hvtiRtemplates:::.sumboot_table(hvtiRbootstrap::boot_summary(env$coefs))
+    expect_true(all(env$freq$variable %in% tab$variable), info = prefix)
+    expect_equal(as.numeric(tab$n[match(env$freq$variable, tab$variable)]), as.numeric(env$freq$n), info = prefix)
+    # The cluster table's at-least-one figure is boot_clusters()'s.
+    cl <- eval(parse(text = rf_chunk(src, "tbl-cluster-summary")), envir = env)
+    expect_match(cl[[1L]], "Obs.*ncluster.*COUNT.*PERCENT.*clname.*pctclust", info = prefix)
+    dist <- hvtiRtemplates:::.cluster_distribution(env$coefs, env$CLUSTERS)
+    expect_equal(dist$pctclust[1L], env$clusters$pct_any[env$clusters$cluster == "Age"], info = prefix)
+    expect_identical(sum(dist$count), as.integer(nrow(env$coefs)), info = prefix)
+  }
+})
+
 test_that("a report warns when the rows it reads are not the patients the screen ran on", {
   data <- rf_mrn_data(id = "ccfid")
   boot_skip_unless_stack("bl")

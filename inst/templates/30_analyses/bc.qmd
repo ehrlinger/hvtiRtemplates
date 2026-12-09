@@ -532,6 +532,39 @@ if (.want[[2L]] %in% .failed) {
 }
 ```
 
+## Summary of results
+
+The SAS summary job's first table, `%sumboot`'s Summary of Results: each
+candidate the screen selected at least once, most often selected first. N is
+the replicates that selected it and PCT that as a percent of all
+`r bag$n_boot`. MIN, MAX, MEAN and STD describe its coefficient over the
+replicates that selected it, so a coefficient that changes sign, or a STD as
+large as the MEAN, marks a term the screen took for different reasons in
+different replicates. The SAS table also opened with the model's
+log-likelihood; the R screen does not record one per replicate.
+
+```{r}
+#| label: cluster-matrix
+# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
+# unselected term left NA -- that is how it counts "at least one member". The
+# pooled replicates are long, so pivot rather than pass them straight in.
+#
+# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
+# each chunk's ids before stacking, and refuses to pool at all if any chunk's
+# ids fall outside its own range. The direct indexing below relies on that.
+terms <- sort(unique(reps$parameter))
+coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
+                dimnames = list(NULL, terms))
+coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
+```
+
+```{r}
+#| label: tbl-boot-summary
+#| tbl-cap: "Summary of results: each candidate's selection frequency and its coefficient across the replicates that selected it"
+knitr::kable(hvtiRtemplates:::.sumboot_table(boot_summary(coefs)), digits = c(0, 0, 0, 1, 2, 2, 2, 4),
+             col.names = c("Obs", "Variable", "N", "PCT", "MIN", "MAX", "MEAN", "STD"))
+```
+
 ## What a selection frequency is, and what it is not
 
 A selection frequency is an estimate, not a count of something fixed, and it
@@ -683,21 +716,6 @@ related. A declaration tells you a clinician treats them as one thing —
 correlation tells you the pool cannot tell them apart.
 
 ```{r}
-#| label: cluster-matrix
-# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
-# unselected term left NA -- that is how it counts "at least one member". The
-# pooled replicates are long, so pivot rather than pass them straight in.
-#
-# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
-# each chunk's ids before stacking, and refuses to pool at all if any chunk's
-# ids fall outside its own range. The direct indexing below relies on that.
-terms <- sort(unique(reps$parameter))
-coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
-                dimnames = list(NULL, terms))
-coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
-```
-
-```{r}
 #| label: edit-clusters
 # EDIT: your clusters, one per concept you want reported. The SAS jobs this
 # replaces named around eight -- Age, Size, BMI, race, GFR, Renal and the like.
@@ -710,7 +728,21 @@ coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
 # nothing would otherwise read as a concept nobody selected.
 
 clusters <- boot_clusters(coefs, CLUSTERS)
-clusters
+```
+
+The SAS summary job's `%cluster` tables, stacked as its Cluster Summary: for
+each cluster you declared, how many replicates selected none of its members
+(ncluster 0), one, two and so on, as a COUNT and a PERCENT of all replicates.
+pctclust, on each cluster's first row, is the percent that selected at least
+one member, the cluster's own selection frequency. SAS printed it only on the
+ncluster 0 row, so a cluster every replicate reached showed a blank; here it
+reads 100.
+
+```{r}
+#| label: tbl-cluster-summary
+#| tbl-cap: "Cluster summary: how many of each declared cluster's members each replicate selected"
+knitr::kable(hvtiRtemplates:::.cluster_distribution(coefs, CLUSTERS), digits = c(0, 0, 0, 1, 0, 1),
+             col.names = c("Obs", "ncluster", "COUNT", "PERCENT", "clname", "pctclust"))
 ```
 
 The table above groups by DECLARATION, not by data: `boot_clusters()` counts
