@@ -237,6 +237,26 @@ test_that("hm's final pass pools stage 2's model, shapes free, when reported nam
   expect_identical(env$reported$fit$pooled$stage, "stage2")
 })
 
+test_that("hm's final pass with IMPUTED NULL pools nothing, and saves the reported stage fit as hm.rds", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  root <- pool_study(list())
+  run <- pool_run(root, concordance_data(), NULL)
+  env <- run$env
+  expect_null(env$pool)
+  expect_null(env$imputation_fits)
+  expect_true(any(grepl("Nothing is pooled", run$out, fixed = TRUE)))
+  saved <- readRDS(hazard_set_path(root, "hm.rds"))
+  expect_identical(saved$pass, "final")
+  expect_null(saved$pool)
+  expect_identical(stats::coef(saved$reported), stats::coef(env$stage1))
+  expect_null(saved$reported$fit$pooled)
+})
+
 test_that("pooling identical copies gives each copy's fit back, and its calibration is hzr_deciles()'s", {
   skip_on_cran()
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")

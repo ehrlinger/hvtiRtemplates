@@ -179,7 +179,9 @@ PASS <- "first"
 
 # The multiply imputed data the final pass pools: the M copies an `mi` job with
 # METHOD "mice" or "rf" registers, stacked and numbered in `.imp`. The first and
-# check passes do not read it.
+# check passes do not read it. NULL pools nothing: the final model is then the
+# reported stage fit on hz's data, which suits a cohort with no missing values in
+# the model, and start/stop rows, which the pool cannot take.
 IMPUTED <- "imputed_mi"
 
 # MIGRATE-BEGIN: hm-sas
@@ -750,7 +752,8 @@ Stage 1 holds the shapes at the `hz` values, so only covariates and each phase's
 mu are pooled; stage 2 frees the shapes, and they are pooled too. Only the
 covariates' filled values differ between the copies, so the spread of an estimate
 across them is the uncertainty the filling adds, and the pooled standard error
-carries it.
+carries it. With `IMPUTED <- NULL` nothing is pooled, this section is empty,
+and the reported stage fit is the final model.
 
 Each copy must be `hz`'s cohort as `hz` read it: the same patients and outcome,
 made from the same registered datasets, and with every value the `mi` job did not
@@ -771,6 +774,8 @@ moves; read it beside the per-imputation table, where that movement shows.
 #| results: asis
 if (PASS != "final") {
   cat("Not in this pass: the imputations are pooled by the final pass, `PASS <- \"final\"`.\n\n")
+} else if (is.null(IMPUTED)) {
+  cat("Nothing is pooled: `IMPUTED` is NULL, so the reported stage fit above is the final model.\n\n")
 } else {
   .id <- attr(job_data$record, "selection")$id
   # The imputed data were made from the datasets hz's data came from.
@@ -822,7 +827,7 @@ if (PASS != "final") {
 #| label: pooled-estimates
 #| results: asis
 # unnumbered: each table is a child chunk with its own label and caption, shown only by the final pass
-if (PASS == "final") {
+if (PASS == "final" && !is.null(pool)) {
   pooled_table <- pool$table
   pooled_table$p <- hvtiRtemplates:::.format_p(pooled_table$p)
   per_imputation <- hvtiRtemplates:::.hm_imputation_estimates(pool)

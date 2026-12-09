@@ -15,10 +15,23 @@
 # mean-imputed data an `mi` job writes, imputed_mean, so that bh resamples the
 # rows those passes fitted. The final pass fits the model to each copy of the
 # multiply imputed data, `imputed` (imputed_mi), and pools them; its stage fits
-# are on hz's data and start the pooled ones.
+# are on hz's data and start the pooled ones. With `imputed` NULL the final pass
+# pools nothing, and its model is the reported stage fit on hz's data: for a
+# cohort with nothing missing, or for start/stop rows, which the pool cannot
+# take, since it reads one row per patient in each copy.
 .hm_pass_dataset <- function(pass, dataset, imputed = "imputed_mi") {
   .hm_pass_file(pass)
+  if (!is.null(imputed) && !(is.character(imputed) && length(imputed) == 1L && !is.na(imputed) && nzchar(imputed))) {
+    stop("IMPUTED must name one registered dataset, or be NULL to fit hz's own rows without pooling, not ",
+         deparse1(imputed), ".", call. = FALSE)
+  }
   ds <- paste0("`", dataset, "`")
+  if (pass == "final" && is.null(imputed)) {
+    return(paste0("::: {.callout-note}\n## The final pass fits ", ds, " and pools nothing\n\n",
+                  "`IMPUTED` is NULL, so the final model is the stage fit the edit-reported chunk names, on ", ds,
+                  ", the data the hz job fitted. That is right when no variable in the model has a missing value, ",
+                  "or for start/stop rows, which the pool cannot take.\n:::\n"))
+  }
   if (pass == "final") {
     return(paste0("::: {.callout-note}\n## The final pass pools the imputations in `", imputed, "`\n\n",
                   "It fits the model to each copy in `", imputed, "`, the multiply imputed data an `mi` job writes, ",

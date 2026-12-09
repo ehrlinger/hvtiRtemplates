@@ -699,6 +699,13 @@ test_that(".hm_pass_dataset() says which data a pass fits, and warns off the dat
   }
   expect_match(.hm_pass_dataset("final", "built", "mi_dead"), "pools the imputations in `mi_dead`", fixed = TRUE)
   expect_error(.hm_pass_dataset("Final", "built"), "PASS must be")
+  # IMPUTED NULL: the final pass fits hz's rows and pools nothing.
+  unpooled <- .hm_pass_dataset("final", "segments", NULL)
+  expect_match(unpooled, "The final pass fits `segments` and pools nothing", fixed = TRUE)
+  expect_false(grepl("Rubin", unpooled, fixed = TRUE))
+  expect_match(.hm_pass_dataset("first", "imputed_mean", NULL), "This pass fits `imputed_mean`", fixed = TRUE)
+  expect_error(.hm_pass_dataset("final", "built", c("a", "b")), "IMPUTED must name one registered dataset")
+  expect_error(.hm_pass_dataset("final", "built", NA_character_), "or be NULL")
 })
 
 test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
