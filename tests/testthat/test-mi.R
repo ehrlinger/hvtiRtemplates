@@ -182,6 +182,36 @@ test_that("mean imputation writes one row per patient as imputed_mean", {
   expect_equal(out$age[out$ms_age][1], mean(env$d$age, na.rm = TRUE))
 })
 
+test_that("a job with no outcome keeps a study column named na_hazard", {
+  mi_skip()
+  d <- mi_data()
+  d$na_hazard <- seq_len(nrow(d))
+  env <- mi_eval(mi_fixture(c("METHOD <- \"mean\"", "TIME  <- NULL", "EVENT <- NULL"), data = d)$job)
+  out <- readRDS(env$.out)
+  expect_identical(out$na_hazard, seq_len(nrow(d)))
+})
+
+test_that("a registered imputation records every dataset it read as a parent, the JOIN included", {
+  mi_skip()
+  s <- mi_fixture(c("METHOD <- \"mean\"", "REGISTER <- TRUE", "JOIN <- \"echo\"",
+                    "REDUCE <- list(rule = \"last\", by = \"echo_day\")"))
+  echo <- data.frame(ccfid = rep(9200000L + 1:120, each = 2L), echo_day = rep(c(5, 9), 120L), ef = 50)
+  utils::write.csv(echo, file.path(hvtiRutilities::study_dir("datasets", s$root), "echo.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(
+    hvtiRutilities::register_data(root = s$root, file = "echo.csv", dataset = "echo", role = "named", kind = "ancillary",
+                                  key_cols = c("ccfid", "echo_day"))
+  ))
+  got <- NULL
+  testthat::local_mocked_bindings(.register_reviewed = function(..., parents = NULL) {
+    got <<- parents
+    "mocked"
+  }, .package = "hvtiRtemplates")
+  env <- mi_eval(s$job)
+  expect_true("ef" %in% names(env$d))
+  # A change to the joined dataset then marks the imputed one stale, as a change to the cohort does.
+  expect_identical(got, c("study", "echo"))
+})
+
 test_that("a transform from the study's vars pieces is imputed itself, and its input alone is refused", {
   mi_skip()
   skip_if_not_installed("hvtiRdatabuild", "0.3.8")

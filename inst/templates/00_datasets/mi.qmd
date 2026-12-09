@@ -269,12 +269,14 @@ for (.col in c(PREDICTORS, GROUP_BY)) {
   }
 }
 .predictors <- PREDICTORS
+.added_hazard <- FALSE
 if (length(.outcome)) {
   if (!all(d[[EVENT]] %in% c(0, 1))) stop("EVENT must be coded 0 or 1 (or FALSE and TRUE).", call. = FALSE)
   # The cumulative hazard at each patient's own follow-up time, and the event indicator, inform the draws; the raw
   # time does not, as White and Royston advise. The column is the job's own and is not written.
   if ("na_hazard" %in% names(d)) stop("The data already have a column named na_hazard, which this job adds.", call. = FALSE)
   d$na_hazard <- hvtiRtemplates:::.nelson_aalen(d[[TIME]], d[[EVENT]] == 1)
+  .added_hazard <- TRUE
   .predictors <- c(EVENT, "na_hazard", PREDICTORS)
 }
 ```
@@ -314,7 +316,8 @@ hvtiRtemplates:::.mi_check_transforms(.sel$vars$actions, d, .imputed)
 .mi <- hvtiRtemplates:::.mi_impute(d, .imputed, METHOD, m = M, maxit = MAXIT, seed = SEED, predictors = .predictors,
                                    group = GROUP_BY)
 completed <- .mi$data
-completed$na_hazard <- NULL
+# Only the column this job added: a study column of that name, in a job with no outcome, is the study's.
+if (.added_hazard) completed$na_hazard <- NULL
 ```
 
 ```{r}
@@ -389,7 +392,8 @@ if (REGISTER) {
   .register_step <- hvtiRtemplates:::.register_reviewed(
     .out, OUTPUT, in_path = .in, partial = length(hvtiRtemplates:::.partial_state$points) > 0L,
     checks_missing = setdiff(.checks_required, .checks_ran), sha256 = .out_sha256, root = .root,
-    parents = .sel$dataset
+    # Every registered dataset read, the JOIN included, so a change to either marks this one stale.
+    parents = unique(c(.sel$dataset, .sel$join))
   )
 }
 cat("Registration: ", .register_step, ".\n", sep = "")
