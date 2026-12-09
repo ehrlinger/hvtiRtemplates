@@ -78,14 +78,13 @@ hazard_write_sas <- function(root) {
 }
 
 # ---- The hm workflow ---------------------------------------------------------
-# ac and hz read imputed_mean, as the group's first cut does: the cohort with
+# hz reads imputed_mean, as the group's first cut does: the cohort with
 # creatinine's missing values filled with its mean, which the mi-mean job in
-# family-00-datasets.R registers. Every row is kept, so the counts are the
-# whole cohort's, read from the study's dataset when the job is scaffolded.
-hazard_chain_rows <- list(
-  "^ID <- \"ccfid\"$" = "ID <- \"patient_id\"",
-  "^DATASET <- \"built\"$" = "DATASET <- \"imputed_mean\""
-)
+# family-00-datasets.R registers. ac reads the built data it was made from.
+# Every row is kept, so the counts are the whole cohort's, read from the
+# study's dataset when the job is scaffolded.
+hazard_chain_rows <- list("^ID <- \"ccfid\"$" = "ID <- \"patient_id\"")
+hazard_chain_mean <- list("^DATASET <- \"built\"$" = "DATASET <- \"imputed_mean\"")
 hazard_chain_counts <- function(root, job) {
   d <- readRDS(file.path(study_dir("datasets", root), "built.rds"))
   set_choices(job, list("^EXPECTED <- (NULL$|list\\(n = NA_integer_)" = sprintf(
@@ -286,7 +285,7 @@ gallery_family(
       "^DERIVED <- NULL$" = "DERIVED <- c(lvef_grp = \"lvef\")"
     ))),
     hz = list(subject = "dead", type = "hz", prepare = hazard_chain_counts,
-              choices = c(hazard_chain_rows, hazard_hz_choices)),
+              choices = c(hazard_chain_rows, hazard_chain_mean, hazard_hz_choices)),
     # hm, bh, hp and hs-setup take the data, rows, ID, time and event from
     # hz.rds. Their counts too: hz.rds carries hz's EXPECTED, so they set none
     # (#177). hm renders three times, one job file at three PASS settings; its

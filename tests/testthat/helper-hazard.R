@@ -91,9 +91,9 @@ hazard_env <- function(root) {
 
 # The hand-off lineage an upstream hazard job records: the data it read, its
 # counts, its rows as a selection, and the time and event it fitted.
-hazard_lineage <- function(root, where = NULL, time = "iv_dead", event = "dead") {
+hazard_lineage <- function(root, where = NULL, time = "iv_dead", event = "dead", dataset = "built") {
   cfg <- hvtiRutilities::study_config(root)
-  job <- read_job_data(cfg, id_col = "ccfid", where = where)
+  job <- read_job_data(cfg, dataset = dataset, id_col = "ccfid", where = where)
   list(
     data = list(job$provenance),
     analysis = list(time = list(variable = time), event = list(variable = event, event = 1L, censored = 0L)),
@@ -469,6 +469,27 @@ skip_hm_runner <- function() {
   testthat::skip_if_not_installed("numDeriv")
   withr::local_package("TemporalHazard", .local_envir = parent.frame())
   withr::local_package("hvtiRutilities", .local_envir = parent.frame())
+}
+
+# ---- hp: ac on the built data, hz on imputed_mean (test-hazard-chain.R) ------
+
+# ac on the built data, hz on the mean-imputed data an mi job made from it.
+# `alter` changes the copy before it is registered; `parents` is what its
+# registration records it was made from (NULL: nothing).
+hp_mean_chain <- function(alter = identity, parents = "study", .local_envir = parent.frame()) {
+  data <- hazard_data()
+  root <- hazard_study(data, .local_envir = .local_envir)
+  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
+  saveRDS(alter(built), file.path(hvtiRutilities::study_dir("datasets", root), "imputed_mean.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named",
+    kind = if (length(parents)) "combined", parents = parents
+  )))
+  ac <- hazard_lineage(root)
+  hz <- hazard_lineage(root, dataset = "imputed_mean")
+  hazard_save(list(overall = data.frame(time = 1)), ac, hazard_set_path(root, "ac.rds"))
+  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
+  root
 }
 
 # ---- hm final pass: pooling the imputations (test-hm-pool.R) -------------------

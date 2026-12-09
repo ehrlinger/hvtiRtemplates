@@ -46,6 +46,6 @@
          "The first and check passes are meant to fit the mean-imputed data an `mi` job writes ",
          "(`METHOD <- \"mean\"`), `imputed_mean`. ", ds, " is the dataset the hz job fitted, and it is right only ",
          "when no variable in the model has a missing value: the cohort section stops on the first one. To move ",
-         "this pass, run the `mi` job, set `DATASET <- \"imputed_mean\"` in the ac and hz jobs, and render them ",
+         "this pass, run the `mi` job, set `DATASET <- \"imputed_mean\"` in the hz job, and render it ",
          "again.\n:::\n")
 }

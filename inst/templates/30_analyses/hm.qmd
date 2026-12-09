@@ -64,9 +64,9 @@ significant.
    file, so none overwrites another.
 
 The mean-imputed data is `imputed_mean`, which an `mi` job writes with
-`METHOD <- "mean"` before `ac` runs. This job reads
-the dataset `hz` fitted, so `ac` and `hz` name `imputed_mean` as their
-`DATASET`, and the first and check passes follow. The Cohort section says
+`METHOD <- "mean"` before `hz` runs. This job reads
+the dataset `hz` fitted, so `hz` names `imputed_mean` as its `DATASET`, and
+the first and check passes follow. `ac` reads the built data it was made from. The Cohort section says
 which data each pass fits. The final pass fits the model to each copy of the
 multiply imputed data, `imputed_mi`, which an `mi` job writes with
 `METHOD <- "mice"` or `"rf"`, and pools the fits by Rubin's rules: the

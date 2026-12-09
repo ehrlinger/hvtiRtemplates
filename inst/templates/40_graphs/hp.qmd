@@ -202,19 +202,11 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .hz_read <- hvtiRtemplates:::.read_handoff(
   set_path("estimates", "hz.rds"), "hazard-model", .cfg, "the hz job"
 )
-.source_identity <- function(records) {
-  required <- c("dataset", "path", "bytes", "sha256")
-  lapply(records, function(record) {
-    if (!is.list(record) || !all(required %in% names(record))) {
-      stop("The ac and hz handoffs have incomplete source data lineage. Rebuild both upstream jobs.", call. = FALSE)
-    }
-    record[required]
-  })
-}
-if (!identical(.source_identity(.ac_read$lineage$data), .source_identity(.hz_read$lineage$data))) {
-  stop("The ac and hz handoffs have incompatible source data lineage. Rebuild both from the same source data.",
-       call. = FALSE)
-}
+# ac and hz read the same data, or ac read the built data and hz the
+# mean-imputed data an mi job made from it: mean imputation keeps every row and
+# never fills the outcome. In that case the data chunk below checks that hz's
+# rows hold ac's patients with ac's TIME and EVENT.
+.ac_hz_data <- hvtiRtemplates:::.hp_ac_hz_data(.cfg, .ac_read$lineage, .hz_read$lineage)
 for (.field in c("analysis", "cohort")) {
   .ac_field <- .ac_read$lineage[[.field]]
   .hz_field <- .hz_read$lineage[[.field]]
@@ -243,7 +235,8 @@ if (!is.null(.hz_read$lineage$selection) && is.null(.ac_read$lineage$selection))
        "Rerun the ac job with the current template, then rerun this one.", call. = FALSE)
 }
 if (!is.null(.hz_read$lineage$selection) &&
-      !identical(.ac_read$lineage$selection, .hz_read$lineage$selection)) {
+      !identical(hvtiRtemplates:::.hp_selection(.ac_read$lineage$selection, .ac_hz_data),
+                 hvtiRtemplates:::.hp_selection(.hz_read$lineage$selection, .ac_hz_data))) {
   stop("The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same ",
        "DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.", call. = FALSE)
 }
@@ -281,6 +274,14 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
 hvtiRtemplates:::.check_upstream_cohort(d, .hz_read$lineage, event = EVENT, time = TIME, source = "hz.rds")
+# ac read the data hz's was made from: both reads must be the data each job
+# recorded, and ac's rows, rebuilt, must be hz's.
+if (identical(.ac_hz_data, "derived")) {
+  hvtiRtemplates:::.hp_check_read_current(job_data, .hz_read$lineage$data, "hz")
+  .ac_up <- hvtiRtemplates:::.read_upstream_job_data(.cfg, .ac_read$lineage, list(), source = "ac.rds")
+  hvtiRtemplates:::.hp_check_read_current(.ac_up$job_data, .ac_read$lineage$data, "ac")
+  hvtiRtemplates:::.hp_check_same_rows(.ac_up$job_data$data, d, id = .up$selection$id, time = TIME, event = EVENT)
+}
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
