@@ -236,6 +236,15 @@ EVENT  <- "dead"
 WEIGHT <- NULL
 # MIGRATE-END: hz-response
 
+# Optional: a case weight, NULL for none. The SAS matching-weight jobs
+# (hz.*_mtwt) set EVENT=dead_wt and RCENSOR=cens_wt, both the row's mt_wt, so
+# every row weighs its weight, censored rows too: name that weight here, such
+# as "weight" in a cm-match set made with ESTIMAND <- "ATM", and fit one group
+# with WHERE to draw that group's weighted hazard. Set WEIGHT or CASE_WEIGHT,
+# not both. hp and hm stop on a case-weighted fit: ac's life table is not
+# weighted, and a weighted comparison is not a risk model.
+CASE_WEIGHT <- NULL
+
 # EDIT: one day in TIME's unit: 1 / 365.2425 in years, 12 / 365.2425 in months,
 # 1 in days. An event at a time of zero, a death on the day of operation, is
 # fitted as interval-censored between 0 and ONE_DAY; hazard() would drop it.
@@ -667,10 +676,18 @@ surv_formula <- if (all(c("lo", "hi") %in% names(resp))) {
   Surv(time, status) ~ 1
 }
 
-# No edit here: WEIGHT, as PROC HAZARD applies it. NULL without one, and every
-# hazard() call below then fits unit weights. An event at a time of zero is an
-# event, so it keeps its weight on (0, ONE_DAY].
-wts <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+# No edit here: WEIGHT, as PROC HAZARD applies it, or CASE_WEIGHT on every row.
+# NULL without either, and every hazard() call below then fits unit weights. An
+# event at a time of zero is an event, so it keeps its weight on (0, ONE_DAY].
+if (!is.null(WEIGHT) && !is.null(CASE_WEIGHT)) {
+  stop("Set WEIGHT or CASE_WEIGHT, not both: WEIGHT weights an event by its value, CASE_WEIGHT weights every row.",
+       call. = FALSE)
+}
+wts <- if (is.null(CASE_WEIGHT)) {
+  hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+} else {
+  hvtiRtemplates:::.case_weights(d, CASE_WEIGHT)
+}
 ```
 
 ```{r}
@@ -2065,7 +2082,8 @@ hz_art <- hvtiRtemplates:::.attach_handoff_lineage(
   # and EVENT from it, so the chain cannot drift from the fit it builds on.
   # START and WEIGHT only when set: a selection without them compares identical to ac's.
   selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT),
-                if (!is.null(START)) list(start = START), if (!is.null(WEIGHT)) list(weight = WEIGHT))
+                if (!is.null(START)) list(start = START), if (!is.null(WEIGHT)) list(weight = WEIGHT),
+                if (!is.null(CASE_WEIGHT)) list(case_weight = CASE_WEIGHT))
 )
 saveRDS(hz_art, set_path("estimates", "hz.rds"))
 ```
@@ -2092,7 +2110,13 @@ hvtiRtemplates:::.methods_text(sprintf(
   as.character(utils::packageVersion("TemporalHazard")), .n,
   if (is.null(START)) "" else sprintf(" (%d follow-up segments)", .segments),
   sprintf(" with %d events", .events),
-  if (is.null(WEIGHT)) "" else sprintf(", each event weighted by its value of %s", WEIGHT)
+  if (!is.null(WEIGHT)) {
+    sprintf(", each event weighted by its value of %s", WEIGHT)
+  } else if (!is.null(CASE_WEIGHT)) {
+    sprintf(", each patient weighted by %s", CASE_WEIGHT)
+  } else {
+    ""
+  }
 ))
 ```
 

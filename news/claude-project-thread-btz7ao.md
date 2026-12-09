@@ -10,3 +10,10 @@
   bootstrap SD, percentiles, z and p come from `hvtiRpropensity::ps_mw_var()`
   with `N_BOOT` resamples. A 1:k matched set is tested the weighted way, by
   `MATCH_WEIGHT`.
+* `hz` takes `CASE_WEIGHT`, a weight on every row, censored rows too: the SAS
+  matching-weight hazard jobs' `EVENT=dead_wt RCENSOR=cens_wt`. Name a
+  `cm-match` set's `weight` made with `ESTIMAND <- "ATM"` and fit one group with
+  `WHERE` to draw that group's weighted hazard. The fit, its conservation table
+  and its Kaplan-Meier overlay all carry the weight. `WEIGHT`, PROC HAZARD's
+  event weight, is unchanged, and the two cannot be set together. `hp` and
+  `hm` stop on a case-weighted fit, naming it.

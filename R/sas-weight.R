@@ -46,3 +46,22 @@
   }
   invisible(TRUE)
 }
+
+# A case weight, the SAS matching-weight hazard jobs' shape: EVENT=dead_wt and
+# RCENSOR=cens_wt, each the row's mt_wt, so every row, censored or not, weighs
+# its weight. That is hazard()'s `weights` as it stands, unlike WEIGHT above.
+# `weight` names the column; every value must be finite and not negative, as a
+# missing or negative weight has no meaning as a count of patients.
+.case_weights <- function(data, weight) {
+  if (!is.character(weight) || length(weight) != 1L || is.na(weight) || !weight %in% names(data)) {
+    stop("CASE_WEIGHT names ", paste(format(weight), collapse = ", "), ", which is not one column of the data.",
+         call. = FALSE)
+  }
+  w <- data[[weight]]
+  bad <- if (is.numeric(w)) !is.finite(w) | w < 0 else rep(TRUE, length(w))
+  if (any(bad)) {
+    stop(sum(bad), " row(s) have a missing, negative or infinite ", weight, ". A case weight counts patients, so every row ",
+         "needs one; correct them in the data, or exclude the rows with WHERE.", call. = FALSE)
+  }
+  as.numeric(w)
+}
