@@ -54,7 +54,7 @@ mi_choices <- function(method) {
 
 # The draft render, then REGISTER, so the gallery's render registers.
 mi_draft <- function(root, job) {
-  render_job(job, final = TRUE, quiet = TRUE)
+  gallery_render(job)
   set_choices(job, list("^REGISTER <- FALSE$" = "REGISTER <- TRUE"))
 }
 

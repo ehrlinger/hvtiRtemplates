@@ -266,7 +266,7 @@ concordance_upstream <- function(root, job) {
       "^SAS_JOB   <- c\\(\"analyses\", \"hm.dead.sas\"\\)$" = "SAS_JOB   <- c(\"analyses\", \"hm.dead_group.sas\")"
     )))
     for (upstream in c(hz, hm)) {
-      tryCatch(render_job(upstream, final = TRUE, quiet = TRUE), error = function(e) {
+      tryCatch(gallery_render(upstream), error = function(e) {
         stop("hs-concordance's upstream ", basename(upstream), " did not render: ", conditionMessage(e), call. = FALSE)
       })
     }
