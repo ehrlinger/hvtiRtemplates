@@ -199,9 +199,7 @@ gallery_build <- function(root, quiet = TRUE, only = NULL, render = render_job) 
   if (!is.null(only)) jobs <- jobs[names(jobs) %in% only]
   # A job another renders again writes its report to the same file, so each
   # of those renders keeps a copy of its own report, named for its gallery job.
-  # Read from every job, not the `only` selection, so a pass rendered alone
-  # still keeps its copy.
-  again <- unlist(lapply(all_jobs, `[[`, "again"))
+  again <- unlist(lapply(jobs, `[[`, "again"))
   kept <- c(names(again), unname(again))
   done <- list()
   rows <- lapply(names(jobs), function(name) {
