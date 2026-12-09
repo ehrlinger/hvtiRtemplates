@@ -217,10 +217,14 @@ phases <- list(
                     fixed = c("tau", "gamma", "alpha"))
 )
 
-# Starting values in the order returned by hzr_theta_names(phases).
+# Starting values, named as PROC HAZARD names them and on the natural scale, as
+# a PARMS statement gives them: MUE, THALF, NU, M, MUC, MUL, TAU, GAMMA, ALPHA,
+# ETA. A shape not named starts at its phase's value above, and a rate at 1.
+# .hz_theta() puts them in the order hazard() reads and takes the logs, so no
+# position is counted and no log() is written by hand.
 # EDIT: starting values from the SAS estimates.
-theta0 <- c(log(1), log(1), 1, 1,
-            log(1), log(1), 1, 1, 1)
+theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
+                                     MUL = 1, ETA = 1)
 # MIGRATE-END: hz-model
 
 # MIGRATE-BEGIN: hz-response
@@ -492,7 +496,9 @@ late.log_mu,  late.log_tau,     late.gamma, late.alpha, late.eta
 
 Note the asymmetry: the late phase logs `mu` and `tau` but carries `gamma`,
 `alpha` and `eta` on the natural scale. Wrapping the wrong element in `log()`
-produces a fit, not an error.
+produces a fit, not an error. Building `theta0` with `.hz_theta()` in the study choices,
+from the SAS names on the natural scale, takes the order and the logs out of
+your hands.
 
 ## Starting values
 
@@ -517,8 +523,9 @@ produces a fit, not an error.
 #| label: edit-start
 # unnumbered: ships no output; the table in the commented Shape B is a diagnostic only
 # ---- Shape A: seed from the SAS job's converged estimates -------------------
-# your SAS estimates, on their NATURAL scale, wrapped per `theta_names`
-# above -- log() for the log-scale positions, bare for the rest.
+# theta0 in the study choices, with your SAS estimates on their NATURAL scale
+# named as the listing names them, e.g. .hz_theta(phases, THALF = 0.2036,
+# NU = -1.175, MUE = 0.477, MUL = 0.104, ETA = 1.242).
 
 # MIGRATE-BEGIN: hz-seed-b
 # ---- Shape B: neutral shapes, data-derived time scale -----------------------
@@ -526,8 +533,7 @@ produces a fit, not an error.
 #
 # ev_times <- sort(as.numeric(d[[TIME]][as.numeric(d[[EVENT]]) == 1]))
 # t_half_0 <- as.numeric(stats::quantile(ev_times, 0.25))
-# theta0   <- c(log(1), log(t_half_0), 1, 1,
-#               log(1), log(1), 1, 1, 1)
+# theta0   <- hvtiRtemplates:::.hz_theta(phases, THALF = t_half_0)
 # knitr::kable(data.frame(
 #   n_events_used = length(ev_times), t_half_start = t_half_0,
 #   note = "derived from the data; shapes start neutral at 1"))
@@ -538,6 +544,15 @@ if (length(theta0) != length(theta_names)) {
        "needs ", length(theta_names), ": ",
        paste(theta_names, collapse = ", "), call. = FALSE)
 }
+# A theta0 written as c(...) is read in theta_names' order; one from
+# .hz_theta() carries those names already, and any other names are a mistake.
+if (is.null(names(theta0))) names(theta0) <- theta_names
+if (!identical(names(theta0), theta_names)) {
+  stop("theta0 is named ", paste(names(theta0), collapse = ", "), " but these phases read ",
+       paste(theta_names, collapse = ", "), ". Build it with .hz_theta(phases, ...).", call. = FALSE)
+}
+# As written, before the fixed values are filled: the Specified column below.
+theta0_specified <- theta0
 
 # A FIXED parameter is held at the value its phase declares. hazard() takes a
 # fixed value from theta whenever theta is given, and ignores the phase's
@@ -571,14 +586,29 @@ theta0 <- .filled$theta
 held_values <- .filled$held
 ```
 
+### Model Specifications
+
+The model as PROC HAZARD's listing states it before the fit, one row per
+parameter of each phase. `Specified` is the starting value `theta0` gives, and
+`Used` the value the fit starts from: a fixed parameter is held at the value its
+phase declares, and a `*` marks one where the two differ. `Theta` names the
+parameter as the listing does, E for the early phase, C for the constant and L
+for the late, and for an estimated one the scale it is fitted on, which is the
+scale of `Starting Value` and of the Parameter Estimate Summary below. `RHO`,
+under `THALF`, is the early phase's time scale that SAS derives from `THALF`,
+`NU` and `M`. `DELTA` is always 0 here: TemporalHazard fits PROC HAZARD's model
+at `DELTA = 0`.
+
+Unlike the listing, `Used` shows each rate as `theta0` gives it, without the `*`
+or `#` SAS adds when Conservation of Events rescales the start or solves a
+rate in closed form: TemporalHazard does both inside the fit and does not report
+which rate, or the start it used.
+
 ```{r}
-#| label: tbl-held
-#| tbl-cap: "Fixed parameters, held at the values their phases declare, on the natural scale"
-if (is.null(held_values)) {
-  knitr::kable(data.frame(note = "No parameter is fixed: every value in theta0 is a starting value."))
-} else {
-  knitr::kable(held_values, digits = 6, row.names = FALSE)
-}
+#| label: tbl-model-spec
+#| tbl-cap: "Model Specifications. * The value used is different from the value specified."
+model_spec <- hvtiRtemplates:::.hz_model_spec(phases, theta0_specified, theta0)
+knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
 ```
 
 ## Response
@@ -1435,12 +1465,10 @@ if (!conservation$applied[[1L]]) {
 
 ## Estimates
 
-The first table gives each parameter on its natural scale, the value the model
-uses: `MUE` and `MUL` are the early and late phases' rates, `THALF` the early
-phase's half-time in the units of TIME, and `NU`, `M` and `ETA` its shapes.
-`se_on_r_scale` is the standard error on the scale the model was fitted on,
-which `r_scale` names: a `log` row's standard error belongs to the parameter's
-logarithm, not to the estimate beside it.
+Two tables, in the order and layout of PROC HAZARD's listing. The Parameter
+Estimate Summary tests each estimated parameter on the scale it is fitted on;
+Estimates for Model Parameters then gives every parameter on its natural scale,
+the value the model uses.
 
 ```{r}
 #| label: edit-estimates
@@ -1452,55 +1480,12 @@ cf <- coef(fit_det)
 V <- vcov(fit_det)
 se_available <- is.matrix(V) && nrow(V) == length(cf) && any(is.finite(diag(V)))
 
-# NOTE the brace. At top level `if (a) x` <newline> `else y` is a PARSE ERROR:
-# `else` must not start a line outside a block. knitr captures that error into
-# the document and carries on, so the chunk "runs" and silently emits nothing.
-se <- if (se_available) {
-  setNames(sqrt(diag(V)), names(cf))
-} else {
-  setNames(rep(NA_real_, length(cf)), names(cf))
-}
-
-# A g3 phase with alpha held at 1 is G3 = (t/tau)^(gamma * eta): gamma and eta
-# are one parameter. TemporalHazard fits it with tau at 1 and the product in ONE
-# of the two, as PROC HAZARD does, and records that in fit$held. Which one
-# depends on the fixed set: a fixed eta of 1.24 comes back as gamma = 1.24 and
-# eta = 1, so `late.eta` alone would report 1. ETA below is the product, and its
-# standard error is that of whichever of the two was estimated (the other is
-# held, with no standard error).
-late_product <- any(vapply(fit_det$fit$held, function(h) {
-  identical(h$mechanism, "g3_alpha_one") && identical(h$phase, "late")
-}, logical(1)))
-eta_late <- if (late_product) cf[["late.gamma"]] * cf[["late.eta"]] else cf[["late.eta"]]
-eta_late_se <- if (late_product) {
-  s <- se[c("late.gamma", "late.eta")]
-  if (any(is.finite(s))) s[is.finite(s)][[1L]] else NA_real_
-} else {
-  se[["late.eta"]]
-}
-
-# EDIT: map your coefficients to their natural scale, and to the SAS names a
-# reader will be comparing against. exp() where R reports a log, identity where
-# it already reports the natural value.
-est <- data.frame(
-  parameter     = c("MUE", "THALF", "NU", "M", "MUL", "ETA"),
-  estimate      = c(exp(cf[["early.log_mu"]]), exp(cf[["early.log_t_half"]]),
-                    cf[["early.nu"]], cf[["early.m"]],
-                    exp(cf[["late.log_mu"]]), eta_late),
-  se_on_r_scale = c(se[["early.log_mu"]], se[["early.log_t_half"]],
-                    se[["early.nu"]], se[["early.m"]],
-                    se[["late.log_mu"]], eta_late_se),
-  r_scale       = c("log", "log", "natural", "natural", "log", "natural"),
-  row.names     = NULL
-)
-```
-
-```{r}
-#| label: tbl-estimates
-#| tbl-cap: "Parameter estimates on the natural scale, with standard errors on the fitting scale"
-# Saved as a data frame for an ar analysis report; the report formats it.
-hvtiRtemplates:::.save_exhibit(as.data.frame(est), "table", set_path("documents", "tbl-estimates.rds"))
-knitr::kable(est, digits = 6)
+# Every parameter on its natural scale, named as the listing names it, with
+# Fixed? read from the fit. A g3 phase with alpha held at 1 is
+# G3 = (t/tau)^(gamma * eta): TemporalHazard then sets tau to 1 and carries the
+# product in one of gamma and eta, as PROC HAZARD does (fit$held records it),
+# so those rows read as the listing's do.
+est <- hvtiRtemplates:::.hz_estimates(fit_det)
 ```
 
 ```{r}
@@ -1519,26 +1504,28 @@ if (!se_available) {
 }
 ```
 
-### On the fitting scale, with Wald tests
+### Parameter Estimate Summary
 
-The same free parameters on the scale each is estimated on, so that a standard
-error, its Wald Z and its p value can be read side by side. `scale` names that
-scale for each row, and `sas` gives the parameter's name in a PROC HAZARD
-listing, for a reader comparing the two. A held parameter is not estimated and
-does not appear.
+One row per estimated parameter, named by its theta as in the Model
+Specifications above, so `E2` is the logarithm of the early phase's `THALF`.
+`Estimate` and `Std error` are on that fitted scale, `Z` is their ratio, and
+`Prob>|Z|` its two-sided Wald P value. That P value tests the fitted-scale
+quantity against zero: for a shape on a log scale, `E3 = Ln(|Nu|)`, it asks
+whether `|NU|` differs from 1, not whether `NU` differs from 0. Read the shapes
+for whether the data determine them; a large P on one says the phase could be
+fitted with that shape held. A held parameter is not estimated and does not
+appear.
 
 ```{r}
 #| label: tbl-estimates-theta
-#| tbl-cap: "Free parameters on the scale PROC HAZARD estimates them, with Wald Z and p, as its Parameter Estimate Summary
-#|   prints them"
+#| tbl-cap: "Parameter Estimate Summary"
 # PROC HAZARD prints its tests on its own fitting scale: E0 = ln(muE),
 # E2 = ln(THALF), E3 = ln(|NU|), E4 = ln(|M|), L0 = ln(muL), L4 = ln(ETA).
 # TemporalHazard logs mu, t_half and tau too, but fits nu, m and eta as they
 # are. At the optimum the scales describe one fit, and the standard errors carry
 # across exactly by the Jacobian, so nu, m and eta are moved onto SAS's scale
 # here. A free gamma or alpha stays on R's scale: no listing read so far shows
-# how SAS prints one. `scale` names
-# what each row is. A Z unlike the listing's is then a different fit, not a
+# how SAS prints one. A Z unlike the listing's is then a different fit, not a
 # different scale. Only free parameters appear: a held one is not estimated.
 .sas_letter <- c(early = "E", constant = "C", late = "L")
 .sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
@@ -1560,11 +1547,33 @@ theta_sas <- data.frame(
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
 if (nrow(theta_sas)) {
-  knitr::kable(theta_sas, digits = c(0, 0, 0, 6, 6, 3, 4), row.names = FALSE)
+  knitr::kable(hvtiRtemplates:::.hz_summary_display(theta_sas), align = "llrrrr", row.names = FALSE)
 } else {
   knitr::kable(data.frame(note = "The Hessian could not be inverted: no standard errors, so no tests."))
 }
 ```
+
+### Estimates for Model Parameters
+
+Every parameter on its natural scale. `MUE`, `MUC` and `MUL` are the phases'
+rates, `THALF` the early phase's half-time in the units of TIME, with its `RHO`
+beneath it, and `NU`, `M`, `TAU`, `GAMMA`, `ALPHA` and `ETA` the shapes.
+`Fixed?` says whether the fit held the parameter; a rate has none, as in the
+listing. These are the values `hp` draws with and `hm` holds the shapes at.
+
+```{r}
+#| label: tbl-estimates
+#| tbl-cap: "Estimates for Model Parameters"
+# Saved as a data frame for an ar analysis report; the report formats it.
+est_display <- hvtiRtemplates:::.hz_estimates_display(est)
+hvtiRtemplates:::.save_exhibit(est_display, "table", set_path("documents", "tbl-estimates.rds"))
+knitr::kable(est_display, align = "lllr", row.names = FALSE)
+```
+
+### Covariance and correlation
+
+The listing's asymptotic matrices for the estimated parameters, on the scale of
+the Parameter Estimate Summary.
 
 ```{r}
 #| label: tbl-covariance
