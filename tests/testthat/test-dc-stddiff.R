@@ -181,6 +181,8 @@ run_outcomes <- function(...) {
   d <- stddiff_data()
   d$dead <- as.integer(seq_len(nrow(d)) %% 5L == 0L)
   d$los <- 5 + (seq_len(nrow(d)) %% 9L) + d$tavr
+  d$dead_lgl <- d$dead == 1L
+  d$flat <- 3 + d$tavr
   env <- run_stddiff(..., d = d)
   eval(stddiff_chunk("outcomes"), envir = env)
   env
@@ -219,6 +221,27 @@ test_that("a weighted comparison takes ps_mw_var()'s bootstrap estimate and p", 
   expect_identical(w$p, ifelse(direct$p < 1e-4, "<.0001", sprintf("%.4f", direct$p)))
   expect_identical(w$z, formatC(direct$z, digits = 3, format = "fg", flag = "#"))
   expect_false("test" %in% names(w))
+})
+
+test_that("a TRUE/FALSE event is compared as 0/1, unweighted and weighted", {
+  env <- run_outcomes(GAUSSIAN = "age", OUTCOMES = "dead_lgl", WEIGHT = "mtwt", N_BOOT = 50)
+  ref <- run_outcomes(GAUSSIAN = "age", OUTCOMES = "dead", WEIGHT = "mtwt", N_BOOT = 50)
+  expect_named(env$outcome_tables, c("Unadjusted", "Weighted"))
+  for (nm in names(env$outcome_tables)) {
+    got <- env$outcome_tables[[nm]]
+    want <- ref$outcome_tables[[nm]]
+    expect_identical(got[, -1L], want[, -1L])
+  }
+  expect_identical(env$outcome_tables$Unadjusted$test, "chi-square")
+})
+
+test_that("a measurement with no variation in either group keeps its row and has no test", {
+  env <- run_outcomes(GAUSSIAN = "age", OUTCOMES = c("flat", "los"))
+  u <- env$outcome_tables$Unadjusted
+  expect_identical(u$test, c("none: no variation", "t test"))
+  expect_identical(u$p[1], NA_character_)
+  expect_identical(u$difference[1], "1.00")
+  expect_match(u$g1[1], "^4\\.00 ")
 })
 
 test_that("a bad OUTCOMES stops by name", {

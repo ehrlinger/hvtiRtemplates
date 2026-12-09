@@ -635,8 +635,17 @@ if (length(OUTCOMES)) {
         n <- c(sum(gg == 0), sum(gg == 1))
         m <- c(mean(y[gg == 0]), mean(y[gg == 1]))
         sd <- c(stats::sd(y[gg == 0]), stats::sd(y[gg == 1]))
-        test <- if (all(n > 1)) "t test" else NA_character_
-        p <- if (!is.na(test)) stats::t.test(y[gg == 1], y[gg == 0], var.equal = TRUE)$p.value else NA_real_
+        # t.test() stops on a measurement that does not vary within either group, which would take every
+        # other outcome down with it. Check its own condition first: the pooled standard error.
+        se <- sqrt(((n[[1L]] - 1) * sd[[1L]]^2 + (n[[2L]] - 1) * sd[[2L]]^2) / (sum(n) - 2) * sum(1 / n))
+        test <- if (!all(n > 1)) {
+          NA_character_
+        } else if (!is.finite(se) || se < 10 * .Machine$double.eps * max(abs(m))) {
+          "none: no variation"
+        } else {
+          "t test"
+        }
+        p <- if (identical(test, "t test")) stats::t.test(y[gg == 1], y[gg == 0], var.equal = TRUE)$p.value else NA_real_
         s <- paste0(.fmt(m), " \u00b1 ", .fmt(sd), " (n = ", n, ")")
         dif <- m[[2L]] - m[[1L]]
       }
@@ -644,6 +653,8 @@ if (length(OUTCOMES)) {
     }))
   }
   .weighted <- function(dat, w) {
+    # ps_mw_var() takes numeric outcomes only, so a TRUE/FALSE event is passed as 0/1.
+    dat[OUTCOMES] <- lapply(dat[OUTCOMES], function(y) if (is.logical(y)) as.numeric(y) else y)
     mw <- hvtiRpropensity::ps_mw_var(dat, treatment_col = group_col, outcome_cols = OUTCOMES, weight_col = w,
                                      n_boot = as.integer(N_BOOT), seed = SEED)$tables$mw_var
     .summ <- function(k) {
@@ -698,7 +709,9 @@ recorded, and its difference is in proportions, so 0.05 is five percentage
 points. A measurement is its mean and standard deviation. The unadjusted and
 1:1 matched tables test without the weights or the pairs, as `%summarytable`
 did; a test that accounts for the pairs belongs in the outcome model (`cm-cox`
-for time to an event). A weighted table counts weighted patients, so its
+for time to an event). A test reading "none: no variation" could not run,
+because the measurement takes one value within each group; its summaries and
+difference stand, and it has no p-value. A weighted table counts weighted patients, so its
 counts are not whole numbers. Its estimate is the weighted difference with the
 standard deviation of that difference over `r N_BOOT` bootstrap resamples, its
 percentiles are those of the resampled differences, and its p-value is from z,
