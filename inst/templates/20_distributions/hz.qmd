@@ -1816,18 +1816,25 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-log.png"), "figur
 
 ```{r}
 #| label: fig-hazard-log
-#| fig-cap: "Hazard of the reported fit, in percent per unit of time, with its 68% limits (dotted), both axes logarithmic."
+#| fig-cap: "Hazard of the reported fit, in percent per unit of time, with its 68% limits (dotted), both axes logarithmic and drawn to the same
+#|   scale."
 # The hazard above, where the early phase's fall from the operation and the
 # late phase's rise both show as straight runs rather than a spike and a
 # flat line. %hazplot drew it on log time and log hazard both.
 .lhaz <- .band(.lgrid, "hazard")
 .lhaz[c("fit", "lower", "upper")] <- 100 * .lhaz[c("fit", "lower", "upper")]
+# Every log-log figure is drawn with a decade of each axis the same length, so a
+# slope reads as itself. The y range is the fit's and its upper limit, as in the
+# cumulative hazard above: the lower limit can fall decades below near time zero.
+.hy <- c(.lhaz$fit, .lhaz$upper)
+.hylim <- range(.hy[is.finite(.hy) & .hy > 0])
 .fig <- ggplot2::ggplot(.lhaz, ggplot2::aes(x = .data$time)) +
   ggplot2::geom_line(ggplot2::aes(y = .data$lower), linetype = "dotted", na.rm = TRUE) +
   ggplot2::geom_line(ggplot2::aes(y = .data$upper), linetype = "dotted", na.rm = TRUE) +
   ggplot2::geom_line(ggplot2::aes(y = .data$fit)) +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
+  ggplot2::coord_fixed(ylim = .hylim) +
   ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = paste0("Hazard (", .rate_lab, ", log scale)")) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hz-hazard-log")
@@ -1838,7 +1845,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-hazard-log.png"), "figur
 ```{r}
 #| label: fig-phase-hazard
 #| fig-cap: "Hazard of each phase (dashed, one color per phase) and their total (solid), in percent per unit of time, both
-#|   axes logarithmic."
+#|   axes logarithmic and drawn to the same scale."
 # %hazplot's E, C and L plot: what each phase contributes, moment by moment.
 # TemporalHazard splits only the cumulative hazard by phase, so each phase's
 # hazard is taken as its slope, by a central difference on the log grid. The
@@ -1867,6 +1874,11 @@ if (any(abs(.slope$total[.pos] - .total_h[.pos]) / .total_h[.pos] > 1e-4)) {
   ggplot2::scale_linetype_manual(values = c(`TRUE` = "solid", `FALSE` = "dashed"), guide = "none") +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10() +
+  # Equal decades, as every log-log figure here. A phase's hazard can fall many
+  # decades below the total where it contributes nothing, and drawn to there it
+  # flattens the figure, so the range stops two decades below the total's lowest.
+  ggplot2::coord_fixed(ylim = c(min(.phase_h$hazard[.phase_h$component == "total" & .phase_h$hazard > 0]) / 100,
+                                max(.phase_h$hazard))) +
   ggplot2::labs(x = paste(.time_lab, "(log scale)"), y = paste0("Hazard (", .rate_lab, ", log scale)"),
                 color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +

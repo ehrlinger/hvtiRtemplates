@@ -8,3 +8,6 @@
 * `hz`'s `theta0` is built from named values on the natural scale, as a PARMS statement gives them:
   `hvtiRtemplates:::.hz_theta(phases, THALF = 0.2, NU = -1.17, MUE = 0.48, ...)`. A positional
   `c(...)` still works.
+* Every log-log figure is drawn with equal units on both axes, so a slope reads as itself: `hz`'s
+  log-log hazard and phase-hazard figures join its cumulative-hazard ones, and the
+  ln(cumulative hazard) against ln(time) panel of `ac`'s reading page is now drawn the same way.

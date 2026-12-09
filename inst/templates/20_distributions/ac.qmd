@@ -888,7 +888,9 @@ km_views <- function(fit) {
     view(haz, "cumhaz", "Cumulative hazard"),
     view(ln_t, "cumhaz", "Cumulative hazard") + ggplot2::labs(x = ln_x),
     view(ln_h, "cumhaz", "ln(Cumulative hazard)"),
-    view(ln_th, "cumhaz", "ln(Cumulative hazard)") + ggplot2::labs(x = ln_x),
+    # The log-log view is drawn to equal units on both axes, as every log-log figure is
+    # (decided 2026-12-09), so a Weibull stretch's slope reads as its shape.
+    view(ln_th, "cumhaz", "ln(Cumulative hazard)") + ggplot2::labs(x = ln_x) + ggplot2::coord_fixed(),
     ncol = 2, guides = "collect"
   ) & ggplot2::theme(legend.position = "bottom")
 }

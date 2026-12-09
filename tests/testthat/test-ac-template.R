@@ -378,6 +378,9 @@ test_that("the curves join event points with straight lines by default, and STEP
   # The reading page: the same, panel by panel.
   page <- env$km_views(env$km)
   for (i in 1:5) expect_true(all(c("GeomLine", "GeomPoint") %in% geoms(page[[i]])))
+  # The log-log view, and only it, is drawn to equal units on both axes.
+  expect_identical(vapply(1:5, function(i) isTRUE(page[[i]]$coordinates$ratio == 1), logical(1)),
+                   c(FALSE, FALSE, FALSE, FALSE, TRUE))
   expect_equal(sort(unique(ggplot2::ggplot_build(page[[1]])$data[[2]]$x)), events)
   # STEPS = TRUE draws the Kaplan-Meier steps, and keeps the points.
   env$STEPS <- TRUE

@@ -130,6 +130,11 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
   expect_identical(env$.fig$coordinates$limits$y, env$.ylim)
   expect_gte(env$.ylim[[1L]], min(env$.lcum$fit[env$.lcum$fit > 0], env$.km$cumhaz[env$.km$cumhaz > 0]))
 
+  # Every log-log figure is drawn to equal decades (John, 2026-12-09): the hazard ones too.
+  for (label in c("fig-hazard-log", "fig-phase-hazard")) {
+    expect_identical(figure_warnings("hz", label, env), character(0))
+    expect_identical(env$.fig$coordinates$ratio, 1)
+  }
   expect_identical(figure_warnings("hz", c("fig-hazard-log", "fig-phase-hazard", "fig-phase-components"), env),
                    character(0))
   expect_identical(env$.fig$coordinates$ratio, 1)
