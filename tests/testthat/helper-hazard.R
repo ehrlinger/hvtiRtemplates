@@ -471,6 +471,27 @@ skip_hm_runner <- function() {
   withr::local_package("hvtiRutilities", .local_envir = parent.frame())
 }
 
+# ---- hp: ac on the built data, hz on imputed_mean (test-hazard-chain.R) ------
+
+# ac on the built data, hz on the mean-imputed data an mi job made from it.
+# `alter` changes the copy before it is registered; `parents` is what its
+# registration records it was made from (NULL: nothing).
+hp_mean_chain <- function(alter = identity, parents = "study", .local_envir = parent.frame()) {
+  data <- hazard_data()
+  root <- hazard_study(data, .local_envir = .local_envir)
+  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
+  saveRDS(alter(built), file.path(hvtiRutilities::study_dir("datasets", root), "imputed_mean.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named",
+    kind = if (length(parents)) "combined", parents = parents
+  )))
+  ac <- hazard_lineage(root)
+  hz <- hazard_lineage(root, dataset = "imputed_mean")
+  hazard_save(list(overall = data.frame(time = 1)), ac, hazard_set_path(root, "ac.rds"))
+  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
+  root
+}
+
 # ---- hm final pass: pooling the imputations (test-hm-pool.R) -------------------
 
 # A study whose built dataset is concordance_data(), and which also registers
