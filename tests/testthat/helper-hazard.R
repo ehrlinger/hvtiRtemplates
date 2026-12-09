@@ -91,9 +91,9 @@ hazard_env <- function(root) {
 
 # The hand-off lineage an upstream hazard job records: the data it read, its
 # counts, its rows as a selection, and the time and event it fitted.
-hazard_lineage <- function(root, where = NULL, time = "iv_dead", event = "dead") {
+hazard_lineage <- function(root, where = NULL, time = "iv_dead", event = "dead", dataset = "built") {
   cfg <- hvtiRutilities::study_config(root)
-  job <- read_job_data(cfg, id_col = "ccfid", where = where)
+  job <- read_job_data(cfg, dataset = dataset, id_col = "ccfid", where = where)
   list(
     data = list(job$provenance),
     analysis = list(time = list(variable = time), event = list(variable = event, event = 1L, censored = 0L)),

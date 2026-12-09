@@ -124,6 +124,64 @@ test_that("hp stops when ac and hz chose different rows", {
   expect_error(hazard_downstream("hp", root), "ac and hz handoffs read different data")
 })
 
+# ac on the built data, hz on the mean-imputed data an mi job made from it.
+# `alter` changes the copy before it is registered; `parents` is what its
+# registration records it was made from (NULL: nothing).
+hp_mean_chain <- function(alter = identity, parents = "study", .local_envir = parent.frame()) {
+  data <- hazard_data()
+  root <- hazard_study(data, .local_envir = .local_envir)
+  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
+  saveRDS(alter(built), file.path(hvtiRutilities::study_dir("datasets", root), "imputed_mean.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named",
+    kind = if (length(parents)) "combined", parents = parents
+  )))
+  ac <- hazard_lineage(root)
+  hz <- hazard_lineage(root, dataset = "imputed_mean")
+  hazard_save(list(overall = data.frame(time = 1)), ac, hazard_set_path(root, "ac.rds"))
+  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
+  root
+}
+
+test_that("hp takes ac on the built data beside hz on the mean-imputed data made from it", {
+  root <- hp_mean_chain()
+  env <- hazard_downstream("hp", root)
+  expect_identical(env$.ac_hz_data, "derived")
+  expect_identical(attr(env$job_data$record, "selection")$dataset, "imputed_mean")
+  expect_identical(nrow(env$d), nrow(hazard_data()))
+})
+
+test_that("hp stops when hz's dataset records no dataset it was made from", {
+  root <- hp_mean_chain(parents = NULL)
+  expect_error(hazard_downstream("hp", root), "which records no dataset it was made from", fixed = TRUE)
+})
+
+test_that("hp stops when hz's dataset was made from another dataset than ac read", {
+  data <- hazard_data()
+  root <- hp_mean_chain()
+  utils::write.csv(data, file.path(hvtiRutilities::study_dir("datasets", root), "other.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "other.csv", dataset = "other",
+                                                                  role = "named")))
+  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root, dataset = "other"),
+              hazard_set_path(root, "ac.rds"))
+  expect_error(hazard_downstream("hp", root), "ac read `other`, and hz read `imputed_mean`, which was made from `built`",
+               fixed = TRUE)
+})
+
+test_that("hp stops when the mean-imputed data changed an outcome, though the counts agree", {
+  # One death and one censored patient trade outcomes: the counts, rows and
+  # patients all match, and only the row check sees it.
+  swap <- function(d) {
+    i <- c(which(d$dead == 1L)[[1L]], which(d$dead == 0L)[[1L]])
+    d$dead[i] <- d$dead[rev(i)]
+    d
+  }
+  root <- hp_mean_chain(alter = swap)
+  err <- expect_error(hazard_downstream("hp", root), "do not hold the same patients with the same iv_dead and dead")
+  ids <- as.character(hazard_data()$ccfid)
+  expect_false(any(vapply(ids, grepl, logical(1L), conditionMessage(err), fixed = TRUE)))
+})
+
 test_that("hp names an ac.rds saved before the data contract, rather than calling the rows different", {
   root <- hazard_study()
   lineage <- hazard_lineage(root)
@@ -688,7 +746,7 @@ test_that(".hm_pass_dataset() says which data a pass fits, and warns off the dat
     off <- .hm_pass_dataset(pass, "built")
     expect_match(off, "callout-warning", fixed = TRUE)
     expect_match(off, "This pass fits `built`, not `imputed_mean`", fixed = TRUE)
-    expect_match(off, "set `DATASET <- \"imputed_mean\"` in the ac and hz jobs", fixed = TRUE)
+    expect_match(off, "set `DATASET <- \"imputed_mean\"` in the hz job", fixed = TRUE)
   }
   # The final pass pools the multiply imputed data, whatever hz fitted, and names both.
   for (ds in c("built", "imputed_mean")) {
