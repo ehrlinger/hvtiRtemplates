@@ -63,6 +63,14 @@ significant.
    imputed data: the `hm.rds` that the `hs` jobs read. Each pass saves its own
    file, so none overwrites another.
 
+The mean-imputed data is `imputed_mean`, which an `mi` job writes with
+`METHOD <- "mean"` before `ac` runs. This job reads
+the dataset `hz` fitted, so `ac` and `hz` name `imputed_mean` as their
+`DATASET`, and the first and check passes follow. The Cohort section says
+which data each pass fits. Fitting each copy of the multiply imputed data,
+`imputed_mi`, in the final pass and pooling them is not built yet: the final
+pass fits `hz`'s data and says so.
+
 Rendering before the runner has finished does not stop: the Selection section
 reports "not run" and the rest of the report is built without it, so render
 again once the runner is done. The check pass reads `bh`'s ranking,
@@ -284,6 +292,13 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
 ```{r}
+#| label: pass-data
+#| results: asis
+# The data this pass fits, against the data the hm workflow means it to fit.
+cat(hvtiRtemplates:::.hm_pass_dataset(PASS, .up$selection$dataset))
+```
+
+```{r}
 #| label: tbl-cohort
 #| tbl-cap: "Analysable patients, events and censored patients"
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
@@ -421,7 +436,8 @@ knitr::kable(data.frame(
 
 `vars.sas`, called as `%vars(missing=1, impute=1)`, fills a column's missing
 values with the column mean and adds a paired `ms_*` flag marking the rows it
-filled. Those `ms_*` flags are themselves covariates here. It also means a yes/no
+filled. In R the `mi` job does the same in `imputed_mean`, with an `ms_*` column
+beside each variable it filled. Those `ms_*` flags are themselves covariates here. It also means a yes/no
 variable can show a third value: 0, 1, or the mean. One real column reads
 `0.714`, the share of the cohort with hypertension, not any one patient's status.
 That is expected, not a data error.

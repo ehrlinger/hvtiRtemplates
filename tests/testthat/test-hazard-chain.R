@@ -680,6 +680,26 @@ test_that(".hm_pass_file() names each pass's file and refuses anything else", {
   }
 })
 
+test_that(".hm_pass_dataset() says which data a pass fits, and warns off the data the workflow means", {
+  first <- .hm_pass_dataset("first", "imputed_mean")
+  expect_match(first, "callout-note", fixed = TRUE)
+  expect_match(first, "This pass fits `imputed_mean`", fixed = TRUE)
+  for (pass in c("first", "check")) {
+    off <- .hm_pass_dataset(pass, "built")
+    expect_match(off, "callout-warning", fixed = TRUE)
+    expect_match(off, "This pass fits `built`, not `imputed_mean`", fixed = TRUE)
+    expect_match(off, "set `DATASET <- \"imputed_mean\"` in the ac and hz jobs", fixed = TRUE)
+  }
+  # The final pass does not pool yet, whatever hz fitted, and says so.
+  for (ds in c("built", "imputed_mean")) {
+    final <- .hm_pass_dataset("final", ds)
+    expect_match(final, "callout-warning", fixed = TRUE)
+    expect_match(final, paste0("The final pass fits hz's data, `", ds, "`"), fixed = TRUE)
+    expect_match(final, "`imputed_mi`", fixed = TRUE)
+  }
+  expect_error(.hm_pass_dataset("Final", "built"), "PASS must be")
+})
+
 test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
   # The hm workflow plan (2026-12-08): hm is one job rendered as a first pass, a
   # check pass after bh, and a final pass, and only the final pass writes the
@@ -700,8 +720,10 @@ test_that("hm's first and check passes save files of their own and leave the fin
   for (pass in c("first", "check")) {
     env$PASS <- pass
     out <- utils::capture.output(suppressWarnings(
-      hazard_run("hm", c("pass", "edit-fit", "edit-reported", "tbl-calibration", "selection", "save"), env)
+      hazard_run("hm", c("pass", "pass-data", "edit-fit", "edit-reported", "tbl-calibration", "selection", "save"), env)
     ))
+    # The chain's hz fits the dataset "study", so each of these passes warns that it is not on imputed_mean.
+    expect_true(any(grepl("This pass fits `study`, not `imputed_mean`", out, fixed = TRUE)))
     if (pass == "first") {
       expect_true(any(grepl("not run", out, fixed = TRUE)))
     } else {

@@ -584,7 +584,8 @@
   if (action == "stop" && any(incomplete > 0)) {
     stop(show(incomplete), " of ", show(n), " rows have a missing value in the model's variables: ",
          paste0(hit, " (", vapply(hit, function(t) show(per_term[, t]), ""), ")", collapse = ", "),
-         ". Resolve them in the dataset build, or leave the variable out of ",
+         ". Resolve them in the dataset build, fill them with an `mi` job and fit hz on its imputed_mean, ",
+         "or leave the variable out of ",
          paste(unique(setting_of[hit]), collapse = " or "), ".", call. = FALSE)
   }
   per <- if (length(stacks) == 1L) "" else if (length(unique(incomplete)) == 1L) {
