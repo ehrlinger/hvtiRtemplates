@@ -115,7 +115,9 @@ test_that("dc-stddiff renders, figure and all", {
     "^BINARY      <- " = "BINARY      <- \"hx_chf\"",
     "^CATEGORICAL <- " = "CATEGORICAL <- \"race_grp\"",
     "^WEIGHT <- " = "WEIGHT <- \"iv_opyrs\"",
-    "^N_PERM <- " = "N_PERM <- 50L"
+    "^N_PERM <- " = "N_PERM <- 50L",
+    "^OUTCOMES <- " = "OUTCOMES <- c(\"dead\", \"iv_dead\")",
+    "^N_BOOT <- " = "N_BOOT <- 20"
   ))
   quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
   html <- sub("[.]qmd$", ".html", s$job)
@@ -124,6 +126,8 @@ test_that("dc-stddiff renders, figure and all", {
   expect_match(out, "Standardized difference of each variable", fixed = TRUE)
   expect_match(out, "Unadjusted: observed difference", fixed = TRUE)
   expect_match(out, "The weighted comparison has no reference", fixed = TRUE)
+  expect_match(out, "Outcomes, unadjusted: each group", fixed = TRUE)
+  expect_match(out, "Outcomes, weighted: each group", fixed = TRUE)
   png <- list.files(file.path(s$root, "graphs"), pattern = "^dc-stddiff-balance-page-01[.]png$",
                     recursive = TRUE, full.names = TRUE)
   expect_length(png, 1L)
@@ -169,4 +173,56 @@ test_that("a matched set carrying match_wt stops when MATCH_WEIGHT is not set", 
   d$match_wt <- d$mtwt
   expect_error(run_stddiff(MATCH = "match", d = d), "MATCH_WEIGHT <- \"match_wt\"")
   expect_error(run_stddiff(MATCH_WEIGHT = "mtwt"), "MATCH_WEIGHT needs MATCH")
+})
+
+# ---- Outcomes ---------------------------------------------------------------
+
+run_outcomes <- function(...) {
+  d <- stddiff_data()
+  d$dead <- as.integer(seq_len(nrow(d)) %% 5L == 0L)
+  d$los <- 5 + (seq_len(nrow(d)) %% 9L) + d$tavr
+  env <- run_stddiff(..., d = d)
+  eval(stddiff_chunk("outcomes"), envir = env)
+  env
+}
+
+test_that("no OUTCOMES makes no outcome table", {
+  env <- run_outcomes(GAUSSIAN = "age")
+  expect_length(env$outcome_tables, 0L)
+})
+
+test_that("unweighted outcomes reproduce the chi-square and t test", {
+  env <- run_outcomes(GAUSSIAN = "age", OUTCOMES = c("dead", "los"), MATCH = "match")
+  expect_named(env$outcome_tables, c("Unadjusted", "Matched"))
+  d <- env$dc_data
+  u <- env$outcome_tables$Unadjusted
+  tab <- table(d$tavr, d$dead)
+  p_dead <- stats::chisq.test(tab, correct = FALSE)$p.value
+  expect_identical(u$test[1], "chi-square")
+  expect_identical(u$p[1], sprintf("%.4f", p_dead))
+  p_los <- stats::t.test(d$los[d$tavr == 1], d$los[d$tavr == 0], var.equal = TRUE)$p.value
+  expect_identical(u$test[2], "t test")
+  expect_identical(u$p[2], if (p_los < 1e-4) "<.0001" else sprintf("%.4f", p_los))
+  expect_match(u$g1[1], sprintf("^%d of %d ", sum(d$dead[d$tavr == 1]), sum(d$tavr == 1)))
+  m <- env$outcome_tables$Matched
+  dm <- d[d$match == 1, ]
+  # Eight deaths in 40 matched patients: an expected count of 4 takes Fisher's test.
+  expect_identical(m$test[1], "Fisher")
+  expect_identical(m$p[1], sprintf("%.4f", stats::fisher.test(table(dm$tavr, dm$dead))$p.value))
+})
+
+test_that("a weighted comparison takes ps_mw_var()'s bootstrap estimate and p", {
+  env <- run_outcomes(GAUSSIAN = "age", OUTCOMES = c("dead", "los"), WEIGHT = "mtwt", N_BOOT = 50)
+  w <- env$outcome_tables$Weighted
+  direct <- hvtiRpropensity::ps_mw_var(env$dc_data, treatment_col = "tavr", outcome_cols = c("dead", "los"),
+                                       weight_col = "mtwt", n_boot = 50L, seed = env$SEED)$tables$mw_var
+  expect_identical(w$p, ifelse(direct$p < 1e-4, "<.0001", sprintf("%.4f", direct$p)))
+  expect_identical(w$z, formatC(direct$z, digits = 3, format = "fg", flag = "#"))
+  expect_false("test" %in% names(w))
+})
+
+test_that("a bad OUTCOMES stops by name", {
+  expect_error(run_outcomes(GAUSSIAN = "age", OUTCOMES = "nope"), "OUTCOMES names columns the data does not have: nope")
+  expect_error(run_outcomes(GAUSSIAN = "age", OUTCOMES = "age"), "already used as a baseline variable")
+  expect_error(run_outcomes(GAUSSIAN = "age", OUTCOMES = "race"), "Outcome race must be numeric")
 })

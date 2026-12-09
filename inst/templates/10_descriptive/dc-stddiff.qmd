@@ -30,7 +30,8 @@ It answers whether the groups are comparable, which a p-value cannot: a p-value
 shrinks as the cohort grows, while a standardized difference is in units of
 standard deviation and means the same at 200 patients as at 20,000. The
 formatted table of group summaries is a `dc-tables` job; this one reports the
-differences and nothing else.
+differences and nothing else. An optional last section compares outcomes the
+same three ways, as the SAS `%summarytable` call with `MWOUTCOMES=1` did.
 
 The numbers come from `hvtiRpropensity::ps_stddiff()`, a port of the 2019
 `%stddiff` macro (Artis, from Yang and Dalton 2012), which handles Gaussian,
@@ -191,6 +192,17 @@ THRESHOLD <- 0.10
 # SEED makes the permutations repeat exactly from render to render.
 N_PERM <- 0
 SEED   <- 20261006
+
+# EDIT: character() leaves out the Outcomes section. Otherwise the outcomes to
+# compare between the groups (the SAS %summarytable call with MWOUTCOMES=1),
+# each coded 0/1 for an event, such as hospital death, or numeric for a
+# measurement, such as length of stay. They are compared unadjusted, in the
+# matched set and under WEIGHT, whichever of those the job has.
+OUTCOMES <- character()
+
+# EDIT: bootstrap replicates for the p-values of a weighted comparison (%mw_var's
+# RESAMPL=). SEED above makes them repeat exactly.
+N_BOOT <- 1000
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -561,9 +573,136 @@ interval for the observed value, whatever `%stddiffci`'s name suggests. An
 observed difference outside the 2.5 to 97.5 range is larger than chance
 assignment tends to produce; 16 to 84 is the central 68%.
 
-The treatment effect under matching weights, the SAS `%mw_var` macro, is
-`hvtiRpropensity::ps_mw_var()`. It estimates an outcome difference rather than
-balance, so it is not part of this job.
+## Outcomes
+
+```{r}
+#| label: outcomes
+# Each outcome in each comparison: the groups' summaries, the difference and a
+# p-value. An unweighted comparison tests as %summarytable did, a chi-square (or
+# Fisher's exact test when an expected count is below 5) for an event and a
+# two-sample t test for a measurement. A weighted comparison has no such test,
+# so it takes %mw_var's: the weighted difference, with its SD and percentiles
+# over N_BOOT resamples within each group, the weights held fixed
+# (hvtiRpropensity::ps_mw_var()). A 1:k matched set is weighted by MATCH_WEIGHT,
+# so it is tested the weighted way too.
+outcome_tables <- list()
+if (length(OUTCOMES)) {
+  if (!is.character(OUTCOMES) || anyNA(OUTCOMES)) stop("OUTCOMES must be character() or column names.", call. = FALSE)
+  .missing <- setdiff(OUTCOMES, names(dc_data))
+  if (length(.missing)) {
+    stop("OUTCOMES names columns the data does not have: ", toString(.missing), ".", call. = FALSE)
+  }
+  .clash <- intersect(OUTCOMES, c(.id, GROUP, MATCH, MATCH_WEIGHT, WEIGHT, all_vars))
+  if (length(.clash)) {
+    stop("OUTCOMES names columns already used as a baseline variable or design column: ", toString(.clash), ".",
+         call. = FALSE)
+  }
+  .binary <- vapply(OUTCOMES, function(o) {
+    y <- dc_data[[o]]
+    if (!is.numeric(y) && !is.logical(y)) stop("Outcome ", o, " must be numeric, or 0/1 for an event.", call. = FALSE)
+    all(y[!is.na(y)] %in% c(0, 1))
+  }, logical(1))
+  if (!is.numeric(N_BOOT) || length(N_BOOT) != 1L || !is.finite(N_BOOT) || N_BOOT < 1 || N_BOOT != round(N_BOOT)) {
+    stop("N_BOOT must be one positive whole number.", call. = FALSE)
+  }
+  .label <- function(o) {
+    l <- attr(dc_data[[o]], "label", exact = TRUE)
+    if (is.null(l) || !nzchar(l)) o else as.character(l)
+  }
+  .fmt <- function(x) formatC(x, digits = 3, format = "fg", flag = "#")
+  .p <- function(p) ifelse(is.na(p), NA_character_, ifelse(p < 0.0001, "<.0001", sprintf("%.4f", p)))
+  .unweighted <- function(dat) {
+    g <- dat[[group_col]]
+    do.call(rbind, lapply(OUTCOMES, function(o) {
+      y <- as.numeric(dat[[o]])
+      ok <- !is.na(y) & !is.na(g)
+      y <- y[ok]
+      gg <- g[ok]
+      if (.binary[[o]]) {
+        tab <- table(factor(gg, 0:1), factor(y, 0:1))
+        ev <- tab[, "1"]
+        n <- rowSums(tab)
+        test <- if (all(n > 0) && sum(ev) > 0 && sum(ev) < sum(n)) {
+          if (any(suppressWarnings(stats::chisq.test(tab, correct = FALSE)$expected) < 5)) "Fisher" else "chi-square"
+        } else {
+          NA_character_
+        }
+        p <- switch(if (is.na(test)) "none" else test, Fisher = stats::fisher.test(tab)$p.value,
+                    `chi-square` = stats::chisq.test(tab, correct = FALSE)$p.value, NA_real_)
+        s <- sprintf("%d of %d (%.1f%%)", ev, n, 100 * ev / n)
+        d <- ev[[2L]] / n[[2L]] - ev[[1L]] / n[[1L]]
+      } else {
+        n <- c(sum(gg == 0), sum(gg == 1))
+        m <- c(mean(y[gg == 0]), mean(y[gg == 1]))
+        sd <- c(stats::sd(y[gg == 0]), stats::sd(y[gg == 1]))
+        test <- if (all(n > 1)) "t test" else NA_character_
+        p <- if (!is.na(test)) stats::t.test(y[gg == 1], y[gg == 0], var.equal = TRUE)$p.value else NA_real_
+        s <- paste0(.fmt(m), " \u00b1 ", .fmt(sd), " (n = ", n, ")")
+        d <- m[[2L]] - m[[1L]]
+      }
+      data.frame(outcome = .label(o), g0 = s[[1L]], g1 = s[[2L]], difference = .fmt(d), p = .p(p), test = test)
+    }))
+  }
+  .weighted <- function(dat, w) {
+    mw <- hvtiRpropensity::ps_mw_var(dat, treatment_col = group_col, outcome_cols = OUTCOMES, weight_col = w,
+                                     n_boot = as.integer(N_BOOT), seed = SEED)$tables$mw_var
+    .summ <- function(k) ifelse(.binary[mw$outcome],
+                                sprintf("%.1f of %.1f (%.1f%%)", mw[[paste0("mean_", k)]] * mw[[paste0("sumwgt_", k)]],
+                                        mw[[paste0("sumwgt_", k)]], 100 * mw[[paste0("mean_", k)]]),
+                                paste0(.fmt(mw[[paste0("mean_", k)]]), " \u00b1 ", .fmt(mw[[paste0("sd_", k)]])))
+    data.frame(outcome = vapply(mw$outcome, .label, character(1)), g0 = .summ(0), g1 = .summ(1),
+               estimate = paste0(.fmt(mw$estimate), " \u00b1 ", .fmt(mw$sd)),
+               p2_5 = .fmt(mw$p2_5), p16 = .fmt(mw$p16), p50 = .fmt(mw$p50), p84 = .fmt(mw$p84),
+               p97_5 = .fmt(mw$p97_5), z = .fmt(mw$z), p = .p(mw$p), row.names = NULL)
+  }
+  for (nm in names(comparisons)) {
+    cmp <- comparisons[[nm]]
+    outcome_tables[[nm]] <- if (is.null(cmp$weight)) .unweighted(cmp$data) else .weighted(cmp$data, cmp$weight)
+  }
+}
+```
+
+```{r}
+#| label: outcomes-tables
+#| results: asis
+# unnumbered: each child chunk below carries its own label and caption
+if (!length(outcome_tables)) {
+  cat("Not computed: `OUTCOMES` is empty. Name the outcome columns under Study choices to add them.\n")
+} else {
+  .fence <- strrep("`", 3)
+  for (nm in names(outcome_tables)) {
+    .ot <- outcome_tables[[nm]]
+    .n <- group_counts[group_counts$comparison == nm, ]
+    .head <- c("Outcome", paste0(group_names[["0"]], " (n = ", .n[[2L]], ")"),
+               paste0(group_names[["1"]], " (n = ", .n[[3L]], ")"))
+    .head <- if ("test" %in% names(.ot)) {
+      c(.head, "Difference (1 - 0)", "p-value", "Test")
+    } else {
+      c(.head, "Estimate \u00b1 SD (1 - 0)", "2.5th", "16th", "50th", "84th", "97.5th", "z", "p-value")
+    }
+    cat(knitr::knit_child(text = c(
+      paste0(.fence, "{r}"), paste0("#| label: tbl-outcomes-", tolower(nm)),
+      paste0("#| tbl-cap: ", encodeString(paste0("Outcomes, ", tolower(nm), ": each group and the difference, group 1 ",
+                                                 "minus group 0"), quote = "\"")),
+      "knitr::kable(.ot, row.names = FALSE, col.names = .head)", .fence
+    ), envir = environment(), quiet = TRUE), sep = "\n")
+    cat("\n")
+  }
+}
+```
+
+An event is shown as the patients who had it, of those with the outcome
+recorded, and its difference is in proportions, so 0.05 is five percentage
+points. A measurement is its mean and standard deviation. The unadjusted and
+1:1 matched tables test without the weights or the pairs, as `%summarytable`
+did; a test that accounts for the pairs belongs in the outcome model (`cm-cox`
+for time to an event). A weighted table counts weighted patients, so its
+counts are not whole numbers. Its estimate is the weighted difference with the
+standard deviation of that difference over `r N_BOOT` bootstrap resamples, its
+percentiles are those of the resampled differences, and its p-value is from z,
+the estimate over that SD. The resamples keep each patient's weight rather than
+refitting the propensity model, as `%mw_var` did, so the SD leaves out the
+uncertainty in the weights and can be too small.
 
 ```{r}
 #| label: provenance
@@ -580,7 +719,9 @@ cat(hvtiRtemplates:::.embed_provenance(
       group = GROUP, group_1 = if (is.null(GROUP_1)) NULL else as.character(GROUP_1),
       match = MATCH, match_weight = MATCH_WEIGHT, weight = WEIGHT, threshold = THRESHOLD,
       comparisons = names(results), n_perm = as.integer(N_PERM),
-      seed = if (N_PERM > 0) SEED else NULL
+      seed = if (N_PERM > 0 || length(OUTCOMES)) SEED else NULL,
+      outcomes = if (length(OUTCOMES)) OUTCOMES else NULL,
+      n_boot = if (length(OUTCOMES)) as.integer(N_BOOT) else NULL
     ))
   )
 ))
