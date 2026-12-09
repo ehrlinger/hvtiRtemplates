@@ -140,3 +140,20 @@ test_that("time-unit-check reads ONE_DAY as TIME units per day", {
   expect_true(check(10 * 365.2425, 1 / 365.2425)$warned)
   expect_true(check(3, 1)$warned)
 })
+
+test_that(".hm_summary_display prints hm's estimates in the listing's layout, labels only where the data has them", {
+  ts <- data.frame(phase = c("early", "early", "late"), parameter = c("E0", "age", "L0"), label = c("", "Age", ""),
+                   scale = c("ln(mu)", "coefficient", "ln(mu)"), estimate = c(-3.2, 0.031, -5.1),
+                   se = c(0.21, 0.004, 0.3))
+  ts$z <- ts$estimate / ts$se
+  ts$p <- 2 * stats::pnorm(-abs(ts$z))
+  shown <- hvtiRtemplates:::.hm_summary_display(ts)
+  expect_identical(shown$Phase, c("Early:", "", "Late:"))
+  expect_identical(shown$Label, c("", "Age", ""))
+  expect_identical(shown$`Prob>|Z|`, c("<.0001", "<.0001", "<.0001"))
+  expect_identical(shown$Estimate, c("-3.2", "0.031", "-5.1"))
+  ts$label <- ""
+  expect_false("Label" %in% names(hvtiRtemplates:::.hm_summary_display(ts)))
+  ts$phase <- c("one", "one", "two")
+  expect_identical(hvtiRtemplates:::.hm_summary_display(ts)$Phase, c("one:", "", "two:"))
+})

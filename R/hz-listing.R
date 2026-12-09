@@ -267,3 +267,26 @@
     if (is.na(at)) theta_names[[i]] else rows$sas[[at]]
   }, character(1L))
 }
+
+# The hm job's Parameter Estimate Summary: the hz table's columns, with each
+# phase's covariates after its shapes and rate, named by their column and
+# carrying the column's label where the data has one, as a %final listing prints
+# them. `theta_sas` is the hm job's table, already in the listing's order. A
+# phase not named early, constant or late keeps its own name.
+.hm_summary_display <- function(theta_sas) {
+  phase <- theta_sas$phase
+  first <- !duplicated(phase)
+  name <- ifelse(is.na(.hz_sas_phase[phase]), phase, .hz_sas_phase[phase])
+  out <- data.frame(
+    Phase = ifelse(first, paste0(name, ":"), ""),
+    Parameter = theta_sas$parameter,
+    Label = theta_sas$label,
+    Estimate = .sas_number(theta_sas$estimate),
+    `Std error` = .sas_number(theta_sas$se),
+    Z = sprintf("%.3f", theta_sas$z),
+    `Prob>|Z|` = .sas_p(theta_sas$p),
+    check.names = FALSE
+  )
+  if (!any(nzchar(out$Label))) out$Label <- NULL
+  out
+}

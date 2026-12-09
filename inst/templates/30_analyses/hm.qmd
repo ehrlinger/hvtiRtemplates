@@ -534,9 +534,14 @@ selection that keeps few covariates is the case where that matters most.
 
 ## Phases
 
+The `hz` job's fit, which this model builds on, printed as that job's Estimates
+for Model Parameters: each phase's rate and shapes on their natural scale, with
+`Fixed?` saying whether `hz` held them. Every shape below enters this model at
+the value shown, and stage 1 holds it there.
+
 ```{r}
 #| label: tbl-phases
-#| tbl-cap: "Shape parameters inherited from the hz job"
+#| tbl-cap: "Shape parameters inherited from the hz job, as its Estimates for Model Parameters"
 # hz_art is the hz job's saved fit, read above with the data it was fitted on.
 hz_fit <- hz_art$deterministic
 
@@ -554,10 +559,8 @@ make_phases <- function(hold_shapes) {
   # and stage 1 fit the same model.
   hvtiRtemplates:::.hold_hz_shapes(p, coef(hz_fit))
 }
-knitr::kable(data.frame(
-  parameter = names(coef(hz_fit)),
-  from_hz   = unname(coef(hz_fit))
-), digits = 6)
+knitr::kable(hvtiRtemplates:::.hz_estimates_display(hvtiRtemplates:::.hz_estimates(hz_fit)), align = "lllr",
+             row.names = FALSE)
 ```
 
 ## Fitting
@@ -887,6 +890,40 @@ if (length(.no_se)) {
 
 ## Estimates
 
+### Model Specifications
+
+The model as PROC HAZARD's listing states it before the final fit, one row per
+shape and rate of each phase, laid out as the `hz` job's table of the same name.
+`Specified` is the `hz` estimate this job takes, and `Used` the value the
+reported fit starts from: the same for stage 1, and stage 1's estimate for stage
+2, with a `*` where the two differ. `Estimated?` is `No` for a shape the reported
+fit holds at its `hz` value, as SAS's `fixthalf fixnu fixm fixeta` do; each
+phase's rate is always estimated. A rate's start is rescaled inside the fit by
+Conservation of Events, which TemporalHazard does not report, so its `Used` is
+the `hz` or stage 1 value, without the `*` or `#` SAS adds. The covariates
+are not listed here: they appear, each in its phase, in the Parameter Estimate
+Summary below.
+
+```{r}
+#| label: tbl-model-spec
+#| tbl-cap: "Model Specifications. * The value used is different from the value specified."
+# The pooled model is the stage the edit-reported chunk named, refitted on each imputation.
+.stage <- if (!is.null(reported$fit$pooled)) reported$fit$pooled$stage else
+  hvtiRtemplates:::.hm_pooled_stage(reported, stage1, stage2)
+.phases_reported <- if (is.null(reported$fit$phases)) reported$spec$phases else reported$fit$phases
+model_spec <- hvtiRtemplates:::.hz_model_spec(
+  .phases_reported, coef(hz_fit), if (.stage == "stage2") coef(stage1) else coef(hz_fit)
+)
+knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
+```
+
+### Covariate effects per interquartile range
+
+Not a table the listing prints. Each covariate's coefficient, its standard
+error, the spread between its quartiles as fitted, and the hazard ratio across
+that spread, so effects measured in different units can be compared. Within each
+phase the largest effect comes first.
+
 ```{r}
 #| label: tbl-estimates
 #| tbl-cap: "Covariate estimates with standard errors and hazard ratios per interquartile range, by phase, the largest
@@ -926,23 +963,26 @@ est <- est[order(match(est$phase, unique(est$phase)), -abs(log(est$hr_per_iqr)),
 knitr::kable(est, digits = 6, row.names = FALSE)
 ```
 
-### On the fitting scale, with Wald tests
+### Parameter Estimate Summary
 
-The three tables a `%final` step's listing printed for the final model: its Parameter Estimate
-Summary, then the asymptotic covariance and correlation matrices. They are how a fit is checked
-against the SAS one, parameter by parameter, and the correlations say which estimates the data
-cannot separate.
+The tables a `%final` step's listing prints for the final model, in its layout:
+this summary, the Estimates for Model Parameters, then the asymptotic covariance
+and correlation matrices. They are how the fit is checked against the SAS one,
+parameter by parameter.
 
-A shape parameter appears here on the scale it is estimated on, which `scale` names: `ln(mu)`,
-`ln(t_half)`, `ln(|nu|)` and so on. These are the scales of the `hz` job's table of the same name,
-so a shape compares with that table row for row. The `hz` job also prints its shapes on the
-natural scale, as `MUE`, `THALF` and the rest. The exponential of a value here is that natural
-value, or for `nu`, `m` and `eta` its size without its sign. A shape held at the `hz` estimate is
-not estimated and does not appear.
+One row per estimated parameter, each phase's shapes and rate first, then its
+covariates. A shape or rate is named by its theta, as in the Model Specifications
+above, so `E0` is the logarithm of the early phase's rate `MUE` and `L4` of the
+late phase's `ETA`; a covariate by its column, with the column's label where the
+data has one. `Estimate` and `Std error` are on that fitted scale, `Z` is their
+ratio, and `Prob>|Z|` its two-sided Wald P value. For a covariate that tests its
+coefficient against zero. For a shape on a log scale it asks whether the size of
+the shape differs from 1, and says whether the data determine it. A shape held at
+the `hz` estimate is not estimated and does not appear.
 
 ```{r}
 #| label: tbl-estimates-theta
-#| tbl-cap: "Free parameters of the reported fit, by phase, on the scale PROC HAZARD estimates them, with Wald Z and p"
+#| tbl-cap: "Parameter Estimate Summary"
 # PROC HAZARD prints its tests on its own fitting scale: E0 = ln(muE),
 # E2 = ln(THALF), E3 = ln(|NU|), E4 = ln(|M|), L0 = ln(muL), L4 = ln(ETA), and
 # each covariate's coefficient as it is. TemporalHazard logs mu, t_half and tau
@@ -992,8 +1032,32 @@ theta_sas <- data.frame(
 )
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
-knitr::kable(theta_sas, digits = c(0, 0, 0, 0, 6, 6, 3, 4), row.names = FALSE)
+knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas), row.names = FALSE)
 ```
+
+### Estimates for Model Parameters
+
+Each phase's rate and shapes on their natural scale, as the `hz` job prints
+them: `MUE`, `MUC` and `MUL` the rates, `THALF` the early phase's half-time in
+the units of TIME, with its `RHO` beneath it, and `NU`, `M`, `TAU`, `GAMMA`,
+`ALPHA` and `ETA` the shapes. `Fixed?` says whether the reported fit held the
+shape at its `hz` value; a rate has none, as in the listing. Set beside the
+`hz` table under Phases above, the rates show how far the covariates moved each
+phase's baseline.
+
+```{r}
+#| label: tbl-model-estimates
+#| tbl-cap: "Estimates for Model Parameters"
+model_est <- hvtiRtemplates:::.hz_estimates(reported)
+knitr::kable(hvtiRtemplates:::.hz_estimates_display(model_est), align = "lllr", row.names = FALSE)
+```
+
+### Covariance and correlation
+
+The listing's asymptotic covariance and correlation matrices of the estimated
+parameters, on the scale and in the order of the Parameter Estimate Summary,
+each labeled by its phase. Two estimates correlated near +1 or -1 are one
+quantity the data cannot separate.
 
 ```{r}
 #| label: tbl-covariance
