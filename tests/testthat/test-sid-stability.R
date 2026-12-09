@@ -458,6 +458,11 @@ test_that("with COLLAPSE the refits also measure each cluster, and subsamples me
   expect_setequal(boot$level_of, c("group", "cluster"))
   out <- readRDS(env$set_path("estimates", "sid-stability.rds"))
   expect_identical(out$subsamples$fraction, 0.8)
+  # The Methods paragraph and the ARI value name the subsamples, so a report quoting them describes them.
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "2 random subsamples of 80% of the patients")
+  val <- readRDS(file.path(env$.root, ex[["agreement-text"]]$file))
+  expect_identical(val$boot_draws, 2)
+  expect_equal(val$boot_ari_median, stats::median(env$stab_boot$by_refit$ari_groups))
   expect_identical(out$settings$boot_repeats, 2)
 })
 
@@ -470,6 +475,7 @@ test_that("without COLLAPSE or subsamples the new sections stay empty", {
   expect_null(env$stab_cl)
   expect_null(env$refits_boot)
   expect_identical(unique(env$.by_k$sample), "seeds")
+  expect_no_match(hvtiRtemplates:::.run_state$methods$text, "subsamples")
 })
 
 test_that("BOOT_REPEATS and BOOT_FRACTION are checked", {
