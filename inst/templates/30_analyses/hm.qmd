@@ -179,7 +179,9 @@ PASS <- "first"
 
 # The multiply imputed data the final pass pools: the M copies an `mi` job with
 # METHOD "mice" or "rf" registers, stacked and numbered in `.imp`. The first and
-# check passes do not read it.
+# check passes do not read it. NULL pools nothing: the final model is then the
+# reported stage fit on hz's data, which suits a cohort with no missing values in
+# the model, and start/stop rows, which the pool cannot take.
 IMPUTED <- "imputed_mi"
 
 # MIGRATE-BEGIN: hm-sas
@@ -738,17 +740,24 @@ without a variance matrix gives `hs` no limits to work with.
 
 ```{r}
 #| label: edit-reported
-reported <- stage1   # EDIT: stage2 if the table above favors it
+reported <- stage1   # EDIT: stage2 if the table above favors it; the final pass pools the stage named here
 ```
 
 ## Pooling the imputations
 
 The final pass fits the model once to each copy in `IMPUTED`, the data an `mi`
 job filled M times, and pools the fits by Rubin's rules. It is one model in every
-copy: stage 1's, the shapes held at the `hz` values and the covariates free,
-started from stage 1's estimates. Only the covariates' filled values differ
-between the copies, so the spread of an estimate across them is the uncertainty
-the filling adds, and the pooled standard error carries it.
+copy: the stage `reported` names above, started from that stage's estimates.
+Stage 1 holds the shapes at the `hz` values, so only covariates and each phase's
+mu are pooled; stage 2 frees the shapes, and they are pooled too. Only the
+covariates' filled values differ between the copies, so the spread of an estimate
+across them is the uncertainty the filling adds, and the pooled standard error
+carries it. With `IMPUTED <- NULL` nothing is pooled, this section is empty,
+and the reported stage fit is the final model.
+
+Each copy must be `hz`'s cohort as `hz` read it: the same patients and outcome,
+made from the same registered datasets, and with every value the `mi` job did not
+flag as filled equal to `hz`'s. The render stops on any copy that is not.
 
 The pool is taken on the scale the parameters are estimated on, where each
 phase's mu is a logarithm and each covariate a log hazard ratio. The pooled
@@ -765,16 +774,23 @@ moves; read it beside the per-imputation table, where that movement shows.
 #| results: asis
 if (PASS != "final") {
   cat("Not in this pass: the imputations are pooled by the final pass, `PASS <- \"final\"`.\n\n")
+} else if (is.null(IMPUTED)) {
+  cat("Nothing is pooled: `IMPUTED` is NULL, so the reported stage fit above is the final model.\n\n")
 } else {
   .id <- attr(job_data$record, "selection")$id
+  # The imputed data were made from the datasets hz's data came from.
+  hvtiRtemplates:::.hm_check_imputed_parents(.cfg, .up$selection$dataset, IMPUTED, .up$selection$join)
   .stack <- hvtiRtemplates::read_job_data(.cfg, dataset = IMPUTED, id_col = .id, key_cols = c(.id, ".imp"),
                                           imputation_col = ".imp")
   .provenance_data <- c(.provenance_data, list(.stack$provenance))
   .covs <- unique(unlist(COVARIATES))
-  # Each copy's rows in d's order, checked to be hz's patients with hz's outcome.
+  # Each copy's rows in d's order, checked to be hz's patients with hz's outcome and observed values.
   .copies <- hvtiRtemplates:::.hm_imputations(d, .stack$data, .id, attr(.stack$record, "selection")$imputation,
                                               outcome = c(START, TIME, EVENT, WEIGHT), covariates = .covs)
   cat(hvtiRtemplates:::.hm_imputation_count(length(.copies), attr(.copies, "incomplete")), "\n\n")
+  # The model the edit-reported chunk chose, refitted on each copy from that stage's estimates.
+  .stage <- hvtiRtemplates:::.hm_pooled_stage(reported, stage1, stage2)
+  .start <- if (.stage == "stage1") stage1 else stage2
   old_seed <- if (exists(".Random.seed", .GlobalEnv)) .GlobalEnv$.Random.seed else NULL
   set.seed(20260827)
   # Each fit runs in an environment holding only its own data, as the stage fits do, so a
@@ -784,10 +800,10 @@ if (PASS != "final") {
     env$dd <- fit_env$dd
     env$dd[.covs] <- covariates_to_numeric(copy[.covs], .covs)
     env$form <- fit_env$form
-    env$phases <- fit_env$ph1
-    env$ctl <- fit_env$ctl1
+    env$phases <- if (.stage == "stage1") fit_env$ph1 else fit_env$ph2
+    env$ctl <- if (.stage == "stage1") fit_env$ctl1 else fit_env$ctl2
     env$wts <- fit_env$wts
-    env$theta0 <- stage1$fit$theta
+    env$theta0 <- .start$fit$theta
     environment(env$form) <- env
     for (p in names(env$phases)) environment(env$phases[[p]]$formula) <- env
     local({
@@ -802,8 +818,8 @@ if (PASS != "final") {
   hvtiRtemplates:::.hm_check_imputation_fits(imputation_fits)
   # Barnard and Rubin's degrees of freedom, with the complete data's taken as the rows less the free parameters.
   pool <- hvtiRtemplates:::.rubin_pool(imputation_fits,
-                                       dfcom = nrow(fit_env$dd) - sum(!as.logical(stage1$fit$fixed_mask)))
-  reported <- hvtiRtemplates:::.hm_pooled_fit(imputation_fits, pool)
+                                       dfcom = nrow(fit_env$dd) - sum(!as.logical(.start$fit$fixed_mask)))
+  reported <- hvtiRtemplates:::.hm_pooled_fit(imputation_fits, pool, .stage)
 }
 ```
 
@@ -811,7 +827,7 @@ if (PASS != "final") {
 #| label: pooled-estimates
 #| results: asis
 # unnumbered: each table is a child chunk with its own label and caption, shown only by the final pass
-if (PASS == "final") {
+if (PASS == "final" && !is.null(pool)) {
   pooled_table <- pool$table
   pooled_table$p <- hvtiRtemplates:::.format_p(pooled_table$p)
   per_imputation <- hvtiRtemplates:::.hm_imputation_estimates(pool)
@@ -1076,7 +1092,10 @@ if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inher
   not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
 } else {
   .data <- cbind(fit_env$dd, .num[setdiff(.cand, names(fit_env$dd))])
-  not_in_model <- hzr_score_candidates(reported, scope = .scope, data = .data)
+  # The pooled model of the final pass carries the first imputation's rows, not
+  # these, so the candidates are scored against the stage it pools, fitted here.
+  .scored <- if (is.null(pool)) reported else if (.stage == "stage1") stage1 else stage2
+  not_in_model <- hzr_score_candidates(.scored, scope = .scope, data = .data)
   not_in_model$p_value <- hvtiRtemplates:::.format_p(not_in_model$p_value)
 }
 knitr::kable(not_in_model, digits = 6, row.names = FALSE)
@@ -1380,7 +1399,7 @@ predicted risk and compare observed against expected within each group.
 dec <- if (is.null(pool)) {
   hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
 } else {
-  .at_pool <- lapply(imputation_fits, function(f) hvtiRtemplates:::.hm_pooled_fit(list(f), pool))
+  .at_pool <- lapply(imputation_fits, function(f) hvtiRtemplates:::.hm_pooled_fit(list(f), pool, .stage))
   hvtiRtemplates:::.hm_pooled_deciles(lapply(.at_pool, hvtiRtemplates:::.right_censored_fit), time = DECILE_TIME,
                                       groups = 10)
 }
