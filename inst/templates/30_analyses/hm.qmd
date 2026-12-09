@@ -774,7 +774,7 @@ if (PASS != "final") {
 } else {
   .id <- attr(job_data$record, "selection")$id
   # The imputed data were made from the datasets hz's data came from.
-  hvtiRtemplates:::.hm_check_imputed_parents(.cfg, .up$selection$dataset, IMPUTED)
+  hvtiRtemplates:::.hm_check_imputed_parents(.cfg, .up$selection$dataset, IMPUTED, .up$selection$join)
   .stack <- hvtiRtemplates::read_job_data(.cfg, dataset = IMPUTED, id_col = .id, key_cols = c(.id, ".imp"),
                                           imputation_col = ".imp")
   .provenance_data <- c(.provenance_data, list(.stack$provenance))

@@ -6,10 +6,12 @@
 # calibration averages each patient's predictions across the copies.
 
 # The registered datasets the imputed data came from must be the ones hz's data
-# came from: the parents an mi job records, or hz's dataset itself when hz fitted
-# the data the mi job read. `cfg` is the study configuration.
-.hm_check_imputed_parents <- function(cfg, hz_dataset, imputed) {
-  canonical <- function(x) sub("^built$", "study", as.character(x))
+# came from. An mi job records as parents the datasets it read, its JOIN
+# included, so the imputed data qualify when the mi job read what hz read (hz's
+# dataset and its JOIN), or what hz's dataset was itself made from (its parents,
+# with hz's JOIN). `cfg` is the study configuration.
+.hm_check_imputed_parents <- function(cfg, hz_dataset, imputed, hz_join = NULL) {
+  canonical <- function(x) unique(sub("^built$", "study", as.character(x)))
   parents_of <- function(name) {
     name <- canonical(name)
     if (identical(name, "study")) NULL else canonical(unlist(cfg$additional_datasets[[name]]$parents))
@@ -19,11 +21,12 @@
     stop("`", imputed, "` records no dataset it was made from, so nothing shows it came from the data hz fitted. ",
          "Register it by rendering the mi job with REGISTER <- TRUE.", call. = FALSE)
   }
-  want <- parents_of(hz_dataset)
-  if (!length(want)) want <- canonical(hz_dataset)
-  if (!setequal(have, want)) {
-    stop("`", imputed, "` was made from ", paste0("`", sort(have), "`", collapse = ", "), ", and the data hz fitted ",
-         "from ", paste0("`", sort(want), "`", collapse = ", "), ". Run the mi job on the data hz read.", call. = FALSE)
+  read <- canonical(c(hz_dataset, hz_join))
+  made <- parents_of(hz_dataset)
+  made <- canonical(c(if (length(made)) made else hz_dataset, hz_join))
+  if (!setequal(have, read) && !setequal(have, made)) {
+    stop("`", imputed, "` was made from ", paste0("`", sort(have), "`", collapse = ", "), ", and hz read ",
+         paste0("`", sort(read), "`", collapse = ", "), ". Run the mi job on the data hz read.", call. = FALSE)
   }
   invisible(TRUE)
 }

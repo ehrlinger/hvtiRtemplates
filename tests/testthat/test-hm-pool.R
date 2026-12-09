@@ -145,13 +145,22 @@ test_that(".hm_imputations() never names a patient when it refuses a copy", {
 test_that(".hm_check_imputed_parents() wants the imputed data made from the datasets hz's data came from", {
   cfg <- list(additional_datasets = list(
     imputed_mean = list(parents = "study"), imputed_mi = list(parents = "study"),
-    other_mi = list(parents = c("study", "echo")), loose_mi = list()
+    other_mi = list(parents = c("study", "echo")), loose_mi = list(),
+    cohort = list(parents = c("study", "echo")), cohort_mi = list(parents = "cohort"),
+    cohort_echo_mi = list(parents = c("cohort", "labs"))
   ))
   expect_true(.hm_check_imputed_parents(cfg, "imputed_mean", "imputed_mi"))
   # hz fitted the study dataset itself, which the imputed data were made from.
   expect_true(.hm_check_imputed_parents(cfg, "built", "imputed_mi"))
+  # The mi job read the dataset hz read, or what that dataset was made from.
+  expect_true(.hm_check_imputed_parents(cfg, "cohort", "cohort_mi"))
+  expect_true(.hm_check_imputed_parents(cfg, "cohort", "other_mi"))
+  # hz's JOIN counts, as an mi job records its own JOIN among its parents.
+  expect_true(.hm_check_imputed_parents(cfg, "built", "other_mi", hz_join = "echo"))
+  expect_true(.hm_check_imputed_parents(cfg, "cohort", "cohort_echo_mi", hz_join = "labs"))
   expect_error(.hm_check_imputed_parents(cfg, "imputed_mean", "other_mi"),
-               "`other_mi` was made from `echo`, `study`, and the data hz fitted from `study`")
+               "`other_mi` was made from `echo`, `study`, and hz read `imputed_mean`")
+  expect_error(.hm_check_imputed_parents(cfg, "cohort", "cohort_echo_mi"), "Run the mi job on the data hz read")
   expect_error(.hm_check_imputed_parents(cfg, "imputed_mean", "loose_mi"), "`loose_mi` records no dataset")
 })
 
