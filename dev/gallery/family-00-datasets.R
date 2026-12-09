@@ -13,6 +13,14 @@
 #
 # The file name sorts first, so bd renders before every other job, as a
 # study's dataset build runs before the analyses that read it.
+#
+# mi-mean and mi fill creatinine, the one column with missing values (about
+# 8%), and register what they fill, as the hm workflow needs: imputed_mean,
+# creatinine's mean in each gap, which the hazard family's ac, hz, hm and bh
+# read, and imputed_mi, five copies filled by chained equations, which hm's
+# final pass pools. A dataset registers only after a render with REGISTER
+# FALSE has left a draft report beside the job, so each finish() renders the
+# draft and then sets REGISTER, and the gallery's own render registers.
 
 # The cohort columns the master carries: the demo's own, as a master names them.
 bd_master_columns <- c("patient_id", "dt_surg", "iv_opyrs", "age", "female", "race_grp", "bmi", "hx_chf",
@@ -33,6 +41,21 @@ bd_master <- function(root, job) {
     hvtiRdatabuild::snapshot_master(hvtiRdatabuild::read_master_config(cfg), file.path(dir, "snapshot"),
                                     which = "current")
   )))
+}
+
+mi_choices <- function(method) {
+  list(
+    "^ID <- \"ccfid\"$" = "ID <- \"patient_id\"",
+    "^IMPUTE <- " = "IMPUTE <- \"creat_pr\"",
+    "^PREDICTORS <- " = "PREDICTORS <- c(\"age\", \"female\", \"hx_chf\", \"hx_dm\", \"lvef\")",
+    "^METHOD <- " = sprintf("METHOD <- \"%s\"", method)
+  )
+}
+
+# The draft render, then REGISTER, so the gallery's render registers.
+mi_draft <- function(root, job) {
+  gallery_render(job)
+  set_choices(job, list("^REGISTER <- FALSE$" = "REGISTER <- TRUE"))
 }
 
 gallery_family(
@@ -58,6 +81,9 @@ gallery_family(
         "#   d$dead    <- as.integer(!is.na(d$dt_death))",
         "d$op_year <- as.integer(format(d$dt_surg, \"%Y\"))", sep = "\n"
       )
-    ))
+    )),
+    "mi-mean" = list(template = "mi", subject = "study", type = "mean", choices = mi_choices("mean"),
+                     finish = mi_draft),
+    mi = list(subject = "study", type = "imputation", choices = mi_choices("mice"), finish = mi_draft)
   )
 )
