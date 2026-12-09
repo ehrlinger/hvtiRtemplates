@@ -206,8 +206,9 @@ candidates by stepwise selection, but it saves bootstrap chunks for the `bh` rep
 ⚠️ **The hazard chain does not use multiply imputed data yet.** Neither `hz` nor `hm` pools
 stacked imputations, and with the default one row per patient (`KEY <- ID` in `hz`) a stacked
 dataset stops at `hz`. The SAS jobs filled missing values by mean imputation with a missingness
-indicator (`%vars(missing=1, impute=1)`); `hm` documents that but does not reproduce it. Pooling
-is planned after the `mi` template ships.
+indicator (`%vars(missing=1, impute=1)`). The `mi` job now writes both: `imputed_mean`, one row
+per patient with an `ms_` flag per filled column, which the chain reads as it reads the study dataset,
+and `imputed_mi`, the stacked imputations. Pooling those in `hm` is still to come.
 
 ### 4. Predictions: the `hs` jobs
 

@@ -226,7 +226,7 @@ patient_level_templates <- c(
   "vt-survival_fit.qmd",
   "lm-balancing_count.qmd", "lm-binary.qmd", "lm-checkpred.qmd", "lm-nominal.qmd", "lm-ordinal.qmd",
   "lm-propensity_binary.qmd", "lm-propensity_nominal.qmd", "lm-propensity_ordinal.qmd",
-  "rm-balancing_continuous.qmd", "rm-linear.qmd"
+  "rm-balancing_continuous.qmd", "rm-linear.qmd", "mi.qmd"
 )
 
 test_that("every template that reads its own data offers the join and records the joined data", {
@@ -265,7 +265,7 @@ test_that("every template that reads its own data offers the join and records th
                      info = basename(f))
   }
   # Every first job of a set reads its own data; a drop here means one stopped offering the join.
-  expect_identical(readers, 32L)
+  expect_identical(readers, 33L)
   # The refusal names the rest, read from the same templates.
   expect_identical(hvtiRtemplates:::.long_join_templates(normalizePath(template_root)),
                    c("dc-eda", "dc-general", "dc-tables", "dc-trends", "mm", "nb-boostmtree_fit", "rhf-fit"))
@@ -359,7 +359,7 @@ test_that("templates that model one row per patient refuse a long join; long-dat
     env$study_config <- hvtiRutilities::study_config
     # Only the settings the read takes: other choices call the model's packages.
     read_settings <- c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "TIME", "START", "KEY", "JOIN", "JOIN_VARS", "REDUCE", "JOIN_KEY",
-                       "IMPUTATION")
+                       "IMPUTATION", "VARS")
     for (expr in code) {
       if (is.call(expr) && identical(expr[[1L]], quote(`<-`)) && is.name(expr[[2L]]) &&
             as.character(expr[[2L]]) %in% read_settings) {

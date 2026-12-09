@@ -10,6 +10,7 @@ refuses to overwrite an existing job.
 | template | job type | a job scaffolds into |
 |---|---|---|
 | `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) (in flight) | `00_datasets/` or `datasets/` |
+| `00_datasets/mi.qmd` | imputation after the study's vars pieces: mean fill (`imputed_mean`) or `M` chained-equations or random-forest draws (`imputed_mi`, stacked in `.imp`), outcome-informed and never imputing the outcome, registered after a draft is read (in flight) | `00_datasets/` or `datasets/` |
 | `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on | `20_distributions/` or `distributions/` |
 | `20_distributions/hz.qmd` | multiphase parametric hazard fit | `20_distributions/` or `distributions/` |
 | `40_graphs/hp.qmd` | nomogram and hazard figures | `40_graphs/` or `graphs/` |
