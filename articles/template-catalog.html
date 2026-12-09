@@ -63,7 +63,7 @@
       <h1>The template catalog</h1>
 
       <p class="author">John Ehrlinger</p>
-      <p class="date">2026-12-08</p>
+      <p class="date">2026-12-09</p>
 
       <small class="dont-index">Source: <a href="https://github.com/ehrlinger/hvtiRtemplates/blob/main/vignettes/template-catalog.qmd" class="external-link"><code>vignettes/template-catalog.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -86,8 +86,8 @@
 <p>Each template carries a light.</p>
 <ul>
 <li>🟢 <strong>Shipped</strong> (37): on disk and supported. Scaffold it and use it.</li>
-<li>🟡 <strong>In progress</strong> (31): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
-<li>🔴 <strong>Not yet on the way</strong> (15): waiting on a function in another package, or not yet scheduled. The job type is known and counted; for now, write it by hand.</li>
+<li>🟡 <strong>In progress</strong> (32): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
+<li>🔴 <strong>Not yet on the way</strong> (14): waiting on a function in another package, or not yet scheduled. The job type is known and counted; for now, write it by hand.</li>
 </ul></section><section class="level2"><h2 id="available-now">Available now<a class="anchor" aria-label="anchor" href="#available-now"></a>
 </h2>
 <p>Every template on disk, grouped by the study folder a job lands in, named without its digits (<code>graphs</code> is <code>40_graphs</code> in a new study). <code><a href="../reference/add_job.html">add_job()</a></code> places each one; you do not choose the folder.</p>
@@ -106,12 +106,20 @@
 <th style="text-align: left;">Description</th>
 <th style="text-align: left;">Scaffold</th>
 </tr></thead>
-<tbody><tr class="odd">
+<tbody>
+<tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>bd</code></td>
 <td style="text-align: left;">Cuts a study’s dataset from a master snapshot: cohort list, exclusions with attrition and derived variables, then the working file and its build record. Before registering, it checks what it built: what the rebuild changed against the registered version, cross-tabs, follow-up and named checks, with counts in the report and rows in the console only. Registered as a dated version of the study dataset.</td>
 <td style="text-align: left;"><code>add_job("bd", subject, type)</code></td>
-</tr></tbody>
+</tr>
+<tr class="even">
+<td style="text-align: left;">🟡 In progress</td>
+<td style="text-align: left;"><code>mi</code></td>
+<td style="text-align: left;">Fills missing values after the study’s vars pieces have made its transformed columns: the mean, or M completed datasets by chained equations or random forests, informed by the outcome and never imputing it. Leaves out a column past MAX_MISSING, checks every observed value is kept, and registers the completed data as imputed_mean or imputed_mi after a draft is read.</td>
+<td style="text-align: left;"><code>add_job("mi", subject, type)</code></td>
+</tr>
+</tbody>
 </table></section><section class="level3"><h3 id="descriptive">descriptive<a class="anchor" aria-label="anchor" href="#descriptive"></a>
 </h3>
 <table class="table caption-top">
@@ -662,75 +670,68 @@
 </tr>
 <tr class="odd">
 <td style="text-align: left;">🔴 Not yet on the way</td>
-<td style="text-align: left;"><code>mi</code></td>
-<td style="text-align: left;">Multiple imputation</td>
-<td style="text-align: left;">18</td>
-<td style="text-align: left;">hvtiRimputation</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>fp</code></td>
 <td style="text-align: left;">Forest plot</td>
 <td style="text-align: left;">11</td>
 <td style="text-align: left;">hvtiPlotR#133</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>dc-boxplot</code></td>
 <td style="text-align: left;">Descriptive plot: boxplot</td>
 <td style="text-align: left;">9</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>cp</code></td>
 <td style="text-align: left;">Cumulative probability plot</td>
 <td style="text-align: left;">4</td>
 <td style="text-align: left;">hvtiPlotR#135</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>bq</code></td>
 <td style="text-align: left;">Bootstrap quantile</td>
 <td style="text-align: left;">2</td>
 <td style="text-align: left;">hvtiRbootstrap#16</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>nb-boostmlr</code></td>
 <td style="text-align: left;">Boosting: BoostMLR</td>
 <td style="text-align: left;">unmeasured</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>vt-categorical_fit</code></td>
 <td style="text-align: left;">Virtual twins: categorical fit</td>
 <td style="text-align: left;">unmeasured</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>vt-regression_fit</code></td>
 <td style="text-align: left;">Virtual twins: regression fit</td>
 <td style="text-align: left;">unmeasured</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>vt-hazard_fit</code></td>
 <td style="text-align: left;">Virtual twins: hazard fit</td>
 <td style="text-align: left;">unmeasured</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>vt-boostmtree_fit</code></td>
 <td style="text-align: left;">Virtual twins: boostmtree fit</td>
 <td style="text-align: left;">unmeasured</td>
 <td style="text-align: left;"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">🔴 Not yet on the way</td>
 <td style="text-align: left;"><code>vt-mixed_model_fit</code></td>
 <td style="text-align: left;">Virtual twins: mixed-model fit</td>

@@ -127,10 +127,10 @@ package environment:
 # A vignette builds a throwaway study; in a real study, run hvtiR::setup().
 study_setup(new_root, study = "Synthetic new study", study_tracker_id = 42L,
             renv = FALSE)
-#> Study: /tmp/RtmpLiL1Lc/file24ab4210a520/new-study
+#> Study: /tmp/RtmpNAHecS/file276175ae1ae0/new-study
 #> 
 #> [x] _study.yml — study: Synthetic new study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpLiL1Lc/file24ab4210a520/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpNAHecS/file276175ae1ae0/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -173,12 +173,12 @@ register_data(
   population = "Synthetic full cohort",
   root = new_root
 )
-#> Study: /tmp/RtmpLiL1Lc/file24ab4210a520/new-study
+#> Study: /tmp/RtmpNAHecS/file276175ae1ae0/new-study
 #> 
 #> [x] _study.yml — study: Synthetic new study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpLiL1Lc/file24ab4210a520/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpNAHecS/file276175ae1ae0/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
-#> [x] dataset — built.csv, registered as built_20261208.parquet
+#> [x] dataset — built.csv, registered as built_20261209.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
 #> 
 #> 0 .R  |  0 .qmd/.Rmd  |  0 .sas  |  0 provenance sidecars
@@ -350,15 +350,15 @@ lists every template with its prefix, qualifier and folder:
 head(template_list()[, c("name", "prefix", "qualifier", "folder")], 10)
 #>          name prefix qualifier        folder
 #> 1          bd     bd      <NA>      datasets
-#> 2      dc.eda     dc       eda   descriptive
-#> 3  dc.general     dc   general   descriptive
-#> 4     dc.gfup     dc      gfup   descriptive
-#> 5  dc.stddiff     dc   stddiff   descriptive
-#> 6   dc.tables     dc    tables   descriptive
-#> 7   dc.trends     dc    trends   descriptive
-#> 8          lg     lg      <NA>   descriptive
-#> 9          ac     ac      <NA> distributions
-#> 10         hz     hz      <NA> distributions
+#> 2          mi     mi      <NA>      datasets
+#> 3      dc.eda     dc       eda   descriptive
+#> 4  dc.general     dc   general   descriptive
+#> 5     dc.gfup     dc      gfup   descriptive
+#> 6  dc.stddiff     dc   stddiff   descriptive
+#> 7   dc.tables     dc    tables   descriptive
+#> 8   dc.trends     dc    trends   descriptive
+#> 9          lg     lg      <NA>   descriptive
+#> 10         ac     ac      <NA> distributions
 ```
 
 The other chains follow the same pattern: a fitting job saves a handoff

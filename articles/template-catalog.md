@@ -29,9 +29,9 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (37): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (31): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (32): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
-- 🔴 **Not yet on the way** (15): waiting on a function in another
+- 🔴 **Not yet on the way** (14): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
   now, write it by hand.
 
@@ -47,6 +47,7 @@ places each one; you do not choose the folder.
 | Delivery | Template | Description | Scaffold |
 |:---|:---|:---|:---|
 | 🟡 In progress | `bd` | Cuts a study’s dataset from a master snapshot: cohort list, exclusions with attrition and derived variables, then the working file and its build record. Before registering, it checks what it built: what the rebuild changed against the registered version, cross-tabs, follow-up and named checks, with counts in the report and rows in the console only. Registered as a dated version of the study dataset. | `add_job("bd", subject, type)` |
+| 🟡 In progress | `mi` | Fills missing values after the study’s vars pieces have made its transformed columns: the mean, or M completed datasets by chained equations or random forests, informed by the outcome and never imputing it. Leaves out a column past MAX_MISSING, checks every observed value is kept, and registers the completed data as imputed_mean or imputed_mi after a draft is read. | `add_job("mi", subject, type)` |
 
 ### descriptive
 
@@ -154,7 +155,6 @@ as zero.
 | 🔴 Not yet on the way | `ce` | Competing events | 128 | hvtiPlotR#134 |
 | 🔴 Not yet on the way | `bn` | Bootstrap non-linear | 108 |  |
 | 🔴 Not yet on the way | `gp` | Generalized model plot | 50 | hvtiPlotR#136 |
-| 🔴 Not yet on the way | `mi` | Multiple imputation | 18 | hvtiRimputation |
 | 🔴 Not yet on the way | `fp` | Forest plot | 11 | hvtiPlotR#133 |
 | 🔴 Not yet on the way | `dc-boxplot` | Descriptive plot: boxplot | 9 |  |
 | 🔴 Not yet on the way | `cp` | Cumulative probability plot | 4 | hvtiPlotR#135 |
