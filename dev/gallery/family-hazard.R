@@ -1,8 +1,13 @@
-# Hazard family: the parametric survival chain, ac -> hz -> hm -> hp ->
-# hs-setup, all in one set (subject "dead", type "hz") because each job reads
-# the saved output of the ones before it: hz.rds by hm, ac.rds and hz.rds by
-# hp, hm.rds by hs-setup. hs-concordance follows, in a set of its own, reading
-# one hm model per treatment group (see its prepare() below).
+# Hazard family: the parametric survival chain in the group's run order, all
+# in one set (subject "dead", type "hz") because each job reads the saved
+# output of the ones before it. ac and hz read the mean-imputed data the
+# datasets family's mi-mean job registers. hm's first pass then reads hz.rds
+# and its selection runner's screen; bh screens hm's candidates with hz's
+# shapes held and leaves its ranking; hm's check pass prints that ranking; and
+# hm's final pass pools the multiply imputed data of the mi job and writes the
+# hm.rds that hs-setup reads. hp reads ac.rds and hz.rds. hs-concordance
+# follows, in a set of its own, reading one hm model per treatment group (see
+# its prepare() below).
 #
 # The outcome is the gallery's own dead / iv_dead (family-00-survival.R): an
 # early phase in the first months and a constant late phase. The template's
@@ -70,6 +75,70 @@ hazard_sas <- c(
 
 hazard_write_sas <- function(root) {
   writeLines(hazard_sas, file.path(study_dir("analyses", root), "hm.dead.sas"))
+}
+
+# ---- The hm workflow ---------------------------------------------------------
+# ac and hz read imputed_mean, as the group's first cut does: the cohort with
+# creatinine's missing values filled with its mean, which the mi-mean job in
+# family-00-datasets.R registers. Every row is kept, so the counts are the
+# whole cohort's, read from the study's dataset when the job is scaffolded.
+hazard_chain_rows <- list(
+  "^ID <- \"ccfid\"$" = "ID <- \"patient_id\"",
+  "^DATASET <- \"built\"$" = "DATASET <- \"imputed_mean\""
+)
+hazard_chain_counts <- function(root, job) {
+  d <- readRDS(file.path(study_dir("datasets", root), "built.rds"))
+  set_choices(job, list("^EXPECTED <- (NULL$|list\\(n = NA_integer_)" = sprintf(
+    "EXPECTED <- list(n = %dL, n_events = %dL, n_censored = %dL)", nrow(d), sum(d$dead), sum(d$dead == 0L)
+  )))
+}
+
+# hm's selection runner screens the SAS job's candidates and two that drive
+# nothing, so bh's frequencies have something to separate.
+hm_runner_choices <- list(
+  "^FINISHED <- FALSE$" = "FINISHED <- TRUE",
+  "^CANDIDATES <- list\\(early = " = paste0(
+    "CANDIDATES <- list(early = c(\"age\", \"creat_pr\", \"hx_chf\", \"female\", \"bmi\"),\n",
+    "                   late = c(\"age\", \"hx_chf\", \"lvef\", \"hx_dm\", \"female\", \"bmi\"))"
+  )
+)
+
+# hm's first pass: the companion SAS job, then the selection runner, whose
+# hm-selection.rds the report prints and bh screens.
+hm_first <- function(root, job) {
+  hazard_write_sas(root)
+  runner <- bootstrap_runner(job)
+  set_choices(runner, hm_runner_choices)
+  bootstrap_run(runner)
+}
+
+# bh's runner reads hz.rds and hm-selection.rds from this set, so it needs
+# only to be finished and sized. hzr_bootstrap() is chunked, as a real hazard
+# screen is: each chunk is an independent run of the runner with its own CHUNK
+# and seed, written as bh.chunkNN.rds, and the report pools them. Chunks run
+# side by side, which is the reason to chunk at all. Each replicate runs a
+# stepwise screen over two phases and costs tens of seconds, so this run is
+# four chunks of two, and its frequencies carry a Monte-Carlo error of tens of
+# points.
+bh_chunks <- 4L
+bh_per_chunk <- 2L
+bh_runner_choices <- list(
+  "^FINISHED <- FALSE$" = "FINISHED <- TRUE",
+  # One runner, run once per chunk: the chunk number comes from the run.
+  "^CHUNK <- 1L$" = "CHUNK <- as.integer(Sys.getenv(\"GALLERY_CHUNK\"))",
+  "^N_BOOT <- 20L$" = sprintf("N_BOOT <- %dL", bh_per_chunk)
+)
+
+bh_screen <- function(root, job) {
+  runner <- bootstrap_runner(job)
+  set_choices(runner, bh_runner_choices)
+  # mclapply() forks, which Windows cannot; run the chunks one after another there.
+  cores <- if (.Platform$OS.type == "windows") 1L else bh_chunks
+  runs <- parallel::mclapply(seq_len(bh_chunks), function(k) {
+    tryCatch(bootstrap_run(runner, env = paste0("GALLERY_CHUNK=", k)), error = function(e) e)
+  }, mc.cores = cores)
+  failed <- vapply(runs, inherits, logical(1L), "error")
+  if (any(failed)) stop(conditionMessage(runs[[which(failed)[[1L]]]]), call. = FALSE)
 }
 
 # ---- hs-score ----------------------------------------------------------------
@@ -198,7 +267,7 @@ gallery_family(
   "hazard",
   columns = hazard_columns,
   jobs = list(
-    ac = list(subject = "dead", type = "hz", choices = c(hazard_rows, hazard_counts, list(
+    ac = list(subject = "dead", type = "hz", prepare = hazard_chain_counts, choices = c(hazard_chain_rows, list(
       "^STRATA <- NULL$" = "STRATA <- c(\"lvef_grp\", \"hx_chf\")",
       "^#   ac_data\\$lvef_grp <- 3$" = "ac_data$lvef_grp <- 3",
       "^#   ac_data\\$lvef_grp\\[which\\(ac_data\\$lvef < 50\\)\\] <- 2$" = "ac_data$lvef_grp[which(ac_data$lvef < 50)] <- 2",
@@ -206,15 +275,38 @@ gallery_family(
       "^#   ac_data\\$lvef_grp\\[is.na\\(ac_data\\$lvef\\)\\] <- NA$" = "ac_data$lvef_grp[is.na(ac_data$lvef)] <- NA",
       "^DERIVED <- NULL$" = "DERIVED <- c(lvef_grp = \"lvef\")"
     ))),
-    hz = list(subject = "dead", type = "hz", choices = c(hazard_rows, hazard_counts, hazard_hz_choices)),
-    # hm, hp and hs-setup take the data, rows, ID, time and event from hz.rds.
-    # Their counts too: hz.rds carries hz's EXPECTED, so they set none (#177).
-    hm = list(
-      subject = "dead", type = "hz",
-      prepare = function(root, job) hazard_write_sas(root),
+    hz = list(subject = "dead", type = "hz", prepare = hazard_chain_counts,
+              choices = c(hazard_chain_rows, hazard_hz_choices)),
+    # hm, bh, hp and hs-setup take the data, rows, ID, time and event from
+    # hz.rds. Their counts too: hz.rds carries hz's EXPECTED, so they set none
+    # (#177). hm renders three times, one job file at three PASS settings; its
+    # first and check passes keep copies of their reports, and the final pass
+    # is the gallery's hm page.
+    "hm-first" = list(
+      template = "hm", subject = "dead", type = "hz", prepare = hm_first,
       # SAS_JOB already names analyses/hm.dead.sas, which prepare() writes.
       choices = list()
     ),
+    bh = list(
+      subject = "dead", type = "hz", prepare = bh_screen,
+      choices = list(
+        "^EXPECT_CHUNKS <- " = sprintf("EXPECT_CHUNKS <- %dL    # Demo: four chunks, side by side", bh_chunks),
+        "^EXPECT_BOOT   <- " = sprintf("EXPECT_BOOT   <- %dL    # Demo: two replicates each", bh_chunks * bh_per_chunk),
+        # #300 made the default CLUSTERS an empty list, with the old entries
+        # left as a commented example, so the gallery fills in its own two.
+        "^CLUSTERS <- list\\(\\)$" = paste0(
+          "CLUSTERS <- list(\n",
+          "  early.Age     = \"early.age\",\n",
+          "  late.Heart    = c(\"late.hx_chf\", \"late.lvef\")\n",
+          ")"
+        )
+      )
+    ),
+    "hm-check" = list(template = "hm", subject = "dead", type = "hz", again = "hm-first",
+                      choices = list("^PASS <- \"" = "PASS <- \"check\"")),
+    # The final pass pools the M copies the datasets family's mi job registers.
+    hm = list(subject = "dead", type = "hz", again = "hm-first",
+              choices = list("^PASS <- \"" = "PASS <- \"final\"")),
     hp = list(subject = "dead", type = "hz", choices = list(
       "^t_max <- 3 " = "t_max <- 10"
     )),

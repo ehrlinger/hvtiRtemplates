@@ -109,11 +109,22 @@ gallery_study <- function(root) {
 # ---- Jobs --------------------------------------------------------------------
 # Scaffold one job by its "<prefix>[-<qualifier>]" name into its set, apply
 # its choices, run its finish hook (after the choices, for a job that reads
-# what they wrote), and return the job file.
-gallery_job <- function(root, name, spec) {
-  parts <- strsplit(spec$template %||% name, "-", fixed = TRUE)[[1L]]
-  qualifier <- if (length(parts) > 1L) paste(parts[-1L], collapse = "-") else NULL
-  job <- add_job(parts[[1L]], spec$subject, spec$type, root = root, qualifier = qualifier)
+# what they wrote), and return the job file. A job that names another in
+# `again` is not scaffolded: it takes that job's file, as a study author
+# renders one job again with a choice changed, such as hm's PASS. `done` holds
+# the files of the jobs scaffolded so far, by gallery name.
+gallery_job <- function(root, name, spec, done = list()) {
+  if (!is.null(spec$again)) {
+    job <- done[[spec$again]]
+    if (is.null(job)) {
+      stop("Gallery job ", name, " renders ", spec$again, " again, which has not been scaffolded before it.",
+           call. = FALSE)
+    }
+  } else {
+    parts <- strsplit(spec$template %||% name, "-", fixed = TRUE)[[1L]]
+    qualifier <- if (length(parts) > 1L) paste(parts[-1L], collapse = "-") else NULL
+    job <- add_job(parts[[1L]], spec$subject, spec$type, root = root, qualifier = qualifier)
+  }
   if (!is.null(spec$prepare)) spec$prepare(root, job)
   job <- set_choices(job, spec$choices %||% list())
   if (!is.null(spec$finish)) spec$finish(root, job)
@@ -150,13 +161,19 @@ gallery_build <- function(root, quiet = TRUE, only = NULL, render = render_job) 
          ". Add one to a family file.", call. = FALSE)
   }
   if (!is.null(only)) jobs <- jobs[names(jobs) %in% only]
+  # A job another renders again writes its report to the same file, so each
+  # of those renders keeps a copy of its own report, named for its gallery job.
+  again <- unlist(lapply(jobs, `[[`, "again"))
+  kept <- c(names(again), unname(again))
+  done <- list()
   rows <- lapply(names(jobs), function(name) {
     spec <- jobs[[name]]
     message("Rendering ", name, " ...")
     t0 <- Sys.time()
     retries <- 0L
     res <- tryCatch({
-      job <- gallery_job(root, name, spec)
+      job <- gallery_job(root, name, spec, done)
+      done[[name]] <<- job
       tryCatch(render(job, final = TRUE, quiet = quiet), error = function(e) {
         if (!gallery_quarto_crash(e)) stop(e)
         message("  Quarto CLI crashed; rendering ", name, " once more.")
@@ -165,6 +182,12 @@ gallery_build <- function(root, quiet = TRUE, only = NULL, render = render_job) 
       })
       report <- sub("[.]qmd$", ".html", job)
       if (!file.exists(report)) stop("no report written")
+      if (name %in% kept) {
+        copy <- file.path(root, "gallery-reports", paste0(name, ".html"))
+        dir.create(dirname(copy), showWarnings = FALSE)
+        if (!file.copy(report, copy, overwrite = TRUE)) stop("could not keep a copy of the report")
+        report <- copy
+      }
       list(report = report, error = NA_character_)
     }, error = function(e) list(report = NA_character_, error = conditionMessage(e)))
     data.frame(template = name, family = spec$family, report = res$report, error = res$error,

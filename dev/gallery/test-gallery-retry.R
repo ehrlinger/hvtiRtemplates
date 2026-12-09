@@ -83,7 +83,9 @@ test_that("a plain error is not a crash", {
 
 # ---- gallery_build() ---------------------------------------------------------
 root <- suppressMessages(gallery_study(file.path(scratch, "study")))
-first_jobs <- names(gallery_jobs())[1:3]
+# Jobs that render once, through gallery_build()'s render: a finish() hook may
+# render a job itself (mi's draft), and a job rendered `again` needs another first.
+first_jobs <- names(Filter(function(spec) is.null(spec$finish) && is.null(spec$again), gallery_jobs()))[1:3]
 # Counts the renders gallery_build() asks for, so a test can see the retry.
 counter <- new.env()
 build <- function(only, render) {
