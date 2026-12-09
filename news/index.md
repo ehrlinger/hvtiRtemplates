@@ -2,6 +2,71 @@
 
 ## hvtiRtemplates 1.7.3
 
+- `vt-eligibility` judges eligibility by two more methods, named in
+  `ELIGIBILITY`. `"impute.ood"` grows randomForestSRC’s `impute.learn()`
+  on each arm, cross-fitted in five folds as the isolation forest is,
+  and flags a patient whose values the arm’s other values do not
+  predict, above `IMPUTE_OOD_CUTOFF` (0.99), a quantile of the arm’s own
+  scores; the reason names the variables the score is highest on.
+  `"outpro"` is varPro’s `outpro()` knn distance on an unsupervised
+  forest of the arm, every variable weighted equally, flagged above
+  `OUTPRO_CUTOFF` (0.99), a quantile of the arm’s own scores with each
+  patient left out of their own neighbors. Neither reads an outcome or
+  scores the arm. Both combine with the other methods under `COMBINE`,
+  are counted at the 95th and 99.5th percentiles in a new
+  `tbl-cutoff-sensitivity` and are saved in `elig.rds` under
+  `impute_ood` and `outpro`. `"impute.ood"` needs randomForestSRC 3.8.0
+  and `"outpro"` varPro 3.3.0, checked only when chosen; `"outpro"`
+  needs every eligibility variable observed.
+- `ac`’s `COMPLEMENT <- "both"` now stacks the two curves: survival in
+  one panel, its complement in a panel under it on the same time axis,
+  and one row of patients at risk beneath both. It drew them on one set
+  of axes before, which the 2026-12-07 review found hard to read. Under
+  `"both"`, `Y_LABEL` takes two titles, survival’s first.
+- `ac`’s stratified manuscript figures label each curve where it ends,
+  in its color, and carry no legend. A new study choice,
+  `STRATA_LABELS`, names each variable’s levels and optionally a title,
+  e.g. `list(female = c("0" = "Male", "1" = "Female"))`; the at-risk
+  rows take the same names. The tables keep the data’s values.
+- `ac`’s reading page (`fig-km-views` and its stratified copies) always
+  runs to the end of follow-up; `PLOT_MAX` now sets the manuscript
+  figure alone. Its log views are natural logs, as SAS’s `%KAPLAN` takes
+  them, with the logs on the axes, and its lines are faded so the points
+  along them read apart.
+- `ac`’s follow-up table adds a row for the patients with the event,
+  beside all patients and the censored, and reports the 15th, 75th,
+  85th, 90th and 95th percentiles with the median, in place of the 10th
+  and 25th.
+- A stratified figure’s curve label stands on the curve where it leaves
+  the panel: at `PLOT_MAX` when follow-up runs past it, at the curve’s
+  value there rather than its final value, which an event past
+  `PLOT_MAX` would put beside another curve.
+- `hz` gains the study choice `ZERO_EVENT_TIME`. `NULL`, the default,
+  keeps fitting an event at a time of zero as interval-censored on (0,
+  `ONE_DAY`\]; a time of at most a day, e.g. `ONE_DAY / 2`, moves each
+  such event there and fits it as an exact event, as SAS jobs often
+  hard-coded a death on the day of operation. Either way the report now
+  opens its cohort section with a warning callout giving the count and
+  what was done, where it used to say so only on the console. `hz.rds`
+  records the choice in `censoring$zero_event_time`, and `hm` and its
+  selection runner move the same events to the same time, so the model
+  built on the hz fit has the response hz fitted.
+- `hz`, `bh`, `hm` and the hazard pipeline article now give the order
+  the group builds a model in: `hm`’s first pass on the mean-imputed
+  data, then `bh` on the same data and `hz`’s shapes, then `hm`’s check
+  pass with `COVARIATES` revised against `bh`’s ranking, then multiple
+  imputation and `hm`’s final pass. They no longer call `bh` and `hm`
+  parallel analyses. The warning stays that `bh`’s retained set is not
+  what `hm` fits unless the analyst made it so.
+- `hm` gains the study choice `PASS`: `"first"`, the default, the first
+  pass on the mean-imputed data with the selection runner’s screen;
+  `"check"`, the check pass after `bh`, with `COVARIATES` revised
+  against its ranking; or `"final"`, the model the `hs` jobs read. Each
+  pass saves its own file, `hm-first.rds`, `hm-check.rds` or `hm.rds`,
+  so a later pass never overwrites an earlier one, and only the final
+  pass writes the `hm.rds` downstream jobs read. The report opens with a
+  note naming the pass, and the Selection section prints the runner’s
+  screen in the first pass only.
 - [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
   no longer loses its guard against the network share’s “Directory not
   empty (os error 39)” failure after one bad render. A real
@@ -24,6 +89,191 @@
   permission error.
 
 ## hvtiRtemplates 1.7.2
+
+- [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  and
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  now run a runner (`<prefix>.<subject>.<type>.runner.R`, for `bh`,
+  `bl`, `br`, `bc` and `hm`) in the background, and
+  [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+  and
+  [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
+  follow and stop it. The runner runs as a child `Rscript` of the R that
+  submitted it, from the study root, so the study’s `.Rprofile` applies
+  and the terminal command with its full R path and `env -u R_HOME` is
+  no longer needed. Its run files are `<stem>@runner.run.yml` and
+  `<stem>@runner.run.log`, apart from its report’s.
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  checks only the R version, the study’s packages, that the runner is
+  not already running and that its report is not rendering, then submits
+  without waiting. `final`, `params` and `output_file` are refused for a
+  runner, as being for a report.
+
+- While a runner is submitted or running, its own report is refused by
+  [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md),
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  and
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md),
+  which name the runner and how to follow or stop it: the report reads
+  what the runner saves. A runner is refused in turn while its report,
+  or an `output_file` render of it, is submitted or running, and the two
+  submits share the runner’s claim, so a runner and its report started
+  at once cannot both start. Other reports in the study render as usual,
+  because a runner takes no Quarto lock.
+
+- [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  still refuses a runner, and now points to
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  first. The runner headers, the templates README and “Running a job
+  that takes hours” lead with
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  and keep the terminal command as the fallback.
+
+- A render that fails in a chunk no longer leaves the study’s render
+  lock behind on a network share, where the next render was told
+  “Another Quarto render is in progress” with nothing running
+  ([\#723](https://github.com/ehrlinger/hvtiRtemplates/issues/723)).
+  [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)’s
+  clean-up takes the lock over from the failed render and releases it;
+  on the lri share a file still open inside kept the folder from going,
+  and it was left empty with no owner. A release now stops its heartbeat
+  first and renames the lock aside before removing it, so the lock’s
+  name is free at once; a folder the share still holds is removed by the
+  next release. A lock with no owner recorded now says so, and says how
+  to clear it if no render is running, rather than only that a render is
+  in progress.
+
+- The
+  [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+  and
+  [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
+  calls a held-off render suggests name the holding job by its full
+  path, so they work from any working directory, not only from the study
+  root.
+
+- A study choice naming a column in the source’s case, such as
+  `D_recovered` from a CSV, now stops with the column it meant:
+  `Unknown EDA column(s): D_recovered. Column names are read in lowercase: did you mean "d_recovered"?`
+  ([\#724](https://github.com/ehrlinger/hvtiRtemplates/issues/724)).
+  [`read_job_data()`](https://ehrlinger.github.io/hvtiRtemplates/reference/read_job_data.md)
+  reads column names in lowercase, and the error said only that the
+  column was unknown. The hint is in every template that stops on a
+  study choice naming an unknown column: `ac`, `dc-eda`, `dc-general`,
+  `dc-gfup`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hm`,
+  `hs-concordance`, `hs-score`, `nb-boostmtree_fit`, `rfc-fit`,
+  `rfr-fit`, `rfs-fit`, `rhf-fit`, `vp-dependence`, `vp-fit`,
+  `vt-eligibility` and `vt-survival_fit`. The choice still stops the
+  job; what was typed is not rewritten.
+
+- [`read_job_data()`](https://ehrlinger.github.io/hvtiRtemplates/reference/read_job_data.md)
+  applies a study’s `labels_overrides.yml`, at the study root beside
+  `_study.yml`, to every job’s data: the cohort and any joined dataset’s
+  columns alike, matched ignoring case
+  ([\#726](https://github.com/ehrlinger/hvtiRtemplates/issues/726)). The
+  warning that columns lack labels has long said to add that file, and
+  [`hvtiRutilities::apply_label_overrides()`](https://ehrlinger.github.io/hvtiRutilities/reference/apply_label_overrides.html)
+  documents it there, but no job read it, so a joined CSV’s columns
+  stayed unlabeled whatever the file said. A name the data lacks is
+  passed over quietly, since one file serves every job in the study, and
+  the data table gains a `Labels` row counting the columns labeled.
+
+- The test that a rendering report blocks its runner now skips on
+  Windows, as the file’s other tests that submit a runner do: its last
+  step submits the runner, and
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  cannot run one there.
+
+- `hz` and `hm` now say near the top of the report what runs next and in
+  what order: `hz`, then the `hm` selection runner
+  (`hm.<subject>.<type>.runner.R`, which writes `hm-selection.rds`),
+  then `hm`. `hm` says to run the runner before rendering, and both say
+  that `bh` runs beside `hm` and is not a step `hm` depends on.
+
+- `ac`’s manuscript figure titles its at-risk row “Number at risk”.
+
+- `hz` explains its checks in the report, not only in the code: what the
+  seed probes start from and how to read `vs_reported`, what the
+  `noconserve` refit shows and how to read `excess` and the
+  expected-events table, what each estimates column means, and what the
+  fit-against-the-data figures and their 68% bands are for. The “As the
+  SAS listing prints them” table is now “On the fitting scale, with Wald
+  tests”. When `ALT_PHASES` is NULL the report now says the
+  alternative-model check was skipped, and that a constant phase is
+  tested only when one is named there.
+
+- Optional chunks a study may edit carry an `optional-` label, so the
+  editor’s chunk outline lists them beside the `edit-` chunks: `ac`’s
+  `optional-derive` (was `derive`) and `hz`’s
+  `optional-alt-model-choices` (was `alt-model-choices`). A job upgraded
+  across the rename lists the old label for review.
+
+- The README’s job instructions, the `ac` and `hz` headers, *Work a job*
+  and the gallery now say how to find the work in a job: search `EDIT:`
+  for what you must change and `optional-` for what you may. Each run
+  sheet’s outline names the template’s `optional-` chunks, and `hm`’s
+  sheet now says to run the selection runner before rendering rather
+  than calling it optional. The gallery’s opening paragraph gives the
+  `ac`, `hz`, runner, `hm` order.
+
+- The warning `hz` and `hm` raise for events at time zero no longer says
+  that TemporalHazard leaves Conservation of Events off for an
+  interval-censored row. Where conservation applies, TemporalHazard has
+  conserved such rows since 1.3.2, the version this package suggests:
+  each counts as one event, with its cumulative hazard at `ONE_DAY`, as
+  PROC HAZARD counts an `ICENSOR` row.
+
+- `hz`’s log-log plots of the cumulative hazard (`fig-cumhaz-log`,
+  `fig-phase-components`) draw a decade the same length on both axes and
+  add a dashed slope-1 line through the fit, so a slope reads as a
+  shape: parallel to the line is a constant hazard, flatter a falling
+  one, steeper a rising one. The phase panels now share one y scale,
+  which a fixed aspect ratio needs; it runs down to the lowest data
+  point rather than to the far tail of a phase’s curve.
+
+- `hz` draws observed against expected events (`fig-observed-expected`)
+  beside its expected-minus-observed figure, on one scale with the line
+  of agreement, as `hm` draws its calibration. Both captions now spell
+  out the sign: above the line in the new figure, or below zero in the
+  other, the model expects fewer events than were observed.
+
+- `hm`’s covariate audit (`tbl-audit`) gains a `next_step` column saying
+  what each candidate needs: `None`, `Check` (the rule cannot decide,
+  such as a small whole-number column that may be a count or a set of
+  categories) or `Remove` (part of the response, or the patient
+  identifier). An `action` taken automatically, a factor converted to
+  numbers, is starred.
+
+- `hm`’s collinearity screen (`tbl-collinear`) reports pairs from \|r\|
+  = 0.90 rather than only at 0.99, each in a tier (0.90 to 0.95, 0.95 to
+  0.99, 0.99 or more), so a near-duplicate is visible when the model has
+  room for few covariates.
+
+- `hm`’s covariate estimates (`tbl-estimates`) carry a `phase` column
+  and are sorted within phase by the hazard ratio per IQR, either side
+  of 1, rather than across phases by the raw coefficient, whose size
+  depends on the covariate’s units.
+
+- `hm`’s fitting-scale table is headed “On the fitting scale, with Wald
+  tests”, as `hz`’s is, and says that its shape rows are on the scales
+  of `hz`’s table of that name, and how they relate to `hz`’s
+  natural-scale table.
+
+- `hz`’s `noconserve` sensitivity now says whether the gap between the
+  conserved and unconserved fits is the constraint or a second optimum.
+  It refits the conserved model from the unconserved estimates and the
+  unconserved model from the conserved ones, one start each, and reports
+  whether each pair agrees. A conserved fit that reaches the unconserved
+  log-likelihood means the gap was two optima, and the report says to
+  report the better one, with a `theta0` to re-seed from when that is a
+  conserved fit; one that stays below means the gap is the constraint.
+  The verdict never reads `converged`: an unconserved fit started at
+  conserved estimates can stop there and report converged
+  (TemporalHazard#787), so the new `rises` column measures how far the
+  unconstrained likelihood still climbs from each unconserved fit, with
+  `hzr_evaluate()` and no further fit. At a shape’s bound, such as `nu`
+  near 0, the slope is taken from the side the likelihood can be
+  evaluated on, and where it cannot be evaluated the report says the
+  check could not decide rather than call the fit a maximum.
 
 - A render that stopped before it replaced any provenance sidecar no
   longer blocks every later render when its recovery backup has since
