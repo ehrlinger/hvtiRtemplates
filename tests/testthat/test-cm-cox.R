@@ -68,7 +68,7 @@ test_that("the bundle must be the one that made the match: by digest, then by sc
   bad <- ms
   attr(bad, "ps_bundle")$estimand <- "att"
   rewrite(bad)
-  err <- expect_error(cox_eval(s$job), "records the weights' estimand as \"att\", which is not ATT, ATE or ATC")
+  err <- expect_error(cox_eval(s$job), "records the weights' estimand as \"att\", which is not ATT, ATM, ATO, ATE or ATC")
   expect_no_match(conditionMessage(err), "upgrade_job", fixed = TRUE)
 
   # The captions name the estimand cm-match recorded, not one read from the weights.

@@ -65,7 +65,7 @@ Suggests:
     hvtiRbootstrap (>= 0.9.8),
     hvtiRimputation (>= 0.1.6),
     hvtiRlifetables (>= 0.1.2),
-    hvtiRpropensity (>= 0.2.7),
+    hvtiRpropensity (>= 0.2.8),
     isotree,
     knitr,
     MASS,

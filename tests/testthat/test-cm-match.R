@@ -72,6 +72,23 @@ test_that("ESTIMAND = ATE changes the weights; the default is ATT", {
   expect_false(isTRUE(all.equal(att$matched_set$weight, ate$matched_set$weight)))
 })
 
+test_that("ESTIMAND = ATM writes the matching weights, the bundle's mt_wt", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.8")
+  s <- cm_fixture("ESTIMAND <- \"ATM\"")
+  env <- lm_eval_job(s$job)
+  ms <- env$matched_set
+  p <- ms$ps
+  trt <- ms[[env$.meta$treatment_col]] %in% env$.meta$treated_level
+  expect_equal(ms$weight, pmin(p, 1 - p) / ifelse(trt, p, 1 - p))
+  expect_true(all(ms$weight <= 1))
+  expect_identical(attr(ms, "ps_bundle")$estimand, "ATM")
+})
+
+test_that("ESTIMAND outside the five stops naming them", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  expect_error(lm_eval_job(cm_fixture("ESTIMAND <- \"ATX\"")$job), "\"ATT\", \"ATM\", \"ATO\", \"ATE\" or \"ATC\"")
+})
+
 test_that("a score of exactly 0 or 1 stops with a count, on either scale, naming no patient", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   for (lines in list(character(), c("CALIPER_SD <- NULL", "CALIPER <- 0.1"))) {

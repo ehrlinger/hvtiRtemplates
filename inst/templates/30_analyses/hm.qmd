@@ -292,6 +292,12 @@ START <- .up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT, as PROC HAZARD does;
 # this job weights them the same way, so the screen and the fit stay on hz's model.
 WEIGHT <- .up$selection$weight
+# A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, not the
+# cohort a risk model is fitted to, so hm does not build on it.
+if (!is.null(.up$selection$case_weight)) {
+  stop("hz.rds was fitted with CASE_WEIGHT (\"", .up$selection$case_weight, "\"), a weighted comparison's hazard. ",
+       "Fit hm on an unweighted hz: scaffold a second hz job without CASE_WEIGHT for the risk model.", call. = FALSE)
+}
 # Start/stop calibration needs an hzr_deciles() that subtracts H(start).
 hvtiRtemplates:::.check_start_engine(START)
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),

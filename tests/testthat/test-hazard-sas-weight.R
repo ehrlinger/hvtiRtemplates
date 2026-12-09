@@ -245,3 +245,62 @@ test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weigh
   expect_identical(env$conservation$events[[1L]], sum(sas_form(rows) * rows$dead))
   expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3)
 })
+
+test_that(".case_weights() weights every row, censored rows too, and refuses a bad weight", {
+  d <- data.frame(dead = c(1, 0, 1, 0), wt = c(0.5, 0.25, 1, 0.75))
+  expect_identical(hvtiRtemplates:::.case_weights(d, "wt"), c(0.5, 0.25, 1, 0.75))
+  expect_error(hvtiRtemplates:::.case_weights(d, "nope"), "CASE_WEIGHT names nope")
+  d$wt[2] <- NA
+  expect_error(hvtiRtemplates:::.case_weights(d, "wt"), "^1 row\\(s\\) have a missing")
+  d$wt <- as.character(d$wt)
+  expect_error(hvtiRtemplates:::.case_weights(d, "wt"), "^4 row\\(s\\)")
+})
+
+test_that("hz fits CASE_WEIGHT on every row, as the SAS EVENT=dead_wt RCENSOR=cens_wt jobs do", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  data <- weight_data()
+  env <- hz_fit_run("tbl-convergence", data = data, choices = list(CASE_WEIGHT = "wt"))
+  expect_identical(env$fit_det$data$weights, as.numeric(data$wt))
+  ctl <- list(conserve = TRUE, n_starts = 1, maxit = 2000)
+  fit_with <- function(w) {
+    suppressWarnings(TemporalHazard::hazard(survival::Surv(iv_dead, dead) ~ 1, data = data, weights = w,
+                                            dist = "multiphase", phases = env$phases, theta = env$theta0,
+                                            fit = TRUE, control = ctl))
+  }
+  expect_equal(env$fit_det$fit$objective, fit_with(data$wt)$fit$objective, tolerance = 1e-8)
+  # Not the SAS WEIGHT form, which leaves a censored row at 1.
+  expect_gt(abs(env$fit_det$fit$objective - fit_with(sas_form(data))$fit$objective), 1)
+  # The overlay is the case-weighted Kaplan-Meier estimate.
+  hz_overlay(env)
+  km <- survival::survfit(survival::Surv(iv_dead, dead) ~ 1, data = env$d, weights = env$d$wt)
+  expect_equal(env$.km$survival[-1L], 100 * km$surv, tolerance = 1e-10)
+})
+
+test_that("WEIGHT and CASE_WEIGHT together stop, naming both", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  expect_error(hz_fit_run("tbl-convergence", data = weight_data(), choices = list(WEIGHT = "wt", CASE_WEIGHT = "wt")),
+               "Set WEIGHT or CASE_WEIGHT, not both")
+})
+
+test_that("hp and hm stop on a case-weighted hz fit, naming CASE_WEIGHT", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  hazard_save(list(overall = data.frame(time = 1)), lineage, hazard_set_path(root, "ac.rds"))
+  weighted <- lineage
+  weighted$selection$case_weight <- "wt"
+  hazard_save(list(deterministic = list(ok = TRUE)), weighted, hazard_set_path(root, "hz.rds"))
+  msg <- function(prefix) {
+    tryCatch({
+      hazard_downstream(prefix, root)
+      "no error"
+    }, error = conditionMessage)
+  }
+  expect_match(msg("hp"), "weights every patient by CASE_WEIGHT (\"wt\")", fixed = TRUE)
+  expect_match(msg("hm"), "fitted with CASE_WEIGHT (\"wt\")", fixed = TRUE)
+})
