@@ -422,7 +422,7 @@ if (.zero_n > 0) {
 # on a day 1/365th as long, and draws every axis in years. Follow-up that would
 # be longer than 60 years, or shorter than a week, in ONE_DAY's unit is
 # a sign of exactly that.
-.span_years <- max(.t, na.rm = TRUE) * ONE_DAY * 365.2425
+.span_years <- max(.t, na.rm = TRUE) / ONE_DAY / 365.2425
 if (is.finite(.span_years) && (.span_years > 60 || .span_years < 7 / 365.2425)) {
   callout_unit <- paste0(
     "The longest ", TIME, " is ", format(max(.t, na.rm = TRUE), digits = 4), ", which with `ONE_DAY` = ",

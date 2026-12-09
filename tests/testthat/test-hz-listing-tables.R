@@ -119,3 +119,24 @@ test_that(".hz_sas_names() reads theta names as the listing names them", {
   expect_identical(hvtiRtemplates:::.hz_sas_names(c("early.log_t_half", "constant.log_mu", "late.eta", "other.x")),
                    c("THALF", "MUC", "ETA", "other.x"))
 })
+
+test_that("time-unit-check reads ONE_DAY as TIME units per day", {
+  # Review of #774: the span was multiplied by ONE_DAY, so 365 days read as 133,313 years.
+  check <- function(t_max, one_day) {
+    env <- new.env()
+    env$.t <- c(0.5, t_max)
+    env$ONE_DAY <- one_day
+    env$TIME <- "iv_dead"
+    env$.unit <- character(0)
+    out <- utils::capture.output(hazard_run("hz", "time-unit-check", env))
+    list(years = env$.span_years, warned = any(grepl("Is ONE_DAY in TIME's unit?", out, fixed = TRUE)))
+  }
+  years <- check(10, 1 / 365.2425)
+  months <- check(120, 12 / 365.2425)
+  days <- check(10 * 365.2425, 1)
+  expect_equal(c(years$years, months$years, days$years), c(10, 10, 10))
+  expect_false(years$warned || months$warned || days$warned)
+  # Times in days with ONE_DAY left in years: 3,652 "years". Times in years with ONE_DAY in days: 3 days.
+  expect_true(check(10 * 365.2425, 1 / 365.2425)$warned)
+  expect_true(check(3, 1)$warned)
+})
