@@ -630,7 +630,7 @@ if (length(OUTCOMES)) {
         p <- switch(if (is.na(test)) "none" else test, Fisher = stats::fisher.test(tab)$p.value,
                     `chi-square` = stats::chisq.test(tab, correct = FALSE)$p.value, NA_real_)
         s <- sprintf("%d of %d (%.1f%%)", ev, n, 100 * ev / n)
-        d <- ev[[2L]] / n[[2L]] - ev[[1L]] / n[[1L]]
+        dif <- ev[[2L]] / n[[2L]] - ev[[1L]] / n[[1L]]
       } else {
         n <- c(sum(gg == 0), sum(gg == 1))
         m <- c(mean(y[gg == 0]), mean(y[gg == 1]))
@@ -638,9 +638,9 @@ if (length(OUTCOMES)) {
         test <- if (all(n > 1)) "t test" else NA_character_
         p <- if (!is.na(test)) stats::t.test(y[gg == 1], y[gg == 0], var.equal = TRUE)$p.value else NA_real_
         s <- paste0(.fmt(m), " \u00b1 ", .fmt(sd), " (n = ", n, ")")
-        d <- m[[2L]] - m[[1L]]
+        dif <- m[[2L]] - m[[1L]]
       }
-      data.frame(outcome = .label(o), g0 = s[[1L]], g1 = s[[2L]], difference = .fmt(d), p = .p(p), test = test)
+      data.frame(outcome = .label(o), g0 = s[[1L]], g1 = s[[2L]], difference = .fmt(dif), p = .p(p), test = test)
     }))
   }
   .weighted <- function(dat, w) {
