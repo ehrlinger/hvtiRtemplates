@@ -22,3 +22,6 @@
   `noconserve` section says "difference" for what it called a "gap", and names its `excess` column
   `expected_minus_observed`. A callout asks whether `ONE_DAY` is in TIME's unit when follow-up in that unit
   would be longer than 60 years or shorter than a week, since `ONE_DAY` is the only place the job learns it.
+* `ac` titles its at-risk row "NO. at risk", and the overall curve's row carries no "All" label. A new
+  `OUTCOME` study choice names what the curve estimates, e.g. "Freedom from reoperation", in the y-axis
+  title, the figure and table captions and the methods sentence; `NULL` keeps "Survival".
