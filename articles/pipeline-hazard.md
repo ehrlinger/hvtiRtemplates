@@ -61,7 +61,10 @@ different type, so the two never write over each other’s life table.
 These are the only two jobs that choose their data. Set `DATASET`,
 `ANALYSIS_SET`, `WHERE`, `ID`, `TIME` and `EVENT` in each, and set them
 **the same way in both**: `hp` stops when `ac` and `hz` were built from
-different data, with a message naming the job to rerun.
+different data, with a message naming the job to rerun. The one
+exception is `DATASET`: `hz` names `imputed_mean`, the mean-imputed data
+an `mi` job made from the built data, while `ac` reads the built data
+itself. Mean imputation keeps every row and fills no outcome.
 
 `hz` chooses the shape of the hazard: which phases, and which shape
 parameters are free. A shape held fixed in `hz` takes a canonical value
@@ -253,9 +256,12 @@ checked reader: hashed before and after, refused without a lineage, and
 refused in a final render if built from unregistered data.
 
 **`hp` compares its two inputs.** `ac.rds` and `hz.rds` must name the
-same source data, by dataset, file, size and SHA-256. A life table and a
-fit built from different data stop `hp` before it draws one over the
-other.
+same source data, by dataset, file, size and SHA-256, or `hz`‘s dataset
+must be registered as made from the one `ac` read, as an `mi` job
+registers `imputed_mean`. In that case `hp` reads both jobs’ rows again
+and checks they hold the same patients with the same `TIME` and `EVENT`.
+A life table and a fit built from different data stop `hp` before it
+draws one over the other.
 
 **`hm` and the `hs` jobs read the data again.** Their `NULL` data
 settings take the selection from the lineage of the file they read, and
