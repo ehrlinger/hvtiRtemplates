@@ -274,9 +274,12 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
 hvtiRtemplates:::.check_upstream_cohort(d, .hz_read$lineage, event = EVENT, time = TIME, source = "hz.rds")
-# ac read the data hz's was made from: its rows, rebuilt, must be hz's.
+# ac read the data hz's was made from: both reads must be the data each job
+# recorded, and ac's rows, rebuilt, must be hz's.
 if (identical(.ac_hz_data, "derived")) {
+  hvtiRtemplates:::.hp_check_read_current(job_data, .hz_read$lineage$data, "hz")
   .ac_up <- hvtiRtemplates:::.read_upstream_job_data(.cfg, .ac_read$lineage, list(), source = "ac.rds")
+  hvtiRtemplates:::.hp_check_read_current(.ac_up$job_data, .ac_read$lineage$data, "ac")
   hvtiRtemplates:::.hp_check_same_rows(.ac_up$job_data$data, d, id = .up$selection$id, time = TIME, event = EVENT)
 }
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),

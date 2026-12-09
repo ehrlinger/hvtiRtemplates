@@ -51,6 +51,26 @@
   if (identical(relation, "derived")) selection[setdiff(names(selection), "dataset")] else selection
 }
 
+# In the derived case each job's data are read again, from the data registered
+# now. They must be the data the job's hand-off records it read, or a dataset
+# re-registered since with the same patients and counts but other values would
+# pass the row check while the saved life table or fit still describes the old
+# ones. `job_data` is the read; `recorded` the hand-off's data records; `job`
+# names the job. Compared on dataset, size and SHA-256, not path, so a study
+# moved to another folder still compares.
+.hp_check_read_current <- function(job_data, recorded, job) {
+  fields <- c("dataset", "bytes", "sha256")
+  identity <- function(records) {
+    lapply(.hp_source_identity(records), function(r) lapply(r[fields], as.character))
+  }
+  now <- c(list(job_data$provenance), if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
+  if (!identical(identity(now), identity(recorded))) {
+    stop("The data the ", job, " job read have changed since it ran: the registered data are now another version. ",
+         "Rerun the ", job, " job, then this one.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # hz's rows and ac's must hold the same patients with the same TIME and EVENT.
 # `ac` and `hz` are the rows each job read; `id`, `time` and `event` name the
 # columns. No message names a patient.

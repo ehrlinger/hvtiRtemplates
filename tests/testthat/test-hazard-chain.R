@@ -163,6 +163,38 @@ test_that("hp stops when the mean-imputed data changed an outcome, though the co
   expect_false(any(vapply(ids, grepl, logical(1L), conditionMessage(err), fixed = TRUE)))
 })
 
+test_that("hp stops when the built data changed after ac ran, though the patients and counts agree", {
+  # ac's life table is saved; then the built data are rebuilt with one death
+  # and one censored patient trading outcomes and registered again, and the
+  # mean-imputed data are made from the new version for hz. Both current reads
+  # agree with each other, so only the check against ac.rds's record sees it.
+  data <- hazard_data()
+  root <- hazard_study(data)
+  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root), hazard_set_path(root, "ac.rds"))
+  i <- c(which(data$dead == 1L)[[1L]], which(data$dead == 0L)[[1L]])
+  data$dead[i] <- data$dead[rev(i)]
+  datasets <- hvtiRutilities::study_dir("datasets", root)
+  utils::write.csv(data, file.path(datasets, "built.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(withr::with_dir(root, hvtiRutilities::update_manifest(dataset = "study"))))
+  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
+  saveRDS(built, file.path(datasets, "imputed_mean.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named", kind = "combined",
+    parents = "study"
+  )))
+  hazard_save(list(deterministic = list(ok = TRUE)), hazard_lineage(root, dataset = "imputed_mean"),
+              hazard_set_path(root, "hz.rds"))
+  expect_error(hazard_downstream("hp", root), "The data the ac job read have changed since it ran", fixed = TRUE)
+})
+
+test_that("hp stops when hz's mean-imputed data were registered again after hz ran", {
+  root <- hp_mean_chain()
+  hz <- hazard_lineage(root, dataset = "imputed_mean")
+  hz$data[[1L]]$sha256 <- strrep("0", 64L)
+  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
+  expect_error(hazard_downstream("hp", root), "The data the hz job read have changed since it ran", fixed = TRUE)
+})
+
 test_that("hp names an ac.rds saved before the data contract, rather than calling the rows different", {
   root <- hazard_study()
   lineage <- hazard_lineage(root)
