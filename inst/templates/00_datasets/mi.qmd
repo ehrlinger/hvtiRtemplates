@@ -63,9 +63,10 @@ suppressPackageStartupMessages({
   library(hvtiRimputation)
   library(hvtiPlotR)
 })
-# impute_multiple() requires predictors from 0.1.5, so no draw can leave the outcome out by accident.
-if (utils::packageVersion("hvtiRimputation") < "0.1.5") {
-  stop("This job needs hvtiRimputation >= 0.1.5, whose impute_multiple() requires predictors; ",
+# impute_multiple() requires predictors from 0.1.5, so no draw can leave the outcome out by accident, and
+# imputation_chain(), which the convergence figure draws, arrived in 0.1.6.
+if (utils::packageVersion("hvtiRimputation") < "0.1.6") {
+  stop("This job needs hvtiRimputation >= 0.1.6, for imputation_chain() and predictors in impute_multiple(); ",
        utils::packageVersion("hvtiRimputation"), " is installed.", call. = FALSE)
 }
 # To render a job you have not finished, leave a chunk out with the chunk

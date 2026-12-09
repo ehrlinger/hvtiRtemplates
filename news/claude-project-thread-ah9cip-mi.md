@@ -7,4 +7,4 @@
   cumulative hazard inform the draws. A column missing in more than `MAX_MISSING` (30%) of
   patients is left out unless `KEEP_SPARSE` names it, `GROUP_BY` imputes within groups,
   and the completed data are registered only after a draft report names their bytes.
-* hvtiRimputation (>= 0.1.5) and ranger join Suggests.
+* hvtiRimputation (>= 0.1.6) and ranger join Suggests.

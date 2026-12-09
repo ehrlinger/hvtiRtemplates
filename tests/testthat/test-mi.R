@@ -38,7 +38,7 @@ mi_fixture <- function(lines = character(), data = mi_data(), vars = FALSE, .loc
 }
 
 mi_skip <- function() {
-  testthat::skip_if_not_installed("hvtiRimputation", "0.1.5")
+  testthat::skip_if_not_installed("hvtiRimputation", "0.1.6")
   testthat::skip_if_not_installed("mice")
 }
 
