@@ -429,7 +429,8 @@ if (is.finite(.span_years) && (.span_years > 60 || .span_years < 7 / 365.2425)) 
     format(ONE_DAY, digits = 4), if (length(.unit)) paste0(" (", TIME, " in ", .unit, ")"), " is ",
     format(.span_years, digits = 3), " years of follow-up. Check `ONE_DAY` in the study choices: it is one day in ",
     TIME, "'s unit, 1 / 365.2425 in years, 12 / 365.2425 in months, 1 in days, and the events at time zero, ",
-    "the axes and HORIZONS all take their unit from it.")
+    "the axes and HORIZONS all take their unit from it."
+  )
   cat("\n::: {.callout-warning title=\"Is ONE_DAY in TIME's unit?\"}\n", callout_unit, "\n:::\n\n", sep = "")
 }
 ```

@@ -1170,7 +1170,7 @@ explore_check <- function(data, by = NULL) {
 
 ```{r}
 #| label: fig-km-views
-#| fig-cap: !expr paste0("Overall: ", .outcome_lc, " and the cumulative hazard on four scales")
+#| fig-cap: !expr 'paste0("Overall: ", .outcome_lc, " and the cumulative hazard on four scales")'
 #| fig-width: 9.75
 #| fig-height: 12
 km_views(km)
