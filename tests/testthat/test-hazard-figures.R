@@ -27,7 +27,7 @@ test_that("hz draws its fit over the Kaplan-Meier estimate, with no warning", {
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit"), env),
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit"), env),
                    character(0))
   expect_true(all(figure_files(env, "hz-fit")))
   # The figure draws the step function from every analyzed row, and the curve to the last time.
@@ -44,24 +44,31 @@ test_that("hz draws the hazard and the cumulative hazard by phase, as the SAS li
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
-                                           "fig-hazard", "fig-cumhaz"), env),
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit",
+                                           "fig-hazard"), env),
                    character(0))
+  fig_hazard <- env$.fig
+  expect_identical(figure_warnings("hz", c("fig-cumhaz", "fig-cumhaz-phases"), env), character(0))
   expect_true(all(figure_files(env, "hz-hazard")))
   expect_true(all(figure_files(env, "hz-cumhaz")))
-  # The hazard is drawn past time zero, where a falling early phase is unbounded.
+  expect_true(all(figure_files(env, "hz-cumhaz-phases")))
+  # The hazard is drawn past time zero, where a falling early phase is unbounded, and from close to it.
   expect_gt(min(env$.haz$time), 0)
+  expect_lte(min(env$.haz$time), 1e-3 * max(env$.grid$time))
   expect_true(all(is.finite(env$.haz$hazard)))
-  # One curve per phase plus the total, and the phases add up to it.
-  expect_setequal(unique(env$.cum$component), c(names(env$phases), "total"))
+  # The y axis is not cut: every point of the curve is inside it (decided 2026-12-09).
+  .built <- ggplot2::ggplot_build(fig_hazard)
+  expect_gte(max(.built$layout$panel_params[[1]]$y.range), max(env$.haz$hazard))
+  expect_identical(min(.built$layout$panel_params[[1]]$y.range), 0)
+  # The phases on their own figure, one curve each, adding up to the total on the figure before.
+  expect_setequal(unique(env$.cum$component), names(env$phases))
   .wide <- tapply(env$.cum$cumhaz, list(env$.cum$time, env$.cum$component), sum)
-  expect_equal(unname(rowSums(.wide[, names(env$phases), drop = FALSE])), unname(.wide[, "total"]), tolerance = 1e-8)
+  expect_equal(unname(rowSums(.wide[, names(env$phases), drop = FALSE])), env$.dec$total, tolerance = 1e-8)
   # The total carries 68% limits that bracket it past time zero.
   .cl <- env$.cum_cl
-  .tot <- env$.cum[env$.cum$component == "total", ]
   .in <- .cl$time > 0
   expect_true(all(is.finite(.cl$lower[.in]) & is.finite(.cl$upper[.in])))
-  expect_true(all(.cl$lower[.in] <= .tot$cumhaz[.in] + 1e-12 & .tot$cumhaz[.in] <= .cl$upper[.in] + 1e-12))
+  expect_true(all(.cl$lower[.in] <= env$.dec$total[.in] + 1e-12 & env$.dec$total[.in] <= .cl$upper[.in] + 1e-12))
   # The Nelson-Aalen step is drawn from the same rows as the Kaplan-Meier estimate.
   expect_identical(nrow(env$.km), length(unique(env$resp$time)) + 1L)
   expect_true(all(diff(env$.km$cumhaz) >= 0))
@@ -76,7 +83,7 @@ test_that("hz draws the log-scale and per-phase plots %hazplot drew with ploti a
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  labels <- c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit", "fig-cumhaz-log",
+  labels <- c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit", "fig-cumhaz-log",
               "fig-hazard-log", "fig-phase-hazard", "fig-phase-components")
   expect_identical(figure_warnings("hz", labels, env), character(0))
   for (f in c("hz-cumhaz-log", "hz-hazard-log", "hz-phase-hazard", "hz-phase-components")) {
@@ -115,7 +122,7 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("noconserve")
-  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit",
+  expect_identical(figure_warnings("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit",
                                            "fig-cumhaz-log"), env),
                    character(0))
   expect_identical(env$.fig$coordinates$ratio, 1)
@@ -130,8 +137,13 @@ test_that("hz draws its cumulative hazard log-log plots to one scale, with a slo
   expect_identical(env$.fig$coordinates$limits$y, env$.ylim)
   expect_gte(env$.ylim[[1L]], min(env$.lcum$fit[env$.lcum$fit > 0], env$.km$cumhaz[env$.km$cumhaz > 0]))
 
-  expect_identical(figure_warnings("hz", c("fig-hazard-log", "fig-phase-hazard", "fig-phase-components"), env),
-                   character(0))
+  # Every log-log figure is drawn to equal decades (John, 2026-12-09): the hazard ones too.
+  for (label in c("fig-hazard-log", "fig-phase-hazard")) {
+    expect_identical(figure_warnings("hz", label, env), character(0))
+    expect_identical(env$.fig$coordinates$ratio, 1)
+  }
+  # The loop above drew the other two in this env; an exhibit is recorded once a run.
+  expect_identical(figure_warnings("hz", "fig-phase-components", env), character(0))
   expect_identical(env$.fig$coordinates$ratio, 1)
   line <- unit_slope_line(env$.fig)
   expect_false(is.null(line))

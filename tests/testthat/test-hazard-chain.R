@@ -507,10 +507,14 @@ test_that("hz holds a fixed parameter at its phase's value, not theta0's (Tempor
   # gamma * eta into gamma. The product is what the phase's eta fixes, and the unfilled theta0 gives 1.
   cf <- coef(env$fit_det)
   expect_equal(unname(cf[["late.gamma"]] * cf[["late.eta"]]), 1.3)
-  # The estimates table reports ETA as that product, not as late.eta, which the refit set to 1.
   expect_equal(unname(cf[["late.eta"]]), 1)
-  hazard_run("hz", "edit-estimates", env)
-  expect_equal(env$est$estimate[env$est$parameter == "ETA"], 1.3)
+  # The estimates table reads as PROC HAZARD's listing does after the same hold: TAU 1, the product in
+  # GAMMA, ETA 1, all three fixed.
+  hazard_run("hz", "estimates", env)
+  late <- env$est[env$est$phase == "late", ]
+  expect_identical(late$parameter, c("TAU", "GAMMA", "ALPHA", "ETA", "MUL"))
+  expect_equal(late$estimate[1:4], c(1, 1.3, 1, 1))
+  expect_identical(late$fixed, c("Yes", "Yes", "Yes", "Yes", ""))
   held <- env$held_values
   expect_identical(held$parameter, c("late.log_tau", "late.gamma", "late.alpha", "late.eta"))
   expect_equal(held$held_at, c(2, 1, 1, 1.3))
@@ -620,6 +624,10 @@ test_that("hz compares the reported model with an alternative, by half the chi-s
   out <- paste(suppressWarnings(utils::capture.output(hazard_run("hz", c("alt-model", "alt-verdict"), env))),
                collapse = "\n")
   expect_identical(env$alt$free[2L] - env$alt$free[1L], 1L)
+  # The table names each model's estimated and held parameters, not only their count.
+  expect_false(grepl("MUC", env$alt$estimated[[1L]], fixed = TRUE))
+  expect_match(env$alt$estimated[[2L]], "MUC", fixed = TRUE)
+  expect_identical(lengths(strsplit(env$alt$estimated, ", ", fixed = TRUE)), env$alt$free)
   lr <- 2 * (env$alt$logLik[2L] - env$alt$logLik[1L])
   expect_match(out, sprintf("p = %.4g, half the chi-square p", stats::pchisq(lr, 1, lower.tail = FALSE) / 2),
                fixed = TRUE)

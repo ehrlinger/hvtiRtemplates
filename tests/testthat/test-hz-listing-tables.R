@@ -1,0 +1,142 @@
+# hz's parameter tables in PROC HAZARD's listing layout, checked against the
+# listing of a two-phase fit: early THALF 0.2036443, NU -1.17484, M 0 held;
+# late TAU, GAMMA and ALPHA held at 1 and ETA 1.24195; MUE 0.4770889, MUL 0.1040021.
+
+listing_phases <- function() {
+  list(
+    early = TemporalHazard::hzr_phase("cdf", t_half = 0.2036443, nu = -1.17484, m = 0, fixed = "m"),
+    late  = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1.24195,
+                                      fixed = c("tau", "gamma", "alpha"))
+  )
+}
+
+test_that(".hz_theta() builds theta0 from SAS names on the natural scale", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  th <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, mul = 0.1040021, ETA = 1.3)
+  expect_identical(names(th), TemporalHazard::hzr_theta_names(phases))
+  expect_equal(unname(th[c("early.log_mu", "early.log_t_half", "early.nu", "early.m")]),
+               c(log(0.4770889), log(0.2036443), -1.17484, 0))
+  # A named value wins; a shape not named takes its phase's value, a rate 1.
+  expect_equal(unname(th[c("late.log_mu", "late.log_tau", "late.gamma", "late.alpha", "late.eta")]),
+               c(log(0.1040021), 0, 1, 1, 1.3))
+  expect_equal(unname(hvtiRtemplates:::.hz_theta(phases)[["early.log_mu"]]), 0)
+
+  expect_error(hvtiRtemplates:::.hz_theta(phases, MUC = 0.01), "No parameter of these phases is named MUC")
+  expect_error(hvtiRtemplates:::.hz_theta(phases, THALF = 0), "must be above zero: THALF = 0")
+  expect_error(hvtiRtemplates:::.hz_theta(phases, 0.2), "must be named")
+  expect_error(hvtiRtemplates:::.hz_theta(phases, NU = 1, nu = 2), "given twice: NU")
+  expect_error(hvtiRtemplates:::.hz_theta(phases, NU = NA_real_), "one finite number: NU")
+  expect_error(hvtiRtemplates:::.hz_theta(list(first = phases$early)), "named early, constant and late")
+})
+
+test_that(".hz_rho() gives the RHO a listing prints beneath THALF", {
+  expect_equal(hvtiRtemplates:::.hz_rho(0.2036443, -1.17484, 0), 0.3132398, tolerance = 1e-6)
+  # At M = 1 RHO is THALF, as avc-forward-wald.lst prints it.
+  expect_equal(hvtiRtemplates:::.hz_rho(0.1512095, 1.438652, 1), 0.1512095)
+  expect_true(is.na(hvtiRtemplates:::.hz_rho(1, 1, -1)))
+})
+
+test_that(".sas_number() and .sas_p() print as the listing does", {
+  expect_identical(hvtiRtemplates:::.sas_number(c(0.2036443, -1.17484, 0, 1, 1.24195, -0.740056, NA)),
+                   c("0.2036443", "-1.17484", "0", "1", "1.24195", "-0.740056", ""))
+  expect_true(all(nchar(hvtiRtemplates:::.sas_number(c(0.0005436977, -123456.789, 1e-12))) <= 9))
+  expect_identical(hvtiRtemplates:::.sas_p(c(0.01843, 0.52671, 3e-6, NA)), c("0.0184", "0.5267", "<.0001", ""))
+})
+
+test_that("the Model Specifications table has the listing's rows, theta names and starts", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  used <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
+  specified <- used
+  specified[["late.log_tau"]] <- log(2)
+  spec <- hvtiRtemplates:::.hz_model_spec(phases, specified, used)
+  expect_identical(spec$parameter,
+                   c("DELTA", "THALF", "RHO", "NU", "M", "MUE", "TAU", "GAMMA", "ALPHA", "ETA", "MUL"))
+  expect_identical(spec$theta, c("E1", "E2 = Ln(Thalf)", "", "E3 = Ln(|Nu|)", "E4", "E0 = Ln(muE)",
+                                 "L1", "L2", "L3", "L4 = Ln(Eta)", "L0 = Ln(muL)"))
+  expect_identical(spec$estimated, c(FALSE, TRUE, NA, TRUE, FALSE, TRUE, FALSE, FALSE, FALSE, TRUE, TRUE))
+  # The listing's Starting Value column, to its printed digits.
+  starts <- spec$start[!is.na(spec$start)]
+  expect_equal(starts, c(-1.59138, 0.161132, -0.740056, 0.2166827, -2.26335), tolerance = 1e-5)
+  expect_equal(spec$used[spec$parameter == "RHO"], 0.3132398, tolerance = 1e-6)
+
+  shown <- hvtiRtemplates:::.hz_model_spec_display(spec)
+  expect_identical(shown$Phase, c("Early:", "", "", "", "", "", "Late:", "", "", "", ""))
+  expect_identical(shown$Parameter[3], "(RHO")
+  expect_identical(shown$Used[3], "0.3132398)")
+  # Only TAU was specified other than as used.
+  expect_identical(grep("\\*$", shown$Used), 7L)
+  expect_identical(shown$`Starting Value`[shown$Parameter == "THALF"], "-1.59138")
+})
+
+test_that("the Estimates for Model Parameters table reads values and Fixed? from the fit", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  fit <- structure(list(coefficients = hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015),
+                        fit = list(phases = phases)), class = "fake_fit")
+  est <- hvtiRtemplates:::.hz_estimates(fit)
+  expect_identical(est$parameter,
+                   c("DELTA", "THALF", "RHO", "NU", "M", "MUE", "TAU", "GAMMA", "ALPHA", "ETA", "MUL"))
+  expect_identical(est$fixed, c("Yes", "No", "", "No", "Yes", "", "Yes", "Yes", "Yes", "No", ""))
+  expect_equal(est$estimate, c(0, 0.2036443, 0.3132398, -1.17484, 0, 0.4770884, 1, 1, 1, 1.24195, 0.1040015),
+               tolerance = 1e-6)
+  shown <- hvtiRtemplates:::.hz_estimates_display(est)
+  expect_identical(shown$Estimate[shown$Parameter == "(RHO"], "0.3132398)")
+})
+
+test_that("the Parameter Estimate Summary lists each phase's shapes before its rate", {
+  theta_sas <- data.frame(parameter = c("early.log_mu", "early.log_t_half", "early.nu", "late.log_mu", "late.eta"),
+                          sas = c("E0", "E2", "E3", "L0", "L4"),
+                          estimate = c(-0.740054, -1.59138, 0.161132, -2.26335, 0.2166826),
+                          se = c(0.4546181, 0.6750664, 0.254558, 1.043579, 0.3596807))
+  theta_sas$z <- theta_sas$estimate / theta_sas$se
+  theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
+  shown <- hvtiRtemplates:::.hz_summary_display(theta_sas)
+  expect_identical(shown$Parameter, c("E2", "E3", "E0", "L4", "L0"))
+  expect_identical(shown$Phase, c("Early:", "", "", "Late:", ""))
+  # The listing's Z and Prob>|Z| for these rows.
+  expect_identical(shown$Z, c("-2.357", "0.633", "-1.628", "0.602", "-2.169"))
+  expect_identical(shown$`Prob>|Z|`, c("0.0184", "0.5267", "0.1036", "0.5469", "0.0301"))
+})
+
+test_that("the refit's theta0 line names each rate and free shape, and rebuilds the same theta", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  theta <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015)
+  fit <- structure(list(coefficients = theta, fit = list(phases = phases)), class = "fake_fit")
+  line <- hvtiRtemplates:::.hz_theta_call(fit, phases)
+  expect_identical(line, paste0("theta0 <- hvtiRtemplates:::.hz_theta(phases, THALF = 0.2036443, NU = -1.17484, ",
+                                "MUE = 0.4770884, ETA = 1.24195, MUL = 0.1040015)"))
+  # Pasted back, it gives the theta it was read from.
+  env <- new.env()
+  env$phases <- phases
+  eval(parse(text = line), envir = env)
+  expect_equal(env$theta0, theta, tolerance = 1e-6)
+})
+
+test_that(".hz_sas_names() reads theta names as the listing names them", {
+  expect_identical(hvtiRtemplates:::.hz_sas_names(c("early.log_t_half", "constant.log_mu", "late.eta", "other.x")),
+                   c("THALF", "MUC", "ETA", "other.x"))
+})
+
+test_that("time-unit-check reads ONE_DAY as TIME units per day", {
+  # Review of #774: the span was multiplied by ONE_DAY, so 365 days read as 133,313 years.
+  check <- function(t_max, one_day) {
+    env <- new.env()
+    env$.t <- c(0.5, t_max)
+    env$ONE_DAY <- one_day
+    env$TIME <- "iv_dead"
+    env$.unit <- character(0)
+    out <- utils::capture.output(hazard_run("hz", "time-unit-check", env))
+    list(years = env$.span_years, warned = any(grepl("Is ONE_DAY in TIME's unit?", out, fixed = TRUE)))
+  }
+  years <- check(10, 1 / 365.2425)
+  months <- check(120, 12 / 365.2425)
+  days <- check(10 * 365.2425, 1)
+  expect_equal(c(years$years, months$years, days$years), c(10, 10, 10))
+  expect_false(years$warned || months$warned || days$warned)
+  # Times in days with ONE_DAY left in years: 3,652 "years". Times in years with ONE_DAY in days: 3 days.
+  expect_true(check(10 * 365.2425, 1 / 365.2425)$warned)
+  expect_true(check(3, 1)$warned)
+})

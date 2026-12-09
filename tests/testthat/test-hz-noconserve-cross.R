@@ -65,7 +65,7 @@ test_that("hz reads a gap on wide intervals as the constraint, past an unconserv
   expect_true(tab$converged[[4L]])
   expect_gt(tab$rises[[4L]], 1)
   out <- noconserve_verdict(env)
-  expect_match(out, "The gap is the constraint", fixed = TRUE)
+  expect_match(out, "The difference is the constraint", fixed = TRUE)
   expect_match(out, "reaches at least", fixed = TRUE)
   expect_match(out, "The unconserved fit from conserved estimates is not a maximum", fixed = TRUE)
   expect_match(out, "though it reports converged (TemporalHazard#787)", fixed = TRUE)
@@ -73,7 +73,7 @@ test_that("hz reads a gap on wide intervals as the constraint, past an unconserv
   # Read on the converged flags and log-likelihoods alone, the stalled fit ties the conserved one and the gap
   # would read as no constraint at all. The rise is what decides it.
   env$cross_table$rises[3:4] <- 0
-  expect_false(grepl("The gap is the constraint", noconserve_verdict(env), fixed = TRUE))
+  expect_false(grepl("The difference is the constraint", noconserve_verdict(env), fixed = TRUE))
 })
 
 # Two optima, shaped like TemporalHazard#754's study: 69 patients, one death at
@@ -110,11 +110,11 @@ test_that("hz reads a gap between two optima as a second optimum, and re-seeds f
   expect_lt(abs(tab$logLik[[4L]] - tab$logLik[[1L]]), 0.01)
   expect_lt(tab$rises[[4L]], 0.01)
   out <- noconserve_verdict(env)
-  expect_match(out, "The gap is a second optimum, not the constraint", fixed = TRUE)
+  expect_match(out, "The difference is a second optimum, not the constraint", fixed = TRUE)
   expect_match(out, "is even", fixed = TRUE)
   expect_match(out, "not the best conserved optimum", fixed = TRUE)
   expect_match(out, "That is the conserved fit the warning above names", fixed = TRUE)
-  expect_false(grepl("The gap is the constraint", out, fixed = TRUE))
+  expect_false(grepl("The difference is the constraint", out, fixed = TRUE))
   # The re-seed is the cross-started conserved fit's own estimates, as R that runs.
   code <- regmatches(out, regexpr("theta0 <- c\\([^`]*\\)", out))
   pasted <- new.env()
@@ -125,7 +125,7 @@ test_that("hz reads a gap between two optima as a second optimum, and re-seeds f
   top <- tab$logLik[[2L]]
   env$cross_table$logLik <- c(top, top, top - 2.8, top)
   out <- noconserve_verdict(env)
-  expect_match(out, "The gap is a second optimum, not the constraint", fixed = TRUE)
+  expect_match(out, "The difference is a second optimum, not the constraint", fixed = TRUE)
   expect_match(out, "That is the reported fit", fixed = TRUE)
   expect_false(grepl("theta0 <- c(", out, fixed = TRUE))
   expect_false(grepl("is even", out, fixed = TRUE))
@@ -135,7 +135,7 @@ test_that("hz reads a gap between two optima as a second optimum, and re-seeds f
   expect_match(noconserve_verdict(env), "did not fit", fixed = TRUE)
   # Nor does a reported fit that conservation was not applied to.
   env$conservation$applied <- FALSE
-  expect_match(noconserve_verdict(env), "No gap to explain", fixed = TRUE)
+  expect_match(noconserve_verdict(env), "No difference to explain", fixed = TRUE)
 })
 
 test_that("hz finds that conservation costs nothing on exact data, where the conserved fit is the maximum", {
@@ -150,7 +150,7 @@ test_that("hz finds that conservation costs nothing on exact data, where the con
   ))
   out <- noconserve_verdict(env)
   expect_match(out, "Conservation costs nothing here", fixed = TRUE)
-  expect_false(grepl("The gap is", out, fixed = TRUE))
+  expect_false(grepl("The difference is", out, fixed = TRUE))
   expect_false(grepl("is not a maximum", out, fixed = TRUE))
 })
 
@@ -191,11 +191,11 @@ test_that("hz's verdict says it cannot decide when a slope check could not, unle
   out <- noconserve_verdict(env)
   expect_match(out, "The slope check could not decide", fixed = TRUE)
   expect_match(out, "the unconserved fit from conserved estimates", fixed = TRUE)
-  expect_false(grepl("The gap is", out, fixed = TRUE))
+  expect_false(grepl("The difference is", out, fixed = TRUE))
   expect_false(grepl("costs nothing", out, fixed = TRUE))
   # An unconserved fit above the conserved ones settles it without the check: the gap is at least the constraint.
   env$cross_table$logLik <- c(x, x, x + 1, x)
   out <- noconserve_verdict(env)
-  expect_match(out, "The gap is the constraint", fixed = TRUE)
+  expect_match(out, "The difference is the constraint", fixed = TRUE)
   expect_match(out, "reaches at least", fixed = TRUE)
 })

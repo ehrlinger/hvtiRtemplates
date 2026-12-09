@@ -10,7 +10,7 @@ test_that("hz records its estimates, its fit figure and its Methods paragraph", 
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run()
   utils::capture.output(suppressWarnings(hazard_run(
-    "hz", c("tbl-conservation-binding", "edit-estimates", "tbl-estimates", "estimates-warning", "fig-fit", "save",
+    "hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "estimates-warning", "fig-fit", "save",
             "methods"),
     env
   )))

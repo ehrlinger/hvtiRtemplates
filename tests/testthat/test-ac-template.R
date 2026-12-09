@@ -378,6 +378,9 @@ test_that("the curves join event points with straight lines by default, and STEP
   # The reading page: the same, panel by panel.
   page <- env$km_views(env$km)
   for (i in 1:5) expect_true(all(c("GeomLine", "GeomPoint") %in% geoms(page[[i]])))
+  # The log-log view, and only it, is drawn to equal units on both axes.
+  expect_identical(vapply(1:5, function(i) isTRUE(page[[i]]$coordinates$ratio == 1), logical(1)),
+                   c(FALSE, FALSE, FALSE, FALSE, TRUE))
   expect_equal(sort(unique(ggplot2::ggplot_build(page[[1]])$data[[2]]$x)), events)
   # STEPS = TRUE draws the Kaplan-Meier steps, and keeps the points.
   env$STEPS <- TRUE
@@ -410,8 +413,8 @@ test_that("the manuscript figure's axes meet at (0, 0) and tick at the numbers a
     expect_identical(fig[[1]]$coordinates$clip, "on")
     # The counts at 0 and PLOT_MAX stand on the row's ends, and are drawn whole.
     expect_identical(fig[[2]]$coordinates$clip, "off")
-    # The 2026-12-07 check-in: the row is titled "Number at risk".
-    expect_identical(fig[[2]]$labels$title, "Number at risk")
+    # The row is titled "NO. at risk", as the room asked on 2026-12-09.
+    expect_identical(fig[[2]]$labels$title, "NO. at risk")
   }
   withr::local_pdf(NULL)
   expect_no_warning(print(env$km_figure("grp")))
@@ -453,6 +456,24 @@ test_that("COMPLEMENT draws the manuscript figure as 100% minus survival, limits
                    ggplot2::ggplot_build(surv$km_figure()[[2]])$data[[1]]$label)
   withr::local_pdf(NULL)
   expect_no_warning(print(inc$km_figure("grp")))
+})
+
+test_that("OUTCOME names the curve in labels and captions, and the overall at-risk row is unlabeled", {
+  # The 2026-12-09 training: a curve for an event other than death is named as the paper names it,
+  # and the overall curve's at-risk row carries no "All".
+  skip_ac()
+  local_child_chunks()
+  choices <- list(STRATA = "grp", CI_TIMES = c(1, 3))
+  surv <- ac_run(ac_cohort(), choices)
+  reop <- ac_run(ac_cohort(), c(choices, list(OUTCOME = "Freedom from reoperation")))
+  expect_identical(reop$.warnings, character(0))
+  expect_identical(surv$.outcome, "Survival")
+  expect_identical(reop$km_figure()[[1]]$labels$y, "Freedom from reoperation (%)")
+  expect_identical(reop$.cap_km_survival, "Overall freedom from reoperation, with patients at risk")
+  expect_error(ac_run(ac_cohort(), c(choices, list(OUTCOME = c("a", "b")))), "OUTCOME must be")
+  y_labels <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y$get_labels()
+  expect_identical(unname(y_labels(surv$km_figure()[[2]])), "")
+  expect_false(any(y_labels(surv$km_figure("grp")[[2]]) == ""))
 })
 
 test_that('COMPLEMENT = "both" stacks survival over its complement, with one at-risk row beneath', {

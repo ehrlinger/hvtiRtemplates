@@ -17,7 +17,7 @@ sas_form <- function(d) ifelse(d$dead == 0, 1, d$wt)
 
 # Run hz on from tbl-convergence through fig-fit, whose `.km` the log-scale figures reuse.
 hz_overlay <- function(env) {
-  labels <- c("edit-multistart", "tbl-multistart", "noconserve", "tbl-conservation-binding", "edit-estimates",
+  labels <- c("edit-multistart", "tbl-multistart", "noconserve", "tbl-conservation-binding", "estimates",
               "tbl-estimates", "fig-fit")
   suppressWarnings(utils::capture.output(hazard_run("hz", labels, env)))  # nolint: object_usage_linter.
   invisible(env)

@@ -330,7 +330,12 @@ EXTEND <- FALSE
 # event with a competing-risk estimate, not with this curve under that name.
 COMPLEMENT <- FALSE
 
-# The manuscript figure's y-axis title. NULL gives "Survival (%)", or
+# What the curve estimates, named for its figures' and tables' captions and its
+# y-axis title. NULL is "Survival", right when EVENT is all-cause death. For any
+# other event name it as the paper will, e.g. OUTCOME <- "Freedom from reoperation".
+OUTCOME <- NULL
+
+# The manuscript figure's y-axis title. NULL gives OUTCOME with "(%)", or
 # "1 - Kaplan-Meier (%)" under COMPLEMENT; name the event for a reader,
 # e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death. Under
 # COMPLEMENT <- "both" give two titles, survival's panel first, e.g.
@@ -531,6 +536,13 @@ with the level.
 ```{r}
 #| label: km-helpers
 # unnumbered: defines helpers only
+# What the curve estimates, as the captions and axis titles name it: OUTCOME,
+# or "Survival". Lower-cased where a caption puts it mid-sentence.
+if (!is.null(OUTCOME) && !(is.character(OUTCOME) && length(OUTCOME) == 1L && nzchar(OUTCOME))) {
+  stop('OUTCOME must be NULL or one name, e.g. "Freedom from reoperation".', call. = FALSE)
+}
+.outcome <- if (is.null(OUTCOME)) "Survival" else OUTCOME
+.outcome_lc <- paste0(tolower(substring(.outcome, 1, 1)), substring(.outcome, 2))
 # The times the manuscript figure counts patients at risk.
 risk_times <- function(plot_max) {
   at <- if (is.null(RISK_TIMES)) pretty(c(0, plot_max)) else RISK_TIMES
@@ -651,7 +663,7 @@ defined and is left blank.
 
 ```{r}
 #| label: tbl-horizons
-#| tbl-cap: "Overall survival (%) and patients at risk at the reporting horizons"
+#| tbl-cap: !expr paste0("Overall ", .outcome_lc, " (%) and patients at risk at the reporting horizons")
 .horizons <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs,
                                                       conf_level = CLEVEL))
 # Saved as a data frame for an ar analysis report; the report formats it.
@@ -690,13 +702,13 @@ for (v in STRATA) {
   }
   .at <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs, strata_col = v,
                                                   conf_level = CLEVEL))
-  .child(paste("tbl km horizons", v), paste0("Survival (%) and patients at risk at the reporting horizons, by ", v),
+  .child(paste("tbl km horizons", v), paste0(.outcome, " (%) and patients at risk at the reporting horizons, by ", v),
          "knitr::kable(.at, row.names = FALSE, digits = 4)")
   if (nrow(.counts) > 1L) {
     .tests <- hvtiRtemplates::life_table_tests(ac_data, TIME, EVENT, strata_col = v)
     # P values print with no leading zero (.039, <.001), as the journals print them.
     .tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)
-    .child(paste("tbl km tests", v), paste0("Tests of equal survival across ", v),
+    .child(paste("tbl km tests", v), paste0("Tests of equal ", .outcome_lc, " across ", v),
            "knitr::kable(.tests, row.names = FALSE, digits = 4)")
   }
   .rows <- .lt
@@ -812,7 +824,8 @@ if (!is.null(X_TICK_LABELS) && (is.null(.ticks_given) || length(X_TICK_LABELS) !
   }
   keep
 }
-.curve_name <- if (.both) "survival and 1 - Kaplan-Meier" else if (isTRUE(COMPLEMENT)) "1 - Kaplan-Meier" else "survival"
+.curve_name <- if (.both) paste(.outcome_lc, "and 1 - Kaplan-Meier") else if (isTRUE(COMPLEMENT)) "1 - Kaplan-Meier" else
+  .outcome_lc
 .cap_km_survival <- paste0("Overall ", .curve_name, ", with patients at risk")
 .cap_km_survival_by <- function(v) {
   paste0(toupper(substring(.curve_name, 1, 1)), substring(.curve_name, 2), " by ", v, ", with patients at risk")
@@ -884,11 +897,13 @@ km_views <- function(fit) {
   ln_th$cumhaz <- log(ln_th$cumhaz)
   ln_x <- paste0("ln(", X_LABEL, ")")
   patchwork::wrap_plots(
-    view(surv, "survival", "Survival (%)") + ggplot2::scale_y_continuous(labels = function(p) 100 * p),
+    view(surv, "survival", paste0(.outcome, " (%)")) + ggplot2::scale_y_continuous(labels = function(p) 100 * p),
     view(haz, "cumhaz", "Cumulative hazard"),
     view(ln_t, "cumhaz", "Cumulative hazard") + ggplot2::labs(x = ln_x),
     view(ln_h, "cumhaz", "ln(Cumulative hazard)"),
-    view(ln_th, "cumhaz", "ln(Cumulative hazard)") + ggplot2::labs(x = ln_x),
+    # The log-log view is drawn to equal units on both axes, as every log-log figure is
+    # (decided 2026-12-09), so a Weibull stretch's slope reads as its shape.
+    view(ln_th, "cumhaz", "ln(Cumulative hazard)") + ggplot2::labs(x = ln_x) + ggplot2::coord_fixed(),
     ncol = 2, guides = "collect"
   ) & ggplot2::theme(legend.position = "bottom")
 }
@@ -1007,7 +1022,7 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     # follow-up, and only the clip stops it there, at the cost of halving a point
     # that sits on an axis.
     ggplot2::coord_cartesian(xlim = c(0, plot_max), ylim = c(0, 100), expand = FALSE) +
-    ggplot2::labs(x = X_LABEL, y = y_label %||% if (isTRUE(complement)) "1 - Kaplan-Meier (%)" else "Survival (%)") +
+    ggplot2::labs(x = X_LABEL, y = y_label %||% if (isTRUE(complement)) "1 - Kaplan-Meier (%)" else paste0(.outcome, " (%)")) +
     hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # hv_survival()'s plot draws steps; its curve is redrawn as a line. A layer is
   # changed in place, and an hvtiPlotR that draws no step layer is left as it draws.
@@ -1113,7 +1128,9 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
         ggplot2::theme(plot.title = ggplot2::element_text(size = 11))
     }
   }
-  out <- hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(risk))
+  # The overall curve's row carries no label (decided 2026-12-09): with one curve
+  # there is nothing to tell apart, and "All" beside the counts reads as a stratum.
+  out <- hvtiPlotR::hv_atrisk_compose(curve, hvtiPlotR::hv_atrisk(risk, strata_labels = if (is.null(strata)) c(All = "")))
   # The row ends exactly at 0 and PLOT_MAX, like the curve, so the counts there
   # would be cut in half; it is drawn unclipped, keeping the coordinates the
   # composition set to line it up under the curve. hv_atrisk_compose() makes that
@@ -1122,8 +1139,9 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   # The count at 0 is centered on the axis, so the row's labels stand clear of it.
   out[[2]] <- out[[2]] + ggplot2::theme(axis.text.y.left = ggplot2::element_text(margin = ggplot2::margin(r = 14)))
   # The row is titled, as a journal figure titles it, so a reader knows the counts
-  # are patients still at risk at each tick and not events.
-  out[[2]] <- out[[2]] + ggplot2::labs(title = "Number at risk") +
+  # are patients still at risk at each tick and not events. "NO. at risk", as the
+  # room asked on 2026-12-09.
+  out[[2]] <- out[[2]] + ggplot2::labs(title = "NO. at risk") +
     ggplot2::theme(plot.title = ggplot2::element_text(size = 11), plot.title.position = "plot")
   out
 }
@@ -1152,7 +1170,7 @@ explore_check <- function(data, by = NULL) {
 
 ```{r}
 #| label: fig-km-views
-#| fig-cap: "Overall: survival and the cumulative hazard on four scales"
+#| fig-cap: !expr 'paste0("Overall: ", .outcome_lc, " and the cumulative hazard on four scales")'
 #| fig-width: 9.75
 #| fig-height: 12
 km_views(km)
@@ -1174,7 +1192,7 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "ac-survival.png"), "figure"
 # unnumbered: each child chunk below carries its own label and caption
 for (v in names(strata_fits)) {
   .views <- km_views(strata_fits[[v]])
-  .child(paste("fig km views", v), paste0("By ", v, ": survival and the cumulative hazard on four scales"),
+  .child(paste("fig km views", v), paste0("By ", v, ": ", .outcome_lc, " and the cumulative hazard on four scales"),
          ".views", opts = c("#| fig-width: 9.75", "#| fig-height: 12"))
   .fig <- km_figure(v)
   save_figure(.fig, paste0("ac-survival-", v), width = 6, height = if (.both) 8.5 else 5)
@@ -1278,8 +1296,8 @@ knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = g
 .events <- sum(as.numeric(ac_data[[EVENT]][.analyzed]) == 1)
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
-  "Survival was estimated by the Kaplan-Meier method, with %s%% confidence limits, from %d patients with %d events.",
-  format(round(100 * CLEVEL, 1)), .n, .events
+  "%s was estimated by the Kaplan-Meier method, with %s%% confidence limits, from %d patients with %d events.",
+  .outcome, format(round(100 * CLEVEL, 1)), .n, .events
 ))
 ```
 

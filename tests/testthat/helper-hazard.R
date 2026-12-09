@@ -202,7 +202,7 @@ hazard_chain_run <- function(root, data, hm_env = globalenv(), hs_choices = list
     hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
-                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+                       "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), hm_env, list(DECILE_TIME = 3))
     hm_env$COVARIATES <- list(early = "x1", late = c("x1", "age"))
     # guard-variance is left out on purpose: on this small synthetic cohort the
@@ -265,7 +265,7 @@ concordance_fit <- function(root, data, groups = c("a", "b"), .local_envir = par
                  list(EXPECTED = expected, WHERE = where, SUBJECT = "dead", TYPE = g))
       hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
                          "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
-                         "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+                         "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
       hazard_run("hm", c("set", "edit-study-choices"), env, list(DECILE_TIME = 3, SUBJECT = "dead", TYPE = g))
       env$COVARIATES <- list(early = "x1", late = c("x1", "age"))
       hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit", "edit-reported",
@@ -407,7 +407,7 @@ start_stop_hm <- function(root, env, data) {
                  start_stop_choices))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
                        "guard", "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
-                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "fig-fit", "save"), env)
+                       "tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), env)
     env$COVARIATES <- list(early = "x1", late = c("x1", "age"))
     hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit",
@@ -431,7 +431,7 @@ hm_runner_estate <- function(.local_envir = parent.frame(), data = hazard_data()
                c(list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)), choices))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
-                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+                       "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
   }))
   list(root = root, data = data)
 }
@@ -518,7 +518,7 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
     hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected, WHERE = quote(group == "a")))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
-                       "tbl-conservation-binding", "edit-estimates", "tbl-estimates", "save"), env)
+                       "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), env, list(DECILE_TIME = 3, IMPUTED = imputed))
     env$COVARIATES <- list(early = "x1", late = c("x1", "age"))
     hazard_run("hm", c("read-upstream", "tbl-data", "pass-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit",
