@@ -829,7 +829,8 @@ test_that("upgrade_job() upgrades the job's runner with it, carrying the runner'
   expect_identical(grep("^(SUBJECT|TYPE)\\s+<- ", lines, value = TRUE), c('SUBJECT <- "dead"', 'TYPE    <- "hz"'))
   expect_no_error(parse(text = lines))
   # The old runner is archived under the job's stamp, and the report has a Runner section.
-  kept <- archived(runner, ".pre-upgrade")
+  kept <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]R$", "", basename(runner)), ".*.pre-upgrade")))
+  expect_length(kept, 1L)
   expect_true(any(grepl("stray_old_code", readLines(kept), fixed = TRUE)))
   report <- readLines(upgrade_report(upgraded))
   from <- which(report == "## Runner")
