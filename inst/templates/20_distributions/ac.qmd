@@ -75,8 +75,9 @@ SUBJECT <- "dead"
 TYPE    <- "hz"
 .in <- knitr::current_input(dir = TRUE)
 suppressPackageStartupMessages(library(hvtiRutilities))
-if (utils::packageVersion("TemporalHazard") < "1.3.2") {
-  stop("This job needs TemporalHazard >= 1.3.2 for hzr_kaplan(); ",
+# 1.4.1 is the floor hvtiRtemplates declares; hzr_kaplan() itself needs 1.3.2.
+if (utils::packageVersion("TemporalHazard") < "1.4.1") {
+  stop("This job needs TemporalHazard >= 1.4.1 for hzr_kaplan(); ",
        utils::packageVersion("TemporalHazard"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
