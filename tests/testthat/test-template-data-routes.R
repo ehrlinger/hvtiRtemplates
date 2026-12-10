@@ -442,7 +442,7 @@ test_that("nb-boostmtree_fit takes a long join whose visit time is only in the j
   for (expr in code) {
     if (is.call(expr) && identical(expr[[1L]], quote(`<-`)) && is.name(expr[[2L]]) &&
           as.character(expr[[2L]]) %in% c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "TIME", "KEY", "JOIN",
-                                          "JOIN_VARS", "REDUCE", "JOIN_KEY")) {
+                                          "JOIN_VARS", "REDUCE", "JOIN_KEY", "IMPUTATION")) {
       eval(expr, envir = env)
     }
   }
