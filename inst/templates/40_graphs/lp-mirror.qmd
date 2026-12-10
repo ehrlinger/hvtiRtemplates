@@ -314,7 +314,7 @@ mirror_join <- function(bundle_ids, ids, flag, weight = NULL) {
 # outside the study's estimates.
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-propensity_binary", set_example = "treatment-propensity")
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET))
 # A bundle without its lineage stops here with the job to render again.
 .model_read <- hvtiRtemplates:::.read_handoff(MODEL_PATH, "propensity-model", .cfg, "the lm-propensity_binary job")
 bundle <- .model_read$value

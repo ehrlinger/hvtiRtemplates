@@ -1342,6 +1342,14 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   read
 }
 
+# Whether a job's data needs the study dataset registered, so study_config()
+# should require it. A job that names another registered dataset, or a file,
+# reads it without the study default; an analysis set is cut from the study
+# dataset, so it does need it.
+.needs_study_dataset <- function(dataset, analysis_set = NULL) {
+  !is.null(analysis_set) || is.null(dataset) || dataset %in% c("built", "study")
+}
+
 # A registered name is lowercase letters, digits and underscores, so a DATASET
 # carrying an extension can only be a file name.
 .is_dataset_file <- function(dataset) grepl("\\.[A-Za-z0-9]+$", dataset)

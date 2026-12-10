@@ -206,7 +206,7 @@ FIGURES <- NULL
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # The model, not a refit. `hm.rds` is written by the hm job in this same set,
 # so a prediction can never be filed against a different set than the model it
 # came from.

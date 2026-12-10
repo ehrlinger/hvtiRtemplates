@@ -1121,3 +1121,19 @@ test_that("data_name() maps every spelling of a dc template to dc_data", {
   expect_identical(data_name("hz"), "d")
   expect_identical(data_name("hs-setup.qmd"), "d")
 })
+
+test_that("a full name given with a qualifier names the templates under its prefix", {
+  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
+               "nb.boostmtree_fit", fixed = TRUE)
+  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
+               "Templates under 'nb':", fixed = TRUE)
+})
+
+test_that(".needs_study_dataset asks for the study dataset only when the job reads it", {
+  expect_true(hvtiRtemplates:::.needs_study_dataset("built"))
+  expect_true(hvtiRtemplates:::.needs_study_dataset("study"))
+  expect_true(hvtiRtemplates:::.needs_study_dataset(NULL))
+  expect_true(hvtiRtemplates:::.needs_study_dataset("echo", "cabg"))
+  expect_false(hvtiRtemplates:::.needs_study_dataset("echo"))
+  expect_false(hvtiRtemplates:::.needs_study_dataset("echo.csv"))
+})

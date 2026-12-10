@@ -2007,3 +2007,18 @@ test_that("read_job_data() carries a ps_bundle attribute through a WHERE and the
   plain <- suppressWarnings(suppressMessages(read_job_data(cfg, id_col = "ccfid")))
   expect_null(attr(plain$data, "ps_bundle", exact = TRUE))
 })
+
+test_that("a job that names a registered dataset reads it in a study with no study dataset (#795)", {
+  testthat::skip_if_not_installed("arrow")
+  root <- file.path(withr::local_tempdir(), "study")
+  suppressMessages(hvtiRutilities::study_setup(root, "Named only", 42L, renv = FALSE))
+  dd <- hvtiRutilities::study_dir("datasets", root)
+  utils::write.csv(data.frame(ccfid = c(1L, 1L, 2L), t = c(1, 2, 1), y = c(1, 2, 3)), file.path(dd, "echo.csv"),
+                   row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(root = root, file = "echo.csv", dataset = "echo", role = "named",
+                                                 kind = "ancillary", key_cols = c("ccfid", "t")))
+  expect_error(hvtiRutilities::study_config(root), "missing required key")
+  cfg <- hvtiRutilities::study_config(root, require_data = hvtiRtemplates:::.needs_study_dataset("echo"))
+  got <- suppressMessages(read_job_data(cfg, dataset = "echo", id_col = "ccfid", key_cols = c("ccfid", "t")))
+  expect_identical(nrow(got$data), 3L)
+})

@@ -503,8 +503,13 @@ template_path <- function(prefix, qualifier = NULL) {
   if (!is.null(qualifier)) .check_scalar_string("qualifier", qualifier)
   if (!grepl("[.-]", prefix)) return(list(prefix = prefix, qualifier = qualifier))
   if (!is.null(qualifier)) {
+    # Name what exists under the prefix, so the caller can copy one back.
+    hit <- template_list()
+    hit <- hit[!is.na(hit$prefix) & hit$prefix == sub("[.-].*$", "", prefix), , drop = FALSE]
     stop("template selection: name the template by its full name ('", prefix,
-         "') or as prefix plus qualifier, not both.", call. = FALSE)
+         "') or as prefix plus qualifier, not both.",
+         if (nrow(hit)) paste0(" Templates under '", hit$prefix[[1L]], "': ", .qualifier_menu(hit), "."),
+         call. = FALSE)
   }
   if (!grepl("^[^.-]+[.-][^.-]+$", prefix)) {
     stop("template selection: '", prefix, "' is not a template name; ",

@@ -135,3 +135,26 @@ test_that("every template asks cache_would_fit() before it calls guard_long_fit(
   }
   expect_gt(n, 0L)
 })
+
+test_that("a fit the template judges short passes anywhere, and short must be TRUE or FALSE", {
+  local_guard_env()
+  withr::local_options(rlang_interactive = TRUE)
+  dir <- withr::local_tempdir()
+  expect_false(guard_long_fit("x", dir = dir, why = "slow", short = TRUE))
+  expect_false(guard_long_fit("x", dir = dir, why = "slow", refit = TRUE, short = TRUE))
+  expect_error(guard_long_fit("x", dir = dir, why = "slow", short = NA), "`short` must be TRUE or FALSE")
+})
+
+test_that("the refusal names the variable that reaches render_job(), not only the option", {
+  local_guard_env()
+  withr::local_options(rlang_interactive = TRUE)
+  dir <- withr::local_tempdir()
+  expect_error(guard_long_fit("x", dir = dir, why = "slow"), "Sys.setenv(HVTI_ALLOW_LONG_FIT = \"true\")",
+               fixed = TRUE)
+  expect_error(guard_long_fit("x", dir = dir, why = "slow"), "reaches only chunks run in the console", fixed = TRUE)
+})
+
+test_that("nb-boostmtree_fit lets a smoke test with M at 100 or fewer through the guard", {
+  code <- readLines(system.file("templates", "30_analyses", "nb-boostmtree_fit.qmd", package = "hvtiRtemplates"))
+  expect_true(any(grepl("short = M <= 100)", code, fixed = TRUE)))
+})

@@ -441,7 +441,9 @@ test_that("the fit chunk refuses to start an uncached fit interactively, and nam
   withr::local_envvar(HVTI_ALLOW_LONG_FIT = NA)
   env <- nb_env(nb_study())
   env$guard_long_fit <- hvtiRtemplates::guard_long_fit
-  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env, nb_choices())),
+  # Past 100 iterations: at M <= 100 the template lets a smoke test through (#795). It stops before fitting.
+  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
+                                                nb_choices(M = 101))),
                "run_job(", fixed = TRUE)
 })
 
