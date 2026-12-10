@@ -380,8 +380,9 @@ about its run”) has the rest. The tests that run chunks by label map
   [`life_table()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md)
   and the `bh`, `hm`, `hp` and `hz` converters of
   [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
-  now call it too. Its floor is 1.3.2. It remains the templates’
-  dependency at run time, not an import of this package.
+  now call it too. Its floor is 1.4.1, for `hzr_conserve_info()` in
+  `hz`. It remains the templates’ dependency at run time, not an import
+  of this package.
 - **`object_name_linter` is excluded for templates on purpose.**
   `CLEVEL`, `TIME`, `STATUS`, `DERIVED` and friends are SCREAMING_CASE
   so a study author sees at a glance what to change, and `CLEVEL`
