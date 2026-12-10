@@ -605,7 +605,7 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
   expect_true(hvtiRtemplates:::.ps_models_differ_in_n(c_tab))
   env$model_c <- c_tab
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "model-cohorts")), envir = env))
-  expect_match(paste(out, collapse = " "), "The two models analysed different patients")
+  expect_match(paste(out, collapse = " "), "The two models analyzed different patients")
 
   # A final render refuses an unset SCORE_MODEL before any data are read, saying what to set.
   withr::with_envvar(c(HVTI_TEMPLATE_STRICT = "true"), {

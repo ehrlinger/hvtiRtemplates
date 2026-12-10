@@ -13,7 +13,7 @@
       stop("The ", nm, " model has no association table with a c column.", call. = FALSE)
     }
     imputation <- if ("imputation" %in% names(a)) as.character(a$imputation) else rep(NA_character_, nrow(a))
-    # The patients each fit analysed: a fit drops a row missing any of its covariates, so a saturated model can
+    # The patients each fit analyzed: a fit drops a row missing any of its covariates, so a saturated model can
     # rest on fewer patients than the parsimonious one.
     n <- vapply(fits[[nm]]$models, function(m) as.integer(stats::nobs(m)), integer(1L))
     if (length(n) != nrow(a)) stop("The ", nm, " model's association table and its fits disagree.", call. = FALSE)
@@ -55,7 +55,7 @@
   score_model
 }
 
-# Whether the models' fits analysed different patients in any imputation: the
+# Whether the models' fits analyzed different patients in any imputation: the
 # C-statistics then compare cohorts as well as covariates.
 .ps_models_differ_in_n <- function(c_table) {
   rows <- c_table[c_table$imputation != "mean" | is.na(c_table$imputation), , drop = FALSE]
