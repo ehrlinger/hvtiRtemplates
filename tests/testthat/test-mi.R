@@ -172,30 +172,82 @@ test_that("the job writes M stacked datasets, leaves out patients with no outcom
   expect_identical(env$.register_step, "Completed data written: nothing registered")
 })
 
+# A bl list saved into the study's study-imputation set, the set mi_fixture()'s job is in. The lineage
+# records `selection` and the dataset version `sha256`, so a test can make it agree or disagree with the job.
+mi_bl_list <- function(root, selection = NULL, sha256 = strrep("0", 64L), complete = TRUE, dataset = "built") {
+  sel <- .bl_selection(data.frame(variable = c("age", "lvef", "female"), pct = c(70, 20, 80),
+                                  retained = c(TRUE, FALSE, TRUE)),
+                       list(), data.frame(cluster = character(), pct_any = numeric()), list(), character(), 50, 30L,
+                       complete = complete)
+  record <- list(dataset = dataset, path = "built.csv", sha256 = sha256)
+  sel <- .attach_handoff_lineage(sel, data = list(record), selection = selection)
+  set_dir <- file.path(hvtiRutilities::study_dir("estimates", root), "study-imputation")
+  dir.create(set_dir, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(sel, file.path(set_dir, "bl-selection.rds"))
+}
+
 test_that("the job prints bl's carried-forward list beside IMPUTE when the set holds one", {
   mi_skip()
   s <- mi_fixture(c("METHOD <- \"mean\""))
-  sel <- .bl_selection(data.frame(variable = c("age", "lvef", "female"), pct = c(70, 20, 80),
-                                  retained = c(TRUE, FALSE, TRUE)),
-                       list(), data.frame(cluster = character(), pct_any = numeric()), list(), character(), 50, 30L)
-  record <- list(dataset = "built", path = "built.csv", sha256 = strrep("0", 64L))
-  sel <- .attach_handoff_lineage(sel, data = list(record))
-  set_dir <- file.path(hvtiRutilities::study_dir("estimates", s$root), "study-imputation")
-  dir.create(set_dir, recursive = TRUE, showWarnings = FALSE)
-  saveRDS(sel, file.path(set_dir, "bl-selection.rds"))
+  mi_bl_list(s$root, complete = FALSE)
   env <- mi_eval(s$job)
   expect_identical(env$bl_selection$Variable, c("age", "female", "lvef"))
   expect_identical(env$bl_selection[["In IMPUTE"]], c(TRUE, FALSE, TRUE))
   expect_identical(env$bl_selection$Reason[3L], "not carried by bl")
+  expect_false(env$.bl_read$value$complete)
   # The list is one of the artifacts the report names.
   expect_true(any(vapply(env$.provenance_artifacts, function(a) identical(a$role, "bootstrap-selection"), NA)))
+  # A list whose lineage records no selection cannot be compared with this job's rows, and says so.
+  expect_match(env$.bl_drift, "records no selection", all = FALSE)
 })
 
-test_that("the job says so when the set holds no bl list", {
+test_that("the job says when bl screened another version of the data, or other rows", {
+  mi_skip()
+  s <- mi_fixture(c("METHOD <- \"mean\""))
+  # First the job's own selection and dataset version, which agree with nothing to say.
+  env <- mi_eval(s$job)
+  dataset <- env$job_data$provenance$dataset
+  mi_bl_list(s$root, selection = env$.sel, sha256 = env$job_data$provenance$sha256, dataset = dataset)
+  expect_identical(mi_eval(s$job)$.bl_drift, character())
+  # Another version of the dataset, and another WHERE.
+  mi_bl_list(s$root, selection = utils::modifyList(env$.sel, list(where = "age >= 70", where_shown = "age >= 70")),
+             dataset = dataset)
+  drift <- mi_eval(s$job)$.bl_drift
+  expect_match(drift, "^bl's WHERE is age >= 70 and this job's is none[.]$", all = FALSE)
+  expect_true(paste0("bl screened another version of ", dataset, " than this job read.") %in% drift)
+})
+
+test_that("the job says so when the set holds no bl list, and makes no set folder to look", {
   mi_skip()
   s <- mi_fixture(c("METHOD <- \"mean\""))
   env <- mi_eval(s$job)
+  # The chunk ran: it sets the artifact list before it looks.
+  expect_true(exists(".provenance_artifacts", envir = env, inherits = FALSE))
   expect_false(exists("bl_selection", envir = env, inherits = FALSE))
+  expect_false(exists(".bl_read", envir = env, inherits = FALSE))
+  src <- readLines(s$job, warn = FALSE)
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
+  expect_match(paste(out, collapse = "\n"), "There is no `bl-selection.rds` in this set")
+})
+
+test_that("lm-propensity_binary prints the same list beside PREDICTORS", {
+  mi_skip()
+  s <- mi_fixture(c("METHOD <- \"mean\""))
+  mi_bl_list(s$root, complete = FALSE)
+  env <- new.env(parent = globalenv())
+  env$.root <- s$root
+  env$SUBJECT <- "study"
+  env$TYPE <- "imputation"
+  env$PREDICTORS <- c("age", "lvef")
+  env$.cfg <- hvtiRutilities::study_config(start = s$root)
+  env$.provenance_data <- list()
+  env$job_data <- list(record = structure(list(), selection = list(analysis_set = NULL, where = character())))
+  env$set_path <- function(kind, file) file.path(hvtiRutilities::study_dir(kind, s$root), "study-imputation", file)
+  src <- readLines(template_path("lm", "propensity_binary"), warn = FALSE)
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
+  expect_identical(env$bl_selection$Variable, c("age", "female", "lvef"))
+  expect_identical(env$bl_selection[["In PREDICTORS"]], c(TRUE, FALSE, TRUE))
+  expect_match(paste(out, collapse = "\n"), "this list is provisional")
 })
 
 test_that("mean imputation writes one row per patient as imputed_mean", {

@@ -9,7 +9,7 @@
 # chose for each cluster, and the variables carried whatever the screen did.
 # `freq` is boot_frequencies() output, `clusters` the CLUSTERS list and
 # `cluster_pct` boot_clusters() output.
-.bl_selection <- function(freq, clusters, cluster_pct, carry, force, retain_pct, n_boot) {
+.bl_selection <- function(freq, clusters, cluster_pct, carry, force, retain_pct, n_boot, complete = TRUE) {
   cols <- c("variable", "pct", "retained")
   missing <- setdiff(cols, names(freq))
   if (length(missing)) stop("The frequency table has no column ", paste(missing, collapse = ", "), ".", call. = FALSE)
@@ -25,6 +25,10 @@
     pick <- carry[[nm]]
     if (!is.character(pick) || !length(pick) || anyNA(pick)) {
       stop("CARRY$", nm, " must name one or more of the cluster's members.", call. = FALSE)
+    }
+    if (anyDuplicated(pick)) {
+      stop("CARRY$", nm, " names ", paste(unique(pick[duplicated(pick)]), collapse = ", "), " more than once.",
+           call. = FALSE)
     }
     stray <- setdiff(pick, clusters[[nm]])
     if (length(stray)) {
@@ -42,9 +46,15 @@
   }
   single <- freq$variable[freq$retained & !freq$variable %in% members]
   rows <- list(data.frame(variable = single, reason = rep("retained", length(single)), pct = pct_of(single)))
+  # The reason names the cluster's own frequency, which is what put the member here: a member's own
+  # frequency can sit below the cutoff while its cluster's is well above it. A cluster the screen did not
+  # keep is said so, since a member carried from it is the analyst's choice and not the screen's.
   for (nm in names(carry)) {
-    rows[[length(rows) + 1L]] <- data.frame(variable = carry[[nm]], reason = paste0("chosen from cluster ", nm),
-                                            pct = pct_of(carry[[nm]]))
+    cl_pct <- cluster_pct$pct_any[match(nm, cluster_pct$cluster)]
+    kept <- !is.na(cl_pct) && cl_pct >= retain_pct
+    reason <- paste0("chosen from cluster ", nm, if (kept) ", kept in " else ", NOT kept: selected in ",
+                     format(round(cl_pct, 1), nsmall = 1), "%")
+    rows[[length(rows) + 1L]] <- data.frame(variable = carry[[nm]], reason = reason, pct = pct_of(carry[[nm]]))
   }
   forced <- setdiff(force, unlist(lapply(rows, `[[`, "variable")))
   rows[[length(rows) + 1L]] <- data.frame(variable = forced, reason = rep("carried regardless", length(forced)),
@@ -57,7 +67,40 @@
   rownames(selection) <- NULL
   cl <- cluster_pct[cluster_pct$pct_any >= retain_pct, , drop = FALSE]
   unpicked <- setdiff(cl$cluster, names(carry))
-  list(selection = selection, unpicked = unpicked, retain_pct = retain_pct, n_boot = n_boot)
+  list(selection = selection, unpicked = unpicked, retain_pct = retain_pct, n_boot = n_boot,
+       complete = isTRUE(complete))
+}
+
+# How the screen behind a bl list differs from the data a reading job read:
+# another analysis set, another WHERE, or another version of a dataset both
+# read. One sentence per difference; none when they agree. A job that reads
+# mi's output reads another dataset than bl did, so datasets are compared by
+# name and only a version of the same one counts. Not a stop: the list only
+# informs a choice, and the analyst decides whether it still applies.
+.bl_selection_drift <- function(lineage, data, selection) {
+  bl_sel <- lineage$selection
+  if (is.null(bl_sel)) return("bl's list records no selection, so it cannot be compared with this job's data.")
+  out <- character()
+  if (!identical(bl_sel$analysis_set, selection$analysis_set)) {
+    shown <- function(x) if (is.null(x)) "none" else x
+    out <- c(out, paste0("bl screened analysis set ", shown(bl_sel$analysis_set), " and this job read ",
+                         shown(selection$analysis_set), "."))
+  }
+  if (!identical(.where_text(bl_sel$where), .where_text(selection$where))) {
+    shown <- function(s) {
+      w <- .where_shown(s)
+      if (length(w)) paste(w, collapse = "; ") else "none"
+    }
+    out <- c(out, paste0("bl's WHERE is ", shown(bl_sel), " and this job's is ", shown(selection), "."))
+  }
+  for (rec in data) {
+    for (bl_rec in lineage$data) {
+      if (identical(rec$dataset, bl_rec$dataset) && !identical(rec$sha256, bl_rec$sha256)) {
+        out <- c(out, paste0("bl screened another version of ", rec$dataset, " than this job read."))
+      }
+    }
+  }
+  unique(out)
 }
 
 # The selection beside a downstream job's own list: whether each carried

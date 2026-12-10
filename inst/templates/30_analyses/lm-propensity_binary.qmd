@@ -240,7 +240,8 @@ listed too, marked so.
 #| results: asis
 # unnumbered: the table is a child chunk with its own label and caption
 .provenance_artifacts <- if (exists(".provenance_artifacts")) .provenance_artifacts else list()
-if (!file.exists(set_path("estimates", "bl-selection.rds"))) {
+# Looked for without set_path(), which would make the set's folder when it is not there.
+if (!file.exists(file.path(hvtiRutilities::study_dir("estimates", .root), paste0(SUBJECT, "-", TYPE), "bl-selection.rds"))) {
   cat("There is no `bl-selection.rds` in this set, so no screen's list is printed. In the matching path, render ",
       "the `bl` job in this set before this one.\n\n", sep = "")
 } else {
@@ -251,6 +252,15 @@ if (!file.exists(set_path("estimates", "bl-selection.rds"))) {
   bl_selection <- hvtiRtemplates:::.bl_selection_beside(.bl_read$value$selection, PREDICTORS)
   bl_selection$pct <- round(bl_selection$pct, 1)
   names(bl_selection) <- c("Variable", "Reason", "Selected (%)", "In PREDICTORS")
+  if (!isTRUE(.bl_read$value$complete)) {
+    cat("::: {.callout-warning}\n`bl`'s pool was incomplete when it was rendered: this list is provisional.\n:::\n\n")
+  }
+  # A list screened on other rows than this job read is still printed, with the difference said.
+  .bl_drift <- hvtiRtemplates:::.bl_selection_drift(.bl_read$lineage, .provenance_data, attr(job_data$record, "selection"))
+  if (length(.bl_drift)) {
+    cat("::: {.callout-warning title=\"bl screened other data than this job read\"}\n",
+        paste(.bl_drift, collapse = "\n\n"), "\n:::\n\n", sep = "")
+  }
   if (length(.bl_read$value$unpicked)) {
     cat("`bl` left out the ", paste(.bl_read$value$unpicked, collapse = ", "), " cluster, which its screen kept.\n\n",
         sep = "")

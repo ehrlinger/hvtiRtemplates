@@ -395,7 +395,7 @@ boot_env <- function(root, parent = globalenv()) {
 # Run the chunks `labels` of the `prefix` report in `env`. The study choices
 # are the run's size and a cluster naming a term every screen here carries.
 boot_report <- function(prefix, env, labels = boot_report_labels, choices = list()) {
-  defaults <- list(EXPECT_BOOT = 30L, CLUSTERS = list(Age = "age"))
+  defaults <- list(EXPECT_BOOT = 30L, CLUSTERS = list(Age = "age"), CARRY = list(Age = "age"))
   choices <- c(choices, defaults[setdiff(names(defaults), names(choices))])
   # bl alone saves a carried-forward list, which its own chunk builds before the save.
   if (identical(prefix, "bl") && "save" %in% labels && !"tbl-carried" %in% labels) {
