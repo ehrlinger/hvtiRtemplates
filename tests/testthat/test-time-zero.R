@@ -76,7 +76,7 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   expect_identical(sum(env$fit_det$data$status == 2), 3L)
   expect_false(any(grepl("dropped before fitting", warned)))
   expect_identical(as.integer(env$n_fitted), env$cc$n_events)
-  # TemporalHazard 1.3.2, the floor this package requires, conserves a fit with interval-censored
+  # TemporalHazard 1.3.2, the floor this package required then, conserves a fit with interval-censored
   # rows, each as one event at its upper bound, as HAZARD does (TemporalHazard#750). Before it, one
   # such row turned conservation off. So the reported fit is conserved, and the report says nothing
   # to the contrary.

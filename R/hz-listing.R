@@ -128,10 +128,13 @@
 }
 
 # Model Specifications: for each parameter, the value specified (theta0 as
-# written), the value used (after each fixed one is filled from its phase), its
-# SAS theta name, whether it is estimated, and its start on the theta scale.
+# written), the value used (the start the fit began from), its SAS theta name,
+# whether it is estimated, and its start on the theta scale. `conserved` names
+# the phase whose rate Conservation of Events solves in closed form at every
+# iteration, as TemporalHazard::hzr_conserve_info() reports it; PROC HAZARD
+# marks that row's Estimated? with `#` (outcmod.c and friends). NULL marks none.
 # Numeric columns stay numeric here; .hz_model_spec_display() formats them.
-.hz_model_spec <- function(phases, specified, used) {
+.hz_model_spec <- function(phases, specified, used, conserved = NULL) {
   .hz_check_phase_names(phases)
   do.call(rbind, lapply(names(phases), function(nm) {
     rows <- .hz_sas_rows[[nm]]
@@ -141,7 +144,7 @@
       theta_name <- paste0(.hz_sas_letter[[nm]], rows$index[[i]])
       if (is.na(r)) {
         return(data.frame(phase = nm, parameter = rows$sas[[i]], specified = 0, used = 0, theta = theta_name,
-                          estimated = FALSE, start = NA_real_))
+                          estimated = FALSE, start = NA_real_, closed_form = FALSE))
       }
       key <- paste0(nm, ".", r)
       nat <- function(theta) if (startsWith(r, "log_")) exp(theta[[key]]) else theta[[key]]
@@ -149,12 +152,13 @@
       u <- nat(used)
       row <- data.frame(phase = nm, parameter = rows$sas[[i]], specified = nat(specified), used = u,
                         theta = if (est) paste0(theta_name, " = ", rows$label[[i]]) else theta_name,
-                        estimated = est, start = if (!est) NA_real_ else if (rows$log[[i]]) log(abs(u)) else u)
+                        estimated = est, start = if (!est) NA_real_ else if (rows$log[[i]]) log(abs(u)) else u,
+                        closed_form = identical(r, "log_mu") && identical(nm, conserved))
       if (rows$sas[[i]] == "THALF") {
         rho <- function(theta) .hz_rho(nat(theta), theta[[paste0(nm, ".nu")]], theta[[paste0(nm, ".m")]])
         if (!is.na(rho(used))) {
           row <- rbind(row, data.frame(phase = nm, parameter = "RHO", specified = NA_real_, used = rho(used),
-                                       theta = "", estimated = NA, start = NA_real_))
+                                       theta = "", estimated = NA, start = NA_real_, closed_form = FALSE))
         }
       }
       row
@@ -172,7 +176,7 @@
     Specified = .sas_number(spec$specified),
     Used = paste0(.sas_number(spec$used), ifelse(rho, ")", ifelse(differs, " *", ""))),
     Theta = spec$theta,
-    `Estimated?` = ifelse(is.na(spec$estimated), "", ifelse(spec$estimated, "Yes", "No")),
+    `Estimated?` = ifelse(is.na(spec$estimated), "", ifelse(spec$estimated, ifelse(spec$closed_form, "Yes #", "Yes"), "No")),
     `Starting Value` = .sas_number(spec$start),
     check.names = FALSE
   )

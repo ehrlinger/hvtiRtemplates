@@ -269,7 +269,7 @@ chunks by label map `set` to `setup` in `tests/testthat/helper-setup.R`.
   every call reports "no visible global function". That is why the exclusion exists; it is not
   license to disable it in `R/`. `TemporalHazard` has been in `Suggests` since 2026-09-17 (#125),
   first so tests could run template chunks against it; `life_table()` and the `bh`, `hm`, `hp` and `hz`
-  converters of `migrate_job()` now call it too. Its floor is 1.3.2. It remains the templates'
+  converters of `migrate_job()` now call it too. Its floor is 1.4.1, for `hzr_conserve_info()` in `hz`. It remains the templates'
   dependency at run time, not an import of this package.
 - **`object_name_linter` is excluded for templates on purpose.** `CLEVEL`, `TIME`, `STATUS`,
   `DERIVED` and friends are SCREAMING_CASE so a study author sees at a glance what to change,
