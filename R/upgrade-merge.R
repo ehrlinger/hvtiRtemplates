@@ -13,13 +13,26 @@
 
 .merge_mark <- "\001hvti-choice "
 
-# The template texts a job may have been copied from, read from its stamp:
-# a list of line vectors, empty when the stamp or the archive is missing.
-.job_bases <- function(old) {
+# The template texts a job may have been copied from: `exact`, read from its
+# stamp, empty when the stamp or the archive is missing; and `known`, every
+# text the archive and the installed template hold for `template`, under any
+# name it had. A chunk whose code matches a known text's was not edited.
+.job_bases <- function(old, template) {
   stamp <- .read_stamp(old)
-  if (is.null(stamp)) return(list())
-  cands <- tryCatch(.base_candidates(stamp$template, stamp$version, stamp$sha256), error = function(e) list())
-  lapply(cands, `[[`, "lines")
+  exact <- if (is.null(stamp)) list() else
+    tryCatch(lapply(.base_candidates(stamp$template, stamp$version, stamp$sha256), `[[`, "lines"),
+             error = function(e) list())
+  known <- tryCatch({
+    history <- .template_history()
+    renames <- .template_renames()
+    names <- c(template, if (!is.null(stamp)) stamp$template,
+               sub("-", ".", renames$from[sub("-", ".", renames$to, fixed = TRUE) == template], fixed = TRUE))
+    shas <- unique(history$index$sha256[history$index$template %in% names])
+    lapply(shas, function(sha) .text_lines(history$texts[[sha]]))
+  }, error = function(e) list())
+  current <- tryCatch(.current_template(template), error = function(e) NULL)
+  if (!is.null(current)) known <- c(known, list(.text_lines(current$text)))
+  list(exact = exact, known = known)
 }
 
 # A chunk's body lines, or NULL when `lines` has no chunk of that label.
@@ -41,10 +54,9 @@
   for (i in rev(seq_len(nrow(ch)))) {
     s <- ch$start[[i]] - 1L
     e <- ch$end[[i]] - 1L
-    if (nzchar(trimws(.bytes(body[[s]], 1L, ch$first_byte[[i]] - 1L))) ||
-        !grepl("^\\s*(#.*)?$", .bytes(body[[e]], ch$last_byte[[i]] + 1L))) {
-      return(NULL)
-    }
+    shares <- nzchar(trimws(.bytes(body[[s]], 1L, ch$first_byte[[i]] - 1L))) ||
+      !grepl("^\\s*(#.*)?$", .bytes(body[[e]], ch$last_byte[[i]] + 1L))
+    if (shares) return(NULL)
     text[[ch$name[[i]]]] <- body[s:e]
     body <- c(body[seq_len(s - 1L)], paste0(.merge_mark, ch$name[[i]]), body[-seq_len(e)])
   }
@@ -87,9 +99,22 @@
     j <- r[seq_len(at_base - 2L) + 1L]
     b <- r[seq_len(at_tmpl - at_base - 1L) + at_base]
     t <- r[seq_len(length(r) - at_tmpl - 1L) + at_tmpl]
+    # One side only added lines before or after the base's: both changes fit.
+    added <- function(x, at_end) {
+      length(x) >= length(b) && identical(if (at_end) utils::head(x, length(b)) else utils::tail(x, length(b)), b)
+    }
+    rest <- function(x, at_end) if (at_end) x[-seq_len(length(b))] else utils::head(x, length(x) - length(b))
     resolved <- if (is_comment(j) && is_comment(t)) {
       resolved_marker <- any(grepl(token, b, fixed = TRUE)) && !any(grepl(token, j, fixed = TRUE))
       if (resolved_marker) j else c(j, setdiff(t, c(b, j)))
+    } else if (added(t, TRUE)) {
+      c(j, rest(t, TRUE))
+    } else if (added(t, FALSE)) {
+      c(rest(t, FALSE), j)
+    } else if (added(j, TRUE)) {
+      c(t, rest(j, TRUE))
+    } else if (added(j, FALSE)) {
+      c(rest(j, FALSE), t)
     } else {
       n <- n + 1L
       c(j, if (length(t)) .template_block(.why_both, .unmask_chunk(t, text)) else paste("#", token, .why_removed))
@@ -100,11 +125,12 @@
 }
 
 # The staged template `new` with the study's code edits merged into its
-# `edit-*` and `optional-*` chunks. `bases` are the candidate texts the job was
-# copied from (.job_bases()); a chunk whose candidates disagree has no base.
+# `edit-*` and `optional-*` chunks. `bases` is .job_bases()'s: a chunk whose
+# exact candidates disagree has no base, and then keeps the study's code only
+# when it matches none of the known texts.
 # Returns list(lines, regions): one row per chunk where the job's code was
 # carried or not merged, with its status and the number of marked conflicts.
-.merge_job <- function(old, new, bases = list()) {
+.merge_job <- function(old, new, bases = list(exact = list(), known = list())) {
   any_case <- "edit-study-choices"
   oc <- .qmd_chunks(old)
   nc <- .qmd_chunks(new)
@@ -126,7 +152,7 @@
       next
     }
     if (identical(m_job$lines, m_tmpl$lines)) next
-    base <- unique(lapply(bases, function(b) .chunk_body(b, .qmd_chunks(b), lab)))
+    base <- unique(lapply(bases$exact, function(b) .chunk_body(b, .qmd_chunks(b), lab)))
     base <- if (length(base) == 1L && !is.null(base[[1L]])) .mask_chunk(base[[1L]], keep, any_case)
     no_base <- function() {
       extra <- setdiff(names(m_tmpl$text), names(m_job$text))
@@ -137,6 +163,11 @@
       # Without a base only code can be told apart: comments are left to the
       # template, and the study's notes above a choice to .upgrade_lines().
       if (identical(code(m_job$lines), code(m_tmpl$lines))) next
+      unedited <- vapply(bases$known, function(b) {
+        m <- .mask_chunk(.chunk_body(b, .qmd_chunks(b), lab), keep, any_case)
+        !is.null(m) && identical(code(m$lines), code(m_job$lines))
+      }, logical(1L))
+      if (any(unedited)) next
       lines <- no_base()
       status <- "no base"
       n <- 1L

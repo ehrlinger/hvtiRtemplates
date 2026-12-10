@@ -251,7 +251,7 @@ test_that("upgrade_job() keeps an hz job's phases and starting values", {
   lines <- c(lines[seq_len(at - 1L)],
              "phases <- list(", "  early = hzr_phase(\"cdf\", t_half = 0.2, nu = 1, m = 0, fixed = \"m\"),",
              "  constant = hzr_phase(\"constant\")", ")", lines[-seq_len(end)])
-  at <- grep("^theta0 <- ", lines)
+  at <- grep("^theta0 <- hvtiRtemplates:::", lines)
   expect_length(at, 1L)
   end <- at + which(!grepl("^\\s", lines[-seq_len(at)]))[[1L]] - 1L
   lines <- c(lines[seq_len(at - 1L)], "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)",
@@ -551,19 +551,23 @@ nb_stopgap_job <- function(root, helper_in) {
 }
 
 test_that("upgrading a job with a hand-added progress stopgap leaves the template's one reporter", {
+  # A helper the study defined in an edit chunk is the study's code, and is kept (asked 2026-12-10); the
+  # call to it was in the template's `fit` chunk, which the template's text replaces.
   for (helper_in in c("edit", "fit")) {
     root <- migration_study_fixture()
     job <- nb_stopgap_job(root, helper_in)
     stopifnot(any(grepl(".bm_progress", readLines(job), fixed = TRUE)))
     upgraded <- readLines(upgrade_job(job))
     code <- upgraded[!grepl("^\\s*#", upgraded)]
-    # No stopgap runs: the helper and the call to it are gone from the code.
-    expect_false(any(grepl(".bm_progress", code, fixed = TRUE)), info = helper_in)
+    # No stopgap runs: nothing calls the helper, and only a helper in an edit chunk is kept.
+    expect_false(any(grepl('get(".bm_progress")', code, fixed = TRUE)), info = helper_in)
+    expect_identical(sum(grepl(".bm_progress", code, fixed = TRUE)), if (helper_in == "edit") 1L else 0L,
+                     info = helper_in)
     # The boostmtree() call reports once, through the job.
     expect_identical(sum(grepl("progress = ", code, fixed = TRUE)), 1L, info = helper_in)
     expect_identical(length(grep('progress = get(".job")$progress("iteration")', code, fixed = TRUE)), 1L, info = helper_in)
     # Nothing is left as a comment that could be uncommented into a second reporter either.
-    expect_false(any(grepl(".bm_progress", upgraded, fixed = TRUE)), info = helper_in)
+    expect_false(any(grepl('get(".bm_progress")', upgraded, fixed = TRUE)), info = helper_in)
   }
 })
 
@@ -767,6 +771,9 @@ test_that("an older template's wording above a choice is template prose, and is 
   root <- migration_study_fixture()
   job <- add_job("vp", "dead", "svd", root = root, qualifier = "fit")
   with_rationale(job, note = c(sub("^# EDIT: ", "# ", old_wording), rationale))
+  # Unstamped, as a job from that older text would be: its stamp would name that text as the base, and the
+  # merge would then drop the old wording itself.
+  writeLines(grep("^<!-- hvtiRtemplates: ", readLines(job), value = TRUE, invert = TRUE), job)
   upgraded <- readLines(upgrade_job(job))
   expect_false(any(grepl("as an older template worded them", upgraded)))
   at <- grep("^PREDICTORS <- ", upgraded)

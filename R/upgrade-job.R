@@ -227,9 +227,11 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   if (is.null(split)) {
     # The study's code edits in `edit-*` and `optional-*` chunks are merged in
     # first; its choices are then carried by name.
-    merged <- .merge_job(old, readLines(staged, warn = FALSE), .job_bases(old))
+    staged_lines <- readLines(staged, warn = FALSE)
+    merged <- .merge_job(old, staged_lines, .job_bases(old, row$name[[1L]]))
     upgraded <- .upgrade_lines(old, merged$lines, .template_prose(row$name[[1L]]),
-                               merged = merged$regions$chunk[merged$regions$status != "not merged"])
+                               merged = merged$regions$chunk[merged$regions$status != "not merged"],
+                               template = staged_lines)
     upgraded$merge <- merged$regions
   } else {
     # The eligibility job: staged, and for a full fit written beside the vt-fit job.
@@ -562,7 +564,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # ac's `grid` and hp's `years` are lower case and marked `EDIT:`, and were
 # replaced by the template's defaults (asked 2026-12-10). One that only one side
 # has stays code, which the report names, rather than a choice not placed.
-.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices", merged = character()) {
+.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices", merged = character(),
+                           template = new) {
   oc <- .job_choices(old, any_case)
   nc <- .job_choices(new, any_case)
   upper <- function(x) grepl("^[A-Z][A-Z0-9_]*$", x)
@@ -581,10 +584,17 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     above <- if (n$block_start < n$start) n$block_start:(n$start - 1L) else integer()
     own <- if (o$note_start < o$start) o$note_start:(o$start - 1L) else integer()
     own <- own[grepl("^\\s*#", old[own])]
-    own <- own[!.comment_key(old[own]) %in% c(.comment_key(out[above]), prose[[o$chunk]])]
-    # A merged chunk has the study's comments already, where the study wrote them.
-    if (o$chunk %in% merged) own <- integer()
-    comments[[carry$name[[i]]]] <- own
+    if (o$chunk %in% merged) {
+      # A merged chunk has the study's comments already, where the study wrote
+      # them: they are named for review, and not written a second time.
+      body <- .chunk_body(template, .qmd_chunks(template), o$chunk)
+      own <- own[!.comment_key(old[own]) %in% c(.comment_key(body), prose[[o$chunk]])]
+      comments[[carry$name[[i]]]] <- own
+      own <- integer()
+    } else {
+      own <- own[!.comment_key(old[own]) %in% c(.comment_key(out[above]), prose[[o$chunk]])]
+      comments[[carry$name[[i]]]] <- own
+    }
     if (!o$marker) {
       # Resolved in the old job, so resolved here.
       out[above] <- sub(paste0(token, "\\s*"), "", out[above])
