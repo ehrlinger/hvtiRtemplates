@@ -51,7 +51,10 @@ The template is read from the job's file name, in either spelling
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
 has used. A study's choices are the top-level assignments to an
 upper-case name, such as `DATASET <- "built"`, in the job's `edit-*`
-chunks. Each choice the current template also has replaces the
+chunks. In the `edit-study-choices` chunk an assignment to a lower-case
+name is a choice too, when the current template's chunk also has it:
+`hz`'s `phases` and `theta0`, `ac`'s `grid` and `labs`, `hp`'s `years`
+and `t_max`. Each choice the current template also has replaces the
 template's assignment, its source text unchanged, multi-line values
 included. `SUBJECT` and `TYPE` are not carried: the file name owns them.
 Where the job had resolved a choice's `EDIT:` marker, the upgraded job
@@ -60,11 +63,21 @@ drops the template's marker for it too.
 Nothing is dropped silently. A choice the current template no longer has
 is written, commented out, at the end of the template's
 `edit-study-choices` chunk under a new `EDIT:` marker, so the job
-renders as a draft until someone decides. Prose and code outside the
-choices come from the current template, because without the template the
-job was copied from an analyst's edit cannot be told from the old
-template's text. The report lists every chunk that may hold such an
-edit.
+renders as a draft until someone decides.
+
+Code in the `edit-*` and `optional-*` chunks, such as `hz`'s Shape B in
+`edit-start`, is merged from three texts: the template the job was
+copied from, read from the job's stamp and the archive of template
+texts, the job, and the current template. A line only the study changed
+is kept, and a line only the template changed takes the template's text.
+Where both changed, the study's code is kept and the template's version
+is written below it, commented out under an `EDIT:` marker. Where the
+job's template cannot be found, as for a job scaffolded before add_job()
+stamped its jobs, a chunk whose code differs from the current template
+keeps the study's code, again with the template's chunk commented out
+under a marker. The report's Code carried section names each such chunk.
+Prose and the other chunks come from the current template, and the
+report lists every chunk that may hold an edit.
 
 A study's own comment above a choice, such as the reasons for leaving
 variables out of `PREDICTORS`, is carried with the choice and written
