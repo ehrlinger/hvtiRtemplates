@@ -49,7 +49,7 @@ Remotes:
 Suggests:
     arrow,
     bit64,
-    boostmtree (>= 2.0.8),
+    boostmtree (>= 2.0.13),
     broom,
     cluster (>= 2.1.8),
     fs,

@@ -609,7 +609,7 @@ test_that("DESCRIPTION's Suggests bounds match what the templates enforce", {
   for (pkg in c(
     "hvtiRbootstrap", "hvtiRlifetables", "hvtiPlotR", "hvtiRimputation",
     "hvtiRtables", "randomForestSRC", "ggRandomForests", "varPro",
-    "ggBoostedTrees"
+    "ggBoostedTrees", "boostmtree"
   )) {
     floors <- package_version(character(0))
     pat <- paste0('packageVersion\\("', pkg, '"\\)\\s*<\\s*"[0-9.]+"')

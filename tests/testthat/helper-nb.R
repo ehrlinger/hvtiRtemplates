@@ -142,8 +142,8 @@ nb_mocked_setup <- function(pkg, version, template = "nb.boostmtree_fit") {
   eval(parse(text = setup), envir = env)
 }
 
-# On CI a missing or too-old stack stops the suite instead of skipping it: boostmtree 2.0.8 reaches CI only through
-# the Remotes pin, and a skip would let every nb test go quiet unnoticed.
+# On CI a missing or too-old stack stops the suite instead of skipping it: boostmtree 2.0.13 or later reaches CI only
+# through the Remotes pin, and a skip would let every nb test go quiet unnoticed.
 nb_skip_unless_stack <- function() {
   floors <- c(boostmtree = "2.0.13", ggBoostedTrees = "0.10.3")
   for (pkg in names(floors)) {
