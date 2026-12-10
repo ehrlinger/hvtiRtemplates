@@ -421,8 +421,9 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 
 # A study's choices: top-level `NAME <- value` in `edit-*` chunks, with NAME
 # upper case. In the chunks `any_case` names, a lower-case name counts too, as
-# hz's `phases` and `theta0` do; a name that starts with `.` never does. A data frame of name, chunk, the assignment's first and last line
-# and its first and last byte on them (two statements can share a line), and
+# hz's `phases` and `theta0` do; a name that starts with `.` never does. A
+# data frame of name, chunk, the assignment's first and last line and its
+# first and last byte on them (two statements can share a line), and
 # whether an EDIT marker sits on its lines or in the comment block above.
 # `block_start` is that block's first line; `note_start` is the first comment
 # line above it, blank lines between, back to the code before the choice.
