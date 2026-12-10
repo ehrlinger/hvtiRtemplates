@@ -162,7 +162,7 @@ if (!is.null(job_data$attrition)) {
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-binary", set_example = "stroke-model")
 .model_read <- hvtiRtemplates:::.read_handoff(
-  MODEL_PATH, "source-model", .cfg, "the source lm job"
+  MODEL_PATH, "source-model", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the source lm job"
 )
 model <- .model_read$value
 if (is.null(.model_read$lineage$analysis) || is.null(.model_read$lineage$cohort)) {
