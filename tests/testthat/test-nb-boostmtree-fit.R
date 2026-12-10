@@ -38,6 +38,82 @@ test_that("the data chunk keeps the model's columns and drops rows with no respo
   expect_true(any(grepl("Text predictors converted to factors: grp", out, fixed = TRUE)))
 })
 
+# Missing predictors are filled once, before the fit, on each patient's first visit.
+
+test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
+  nb_skip_unless_stack()
+  data <- nb_data_missing()
+  root <- nb_study(data)
+  run <- function() {
+    env <- nb_env(root)
+    out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices()))
+    list(env = env, out = out)
+  }
+  a <- run()
+  b <- run()
+  d <- a$env$d
+  expect_false(anyNA(d[c("age", "female")]))
+  expect_identical(d, b$env$d)
+  # Each patient keeps one value: the imputed one on every visit of an imputed patient.
+  expect_true(all(tapply(d$age, d$ccfid, function(x) length(unique(x)) == 1L)))
+  kept <- !data$ccfid %in% unique(data$ccfid)[1:5]
+  expect_equal(d$age[kept], data$age[kept])
+  expect_true(any(grepl("filled once by randomForestSRC::impute() (seed 7), for 5 of 40 patients: age 4, female 1",
+                        a$out, fixed = TRUE)))
+  expect_identical(a$env$.imputed_counts$predictor, c("age", "female"))
+})
+
+test_that("complete predictors are not imputed and print nothing about it", {
+  nb_skip_unless_stack()
+  root <- nb_study(nb_data())
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices()))
+  expect_null(env$.imputed_counts)
+  expect_false(any(grepl("randomForestSRC::impute", out, fixed = TRUE)))
+})
+
+test_that("a date predictor is imputed as a number and stays a date; an all-missing one is left alone", {
+  nb_skip_unless_stack()
+  data <- nb_data_missing()
+  ids <- unique(data$ccfid)
+  data$dt_surg <- as.Date("2015-01-01") + rep(seq_along(ids) * 30L, table(factor(data$ccfid, levels = ids)))
+  data$dt_surg[data$ccfid == ids[[6]]] <- NA
+  data$empty <- NA_real_
+  # A CSV cannot carry a date, so this study registers an .rds, as a built dataset is.
+  root <- withr::local_tempdir("nb-study-")
+  suppressMessages(hvtiRutilities::study_setup(root, study = "nb test", study_tracker_id = 9L,
+                                               adopt = TRUE, cleanup = FALSE, renv = FALSE))
+  saveRDS(data, file.path(hvtiRutilities::study_dir("datasets", root), "built.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "built.rds")))
+  root <- normalizePath(root)
+  env <- nb_env(root)
+  utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                   nb_choices(PREDICTORS = c("age", "female", "dt_surg", "empty"))))
+  d <- env$d
+  expect_s3_class(d$dt_surg, "Date")
+  expect_false(anyNA(d$dt_surg))
+  expect_true(all(is.na(d$empty)))
+  expect_identical(env$.imputed_counts$predictor, c("age", "female", "dt_surg"))
+})
+
+test_that("IMPUTATION fits one completed dataset of stacked imputations", {
+  nb_skip_unless_stack()
+  data <- nb_data()
+  stacked <- rbind(cbind(data, .imp = 1L), cbind(transform(data, age = age + 100), .imp = 2L))
+  root <- nb_study(stacked)
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                          nb_choices(IMPUTATION = ".imp", IMPUTATION_USE = 2)))
+  expect_identical(nrow(env$d), nrow(data))
+  expect_false(".imp" %in% names(env$d))
+  expect_true(all(env$d$age > 100))
+  expect_true(any(grepl("fits imputation 2 of 2", out, fixed = TRUE)))
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                                nb_choices(IMPUTATION = ".imp", IMPUTATION_USE = 3))),
+               "IMPUTATION_USE = 3 is not an imputation")
+})
+
 test_that("KEY defaults to ID and TIME, so a duplicated visit stops the read", {
   nb_skip_unless_stack()
   data <- nb_data()
