@@ -496,7 +496,7 @@ if (.want[[2L]] %in% .failed) {
 The SAS summary job's first table, `%sumboot`'s Summary of Results: each
 candidate the screen selected at least once, most often selected first. N is
 the replicates that selected it and PCT that as a percent of all
-`r bag$n_boot`. MIN, MAX, MEAN and STD describe its coefficient over the
+`r bag$n_boot`. MIN, MAX, MEAN and STD summarize its coefficient over the
 replicates that selected it, so a coefficient that changes sign, or a STD as
 large as the MEAN, marks a term the screen took for different reasons in
 different replicates. The SAS table also opened with the model's
