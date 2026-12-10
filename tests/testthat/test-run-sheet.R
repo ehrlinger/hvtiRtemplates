@@ -151,22 +151,23 @@ test_that("the hand-off graph on the shipped templates", {
   # Which consumers take their producers from the catalog, because the
   # template does not name the file. A new one is a decision, not an accident.
   expect_setequal(unique(g$consumer[g$route == "catalog"]),
-                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "vt-eligibility", "vt-survival_fit",
-                    "vt-survival_explain"))
+                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "lm-propensity_binary", "mi",
+                    "vt-eligibility", "vt-survival_fit", "vt-survival_explain"))
   # The one literal read no template writes: a companion runner does.
   expect_identical(g$consumer[g$route == "none"], "hm")
   expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")
   # The reads a default run does not make: vt-eligibility's screen and SID distance (VP_SET and
   # SID_SET are NULL), vt-survival_fit's screen, vt-survival_explain's SID strata (STRATIFY is NULL), hm's selection
   # runner (the selection reports "not run" without it), bh's ranking, which only hm's check pass reads, and bl's
-  # carried-forward list, which mi and lm-propensity_binary print when it is there. Every other read is required.
+  # carried-forward list, which mi and lm-propensity_binary print when BL_SET's set holds it. Every other read is
+  # required.
   opt <- g[g$optional, , drop = FALSE]
   expect_setequal(paste(opt$consumer, opt$route),
                   c("vt-eligibility catalog", "vt-survival_fit catalog", "vt-survival_explain catalog", "hm none",
-                    "hm literal", "mi literal", "lm-propensity_binary literal"))
+                    "hm literal", "mi catalog", "lm-propensity_binary catalog"))
   expect_identical(g$file[g$optional & g$consumer == "hm" & g$route == "literal"], "bh-ranking.rds")
+  # Both find bl's list through BL_SET, so the catalog names bl as their upstream.
   for (consumer in c("mi", "lm-propensity_binary")) {
-    expect_identical(g$file[g$optional & g$consumer == consumer], "bl-selection.rds")
     expect_identical(g$producer[g$optional & g$consumer == consumer], "bl")
   }
   # A catalog read whose rebuild text names one upstream job is that job's alone: vt-survival_fit's eligibility set is

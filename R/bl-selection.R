@@ -116,3 +116,20 @@
   rownames(out) <- NULL
   out
 }
+
+# Where a reading job finds bl's list: BL_SET's folder in the study's
+# estimates, or the job's own set when BL_SET is NULL. Looked up without
+# set_path(), which would make the folder when it is not there.
+.bl_selection_path <- function(bl_set, root, subject, type) {
+  if (!is.null(bl_set) &&
+        (!is.character(bl_set) || length(bl_set) != 1L || is.na(bl_set) || !grepl("^[A-Za-z0-9_]+-[A-Za-z0-9_]+$", bl_set))) {
+    stop("BL_SET must be NULL or one set name, \"<subject>-<type>\", such as \"treatment-propensity\".", call. = FALSE)
+  }
+  set <- if (is.null(bl_set)) paste0(subject, "-", type) else bl_set
+  path <- file.path(hvtiRutilities::study_dir("estimates", root), set, "bl-selection.rds")
+  if (!is.null(bl_set) && !file.exists(path)) {
+    stop("BL_SET names ", bl_set, ", and there is no bl-selection.rds there. Render the bl job in that set first, ",
+         "or set BL_SET to the set it is in.", call. = FALSE)
+  }
+  path
+}

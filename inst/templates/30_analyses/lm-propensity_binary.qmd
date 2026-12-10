@@ -132,6 +132,13 @@ TREATMENT_LEVELS <- c("control", "treated") # EDIT: both accepted treatment valu
 TREATED_LEVEL <- "treated"                 # EDIT: treated value.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 # MIGRATE-END: lm-model
+# EDIT: the set ("<subject>-<type>") of the bl screen whose carried-forward list
+# this report prints beside PREDICTORS, such as "treatment-propensity". NULL looks in
+# this job's own set and prints nothing when the list is not there. A set is
+# named rather than assumed because the matching path can hold more than one
+# imputation: mean imputation for the bootstrap screen, then multiple
+# imputation for the model, and only the second reads bl's list.
+BL_SET <- NULL
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -229,7 +236,8 @@ knitr::kable(fit$tables$group_counts)
 ## `bl`'s list beside PREDICTORS
 
 In the matching path a `bl` screen comes first and saves what it carries
-forward, `bl-selection.rds`. When that file is in this set it is printed below,
+forward, `bl-selection.rds`. When that file is in the set `BL_SET` names, or
+in this job's own set when `BL_SET` is `NULL`, it is printed below,
 one row per carried variable, with a column saying whether `PREDICTORS` holds it.
 It informs the choice and does not make it: this job models only what
 `PREDICTORS` names, and a variable in `PREDICTORS` that the screen did not carry is
@@ -240,14 +248,12 @@ listed too, marked so.
 #| results: asis
 # unnumbered: the table is a child chunk with its own label and caption
 .provenance_artifacts <- if (exists(".provenance_artifacts")) .provenance_artifacts else list()
-# Looked for without set_path(), which would make the set's folder when it is not there.
-if (!file.exists(file.path(hvtiRutilities::study_dir("estimates", .root), paste0(SUBJECT, "-", TYPE), "bl-selection.rds"))) {
+.bl_path <- hvtiRtemplates:::.bl_selection_path(BL_SET, .root, SUBJECT, TYPE)
+if (!file.exists(.bl_path)) {
   cat("There is no `bl-selection.rds` in this set, so no screen's list is printed. In the matching path, render ",
-      "the `bl` job in this set before this one.\n\n", sep = "")
+      "the `bl` job first, and set `BL_SET` to its set when it is not this one.\n\n", sep = "")
 } else {
-  # The file is written out, not held in a name, so the job's run sheet sees that this job reads bl's list.
-  .bl_read <- hvtiRtemplates:::.read_handoff(set_path("estimates", "bl-selection.rds"), "bootstrap-selection", .cfg,
-                                             "the bl job")
+  .bl_read <- hvtiRtemplates:::.read_handoff(.bl_path, "bootstrap-selection", .cfg, "the bl job")
   .provenance_artifacts <- c(.provenance_artifacts, .bl_read$lineage$artifacts, list(.bl_read$record))
   bl_selection <- hvtiRtemplates:::.bl_selection_beside(.bl_read$value$selection, PREDICTORS)
   bl_selection$pct <- round(bl_selection$pct, 1)

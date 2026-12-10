@@ -236,18 +236,26 @@ test_that("lm-propensity_binary prints the same list beside PREDICTORS", {
   mi_bl_list(s$root, complete = FALSE)
   env <- new.env(parent = globalenv())
   env$.root <- s$root
-  env$SUBJECT <- "study"
-  env$TYPE <- "imputation"
+  # The model's own set is not bl's, so BL_SET names bl's.
+  env$SUBJECT <- "treatment"
+  env$TYPE <- "propensity"
+  env$BL_SET <- "study-imputation"
   env$PREDICTORS <- c("age", "lvef")
   env$.cfg <- hvtiRutilities::study_config(start = s$root)
   env$.provenance_data <- list()
   env$job_data <- list(record = structure(list(), selection = list(analysis_set = NULL, where = character())))
-  env$set_path <- function(kind, file) file.path(hvtiRutilities::study_dir(kind, s$root), "study-imputation", file)
   src <- readLines(template_path("lm", "propensity_binary"), warn = FALSE)
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
   expect_identical(env$bl_selection$Variable, c("age", "female", "lvef"))
   expect_identical(env$bl_selection[["In PREDICTORS"]], c(TRUE, FALSE, TRUE))
   expect_match(paste(out, collapse = "\n"), "this list is provisional")
+  # A BL_SET that holds no list, or is not a set name, stops rather than printing nothing.
+  env$BL_SET <- "other-set"
+  expect_error(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env),  # nolint: object_usage_linter.
+               "^BL_SET names other-set, and there is no bl-selection[.]rds there[.]")
+  env$BL_SET <- "estimates/other"
+  expect_error(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env),  # nolint: object_usage_linter.
+               "^BL_SET must be NULL or one set name")
 })
 
 test_that("mean imputation writes one row per patient as imputed_mean", {
