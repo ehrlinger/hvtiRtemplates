@@ -45,6 +45,9 @@ mi_skip <- function() {
 # The job's convergence figure prints, and outside a render that opens a graphics device; this one is closed after.
 mi_eval <- function(job) {
   withr::local_pdf(tempfile(fileext = ".pdf"))
+  # The bl-selection chunk knits a labeled child. A render knits it once; a test that evaluates the job twice in
+  # one session would meet knitr's duplicate-label check, so the labels knitr has seen are cleared first.
+  knitr::knit_code$restore()
   lm_eval_job(job)  # nolint: object_usage_linter. helper-lm.R defines it, which lintr does not read.
 }
 
@@ -226,6 +229,7 @@ test_that("the job says so when the set holds no bl list, and makes no set folde
   expect_false(exists("bl_selection", envir = env, inherits = FALSE))
   expect_false(exists(".bl_read", envir = env, inherits = FALSE))
   src <- readLines(s$job, warn = FALSE)
+  knitr::knit_code$restore()
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
   expect_match(paste(out, collapse = "\n"), "There is no `bl-selection.rds` in this set")
 })
@@ -245,6 +249,7 @@ test_that("lm-propensity_binary prints the same list beside PREDICTORS", {
   env$.provenance_data <- list()
   env$job_data <- list(record = structure(list(), selection = list(analysis_set = NULL, where = character())))
   src <- readLines(template_path("lm", "propensity_binary"), warn = FALSE)
+  knitr::knit_code$restore()
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
   expect_identical(env$bl_selection$Variable, c("age", "female", "lvef"))
   expect_identical(env$bl_selection[["In PREDICTORS"]], c(TRUE, FALSE, TRUE))

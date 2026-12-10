@@ -82,16 +82,16 @@
   if (is.null(bl_sel)) return("bl's list records no selection, so it cannot be compared with this job's data.")
   out <- character()
   if (!identical(bl_sel$analysis_set, selection$analysis_set)) {
-    shown <- function(x) if (is.null(x)) "none" else x
-    out <- c(out, paste0("bl screened analysis set ", shown(bl_sel$analysis_set), " and this job read ",
-                         shown(selection$analysis_set), "."))
+    set_shown <- function(x) if (is.null(x)) "none" else x
+    out <- c(out, paste0("bl screened analysis set ", set_shown(bl_sel$analysis_set), " and this job read ",
+                         set_shown(selection$analysis_set), "."))
   }
   if (!identical(.where_text(bl_sel$where), .where_text(selection$where))) {
-    shown <- function(s) {
+    where_shown <- function(s) {
       w <- .where_shown(s)
       if (length(w)) paste(w, collapse = "; ") else "none"
     }
-    out <- c(out, paste0("bl's WHERE is ", shown(bl_sel), " and this job's is ", shown(selection), "."))
+    out <- c(out, paste0("bl's WHERE is ", where_shown(bl_sel), " and this job's is ", where_shown(selection), "."))
   }
   for (rec in data) {
     for (bl_rec in lineage$data) {

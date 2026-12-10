@@ -179,7 +179,8 @@ test_that("bl saves its carried-forward list, with the screen's lineage, for mi 
   dir <- boot_run_runner("bl", root, new.env(parent = globalenv()))
   env <- boot_report("bl", boot_env(root), choices = list(FORCE = "female"))
   saved <- readRDS(file.path(dir, "bl-selection.rds"))
-  expect_identical(saved$selection$variable[startsWith(saved$selection$reason, "chosen from cluster Age, kept in ")], "age")
+  # The reason gives the cluster's frequency, kept or not at 50% on this small screen.
+  expect_identical(saved$selection$variable[startsWith(saved$selection$reason, "chosen from cluster Age, ")], "age")
   expect_true(saved$complete)
   expect_true("female" %in% saved$selection$variable)
   expect_identical(saved$n_boot, env$bag$n_boot)
@@ -188,8 +189,9 @@ test_that("bl saves its carried-forward list, with the screen's lineage, for mi 
   expect_error(boot_report("bl", boot_env(root), choices = list(CARRY = list(Age = "female"))),
                "^CARRY\\$Age names female, which is not a member of the Age cluster")
   # A cluster the screen kept with no member chosen is not carried, and the report warns, naming it.
-  expect_warning(env <- boot_report("bl", boot_env(root), choices = list(CARRY = list())),
-                 "^The screen kept the Age cluster at 50% or more and CARRY chooses no member of it")
+  # A cutoff of 0 keeps every cluster, so the warning does not depend on how often this screen kept age.
+  expect_warning(env <- boot_report("bl", boot_env(root), choices = list(CARRY = list(), RETAIN_PCT = 0)),
+                 "^The screen kept the Age cluster at 0% or more and CARRY chooses no member of it")
   expect_false("age" %in% readRDS(file.path(dir, "bl-selection.rds"))$selection$variable)
 })
 
