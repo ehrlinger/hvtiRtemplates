@@ -103,7 +103,7 @@
     added <- function(x, at_end) {
       length(x) >= length(b) && identical(if (at_end) utils::head(x, length(b)) else utils::tail(x, length(b)), b)
     }
-    rest <- function(x, at_end) if (at_end) x[-seq_len(length(b))] else utils::head(x, length(x) - length(b))
+    rest <- function(x, at_end) (if (at_end) utils::tail else utils::head)(x, length(x) - length(b))
     resolved <- if (is_comment(j) && is_comment(t)) {
       resolved_marker <- any(grepl(token, b, fixed = TRUE)) && !any(grepl(token, j, fixed = TRUE))
       if (resolved_marker) j else c(j, setdiff(t, c(b, j)))

@@ -793,9 +793,10 @@ test_that("a study's comment set off from its choice by a blank line is carried,
   lines <- c(lines[seq_len(top)], rationale, "", lines[(top + 1L):(i - 1L)], "", lines[-seq_len(i - 1L)])
   writeLines(lines, job)
   upgraded <- readLines(upgrade_job(job))
-  at <- grep("^PREDICTORS <- ", upgraded)
-  expect_identical(upgraded[at - 2:1], rationale)
-  expect_length(grep("^# Study note:", upgraded), 1L)
+  # The merge keeps it where the study wrote it, above the template's comment.
+  at <- grep("^# Study note:", upgraded)
+  expect_length(at, 1L)
+  expect_identical(upgraded[at + 0:2], c(rationale, ""))
   report <- readLines(upgrade_report(job))
   expect_true(any(grepl(paste0("^- `PREDICTORS`, old lines ", top + 1L, ", ", top + 2L, ": comment .*, carried$"),
                         report)))
