@@ -99,11 +99,15 @@
     j <- r[seq_len(at_base - 2L) + 1L]
     b <- r[seq_len(at_tmpl - at_base - 1L) + at_base]
     t <- r[seq_len(length(r) - at_tmpl - 1L) + at_tmpl]
-    # One side only added lines before or after the base's: both changes fit.
-    added <- function(x, at_end) {
-      length(x) >= length(b) && identical(if (at_end) utils::head(x, length(b)) else utils::tail(x, length(b)), b)
-    }
     rest <- function(x, at_end) (if (at_end) utils::tail else utils::head)(x, length(x) - length(b))
+    # One side only added whole choices, comments or blank lines before or after
+    # the base's: both changes fit. Code added beside a changed line is a
+    # conflict, as in diff3: `f(` made `h(` with an argument edited inside it
+    # would otherwise move the study's argument into another call.
+    added <- function(x, at_end) {
+      length(x) >= length(b) && identical(if (at_end) utils::head(x, length(b)) else utils::tail(x, length(b)), b) &&
+        all(startsWith(rest(x, at_end), .merge_mark) | grepl("^\\s*(#.*)?$", rest(x, at_end)))
+    }
     resolved <- if (is_comment(j) && is_comment(t)) {
       resolved_marker <- any(grepl(token, b, fixed = TRUE)) && !any(grepl(token, j, fixed = TRUE))
       if (resolved_marker) j else c(j, setdiff(t, c(b, j)))
