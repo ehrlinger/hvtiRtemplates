@@ -56,8 +56,10 @@
     seen <- !is.na(xg)
     miss <- c(sum(is.na(x)), vapply(0:1, function(k) sum(is.na(xg[y == k])), integer(1L)))
     size <- c(length(x), sum(y == 0L), sum(y == 1L))
-    pct <- ifelse(size > 0L, round(100 * miss / size, 1), NA_real_)
-    distinct <- length(unique(x[!is.na(x)]))
+    pct <- ifelse(size > 0L, 100 * miss / size, NA_real_)
+    # Values are counted on the rows a model of GROUP can use, those with GROUP known, as the crosstab and the
+    # C-statistic are: a variable constant on those rows carries nothing, whatever the others hold.
+    distinct <- length(unique(xg[seen]))
     categorical <- vars$kind[[i]] == "categorical"
     smallest <- if (categorical && any(seen)) {
       min(table(factor(xg[seen]), factor(y[seen], levels = 0:1)))
@@ -65,10 +67,14 @@
       NA_integer_
     }
     c_stat <- if (distinct >= 2L && length(unique(y[seen])) == 2L) {
-      # A categorical variable is scored by each value's share of the second group, so its C is the best
-      # separation its values allow; a continuous one by its own value, in whichever direction separates.
+      # A continuous variable is scored by its own value, in whichever direction separates. A categorical one
+      # is scored by its value's share of the second group among the OTHER patients holding that value, so no
+      # patient's own group enters their score: an ordering learned on the same patients would make noise in
+      # a variable of many rare values look like perfect separation. A value held by one patient carries no
+      # information and scores the overall share, a tie. Leaving a patient out pulls their score away from
+      # their own group, so this C errs low, never high.
       if (categorical) {
-        .dc_screen_c(stats::ave(y[seen], as.character(xg[seen])), y[seen])
+        .dc_screen_c(.dc_screen_loo_share(as.character(xg[seen]), y[seen]), y[seen])
       } else {
         c1 <- .dc_screen_c(xg[seen], y[seen])
         max(c1, 1 - c1)
@@ -80,7 +86,9 @@
       if (distinct == 0L) "empty",
       if (distinct == 1L) "single value",
       if (distinct > 0L && any(miss[2:3] == size[2:3] & size[2:3] > 0L)) "unpopulated in a group",
-      if (any(pct > missing_pct, na.rm = TRUE)) paste0("over ", missing_pct, "% missing"),
+      # The threshold applies to each group, unrounded; the overall rate also counts rows with GROUP
+      # missing, and is shown but not flagged.
+      if (any(pct[2:3] > missing_pct, na.rm = TRUE)) paste0("over ", missing_pct, "% missing in a group"),
       if (!is.na(smallest) && distinct >= 2L && smallest < sparse_n) "sparse",
       if (!is.na(c_stat) && c_stat >= surrogate_c) "surrogate?"
     )
@@ -101,8 +109,16 @@
   list(table = table, levels = labels, n = c(sum(y == 0L), sum(y == 1L)), group_missing = sum(!keep))
 }
 
+# Each patient's share of the second group among the other patients holding the same value, or the
+# overall share where no other patient holds it.
+.dc_screen_loo_share <- function(x, y) {
+  n <- stats::ave(y, x, FUN = length)
+  s <- stats::ave(y, x, FUN = sum)
+  ifelse(n > 1L, (s - y) / pmax(n - 1L, 1L), mean(y))
+}
+
 .dc_screen_vars <- function(groups, kind) {
-  if (!length(groups)) return(data.frame(section = character(), variable = character(), kind = character()))
+  if (!length(unlist(groups, use.names = FALSE))) return(data.frame(section = character(), variable = character(), kind = character()))
   data.frame(
     section = rep(names(groups), lengths(groups)),
     variable = unlist(groups, use.names = FALSE),

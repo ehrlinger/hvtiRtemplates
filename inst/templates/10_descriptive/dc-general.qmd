@@ -493,20 +493,26 @@ work first. Each column answers one question.
   treatment, cannot be balanced and is flagged *unpopulated in a group*. One
   missing in over `MISSING_PCT` percent of a group is flagged too: imputation
   rests on the patients who have it, and at that rate it is usually left out.
-- **values**: a variable taking a *single value* carries no information, and a
-  model cannot estimate it.
+  The overall column, which also counts rows with the group missing, is not
+  flagged.
+- **values**: the distinct values among patients whose group is known, the rows
+  a propensity model uses. A variable taking a *single value* there carries no
+  information, and a model cannot estimate it.
 - **smallest_cell**, for categorical variables: the fewest patients in any cell
   of the variable's crosstab with the group. A cell under `SPARSE_N` makes the
   variable's coefficient unstable, and a zero cell means a value seen in one
   group alone. Recategorize a *sparse* variable, by combining its rare values,
   before the bootstrap.
 - **c**: the C-statistic of the variable alone against the group, 0.5 for no
-  separation and 1 for complete separation. For a categorical variable it is the
-  best ordering of its values; for a continuous one, its own order in whichever
-  direction separates. A variable at `SURROGATE_C` or above nearly determines the
-  group. It may be part of how the treatment was defined, or recorded because of
-  it, and either way it destroys the overlap a propensity score needs. Such a
-  *surrogate?* is a question for the clinical team, not a variable to model.
+  separation and 1 for complete separation. A continuous variable is ordered by
+  its own value, in whichever direction separates. A categorical one scores each
+  patient by the share of the second group among the *other* patients with the
+  same value, so a value only one patient holds says nothing, and many rare values
+  cannot add up to a separation that is only noise; this C errs low. A variable at
+  `SURROGATE_C` or above may nearly determine the group: it may be part of how the
+  treatment was defined, or recorded because of it, and then it would leave no
+  overlap for a propensity score. A *surrogate?* flag is a question for the
+  clinical team before the variable is modeled, not a verdict.
 
 ## Exploration
 

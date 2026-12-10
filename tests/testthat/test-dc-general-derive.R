@@ -265,13 +265,62 @@ test_that("the screen reports each variable's missing values, values, smallest c
   expect_match(row("all_one")$flags, "single value", fixed = TRUE)
   expect_true(is.na(row("all_one")$c))
   expect_match(row("only_treated")$flags, "unpopulated in a group", fixed = TRUE)
-  expect_match(row("only_treated")$flags, "over 30% missing", fixed = TRUE)
+  expect_match(row("only_treated")$flags, "over 30% missing in a group", fixed = TRUE)
   expect_true(is.na(row("age")$smallest_cell))
   # Age's C matches the Mann-Whitney concordance in whichever direction separates.
   ok <- !is.na(d$age) & !is.na(d$treated)
   w <- stats::wilcox.test(d$age[ok & d$treated == 1], d$age[ok & d$treated == 0], exact = FALSE)$statistic
   auc <- unname(w) / (sum(ok & d$treated == 1) * sum(ok & d$treated == 0))
   expect_equal(row("age")$c, round(max(auc, 1 - auc), 3))
+})
+
+test_that("values are counted on the rows with GROUP known", {
+  d <- synthetic()
+  d$treated <- c(1, 0, 1, 0, 0, 1, 0, 1, 0, 1, NA, 0)
+  # Constant wherever treated is known; the other value sits on the row with treated missing.
+  d$const_known <- ifelse(is.na(d$treated), 2, 1)
+  env <- run_derive(d, categorical = list(), continuous = list(Labs = "const_known"), corr_vars = character(),
+                    group = "treated")
+  row <- env$screen$table
+  expect_identical(row$values, 1L)
+  expect_match(row$flags, "single value", fixed = TRUE)
+})
+
+test_that("the missing flag compares each group's unrounded rate, not the overall one", {
+  g <- rep(0:1, each = 1003)
+  x <- seq_along(g)
+  x[seq_len(301)] <- NA # 301 of 1,003 untreated: 30.01%, which rounds to 30.0%
+  over <- hvtiRtemplates:::.dc_screen(data.frame(g = g, x = x), "g", list(), list(Labs = "x"))$table
+  expect_match(over$flags, "over 30% missing in a group", fixed = TRUE)
+  expect_identical(over[["missing, g = 0"]], "30.0%")
+  # Complete in both groups, but missing on many rows whose group is missing: shown overall, not flagged.
+  d <- data.frame(g = c(rep(0:1, 5), rep(NA, 10)), x = c(1:10, rep(NA, 10)))
+  quiet <- hvtiRtemplates:::.dc_screen(d, "g", list(), list(Labs = "x"))$table
+  expect_identical(quiet$missing, "10 (50.0%)")
+  expect_false(grepl("missing", quiet$flags, fixed = TRUE))
+})
+
+test_that("a named but empty section screens nothing and does not stop", {
+  d <- data.frame(g = rep(0:1, 5), x = 1:10)
+  out <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = character()), list(Labs = "x"))
+  expect_identical(out$table$variable, "x")
+  none <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = character()), list())
+  expect_identical(nrow(none$table), 0L)
+})
+
+test_that("a categorical C is scored leave-one-out, so many rare values do not fake a surrogate", {
+  # Alternating groups and a different value for every patient: in-sample, each value's share is its
+  # patient's own group, C = 1. Leave-one-out, no value tells anything.
+  d <- data.frame(g = rep(0:1, 5), id_like = paste0("v", 1:10))
+  tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "id_like"), list())$table
+  expect_identical(tab$c, 0.5)
+  expect_false(grepl("surrogate", tab$flags, fixed = TRUE))
+  # Rare values among common ones: the pairs and singletons add no separation beyond the common values'.
+  d <- data.frame(g = c(rep(0:1, 10), 0, 1, 1, 0),
+                  cat = c(rep(c("a", "b"), each = 10), "r1", "r2", "r3", "r3"))
+  tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "cat"), list())$table
+  expect_lt(tab$c, 0.9)
+  expect_false(grepl("surrogate", tab$flags, fixed = TRUE))
 })
 
 test_that("a variable that separates the groups is flagged a surrogate", {
