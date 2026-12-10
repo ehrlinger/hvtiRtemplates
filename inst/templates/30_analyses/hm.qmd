@@ -1282,7 +1282,7 @@ if (PASS != "first") {
   .child("tbl selection not run", "Selection has not been run", "knitr::kable(not_run)")
 } else {
   .selection_read <- hvtiRtemplates:::.read_handoff(
-    sel_rds, "selection", hvtiRutilities::study_config(start = .root), "the companion hm selection runner"
+    sel_rds, "selection", .cfg, "the companion hm selection runner"
   )
   sel <- .selection_read$value
   .provenance_data <- c(.selection_read$lineage$data, .provenance_data)

@@ -244,7 +244,7 @@ if (length(.chunk_files)) {
   # cap, and refuses two chunks sharing a seed. Every one of those failures is
   # silent on its own -- it shows up as a slightly different frequency, never
   # as an error -- which is why the refusal belongs here rather than in a note.
-  .cfg <- study_config(start = .root)
+  .cfg <- study_config(start = .root, require_data = FALSE)
   .chunk_reads <- lapply(.chunk_files, hvtiRtemplates:::.read_bootstrap_artifact,
                          role = "bootstrap-chunk", cfg = .cfg)
   bag <- boot_pool_chunks(lapply(.chunk_reads, `[[`, "value"))
@@ -254,7 +254,7 @@ if (length(.chunk_files)) {
   .provenance_data <- .combined$data
   .provenance_artifacts <- c(.combined$artifacts, lapply(.chunk_reads, `[[`, "record"))
 } else if (file.exists(.single_file)) {
-  .cfg <- study_config(start = .root)
+  .cfg <- study_config(start = .root, require_data = FALSE)
   .bag_read <- hvtiRtemplates:::.read_bootstrap_artifact(
     .single_file, "bootstrap-bag", .cfg
   )

@@ -208,7 +208,7 @@ if (!file.exists(.handoff)) {
   stop("No forest at ", .handoff, ". Render the rfc-fit job in this set first; ",
        "this job explains that forest and never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .forest_read <- hvtiRtemplates:::.read_handoff(.handoff, "forest", .cfg, "the rfc-fit job")
 forest <- .forest_read$value
 .provenance_data <- .forest_read$lineage$data

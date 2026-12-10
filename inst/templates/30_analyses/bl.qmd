@@ -260,7 +260,7 @@ if (!file.exists(.single_file)) {
        "runner wrote with boot_bag(); it does not run the screen.\nRun the ",
        "companion runner first, or correct BOOT_PREFIX.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .bag_read <- hvtiRtemplates:::.read_bootstrap_artifact(
   .single_file, "bootstrap-bag", .cfg
 )

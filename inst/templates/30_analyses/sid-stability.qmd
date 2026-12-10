@@ -241,7 +241,7 @@ stab_q <- function(x, d = 2) {
 
 ```{r}
 #| label: handoff
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .need <- c(sid = "sid.rds", clusters = "sid-clusters.rds")
 for (f in .need) {
   if (!file.exists(set_path("estimates", f))) {

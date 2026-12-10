@@ -126,7 +126,7 @@ if (!file.exists(.handoff)) {
   stop("No fit at ", .handoff, ". Render the vt-survival_fit job in this set first; this job explains that fit and ",
        "never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .vt_read <- hvtiRtemplates:::.read_handoff(.handoff, "twins", .cfg, "the vt-survival_fit job")
 .vt <- .vt_read$value
 if (isTRUE(.vt$settings$eligibility_only)) {

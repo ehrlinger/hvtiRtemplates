@@ -157,7 +157,7 @@ if (!file.exists(.handoff)) {
   stop("No screen at ", .handoff, ". Render the vp-fit job in this set first; ",
        "this job explains that screen and never fits its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .vp_read <- hvtiRtemplates:::.read_handoff(.handoff, "screen", .cfg, "the vp-fit job")
 fit <- .vp_read$value$fit
 cov <- .vp_read$value$coverage

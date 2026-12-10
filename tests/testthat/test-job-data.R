@@ -2021,4 +2021,20 @@ test_that("a job that names a registered dataset reads it in a study with no stu
   cfg <- hvtiRutilities::study_config(root, require_data = hvtiRtemplates:::.needs_study_dataset("echo"))
   got <- suppressMessages(read_job_data(cfg, dataset = "echo", id_col = "ccfid", key_cols = c("ccfid", "t")))
   expect_identical(nrow(got$data), 3L)
+  # The repair command a key repeat prints must run in this study too.
+  hint <- hvtiRtemplates:::.key_repeat_hint(got, "echo", NULL, c("ccfid", "t"), cfg)
+  expect_match(hint, "require_data = FALSE", fixed = TRUE)
+  call <- regmatches(hint, regexpr("hvtiRutilities::duplicate_keys\\(.*\\)(?= and correct)", hint, perl = TRUE))
+  expect_no_error(suppressMessages(eval(parse(text = call))))
+  # The study dataset's command is unchanged.
+  expect_no_match(hvtiRtemplates:::.key_repeat_hint(got, "built", NULL, "ccfid", cfg), "require_data")
+})
+
+test_that("every template that reopens the study config without its own data does not require the study dataset", {
+  for (f in template_list()$file) {
+    code <- readLines(f, warn = FALSE)
+    calls <- grep("study_config(start = .root", code, fixed = TRUE, value = TRUE)
+    expect_true(all(grepl("require_data =", calls, fixed = TRUE)), info = basename(f))
+    expect_false(any(grepl("hvtiRutilities::study_config(start = .root)", code, fixed = TRUE)), info = basename(f))
+  }
 })

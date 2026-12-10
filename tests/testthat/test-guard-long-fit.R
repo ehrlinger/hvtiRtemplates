@@ -154,7 +154,7 @@ test_that("the refusal names the variable that reaches render_job(), not only th
   expect_error(guard_long_fit("x", dir = dir, why = "slow"), "reaches only chunks run in the console", fixed = TRUE)
 })
 
-test_that("nb-boostmtree_fit lets a smoke test with M at 100 or fewer through the guard", {
+test_that("nb-boostmtree_fit lets a single fit with M at 100 or fewer through the guard", {
   code <- readLines(system.file("templates", "30_analyses", "nb-boostmtree_fit.qmd", package = "hvtiRtemplates"))
-  expect_true(any(grepl("short = M <= 100)", code, fixed = TRUE)))
+  expect_true(any(grepl("short = isTRUE(M <= 100 && N_REFITS == 0))", code, fixed = TRUE)))
 })
