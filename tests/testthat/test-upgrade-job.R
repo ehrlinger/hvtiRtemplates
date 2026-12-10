@@ -272,15 +272,18 @@ test_that("upgrade_job() keeps an hz job's phases and starting values", {
   expect_false(any(grepl("`edit-study-choices`.*code other than its choices differs", report)))
 })
 
-test_that("code in an edit chunk other than its choices is reported, not dropped unseen", {
+test_that("code in an edit chunk of an unstamped job is kept, with the template's chunk flagged", {
+  # Asked 2026-12-10: such code used to come from the template and be named in the report only.
   root <- migration_study_fixture()
   path <- old_rfs_job(root)
   lines <- readLines(path)
   i <- grep("^NTREE <- ", lines)
   lines <- append(lines, "d <- subset(d, age >= 18)", after = i)
   writeLines(lines, path)
-  report <- readLines(upgrade_report(upgrade_job(path)))
-  expect_true(any(grepl("`edit-study-choices`.*code other than its choices differs", report)))
+  upgraded <- upgrade_job(path)
+  expect_true("d <- subset(d, age >= 18)" %in% readLines(upgraded))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("^- `edit-study-choices`: the template this job was copied from is not known", report)))
 })
 
 test_that("two statements on one line carry only the choice the template has", {

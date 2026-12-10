@@ -1,0 +1,188 @@
+# Carrying a study's code edits through upgrade_job(): each `edit-*` and
+# `optional-*` chunk is merged by .merge3() from three texts, the template the
+# job was copied from (the base), the job and the current template. A line only
+# the study changed is kept; a line only the template changed takes the
+# template's text; where both changed, the study's is kept and the template's
+# is written below it, commented out under a marker, so the job renders as a
+# draft until someone decides. Asked 2026-12-10, finishing the merge of
+# dev/specs/2026-10-22-upgrade-job-merge-design.md with that rule in place of
+# conflict markers.
+#
+# Choices are carried by name in .upgrade_lines(), so each is masked to one
+# line here first: a study's value is not an edit for the merge to weigh.
+
+.merge_mark <- "\001hvti-choice "
+
+# The template texts a job may have been copied from, read from its stamp:
+# a list of line vectors, empty when the stamp or the archive is missing.
+.job_bases <- function(old) {
+  stamp <- .read_stamp(old)
+  if (is.null(stamp)) return(list())
+  cands <- tryCatch(.base_candidates(stamp$template, stamp$version, stamp$sha256), error = function(e) list())
+  lapply(cands, `[[`, "lines")
+}
+
+# A chunk's body lines, or NULL when `lines` has no chunk of that label.
+.chunk_body <- function(lines, chunks, label) {
+  k <- which(chunks$label == label)[1L]
+  if (is.na(k)) return(NULL)
+  if (chunks$close[[k]] > chunks$open[[k]] + 1L) lines[(chunks$open[[k]] + 1L):(chunks$close[[k]] - 1L)] else character()
+}
+
+# A chunk body with each choice `keep()` accepts as one mark line, and the
+# choices' own lines by name. NULL when a choice shares a line with other code,
+# is assigned twice, or the chunk does not parse: such a chunk is not merged.
+.mask_chunk <- function(body, keep, any_case) {
+  ch <- tryCatch(.job_choices(c("```{r}", body, "```"), any_case), error = function(e) NULL)
+  if (is.null(ch)) return(NULL)
+  ch <- ch[keep(ch$name), , drop = FALSE]
+  if (any(ch$duplicated)) return(NULL)
+  text <- list()
+  for (i in rev(seq_len(nrow(ch)))) {
+    s <- ch$start[[i]] - 1L
+    e <- ch$end[[i]] - 1L
+    if (nzchar(trimws(.bytes(body[[s]], 1L, ch$first_byte[[i]] - 1L))) ||
+        !grepl("^\\s*(#.*)?$", .bytes(body[[e]], ch$last_byte[[i]] + 1L))) {
+      return(NULL)
+    }
+    text[[ch$name[[i]]]] <- body[s:e]
+    body <- c(body[seq_len(s - 1L)], paste0(.merge_mark, ch$name[[i]]), body[-seq_len(e)])
+  }
+  list(lines = body, text = text)
+}
+
+# Mark lines back to the choices' lines in `text`; a mark `text` lacks is dropped.
+.unmask_chunk <- function(lines, text) {
+  out <- lapply(lines, function(l) {
+    if (startsWith(l, .merge_mark)) text[[substring(l, nchar(.merge_mark) + 1L)]] else l
+  })
+  as.character(unlist(out))
+}
+
+# The template's version of a region, commented out under a marker.
+.template_block <- function(why, lines) {
+  lines <- lines[!grepl("^#\\|", lines)]
+  c(paste("#", .edit_token(), why), if (length(lines)) paste0("# ", lines), "# (end of the template's version)")
+}
+
+.why_both <- paste("upgrade_job(): you and the template both changed the code above. The template's current",
+                   "version is below, commented out: keep yours, take it or combine them, then delete this block.")
+.why_removed <- paste("upgrade_job(): you changed the code above and the current template no longer has it:",
+                      "keep it or delete it, then delete this line.")
+.why_no_base <- paste("upgrade_job(): the template this job was copied from is not known, so this chunk keeps your",
+                      "code. The template's current chunk is below, commented out: compare them, then delete this block.")
+
+# .merge3()'s conflict regions resolved by the rule above. A region where both
+# sides hold only comments takes the study's, plus any template comment line
+# new since the base, unless the study had deleted a marker there.
+.resolve_conflicts <- function(m, text) {
+  lines <- m$lines
+  n <- 0L
+  is_comment <- function(x) all(grepl("^\\s*(#.*)?$", x) & !grepl("^#\\|", x))
+  token <- .edit_token()
+  for (k in rev(seq_len(nrow(m$conflicts)))) {
+    r <- lines[m$conflicts$start[[k]]:m$conflicts$end[[k]]]
+    at_base <- which(startsWith(r, "|||||||"))[1L]
+    at_tmpl <- which(r == "=======")[1L]
+    j <- r[seq_len(at_base - 2L) + 1L]
+    b <- r[seq_len(at_tmpl - at_base - 1L) + at_base]
+    t <- r[seq_len(length(r) - at_tmpl - 1L) + at_tmpl]
+    resolved <- if (is_comment(j) && is_comment(t)) {
+      resolved_marker <- any(grepl(token, b, fixed = TRUE)) && !any(grepl(token, j, fixed = TRUE))
+      if (resolved_marker) j else c(j, setdiff(t, c(b, j)))
+    } else {
+      n <- n + 1L
+      c(j, if (length(t)) .template_block(.why_both, .unmask_chunk(t, text)) else paste("#", token, .why_removed))
+    }
+    lines <- c(lines[seq_len(m$conflicts$start[[k]] - 1L)], resolved, lines[-seq_len(m$conflicts$end[[k]])])
+  }
+  list(lines = lines, conflicts = n)
+}
+
+# The staged template `new` with the study's code edits merged into its
+# `edit-*` and `optional-*` chunks. `bases` are the candidate texts the job was
+# copied from (.job_bases()); a chunk whose candidates disagree has no base.
+# Returns list(lines, regions): one row per chunk where the job's code was
+# carried or not merged, with its status and the number of marked conflicts.
+.merge_job <- function(old, new, bases = list()) {
+  any_case <- "edit-study-choices"
+  oc <- .qmd_chunks(old)
+  nc <- .qmd_chunks(new)
+  labels <- nc$label[!is.na(nc$label) & grepl("^(edit|optional)-", nc$label)]
+  labels <- unique(labels[labels %in% oc$label])
+  lower <- tryCatch(intersect(.job_choices(old, any_case)$name, .job_choices(new, any_case)$name),
+                    error = function(e) character())
+  keep <- function(n) grepl("^[A-Z][A-Z0-9_]*$", n) | n %in% lower
+  code <- function(x) x[!grepl("^\\s*(#.*)?$", x)]
+  regions <- data.frame(chunk = character(), status = character(), conflicts = integer())
+  # Bottom up, so each replacement leaves the earlier chunks' lines valid.
+  for (lab in rev(labels)) {
+    k <- which(nc$label == lab)[1L]
+    m_job <- .mask_chunk(.chunk_body(old, oc, lab), keep, any_case)
+    m_tmpl <- .mask_chunk(.chunk_body(new, nc, lab), keep, any_case)
+    if (identical(.chunk_body(old, oc, lab), .chunk_body(new, nc, lab))) next
+    if (is.null(m_job) || is.null(m_tmpl)) {
+      regions <- rbind(data.frame(chunk = lab, status = "not merged", conflicts = 0L), regions)
+      next
+    }
+    if (identical(m_job$lines, m_tmpl$lines)) next
+    base <- unique(lapply(bases, function(b) .chunk_body(b, .qmd_chunks(b), lab)))
+    base <- if (length(base) == 1L && !is.null(base[[1L]])) .mask_chunk(base[[1L]], keep, any_case)
+    no_base <- function() {
+      extra <- setdiff(names(m_tmpl$text), names(m_job$text))
+      c(m_job$lines, if (length(extra)) paste0(.merge_mark, extra),
+        .template_block(.why_no_base, .unmask_chunk(m_tmpl$lines, m_tmpl$text)))
+    }
+    if (is.null(base)) {
+      # Without a base only code can be told apart: comments are left to the
+      # template, and the study's notes above a choice to .upgrade_lines().
+      if (identical(code(m_job$lines), code(m_tmpl$lines))) next
+      lines <- no_base()
+      status <- "no base"
+      n <- 1L
+    } else {
+      if (identical(m_job$lines, base$lines)) next
+      m <- .merge3(m_job$lines, base$lines, m_tmpl$lines, "base", "template")
+      r <- .resolve_conflicts(m, m_tmpl$text)
+      lines <- r$lines
+      status <- "merged"
+      n <- r$conflicts
+    }
+    lines <- .unmask_chunk(lines, m_tmpl$text)
+    # Two sides' changes can each parse and not together; keep the study's then.
+    if (inherits(tryCatch(parse(text = lines), error = identity), "error")) {
+      lines <- .unmask_chunk(no_base(), m_tmpl$text)
+      status <- "not parsed"
+      n <- 1L
+    }
+    new <- c(new[seq_len(nc$open[[k]])], lines, new[-seq_len(nc$close[[k]] - 1L)])
+    regions <- rbind(data.frame(chunk = lab, status = status, conflicts = n), regions)
+  }
+  list(lines = new, regions = regions)
+}
+
+# The report's lines on the merged chunks.
+.merge_report <- function(regions) {
+  say <- function(r) {
+    switch(r$status,
+      merged = if (r$conflicts) {
+        paste0("your edits kept; ", r$conflicts, " place", if (r$conflicts > 1L) "s", " the template changed too, ",
+               "each with the template's version commented out below yours under a marker")
+      } else {
+        "your edits kept"
+      },
+      "no base" = paste("the template this job was copied from is not known, so your code was kept and the",
+                        "template's chunk is commented out below it under a marker"),
+      "not parsed" = paste("your edits and the template's did not parse together, so your code was kept and the",
+                           "template's chunk is commented out below it under a marker"),
+      "not merged" = "not merged, because a choice there shares a line with other code; it comes from the template"
+    )
+  }
+  rows <- vapply(seq_len(nrow(regions)), function(i) paste0("- `", regions$chunk[[i]], "`: ", say(regions[i, ])),
+                 character(1L))
+  c("## Code carried", "",
+    paste("Code in the `edit-*` and `optional-*` chunks is merged with the template the job was copied from. A",
+          "line only you changed is kept, a line only the template changed takes the template's text, and where",
+          "both changed yours is kept with the template's version commented out below it under a marker."), "",
+    if (length(rows)) rows else "None.", "")
+}

@@ -52,10 +52,20 @@
 #' Nothing is dropped silently. A choice the current template no longer has is
 #' written, commented out, at the end of the template's
 #' `edit-study-choices` chunk under a new `EDIT:` marker, so the job
-#' renders as a draft until someone decides. Prose and code outside the
-#' choices come from the current template, because without the template the
-#' job was copied from an analyst's edit cannot be told from the old
-#' template's text. The report lists every chunk that may hold such an edit.
+#' renders as a draft until someone decides.
+#'
+#' Code in the `edit-*` and `optional-*` chunks, such as `hz`'s Shape B in
+#' `edit-start`, is merged from three texts: the template the job was copied
+#' from, read from the job's stamp and the archive of template texts, the job,
+#' and the current template. A line only the study changed is kept, and a line
+#' only the template changed takes the template's text. Where both changed,
+#' the study's code is kept and the template's version is written below it,
+#' commented out under an `EDIT:` marker. Where the job's template cannot be
+#' found, as for a job scaffolded before add_job() stamped its jobs, a chunk
+#' whose code differs from the current template keeps the study's code, again
+#' with the template's chunk commented out under a marker. The report's Code
+#' carried section names each such chunk. Prose and the other chunks come from
+#' the current template, and the report lists every chunk that may hold an edit.
 #'
 #' A study's own comment above a choice, such as the reasons for leaving
 #' variables out of `PREDICTORS`, is carried with the choice and written
@@ -215,7 +225,12 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                                      qualifier = qualifier, open = FALSE))
   elig <- NULL
   if (is.null(split)) {
-    upgraded <- .upgrade_lines(old, readLines(staged, warn = FALSE), .template_prose(row$name[[1L]]))
+    # The study's code edits in `edit-*` and `optional-*` chunks are merged in
+    # first; its choices are then carried by name.
+    merged <- .merge_job(old, readLines(staged, warn = FALSE), .job_bases(old))
+    upgraded <- .upgrade_lines(old, merged$lines, .template_prose(row$name[[1L]]),
+                               merged = merged$regions$chunk[merged$regions$status != "not merged"])
+    upgraded$merge <- merged$regions
   } else {
     # The eligibility job: staged, and for a full fit written beside the vt-fit job.
     elig_staged <- if (split$eligibility_only) {
@@ -547,7 +562,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # ac's `grid` and hp's `years` are lower case and marked `EDIT:`, and were
 # replaced by the template's defaults (asked 2026-12-10). One that only one side
 # has stays code, which the report names, rather than a choice not placed.
-.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices") {
+.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices", merged = character()) {
   oc <- .job_choices(old, any_case)
   nc <- .job_choices(new, any_case)
   upper <- function(x) grepl("^[A-Z][A-Z0-9_]*$", x)
@@ -567,6 +582,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     own <- if (o$note_start < o$start) o$note_start:(o$start - 1L) else integer()
     own <- own[grepl("^\\s*#", old[own])]
     own <- own[!.comment_key(old[own]) %in% c(.comment_key(out[above]), prose[[o$chunk]])]
+    # A merged chunk has the study's comments already, where the study wrote them.
+    if (o$chunk %in% merged) own <- integer()
     comments[[carry$name[[i]]]] <- own
     if (!o$marker) {
       # Resolved in the old job, so resolved here.
@@ -839,9 +856,10 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                ifelse(u$unplaced$duplicated, " (assigned more than once in the old job)", ""), recycle0 = TRUE)), "",
     "## New", "", "In the current template only, left at its default.", "",
     lst(paste0("`", u$new, "`", recycle0 = TRUE)), "",
+    if (!is.null(u$merge)) .merge_report(u$merge),
     "## Review", "",
-    "Code outside the choices comes from the current template. These chunks of the old job may hold an ",
-    "edit of your own; compare them with the old job.", "",
+    "Code outside the choices and the chunks merged above comes from the current template. These chunks of the ",
+    "old job may hold an edit of your own; compare them with the old job.", "",
     lst(review), "",
     "## Markers left", "", lst(paste0("line ", markers, recycle0 = TRUE)), ""
   )

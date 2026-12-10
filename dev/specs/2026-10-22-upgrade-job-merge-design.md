@@ -1,6 +1,6 @@
 # upgrade_job(): carry every study edit by a three-way merge
 
-Status: **design merged 2026-10-22 (#384).** John settled questions 2 (an R diff3, no git at run time) and
+Status: **built 2026-12-10** for `edit-*` and `optional-*` chunks, with a conflict kept as the study's code and the template's version commented below it under a marker rather than as diff3 markers (John). **Design merged 2026-10-22 (#384).** John settled questions 2 (an R diff3, no git at run time) and
 4 (it opens the next minor) the same day, then 1 (no pristine copy) and 3 (dated names for `migrate_job()`):
 **approved, all four questions settled.** Supersedes decisions 4 ("prose is not carried") and 5 (fixed
 backup name) of [`2026-10-12-upgrade-job-design.md`](2026-10-12-upgrade-job-design.md), and takes up the
