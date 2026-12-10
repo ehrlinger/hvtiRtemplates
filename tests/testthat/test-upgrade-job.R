@@ -1,7 +1,7 @@
 # The one file in the job folder's _archive/ that matches, by the job's stem;
 # upgrade_job() names both files <stem>.<stamp>.
 archived <- function(job, suffix) {
-  f <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]qmd$", "", basename(job)), ".*", suffix)))
+  f <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]qmd$", "", basename(job)), ".[0-9]*", suffix)))
   stopifnot(length(f) == 1L)
   f
 }
