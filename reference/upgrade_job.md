@@ -108,7 +108,17 @@ the patients the old one did. A job that judged eligibility alone, with
 `vt-survival_fit` job is written. The split refuses when a
 `vt-eligibility` job of that name exists.
 
-A message says what happened and, after an upgrade, names both archived
+A job with a runner beside it, such as `bh` or `hm`, has its runner
+upgraded with it. A runner's choices are its top-level upper-case
+assignments, such as `N_BOOT <- 20L`, and each is carried, left open or
+set aside under a marker as a job's is; every other line comes from the
+template's current runner. The old runner goes to `_archive` under the
+job's stamp, and the report gains a Runner section. A job with no runner
+gets the template's, as
+[`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+gives it, and a runner the template no longer has is left as it is.
+
+A message says what happened and, after an upgrade, names the archived
 files. A job the upgrade would not change is left alone: the message
 says so, and no new pair is added to `_archive`. A pair an older upgrade
 left beside the job still moves there. A job holding code outside its
