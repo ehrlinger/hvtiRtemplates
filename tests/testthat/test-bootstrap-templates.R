@@ -352,7 +352,8 @@ test_that("a runner and report keyed on MRN save no MRN in any file", {
     # The ID fell back to MRN, and the runner and the report both read it.
     expect_identical(run$env$.sel$id, "mrn", info = prefix)
     expect_true("mrn" %in% names(run$env$d), info = prefix)
-    expect_setequal(list.files(run$dir), paste0(prefix, c(".rds", "-report.rds")))
+    # bl alone also saves its carried-forward list, which the MRN search below covers too.
+    expect_setequal(list.files(run$dir), paste0(prefix, c(".rds", "-report.rds", if (prefix == "bl") "-selection.rds")))
     expect_identical(rf_files_holding(run$dir, run$data$MRN), character(), info = prefix)
     # The search finds what is there: every MRN in the data the report read.
     read <- serialize(run$env$d, NULL)
