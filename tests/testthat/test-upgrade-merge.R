@@ -91,6 +91,9 @@ test_that("a merged chunk with a marked conflict still parses", {
   m <- .merge_job(job, tmpl, list(exact = list(base)))
   expect_no_error(parse(text = m$lines[3:(length(m$lines) - 1L)]))
   expect_true(all(c("f(", "  2") %in% m$lines))
+  # The template's `h(` is beside the study's edit, so it is marked, not applied.
+  expect_false("h(" %in% m$lines)
+  expect_identical(m$regions$conflicts, 1L)
 })
 
 test_that("upgrade_job() keeps an hz job's Shape B and its alternative model", {
