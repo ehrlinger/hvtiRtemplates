@@ -68,13 +68,12 @@
     }
     c_stat <- if (distinct >= 2L && length(unique(y[seen])) == 2L) {
       # A continuous variable is scored by its own value, in whichever direction separates. A categorical one
-      # is scored by its value's share of the second group among the OTHER patients holding that value, so no
-      # patient's own group enters their score: an ordering learned on the same patients would make noise in
-      # a variable of many rare values look like perfect separation. A value held by one patient carries no
-      # information and scores the overall share, a tie. Leaving a patient out pulls their score away from
-      # their own group, so this C errs low, never high.
+      # is scored by its value's share of the second group, after pooling the values fewer than sparse_n
+      # patients hold into one: a value seen once or twice would otherwise score its own patients' groups, and
+      # many such values would add up to a separation that is only noise. The C is apparent, in-sample, so it
+      # is a screen for a question, not an estimate of discrimination.
       if (categorical) {
-        .dc_screen_c(.dc_screen_loo_share(as.character(xg[seen]), y[seen]), y[seen])
+        .dc_screen_c(.dc_screen_pooled_share(as.character(xg[seen]), y[seen], sparse_n), y[seen])
       } else {
         c1 <- .dc_screen_c(xg[seen], y[seen])
         max(c1, 1 - c1)
@@ -109,12 +108,13 @@
   list(table = table, levels = labels, n = c(sum(y == 0L), sum(y == 1L)), group_missing = sum(!keep))
 }
 
-# Each patient's share of the second group among the other patients holding the same value, or the
-# overall share where no other patient holds it.
-.dc_screen_loo_share <- function(x, y) {
+# Each patient's share of the second group among the patients holding the same value, with the values
+# fewer than min_n patients hold pooled into one.
+.dc_screen_pooled_share <- function(x, y, min_n) {
   n <- stats::ave(y, x, FUN = length)
-  s <- stats::ave(y, x, FUN = sum)
-  ifelse(n > 1L, (s - y) / pmax(n - 1L, 1L), mean(y))
+  # Every real value gains a prefix, so the pooled group cannot share a name with one.
+  pooled <- ifelse(n < min_n, "rare", paste0("value=", x))
+  stats::ave(y, pooled)
 }
 
 .dc_screen_vars <- function(groups, kind) {

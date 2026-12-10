@@ -308,19 +308,32 @@ test_that("a named but empty section screens nothing and does not stop", {
   expect_identical(nrow(none$table), 0L)
 })
 
-test_that("a categorical C is scored leave-one-out, so many rare values do not fake a surrogate", {
-  # Alternating groups and a different value for every patient: in-sample, each value's share is its
-  # patient's own group, C = 1. Leave-one-out, no value tells anything.
+test_that("a categorical C pools rare values, so many of them do not fake a surrogate", {
+  # Alternating groups and a different value for every patient: scored on its own values, each value's
+  # share is its patient's own group, C = 1. Pooled, no value tells anything.
   d <- data.frame(g = rep(0:1, 5), id_like = paste0("v", 1:10))
   tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "id_like"), list())$table
   expect_identical(tab$c, 0.5)
   expect_false(grepl("surrogate", tab$flags, fixed = TRUE))
-  # Rare values among common ones: the pairs and singletons add no separation beyond the common values'.
+  # Rare values among common ones: the pooled rare values add no separation.
   d <- data.frame(g = c(rep(0:1, 10), 0, 1, 1, 0),
                   cat = c(rep(c("a", "b"), each = 10), "r1", "r2", "r3", "r3"))
   tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "cat"), list())$table
-  expect_lt(tab$c, 0.9)
+  expect_identical(tab$c, 0.5)
   expect_false(grepl("surrogate", tab$flags, fixed = TRUE))
+})
+
+test_that("a categorical C is 0.5 for balanced values and flags a 90/10 split", {
+  # Two values, each 10 treated and 10 untreated: no association.
+  d <- data.frame(g = rep(0:1, 20), cat = rep(c("A", "B"), each = 20))
+  tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "cat"), list())$table
+  expect_identical(tab$c, 0.5)
+  expect_false(grepl("surrogate", tab$flags, fixed = TRUE))
+  # 90 treated and 10 untreated hold A, 10 and 90 hold B: the value alone classifies 90% correctly.
+  d <- data.frame(g = c(rep(1, 90), rep(0, 10), rep(1, 10), rep(0, 90)), cat = rep(c("A", "B"), each = 100))
+  tab <- hvtiRtemplates:::.dc_screen(d, "g", list(Demography = "cat"), list())$table
+  expect_equal(tab$c, 0.9)
+  expect_match(tab$flags, "surrogate?", fixed = TRUE)
 })
 
 test_that("a variable that separates the groups is flagged a surrogate", {

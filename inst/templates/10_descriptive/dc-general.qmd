@@ -506,9 +506,11 @@ work first. Each column answers one question.
 - **c**: the C-statistic of the variable alone against the group, 0.5 for no
   separation and 1 for complete separation. A continuous variable is ordered by
   its own value, in whichever direction separates. A categorical one scores each
-  patient by the share of the second group among the *other* patients with the
-  same value, so a value only one patient holds says nothing, and many rare values
-  cannot add up to a separation that is only noise; this C errs low. A variable at
+  patient by the share of the second group among patients with the same value,
+  after pooling the values fewer than `SPARSE_N` patients hold into one, so many
+  rare values cannot add up to a separation that is only noise. The C is apparent,
+  measured on the patients it was learned from, so it can run a little high for a
+  variable of many values; read it as a screen, not as discrimination. A variable at
   `SURROGATE_C` or above may nearly determine the group: it may be part of how the
   treatment was defined, or recorded because of it, and then it would leave no
   overlap for a propensity score. A *surrogate?* flag is a question for the
