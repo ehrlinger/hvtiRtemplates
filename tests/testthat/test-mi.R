@@ -250,7 +250,8 @@ test_that("lm-propensity_binary prints the same list beside PREDICTORS", {
   env$.provenance_data <- list()
   env$job_data <- list(record = structure(list(), selection = list(analysis_set = NULL, where = character())))
   src <- readLines(template_path("lm", "propensity_binary"), warn = FALSE)
-  # knit_child() opens the default device when none is open; give it one of its own.
+  # knit_child() can open the default device; any device opened here writes no file.
+  withr::local_options(device = function(...) grDevices::pdf(NULL))
   withr::local_pdf(tempfile(fileext = ".pdf"))
   knitr::knit_code$restore()
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "bl-selection")), envir = env))  # nolint: object_usage_linter.
