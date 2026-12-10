@@ -216,15 +216,74 @@ test_that("a marker still open in the old job stays open when the template has n
   expect_true(grepl(token, out[[i - 1L]], fixed = TRUE))
 })
 
-test_that("code in an edit chunk other than its choices is reported, not dropped unseen", {
+test_that("a lower-case choice in edit-study-choices is carried when the template has it", {
+  # Asked 2026-12-10: upgrading an hz job put the template's phases and theta0 back.
+  old <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)",
+           "stray <- 1", ".hidden <- 9", "DATASET <- \"x\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 2", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 1)", "theta0 <- c(a = 1, b = 1)",
+           ".hidden <- 0", "fresh <- 0", "DATASET <- \"built\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 3", "```")
+  u <- .upgrade_lines(old, new)
+  expect_identical(u$lines[3:5], c("phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)"))
+  expect_true(".hidden <- 0" %in% u$lines)
+  expect_true("fresh <- 0" %in% u$lines)
+  # Only the study-choices chunk reads lower case: edit-start is still code.
+  expect_true("theta0 <- theta0 * 3" %in% u$lines)
+  # A lower-case name only one side has is code, not a choice set aside.
+  expect_false(any(grepl("stray", u$lines, fixed = TRUE)))
+  expect_identical(sort(u$carried), c("DATASET", "phases", "theta0"))
+  expect_identical(nrow(u$unplaced), 0L)
+  expect_identical(u$new, character())
+  # A runner reads upper case only.
+  r <- .upgrade_runner_lines(c("fit <- 2", "N <- 3"), c("fit <- 1", "N <- 1"))
+  expect_identical(r$lines, c("fit <- 1", "N <- 3"))
+})
+
+test_that("upgrade_job() keeps an hz job's phases and starting values", {
+  root <- migration_study_fixture()
+  job <- add_job("hz", "dead", "hz", root = root, open = FALSE)
+  lines <- readLines(job)
+  token <- paste0("ED", "IT", ":")
+  at <- grep("^phases <- list\\($", lines)
+  expect_length(at, 1L)
+  end <- at + which(lines[-seq_len(at)] == ")")[[1L]]
+  lines <- c(lines[seq_len(at - 1L)],
+             "phases <- list(", "  early = hzr_phase(\"cdf\", t_half = 0.2, nu = 1, m = 0, fixed = \"m\"),",
+             "  constant = hzr_phase(\"constant\")", ")", lines[-seq_len(end)])
+  at <- grep("^theta0 <- hvtiRtemplates:::", lines)
+  expect_length(at, 1L)
+  end <- at + which(!grepl("^\\s", lines[-seq_len(at)]))[[1L]] - 1L
+  lines <- c(lines[seq_len(at - 1L)], "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)",
+             lines[-seq_len(end)])
+  lines <- sub(paste0("^# ", token, " phases and the fixed set on each."), "# phases and the fixed set on each.", lines)
+  writeLines(lines, job)
+  local_template_moved()
+  upgraded <- upgrade_job(job, open = FALSE)
+  out <- readLines(upgraded)
+  at <- grep("^phases <- list\\($", out)
+  expect_identical(out[at + 1:2], lines[grep("^phases <- list\\($", lines) + 1:2])
+  expect_identical(grep("^theta0 <- hvtiRtemplates", out, value = TRUE),
+                   "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)")
+  expect_true("# phases and the fixed set on each." %in% out)
+  report <- readLines(upgrade_report(upgraded))
+  carried <- report[seq(which(report == "## Carried"), which(report == "## Not placed"))]
+  expect_true(all(c("- `phases`", "- `theta0`") %in% carried))
+  expect_false(any(grepl("`edit-study-choices`.*code other than its choices differs", report)))
+})
+
+test_that("code in an edit chunk of an unstamped job is kept, with the template's chunk flagged", {
+  # Asked 2026-12-10: such code used to come from the template and be named in the report only.
   root <- migration_study_fixture()
   path <- old_rfs_job(root)
   lines <- readLines(path)
   i <- grep("^NTREE <- ", lines)
   lines <- append(lines, "d <- subset(d, age >= 18)", after = i)
   writeLines(lines, path)
-  report <- readLines(upgrade_report(upgrade_job(path)))
-  expect_true(any(grepl("`edit-study-choices`.*code other than its choices differs", report)))
+  upgraded <- upgrade_job(path)
+  expect_true("d <- subset(d, age >= 18)" %in% readLines(upgraded))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("^- `edit-study-choices`: the template this job was copied from is not known", report)))
 })
 
 test_that("two statements on one line carry only the choice the template has", {
@@ -492,19 +551,23 @@ nb_stopgap_job <- function(root, helper_in) {
 }
 
 test_that("upgrading a job with a hand-added progress stopgap leaves the template's one reporter", {
+  # A helper the study defined in an edit chunk is the study's code, and is kept (asked 2026-12-10); the
+  # call to it was in the template's `fit` chunk, which the template's text replaces.
   for (helper_in in c("edit", "fit")) {
     root <- migration_study_fixture()
     job <- nb_stopgap_job(root, helper_in)
     stopifnot(any(grepl(".bm_progress", readLines(job), fixed = TRUE)))
     upgraded <- readLines(upgrade_job(job))
     code <- upgraded[!grepl("^\\s*#", upgraded)]
-    # No stopgap runs: the helper and the call to it are gone from the code.
-    expect_false(any(grepl(".bm_progress", code, fixed = TRUE)), info = helper_in)
+    # No stopgap runs: nothing calls the helper, and only a helper in an edit chunk is kept.
+    expect_false(any(grepl('get(".bm_progress")', code, fixed = TRUE)), info = helper_in)
+    expect_identical(sum(grepl(".bm_progress", code, fixed = TRUE)), if (helper_in == "edit") 1L else 0L,
+                     info = helper_in)
     # The boostmtree() call reports once, through the job.
     expect_identical(sum(grepl("progress = ", code, fixed = TRUE)), 1L, info = helper_in)
     expect_identical(length(grep('progress = get(".job")$progress("iteration")', code, fixed = TRUE)), 1L, info = helper_in)
     # Nothing is left as a comment that could be uncommented into a second reporter either.
-    expect_false(any(grepl(".bm_progress", upgraded, fixed = TRUE)), info = helper_in)
+    expect_false(any(grepl('get(".bm_progress")', upgraded, fixed = TRUE)), info = helper_in)
   }
 })
 
@@ -708,6 +771,9 @@ test_that("an older template's wording above a choice is template prose, and is 
   root <- migration_study_fixture()
   job <- add_job("vp", "dead", "svd", root = root, qualifier = "fit")
   with_rationale(job, note = c(sub("^# EDIT: ", "# ", old_wording), rationale))
+  # Unstamped, as a job from that older text would be: its stamp would name that text as the base, and the
+  # merge would then drop the old wording itself.
+  writeLines(grep("^<!-- hvtiRtemplates: ", readLines(job), value = TRUE, invert = TRUE), job)
   upgraded <- readLines(upgrade_job(job))
   expect_false(any(grepl("as an older template worded them", upgraded)))
   at <- grep("^PREDICTORS <- ", upgraded)
@@ -727,9 +793,10 @@ test_that("a study's comment set off from its choice by a blank line is carried,
   lines <- c(lines[seq_len(top)], rationale, "", lines[(top + 1L):(i - 1L)], "", lines[-seq_len(i - 1L)])
   writeLines(lines, job)
   upgraded <- readLines(upgrade_job(job))
-  at <- grep("^PREDICTORS <- ", upgraded)
-  expect_identical(upgraded[at - 2:1], rationale)
-  expect_length(grep("^# Study note:", upgraded), 1L)
+  # The merge keeps it where the study wrote it, above the template's comment.
+  at <- grep("^# Study note:", upgraded)
+  expect_length(at, 1L)
+  expect_identical(upgraded[at + 0:2], c(rationale, ""))
   report <- readLines(upgrade_report(job))
   expect_true(any(grepl(paste0("^- `PREDICTORS`, old lines ", top + 1L, ", ", top + 2L, ": comment .*, carried$"),
                         report)))

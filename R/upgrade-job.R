@@ -40,7 +40,10 @@
 #' The template is read from the job's file name, in either spelling
 #' [add_job()] has used. A study's choices are the top-level
 #' assignments to an upper-case name, such as `DATASET <- "built"`, in the
-#' job's `edit-*` chunks. Each choice the current template also has
+#' job's `edit-*` chunks. In the `edit-study-choices` chunk an assignment to
+#' a lower-case name is a choice too, when the current template's chunk also
+#' has it: `hz`'s `phases` and `theta0`, `ac`'s `grid` and `labs`, `hp`'s
+#' `years` and `t_max`. Each choice the current template also has
 #' replaces the template's assignment, its source text unchanged, multi-line
 #' values included. `SUBJECT` and `TYPE` are not carried: the file
 #' name owns them. Where the job had resolved a choice's `EDIT:` marker,
@@ -49,10 +52,20 @@
 #' Nothing is dropped silently. A choice the current template no longer has is
 #' written, commented out, at the end of the template's
 #' `edit-study-choices` chunk under a new `EDIT:` marker, so the job
-#' renders as a draft until someone decides. Prose and code outside the
-#' choices come from the current template, because without the template the
-#' job was copied from an analyst's edit cannot be told from the old
-#' template's text. The report lists every chunk that may hold such an edit.
+#' renders as a draft until someone decides.
+#'
+#' Code in the `edit-*` and `optional-*` chunks, such as `hz`'s Shape B in
+#' `edit-start`, is merged from three texts: the template the job was copied
+#' from, read from the job's stamp and the archive of template texts, the job,
+#' and the current template. A line only the study changed is kept, and a line
+#' only the template changed takes the template's text. Where both changed,
+#' the study's code is kept and the template's version is written below it,
+#' commented out under an `EDIT:` marker. Where the job's template cannot be
+#' found, as for a job scaffolded before add_job() stamped its jobs, a chunk
+#' whose code differs from the current template keeps the study's code, again
+#' with the template's chunk commented out under a marker. The report's Code
+#' carried section names each such chunk. Prose and the other chunks come from
+#' the current template, and the report lists every chunk that may hold an edit.
 #'
 #' A study's own comment above a choice, such as the reasons for leaving
 #' variables out of `PREDICTORS`, is carried with the choice and written
@@ -212,7 +225,14 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                                      qualifier = qualifier, open = FALSE))
   elig <- NULL
   if (is.null(split)) {
-    upgraded <- .upgrade_lines(old, readLines(staged, warn = FALSE), .template_prose(row$name[[1L]]))
+    # The study's code edits in `edit-*` and `optional-*` chunks are merged in
+    # first; its choices are then carried by name.
+    staged_lines <- readLines(staged, warn = FALSE)
+    merged <- .merge_job(old, staged_lines, .job_bases(old, row$name[[1L]]))
+    upgraded <- .upgrade_lines(old, merged$lines, .template_prose(row$name[[1L]]),
+                               merged = merged$regions$chunk,
+                               template = staged_lines)
+    upgraded$merge <- merged$regions
   } else {
     # The eligibility job: staged, and for a full fit written beside the vt-fit job.
     elig_staged <- if (split$eligibility_only) {
@@ -417,12 +437,14 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 }
 
 # A study's choices: top-level `NAME <- value` in `edit-*` chunks, with NAME
-# upper case. A data frame of name, chunk, the assignment's first and last line
-# and its first and last byte on them (two statements can share a line), and
+# upper case. In the chunks `any_case` names, a lower-case name counts too, as
+# hz's `phases` and `theta0` do; a name that starts with `.` never does. A
+# data frame of name, chunk, the assignment's first and last line and its
+# first and last byte on them (two statements can share a line), and
 # whether an EDIT marker sits on its lines or in the comment block above.
 # `block_start` is that block's first line; `note_start` is the first comment
 # line above it, blank lines between, back to the code before the choice.
-.job_choices <- function(lines) {
+.job_choices <- function(lines, any_case = character()) {
   chunks <- .qmd_chunks(lines)
   chunks <- chunks[!is.na(chunks$label) & startsWith(chunks$label, "edit-"), , drop = FALSE]
   empty <- data.frame(name = character(), chunk = character(), start = integer(), end = integer(),
@@ -443,7 +465,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
         return(NULL)
       }
       name <- as.character(e[[2L]])
-      if (!grepl("^[A-Z][A-Z0-9_]*$", name) || name %in% c("SUBJECT", "TYPE")) return(NULL)
+      pattern <- if (chunks$label[[i]] %in% any_case) "^[A-Za-z][A-Za-z0-9_.]*$" else "^[A-Z][A-Z0-9_]*$"
+      if (!grepl(pattern, name) || name %in% c("SUBJECT", "TYPE")) return(NULL)
       start <- first - 1L + refs[[j]][[1L]]
       end <- first - 1L + refs[[j]][[3L]]
       above <- start - 1L
@@ -535,9 +558,20 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # template's archived comment lines by chunk, from .template_prose(): a comment
 # line above a carried choice that is in neither it nor the current template's
 # comment there is the study's, and is carried with the choice.
-.upgrade_lines <- function(old, new, prose = list()) {
-  oc <- .job_choices(old)
-  nc <- .job_choices(new)
+#
+# A lower-case assignment in `edit-study-choices` is a choice when the old job
+# and the current template both have it: hz's model, `phases` and `theta0`,
+# ac's `grid` and hp's `years` are lower case and marked `EDIT:`, and were
+# replaced by the template's defaults (asked 2026-12-10). One that only one side
+# has stays code, which the report names, rather than a choice not placed.
+.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices", merged = character(),
+                           template = new) {
+  oc <- .job_choices(old, any_case)
+  nc <- .job_choices(new, any_case)
+  upper <- function(x) grepl("^[A-Z][A-Z0-9_]*$", x)
+  shared <- intersect(oc$name, nc$name)
+  oc <- oc[upper(oc$name) | oc$name %in% shared, , drop = FALSE]
+  nc <- nc[upper(nc$name) | nc$name %in% shared, , drop = FALSE]
   carry <- nc[nc$name %in% oc$name[!oc$duplicated] & !nc$duplicated, , drop = FALSE]
   token <- .edit_token()
   out <- new
@@ -550,8 +584,17 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     above <- if (n$block_start < n$start) n$block_start:(n$start - 1L) else integer()
     own <- if (o$note_start < o$start) o$note_start:(o$start - 1L) else integer()
     own <- own[grepl("^\\s*#", old[own])]
-    own <- own[!.comment_key(old[own]) %in% c(.comment_key(out[above]), prose[[o$chunk]])]
-    comments[[carry$name[[i]]]] <- own
+    if (o$chunk %in% merged) {
+      # A merged chunk has the study's comments already, where the study wrote
+      # them: they are named for review, and not written a second time.
+      body <- .chunk_body(template, .qmd_chunks(template), o$chunk)
+      own <- own[!.comment_key(old[own]) %in% c(.comment_key(body), prose[[o$chunk]])]
+      comments[[carry$name[[i]]]] <- own
+      own <- integer()
+    } else {
+      own <- own[!.comment_key(old[own]) %in% c(.comment_key(out[above]), prose[[o$chunk]])]
+      comments[[carry$name[[i]]]] <- own
+    }
     if (!o$marker) {
       # Resolved in the old job, so resolved here.
       out[above] <- sub(paste0(token, "\\s*"), "", out[above])
@@ -687,7 +730,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # runner lacks is carried, and the report names it.
 .upgrade_runner_lines <- function(old, new) {
   wrap <- function(x) c("```{r}", "#| label: edit-study-choices", x, "```")
-  u <- .upgrade_lines(wrap(old), wrap(new))
+  u <- .upgrade_lines(wrap(old), wrap(new), any_case = character())
   u$lines <- u$lines[3:(max(which(u$lines == "```")) - 1L)]
   u$unplaced$start <- u$unplaced$start - 2L
   u
@@ -823,9 +866,10 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                ifelse(u$unplaced$duplicated, " (assigned more than once in the old job)", ""), recycle0 = TRUE)), "",
     "## New", "", "In the current template only, left at its default.", "",
     lst(paste0("`", u$new, "`", recycle0 = TRUE)), "",
+    if (!is.null(u$merge)) .merge_report(u$merge),
     "## Review", "",
-    "Code outside the choices comes from the current template. These chunks of the old job may hold an ",
-    "edit of your own; compare them with the old job.", "",
+    "Code outside the choices and the chunks merged above comes from the current template. These chunks of the ",
+    "old job may hold an edit of your own; compare them with the old job.", "",
     lst(review), "",
     "## Markers left", "", lst(paste0("line ", markers, recycle0 = TRUE)), ""
   )

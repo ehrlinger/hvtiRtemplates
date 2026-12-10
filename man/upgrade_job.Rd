@@ -39,7 +39,10 @@ its template without re-entering every choice by hand.
 The template is read from the job's file name, in either spelling
 \code{\link[=add_job]{add_job()}} has used. A study's choices are the top-level
 assignments to an upper-case name, such as \code{DATASET <- "built"}, in the
-job's \verb{edit-*} chunks. Each choice the current template also has
+job's \verb{edit-*} chunks. In the \code{edit-study-choices} chunk an assignment to
+a lower-case name is a choice too, when the current template's chunk also
+has it: \code{hz}'s \code{phases} and \code{theta0}, \code{ac}'s \code{grid} and \code{labs}, \code{hp}'s
+\code{years} and \code{t_max}. Each choice the current template also has
 replaces the template's assignment, its source text unchanged, multi-line
 values included. \code{SUBJECT} and \code{TYPE} are not carried: the file
 name owns them. Where the job had resolved a choice's \verb{EDIT:} marker,
@@ -48,10 +51,20 @@ the upgraded job drops the template's marker for it too.
 Nothing is dropped silently. A choice the current template no longer has is
 written, commented out, at the end of the template's
 \code{edit-study-choices} chunk under a new \verb{EDIT:} marker, so the job
-renders as a draft until someone decides. Prose and code outside the
-choices come from the current template, because without the template the
-job was copied from an analyst's edit cannot be told from the old
-template's text. The report lists every chunk that may hold such an edit.
+renders as a draft until someone decides.
+
+Code in the \verb{edit-*} and \verb{optional-*} chunks, such as \code{hz}'s Shape B in
+\code{edit-start}, is merged from three texts: the template the job was copied
+from, read from the job's stamp and the archive of template texts, the job,
+and the current template. A line only the study changed is kept, and a line
+only the template changed takes the template's text. Where both changed,
+the study's code is kept and the template's version is written below it,
+commented out under an \verb{EDIT:} marker. Where the job's template cannot be
+found, as for a job scaffolded before add_job() stamped its jobs, a chunk
+whose code differs from the current template keeps the study's code, again
+with the template's chunk commented out under a marker. The report's Code
+carried section names each such chunk. Prose and the other chunks come from
+the current template, and the report lists every chunk that may hold an edit.
 
 A study's own comment above a choice, such as the reasons for leaving
 variables out of \code{PREDICTORS}, is carried with the choice and written
