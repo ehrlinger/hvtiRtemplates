@@ -41,12 +41,13 @@ never saw. **It does not run the screen and it does not fit the final model.**
 A companion runner screens; the companion `lm` job fits the multivariable
 model.
 
-⚠️ `bl` and `lm` are **parallel analyses, not a pipeline.** `%bootreg` and the
-model job were parallel in SAS and these jobs reproduce that. Do not describe
-this job's retained set as what `lm` fits, and do not write a handoff file for
-it — an earlier study report did both for the hazard pair, and nothing read the
-file. A reader who believes the claim will assume the `lm` model was screened
-for reliability first. It was not.
+In the propensity matching path `bl` comes first. Its list of what goes
+forward, the reliable single variables, the members chosen from each cluster
+and the variables carried regardless, is saved as `bl-selection.rds`, and the
+`mi` and `lm-propensity_binary` jobs in the same set print it beside the
+columns they impute and model. The list informs those jobs and does not set
+them: each fits only what its own study choices name, and its report says
+where the two differ.
 
 A selection frequency is an estimate, not a count of something fixed. Every
 table below is built to keep that visible, because the decision this job exists
@@ -202,6 +203,20 @@ PHASE_OF <- NULL
 CLUSTERS <- list(
   Age = c("age", "ln_age")
 )
+
+# EDIT: what goes forward to the imputation (mi) and the propensity model
+# (lm-propensity_binary). A variable retained at RETAIN_PCT that belongs to no
+# cluster above goes forward on its own. A cluster goes forward through the
+# members you choose for it here, named by cluster: the screen reports how
+# often a replicate kept ANY of Age's forms, not which one the model should
+# carry, so the choice is yours. A cluster the screen kept and CARRY leaves out
+# is listed in the report, so leaving one out is a decision you can see.
+# For example, CARRY <- list(Age = "age") carries age from the Age cluster.
+CARRY <- list()
+
+# EDIT: variables carried forward whatever the screen did: the common
+# demographics and anything the group always considers, such as "female".
+FORCE <- character()
 
 # Correlation cutoff for near-duplicate candidates.
 COLLINEAR_R <- 0.99
@@ -776,6 +791,35 @@ factor-coded binaries are invisible to it. This report has no coercion table of
 its own, so check how your runner coded them before reading an empty result as
 an absence of collinearity.
 
+## Carried forward
+
+What goes forward to the imputation and the propensity model: every candidate
+retained at `r RETAIN_PCT`% that belongs to no declared cluster, the members
+`CARRY` chose for each cluster, and the variables `FORCE` names. The SAS
+summary job ended with this list written as comments; here it is saved as
+`bl-selection.rds`, which `mi` and `lm-propensity_binary` in the same set print
+beside the columns they impute and model. It informs those lists and does not
+set them: each job models only what its own study choices name.
+
+```{r}
+#| label: tbl-carried
+#| tbl-cap: "The variables carried forward to imputation and model building"
+# A list from an incomplete pool says so, and mi and lm-propensity_binary print it as provisional.
+carried <- hvtiRtemplates:::.bl_selection(freq, CLUSTERS, clusters, CARRY, FORCE, RETAIN_PCT, bag$n_boot,
+                                          complete = is.null(.shortfall))
+if (length(carried$unpicked)) {
+  warning("The screen kept the ", paste(carried$unpicked, collapse = ", "), " cluster at ", RETAIN_PCT,
+          "% or more and CARRY chooses no member of it, so it is not carried forward.", call. = FALSE)
+}
+knitr::kable(carried$selection, digits = c(0, 0, 1), col.names = c("Variable", "Reason", "Selected (%)"))
+```
+
+Selected is each variable's own frequency. A member chosen from a cluster can
+sit below the cutoff on its own, so its reason gives the cluster's frequency,
+which is what carried it, and says when the screen did not keep the cluster at
+all. A blank under Selected is a variable the screen never offered: one `FORCE`
+carries without a bootstrap behind it.
+
 ## Figure
 
 ```{r}
@@ -806,12 +850,10 @@ save_figure(.fig, "bl-frequencies", height = 7)
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# There is deliberately NO handoff file here -- no selection_bl.csv, no
-# retained set written for `lm` to read. `bl` and `lm` are parallel analyses,
-# and the study report that wrote such a file for the hazard pair also claimed
-# the model fits what the screen retained. Nothing read the file, and the claim
-# was not true. A file whose existence implies a dependency that does not exist
-# is worse than no file.
+# Two files. bl-report.rds is the screen's report. bl-selection.rds is the
+# carried-forward list above, which mi and lm-propensity_binary read: in the
+# matching path bl comes first and its list goes forward. Neither job fits
+# what the file says; each prints it beside its own choices.
 
 # NOT <BOOT_PREFIX>.rds. The run's INPUT is that name, so writing the report there
 # overwrites the screen it just read. BOOT_PREFIX is an edit point, so a study
@@ -836,6 +878,15 @@ report <- hvtiRtemplates:::.attach_handoff_lineage(
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
 )
 saveRDS(report, report_file)
+
+# The carried-forward list, for mi and lm-propensity_binary to print beside
+# their own lists. It carries the screen's lineage, so either report names the
+# screen behind the list it printed.
+carried <- hvtiRtemplates:::.attach_handoff_lineage(
+  carried, data = .provenance_data, artifacts = .provenance_artifacts,
+  analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
+)
+saveRDS(carried, set_path("estimates", "bl-selection.rds"))
 ```
 
 ```{r}

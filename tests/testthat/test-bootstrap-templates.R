@@ -172,6 +172,29 @@ test_that("each boot_select() report prints the SAS summary job's two tables ove
   }
 })
 
+test_that("bl saves its carried-forward list, with the screen's lineage, for mi and lm-propensity_binary", {
+  data <- rf_mrn_data(id = "ccfid")
+  boot_skip_unless_stack("bl")
+  root <- rf_study(data)
+  dir <- boot_run_runner("bl", root, new.env(parent = globalenv()))
+  env <- boot_report("bl", boot_env(root), choices = list(FORCE = "female"))
+  saved <- readRDS(file.path(dir, "bl-selection.rds"))
+  # The reason gives the cluster's frequency, kept or not at 50% on this small screen.
+  expect_identical(saved$selection$variable[startsWith(saved$selection$reason, "chosen from cluster Age, ")], "age")
+  expect_true(saved$complete)
+  expect_true("female" %in% saved$selection$variable)
+  expect_identical(saved$n_boot, env$bag$n_boot)
+  expect_identical(attr(saved, "hvti_provenance")$selection, env$.sel)
+  # A CARRY naming a variable outside its cluster stops the report before anything is saved.
+  expect_error(boot_report("bl", boot_env(root), choices = list(CARRY = list(Age = "female"))),
+               "^CARRY\\$Age names female, which is not a member of the Age cluster")
+  # A cluster the screen kept with no member chosen is not carried, and the report warns, naming it.
+  # A cutoff of 0 keeps every cluster, so the warning does not depend on how often this screen kept age.
+  expect_warning(env <- boot_report("bl", boot_env(root), choices = list(CARRY = list(), RETAIN_PCT = 0)),
+                 "^The screen kept the Age cluster at 0% or more and CARRY chooses no member of it")
+  expect_false("age" %in% readRDS(file.path(dir, "bl-selection.rds"))$selection$variable)
+})
+
 test_that("a report warns when the rows it reads are not the patients the screen ran on", {
   data <- rf_mrn_data(id = "ccfid")
   boot_skip_unless_stack("bl")
@@ -336,7 +359,8 @@ test_that("a runner and report keyed on MRN save no MRN in any file", {
     # The ID fell back to MRN, and the runner and the report both read it.
     expect_identical(run$env$.sel$id, "mrn", info = prefix)
     expect_true("mrn" %in% names(run$env$d), info = prefix)
-    expect_setequal(list.files(run$dir), paste0(prefix, c(".rds", "-report.rds")))
+    # bl alone also saves its carried-forward list, which the MRN search below covers too.
+    expect_setequal(list.files(run$dir), paste0(prefix, c(".rds", "-report.rds", if (prefix == "bl") "-selection.rds")))
     expect_identical(rf_files_holding(run$dir, run$data$MRN), character(), info = prefix)
     # The search finds what is there: every MRN in the data the report read.
     read <- serialize(run$env$d, NULL)

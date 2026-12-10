@@ -716,7 +716,9 @@
       "sas_breadth": null,
       "r_exemplars": 1,
       "r_jobs": 1,
-      "upstream": [],
+      "upstream": [
+        "bl"
+      ],
       "downstream": [],
       "workflows": [
         "propensity-matching"
@@ -1424,7 +1426,9 @@
       "sas_breadth": null,
       "r_exemplars": null,
       "r_jobs": null,
-      "upstream": [],
+      "upstream": [
+        "bl"
+      ],
       "downstream": [],
       "workflows": [],
       "blocked_on": null,

@@ -132,6 +132,13 @@ TREATMENT_LEVELS <- c("control", "treated") # EDIT: both accepted treatment valu
 TREATED_LEVEL <- "treated"                 # EDIT: treated value.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 # MIGRATE-END: lm-model
+# EDIT: the set ("<subject>-<type>") of the bl screen whose carried-forward list
+# this report prints beside PREDICTORS, such as "treatment-propensity". NULL looks in
+# this job's own set and prints nothing when the list is not there. A set is
+# named rather than assumed because the matching path can hold more than one
+# imputation: mean imputation for the bootstrap screen, then multiple
+# imputation for the model, and only the second reads bl's list.
+BL_SET <- NULL
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -226,6 +233,54 @@ knitr::kable(fit$tables$smd)
 knitr::kable(fit$tables$group_counts)
 ```
 
+## `bl`'s list beside PREDICTORS
+
+In the matching path a `bl` screen comes first and saves what it carries
+forward, `bl-selection.rds`. When that file is in the set `BL_SET` names, or
+in this job's own set when `BL_SET` is `NULL`, it is printed below,
+one row per carried variable, with a column saying whether `PREDICTORS` holds it.
+It informs the choice and does not make it: this job models only what
+`PREDICTORS` names, and a variable in `PREDICTORS` that the screen did not carry is
+listed too, marked so.
+
+```{r}
+#| label: bl-selection
+#| results: asis
+# unnumbered: the table is a child chunk with its own label and caption
+.provenance_artifacts <- if (exists(".provenance_artifacts")) .provenance_artifacts else list()
+.bl_path <- hvtiRtemplates:::.bl_selection_path(BL_SET, .root, SUBJECT, TYPE)
+if (!file.exists(.bl_path)) {
+  cat("There is no `bl-selection.rds` in this set, so no screen's list is printed. In the matching path, render ",
+      "the `bl` job first, and set `BL_SET` to its set when it is not this one.\n\n", sep = "")
+} else {
+  .bl_read <- hvtiRtemplates:::.read_handoff(.bl_path, "bootstrap-selection", .cfg, "the bl job")
+  .provenance_artifacts <- c(.provenance_artifacts, .bl_read$lineage$artifacts, list(.bl_read$record))
+  bl_selection <- hvtiRtemplates:::.bl_selection_beside(.bl_read$value$selection, PREDICTORS)
+  bl_selection$pct <- round(bl_selection$pct, 1)
+  names(bl_selection) <- c("Variable", "Reason", "Selected (%)", "In PREDICTORS")
+  if (!isTRUE(.bl_read$value$complete)) {
+    cat("::: {.callout-warning}\n`bl`'s pool was incomplete when it was rendered: this list is provisional.\n:::\n\n")
+  }
+  # A list screened on other rows than this job read is still printed, with the difference said.
+  .bl_drift <- hvtiRtemplates:::.bl_selection_drift(.bl_read$lineage, .provenance_data, attr(job_data$record, "selection"))
+  if (length(.bl_drift)) {
+    cat("::: {.callout-warning title=\"bl screened other data than this job read\"}\n",
+        paste(.bl_drift, collapse = "\n\n"), "\n:::\n\n", sep = "")
+  }
+  if (length(.bl_read$value$unpicked)) {
+    cat("`bl` left out the ", paste(.bl_read$value$unpicked, collapse = ", "), " cluster, which its screen kept.\n\n",
+        sep = "")
+  }
+  .bl_cap <- paste0("bl's carried-forward list over ", .bl_read$value$n_boot, " replicates, retained at ",
+                    .bl_read$value$retain_pct, "%, beside PREDICTORS")
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), "#| label: tbl-bl-selection",
+                                 paste0("#| tbl-cap: ", encodeString(.bl_cap, quote = "\"")),
+                                 "knitr::kable(bl_selection, row.names = FALSE)", .fence),
+                        envir = environment(), quiet = TRUE), sep = "\n")
+}
+```
+
 ## How well the model fits
 
 These are the tables SAS `PROC LOGISTIC` printed for a fit, the ones an analyst reads before trusting
@@ -307,6 +362,7 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 cat(hvtiRtemplates:::.embed_provenance(
   .in,
   data = .provenance_data,
+  artifacts = if (exists(".provenance_artifacts")) .provenance_artifacts else list(),
   run = .job$run,
   extra = list(
     subject = SUBJECT, type = TYPE,
