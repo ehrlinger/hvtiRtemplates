@@ -48,8 +48,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release download gallery --pattern gallery.tar.gz --dir "$RUNNER_TEMP"; then
+            # Refuse an archive that could write outside pkgdown/assets: an
+            # absolute path, a `..` component, or a link, whose target a
+            # later entry could write through. publish.sh makes none of these.
+            # The listings are read whole before grep sees them: under
+            # pipefail, `tar | grep -q` can fail on tar's SIGPIPE and read a
+            # match as no match.
+            archive="$RUNNER_TEMP/gallery.tar.gz"
+            names=$(tar -tzf "$archive")
+            types=$(tar -tvzf "$archive")
+            if grep -Eq '^/|(^|/)\.\.(/|$)' <<< "$names"; then
+              echo "::error::gallery.tar.gz holds an absolute or '..' path; refusing to extract it."
+              exit 1
+            fi
+            if grep -q '^[lh]' <<< "$types"; then
+              echo "::error::gallery.tar.gz holds a symbolic or hard link; refusing to extract it."
+              exit 1
+            fi
             mkdir -p pkgdown/assets
-            tar -xzf "$RUNNER_TEMP/gallery.tar.gz" -C pkgdown/assets
+            tar -xzf "$archive" -C pkgdown/assets --no-same-owner
             echo "Template gallery: $(ls pkgdown/assets/gallery/reports/*.html | wc -l) reports."
             # A gallery built before the latest release shows templates that
             # release may have changed: the 2026-10-12 build still drew 7 x 5
