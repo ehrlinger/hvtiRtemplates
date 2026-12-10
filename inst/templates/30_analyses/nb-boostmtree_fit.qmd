@@ -72,7 +72,7 @@ TYPE    <- "boost"
 # 2.0.8 added the progress = argument and the lower worker memory this job relies on.
 if (!requireNamespace("boostmtree", quietly = TRUE) || utils::packageVersion("boostmtree") < "2.0.13") {
   stop("This job needs boostmtree >= 2.0.13 from the CCF fork. Install it with\n",
-       "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.13-ccf\")\n",
+       "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.15-ccf\")\n",
        "then re-render.", call. = FALSE)
 }
 # ggBoostedTrees 0.10.3 fixes boost_shadow(), which in 0.10.2 refused every labeled

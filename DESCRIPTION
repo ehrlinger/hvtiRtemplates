@@ -45,7 +45,7 @@ Remotes:
     ehrlinger/ggRandomForests,
     ehrlinger/hvtiRpropensity,
     ehrlinger/ggBoostedTrees,
-    boostmtree=ehrlinger/boostmtree_src/boostmtree@v2.0.13-ccf
+    boostmtree=ehrlinger/boostmtree_src/boostmtree@v2.0.15-ccf
 Suggests:
     arrow,
     bit64,
