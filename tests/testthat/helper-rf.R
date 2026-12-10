@@ -377,9 +377,9 @@ boot_run_runner <- function(prefix, root, env, settings = boot_settings(prefix))
 # after `setup` (named `set` here, as it once was).
 boot_report_labels <- c(
   "set", "edit-study-choices", "load", "tbl-data", "completeness", "contract", "bootstrap-provenance", "tbl-seeds",
-  "dropped-summary", "dropped-detail", "health", "frequencies", "retained", "edit-concept-map",
-  "concept-frequencies", "concept-union", "concept-counts", "cluster-matrix", "edit-clusters", "edit-collinear",
-  "save"
+  "dropped-summary", "dropped-detail", "health", "cluster-matrix", "tbl-boot-summary", "frequencies", "retained",
+  "edit-concept-map", "concept-frequencies", "concept-union", "concept-counts", "edit-clusters", "tbl-cluster-summary",
+  "edit-collinear", "save"
 )
 
 # A fresh chunk environment for the study at `root`, with what `setup` defines
