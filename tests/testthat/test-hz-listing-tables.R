@@ -140,3 +140,33 @@ test_that("time-unit-check reads ONE_DAY as TIME units per day", {
   expect_true(check(10 * 365.2425, 1 / 365.2425)$warned)
   expect_true(check(3, 1)$warned)
 })
+
+test_that(".hm_summary_display prints hm's estimates in the listing's layout, labels only where the data has them", {
+  ts <- data.frame(phase = c("early", "early", "late"), parameter = c("E0", "age", "L0"), label = c("", "Age", ""),
+                   scale = c("ln(mu)", "coefficient", "ln(mu)"), estimate = c(-3.2, 0.031, -5.1),
+                   se = c(0.21, 0.004, 0.3))
+  ts$z <- ts$estimate / ts$se
+  ts$p <- 2 * stats::pnorm(-abs(ts$z))
+  shown <- hvtiRtemplates:::.hm_summary_display(ts)
+  expect_identical(shown$Phase, c("Early:", "", "Late:"))
+  expect_identical(shown$Label, c("", "Age", ""))
+  expect_identical(shown$`Prob>|Z|`, c("<.0001", "<.0001", "<.0001"))
+  expect_identical(shown$Estimate, c("-3.2", "0.031", "-5.1"))
+  ts$label <- ""
+  expect_false("Label" %in% names(hvtiRtemplates:::.hm_summary_display(ts)))
+  ts$phase <- c("one", "one", "two")
+  expect_identical(hvtiRtemplates:::.hm_summary_display(ts)$Phase, c("one:", "", "two:"))
+})
+
+test_that(".hm_model_start assembles the start hazard() builds when given no theta", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- list(early = TemporalHazard::hzr_phase("cdf", t_half = 0.4, nu = 1.5, m = 0),
+                 late = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 2, alpha = 1, eta = 0.7))
+  start <- hvtiRtemplates:::.hm_model_start(phases)
+  expect_equal(start[["early.log_mu"]], log(0.1))
+  expect_equal(start[["early.log_t_half"]], log(0.4))
+  expect_equal(start[["early.nu"]], 1.5)
+  expect_equal(start[["late.log_tau"]], 0)
+  expect_equal(start[["late.gamma"]], 2)
+  expect_equal(hvtiRtemplates:::.hm_model_start(phases, mu_start = 0.03)[["late.log_mu"]], log(0.03))
+})

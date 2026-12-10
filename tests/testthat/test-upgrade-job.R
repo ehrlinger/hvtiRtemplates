@@ -1,7 +1,7 @@
 # The one file in the job folder's _archive/ that matches, by the job's stem;
 # upgrade_job() names both files <stem>.<stamp>.
 archived <- function(job, suffix) {
-  f <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]qmd$", "", basename(job)), ".*", suffix)))
+  f <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]qmd$", "", basename(job)), ".[0-9]*", suffix)))
   stopifnot(length(f) == 1L)
   f
 }
@@ -796,4 +796,76 @@ test_that("upgrade_job() opens a job already current, unless open = FALSE", {
   expect_identical(opened$paths, same)
   expect_message(upgrade_job(job, open = FALSE), "already current")
   expect_identical(opened$paths, same)
+})
+
+test_that("upgrade_job() upgrades the job's runner with it, carrying the runner's choices", {
+  # Asked 2026-12-09: upgrading a bh job left its runner as it was.
+  root <- migration_study_fixture()
+  job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  expect_true(file.exists(runner))
+  old <- readLines(runner)
+  # The study's choices: one resolved, with a note of its own, and one the current runner lacks.
+  at <- grep("^N_BOOT <- ", old)
+  old[at] <- "N_BOOT <- 40L"
+  old <- append(old, "# Forty, so each chunk finishes overnight.", after = at - 1L)
+  old <- sub("^# EDIT: this run's chunk", "# this run's chunk", old)
+  old <- sub("^CHUNK <- 1L$", "CHUNK <- 3L\nOLD_RUNNER_KNOB <- 2", old)
+  # As though the template's runner had moved since: a line of code it no longer has.
+  old <- c(old, "stray_old_code <- TRUE")
+  writeLines(unlist(strsplit(old, "\n", fixed = TRUE)), runner)
+
+  upgraded <- upgrade_job(job, open = FALSE)
+  lines <- readLines(runner)
+  expect_identical(grep("^N_BOOT <- ", lines, value = TRUE), "N_BOOT <- 40L")
+  expect_true("# Forty, so each chunk finishes overnight." %in% lines)
+  expect_identical(grep("^CHUNK <- ", lines, value = TRUE), "CHUNK <- 3L")
+  token <- paste0("ED", "IT", ":")
+  expect_false(any(grepl(paste0("^# ", token, " this run's chunk"), lines)))
+  i <- grep("^# OLD_RUNNER_KNOB <- 2$", lines)
+  expect_length(i, 1L)
+  expect_true(grepl(token, lines[[i - 1L]], fixed = TRUE))
+  expect_false(any(grepl("stray_old_code", lines, fixed = TRUE)))
+  expect_identical(grep("^(SUBJECT|TYPE)\\s+<- ", lines, value = TRUE), c('SUBJECT <- "dead"', 'TYPE    <- "hz"'))
+  expect_no_error(parse(text = lines))
+  # The old runner is archived under the job's stamp, and the report has a Runner section.
+  kept <- Sys.glob(file.path(dirname(job), "_archive", paste0(sub("[.]R$", "", basename(runner)), ".*.pre-upgrade")))
+  expect_length(kept, 1L)
+  expect_true(any(grepl("stray_old_code", readLines(kept), fixed = TRUE)))
+  report <- readLines(upgrade_report(upgraded))
+  from <- which(report == "## Runner")
+  expect_length(from, 1L)
+  runner_part <- report[from:length(report)]
+  expect_true("- `N_BOOT`" %in% runner_part)
+  expect_true(any(grepl("^- `OLD_RUNNER_KNOB`, old line [0-9]+$", runner_part)))
+  expect_true(any(grepl("^- `N_BOOT`, old line", runner_part)))
+  expect_false(any(grepl("40L|stray", report)))
+})
+
+test_that("upgrade_job() gives a job without a runner the template's", {
+  root <- migration_study_fixture()
+  job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  unlink(runner)
+  upgraded <- upgrade_job(job, open = FALSE)
+  expect_identical(readLines(runner), readLines(sub("[.]qmd$", ".runner.R",
+                                                    add_job("bh", "dead", "hz", root = migration_study_fixture(),
+                                                            open = FALSE))))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("had no runner beside it", report, fixed = TRUE)))
+})
+
+test_that("upgrade_job() leaves the job and its runner as they were when the runner cannot be archived", {
+  # Review of #778: the rollback removed the runner at its own path though it had never moved.
+  root <- migration_study_fixture()
+  job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  old_job <- readLines(job)
+  old <- c(readLines(runner), "stray_old_code <- TRUE")
+  writeLines(old, runner)
+  local_mocked_bindings(.move_file = function(from, to) FALSE)
+  expect_error(upgrade_job(job, open = FALSE), "could not set the old runner aside")
+  expect_identical(readLines(runner), old)
+  expect_identical(readLines(job), old_job)
+  expect_length(Sys.glob(file.path(dirname(job), "_archive", "*")), 0L)
 })

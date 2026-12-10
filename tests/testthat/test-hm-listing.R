@@ -9,7 +9,8 @@ test_that("hm prints its free parameters by phase on PROC HAZARD's scale, with c
   concordance_estate()
   env <- globalenv()
   utils::capture.output(suppressWarnings(
-    hazard_run("hm", c("tbl-stages", "tbl-estimates", "tbl-estimates-theta", "tbl-covariance", "tbl-correlation"), env)
+    hazard_run("hm", c("tbl-stages", "tbl-model-spec", "tbl-estimates", "tbl-estimates-theta", "tbl-model-estimates",
+                       "tbl-covariance", "tbl-correlation"), env)
   ))
   fit <- env$reported
   # The covariate estimates: each phase's together, in the fit's order, the largest
@@ -37,6 +38,48 @@ test_that("hm prints its free parameters by phase on PROC HAZARD's scale, with c
   expect_equal(unname(sqrt(diag(env$V_sas))), ts$se)
   expect_equal(env$R_sas, stats::cov2cor(env$V_sas))
   expect_equal(unname(diag(env$R_sas)), rep(1, nrow(ts)))
+  # The summary prints in the listing's layout: the phase on its first row, the theta or column name.
+  shown <- hvtiRtemplates:::.hm_summary_display(ts)
+  expect_identical(shown$Phase, c("Early:", "", "Late:", "", ""))
+  expect_identical(shown$Parameter, ts$parameter)
+  expect_identical(names(shown)[c(1:2, ncol(shown))], c("Phase", "Parameter", "Prob>|Z|"))
+  # Model Specifications: the fixture reports stage 1, so every shape is held at hz's estimate and each rate
+  # is estimated. Stage 1 is given no theta: its shapes start at hz's estimates and its rates at
+  # TemporalHazard's 0.1, so only the rates are starred.
+  spec <- env$model_spec
+  rate <- spec$parameter %in% c("MUE", "MUC", "MUL")
+  shape <- !rate & !(spec$parameter %in% c("RHO", "DELTA"))
+  expect_true(all(spec$estimated[rate]))
+  expect_false(any(spec$estimated[shape]))
+  expect_equal(spec$used[rate], rep(0.1, sum(rate)))
+  expect_equal(spec$used[shape], spec$specified[shape])
+  used <- hvtiRtemplates:::.hz_model_spec_display(spec)$Used
+  expect_identical(grepl("*", used, fixed = TRUE), rate)
+  # Each other path shows the theta it hands hazard(): stage 2 starts from stage 1, and the pool refits
+  # each imputation from the pooled stage's own estimates.
+  theta <- function(f) stats::setNames(f$fit$theta, names(coef(f)))
+  spec_for <- function(reported) {
+    env$reported <- reported
+    utils::capture.output(hazard_run("hm", "tbl-model-spec", env))
+    env$model_spec
+  }
+  mu <- function(spec, f) {
+    list(spec$used[spec$parameter == "MUE"], exp(theta(f)[["early.log_mu"]]))
+  }
+  m <- mu(spec_for(env$stage2), env$stage1)
+  expect_equal(m[[1]], m[[2]])
+  for (stage in c("stage1", "stage2")) {
+    pooled <- env[[stage]]
+    pooled$fit$pooled <- list(m = 5L, stage = stage)
+    m <- mu(spec_for(pooled), env[[stage]])
+    expect_equal(m[[1]], m[[2]], label = stage)
+  }
+  env$reported <- fit
+  # Estimates for Model Parameters: each rate on its natural scale, from the reported fit.
+  me <- env$model_est
+  expect_equal(me$estimate[me$parameter == "MUE"], exp(unname(coef(fit)[["early.log_mu"]])))
+  expect_equal(me$estimate[me$parameter == "MUL"], exp(unname(coef(fit)[["late.log_mu"]])))
+  expect_identical(me$fixed[me$parameter == "MUL"], "")
 })
 
 test_that("hm moves a free nu, m or eta onto SAS's ln(|x|) scale by the Jacobian", {
