@@ -115,3 +115,26 @@ test_that("upgrade_job() keeps an hz job's Shape B and its alternative model", {
   expect_true("- `edit-start`: your edits kept" %in% report)
   expect_true("- `optional-alt-model-choices`: your edits kept" %in% report)
 })
+
+test_that("a choice sharing a line with study code keeps that code, under a marker", {
+  # Review of #793: the chunk cannot be merged, and the template's text alone would drop the subset unseen.
+  root <- migration_study_fixture()
+  job <- add_job("dc", "cohort", "eda", root = root, qualifier = "general")
+  lines <- readLines(job)
+  i <- grep("^DATASET <- ", lines)
+  lines[[i]] <- 'DATASET <- "built_r"; d <- subset(d, age >= 18)'
+  writeLines(lines, job)
+  local_template_moved()
+  upgraded <- upgrade_job(job, open = FALSE)
+  out <- readLines(upgraded)
+  expect_identical(grep("^DATASET <- ", out, value = TRUE), 'DATASET <- "built_r"; d <- subset(d, age >= 18)')
+  at <- grep("shares a line with other code", out, fixed = TRUE)
+  expect_length(at, 1L)
+  expect_true(grepl(token, out[[at]], fixed = TRUE))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("^- `edit-study-choices`: a choice there shares a line with other code", report)))
+  # A two-statement line of choices alone is still just carried.
+  m <- .merge_job(chunk("edit-x", "A <- 2; B <- 3"), chunk("edit-x", "A <- 1; B <- 1"))
+  expect_identical(m$lines, chunk("edit-x", "A <- 1; B <- 1"))
+  expect_identical(nrow(m$regions), 0L)
+})

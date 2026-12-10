@@ -230,7 +230,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     staged_lines <- readLines(staged, warn = FALSE)
     merged <- .merge_job(old, staged_lines, .job_bases(old, row$name[[1L]]))
     upgraded <- .upgrade_lines(old, merged$lines, .template_prose(row$name[[1L]]),
-                               merged = merged$regions$chunk[merged$regions$status != "not merged"],
+                               merged = merged$regions$chunk,
                                template = staged_lines)
     upgraded$merge <- merged$regions
   } else {

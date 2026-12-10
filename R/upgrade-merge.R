@@ -63,6 +63,16 @@
   list(lines = body, text = text)
 }
 
+# A chunk body's code with its choices taken out, as .residual_code() reads
+# it, or NULL when the chunk does not parse.
+.chunk_residual <- function(body, keep, any_case) {
+  if (is.null(body)) return(NULL)
+  lines <- c("```{r}", body, "```")
+  ch <- tryCatch(.job_choices(lines, any_case), error = function(e) NULL)
+  if (is.null(ch)) return(NULL)
+  .residual_code(lines, .qmd_chunks(lines)[1L, ], ch[keep(ch$name), , drop = FALSE])
+}
+
 # Mark lines back to the choices' lines in `text`; a mark `text` lacks is dropped.
 .unmask_chunk <- function(lines, text) {
   out <- lapply(lines, function(l) {
@@ -81,6 +91,9 @@
                    "version is below, commented out: keep yours, take it or combine them, then delete this block.")
 .why_removed <- paste("upgrade_job(): you changed the code above and the current template no longer has it:",
                       "keep it or delete it, then delete this line.")
+.why_unmasked <- paste("upgrade_job(): a choice in this chunk shares a line with other code, so it could not be merged",
+                       "and keeps your code. The template's current chunk is below, commented out: compare them, then",
+                       "delete this block.")
 .why_no_base <- paste("upgrade_job(): the template this job was copied from is not known, so this chunk keeps your",
                       "code. The template's current chunk is below, commented out: compare them, then delete this block.")
 
@@ -152,7 +165,22 @@
     m_tmpl <- .mask_chunk(.chunk_body(new, nc, lab), keep, any_case)
     if (identical(.chunk_body(old, oc, lab), .chunk_body(new, nc, lab))) next
     if (is.null(m_job) || is.null(m_tmpl)) {
-      regions <- rbind(data.frame(chunk = lab, status = "not merged", conflicts = 0L), regions)
+      # A choice shares a line with other code, so the chunk cannot be merged.
+      # Code the study added there would be lost unseen, so unless the code
+      # around the choices is a template's own, the study's chunk is kept, with
+      # the template's commented out below it under a marker (review of #793).
+      job_body <- .chunk_body(old, oc, lab)
+      resid <- .chunk_residual(job_body, keep, any_case)
+      known <- lapply(c(list(new), bases$known), function(b) .chunk_residual(.chunk_body(b, .qmd_chunks(b), lab), keep, any_case))
+      if (!is.null(resid) && any(vapply(known, identical, logical(1L), resid))) next
+      tmpl_body <- .chunk_body(new, nc, lab)
+      have <- tryCatch(.job_choices(c("```{r}", job_body, "```"), any_case)$name, error = function(e) character())
+      tc <- tryCatch(.job_choices(c("```{r}", tmpl_body, "```"), any_case), error = function(e) NULL)
+      extra <- if (is.null(tc)) character() else
+        unlist(lapply(which(keep(tc$name) & !tc$name %in% have), function(i) tmpl_body[(tc$start[[i]]:tc$end[[i]]) - 1L]))
+      lines <- c(job_body, extra, .template_block(.why_unmasked, tmpl_body))
+      new <- c(new[seq_len(nc$open[[k]])], lines, new[-seq_len(nc$close[[k]] - 1L)])
+      regions <- rbind(data.frame(chunk = lab, status = "not merged", conflicts = 1L), regions)
       next
     }
     if (identical(m_job$lines, m_tmpl$lines)) next
@@ -210,7 +238,8 @@
                         "template's chunk is commented out below it under a marker"),
       "not parsed" = paste("your edits and the template's did not parse together, so your code was kept and the",
                            "template's chunk is commented out below it under a marker"),
-      "not merged" = "not merged, because a choice there shares a line with other code; it comes from the template"
+      "not merged" = paste("a choice there shares a line with other code, so it could not be merged: your code was",
+                           "kept and the template's chunk is commented out below it under a marker")
     )
   }
   rows <- vapply(seq_len(nrow(regions)), function(i) paste0("- `", regions$chunk[[i]], "`: ", say(regions[i, ])),
