@@ -397,6 +397,10 @@ boot_env <- function(root, parent = globalenv()) {
 boot_report <- function(prefix, env, labels = boot_report_labels, choices = list()) {
   defaults <- list(EXPECT_BOOT = 30L, CLUSTERS = list(Age = "age"))
   choices <- c(choices, defaults[setdiff(names(defaults), names(choices))])
+  # bl alone saves a carried-forward list, which its own chunk builds before the save.
+  if (identical(prefix, "bl") && "save" %in% labels && !"tbl-carried" %in% labels) {
+    labels <- append(labels, "tbl-carried", after = match("save", labels) - 1L)
+  }
   src <- readLines(template_path(prefix), warn = FALSE)
   utils::capture.output(for (label in unique(vapply(labels, setup_label, ""))) {  # nolint: object_usage_linter.
     if (identical(label, "setup")) {

@@ -172,6 +172,22 @@ test_that("each boot_select() report prints the SAS summary job's two tables ove
   }
 })
 
+test_that("bl saves its carried-forward list, with the screen's lineage, for mi and lm-propensity_binary", {
+  data <- rf_mrn_data(id = "ccfid")
+  boot_skip_unless_stack("bl")
+  root <- rf_study(data)
+  dir <- boot_run_runner("bl", root, new.env(parent = globalenv()))
+  env <- boot_report("bl", boot_env(root), choices = list(FORCE = "female"))
+  saved <- readRDS(file.path(dir, "bl-selection.rds"))
+  expect_identical(saved$selection$variable[saved$selection$reason == "chosen from cluster Age"], "age")
+  expect_true("female" %in% saved$selection$variable)
+  expect_identical(saved$n_boot, env$bag$n_boot)
+  expect_identical(attr(saved, "hvti_provenance")$selection, env$.sel)
+  # A CARRY naming a variable outside its cluster stops the report before anything is saved.
+  expect_error(boot_report("bl", boot_env(root), choices = list(CARRY = list(Age = "female"))),
+               "^CARRY\\$Age names female, which is not a member of the Age cluster")
+})
+
 test_that("a report warns when the rows it reads are not the patients the screen ran on", {
   data <- rf_mrn_data(id = "ccfid")
   boot_skip_unless_stack("bl")

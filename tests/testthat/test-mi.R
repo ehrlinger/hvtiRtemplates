@@ -172,6 +172,32 @@ test_that("the job writes M stacked datasets, leaves out patients with no outcom
   expect_identical(env$.register_step, "Completed data written: nothing registered")
 })
 
+test_that("the job prints bl's carried-forward list beside IMPUTE when the set holds one", {
+  mi_skip()
+  s <- mi_fixture(c("METHOD <- \"mean\""))
+  sel <- .bl_selection(data.frame(variable = c("age", "lvef", "female"), pct = c(70, 20, 80),
+                                  retained = c(TRUE, FALSE, TRUE)),
+                       list(), data.frame(cluster = character(), pct_any = numeric()), list(), character(), 50, 30L)
+  record <- list(dataset = "built", path = "built.csv", sha256 = strrep("0", 64L))
+  sel <- .attach_handoff_lineage(sel, data = list(record))
+  set_dir <- file.path(hvtiRutilities::study_dir("estimates", s$root), "study-imputation")
+  dir.create(set_dir, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(sel, file.path(set_dir, "bl-selection.rds"))
+  env <- mi_eval(s$job)
+  expect_identical(env$bl_selection$Variable, c("age", "female", "lvef"))
+  expect_identical(env$bl_selection[["In IMPUTE"]], c(TRUE, FALSE, TRUE))
+  expect_identical(env$bl_selection$Reason[3L], "not carried by bl")
+  # The list is one of the artifacts the report names.
+  expect_true(any(vapply(env$.provenance_artifacts, function(a) identical(a$role, "bootstrap-selection"), NA)))
+})
+
+test_that("the job says so when the set holds no bl list", {
+  mi_skip()
+  s <- mi_fixture(c("METHOD <- \"mean\""))
+  env <- mi_eval(s$job)
+  expect_false(exists("bl_selection", envir = env, inherits = FALSE))
+})
+
 test_that("mean imputation writes one row per patient as imputed_mean", {
   mi_skip()
   env <- mi_eval(mi_fixture(c("METHOD <- \"mean\""))$job)
