@@ -794,18 +794,27 @@ fit_det <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                                  n_starts = 1, maxit = 2000))
 check_fit(fit_det, "deterministic")
 summary(fit_det)
+# The rate Conservation of Events solves and the start Fit 1 used, which the
+# Model Specifications table reads. NULL when it was not applied: one phase.
+.coe <- hzr_conserve_info(fit_det)
+.spec_cap <- paste("Model Specifications. * The value used is different from the value specified.",
+                   if (!is.null(.coe)) "# This MU parameter is estimated in closed form.")
 ```
 
 ### Model Specifications
 
 The model as PROC HAZARD's listing states it, one row per parameter of each
 phase. `Specified` is the starting value `theta0` gives, and `Used` the value
-Fit 1 started from: a fixed parameter is held at the value its phase declares,
-and each rate is scaled by Conservation of Events so that the model predicts as
-many events as the data hold. A `*` marks a value used that differs from the
+Fit 1 started from. A fixed parameter is held at the value its phase declares,
+and Conservation of Events usually scales every rate so that the model predicts
+as many events as the data hold; a fit that restarted from a grid start, which
+it reports, began there instead. A `*` marks a value used that differs from the
 one specified. `Yes #` in `Estimated?` marks the rate Conservation of Events
 solves in closed form at every iteration, from the other parameters, rather
-than the optimizer estimating it. `Theta` names the parameter as the listing
+than the optimizer estimating it. PROC HAZARD prints `#` only when its statement
+carries `CONSERVE`, which re-solves the rate at every iteration as Fit 1 does.
+Without it, PROC HAZARD conserves once, at the start, and its listing shows
+`Yes` on every rate. `Theta` names the parameter as the listing
 does, E for the early phase, C for the constant and L for the late, and for an
 estimated one the scale it is fitted on, which is the scale of `Starting Value`
 and of the Parameter Estimate Summary below. `RHO`, under `THALF`, is the early
@@ -814,11 +823,10 @@ always 0 here: TemporalHazard fits PROC HAZARD's model at `DELTA = 0`.
 
 ```{r}
 #| label: tbl-model-spec
-#| tbl-cap: "Model Specifications. * The value used differs from the value specified. # This MU is estimated in closed form."
-# The start Fit 1 used and the phase it conserved, as the fit records them.
-# NULL when Conservation of Events was not applied, which Fit 1's conserve =
-# TRUE rules out unless the model has one phase: then Used is theta0 as filled.
-.coe <- hzr_conserve_info(fit_det)
+#| tbl-cap: !expr .spec_cap
+# The start Fit 1 used and the phase it conserved, as the fit records them in
+# .coe. Without Conservation of Events, which Fit 1's conserve = TRUE rules out
+# unless the model has one phase, Used is theta0 as filled.
 model_spec <- hvtiRtemplates:::.hz_model_spec(phases, theta0_specified,
                                               if (is.null(.coe)) theta0 else .coe$theta_start_used,
                                               conserved = .coe$fixmu_phase)

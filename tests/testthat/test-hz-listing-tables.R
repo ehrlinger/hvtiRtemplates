@@ -105,6 +105,8 @@ test_that("hz's Model Specifications reads Fit 1's start and conserved phase fro
   info <- TemporalHazard::hzr_conserve_info(env$fit_det)
   # Guard: Fit 1 conserves, so there is a record for the table to read.
   expect_false(is.null(info))
+  # The caption carries the `#` legend because a rate is conserved.
+  expect_match(env$.spec_cap, "# This MU parameter is estimated in closed form.", fixed = TRUE)
   spec <- env$model_spec
   shown <- hvtiRtemplates:::.hz_model_spec_display(spec)
   mu_rows <- spec$theta != "" & grepl("0 = Ln\\(mu", spec$theta)
