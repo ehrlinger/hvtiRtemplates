@@ -411,37 +411,48 @@ if (length(.chr)) {
 # Missing predictors are filled once here (see IMPUTATION above). boostmtree
 # reads each patient's first visit, so that row is imputed, one per patient,
 # and each patient's imputed values fill only that patient's missing cells. A
-# column missing for every patient is left alone: boostmtree drops it.
+# column missing for every patient is left alone: boostmtree drops it. A
+# patient missing every other predictor has nothing to impute from, and
+# boostmtree drops such a patient too, so they are left out here, and counted.
 # randomForestSRC::impute() leaves a date column unfilled, so dates are
-# imputed as numbers and turned back into dates.
+# imputed as numbers and turned back into dates. It also drops a row with no
+# value at all, so imputed values are looked up by patient, never by position.
+.used <- .predictors[vapply(.predictors, function(v) !all(is.na(d[[v]][!duplicated(d[[.id]])])), logical(1L))]
 .first <- !duplicated(d[[.id]])
-.fill <- .predictors[vapply(.predictors, function(v) anyNA(d[[v]][.first]) && !all(is.na(d[[v]][.first])), logical(1L))]
+.no_predictor <- d[[.id]][.first][rowSums(!is.na(d[.first, .used, drop = FALSE])) == 0L]
+# With no usable predictor at all, boostmtree's own error says so; nothing is dropped here.
+if (length(.used) && length(.no_predictor)) {
+  cat(length(.no_predictor), " patient(s) have no value for any predictor and are left out.\n", sep = "")
+  d <- d[!d[[.id]] %in% .no_predictor, , drop = FALSE]
+  .first <- !duplicated(d[[.id]])
+}
+.fill <- .used[vapply(.used, function(v) anyNA(d[[v]][.first]), logical(1L))]
 .imputed_counts <- NULL
 if (length(.fill)) {
-  .x <- d[.first, .predictors, drop = FALSE]
-  .x <- .x[vapply(.x, function(col) !all(is.na(col)), logical(1L))]
+  .x <- d[.first, .used, drop = FALSE]
+  rownames(.x) <- as.character(d[[.id]][.first])
   .dates <- names(.x)[vapply(.x, function(col) inherits(col, c("Date", "POSIXt")), logical(1L))]
   .classes <- lapply(.x[.dates], function(col) col[0])
   .x[.dates] <- lapply(.x[.dates], as.numeric)
   .x <- withr::with_seed(SEED, randomForestSRC::impute(data = .x, verbose = FALSE))
   for (v in .dates) .x[[v]] <- `attributes<-`(.x[[v]], attributes(.classes[[v]]))
-  if (anyNA(.x[.fill])) {
-    stop("randomForestSRC::impute() left missing values in: ", paste(.fill[vapply(.x[.fill], anyNA, logical(1L))],
-         collapse = ", "), ".", call. = FALSE)
+  .row <- match(as.character(d[[.id]]), rownames(.x))
+  if (anyNA(.row) || anyNA(.x[.fill])) {
+    stop("randomForestSRC::impute() did not return a complete row for every patient (",
+         sum(is.na(match(as.character(d[[.id]][.first]), rownames(.x)))), " missing; values left missing in: ",
+         paste(.fill[vapply(.x[.fill], anyNA, logical(1L))], collapse = ", "), ").", call. = FALSE)
   }
   .imputed_counts <- data.frame(predictor = .fill,
                                 patients = vapply(.fill, function(v) sum(is.na(d[[v]][.first])), integer(1L)),
                                 row.names = NULL)
   .n_imputed <- sum(!stats::complete.cases(d[.first, .fill, drop = FALSE]))
-  .row <- match(d[[.id]], d[[.id]][.first])
   for (v in .fill) {
     .na <- is.na(d[[v]])
     d[[v]][.na] <- .x[[v]][.row[.na]]
   }
   cat("Missing predictor values filled once by randomForestSRC::impute() (seed ", SEED, "), for ",
-      .n_imputed, " of ",
-      sum(.first), " patients: ", paste0(.imputed_counts$predictor, " ", .imputed_counts$patients, collapse = ", "),
-      ".\n", sep = "")
+      .n_imputed, " of ", sum(.first), " patients: ",
+      paste0(.imputed_counts$predictor, " ", .imputed_counts$patients, collapse = ", "), ".\n", sep = "")
 }
 ```
 

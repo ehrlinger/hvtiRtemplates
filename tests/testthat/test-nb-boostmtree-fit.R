@@ -63,6 +63,40 @@ test_that("missing predictors are filled once per patient, seeded, and observed 
   expect_identical(a$env$.imputed_counts$predictor, c("age", "female"))
 })
 
+test_that("a patient with no predictor value is left out, and the others' values stay with their patient", {
+  nb_skip_unless_stack()
+  data <- nb_data_missing()
+  ids <- unique(data$ccfid)
+  # The first patient in the data, so a positional lookup would shift every later patient by one.
+  data$female[data$ccfid == ids[[1]]] <- NA
+  data$grp[data$ccfid == ids[[1]]] <- NA
+  root <- nb_study(data)
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices()))
+  d <- env$d
+  expect_false(ids[[1]] %in% d$ccfid)
+  expect_true(any(grepl("1 patient(s) have no value for any predictor and are left out.", out, fixed = TRUE)))
+  expect_false(anyNA(d[c("age", "female", "grp")]))
+  # Each imputed cell holds the value impute() returned for that patient's own row.
+  for (p in ids[2:5]) {
+    rows <- d$ccfid == p
+    expect_identical(unique(d$age[rows]), env$.x[as.character(p), "age"])
+  }
+  expect_identical(unique(d$female[d$ccfid == ids[[5]]]), env$.x[as.character(ids[[5]]), "female"])
+})
+
+test_that("with one predictor, a patient missing it is left out and nothing is imputed", {
+  nb_skip_unless_stack()
+  data <- nb_data_missing()
+  root <- nb_study(data)
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(PREDICTORS = "age")))
+  expect_identical(length(unique(env$d$ccfid)), 36L)
+  expect_false(anyNA(env$d$age))
+  expect_null(env$.imputed_counts)
+  expect_true(any(grepl("4 patient(s) have no value for any predictor and are left out.", out, fixed = TRUE)))
+})
+
 test_that("complete predictors are not imputed and print nothing about it", {
   nb_skip_unless_stack()
   root <- nb_study(nb_data())
