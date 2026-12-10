@@ -48,14 +48,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ehrlinger/house-style
-          # Pinned to the commit the house-style-v1 tag named on 2026-12-10,
-          # not the tag or the default branch: an in-progress change to the
-          # composer must not redden this repo's CI, and a tag can be moved to
-          # code nobody here has read. This job runs that code. When the
-          # standard changes and the tag moves, move this SHA to the tag's new
-          # commit (git ls-remote https://github.com/ehrlinger/house-style
-          # 'refs/tags/house-style-v1^{}') in a pull request of its own.
-          ref: 8ce9e2786149871aedf683647a6f12f387bdbee5 # house-style-v1
+          # Pinned to a tag, not the default branch: an in-progress change to
+          # the composer must not redden this repo's CI. The tag moves when the
+          # standard changes, which is exactly when every repo should start
+          # reporting drift until it recomposes.
+          ref: house-style-v1
           path: .house-style-tools
           persist-credentials: false
 
