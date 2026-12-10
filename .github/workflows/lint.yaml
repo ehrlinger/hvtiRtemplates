@@ -111,4 +111,8 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p 'test_news.py'
 
       - name: A change that ships carries a news/ fragment
-        run: python3 .github/scripts/news.py check --base "origin/${{ github.base_ref }}"
+        # The branch name reaches the shell through the environment, never
+        # through `${{ }}` in the script, so a crafted name cannot run code.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 .github/scripts/news.py check --base "origin/$BASE_REF"

@@ -48,8 +48,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release download gallery --pattern gallery.tar.gz --dir "$RUNNER_TEMP"; then
+            # Refuse an archive that could write outside pkgdown/assets or
+            # stall the build: an absolute path, a `..` component, or any
+            # member but a regular file or a directory. A link's target could
+            # be written through, and pkgdown's copy blocks reading a FIFO.
+            # publish.sh makes none of these.
+            # The listings are read whole before grep sees them: under
+            # pipefail, `tar | grep -q` can fail on tar's SIGPIPE and read a
+            # match as no match. The checks read GNU tar's listing format,
+            # which ubuntu-latest ships; bsdtar on macOS formats it otherwise.
+            # The gallery is made by macOS bsdtar, whose xattr headers GNU tar
+            # would warn about once per member per pass.
+            archive="$RUNNER_TEMP/gallery.tar.gz"
+            names=$(tar --warning=no-unknown-keyword -tzf "$archive")
+            types=$(tar --warning=no-unknown-keyword -tvzf "$archive")
+            if [ -z "$names" ]; then
+              echo "::error::gallery.tar.gz is empty; refusing to extract it."
+              exit 1
+            fi
+            if grep -Eq '^/|(^|/)\.\.(/|$)' <<< "$names"; then
+              echo "::error::gallery.tar.gz holds an absolute or '..' path; refusing to extract it."
+              exit 1
+            fi
+            if grep -qv '^[-d]' <<< "$types"; then
+              echo "::error::gallery.tar.gz holds a member that is not a regular file or directory; refusing to extract it."
+              exit 1
+            fi
             mkdir -p pkgdown/assets
-            tar -xzf "$RUNNER_TEMP/gallery.tar.gz" -C pkgdown/assets
+            tar --warning=no-unknown-keyword -xzf "$archive" -C pkgdown/assets --no-same-owner
             echo "Template gallery: $(ls pkgdown/assets/gallery/reports/*.html | wc -l) reports."
             # A gallery built before the latest release shows templates that
             # release may have changed: the 2026-10-12 build still drew 7 x 5
