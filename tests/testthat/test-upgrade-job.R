@@ -216,6 +216,62 @@ test_that("a marker still open in the old job stays open when the template has n
   expect_true(grepl(token, out[[i - 1L]], fixed = TRUE))
 })
 
+test_that("a lower-case choice in edit-study-choices is carried when the template has it", {
+  # Asked 2026-12-10: upgrading an hz job put the template's phases and theta0 back.
+  old <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)",
+           "stray <- 1", ".hidden <- 9", "DATASET <- \"x\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 2", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 1)", "theta0 <- c(a = 1, b = 1)",
+           ".hidden <- 0", "fresh <- 0", "DATASET <- \"built\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 3", "```")
+  u <- .upgrade_lines(old, new)
+  expect_identical(u$lines[3:5], c("phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)"))
+  expect_true(".hidden <- 0" %in% u$lines)
+  expect_true("fresh <- 0" %in% u$lines)
+  # Only the study-choices chunk reads lower case: edit-start is still code.
+  expect_true("theta0 <- theta0 * 3" %in% u$lines)
+  # A lower-case name only one side has is code, not a choice set aside.
+  expect_false(any(grepl("stray", u$lines, fixed = TRUE)))
+  expect_identical(sort(u$carried), c("DATASET", "phases", "theta0"))
+  expect_identical(nrow(u$unplaced), 0L)
+  expect_identical(u$new, character())
+  # A runner reads upper case only.
+  r <- .upgrade_runner_lines(c("fit <- 2", "N <- 3"), c("fit <- 1", "N <- 1"))
+  expect_identical(r$lines, c("fit <- 1", "N <- 3"))
+})
+
+test_that("upgrade_job() keeps an hz job's phases and starting values", {
+  root <- migration_study_fixture()
+  job <- add_job("hz", "dead", "hz", root = root, open = FALSE)
+  lines <- readLines(job)
+  token <- paste0("ED", "IT", ":")
+  at <- grep("^phases <- list\\($", lines)
+  expect_length(at, 1L)
+  end <- at + which(lines[-seq_len(at)] == ")")[[1L]]
+  lines <- c(lines[seq_len(at - 1L)],
+             "phases <- list(", "  early = hzr_phase(\"cdf\", t_half = 0.2, nu = 1, m = 0, fixed = \"m\"),",
+             "  constant = hzr_phase(\"constant\")", ")", lines[-seq_len(end)])
+  at <- grep("^theta0 <- ", lines)
+  expect_length(at, 1L)
+  end <- at + which(!grepl("^\\s", lines[-seq_len(at)]))[[1L]] - 1L
+  lines <- c(lines[seq_len(at - 1L)], "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)",
+             lines[-seq_len(end)])
+  lines <- sub(paste0("^# ", token, " phases and the fixed set on each."), "# phases and the fixed set on each.", lines)
+  writeLines(lines, job)
+  local_template_moved()
+  upgraded <- upgrade_job(job, open = FALSE)
+  out <- readLines(upgraded)
+  at <- grep("^phases <- list\\($", out)
+  expect_identical(out[at + 1:2], lines[grep("^phases <- list\\($", lines) + 1:2])
+  expect_identical(grep("^theta0 <- hvtiRtemplates", out, value = TRUE),
+                   "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)")
+  expect_true("# phases and the fixed set on each." %in% out)
+  report <- readLines(upgrade_report(upgraded))
+  carried <- report[seq(which(report == "## Carried"), which(report == "## Not placed"))]
+  expect_true(all(c("- `phases`", "- `theta0`") %in% carried))
+  expect_false(any(grepl("`edit-study-choices`.*code other than its choices differs", report)))
+})
+
 test_that("code in an edit chunk other than its choices is reported, not dropped unseen", {
   root <- migration_study_fixture()
   path <- old_rfs_job(root)

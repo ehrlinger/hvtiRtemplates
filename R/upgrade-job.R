@@ -40,7 +40,10 @@
 #' The template is read from the job's file name, in either spelling
 #' [add_job()] has used. A study's choices are the top-level
 #' assignments to an upper-case name, such as `DATASET <- "built"`, in the
-#' job's `edit-*` chunks. Each choice the current template also has
+#' job's `edit-*` chunks. In the `edit-study-choices` chunk an assignment to
+#' a lower-case name is a choice too, when the current template's chunk also
+#' has it: `hz`'s `phases` and `theta0`, `ac`'s `grid` and `labs`, `hp`'s
+#' `years` and `t_max`. Each choice the current template also has
 #' replaces the template's assignment, its source text unchanged, multi-line
 #' values included. `SUBJECT` and `TYPE` are not carried: the file
 #' name owns them. Where the job had resolved a choice's `EDIT:` marker,
@@ -417,12 +420,13 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 }
 
 # A study's choices: top-level `NAME <- value` in `edit-*` chunks, with NAME
-# upper case. A data frame of name, chunk, the assignment's first and last line
+# upper case. In the chunks `any_case` names, a lower-case name counts too, as
+# hz's `phases` and `theta0` do; a name that starts with `.` never does. A data frame of name, chunk, the assignment's first and last line
 # and its first and last byte on them (two statements can share a line), and
 # whether an EDIT marker sits on its lines or in the comment block above.
 # `block_start` is that block's first line; `note_start` is the first comment
 # line above it, blank lines between, back to the code before the choice.
-.job_choices <- function(lines) {
+.job_choices <- function(lines, any_case = character()) {
   chunks <- .qmd_chunks(lines)
   chunks <- chunks[!is.na(chunks$label) & startsWith(chunks$label, "edit-"), , drop = FALSE]
   empty <- data.frame(name = character(), chunk = character(), start = integer(), end = integer(),
@@ -443,7 +447,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
         return(NULL)
       }
       name <- as.character(e[[2L]])
-      if (!grepl("^[A-Z][A-Z0-9_]*$", name) || name %in% c("SUBJECT", "TYPE")) return(NULL)
+      pattern <- if (chunks$label[[i]] %in% any_case) "^[A-Za-z][A-Za-z0-9_.]*$" else "^[A-Z][A-Z0-9_]*$"
+      if (!grepl(pattern, name) || name %in% c("SUBJECT", "TYPE")) return(NULL)
       start <- first - 1L + refs[[j]][[1L]]
       end <- first - 1L + refs[[j]][[3L]]
       above <- start - 1L
@@ -535,9 +540,19 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # template's archived comment lines by chunk, from .template_prose(): a comment
 # line above a carried choice that is in neither it nor the current template's
 # comment there is the study's, and is carried with the choice.
-.upgrade_lines <- function(old, new, prose = list()) {
-  oc <- .job_choices(old)
-  nc <- .job_choices(new)
+#
+# A lower-case assignment in `edit-study-choices` is a choice when the old job
+# and the current template both have it: hz's model, `phases` and `theta0`,
+# ac's `grid` and hp's `years` are lower case and marked `EDIT:`, and were
+# replaced by the template's defaults (asked 2026-12-10). One that only one side
+# has stays code, which the report names, rather than a choice not placed.
+.upgrade_lines <- function(old, new, prose = list(), any_case = "edit-study-choices") {
+  oc <- .job_choices(old, any_case)
+  nc <- .job_choices(new, any_case)
+  upper <- function(x) grepl("^[A-Z][A-Z0-9_]*$", x)
+  shared <- intersect(oc$name, nc$name)
+  oc <- oc[upper(oc$name) | oc$name %in% shared, , drop = FALSE]
+  nc <- nc[upper(nc$name) | nc$name %in% shared, , drop = FALSE]
   carry <- nc[nc$name %in% oc$name[!oc$duplicated] & !nc$duplicated, , drop = FALSE]
   token <- .edit_token()
   out <- new
@@ -687,7 +702,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # runner lacks is carried, and the report names it.
 .upgrade_runner_lines <- function(old, new) {
   wrap <- function(x) c("```{r}", "#| label: edit-study-choices", x, "```")
-  u <- .upgrade_lines(wrap(old), wrap(new))
+  u <- .upgrade_lines(wrap(old), wrap(new), any_case = character())
   u$lines <- u$lines[3:(max(which(u$lines == "```")) - 1L)]
   u$unplaced$start <- u$unplaced$start - 2L
   u
