@@ -48,9 +48,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release download gallery --pattern gallery.tar.gz --dir "$RUNNER_TEMP"; then
-            # Refuse an archive that could write outside pkgdown/assets: an
-            # absolute path, a `..` component, or a link, whose target a
-            # later entry could write through. publish.sh makes none of these.
+            # Refuse an archive that could write outside pkgdown/assets or
+            # stall the build: an absolute path, a `..` component, or any
+            # member but a regular file or a directory. A link's target could
+            # be written through, and pkgdown's copy blocks reading a FIFO.
+            # publish.sh makes none of these.
             # The listings are read whole before grep sees them: under
             # pipefail, `tar | grep -q` can fail on tar's SIGPIPE and read a
             # match as no match.
@@ -61,8 +63,8 @@ jobs:
               echo "::error::gallery.tar.gz holds an absolute or '..' path; refusing to extract it."
               exit 1
             fi
-            if grep -q '^[lh]' <<< "$types"; then
-              echo "::error::gallery.tar.gz holds a symbolic or hard link; refusing to extract it."
+            if grep -qv '^[-d]' <<< "$types"; then
+              echo "::error::gallery.tar.gz holds a member that is not a regular file or directory; refusing to extract it."
               exit 1
             fi
             mkdir -p pkgdown/assets
