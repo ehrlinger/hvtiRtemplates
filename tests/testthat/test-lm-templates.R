@@ -569,6 +569,9 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
   expect_identical(c_tab$imputation[c(3L, 6L)], c("mean", "mean"))
   expect_equal(c_tab$c[3L], mean(c_tab$c[1:2]))
   expect_identical(c_tab$covariates, rep(c(1L, 3L), each = 3L))
+  # Each fit's own patients: 120 in each imputation, none missing here, so no cohort warning.
+  expect_identical(c_tab$n, rep(c(120L, 120L, NA), 2L))
+  expect_false(hvtiRtemplates:::.ps_models_differ_in_n(c_tab))
   expect_equal(c_tab$c[1:2], env$fit_parsimonious$tables$association$c)
   shown <- paste(eval(parse(text = lm_chunk(src, "tbl-model-c")), envir = env), collapse = "\n")
   expect_match(shown, "C-statistic")
@@ -592,6 +595,30 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
   expect_null(env$fit_saturated)
   expect_identical(hvtiRtemplates:::.ps_model_c(list(parsimonious = env$fit_parsimonious, saturated = NULL),
                                                 env$.model_covariates)$model, rep("parsimonious", 3L))
+
+  # A SATURATED covariate with missing values leaves the saturated model fewer patients, and the report says so.
+  d$bsa[c(1L, 2L, 121L)] <- NA
+  env <- run(c(base, list(SATURATED = "bsa", SCORE_MODEL = "parsimonious")))
+  c_tab <- hvtiRtemplates:::.ps_model_c(list(parsimonious = env$fit_parsimonious, saturated = env$fit_saturated),
+                                        env$.model_covariates)
+  expect_identical(c_tab$n[c_tab$model == "saturated"], c(118L, 119L, NA))
+  expect_true(hvtiRtemplates:::.ps_models_differ_in_n(c_tab))
+  env$model_c <- c_tab
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "model-cohorts")), envir = env))
+  expect_match(paste(out, collapse = " "), "The two models analysed different patients")
+
+  # A final render refuses an unset SCORE_MODEL before any data are read, saying what to set.
+  withr::with_envvar(c(HVTI_TEMPLATE_STRICT = "true"), {
+    expect_error(hvtiRtemplates:::.ps_model_choices("bsa", "age", "treatment", NULL),
+                 "^SCORE_MODEL is not set[.] A final render needs it")
+    expect_identical(hvtiRtemplates:::.ps_model_choices("bsa", "age", "treatment", "parsimonious"), "parsimonious")
+  })
+  expect_null(hvtiRtemplates:::.ps_model_choices("bsa", "age", "treatment", NULL, strict = FALSE))
+  # The check is in the study-choices chunk, which runs before the data chunk.
+  labels <- sub("^#\\| label: ", "", grep("^#\\| label: ", src, value = TRUE))
+  choices_chunk <- lm_chunk(src, "edit-study-choices")
+  expect_true(any(grepl(".ps_model_choices(", choices_chunk, fixed = TRUE)))
+  expect_lt(match("edit-study-choices", labels), match("tbl-data", labels))
 
   expect_error(run(c(base, list(SCORE_MODEL = "saturated"))), "^SCORE_MODEL is \"saturated\" and SATURATED names no")
   expect_error(run(c(base, list(SATURATED = "age"))), "^SATURATED must name each added covariate once")
