@@ -512,6 +512,14 @@ if (utils::packageVersion("TemporalHazard") < "1.3.2") {
        "which states the order and count of `theta` below. Installed: ",
        utils::packageVersion("TemporalHazard"), ".", call. = FALSE)
 }
+# hzr_conserve_info(), which the Model Specifications table reads for the
+# start Fit 1 used and the rate it conserved, is exported from TemporalHazard
+# 1.4.1 on. Checked by name, so a build of its main branch passes too.
+if (!"hzr_conserve_info" %in% getNamespaceExports("TemporalHazard")) {
+  stop("This job needs TemporalHazard 1.4.1 or later for hzr_conserve_info(), ",
+       "which the Model Specifications table reads. Installed: ",
+       utils::packageVersion("TemporalHazard"), ".", call. = FALSE)
+}
 theta_names <- hzr_theta_names(phases)
 theta_table <- data.frame(
   position  = seq_along(theta_names),
@@ -618,31 +626,6 @@ fill_fixed <- function(theta, phases) {
 .filled <- fill_fixed(theta0, phases)
 theta0 <- .filled$theta
 held_values <- .filled$held
-```
-
-### Model Specifications
-
-The model as PROC HAZARD's listing states it before the fit, one row per
-parameter of each phase. `Specified` is the starting value `theta0` gives, and
-`Used` the value the fit starts from: a fixed parameter is held at the value its
-phase declares, and a `*` marks one where the two differ. `Theta` names the
-parameter as the listing does, E for the early phase, C for the constant and L
-for the late, and for an estimated one the scale it is fitted on, which is the
-scale of `Starting Value` and of the Parameter Estimate Summary below. `RHO`,
-under `THALF`, is the early phase's time scale that SAS derives from `THALF`,
-`NU` and `M`. `DELTA` is always 0 here: TemporalHazard fits PROC HAZARD's model
-at `DELTA = 0`.
-
-Unlike the listing, `Used` shows each rate as `theta0` gives it, without the `*`
-or `#` SAS adds when Conservation of Events rescales the start or solves a
-rate in closed form: TemporalHazard does both inside the fit and does not report
-which rate, or the start it used.
-
-```{r}
-#| label: tbl-model-spec
-#| tbl-cap: "Model Specifications. * The value used is different from the value specified."
-model_spec <- hvtiRtemplates:::.hz_model_spec(phases, theta0_specified, theta0)
-knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
 ```
 
 ## Response
@@ -811,6 +794,35 @@ fit_det <- hazard(surv_formula, data = resp, weights = wts, dist = "multiphase",
                                  n_starts = 1, maxit = 2000))
 check_fit(fit_det, "deterministic")
 summary(fit_det)
+```
+
+### Model Specifications
+
+The model as PROC HAZARD's listing states it, one row per parameter of each
+phase. `Specified` is the starting value `theta0` gives, and `Used` the value
+Fit 1 started from: a fixed parameter is held at the value its phase declares,
+and each rate is scaled by Conservation of Events so that the model predicts as
+many events as the data hold. A `*` marks a value used that differs from the
+one specified. `Yes #` in `Estimated?` marks the rate Conservation of Events
+solves in closed form at every iteration, from the other parameters, rather
+than the optimizer estimating it. `Theta` names the parameter as the listing
+does, E for the early phase, C for the constant and L for the late, and for an
+estimated one the scale it is fitted on, which is the scale of `Starting Value`
+and of the Parameter Estimate Summary below. `RHO`, under `THALF`, is the early
+phase's time scale that SAS derives from `THALF`, `NU` and `M`. `DELTA` is
+always 0 here: TemporalHazard fits PROC HAZARD's model at `DELTA = 0`.
+
+```{r}
+#| label: tbl-model-spec
+#| tbl-cap: "Model Specifications. * The value used differs from the value specified. # This MU is estimated in closed form."
+# The start Fit 1 used and the phase it conserved, as the fit records them.
+# NULL when Conservation of Events was not applied, which Fit 1's conserve =
+# TRUE rules out unless the model has one phase: then Used is theta0 as filled.
+.coe <- hzr_conserve_info(fit_det)
+model_spec <- hvtiRtemplates:::.hz_model_spec(phases, theta0_specified,
+                                              if (is.null(.coe)) theta0 else .coe$theta_start_used,
+                                              conserved = .coe$fixmu_phase)
+knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
 ```
 
 ```{r}

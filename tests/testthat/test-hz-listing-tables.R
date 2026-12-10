@@ -70,6 +70,52 @@ test_that("the Model Specifications table has the listing's rows, theta names an
   expect_identical(shown$`Starting Value`[shown$Parameter == "THALF"], "-1.59138")
 })
 
+test_that("the Model Specifications table marks the conserved rate # and a rescaled one *", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- listing_phases()
+  specified <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
+  # Conservation of Events scales every rate by one factor before the fit starts.
+  used <- specified
+  used[c("early.log_mu", "late.log_mu")] <- used[c("early.log_mu", "late.log_mu")] + log(0.75)
+  spec <- hvtiRtemplates:::.hz_model_spec(phases, specified, used, conserved = "late")
+  expect_identical(spec$closed_form, spec$parameter == "MUL")
+  shown <- hvtiRtemplates:::.hz_model_spec_display(spec)
+  # `#` goes in Estimated?, on the conserved rate only, as PROC HAZARD prints it.
+  expect_identical(shown$`Estimated?`[shown$Parameter == "MUL"], "Yes #")
+  expect_identical(shown$`Estimated?`[shown$Parameter == "MUE"], "Yes")
+  expect_identical(grep("#", shown$`Estimated?`), which(shown$Parameter == "MUL"))
+  # Both rates moved, so both carry `*`; nothing else did.
+  expect_identical(shown$Parameter[grepl("\\*$", shown$Used)], c("MUE", "MUL"))
+  expect_equal(spec$used[spec$parameter == "MUL"], 0.1040021 * 0.75)
+  # Without a conserved phase nothing is marked `#`.
+  plain <- hvtiRtemplates:::.hz_model_spec_display(hvtiRtemplates:::.hz_model_spec(phases, specified, used))
+  expect_false(any(grepl("#", plain$`Estimated?`)))
+})
+
+test_that("hz's Model Specifications reads Fit 1's start and conserved phase from the fit", {
+  skip_on_cran()
+  skip_if_not_installed("numDeriv")
+  skip_if_not(requireNamespace("TemporalHazard", quietly = TRUE) &&
+                "hzr_conserve_info" %in% getNamespaceExports("TemporalHazard"),
+              "TemporalHazard without hzr_conserve_info()")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run("fit-deterministic")
+  utils::capture.output(suppressWarnings(hazard_run("hz", "tbl-model-spec", env)))
+  info <- TemporalHazard::hzr_conserve_info(env$fit_det)
+  # Guard: Fit 1 conserves, so there is a record for the table to read.
+  expect_false(is.null(info))
+  spec <- env$model_spec
+  shown <- hvtiRtemplates:::.hz_model_spec_display(spec)
+  mu_rows <- spec$theta != "" & grepl("0 = Ln\\(mu", spec$theta)
+  # The conserved phase's rate, and only it, is `Yes #`.
+  expect_identical(spec$phase[spec$closed_form], info$fixmu_phase)
+  expect_identical(shown$`Estimated?`[spec$closed_form], "Yes #")
+  # Used is the recorded start, not theta0: every rate was scaled, so each carries `*`.
+  expect_equal(spec$used[mu_rows], exp(unname(info$theta_start_used[paste0(spec$phase[mu_rows], ".log_mu")])))
+  expect_true(all(grepl("\\*$", shown$Used[mu_rows])))
+})
+
 test_that("the Estimates for Model Parameters table reads values and Fixed? from the fit", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
