@@ -81,7 +81,7 @@ Suggests:
     ranger,
     randomForestSRC (>= 3.7.0),
     survival,
-    TemporalHazard (>= 1.3.2),
+    TemporalHazard (>= 1.4.1),
     testthat (>= 3.3.0),
     varPro (>= 3.3.0),
     withr,

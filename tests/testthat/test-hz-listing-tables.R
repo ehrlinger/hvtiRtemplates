@@ -95,9 +95,7 @@ test_that("the Model Specifications table marks the conserved rate # and a resca
 test_that("hz's Model Specifications reads Fit 1's start and conserved phase from the fit", {
   skip_on_cran()
   skip_if_not_installed("numDeriv")
-  skip_if_not(requireNamespace("TemporalHazard", quietly = TRUE) &&
-                "hzr_conserve_info" %in% getNamespaceExports("TemporalHazard"),
-              "TemporalHazard without hzr_conserve_info()")
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("fit-deterministic")
