@@ -147,9 +147,10 @@ BL_SET <- NULL
 # character() fits the parsimonious model alone.
 SATURATED <- character()
 # EDIT: whose score is saved for cm-match, lp-mirror and cm-cox, "saturated" or
-# "parsimonious". Both models are fitted and their C-statistics compared below
-# either way. "saturated" with SATURATED empty takes the parsimonious score.
-SCORE_MODEL <- "saturated"
+# "parsimonious". There is no default: the choice is made with the C-statistics
+# of both models in hand. With NULL a draft renders up to their comparison and
+# stops there, and a final render refuses the job.
+SCORE_MODEL <- NULL
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -225,8 +226,11 @@ if (!is.character(SATURATED) || anyNA(SATURATED) || anyDuplicated(SATURATED) ||
 .model_covariates <- list(parsimonious = PREDICTORS, saturated = if (length(SATURATED)) c(PREDICTORS, SATURATED))
 fit_parsimonious <- .ps_fit(PREDICTORS)
 fit_saturated <- if (length(SATURATED)) .ps_fit(.model_covariates$saturated)
-fit <- if (identical(.score_model, "saturated")) fit_saturated else fit_parsimonious
-model_formula <- stats::reformulate(.model_covariates[[.score_model]], response = TREATMENT)
+# With SCORE_MODEL still NULL a render stops after the comparison below, so the parsimonious fit stands in only
+# where chunks run outside a render.
+.fit_model <- if (is.null(.score_model)) "parsimonious" else .score_model
+fit <- if (identical(.fit_model, "saturated")) fit_saturated else fit_parsimonious
+model_formula <- stats::reformulate(.model_covariates[[.fit_model]], response = TREATMENT)
 ```
 
 ## Parsimonious and saturated models
@@ -253,11 +257,16 @@ knitr::kable(hvtiRtemplates:::.ps_model_c(list(parsimonious = fit_parsimonious, 
 ```{r}
 #| label: score-model
 #| results: asis
-cat("The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the ", .score_model, " model's, and the tables ",
-    "from here to the end of the report describe that model.",
-    if (!identical(.score_model, SCORE_MODEL)) {
-      " `SCORE_MODEL` asks for the saturated model, and `SATURATED` names no covariates, so there is none to take."
-    }, "\n", sep = "")
+if (is.null(.score_model)) {
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Read the C-statistics above, set `SCORE_MODEL` to ",
+      "\"saturated\" or \"parsimonious\", and render again.\n", sep = "")
+  # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
+  # SCORE_MODEL is NULL, and a final render refuses it then.
+  hvtiRtemplates::stop_here(envir = environment())
+} else {
+  cat("The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the ", .score_model, " model's, and the tables ",
+      "from here to the end of the report describe that model.\n", sep = "")
+}
 ```
 
 ```{r}

@@ -25,11 +25,17 @@
   out
 }
 
-# Which model's score is saved: SCORE_MODEL, except that "saturated" with no
-# SATURATED covariates has no saturated model to take and falls back.
+# Which model's score is saved: SCORE_MODEL, which has no default. NULL is
+# a job that has not chosen yet; "saturated" needs SATURATED to name a
+# covariate, or there is no saturated model to take.
 .ps_score_model <- function(score_model, saturated) {
+  if (is.null(score_model)) return(NULL)
   if (!is.character(score_model) || length(score_model) != 1L || !score_model %in% c("saturated", "parsimonious")) {
     stop("SCORE_MODEL must be \"saturated\" or \"parsimonious\".", call. = FALSE)
   }
-  if (identical(score_model, "saturated") && !length(saturated)) "parsimonious" else score_model
+  if (identical(score_model, "saturated") && !length(saturated)) {
+    stop("SCORE_MODEL is \"saturated\" and SATURATED names no covariate, so there is no saturated model. Name its ",
+         "added covariates in SATURATED, or set SCORE_MODEL <- \"parsimonious\".", call. = FALSE)
+  }
+  score_model
 }

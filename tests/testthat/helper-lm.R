@@ -99,6 +99,8 @@ lm_render_fixture <- function(qualifier, data = NULL, render = TRUE, choices = c
     ),
     ordinal = 'OUTCOME <- "ordinal"',
     nominal = 'OUTCOME <- "nominal"',
+    # The saved score is a choice the template leaves to the analyst.
+    propensity_binary = 'SCORE_MODEL <- "parsimonious"',
     propensity_ordinal = 'TREATMENT <- "treatment_ordinal"',
     propensity_nominal = 'TREATMENT <- "treatment_nominal"',
     # Validated on patients the saved model was not trained on (below). WHERE

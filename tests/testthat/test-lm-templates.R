@@ -555,9 +555,10 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
     lm_run("propensity_binary", c("edit-study-choices", "fit"), env, choices)
     env
   }
-  env <- run(c(base, list(SATURATED = c("female", "bsa"))))
-  # The template's default saves the saturated score, and every table describes that model.
-  expect_identical(env$.score_model, "saturated")
+  # The template sets no default: the choice is the analyst's.
+  expect_true(any(grepl("^SCORE_MODEL <- NULL$", src)))
+
+  env <- run(c(base, list(SATURATED = c("female", "bsa"), SCORE_MODEL = "saturated")))
   expect_identical(env$fit, env$fit_saturated)
   expect_true("bsa" %in% names(stats::coef(env$fit$models[[1L]])))
   expect_false("bsa" %in% names(stats::coef(env$fit_parsimonious$models[[1L]])))
@@ -571,21 +572,28 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
   expect_equal(c_tab$c[1:2], env$fit_parsimonious$tables$association$c)
   shown <- paste(eval(parse(text = lm_chunk(src, "tbl-model-c")), envir = env), collapse = "\n")
   expect_match(shown, "C-statistic")
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "score-model")), envir = env))
+  expect_match(paste(out, collapse = " "), "is the saturated model's")
 
-  # SCORE_MODEL picks the parsimonious score although a saturated model is fitted.
   env <- run(c(base, list(SATURATED = c("female", "bsa"), SCORE_MODEL = "parsimonious")))
   expect_identical(env$fit, env$fit_parsimonious)
   expect_false(is.null(env$fit_saturated))
 
-  # With no SATURATED there is no saturated model, and the report says the parsimonious score is saved.
-  env <- run(base)
-  expect_identical(env$.score_model, "parsimonious")
+  # Not chosen yet: both models are compared, and the report says it stops there. Outside a render stop_here()
+  # does nothing, so the parsimonious fit stands in for the chunks below.
+  env <- run(c(base, list(SATURATED = "bsa")))
+  expect_null(env$.score_model)
+  expect_identical(env$fit, env$fit_parsimonious)
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "score-model")), envir = env))
+  expect_match(paste(out, collapse = " "), "`SCORE_MODEL` is not set, so this draft stops here")
+
+  # No SATURATED: the parsimonious model alone.
+  env <- run(c(base, list(SCORE_MODEL = "parsimonious")))
   expect_null(env$fit_saturated)
   expect_identical(hvtiRtemplates:::.ps_model_c(list(parsimonious = env$fit_parsimonious, saturated = NULL),
                                                 env$.model_covariates)$model, rep("parsimonious", 3L))
-  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "score-model")), envir = env))
-  expect_match(paste(out, collapse = " "), "the parsimonious model's.*there is none to take")
 
+  expect_error(run(c(base, list(SCORE_MODEL = "saturated"))), "^SCORE_MODEL is \"saturated\" and SATURATED names no")
   expect_error(run(c(base, list(SATURATED = "age"))), "^SATURATED must name each added covariate once")
   expect_error(run(c(base, list(SCORE_MODEL = "best"))), "^SCORE_MODEL must be \"saturated\" or \"parsimonious\"[.]$")
 })
