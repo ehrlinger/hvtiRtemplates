@@ -317,6 +317,11 @@ What the second exemplar should settle:
 7. **A minimum arm size.** The floor for the draft mark, set from two studies rather than one.
 8. **Predictors with missing values.** Imputed upstream, as exemplar 1 did, or left to the fit, which
    depends on what boostmtree supports.
+   *Answered 2026-12-10:* boostmtree's `na.impute` imputes inside each tree and again at every
+   `predict()` (boostmtree 2.0.15 docs), so a twin's trajectories would change between calls. Follow
+   `nb-boostmtree_fit`: fill missing baseline predictors once with `randomForestSRC::impute()`,
+   seeded, with `mi.qmd` through `IMPUTATION` and `IMPUTATION_USE` as the opt-in. Do not leave them
+   to the fit.
 
 ## Out of scope
 

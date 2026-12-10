@@ -179,6 +179,22 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# Missing predictors. By default this job fills them once, before the fit, with
+# randomForestSRC::impute() on one row per patient (the row boostmtree uses),
+# seeded by SEED, and reports how many it filled. Left to the fit instead, each
+# tree would impute them at random and every prediction, partial effect and
+# importance run would impute again, so a patient's fitted trajectory would
+# change between calls. The imputation uses the predictors only, not the
+# response, which pulls their associations with it toward zero.
+# EDIT, opt in to multiple imputation: render 00_datasets/mi.qmd (METHOD "rf"
+# or "mice"; it lets the outcome inform the draws), then set DATASET <-
+# "imputed_mi" with the visits in JOIN, IMPUTATION <- ".imp", and the completed
+# dataset to fit in IMPUTATION_USE. One completed dataset is fitted; fits are
+# not pooled across imputations. Any predictor mi.qmd left missing is filled
+# as above.
+IMPUTATION <- NULL
+IMPUTATION_USE <- 1
+
 # EDIT: the response measured at each visit, and its kind: "continuous",
 # "binary", "ordinal" or "nominal".
 # A skewed continuous response (a gradient, a lab value) is a choice to make
@@ -305,10 +321,22 @@ FIGURES <- NULL
 #| tbl-cap: "The data this job read"
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root)
+# Stacked imputations repeat each visit once per imputation, so a row is unique on KEY and the imputation.
+if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
-                                          reduce = REDUCE, join_key_cols = JOIN_KEY)
+                                          reduce = REDUCE, join_key_cols = JOIN_KEY, imputation_col = IMPUTATION)
 d <- job_data$data
+if (!is.null(IMPUTATION)) {
+  IMPUTATION <- attr(job_data$record, "selection")$imputation
+  .m <- length(unique(d[[IMPUTATION]]))
+  if (!IMPUTATION_USE %in% d[[IMPUTATION]]) {
+    stop("IMPUTATION_USE = ", IMPUTATION_USE, " is not an imputation in ", IMPUTATION, ".", call. = FALSE)
+  }
+  d <- d[d[[IMPUTATION]] == IMPUTATION_USE, setdiff(names(d), IMPUTATION), drop = FALSE]
+  cat("This job fits imputation ", IMPUTATION_USE, " of ", .m, ". The fits are not pooled across imputations.\n",
+      sep = "")
+}
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -379,6 +407,52 @@ if (any(.no_response)) {
 if (length(.chr)) {
   d[.chr] <- lapply(d[.chr], factor)
   cat("Text predictors converted to factors: ", paste(.chr, collapse = ", "), "\n", sep = "")
+}
+# Missing predictors are filled once here (see IMPUTATION above). boostmtree
+# reads each patient's first visit, so that row is imputed, one per patient,
+# and each patient's imputed values fill only that patient's missing cells. A
+# column missing for every patient is left alone: boostmtree drops it. A
+# patient missing every other predictor has nothing to impute from, and
+# boostmtree drops such a patient too, so they are left out here, and counted.
+# randomForestSRC::impute() leaves a date column unfilled, so dates are
+# imputed as numbers and turned back into dates. It also drops a row with no
+# value at all, so imputed values are looked up by patient, never by position.
+.used <- .predictors[vapply(.predictors, function(v) !all(is.na(d[[v]][!duplicated(d[[.id]])])), logical(1L))]
+.first <- !duplicated(d[[.id]])
+.no_predictor <- d[[.id]][.first][rowSums(!is.na(d[.first, .used, drop = FALSE])) == 0L]
+# With no usable predictor at all, boostmtree's own error says so; nothing is dropped here.
+if (length(.used) && length(.no_predictor)) {
+  cat(length(.no_predictor), " patient(s) have no value for any predictor and are left out.\n", sep = "")
+  d <- d[!d[[.id]] %in% .no_predictor, , drop = FALSE]
+  .first <- !duplicated(d[[.id]])
+}
+.fill <- .used[vapply(.used, function(v) anyNA(d[[v]][.first]), logical(1L))]
+.imputed_counts <- NULL
+if (length(.fill)) {
+  .x <- d[.first, .used, drop = FALSE]
+  rownames(.x) <- as.character(d[[.id]][.first])
+  .dates <- names(.x)[vapply(.x, function(col) inherits(col, c("Date", "POSIXt")), logical(1L))]
+  .classes <- lapply(.x[.dates], function(col) col[0])
+  .x[.dates] <- lapply(.x[.dates], as.numeric)
+  .x <- withr::with_seed(SEED, randomForestSRC::impute(data = .x, verbose = FALSE))
+  for (v in .dates) .x[[v]] <- `attributes<-`(.x[[v]], attributes(.classes[[v]]))
+  .row <- match(as.character(d[[.id]]), rownames(.x))
+  if (anyNA(.row) || anyNA(.x[.fill])) {
+    stop("randomForestSRC::impute() did not return a complete row for every patient (",
+         sum(is.na(match(as.character(d[[.id]][.first]), rownames(.x)))), " missing; values left missing in: ",
+         paste(.fill[vapply(.x[.fill], anyNA, logical(1L))], collapse = ", "), ").", call. = FALSE)
+  }
+  .imputed_counts <- data.frame(predictor = .fill,
+                                patients = vapply(.fill, function(v) sum(is.na(d[[v]][.first])), integer(1L)),
+                                row.names = NULL)
+  .n_imputed <- sum(!stats::complete.cases(d[.first, .fill, drop = FALSE]))
+  for (v in .fill) {
+    .na <- is.na(d[[v]])
+    d[[v]][.na] <- .x[[v]][.row[.na]]
+  }
+  cat("Missing predictor values filled once by randomForestSRC::impute() (seed ", SEED, "), for ",
+      .n_imputed, " of ", sum(.first), " patients: ",
+      paste0(.imputed_counts$predictor, " ", .imputed_counts$patients, collapse = ", "), ".\n", sep = "")
 }
 ```
 

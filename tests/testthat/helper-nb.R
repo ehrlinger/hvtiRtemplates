@@ -63,6 +63,15 @@ nb_data <- function(n = 40L, id = "ccfid") {
   d
 }
 
+# nb_data() with age missing for four patients and female for a fifth, on every visit.
+nb_data_missing <- function() {
+  data <- nb_data()
+  ids <- unique(data$ccfid)
+  data$age[data$ccfid %in% ids[1:4]] <- NA
+  data$female[data$ccfid == ids[[5]]] <- NA
+  data
+}
+
 # One response per family the template offers, beside the continuous lvef.
 nb_family_data <- function() {
   d <- nb_data()
