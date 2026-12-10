@@ -540,3 +540,52 @@ test_that("every logistic lm template prints the fit tables PROC LOGISTIC did", 
     expect_setequal(env$fit$tables$type3$effect, c("age", "female"))
   }
 })
+
+test_that("lm-propensity_binary fits the parsimonious and saturated models and keeps the score SCORE_MODEL names", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.8")
+  d <- lm_mi_data()
+  withr::local_seed(3)
+  d$bsa <- stats::rnorm(nrow(d))
+  base <- list(TREATMENT = "treatment", PREDICTORS = "age", TREATMENT_LEVELS = c("control", "treated"),
+               TREATED_LEVEL = "treated", ID = "id", IMPUTATION = "imp")
+  src <- readLines(template_path("lm", "propensity_binary"), warn = FALSE)
+  run <- function(choices) {
+    env <- new.env(parent = globalenv())
+    env$d <- d
+    lm_run("propensity_binary", c("edit-study-choices", "fit"), env, choices)
+    env
+  }
+  env <- run(c(base, list(SATURATED = c("female", "bsa"))))
+  # The template's default saves the saturated score, and every table describes that model.
+  expect_identical(env$.score_model, "saturated")
+  expect_identical(env$fit, env$fit_saturated)
+  expect_true("bsa" %in% names(stats::coef(env$fit$models[[1L]])))
+  expect_false("bsa" %in% names(stats::coef(env$fit_parsimonious$models[[1L]])))
+  c_tab <- hvtiRtemplates:::.ps_model_c(list(parsimonious = env$fit_parsimonious, saturated = env$fit_saturated),
+                                        env$.model_covariates)
+  # Two imputations each, then their mean; the covariate count is each model's own.
+  expect_identical(c_tab$model, rep(c("parsimonious", "saturated"), each = 3L))
+  expect_identical(c_tab$imputation[c(3L, 6L)], c("mean", "mean"))
+  expect_equal(c_tab$c[3L], mean(c_tab$c[1:2]))
+  expect_identical(c_tab$covariates, rep(c(1L, 3L), each = 3L))
+  expect_equal(c_tab$c[1:2], env$fit_parsimonious$tables$association$c)
+  shown <- paste(eval(parse(text = lm_chunk(src, "tbl-model-c")), envir = env), collapse = "\n")
+  expect_match(shown, "C-statistic")
+
+  # SCORE_MODEL picks the parsimonious score although a saturated model is fitted.
+  env <- run(c(base, list(SATURATED = c("female", "bsa"), SCORE_MODEL = "parsimonious")))
+  expect_identical(env$fit, env$fit_parsimonious)
+  expect_false(is.null(env$fit_saturated))
+
+  # With no SATURATED there is no saturated model, and the report says the parsimonious score is saved.
+  env <- run(base)
+  expect_identical(env$.score_model, "parsimonious")
+  expect_null(env$fit_saturated)
+  expect_identical(hvtiRtemplates:::.ps_model_c(list(parsimonious = env$fit_parsimonious, saturated = NULL),
+                                                env$.model_covariates)$model, rep("parsimonious", 3L))
+  out <- utils::capture.output(eval(parse(text = lm_chunk(src, "score-model")), envir = env))
+  expect_match(paste(out, collapse = " "), "the parsimonious model's.*there is none to take")
+
+  expect_error(run(c(base, list(SATURATED = "age"))), "^SATURATED must name each added covariate once")
+  expect_error(run(c(base, list(SCORE_MODEL = "best"))), "^SCORE_MODEL must be \"saturated\" or \"parsimonious\"[.]$")
+})

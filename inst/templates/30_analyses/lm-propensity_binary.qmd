@@ -139,6 +139,17 @@ IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 # imputation: mean imputation for the bootstrap screen, then multiple
 # imputation for the model, and only the second reads bl's list.
 BL_SET <- NULL
+# EDIT: the saturated model's covariates beyond PREDICTORS. PREDICTORS is the
+# parsimonious model: the variables that predict treatment, usually bl's list.
+# The saturated model adds every other pre-treatment variable that could
+# confound, whether or not it predicts treatment, because a propensity model is
+# judged by the balance its score buys and not by its coefficients.
+# character() fits the parsimonious model alone.
+SATURATED <- character()
+# EDIT: whose score is saved for cm-match, lp-mirror and cm-cox, "saturated" or
+# "parsimonious". Both models are fitted and their C-statistics compared below
+# either way. "saturated" with SATURATED empty takes the parsimonious score.
+SCORE_MODEL <- "saturated"
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -166,7 +177,8 @@ d <- job_data$data
 IMPUTATION <- attr(job_data$record, "selection")$imputation
 knitr::kable(job_data$record, col.names = c("Data", ""))
 # A column the study choices name that the data lack stops here, naming the setting to change.
-hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS)
+hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS,
+                                    SATURATED = if (length(SATURATED)) SATURATED)
 ```
 
 ```{r}
@@ -188,19 +200,64 @@ if (!is.null(job_data$attrition)) {
 #| tbl-cap: "Missing values in the model's variables"
 # The fit drops a row missing any model variable, so the cohort it uses is said here,
 # counted within one imputation when the data are multiply imputed.
-.missing_values <- hvtiRtemplates:::.missing_cases(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS,
+# The saturated model's covariates are counted too, since its fit drops their missing rows as well.
+.missing_values <- hvtiRtemplates:::.missing_cases(d, TREATMENT = TREATMENT, PREDICTORS = c(PREDICTORS, SATURATED),
                                                    imputation = IMPUTATION)
 knitr::kable(.missing_values)
 ```
 
 ```{r}
 #| label: fit
-model_formula <- stats::reformulate(PREDICTORS, response = TREATMENT)
-fit <- hvtiRpropensity::ps_logistic(
-  model_formula, d, treatment_col = TREATMENT, id_col = .id,
-  imputation_col = IMPUTATION, covariate_cols = PREDICTORS,
-  treatment_levels = TREATMENT_LEVELS, treated_level = TREATED_LEVEL
-)
+if (!is.character(SATURATED) || anyNA(SATURATED) || anyDuplicated(SATURATED) ||
+      length(intersect(SATURATED, c(PREDICTORS, TREATMENT)))) {
+  stop("SATURATED must name each added covariate once, and none already in PREDICTORS or TREATMENT.", call. = FALSE)
+}
+.score_model <- hvtiRtemplates:::.ps_score_model(SCORE_MODEL, SATURATED)
+# One fit per model, each on every imputation. `fit` is the model whose score is saved, and every
+# table below describes it.
+.ps_fit <- function(covariates) {
+  hvtiRpropensity::ps_logistic(
+    stats::reformulate(covariates, response = TREATMENT), d, treatment_col = TREATMENT, id_col = .id,
+    imputation_col = IMPUTATION, covariate_cols = covariates,
+    treatment_levels = TREATMENT_LEVELS, treated_level = TREATED_LEVEL
+  )
+}
+.model_covariates <- list(parsimonious = PREDICTORS, saturated = if (length(SATURATED)) c(PREDICTORS, SATURATED))
+fit_parsimonious <- .ps_fit(PREDICTORS)
+fit_saturated <- if (length(SATURATED)) .ps_fit(.model_covariates$saturated)
+fit <- if (identical(.score_model, "saturated")) fit_saturated else fit_parsimonious
+model_formula <- stats::reformulate(.model_covariates[[.score_model]], response = TREATMENT)
+```
+
+## Parsimonious and saturated models
+
+The parsimonious model holds `PREDICTORS`, the variables that predict
+treatment. The saturated model adds `SATURATED`, every other pre-treatment
+variable that could confound. Both are fitted on each imputation, and the table
+below gives each one's C-statistic, the share of treated and untreated pairs it
+orders correctly, with the mean over imputations. A C-statistic near 0.5 says
+the groups were comparable before any adjustment; one near 1 says some patients
+had no counterpart in the other group, which matching will show as patients
+left unmatched. The saturated model's C-statistic is almost always the higher on the data it
+was fitted to, so the comparison measures how much the added variables tell the
+groups apart, not which model is better.
+
+```{r}
+#| label: tbl-model-c
+#| tbl-cap: "C-statistic of the parsimonious and saturated models, by imputation"
+knitr::kable(hvtiRtemplates:::.ps_model_c(list(parsimonious = fit_parsimonious, saturated = fit_saturated),
+                                          .model_covariates),
+             digits = c(0, 0, 0, 3), col.names = c("Model", "Covariates", "Imputation", "C-statistic"))
+```
+
+```{r}
+#| label: score-model
+#| results: asis
+cat("The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the ", .score_model, " model's, and the tables ",
+    "from here to the end of the report describe that model.",
+    if (!identical(.score_model, SCORE_MODEL)) {
+      " `SCORE_MODEL` asks for the saturated model, and `SATURATED` names no covariates, so there is none to take."
+    }, "\n", sep = "")
 ```
 
 ```{r}
