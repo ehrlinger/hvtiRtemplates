@@ -151,6 +151,8 @@ SATURATED <- character()
 # of both models in hand. With NULL a draft renders up to their comparison and
 # stops there, and a final render refuses the job.
 SCORE_MODEL <- NULL
+# Checked here, before any data are read; a final render needs SCORE_MODEL set.
+.score_model <- hvtiRtemplates:::.ps_model_choices(SATURATED, PREDICTORS, TREATMENT, SCORE_MODEL)
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -201,19 +203,18 @@ if (!is.null(job_data$attrition)) {
 #| tbl-cap: "Missing values in the model's variables"
 # The fit drops a row missing any model variable, so the cohort it uses is said here,
 # counted within one imputation when the data are multiply imputed.
-# The saturated model's covariates are counted too, since its fit drops their missing rows as well.
-.missing_values <- hvtiRtemplates:::.missing_cases(d, TREATMENT = TREATMENT, PREDICTORS = c(PREDICTORS, SATURATED),
-                                                   imputation = IMPUTATION)
+# The saved model's covariates: the saturated model's when it is the one saved. Until SCORE_MODEL is set, and for
+# the parsimonious model, PREDICTORS alone; the C-statistic table below gives each fit's own count of patients.
+.missing_values <- hvtiRtemplates:::.missing_cases(
+  d, TREATMENT = TREATMENT, PREDICTORS = if (identical(.score_model, "saturated")) c(PREDICTORS, SATURATED) else PREDICTORS,
+  imputation = IMPUTATION
+)
 knitr::kable(.missing_values)
 ```
 
 ```{r}
 #| label: fit
-if (!is.character(SATURATED) || anyNA(SATURATED) || anyDuplicated(SATURATED) ||
-      length(intersect(SATURATED, c(PREDICTORS, TREATMENT)))) {
-  stop("SATURATED must name each added covariate once, and none already in PREDICTORS or TREATMENT.", call. = FALSE)
-}
-.score_model <- hvtiRtemplates:::.ps_score_model(SCORE_MODEL, SATURATED)
+.score_model <- hvtiRtemplates:::.ps_model_choices(SATURATED, PREDICTORS, TREATMENT, SCORE_MODEL)
 # One fit per model, each on every imputation. `fit` is the model whose score is saved, and every
 # table below describes it.
 .ps_fit <- function(covariates) {
@@ -239,7 +240,10 @@ The parsimonious model holds `PREDICTORS`, the variables that predict
 treatment. The saturated model adds `SATURATED`, every other pre-treatment
 variable that could confound. Both are fitted on each imputation, and the table
 below gives each one's C-statistic, the share of treated and untreated pairs it
-orders correctly, with the mean over imputations. A C-statistic near 0.5 says
+orders correctly, with the mean over imputations, and the patients each fit
+analyzed. A fit leaves out a patient missing any of its covariates, so a
+`SATURATED` variable with missing values leaves the saturated model fewer
+patients, and the two C-statistics then compare cohorts as well as covariates. A C-statistic near 0.5 says
 the groups were comparable before any adjustment; one near 1 says some patients
 had no counterpart in the other group, which matching will show as patients
 left unmatched. The saturated model's C-statistic is almost always the higher on the data it
@@ -249,9 +253,19 @@ groups apart, not which model is better.
 ```{r}
 #| label: tbl-model-c
 #| tbl-cap: "C-statistic of the parsimonious and saturated models, by imputation"
-knitr::kable(hvtiRtemplates:::.ps_model_c(list(parsimonious = fit_parsimonious, saturated = fit_saturated),
-                                          .model_covariates),
-             digits = c(0, 0, 0, 3), col.names = c("Model", "Covariates", "Imputation", "C-statistic"))
+model_c <- hvtiRtemplates:::.ps_model_c(list(parsimonious = fit_parsimonious, saturated = fit_saturated), .model_covariates)
+knitr::kable(model_c, digits = c(0, 0, 0, 0, 3), col.names = c("Model", "Covariates", "Imputation", "Patients", "C-statistic"))
+```
+
+```{r}
+#| label: model-cohorts
+#| results: asis
+if (hvtiRtemplates:::.ps_models_differ_in_n(model_c)) {
+  cat("::: {.callout-warning title=\"The two models analyzed different patients\"}\n",
+      "A `SATURATED` covariate has missing values, so the saturated model left out patients the parsimonious one ",
+      "kept. Its C-statistic is on fewer patients, and a saturated score would leave them unscored. Impute it in ",
+      "`mi`, or leave it out of `SATURATED`.\n:::\n\n", sep = "")
+}
 ```
 
 ```{r}
