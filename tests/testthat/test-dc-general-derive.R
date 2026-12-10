@@ -27,14 +27,16 @@ run_derive <- function(d = synthetic(),
                        continuous = list(Demography = "age", Labs = "creat"),
                        corr_vars = c("age", "creat"),
                        id_col = NULL,
-                       id = "ccfid") {
+                       id = "ccfid",
+                       group = NULL) {
   # The derive chunk takes the identifier the data chunk resolved, from
   # read_job_data()'s record.
   record <- structure(data.frame(step = character(), value = character()), selection = list(id = id, key = id))
   env <- list2env(
     list(
       dc_data = d, CATEGORICAL = categorical, CONTINUOUS = continuous,
-      CORR_VARS = corr_vars, ID_COL = id_col, job_data = list(record = record)
+      CORR_VARS = corr_vars, ID_COL = id_col, job_data = list(record = record),
+      GROUP = group, SPARSE_N = 5, MISSING_PCT = 30, SURROGATE_C = 0.9
     ),
     parent = baseenv()
   )
@@ -226,4 +228,80 @@ test_that("a dc-general Exploration pair refuses an identifier and flags a small
   note <- env$explore_check(sub, cells = "female", by = "few")
   expect_match(note, "`few`", fixed = TRUE)
   expect_match(note, "fewer than 5 patients", fixed = TRUE)
+})
+
+test_that("with no GROUP the derive chunk makes no screen", {
+  expect_null(run_derive()$screen)
+})
+
+test_that("the screen reports each variable's missing values, values, smallest cell and C against GROUP", {
+  d <- synthetic()
+  d$treated <- c(1, 0, 1, 0, 0, 1, 0, 1, 0, 1, NA, 0)
+  d$all_one <- 1
+  d$only_treated <- ifelse(d$treated %in% 1, 2.5, NA)
+  env <- run_derive(d, categorical = list(Demography = c("female", "nyha", "all_one")),
+                    continuous = list(Demography = "age", Labs = c("creat", "only_treated")),
+                    corr_vars = character(), group = "treated")
+  s <- env$screen
+  expect_identical(s$levels, c("0", "1"))
+  expect_identical(s$n, c(6L, 5L))
+  expect_identical(s$group_missing, 1L)
+  tab <- s$table
+  expect_identical(tab$variable, c("female", "nyha", "all_one", "age", "creat", "only_treated"))
+  expect_identical(tab$section, c("Demography", "Demography", "Demography", "Demography", "Labs", "Labs"))
+  expect_named(tab, c("section", "variable", "kind", "values", "missing", "missing, treated = 0",
+                      "missing, treated = 1", "smallest_cell", "c", "flags"))
+  row <- function(v) tab[tab$variable == v, ]
+  # female: one missing overall (row 5, treated = 0), so 1 of 6 untreated.
+  expect_identical(row("female")$missing, "1 (8.3%)")
+  expect_identical(row("female")[["missing, treated = 0"]], "16.7%")
+  expect_identical(row("female")[["missing, treated = 1"]], "0.0%")
+  # The crosstab of female against treated, over the 10 rows with both known.
+  known <- !is.na(d$female) & !is.na(d$treated)
+  expect_identical(row("female")$smallest_cell, min(table(d$female[known], d$treated[known])))
+  # nyha IV is one treated patient, so nyha has a zero cell and is sparse.
+  expect_identical(row("nyha")$smallest_cell, 0L)
+  expect_match(row("nyha")$flags, "sparse", fixed = TRUE)
+  expect_match(row("all_one")$flags, "single value", fixed = TRUE)
+  expect_true(is.na(row("all_one")$c))
+  expect_match(row("only_treated")$flags, "unpopulated in a group", fixed = TRUE)
+  expect_match(row("only_treated")$flags, "over 30% missing", fixed = TRUE)
+  expect_true(is.na(row("age")$smallest_cell))
+  # Age's C matches the Mann-Whitney concordance in whichever direction separates.
+  ok <- !is.na(d$age) & !is.na(d$treated)
+  w <- stats::wilcox.test(d$age[ok & d$treated == 1], d$age[ok & d$treated == 0], exact = FALSE)$statistic
+  auc <- unname(w) / (sum(ok & d$treated == 1) * sum(ok & d$treated == 0))
+  expect_equal(row("age")$c, round(max(auc, 1 - auc), 3))
+})
+
+test_that("a variable that separates the groups is flagged a surrogate", {
+  d <- synthetic()
+  d$treated <- rep(0:1, 6)
+  d$marker <- d$treated * 10 + seq_len(12) / 100
+  d$marker_cat <- ifelse(d$treated == 1, "yes", "no")
+  env <- run_derive(d, categorical = list(Demography = "marker_cat"), continuous = list(Demography = "marker"),
+                    corr_vars = character(), group = "treated")
+  tab <- env$screen$table
+  expect_identical(tab$c, c(1, 1))
+  expect_true(all(grepl("surrogate?", tab$flags, fixed = TRUE)))
+  # A level seen in one group alone is a zero cell too.
+  expect_match(tab$flags[[1L]], "sparse", fixed = TRUE)
+})
+
+test_that("GROUP must be one known two-valued column, not screened itself and not an identifier", {
+  d <- synthetic()
+  d$treated <- rep(0:1, 6)
+  d$three <- rep(1:3, 4)
+  expect_error(run_derive(d, group = c("treated", "female")), "GROUP must be NULL or a single column name")
+  expect_error(run_derive(d, group = "nope"), "Unknown column\\(s\\): nope")
+  expect_error(run_derive(d, group = "female"), "is also listed in CATEGORICAL or CONTINUOUS")
+  expect_error(run_derive(d, group = "three"), "must take exactly two values; it takes 3")
+  expect_error(run_derive(d, group = "ccfid"), "identif")
+})
+
+test_that("the screen's thresholds are checked", {
+  expect_error(hvtiRtemplates:::.dc_screen_choices("g", 0, 30, 0.9, character()), "SPARSE_N")
+  expect_error(hvtiRtemplates:::.dc_screen_choices("g", 5, 130, 0.9, character()), "MISSING_PCT")
+  expect_error(hvtiRtemplates:::.dc_screen_choices("g", 5, 30, 0.4, character()), "SURROGATE_C")
+  expect_null(hvtiRtemplates:::.dc_screen_choices(NULL, 0, 0, 0, character()))
 })
