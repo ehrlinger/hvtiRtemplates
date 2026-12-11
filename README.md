@@ -119,6 +119,7 @@ answer, because `%inc` had nothing to pin.
 | `import_job(path, subject = NULL, type = NULL, root = NULL)` | the imported job's path, invisibly; copies a job from another study, keeping its edits |
 | `migrate_job(path, subject, type, prefix = NULL, ...)` | the migrated job's path, invisibly; writes an evidence report beside it |
 | `read_job_data(cfg, dataset = "study", ...)` | inside a job: a list holding the selected rows and the record of what was read, joined and kept |
+| `add_vars(root = NULL)` | the path of the study's new `R/vars.R`, invisibly: its vars pieces, the R form of `vars.sas`, which a job runs through `read_job_data(vars = )` |
 | `build_cohort(data, exclude = NULL, path = NULL, ...)` | a list holding the kept rows and who was dropped and why |
 | `stop_here()` | inside a render, the job's provenance block, so a draft can stop partway |
 
@@ -130,6 +131,7 @@ answer, because `%inc` had nothing to pin.
 | `render_job(path, final = FALSE, quiet = ..., params = NULL, output_file = NULL)` | `path`, invisibly; renders a draft, or with `final = TRUE` a render that stops on an unfinished job |
 | `submit_job(path, final = FALSE, params = NULL, output_file = NULL)` | the job's status, invisibly; starts a render detached from the session |
 | `job_status(path, quiet = FALSE, output_file = NULL)` | a background render's state, invisibly |
+| `wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)` | the run's status once it has ended, invisibly; blocks until a job `submit_job()` started has finished, failed, vanished or been cancelled |
 | `cancel_job(path, grace = 30, ...)` | the job's status afterwards, invisibly |
 | `install_hvti(dir)` | the installed `hvti` command's path, invisibly |
 | `install_provenance_hooks(root = NULL)` | the study's `_quarto.yml` or `_quarto.yaml` path, invisibly; adds the hooks a job that records its provenance needs, for a study whose jobs came from elsewhere |
