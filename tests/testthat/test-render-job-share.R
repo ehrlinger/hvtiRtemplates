@@ -241,6 +241,45 @@ test_that("a hidden message is passed through when the folder holds results, or 
   expect_identical(calls, 1L)
 })
 
+# lri, 2026-12-11: guard_long_fit() stopped a chunk, as it should, and render_job() then failed with cli's internal error,
+# which named neither the job's error nor where it had gone.
+test_that("cli's crash with no race says the job failed and where its error was printed", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  calls <- 0L
+  local_mocked_bindings(quarto_render = function(...) {
+    calls <<- calls + 1L
+    cli_crash()
+  }, .package = "quarto")
+
+  err <- expect_error(render_job(job), class = "hvtiRtemplates_quarto_error_unformatted")
+  expect_identical(calls, 1L)
+  msg <- conditionMessage(err)
+  expect_match(msg, "render_job(): job.qmd stopped with an error. Quarto printed it above", fixed = TRUE)
+  expect_match(msg, "if a chunk failed, the line \"Quitting from\" names it", fixed = TRUE)
+  expect_match(msg, "Error running quarto CLI from R.", fixed = TRUE)
+  expect_s3_class(err$parent, "rlang_error")
+})
+
+test_that("cli's crash in a background run points at the run log", {
+  skip_if_not_installed("quarto")
+  dir <- withr::local_tempdir()
+  job <- normalizePath(file.path(dir, "job.qmd"), winslash = "/", mustWork = FALSE)
+  writeLines("x", job)
+  log <- file.path(dir, "job.run.log")
+  writeLines("an earlier run's output", log)
+  local_mocked_bindings(quarto_render = function(...) {
+    cat("Error:\n! the chunk failed\nQuitting from job.qmd:1-2 [fit]\n", file = log, append = TRUE)
+    cli_crash()
+  }, .package = "quarto")
+
+  err <- expect_error(render_job(job), class = "hvtiRtemplates_quarto_error_unformatted")
+  expect_match(conditionMessage(err), paste0("Quarto printed it in the run log, ", normalizePath(log, winslash = "/")),
+               fixed = TRUE)
+})
+
 test_that("a hidden cause other than cli's crash is passed through, even beside an empty folder this render made", {
   skip_if_not_installed("quarto")
   dir <- withr::local_tempdir()
