@@ -1,8 +1,8 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy
-that names them. Thirty exports across 81 source files (counted at 1.7.0
-prep), in five groups: - the taxonomy and catalog:
+that names them. Thirty-two exports across 97 source files (counted at
+1.7.4 prep), in five groups: - the taxonomy and catalog:
 [`hvti_taxonomy()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_taxonomy.html),
 [`hvti_non_prefixes()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_non_prefixes.html),
 [`template_list()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_list.md),
@@ -15,6 +15,7 @@ scaffolding and upgrading jobs:
 [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md),
 [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md),
 [`read_job_data()`](https://ehrlinger.github.io/hvtiRtemplates/reference/read_job_data.md),
+[`add_vars()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_vars.md),
 [`build_cohort()`](https://ehrlinger.github.io/hvtiRtemplates/reference/build_cohort.md),
 [`import_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/import_job.md)
 and
@@ -23,6 +24,7 @@ running jobs:
 [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md),
 [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md),
 [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md),
+[`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md),
 [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md),
 [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md),
 [`install_hvti()`](https://ehrlinger.github.io/hvtiRtemplates/reference/install_hvti.md),

@@ -26,7 +26,7 @@ are not available on Windows.
 | a report that renders in a minute or two, while you watch | the Render button, or `render_job(job)` | it runs in your session, so you see errors at once; it dies with the session, which does not matter for a short render | it prints as it goes; stop it with the Stop button, or Esc in the console |
 | a report that fits a model or runs for more than a few minutes | `run_job(job)` | it checks the R, the packages, Quarto and the render lock first, then renders detached, so the render outlives the session | `job_status(job)` and `cancel_job(job)`, from any later session ([Come back to it](#come-back-to-it), [Stop it](#stop-it)) |
 | the same, when the checks have already passed and you want the console back at once | `submit_job(job)` | the detached render without the checks or the wait | the same, `job_status(job)` and `cancel_job(job)` |
-| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `submit_job(runner)`, or `run_job(runner)` to check the R and the packages first | it runs for hours as a plain R script, detached from the session, from the study root; only its own report waits for it | `job_status(runner)` and `cancel_job(runner)` ([below](#a-runner)) |
+| a runner, `<prefix>.<subject>.<type>.runner.R` (`bh`, `bl`, `br`, `bc`, `hm`) | `submit_job(runner)`, or `run_job(runner)` to check the R and the packages first | it runs for hours as a plain R script, detached from the session, from the study root; only its own report waits for it | `job_status(runner)`, `wait_job(runner)` and `cancel_job(runner)` ([below](#a-runner)) |
 
 When in doubt about a report, use
 [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md):
@@ -179,6 +179,30 @@ says when nothing has moved for half an hour or more. That is a reason
 to look, not proof of a hang. The full output is in `<job>.run.log`,
 which gets a line as each chunk starts and ends and, within a step, at
 most every ten minutes.
+
+To hold the console until a run ends, as a script that renders one job
+after another needs, call
+[`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md).
+It reads the same status file every `poll` seconds, 15 by default, and
+returns once the state is `finished`, `failed`, `vanished` or
+`cancelled`, printing what
+[`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+prints. A `timeout` in seconds stops the wait with an error that names
+the log; the run goes on.
+
+[`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+returns on a failure too, and does not stop, so check the state before
+the next step. A report rendered after a runner that failed reads no
+selection, or the one an earlier run left, and looks finished either
+way:
+
+``` r
+
+submit_job(runner)
+st <- wait_job(runner)
+if (st$state != "finished") stop("The runner ended ", st$state, "; see ", st$log)
+run_job("analyses/hm.overall.dead.qmd")
+```
 
 ## Stop it
 

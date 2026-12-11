@@ -114,7 +114,7 @@
 <code>submit_job(runner)</code>, or <code>run_job(runner)</code> to check the R and the packages first</td>
 <td>it runs for hours as a plain R script, detached from the session, from the study root; only its own report waits for it</td>
 <td>
-<code>job_status(runner)</code> and <code>cancel_job(runner)</code> (<a href="#a-runner">below</a>)</td>
+<code>job_status(runner)</code>, <code>wait_job(runner)</code> and <code>cancel_job(runner)</code> (<a href="#a-runner">below</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -201,10 +201,19 @@
 </table>
 <p>Now the question you actually have after two hours: is it still alive, or is it stuck? On the node that started the job, a recorded <code>running</code> is checked against the process itself, so <code>running</code> there means alive. From another node it cannot be checked, and the line says so and names the host. Sessions can land on different nodes, so read that line before you worry.</p>
 <p>Alive is not the same as moving, and one long fit can hold a job in a single step for hours. The render records its progress in <code>&lt;job&gt;.run.progress</code>: the chunk it is in, the step within it where the template reports steps, and how long each finished chunk took. <code><a href="../reference/job_status.html">job_status()</a></code> prints that, with an estimate of the time left in the current chunk, and says when nothing has moved for half an hour or more. That is a reason to look, not proof of a hang. The full output is in <code>&lt;job&gt;.run.log</code>, which gets a line as each chunk starts and ends and, within a step, at most every ten minutes.</p>
+<p>To hold the console until a run ends, as a script that renders one job after another needs, call <code><a href="../reference/wait_job.html">wait_job()</a></code>. It reads the same status file every <code>poll</code> seconds, 15 by default, and returns once the state is <code>finished</code>, <code>failed</code>, <code>vanished</code> or <code>cancelled</code>, printing what <code><a href="../reference/job_status.html">job_status()</a></code> prints. A <code>timeout</code> in seconds stops the wait with an error that names the log; the run goes on.</p>
+<p><code><a href="../reference/wait_job.html">wait_job()</a></code> returns on a failure too, and does not stop, so check the state before the next step. A report rendered after a runner that failed reads no selection, or the one an earlier run left, and looks finished either way:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/submit_job.html">submit_job</a></span><span class="op">(</span><span class="va">runner</span><span class="op">)</span></span>
+<span><span class="va">st</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/wait_job.html">wait_job</a></span><span class="op">(</span><span class="va">runner</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">st</span><span class="op">$</span><span class="va">state</span> <span class="op">!=</span> <span class="st">"finished"</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="st">"The runner ended "</span>, <span class="va">st</span><span class="op">$</span><span class="va">state</span>, <span class="st">"; see "</span>, <span class="va">st</span><span class="op">$</span><span class="va">log</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/run_job.html">run_job</a></span><span class="op">(</span><span class="st">"analyses/hm.overall.dead.qmd"</span><span class="op">)</span></span></code></pre></div>
+</div>
 </section><section class="level2"><h2 id="stop-it">Stop it<a class="anchor" aria-label="anchor" href="#stop-it"></a>
 </h2>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cancel_job.html">cancel_job</a></span><span class="op">(</span><span class="va">job</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>This stops the render and everything it started, Quarto’s own processes included, and records <code>cancelled</code>, so the job can be submitted again. It is deliberately careful, because the wrong process is easy to hit on a shared server. It leaves alone a process number since reused by something else, and it refuses when it cannot be sure of the process’s identity.</p>

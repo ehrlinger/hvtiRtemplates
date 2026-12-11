@@ -195,6 +195,11 @@
 <td>inside a job: a list holding the selected rows and the record of what was read, joined and kept</td>
 </tr>
 <tr>
+<td><code>add_vars(root = NULL)</code></td>
+<td>the path of the study’s new <code>R/vars.R</code>, invisibly: its vars pieces, the R form of <code>vars.sas</code>, which a job runs through <code>read_job_data(vars = )</code>
+</td>
+</tr>
+<tr>
 <td><code>build_cohort(data, exclude = NULL, path = NULL, ...)</code></td>
 <td>a list holding the kept rows and who was dropped and why</td>
 </tr>
@@ -234,6 +239,11 @@
 <tr>
 <td><code>job_status(path, quiet = FALSE, output_file = NULL)</code></td>
 <td>a background render’s state, invisibly</td>
+</tr>
+<tr>
+<td><code>wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)</code></td>
+<td>the run’s status once it has ended, invisibly; blocks until a job <code><a href="reference/submit_job.html">submit_job()</a></code> started has finished, failed, vanished or been cancelled, and returns on each, so check <code>$state</code>
+</td>
 </tr>
 <tr>
 <td><code>cancel_job(path, grace = 30, ...)</code></td>
