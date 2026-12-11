@@ -349,7 +349,7 @@ models <- list()
 for (m in .mn) {
   # A model from another study is recorded against that study's root, which
   # is where its provenance is anchored.
-  .mcfg <- if (.is_path[[m]]) study_config(start = dirname(.model_path[[m]])) else .cfg
+  .mcfg <- if (.is_path[[m]]) study_config(start = dirname(.model_path[[m]]), require_data = FALSE) else .cfg
   .read <- hvtiRtemplates:::.read_handoff(.model_path[[m]], "hazard-regression-model", .mcfg,
                                           paste0("the hm job for ", m))
   # The time and event the hm job recorded, checked against TIME and EVENT

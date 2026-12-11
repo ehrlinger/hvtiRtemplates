@@ -2030,11 +2030,11 @@ test_that("a job that names a registered dataset reads it in a study with no stu
   expect_no_match(hvtiRtemplates:::.key_repeat_hint(got, "built", NULL, "ccfid", cfg), "require_data")
 })
 
-test_that("every template that reopens the study config without its own data does not require the study dataset", {
+test_that("every study_config() call in a template says whether it needs the study dataset", {
   for (f in template_list()$file) {
     code <- readLines(f, warn = FALSE)
-    calls <- grep("study_config(start = .root", code, fixed = TRUE, value = TRUE)
+    # Every call, whichever study it opens: a handoff from another study is read the same way.
+    calls <- grep("study_config(", code, fixed = TRUE, value = TRUE)
     expect_true(all(grepl("require_data =", calls, fixed = TRUE)), info = basename(f))
-    expect_false(any(grepl("hvtiRutilities::study_config(start = .root)", code, fixed = TRUE)), info = basename(f))
   }
 })
