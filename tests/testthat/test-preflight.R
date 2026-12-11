@@ -613,10 +613,12 @@ test_that("the abandon route for a job on this host is a plain cancel", {
   job <- status_job()
   fix <- .abandon_route(list(host = Sys.info()[["nodename"]], marker = "PSabc123_1"), job)
   expect_no_match(fix, "hvti ", fixed = TRUE)
-  expect_match(fix, sprintf('hvtiRtemplates::cancel_job("%s")', job), fixed = TRUE)
+  # The path as the R string literal the hint prints: on Windows its backslashes are escaped.
+  expect_match(fix, paste0("hvtiRtemplates::cancel_job(", encodeString(job, quote = '"'), ")"), fixed = TRUE)
   expect_no_match(fix, "other_host", fixed = TRUE)
   expect_no_match(fix, "confirm", fixed = TRUE)
-  expect_match(.abandon_route(list(host = NULL), job), sprintf('hvtiRtemplates::cancel_job("%s")', job), fixed = TRUE)
+  expect_match(.abandon_route(list(host = NULL), job), paste0("hvtiRtemplates::cancel_job(", encodeString(job, quote = '"'), ")"),
+               fixed = TRUE)
 })
 
 test_that("render_r names both R versions when the submitter recorded its own", {
