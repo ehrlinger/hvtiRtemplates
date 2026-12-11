@@ -55,6 +55,15 @@ jobs:
         env:
           LINTR_ERROR_ON_LINT: true
 
+      # The gallery's study choices are patterns that must each match one line
+      # of a template. A template change that rewrites such a line used to
+      # surface only 37 minutes into a release-day gallery build (#795's hz
+      # theta0). This scaffolds every gallery job and applies its choices,
+      # rendering nothing, in seconds. It cannot see a choice a template newly
+      # requires: only a render finds that.
+      - name: Gallery choices apply
+        run: Rscript dev/gallery/check-choices.R
+
   # Catches generated documentation drifting from its roxygen sources, on the
   # PR rather than after the merge. Regenerates and then *fails on the diff*.
   #
