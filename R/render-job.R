@@ -235,8 +235,10 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
       }
       if (.cli_hid_quarto_error(e)) {
         where <- if (.file_size(log) > from) paste0("in the run log, ", log) else "above"
+        # A chunk's error ends in knitr's "Quitting from" line; a failure after the chunks ran, in Quarto's freezer
+        # step say, has none, so the line is offered only as what to look for.
         .abort("render_job(): ", basename(path), " stopped with an error. Quarto printed it ", where,
-               ", ending in the line \"Quitting from\" that names the chunk.\n",
+               "; if a chunk failed, the line \"Quitting from\" names it.\n",
                "The quarto package could not repeat it here: cli failed while formatting it ",
                "(Internal error in `cli::ansi_strwrap()`), a cli fault that colored text beside a progress bar sets off.\n",
                "Quarto said: ", conditionMessage(e),

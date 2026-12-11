@@ -258,7 +258,7 @@ test_that("cli's crash with no race says the job failed and where its error was 
   expect_identical(calls, 1L)
   msg <- conditionMessage(err)
   expect_match(msg, "render_job(): job.qmd stopped with an error. Quarto printed it above", fixed = TRUE)
-  expect_match(msg, "\"Quitting from\"", fixed = TRUE)
+  expect_match(msg, "if a chunk failed, the line \"Quitting from\" names it", fixed = TRUE)
   expect_match(msg, "Error running quarto CLI from R.", fixed = TRUE)
   expect_s3_class(err$parent, "rlang_error")
 })
