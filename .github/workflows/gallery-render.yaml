@@ -16,6 +16,12 @@ on:
   schedule:
     - cron: '0 8 * * 1'
   workflow_dispatch:
+  # A pull request that edits this file renders once, so a change to the
+  # workflow is tested before it merges. Not a required check, so the paths
+  # filter cannot leave a pull request waiting on it.
+  pull_request:
+    paths:
+      - '.github/workflows/gallery-render.yaml'
 
 name: gallery-render.yaml
 
