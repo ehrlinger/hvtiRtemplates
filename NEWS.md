@@ -1,3 +1,272 @@
+# hvtiRtemplates 1.7.4
+
+* `bh` saves its ranking, `bh-ranking.rds`, beside its report: each candidate's selection frequency by phase, with its
+  Monte Carlo error, near-threshold flag and whether it was retained. `hm`'s check pass (`PASS <- "check"`) reads it,
+  stops if `bh` screened other data or other rows than `hz` fitted, and prints the ranking beside the covariates it
+  fits, marking which ones `COVARIATES` names. The ranking informs the choice of covariates; it does not make it.
+
+- `submit_job()` now says how to follow the job it started: the `job_status()` call, the log file and the `cancel_job()` call. `job_status()` gives a running report's time so far, its log and how to stop it, the chunk knitr last reported in the log when the job has no progress record yet, and a finished report's output file.
+
+* `read_job_data()` gains `vars`, the names of the study's vars pieces (functions in
+  its `R/vars.R`). They run on the whole study dataset, after the identifiers are dropped
+  and before any join or `WHERE`, so a screening mean or a missingness rate always sees
+  every built row. With an analysis set the columns they write are carried onto the set's
+  rows by the study key. A piece may write only the columns its actions record, and a
+  fill may only replace missing values. "About this run" lists each action, the selection
+  records the pieces, their actions and a digest of the values they wrote, and a
+  downstream job replays them and stops if any of these changed.
+* New `add_vars()` writes a study's `R/vars.R`, the file that holds its vars pieces:
+  `vars_transforms()`, with one `hvtiRdatabuild::transform_ln()` call marked `EDIT:`,
+  and `vars_all()`, which runs every piece. It never overwrites a study's own file.
+* The Suggests floor on hvtiRdatabuild rises to 0.3.8, the first version with
+  `transform_ln()`, which the `R/vars.R` template that `add_vars()` writes calls.
+  The `bd` template's own version check rises with it, from 0.3.5 to 0.3.8.
+
+- New `wait_job()` blocks until a job started with `submit_job()` has ended, polling its `<job>.run.yml`, then prints and returns what `job_status()` does. It stops if no run was ever submitted, and on its `timeout`, naming the log; a run whose process is gone without recording an end is reported `vanished` at once. It takes a runner's `.runner.R`, and a run's `output_file`, as `job_status()` does.
+
+* `sid-clusters` and `sid-stability` record exhibits and a Methods paragraph for `ar` analysis reports, as `hz`, `ac`
+  and `hp` do. `sid-clusters` records its Sankey and silhouette figures, its sizes, silhouette and collapse tables
+  (saved unformatted under `documents/`) and, once K is set, a `methods` value with the patients, variables, K and
+  cluster and group sizes. `sid-stability` records its agreement figure, its per-group stability table and, under
+  `agreement-text`, the adjusted Rand index summary. Piloted in a study before it moved here.
+* `sid-clusters` takes a new study choice, `ORDER_BY`: a numeric column whose median orders the clusters at each K, and
+  the groups `COLLAPSE` makes, in every table and figure, smallest first. The Sankey stacks them the same way, and
+  `sid-stability` lists its groups in that order, read from `sid-clusters.rds`. It changes no cluster and no letter.
+  `NULL`, the default, lists clusters by letter as before.
+* An `ar` report shows a table to three significant digits; whole numbers stay whole, entry by entry, and the saved file
+  keeps every digit.
+* `ar_paste_methods()` writes a job's Methods paragraph once, under the first item that cites the job. Its later items
+  say "As in Item N." beneath their own review stamp, so a changed paragraph still calls out on each of them.
+
+* `bh`'s runner no longer has its own model. It reads `hz`'s rows and shapes from `hz.rds`, as `hm`'s selection runner
+  does, and the candidates, forced-in variables, direction and criterion that runner used from `hm-selection.rds`, and
+  screens them with `hz`'s shapes held, so the ranking `hm`'s check pass prints is a ranking of the model `hm` fits. It
+  runs after `hz` and `hm`'s selection runner, stops when `hm-selection.rds` was screened on another `hz.rds`, carries
+  `hz`'s start time and weights, and records both hand-offs in the bag's lineage. Its `POOL`, `DATASET`, `WHERE`, `ID`,
+  `KEY`, phases and scope are gone, and it needs TemporalHazard 1.3.2, as `hm`'s selection runner does.
+* `migrate_job()`'s `bh` converter writes the screen settings from `%HAZBOOT` and no longer writes a model. It lists
+  `%HMMODEL`'s lines for review with the candidates it offered each phase, for comparison with `hm`'s selection runner,
+  and a model it cannot read, or a `WEIGHT`, `RCENSOR` or `LCENSOR` statement, is a note rather than a refusal.
+* `hm`'s selection runner records its fit controls (`CONTROL`) in `hm-selection.rds`, and `bh`'s runner fits its base
+  and every replicate under them, so a `noconserve` study's screen keeps `conserve = FALSE`. The chunk signature
+  `boot_pool_chunks()` checks now includes the screen's direction, criterion and controls, so chunks from a screen run
+  with other settings are refused rather than pooled.
+
+* The `ac` template's manuscript figure takes a new study choice, `X_BREAKS`, that ticks the x-axis apart from the times
+  the at-risk row counts, so a figure can tick every year and count patients every five. `X_TICK_LABELS` then names the
+  `X_BREAKS` ticks.
+* The `ac` figures draw every curve solid. Strata were told apart in part by line type, so the second stratum's curve
+  was dashed; they now read apart by color, the shape of their event points and the name at each curve's end.
+* Under `EXTEND`, the estimate carried past the last event is a dashed line as opaque and as wide as the curve, where it
+  was faded and thin enough to miss. A stratum with no event, such as an all-censored one, draws that dashed line at
+  100% from time zero; before, it drew nothing.
+* Curve names on the `ac` manuscript figure that would print over each other are spread apart along the y-axis.
+
+* The `ac` manuscript figure's curve names keep their curves' order when they are spread apart. A curve ending just
+  above 90% carries its name below it and one just under 90% above it, which could swap the two names.
+
+- `sid-stability` measures stability in layers. With `COLLAPSE` set, the refits are also measured against each
+  cluster at K before it was combined, with where a lost cluster's patients go and the co-association between
+  clusters. A new "Across K" table gives each cluster's median Jaccard at every K. New study choices
+  `BOOT_REPEATS` and `BOOT_FRACTION` add patient subsamples: each grows the forests on a share of the patients,
+  drawn without replacement, and measures the groups and clusters on the patients it holds. Each is saved for
+  an ar analysis report.
+- `sid-clusters` adds a lineage table: for each cluster at each K, the share of its patients in its largest
+  child at the next K, and the share from its largest parent at the K before, with a note on how to read it
+  and, for each cluster at the K it first appears, the clusters its patients came from.
+
+* New `mi` template, in `00_datasets`: the imputation step of the vars pipeline. It runs
+  the study's vars pieces first, so a transformed column is imputed itself and never
+  recomputed from an imputed input, then fills the columns named in `IMPUTE` by the mean
+  (`imputed_mean`) or by `M` chained-equations or random-forest draws (`imputed_mi`,
+  stacked and numbered in `.imp`), through hvtiRimputation. The outcome is never imputed:
+  patients without it are left out and counted, and its event indicator and Nelson-Aalen
+  cumulative hazard inform the draws. A column missing in more than `MAX_MISSING` (30%) of
+  patients is left out unless `KEEP_SPARSE` names it, `GROUP_BY` imputes within groups,
+  and the completed data are registered only after a draft report names their bytes.
+* hvtiRimputation (>= 0.1.6) and ranger join Suggests.
+
+* **`hm` says which data each pass fits.** A new callout under the Cohort
+  section names the dataset the pass fits, which is the one `hz` fitted. The
+  first and check passes are meant to fit `imputed_mean`, the mean-imputed data
+  an `mi` job writes, and warn when they fit anything else. The `ac` and `hz`
+  `DATASET` comments and `hm`'s run order name `imputed_mean`, and the stop on a
+  missing covariate points to the `mi` job.
+
+* **`hm`'s final pass pools the multiply imputed data.** It reads `imputed_mi`
+  (`IMPUTED`), the copies an `mi` job writes, checks that each holds `hz`'s
+  patients with `hz`'s outcome, and fits stage 1's model, shapes held at the `hz`
+  values, to each copy. The fits are pooled by Rubin's rules over the free
+  parameters, with Barnard-Rubin degrees of freedom and the fraction of missing
+  information, and the pooled model becomes the reported fit that `hm.rds` saves
+  for the `hs` jobs, beside each copy's fit. A new Pooling section shows the pool
+  and each copy's estimates, and says when M is below the percentage of patients
+  with a filled covariate. Calibration groups patients by their prediction
+  averaged across the copies on the log scale.
+
+* **`hm`'s final pass pools the stage `reported` names, and checks each copy is
+  `hz`'s cohort.** Stage 2 pools the shapes as well as the covariates. Before
+  fitting, the pass refuses imputed data made from other registered datasets than
+  `hz`'s, and any copy whose values the `mi` job did not flag as filled differ
+  from `hz`'s, or whose filled cells differ from the ones `hz`'s data flags. No
+  refusal names a patient.
+* **`hm`'s final pass takes `IMPUTED <- NULL`** for a cohort with no missing
+  values in the model, or for start/stop rows, which the pool cannot take. It
+  then pools nothing, and the stage fit `reported` names is the final model
+  that `hm.rds` saves for the `hs` jobs.
+
+* `hz` prints its parameter tables in the layout of a PROC HAZARD listing: Model Specifications
+  (specified and used values, theta names, estimated or not, starting value, with `RHO` under
+  `THALF`), the Parameter Estimate Summary (shapes before rates, Z to three decimals, `Prob>|Z|` to
+  four), and Estimates for Model Parameters (natural scale, `Fixed?`, `RHO`). Each table now has a
+  short paragraph saying what it shows. The Model Specifications table replaces the table of held
+  values, and the estimates table no longer carries fitting-scale standard errors, which the
+  Parameter Estimate Summary gives.
+* `hz`'s `theta0` is built from named values on the natural scale, as a PARMS statement gives them:
+  `hvtiRtemplates:::.hz_theta(phases, THALF = 0.2, NU = -1.17, MUE = 0.48, ...)`. A positional
+  `c(...)` still works.
+* Every log-log figure is drawn with equal units on both axes, so a slope reads as itself: `hz`'s
+  log-log hazard and phase-hazard figures join its cumulative-hazard ones, and the
+  ln(cumulative hazard) against ln(time) panel of `ac`'s reading page is now drawn the same way.
+* `hz` follows the Dec 9 training's requests. A fit that did not converge, whose Hessian is not positive
+  definite or that has no standard errors says so in a callout beside the fit. A new step refits the model
+  from its own estimates, shows that it converges in a few evaluations, and prints the `theta0` line to paste
+  so the next render and `hm` start at the optimum. The phase comparison names each model's estimated and
+  held parameters. The hazard figure's y axis is no longer cut and runs from just past time zero, so an early
+  hazard that falls from the operation reads apart from one that peaks. The cumulative hazard is split into
+  the total and a figure of its phases. The observed and expected events table moves below the residual
+  figures, beside which expected minus observed and observed against expected now sit side by side. The
+  `noconserve` section says "difference" for what it called a "gap", and names its `excess` column
+  `expected_minus_observed`. A callout asks whether `ONE_DAY` is in TIME's unit when follow-up in that unit
+  would be longer than 60 years or shorter than a week, since `ONE_DAY` is the only place the job learns it.
+* `ac` titles its at-risk row "NO. at risk", and the overall curve's row carries no "All" label. A new
+  `OUTCOME` study choice names what the curve estimates, e.g. "Freedom from reoperation", in the y-axis
+  title, the figure and table captions and the methods sentence; `NULL` keeps "Survival".
+
+- `sid-stability`: with `BOOT_REPEATS` set, the Methods paragraph an ar analysis report pastes now describes the
+  patient subsamples, and the ARI value it quotes (`ar-sid-stability.rds`) adds the subsamples' count, fraction
+  and ARI with the reported groups.
+
+* `ac` reads the built data in the hazard chain while `hz` reads `imputed_mean`, the mean-imputed data an `mi` job
+  made from it. `hp` accepts that pair: when `hz`'s dataset is registered as made from the data `ac` read, it reads
+  both jobs' rows again and checks they hold the same patients with the same `TIME` and `EVENT`, and stops if not.
+  `ac`, `hm`, `hm`'s first and check pass notes and the hazard pipeline article say so.
+  Each job's data, read again, must also be the version its saved output records, so data registered again since
+  `ac` or `hz` ran stop `hp` even when the patients and counts agree.
+
+* `cm-match` takes `ESTIMAND <- "ATM"`, the Li-Greene matching weights (the SAS
+  `mt_wt`), and `"ATO"`, overlap weights, beside ATT, ATE and ATC, so the
+  weighted propensity analysis runs from the same matched set. `cm-cox` accepts
+  a set weighted either way and names the estimand in its captions. Every
+  template's hvtiRpropensity floor is now 0.2.8, which has them.
+* `dc-stddiff` has an Outcomes section, the SAS `%summarytable` call with
+  `MWOUTCOMES=1`. Name the outcome columns in `OUTCOMES` and each is compared
+  unadjusted and in the matched set (chi-square or Fisher's exact test for an
+  event, a t test for a measurement) and under `WEIGHT`, where the estimate, its
+  bootstrap SD, percentiles, z and p come from `hvtiRpropensity::ps_mw_var()`
+  with `N_BOOT` resamples. A 1:k matched set is tested the weighted way, by
+  `MATCH_WEIGHT`.
+* `hz` takes `CASE_WEIGHT`, a weight on every row, censored rows too: the SAS
+  matching-weight hazard jobs' `EVENT=dead_wt RCENSOR=cens_wt`. Name a
+  `cm-match` set's `weight` made with `ESTIMAND <- "ATM"` and fit one group with
+  `WHERE` to draw that group's weighted hazard. The fit, its conservation table
+  and its Kaplan-Meier overlay all carry the weight. `WEIGHT`, PROC HAZARD's
+  event weight, is unchanged, and the two cannot be set together. `hp` and
+  `hm` stop on a case-weighted fit, naming it.
+
+* `bl`, `br`, `bc` and `bh` print the two tables of the SAS bootstrap summary
+  job, in its layout. A new Summary of results section is `%sumboot`'s table:
+  each screened term's N and PCT, and the MIN, MAX, MEAN and STD of its
+  coefficient over the replicates that selected it. A Cluster summary under the
+  declared clusters is `%cluster`'s, stacked: for each cluster, how many
+  replicates selected none, one, two and so on of its members, and `pctclust`,
+  the percent that selected at least one. Where SAS left `pctclust` blank for a
+  cluster every replicate reached, it reads 100. The SAS table's log-likelihood
+  row is not reproduced: the R screen does not record one per replicate.
+
+* `hm` prints its final model's tables in the SAS `%final` listing's layout, as `hz` does: Model Specifications
+  (each phase's shapes and rates, held or estimated), the Parameter Estimate Summary with each phase's covariates
+  after its shapes, and Estimates for Model Parameters on the natural scale. The `hz` shapes it builds on print
+  as that job's Estimates for Model Parameters, and each table has a short note on what it shows.
+
+* `upgrade_job()` upgrades a job's runner with it. A `bh`, `bc`, `bl`, `br` or `hm` job's runner kept its old code after
+  an upgrade; now its choices, the top-level upper-case assignments, are carried as the job's are, the rest comes from
+  the template's current runner, the old runner goes to `_archive` under the job's stamp, and the report gains a
+  Runner section. A job with no runner beside it gets the template's.
+
+* `bl` now saves what it carries forward, `bl-selection.rds`: each candidate retained at `RETAIN_PCT` that belongs to no declared cluster, the members a new `CARRY` setting chooses for each cluster, and the variables a new `FORCE` setting carries regardless, such as the common demographics. A new "Carried forward" table prints the list; a chosen member's reason gives its cluster's frequency and says when the screen did not keep the cluster, and a cluster the screen kept with no member chosen draws a warning. `CARRY` starts empty. `mi` and `lm-propensity_binary` print the list beside `IMPUTE` and `PREDICTORS` when a new `BL_SET` setting names the bl job's set (or, left `NULL`, when it is in their own set), marking which variables each job holds, and say when the list is provisional (the pool was incomplete) or was screened on another analysis set, `WHERE` or dataset version than the job read. The list informs those choices and does not make them. This follows the propensity matching path, where the `bl` summary's list goes forward to imputation and model building.
+
+* `hz`'s Model Specifications table now carries PROC HAZARD's marks. `Used` and `Starting Value`
+  are the start Fit 1 began from, read with `TemporalHazard::hzr_conserve_info()`, so each rate that
+  Conservation of Events scaled carries `*` and starts where the listing says it does, and the
+  conserved rate reads `Yes #` in `Estimated?`. PROC HAZARD prints `#` only under `CONSERVE`, and
+  the table's paragraph says so. The table moves to just after Fit 1, since both marks come from the
+  fit. `hz` needs TemporalHazard 1.4.1 or later for this, and says so if an older version is
+  installed; the `Suggests` floor moves to 1.4.1, and `ac`, `hs-score` and `hs-setup` now check for it too.
+
+* `lm-propensity_binary` fits a parsimonious and a saturated propensity model. `PREDICTORS` is the parsimonious model, and a new `SATURATED` setting names the covariates the saturated model adds. Both are fitted on every imputation, and a new table gives each model's C-statistic by imputation with the mean over imputations. A new `SCORE_MODEL` setting picks whose score is saved for `cm-match`, `lp-mirror` and `cm-cox`. It has no default: left `NULL`, a draft renders up to the C-statistic comparison and stops there, and a final render refuses the job. The report's other tables describe the saved model. This is step 7 of the propensity matching path.
+
+* An `lm-propensity_binary` job brought forward by `upgrade_job()` gains `SCORE_MODEL <- NULL`, so it must set `SCORE_MODEL` before it renders final again; `"parsimonious"` keeps the score it saved before. A final render with `SCORE_MODEL` unset now stops before reading any data, saying to set it, rather than after fitting both models. The C-statistic table gives the patients each model's fit analyzed, and the report warns when a `SATURATED` covariate's missing values leave the saturated model fewer patients than the parsimonious one. The missing-values table counts the saved model's covariates.
+
+* `upgrade_job()` carries an `hz` job's model. `phases` and `theta0`, the phases and starting values a study writes
+  under their `EDIT:` markers, are lower case, so an upgrade took them for template code and put the template's
+  defaults back, even when the template had not moved. A lower-case assignment in `edit-study-choices` is now a
+  choice when the current template has it too, which also carries `ac`'s `grid` and `labs` and `hp`'s `years` and
+  `t_max`.
+* `upgrade_job()` carries a study's code edits in `edit-*` and `optional-*` chunks, such as `hz`'s Shape B in
+  `edit-start` or an alternative model in `optional-alt-model-choices`, which used to come from the current template.
+  Each such chunk is merged from the template the job was copied from, the job and the current template: a line only
+  the study changed is kept, and a line only the template changed takes the template's text. Where both changed, the
+  study's code is kept and the template's is written below it, commented out under an `EDIT:` marker. A job whose
+  template cannot be found keeps its code in a chunk whose code differs, with the template's chunk commented out
+  under a marker, as does a chunk where a choice shares a line with study code, which cannot be merged. The
+  report's new Code carried section names each chunk.
+
+* `nb-boostmtree_fit` fills missing predictors once, before the fit, with `randomForestSRC::impute()` on each
+  patient's first visit (the row boostmtree reads), seeded by `SEED`, and says how many patients and values it
+  filled. Left to the fit, boostmtree's `na.impute` imputed them inside every tree and again at every `predict()`,
+  partial effect and importance run, so a patient with a missing predictor got a different trajectory each call (up
+  to a quarter of the response SD between two calls, boostmtree 2.0.15 docs). The imputation reads the predictors
+  only, not the response. A date predictor is imputed as a number and stays a date (`impute()` leaves dates unfilled
+  otherwise); a predictor missing for every patient is left for boostmtree to drop, and a patient with no value for
+  any predictor is left out and counted, as boostmtree would drop them. Imputed values are matched to patients by ID. A study with missing predictors
+  gets a different fit key, so its cached fit stops the render until `REFIT <- TRUE`; complete data keep theirs.
+  Multiple imputation is opt-in: render `mi.qmd` (`METHOD` `"rf"` or `"mice"`, which let the outcome inform the
+  draws), read `imputed_mi` with the visits in `JOIN`, and name `IMPUTATION <- ".imp"` and the completed dataset in
+  `IMPUTATION_USE`, as `vt-survival_fit` does. One completed dataset is fitted; fits are not pooled.
+
+* The boostmtree pin moves from `v2.0.13-ccf` to `v2.0.15-ccf`, in `Remotes` and in the install line both
+  nb-boostmtree templates print when boostmtree is too old, matching ggBoostedTrees 0.10.4. 2.0.14 adds out-of-bag
+  curves on the time grid under `predict(use.cv.flag = TRUE)`; 2.0.15 documents that `na.impute` imputes again at
+  every `predict()`. The templates' floor stays at boostmtree 2.0.13.
+
+* `DESCRIPTION` now suggests `boostmtree (>= 2.0.13)`, the floor both
+  nb-boostmtree templates already enforce when they render; it said 2.0.8. A
+  study whose lockfile pinned an older boostmtree kept it through
+  `hvtiR::setup()` and stopped at the fit job's first chunk.
+
+* A job whose `DATASET` names a registered dataset other than the study
+  dataset, or a file, now reads it in a study that has not registered a study
+  dataset. Its data chunk asks `study_config()` for the study dataset only
+  when the job reads it: `DATASET` is `"built"` or `"study"`, or an
+  `ANALYSIS_SET` is set. Companion jobs, which read another job's
+  handoff, and the later handoff reads in `hm` and `lm-checkpred`, never
+  require it, and the duplicate-key repair command a named dataset prints
+  runs in such a study too (#795).
+* `guard_long_fit()` gains `short`, for a fit the template judges short from
+  its own settings. `nb-boostmtree_fit` passes it for a single fit (`N_REFITS`
+  0) with `M` at 100 or fewer, so a smoke test renders from the console or
+  the Render button (#795).
+* `guard_long_fit()`'s refusal now names `Sys.setenv(HVTI_ALLOW_LONG_FIT =
+  "true")`, which reaches a render started by `render_job()`, and says the
+  option `hvtiRtemplates.allow_interactive_fit` reaches only chunks run in the
+  console (#795).
+* A template named in full and with a qualifier, as `add_job("nb-boostmtree",
+  qualifier = "fit")`, is still refused, and the error now lists the
+  templates under that prefix by their full names (#795).
+
+* `dc-general` screens every variable against a binary group, step 1 of the propensity matching path. Name the treatment in the new `GROUP` study choice and the report adds a "Screening against the group" table: each variable's missing values overall and in each group, the values it takes, its smallest crosstab cell against the group and its C-statistic alone (for a categorical variable, with values held by fewer than `SPARSE_N` patients pooled, so rare values cannot fake a separation), flagged when it is empty, takes a single value, is unpopulated in a group, is missing in over `MISSING_PCT` percent of either group, has a cell under `SPARSE_N` patients, or reaches `SURROGATE_C` as a possible surrogate. `GROUP <- NULL`, the default, leaves the report as it was.
+
 # hvtiRtemplates 1.7.3
 
 * `vt-eligibility` judges eligibility by two more methods, named in `ELIGIBILITY`. `"impute.ood"` grows
