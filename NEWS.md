@@ -6,7 +6,7 @@
   with an error and that Quarto printed it above, or in the run log for a background run, where a failed chunk is
   named on the `Quitting from` line.
 
-* `nb-boostmtree_explain`: with `EFFECT_VARIABLES <- NULL`, the six partial effects are now the predictors whose main effect or interaction with time cleared its noise band in the most importance runs, then by median importance. They were ranked on main-effect importance alone, so when every main effect sat inside the noise the six were arbitrary, and a predictor whose only signal was its interaction with time was left out. A job that sets `EFFECT_VARIABLES` is unchanged.
+* `nb-boostmtree_explain`: with `EFFECT_VARIABLES <- NULL`, the six partial effects are now the predictors whose main effect or interaction with time cleared its noise band in the most importance runs, then by median importance. They were ranked on main-effect importance alone, so when every main effect sat inside the noise the six were arbitrary, and a predictor whose only signal was its interaction with time was left out. A fit with no shadow covariates (`K_SHADOW <- 0`) has no noise band, and its six are now the predictors with the largest importance over the main effect and the interaction with time, where before they were ranked on the main effect alone. A job that sets `EFFECT_VARIABLES` is unchanged.
 
 # hvtiRtemplates 1.7.4
 
