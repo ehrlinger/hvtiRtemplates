@@ -233,6 +233,15 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
       if (.execute_results_race(e, log, from, .execute_results_dir(path), since = started)) {
         .abort("Quarto could not remove execute-results.", class = "execute_results_race", parent = e)
       }
+      if (.cli_hid_quarto_error(e)) {
+        where <- if (.file_size(log) > from) paste0("in the run log, ", log) else "above"
+        .abort("render_job(): ", basename(path), " stopped with an error. Quarto printed it ", where,
+               ", ending in the line \"Quitting from\" that names the chunk.\n",
+               "The quarto package could not repeat it here: cli failed while formatting it ",
+               "(Internal error in `cli::ansi_strwrap()`), a cli fault that colored text beside a progress bar sets off.\n",
+               "Quarto said: ", conditionMessage(e),
+               class = "quarto_error_unformatted", parent = e)
+      }
       stop(e)
     })
   }
@@ -462,6 +471,22 @@ render_job <- function(path, final = FALSE, quiet = isTRUE(getOption("hvti.quiet
   # overridden, and neither is any other error that hides its cause: a permission error beside an empty folder this
   # render made would otherwise rerun every chunk and be reported as the race.
   !quarto_said && quarto_wrapped && cli_failed && !is.null(since) && .execute_results_left_by_race(expected, since)
+}
+
+# TRUE for the chain quarto 1.5.1 leaves when cli fails while wrapping Quarto's stderr: quarto's own "Error running
+# quarto CLI from R." over cli's internal error. cli raises it on a line holding both ANSI color and a space, a carriage
+# return and a space, as a knitr progress bar beside a colored error writes (lri, 2026-12-11). Raised as it is, it reads
+# as a fault in render_job() and names neither the job's error nor where it went.
+.cli_hid_quarto_error <- function(e) {
+  quarto_wrapped <- FALSE
+  cli_failed <- FALSE
+  while (!is.null(e)) {
+    text <- tryCatch(conditionMessage(e), error = function(x) "")
+    if (any(grepl("Error running quarto CLI from R", text, fixed = TRUE))) quarto_wrapped <- TRUE
+    if (any(grepl("Internal error in `?cli::ansi_strwrap\\(\\)", text))) cli_failed <- TRUE
+    e <- e$parent
+  }
+  quarto_wrapped && cli_failed
 }
 
 .execute_results_left_by_race <- function(dir, since) {
