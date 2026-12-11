@@ -176,7 +176,7 @@ if (!file.exists(.handoff)) {
   stop("No fit at ", .handoff, ". Render the nb-boostmtree_fit job in this set first; ",
        "this job explains that fit and never fits its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 # Read through .read_handoff(), never readRDS(): it validates the lineage the fit
 # job attached, and a final render refuses a fit saved from unregistered data.
 .fit_read <- hvtiRtemplates:::.read_handoff(.handoff, "fit", .cfg, "the nb-boostmtree_fit job")

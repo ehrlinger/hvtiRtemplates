@@ -439,7 +439,7 @@ if (!file.exists(.handoff)) {
   stop("No SID fit at ", .handoff, ". Render the sid-fit job in this set first; ",
        "this job clusters that fit and never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .sid_read <- hvtiRtemplates:::.read_handoff(.handoff, "SID fit", .cfg, "the sid-fit job")
 sid <- .sid_read$value
 .provenance_data <- .sid_read$lineage$data

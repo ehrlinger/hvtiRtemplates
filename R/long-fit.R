@@ -19,7 +19,12 @@
 #' \env{HVTI_ALLOW_LONG_FIT} set to `"true"`, which a render's own R
 #' process inherits where an option set in the session does not: the package's
 #' tests and the template gallery render small fits that way. Set either only
-#' for a fit you know to be short.
+#' for a fit you know to be short. So the option works for chunks run in the
+#' console, and only the variable reaches a render started by [render_job()].
+#'
+#' A template that can tell from its own settings that this fit is short, such
+#' as a boosting smoke test with few iterations, passes `short = TRUE`, and
+#' the fit runs without either.
 #'
 #' @param name Character. The `cache_fit()` name, or several when one long step writes several caches;
 #'   each cache file is `<dir>/<name>.rds`, and the call is refused while any of them is missing.
@@ -27,6 +32,8 @@
 #' @param why Character(1). Why the fit is long, shown in the error.
 #' @param refit Logical(1). `TRUE` when the job will recompute the fit even though a cached file exists (the
 #'   template's `REFIT`); the cached file then does not make the call safe, so it is refused too.
+#' @param short Logical(1). `TRUE` when the template judges this fit short from its own settings, so it may run
+#'   anywhere.
 #' @return `invisible(FALSE)` when the fit may proceed; otherwise an error.
 #' @examples
 #' dir <- file.path(tempdir(), "guard-long-fit-example")
@@ -38,7 +45,7 @@
 #' guard_long_fit("example-fit", dir = dir, why = "it takes hours")
 #' unlink(dir, recursive = TRUE)
 #' @export
-guard_long_fit <- function(name, dir, why, refit = FALSE) {
+guard_long_fit <- function(name, dir, why, refit = FALSE, short = FALSE) {
   if (!is.character(name) || !length(name) || anyNA(name) || !all(nzchar(name))) {
     stop("guard_long_fit(): `name` must be one or more non-empty strings.", call. = FALSE)
   }
@@ -48,7 +55,10 @@ guard_long_fit <- function(name, dir, why, refit = FALSE) {
   if (!is.logical(refit) || length(refit) != 1L || is.na(refit)) {
     stop("guard_long_fit(): `refit` must be TRUE or FALSE.", call. = FALSE)
   }
-  if (nzchar(Sys.getenv("HVTI_JOB_MARKER")) || isTRUE(getOption("hvtiRtemplates.allow_interactive_fit")) ||
+  if (!is.logical(short) || length(short) != 1L || is.na(short)) {
+    stop("guard_long_fit(): `short` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (isTRUE(short) || nzchar(Sys.getenv("HVTI_JOB_MARKER")) || isTRUE(getOption("hvtiRtemplates.allow_interactive_fit")) ||
         isTRUE(as.logical(Sys.getenv("HVTI_ALLOW_LONG_FIT"))) ||
         (!isTRUE(refit) && all(file.exists(file.path(dir, paste0(name, ".rds")))))) {
     return(invisible(FALSE))
@@ -60,6 +70,8 @@ guard_long_fit <- function(name, dir, why, refit = FALSE) {
          "it dies with the ",
          "Workbench session. Run the job in the background instead, from the study's R console:\n  ", call,
          "\nthen check it with hvtiRtemplates::job_status(). Once the fit is cached, the Render button and these chunks ",
-         "work again and load it. For a fit you know to be short, set ",
-         "options(hvtiRtemplates.allow_interactive_fit = TRUE).", class = "long_fit")
+         "work again and load it. For a fit you know to be short, run ",
+         "Sys.setenv(HVTI_ALLOW_LONG_FIT = \"true\") before render_job() or the Render button, and unset it after; ",
+         "options(hvtiRtemplates.allow_interactive_fit = TRUE) reaches only chunks run in the console.",
+         class = "long_fit")
 }

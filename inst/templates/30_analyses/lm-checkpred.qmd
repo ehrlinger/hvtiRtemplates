@@ -125,7 +125,7 @@ GROUPS <- 10                               # EDIT: calibration-group count justi
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -162,7 +162,7 @@ if (!is.null(job_data$attrition)) {
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-binary", set_example = "stroke-model")
 .model_read <- hvtiRtemplates:::.read_handoff(
-  MODEL_PATH, "source-model", hvtiRutilities::study_config(start = .root), "the source lm job"
+  MODEL_PATH, "source-model", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the source lm job"
 )
 model <- .model_read$value
 if (is.null(.model_read$lineage$analysis) || is.null(.model_read$lineage$cohort)) {

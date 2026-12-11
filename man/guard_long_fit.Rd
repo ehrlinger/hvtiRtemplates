@@ -4,7 +4,7 @@
 \alias{guard_long_fit}
 \title{Stop a long fit from starting anywhere but a background run}
 \usage{
-guard_long_fit(name, dir, why, refit = FALSE)
+guard_long_fit(name, dir, why, refit = FALSE, short = FALSE)
 }
 \arguments{
 \item{name}{Character. The \code{cache_fit()} name, or several when one long step writes several caches;
@@ -16,6 +16,9 @@ each cache file is \verb{<dir>/<name>.rds}, and the call is refused while any of
 
 \item{refit}{Logical(1). \code{TRUE} when the job will recompute the fit even though a cached file exists (the
 template's \code{REFIT}); the cached file then does not make the call safe, so it is refused too.}
+
+\item{short}{Logical(1). \code{TRUE} when the template judges this fit short from its own settings, so it may run
+anywhere.}
 }
 \value{
 \code{invisible(FALSE)} when the fit may proceed; otherwise an error.
@@ -39,7 +42,12 @@ is how it is told apart. The opt-in is
 \env{HVTI_ALLOW_LONG_FIT} set to \code{"true"}, which a render's own R
 process inherits where an option set in the session does not: the package's
 tests and the template gallery render small fits that way. Set either only
-for a fit you know to be short.
+for a fit you know to be short. So the option works for chunks run in the
+console, and only the variable reaches a render started by \code{\link[=render_job]{render_job()}}.
+
+A template that can tell from its own settings that this fit is short, such
+as a boosting smoke test with few iterations, passes \code{short = TRUE}, and
+the fit runs without either.
 }
 \examples{
 dir <- file.path(tempdir(), "guard-long-fit-example")

@@ -441,8 +441,29 @@ test_that("the fit chunk refuses to start an uncached fit interactively, and nam
   withr::local_envvar(HVTI_ALLOW_LONG_FIT = NA)
   env <- nb_env(nb_study())
   env$guard_long_fit <- hvtiRtemplates::guard_long_fit
-  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env, nb_choices())),
+  # Past 100 iterations: at M <= 100 the template lets a smoke test through (#795). It stops before fitting.
+  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
+                                                nb_choices(M = 101))),
                "run_job(", fixed = TRUE)
+})
+
+test_that("the fit chunk calls a single fit at M <= 100 short, and a refit or M > 100 not (#795)", {
+  nb_skip_unless_stack()
+  shorts <- function(...) {
+    env <- nb_env(nb_study())
+    got <- NULL
+    # The template calls hvtiRtemplates::guard_long_fit(), so the stub replaces it in the namespace.
+    testthat::local_mocked_bindings(guard_long_fit = function(..., short = FALSE) {
+      got <<- short
+      stop("stub: guard reached")
+    })
+    try(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env, nb_choices(...))),
+        silent = TRUE)
+    got
+  }
+  expect_true(shorts(M = 100))
+  expect_false(shorts(M = 101))
+  expect_false(shorts(M = 100, N_REFITS = 1))
 })
 
 test_that("the fit chunk runs interactively once the fit is cached, REFIT left TRUE included", {

@@ -310,6 +310,9 @@ test_that("hp rejects incompatible ac and hz producer lineage", {
     saveRDS(hz, hz_path)
     env <- new.env(parent = globalenv())
     env$.root <- root
+    # The settings chunk's defaults, which read-upstream passes to study_config().
+    env$DATASET <- NULL
+    env$ANALYSIS_SET <- NULL
     env$FIT_NAME <- "deterministic"
     env$KM_NAME <- "overall"
     env$set_path <- function(kind, file) file.path(artifact_dir, file)

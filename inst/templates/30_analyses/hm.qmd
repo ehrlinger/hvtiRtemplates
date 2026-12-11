@@ -260,7 +260,7 @@ cat("::: {.callout-note}\n## This render is ", hvtiRtemplates:::.hm_passes[[PASS
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # The shape values come from the companion hz job, NOT from a literal. This is
 # what "builds on the HZ fit" means concretely: SAS holds the shapes with
 # `fixthalf fixnu fixm fixeta` while it screens covariates. A held shape here is
@@ -1282,7 +1282,7 @@ if (PASS != "first") {
   .child("tbl selection not run", "Selection has not been run", "knitr::kable(not_run)")
 } else {
   .selection_read <- hvtiRtemplates:::.read_handoff(
-    sel_rds, "selection", hvtiRutilities::study_config(start = .root), "the companion hm selection runner"
+    sel_rds, "selection", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the companion hm selection runner"
   )
   sel <- .selection_read$value
   .provenance_data <- c(.selection_read$lineage$data, .provenance_data)

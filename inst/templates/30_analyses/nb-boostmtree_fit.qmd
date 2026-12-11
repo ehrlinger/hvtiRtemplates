@@ -320,7 +320,7 @@ FIGURES <- NULL
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # Stacked imputations repeat each visit once per imputation, so a row is unique on KEY and the imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
@@ -539,10 +539,15 @@ if (K_SHADOW > 0) {
 # The fit runs for hours at study size. Started from the console, the Render button or a terminal,
 # it dies with the session, so a fit that will be computed is refused there: run the job with
 # hvtiRtemplates::run_job() instead. Once cached, the Render button and these chunks load it.
+# A smoke test, one fit (N_REFITS 0) with M at 100 or fewer, is let through: it checks the
+# data and predictors before the real fit. That is minutes at a few hundred patients (M = 50
+# took 4 on 379 operations); a much larger study may take longer. SENSITIVITY's grid has
+# its own guard below and is not a smoke test.
 for (.i in seq_along(.fit_names)) {
   if (.fitting[[.i]]) {
     hvtiRtemplates::guard_long_fit(.fit_names[[.i]], dir = CACHE_DIR,
-                                   why = "a cross-validated boostmtree fit takes hours at study size", refit = REFIT)
+                                   why = "a cross-validated boostmtree fit takes hours at study size", refit = REFIT,
+                                   short = isTRUE(M <= 100 && N_REFITS == 0))
   }
 }
 hvtiRtemplates::guard_memory(if (any(.fitting)) .need(CORES) else 0,

@@ -506,7 +506,9 @@
   } else {
     paste0("The registered version of `", dataset, "` is current")
   }
-  study <- paste0("cfg = hvtiRutilities::study_config(start = ", encodeString(cfg$root, quote = "\""), ")")
+  # A named dataset is read without the study dataset, so the command must not require it either.
+  study <- paste0("cfg = hvtiRutilities::study_config(start = ", encodeString(cfg$root, quote = "\""),
+                  if (!.needs_study_dataset(dataset, analysis_set)) ", require_data = FALSE", ")")
   call <- if (!is.null(analysis_set)) {
     paste0("hvtiRdatabuild::read_analysis_set(", encodeString(analysis_set, quote = "\""), ", ", study, ")")
   } else if (file) {
@@ -1340,6 +1342,14 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   ))
   read$source <- paste0("analysis set `", analysis_set, "` of the study dataset")
   read
+}
+
+# Whether a job's data needs the study dataset registered, so study_config()
+# should require it. A job that names another registered dataset, or a file,
+# reads it without the study default; an analysis set is cut from the study
+# dataset, so it does need it.
+.needs_study_dataset <- function(dataset, analysis_set = NULL) {
+  !is.null(analysis_set) || is.null(dataset) || identical(.canonical_job_dataset(dataset), "study")
 }
 
 # A registered name is lowercase letters, digits and underscores, so a DATASET
