@@ -267,6 +267,24 @@
 
 * `dc-general` screens every variable against a binary group, step 1 of the propensity matching path. Name the treatment in the new `GROUP` study choice and the report adds a "Screening against the group" table: each variable's missing values overall and in each group, the values it takes, its smallest crosstab cell against the group and its C-statistic alone (for a categorical variable, with values held by fewer than `SPARSE_N` patients pooled, so rare values cannot fake a separation), flagged when it is empty, takes a single value, is unpopulated in a group, is missing in over `MISSING_PCT` percent of either group, has a cell under `SPARSE_N` patients, or reaches `SURROGATE_C` as a possible surrogate. `GROUP <- NULL`, the default, leaves the report as it was.
 
+* The README's function tables list `add_vars()` and `wait_job()`, and the long-running-jobs article shows
+  `wait_job()` holding a script until a runner ends, then rendering its report.
+
+* `upgrade_job()` no longer carries `FINISHED <- TRUE` into a runner it changed. The upgraded runner may hold new
+  choices or code nobody has worked, so `FINISHED` goes back to `FALSE` under its marker and the report's Runner
+  section says so; set it again once the markers are worked. A runner whose code the upgrade left unchanged keeps it, renamed or not, and one never set to `TRUE` is not mentioned.
+* `upgrade_job()` writes a choice the template added as live code where the study and the template both changed the
+  surrounding lines. It was written only inside the commented-out template block, so the job failed on an undefined
+  object at render.
+* `hm`'s selection runner and `bh`'s runner stop on an `hz` fit with `CASE_WEIGHT`, as `hm` and `hp` do. They read
+  only `WEIGHT`, so they screened a case-weighted fit unweighted.
+* The `bc`, `bh`, `bl`, `br` and `hm` runners open the study config without requiring the study dataset, as their
+  reports have since #798, so a study with only a named dataset can run them.
+
+* Four tests of the follow-up calls `job_status()` and `run_job()` print, added in 1.7.4's run, now pass on Windows: they
+  expect the path as the escaped R string literal the hint prints, compare a printed report path as a file, and use a
+  job name Windows allows.
+
 # hvtiRtemplates 1.7.3
 
 * `vt-eligibility` judges eligibility by two more methods, named in `ELIGIBILITY`. `"impute.ood"` grows

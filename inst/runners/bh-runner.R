@@ -83,7 +83,7 @@ SEED <- 20260100L + CHUNK
 # hz.rds names how hz chose its rows; read_upstream rebuilds exactly those rows
 # and stops when they no longer match. Its phases give the shapes the screen
 # holds, as %hazboot holds them.
-cfg <- hvtiRutilities::study_config()
+cfg <- hvtiRutilities::study_config(require_data = FALSE)
 set_dir <- file.path(hvtiRutilities::study_dir("estimates", cfg$root), paste0(SUBJECT, "-", TYPE))
 hz_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, "hz.rds"), "hazard-shape-model", cfg, "the hz job")
 hz_art <- hz_read$value
@@ -95,6 +95,13 @@ event_col <- selection$event
 start_col <- selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- selection$weight
+# A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
+# screen, which weights only by WEIGHT, would describe a different model.
+if (!is.null(selection$case_weight)) {
+  stop("hz.rds was fitted with CASE_WEIGHT (\"", selection$case_weight, "\"), a weighted comparison's hazard, and ",
+       "this screen does not carry case weights. Screen an unweighted hz: scaffold a second hz job without ",
+       "CASE_WEIGHT.", call. = FALSE)
+}
 invisible(hvtiRtemplates:::.check_upstream_cohort(d, hz_read$lineage, event = event_col, time = time_col,
                                                   source = "hz.rds"))
 # As in hm's selection runner: events at time zero move as hz moved them, and an

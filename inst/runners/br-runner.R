@@ -96,7 +96,7 @@ SEED <- 20260101
 
 # The data contract. read_job_data() reads the rows, leaves MRN and eMRN out,
 # and records the selection; the bag carries that selection to the report.
-cfg <- hvtiRutilities::study_config()
+cfg <- hvtiRutilities::study_config(require_data = FALSE)
 job <- hvtiRtemplates::read_job_data(cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE, id_col = ID, key_cols = KEY)
 selection <- attr(job$record, "selection")
 

@@ -819,7 +819,8 @@ test_that("a running job's status names its time so far, chunk, log and how to s
   expect_match(out[1], "10m so far)", fixed = TRUE)
   expect_true(any(grepl("chunk   3/9 [fit]", out, fixed = TRUE)))
   expect_true(any(grepl(paste0("log     ", f$log), out, fixed = TRUE)))
-  expect_true(any(grepl(sprintf('stop    hvtiRtemplates::cancel_job("%s")', job), out, fixed = TRUE)))
+  # The path as the R string literal the status prints: on Windows its backslashes are escaped.
+  expect_true(any(grepl(paste0("stop    hvtiRtemplates::cancel_job(", encodeString(job, quote = '"'), ")"), out, fixed = TRUE)))
   file.create(f$log)
   expect_true(any(grepl("chunk   none reported in the log yet", capture.output(job_status(job)), fixed = TRUE)))
 })
@@ -832,17 +833,26 @@ test_that("a finished job's status names its report", {
   file.create(report)
   out <- capture.output(job_status(job))
   expect_match(out[1], "finished in 3725 s (1h02m)", fixed = TRUE)
-  expect_true(any(grepl(paste0("report  ", report), out, fixed = TRUE)))
+  # Compared as files: on Windows the printed path takes dirname()'s forward slashes.
+  shown <- sub("^  report  ", "", grep("^  report  ", out, value = TRUE))
+  expect_length(shown, 1L)
+  expect_identical(normalizePath(shown), normalizePath(report))
 })
 
 test_that("a printed follow-up call parses back to the job's path and output_file", {
   d <- withr::local_tempdir()
-  job <- file.path(d, "a\"b\\c.qmd")
+  # Windows file names cannot hold a double quote or a backslash; there the tempdir's own backslashes are the test.
+  windows <- .Platform$OS.type == "windows"
+  job <- file.path(d, if (windows) "a'b c.qmd" else "a\"b\\c.qmd")
+  out <- if (windows) "o'ut.html" else "o\"ut.html"
   expect_identical(eval(parse(text = paste0("list(", .run_arg(job), ")")))[[1]], job)
-  key <- .run_key(job, "o\"ut.html")
-  .write_status(.run_files(key)$status, state = "running", job = basename(job), output_file = "o\"ut.html")
+  key <- .run_key(job, out)
+  .write_status(.run_files(key)$status, state = "running", job = basename(job), output_file = out)
   args <- eval(parse(text = paste0("list(", .run_arg(key, job), ")")))
-  expect_identical(args, list(job, output_file = "o\"ut.html"))
+  # Compared as files for the job: on Windows the printed path takes dirname()'s forward slashes.
+  expect_identical(names(args), c("", "output_file"))
+  expect_identical(normalizePath(args[[1]], mustWork = FALSE), normalizePath(job, mustWork = FALSE))
+  expect_identical(args$output_file, out)
 })
 
 # wait_job(): a fake .run.yml flips state from inside the mocked sleep, so no render runs and no time passes.
