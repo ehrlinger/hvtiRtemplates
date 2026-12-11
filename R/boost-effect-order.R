@@ -21,5 +21,5 @@
   vars <- sort(unique(variable))
   importance <- vapply(vars, function(v) best(score[variable == v]), numeric(1))
   share <- if (pooled) vapply(vars, function(v) best(vimp$share[variable == v]), numeric(1)) else rep(0, length(vars))
-  head(vars[order(-share, -importance, vars)], n)
+  utils::head(vars[order(-share, -importance, vars)], n)
 }
