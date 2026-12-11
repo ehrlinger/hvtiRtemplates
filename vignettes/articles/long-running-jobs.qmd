@@ -161,9 +161,14 @@ seconds, 15 by default, and returns once the state is `finished`, `failed`,
 `vanished` or `cancelled`, printing what `job_status()` prints. A `timeout` in
 seconds stops the wait with an error that names the log; the run goes on.
 
+`wait_job()` returns on a failure too, and does not stop, so check the state
+before the next step. A report rendered after a runner that failed reads no
+selection, or the one an earlier run left, and looks finished either way:
+
 ```{r}
 submit_job(runner)
-wait_job(runner)
+st <- wait_job(runner)
+if (st$state != "finished") stop("The runner ended ", st$state, "; see ", st$log)
 run_job("analyses/hm.overall.dead.qmd")
 ```
 

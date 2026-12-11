@@ -131,7 +131,7 @@ answer, because `%inc` had nothing to pin.
 | `render_job(path, final = FALSE, quiet = ..., params = NULL, output_file = NULL)` | `path`, invisibly; renders a draft, or with `final = TRUE` a render that stops on an unfinished job |
 | `submit_job(path, final = FALSE, params = NULL, output_file = NULL)` | the job's status, invisibly; starts a render detached from the session |
 | `job_status(path, quiet = FALSE, output_file = NULL)` | a background render's state, invisibly |
-| `wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)` | the run's status once it has ended, invisibly; blocks until a job `submit_job()` started has finished, failed, vanished or been cancelled |
+| `wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)` | the run's status once it has ended, invisibly; blocks until a job `submit_job()` started has finished, failed, vanished or been cancelled, and returns on each, so check `$state` |
 | `cancel_job(path, grace = 30, ...)` | the job's status afterwards, invisibly |
 | `install_hvti(dir)` | the installed `hvti` command's path, invisibly |
 | `install_provenance_hooks(root = NULL)` | the study's `_quarto.yml` or `_quarto.yaml` path, invisibly; adds the hooks a job that records its provenance needs, for a study whose jobs came from elsewhere |
