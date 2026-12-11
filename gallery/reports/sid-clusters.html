@@ -2239,7 +2239,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:19</p>
+      <p class="date">2026-12-11 03:47</p>
     </div>
   </div>
   
@@ -2251,7 +2251,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: sid.clusters 1.7.1 sha256:94031f70236c06dd8e9e12cd03c76b1e81861053b44ce5c7e15a7ff42499d677 -->
+<!-- hvtiRtemplates: sid.clusters 1.7.4 sha256:34b93e2bcc3a91a34ecfa2a3cac78f358678973ce65981debc086c8331056646 -->
 <p>This job turns a <code>sid-fit</code> dissimilarity into clusters. It runs PAM (partitioning around medoids) on the SID distance for each K in a range, or, by choice, cuts one complete-linkage tree of that distance at each K. It reports what the elbow and the silhouette say about K, and gives every solution letters that keep their identity as K grows, so cluster A at K = 4 is recognisably cluster A at K = 5. It never fits the forest: it reads <code>sid.rds</code>, so choosing K and pinning letters cost seconds and can be repeated freely.</p>
 <p>The assignments are written to the study’s datasets folder and registered, so a later job reads them with <code>JOIN</code>: a <code>dc-tables</code> job to describe the clusters, a <code>vp-fit</code> job with the cluster as its outcome to ask which variables separate them.</p>
 <p>This template is <strong>in flight</strong>: no study has yet run it end to end.</p>
@@ -2319,7 +2319,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2376,37 +2376,49 @@ vertical-align: -.125em;
 <span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="co"># and a vp-fit with the cluster as outcome need enough patients in each.</span></span>
 <span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>MIN_SIZE <span class="ot">&lt;-</span> <span class="dv">20</span></span>
 <span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: how far the K metrics run. They are drawn beyond K_RANGE on purpose: an</span></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># elbow is only visible with points on both sides of it.</span></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>K_METRICS_MAX <span class="ot">&lt;-</span> <span class="dv">15</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: what PAM clusters on. &quot;sid&quot;, the default, runs PAM on the SID distance</span></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="co"># itself, pam(as.dist(D), k). &quot;profile&quot; runs pam(D, k) on the matrix, which</span></span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># treats each patient&#39;s row of distances as a point and clusters on the</span></span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># Euclidean distance between rows, a different metric that gives different</span></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="co"># clusters. Some earlier SID analyses ran that, so &quot;profile&quot; is kept for</span></span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="co"># reproducing them, not as a better choice. sid-stability reads this from the</span></span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="co"># saved result, so its refits always use the metric used here.</span></span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>PAM_ON <span class="ot">&lt;-</span> <span class="st">&quot;sid&quot;</span></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: how the distance is cut into K clusters. &quot;pam&quot;, the default, is PAM as</span></span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># above. &quot;hclust&quot; is complete-linkage hierarchical clustering of the SID</span></span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># distance, cut at each K, cutree(hclust(as.dist(D)), k): the $clustering that</span></span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># randomForestSRC&#39;s sidClustering returns when given k. It is kept for</span></span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># reproducing an analysis that reported those clusters, not as a better choice.</span></span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;hclust&quot; needs PAM_ON = &quot;sid&quot;: the profile distance reproduces a PAM analysis,</span></span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># and sidClustering cuts the SID distance itself, so the pair would reproduce</span></span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing and the job stops on it. sid-stability reads this from the saved</span></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="co"># result, so its refits always use the method used here.</span></span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a>CLUSTER_METHOD <span class="ot">&lt;-</span> <span class="st">&quot;pam&quot;</span></span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
-<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
-<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;sid-clusters-sankey&quot;). The names are the</span></span>
-<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
-<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: optionally, a numeric column of the clustered data whose median orders</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># the clusters for reading, such as</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co">#   ORDER_BY &lt;- &quot;lv_width&quot;</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># At each K the tables and figures list the clusters by their median of it,</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="co"># smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="co"># them the same way, smallest at the bottom, and sid-stability lists its groups</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># in this order. It changes no cluster and no letter, only the order they are</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># shown in. A clinical scale, such as a ventricle&#39;s size, lets the tables, the</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="co"># figures and the Sankey read as one story; OVERRIDES can then pin letters to</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="co"># the ends of it. NULL lists the clusters by letter.</span></span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>ORDER_BY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: how far the K metrics run. They are drawn beyond K_RANGE on purpose: an</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># elbow is only visible with points on both sides of it.</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>K_METRICS_MAX <span class="ot">&lt;-</span> <span class="dv">15</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: what PAM clusters on. &quot;sid&quot;, the default, runs PAM on the SID distance</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># itself, pam(as.dist(D), k). &quot;profile&quot; runs pam(D, k) on the matrix, which</span></span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># treats each patient&#39;s row of distances as a point and clusters on the</span></span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># Euclidean distance between rows, a different metric that gives different</span></span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># clusters. Some earlier SID analyses ran that, so &quot;profile&quot; is kept for</span></span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="co"># reproducing them, not as a better choice. sid-stability reads this from the</span></span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># saved result, so its refits always use the metric used here.</span></span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a>PAM_ON <span class="ot">&lt;-</span> <span class="st">&quot;sid&quot;</span></span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: how the distance is cut into K clusters. &quot;pam&quot;, the default, is PAM as</span></span>
+<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a><span class="co"># above. &quot;hclust&quot; is complete-linkage hierarchical clustering of the SID</span></span>
+<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a><span class="co"># distance, cut at each K, cutree(hclust(as.dist(D)), k): the $clustering that</span></span>
+<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a><span class="co"># randomForestSRC&#39;s sidClustering returns when given k. It is kept for</span></span>
+<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="co"># reproducing an analysis that reported those clusters, not as a better choice.</span></span>
+<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;hclust&quot; needs PAM_ON = &quot;sid&quot;: the profile distance reproduces a PAM analysis,</span></span>
+<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a><span class="co"># and sidClustering cuts the SID distance itself, so the pair would reproduce</span></span>
+<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing and the job stops on it. sid-stability reads this from the saved</span></span>
+<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a><span class="co"># result, so its refits always use the method used here.</span></span>
+<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a>CLUSTER_METHOD <span class="ot">&lt;-</span> <span class="st">&quot;pam&quot;</span></span>
+<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
+<span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
+<span id="cb2-86"><a href="#cb2-86" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
+<span id="cb2-87"><a href="#cb2-87" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;sid-clusters-sankey&quot;). The names are the</span></span>
+<span id="cb2-88"><a href="#cb2-88" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
+<span id="cb2-89"><a href="#cb2-89" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb2-90"><a href="#cb2-90" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2615,7 +2627,27 @@ vertical-align: -.125em;
 <span id="cb3-201"><a href="#cb3-201" aria-hidden="true" tabindex="-1"></a>    fit<span class="sc">$</span>silinfo <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">widths =</span> w, <span class="at">avg.width =</span> <span class="fu">mean</span>(w[, <span class="st">&quot;sil_width&quot;</span>]))</span>
 <span id="cb3-202"><a href="#cb3-202" aria-hidden="true" tabindex="-1"></a>  }</span>
 <span id="cb3-203"><a href="#cb3-203" aria-hidden="true" tabindex="-1"></a>  fit</span>
-<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-204"><a href="#cb3-204" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-205"><a href="#cb3-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-206"><a href="#cb3-206" aria-hidden="true" tabindex="-1"></a><span class="co"># The order clusters are shown in: by their median of `x`, smallest first, ties</span></span>
+<span id="cb3-207"><a href="#cb3-207" aria-hidden="true" tabindex="-1"></a><span class="co"># and clusters with no value of it by letter; by letter when `x` is NULL. Never</span></span>
+<span id="cb3-208"><a href="#cb3-208" aria-hidden="true" tabindex="-1"></a><span class="co"># by PAM&#39;s numbers, which change with every refit.</span></span>
+<span id="cb3-209"><a href="#cb3-209" aria-hidden="true" tabindex="-1"></a>sid_order <span class="ot">&lt;-</span> <span class="cf">function</span>(letters, <span class="at">x =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb3-210"><a href="#cb3-210" aria-hidden="true" tabindex="-1"></a>  l <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(stats<span class="sc">::</span><span class="fu">na.omit</span>(<span class="fu">as.character</span>(letters))))</span>
+<span id="cb3-211"><a href="#cb3-211" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(x)) <span class="fu">return</span>(l)</span>
+<span id="cb3-212"><a href="#cb3-212" aria-hidden="true" tabindex="-1"></a>  m <span class="ot">&lt;-</span> <span class="fu">vapply</span>(l, <span class="cf">function</span>(a) stats<span class="sc">::</span><span class="fu">median</span>(x[<span class="sc">!</span><span class="fu">is.na</span>(letters) <span class="sc">&amp;</span> letters <span class="sc">==</span> a], <span class="at">na.rm =</span> <span class="cn">TRUE</span>), <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
+<span id="cb3-213"><a href="#cb3-213" aria-hidden="true" tabindex="-1"></a>  l[<span class="fu">order</span>(m, l, <span class="at">na.last =</span> <span class="cn">TRUE</span>)]</span>
+<span id="cb3-214"><a href="#cb3-214" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-215"><a href="#cb3-215" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-216"><a href="#cb3-216" aria-hidden="true" tabindex="-1"></a><span class="co"># One stacking order for the Sankey, which takes a single order for every</span></span>
+<span id="cb3-217"><a href="#cb3-217" aria-hidden="true" tabindex="-1"></a><span class="co"># column: each letter&#39;s mean place in its K&#39;s order (0 first, 1 last), so a</span></span>
+<span id="cb3-218"><a href="#cb3-218" aria-hidden="true" tabindex="-1"></a><span class="co"># letter sits where it sits on average across the K it appears in.</span></span>
+<span id="cb3-219"><a href="#cb3-219" aria-hidden="true" tabindex="-1"></a>sid_node_order <span class="ot">&lt;-</span> <span class="cf">function</span>(orders) {</span>
+<span id="cb3-220"><a href="#cb3-220" aria-hidden="true" tabindex="-1"></a>  <span class="co"># unname(): unlist() would prefix each letter with its K&#39;s name (&quot;pm2.A&quot;).</span></span>
+<span id="cb3-221"><a href="#cb3-221" aria-hidden="true" tabindex="-1"></a>  pos <span class="ot">&lt;-</span> <span class="fu">unlist</span>(<span class="fu">lapply</span>(<span class="fu">unname</span>(orders), <span class="cf">function</span>(o) stats<span class="sc">::</span><span class="fu">setNames</span>((<span class="fu">seq_along</span>(o) <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">/</span> <span class="fu">max</span>(<span class="fu">length</span>(o) <span class="sc">-</span> <span class="dv">1</span>, <span class="dv">1</span>), o)))</span>
+<span id="cb3-222"><a href="#cb3-222" aria-hidden="true" tabindex="-1"></a>  m <span class="ot">&lt;-</span> <span class="fu">tapply</span>(pos, <span class="fu">names</span>(pos), mean)</span>
+<span id="cb3-223"><a href="#cb3-223" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(m)[<span class="fu">order</span>(m, <span class="fu">names</span>(m))]</span>
+<span id="cb3-224"><a href="#cb3-224" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2629,7 +2661,7 @@ vertical-align: -.125em;
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;No SID fit at &quot;</span>, .handoff, <span class="st">&quot;. Render the sid-fit job in this set first; &quot;</span>,</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;this job clusters that fit and never grows its own.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>.sid_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(.handoff, <span class="st">&quot;SID fit&quot;</span>, .cfg, <span class="st">&quot;the sid-fit job&quot;</span>)</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>sid <span class="ot">&lt;-</span> .sid_read<span class="sc">$</span>value</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> .sid_read<span class="sc">$</span>lineage<span class="sc">$</span>data</span>
@@ -2657,23 +2689,37 @@ vertical-align: -.125em;
 <span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>                      <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(job_data<span class="sc">$</span>provenance_join)) <span class="fu">list</span>(job_data<span class="sc">$</span>provenance_join))</span>
 <span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>.at_fit <span class="ot">&lt;-</span> <span class="fu">match</span>(<span class="fu">rownames</span>(sid<span class="sc">$</span>dist), hvtiRtemplates<span class="sc">:::</span><span class="fu">.id_digest</span>(.rebuilt, .key))</span>
 <span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">anyNA</span>(.at_fit)) <span class="fu">stop</span>(<span class="st">&quot;The rebuilt cohort lacks patients the SID fit clustered; rerun sid-fit.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>sid_ids <span class="ot">&lt;-</span> .rebuilt[.at_fit]</span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">any</span>(<span class="fu">diff</span>(K_RANGE) <span class="sc">!=</span> <span class="dv">1</span>) <span class="sc">||</span> <span class="fu">min</span>(K_RANGE) <span class="sc">&lt;</span> <span class="dv">2</span>L) {</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K_RANGE must be consecutive and start at 2 or more, such as 2:9.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="co"># PAM needs fewer clusters than patients. K_RANGE is the author&#39;s request and</span></span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="co"># stops; K_METRICS_MAX only draws the metrics further out, so it is capped.</span></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">max</span>(K_RANGE) <span class="sc">&gt;=</span> <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>)) {</span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K_RANGE reaches &quot;</span>, <span class="fu">max</span>(K_RANGE), <span class="st">&quot; clusters, but only &quot;</span>, <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>), <span class="st">&quot; patients were clustered. &quot;</span>,</span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Lower K_RANGE.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K) <span class="sc">&amp;&amp;</span> <span class="sc">!</span>K <span class="sc">%in%</span> K_RANGE) <span class="fu">stop</span>(<span class="st">&quot;K = &quot;</span>, K, <span class="st">&quot; is not in K_RANGE (&quot;</span>, <span class="fu">toString</span>(K_RANGE), <span class="st">&quot;).&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="co"># A draft may leave K unset to choose it from the metrics below; a final report</span></span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="co"># must name the solution it reports.</span></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(K) <span class="sc">&amp;&amp;</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.strict_render</span>()) {</span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K is NULL. Choose it from the metrics in a draft render, then set K in the study choices.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Patients:&quot;</span>, <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>), <span class="st">&quot; Clustering variables:&quot;</span>, <span class="fu">toString</span>(sid<span class="sc">$</span>vars), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="co"># ORDER_BY&#39;s values for the clustered patients, in the distance&#39;s order. Matched</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="co"># ignoring case, as every column setting is. NULL lists clusters by letter.</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>sid_order_x <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(ORDER_BY)) {</span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.character</span>(ORDER_BY) <span class="sc">||</span> <span class="fu">length</span>(ORDER_BY) <span class="sc">!=</span> <span class="dv">1</span>L <span class="sc">||</span> <span class="fu">is.na</span>(ORDER_BY)) {</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;ORDER_BY names one column, such as ORDER_BY &lt;- </span><span class="sc">\&quot;</span><span class="st">lv_width</span><span class="sc">\&quot;</span><span class="st">, or is NULL.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>  .ob <span class="ot">&lt;-</span> <span class="fu">names</span>(job_data<span class="sc">$</span>data)[<span class="fu">tolower</span>(<span class="fu">names</span>(job_data<span class="sc">$</span>data)) <span class="sc">==</span> <span class="fu">tolower</span>(ORDER_BY)][<span class="dv">1</span>L]</span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.na</span>(.ob)) <span class="fu">stop</span>(<span class="st">&quot;ORDER_BY, &quot;</span>, ORDER_BY, <span class="st">&quot;, is not a column of the clustered data.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>  sid_order_x <span class="ot">&lt;-</span> job_data<span class="sc">$</span>data[[.ob]][.at_fit]</span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.numeric</span>(sid_order_x)) {</span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;ORDER_BY orders clusters by a median, so it names a numeric column; &quot;</span>, .ob, <span class="st">&quot; is not.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a>sid_ids <span class="ot">&lt;-</span> .rebuilt[.at_fit]</span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">any</span>(<span class="fu">diff</span>(K_RANGE) <span class="sc">!=</span> <span class="dv">1</span>) <span class="sc">||</span> <span class="fu">min</span>(K_RANGE) <span class="sc">&lt;</span> <span class="dv">2</span>L) {</span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K_RANGE must be consecutive and start at 2 or more, such as 2:9.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="co"># PAM needs fewer clusters than patients. K_RANGE is the author&#39;s request and</span></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="co"># stops; K_METRICS_MAX only draws the metrics further out, so it is capped.</span></span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">max</span>(K_RANGE) <span class="sc">&gt;=</span> <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>)) {</span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K_RANGE reaches &quot;</span>, <span class="fu">max</span>(K_RANGE), <span class="st">&quot; clusters, but only &quot;</span>, <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>), <span class="st">&quot; patients were clustered. &quot;</span>,</span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Lower K_RANGE.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K) <span class="sc">&amp;&amp;</span> <span class="sc">!</span>K <span class="sc">%in%</span> K_RANGE) <span class="fu">stop</span>(<span class="st">&quot;K = &quot;</span>, K, <span class="st">&quot; is not in K_RANGE (&quot;</span>, <span class="fu">toString</span>(K_RANGE), <span class="st">&quot;).&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a><span class="co"># A draft may leave K unset to choose it from the metrics below; a final report</span></span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="co"># must name the solution it reports.</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(K) <span class="sc">&amp;&amp;</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.strict_render</span>()) {</span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;K is NULL. Choose it from the metrics in a draft render, then set K in the study choices.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Patients:&quot;</span>, <span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>), <span class="st">&quot; Clustering variables:&quot;</span>, <span class="fu">toString</span>(sid<span class="sc">$</span>vars), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>Patients: 800  Clustering variables: lvedd, lvesd, la_diam, rvsp, e_e, lvef </code></pre>
@@ -2941,19 +2987,24 @@ Table 1: K metrics; the silhouette maximum is marked
 <span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>.letters <span class="ot">&lt;-</span> <span class="fu">sid_align_labels</span>(.pm, OVERRIDES)</span>
 <span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>sid_letters <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(sid_ids, .letters, <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(sid_letters) <span class="ot">&lt;-</span> <span class="fu">c</span>(.id, <span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K_RANGE))</span>
-<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>.sizes <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(K_RANGE, <span class="cf">function</span>(k) {</span>
-<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>  tab <span class="ot">&lt;-</span> <span class="fu">table</span>(.letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)], .pm[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)]])</span>
-<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">K =</span> k, <span class="at">letter =</span> <span class="fu">rownames</span>(tab), <span class="at">pam =</span> <span class="fu">colnames</span>(tab)[<span class="fu">apply</span>(tab, <span class="dv">1</span>, which.max)],</span>
-<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>             <span class="at">n =</span> <span class="fu">as.integer</span>(<span class="fu">rowSums</span>(tab)))</span>
-<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>}))</span>
-<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>.shown <span class="ot">&lt;-</span> .sizes</span>
-<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>.shown<span class="sc">$</span>smallest <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(.sizes<span class="sc">$</span>n <span class="sc">==</span> stats<span class="sc">::</span><span class="fu">ave</span>(.sizes<span class="sc">$</span>n, .sizes<span class="sc">$</span>K, <span class="at">FUN =</span> min), <span class="st">&quot;smallest at this K&quot;</span>, <span class="st">&quot;&quot;</span>)</span>
-<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(.shown, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>.small <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) .sizes[.sizes<span class="sc">$</span>K <span class="sc">==</span> K <span class="sc">&amp;</span> .sizes<span class="sc">$</span>n <span class="sc">&lt;</span> MIN_SIZE, ] <span class="cf">else</span> .sizes[<span class="dv">0</span>, ]</span>
-<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nrow</span>(.small)) {</span>
-<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">warning</span>(<span class="st">&quot;At K = &quot;</span>, K, <span class="st">&quot;, cluster(s) &quot;</span>, <span class="fu">toString</span>(.small<span class="sc">$</span>letter), <span class="st">&quot; hold fewer than &quot;</span>, MIN_SIZE, <span class="st">&quot; patients.&quot;</span>,</span>
-<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>          <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a><span class="co"># The order each K&#39;s clusters are shown in, by ORDER_BY or by letter.</span></span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>sid_orders <span class="ot">&lt;-</span> <span class="fu">lapply</span>(stats<span class="sc">::</span><span class="fu">setNames</span>(K_RANGE, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K_RANGE)),</span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">function</span>(k) <span class="fu">sid_order</span>(.letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)], sid_order_x))</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>.sizes <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(K_RANGE, <span class="cf">function</span>(k) {</span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>  tab <span class="ot">&lt;-</span> <span class="fu">table</span>(.letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)], .pm[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)]])[sid_orders[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, k)]], , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">K =</span> k, <span class="at">letter =</span> <span class="fu">rownames</span>(tab), <span class="at">pam =</span> <span class="fu">colnames</span>(tab)[<span class="fu">apply</span>(tab, <span class="dv">1</span>, which.max)],</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>             <span class="at">n =</span> <span class="fu">as.integer</span>(<span class="fu">rowSums</span>(tab)))</span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>.shown <span class="ot">&lt;-</span> .sizes</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>.shown<span class="sc">$</span>smallest <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(.sizes<span class="sc">$</span>n <span class="sc">==</span> stats<span class="sc">::</span><span class="fu">ave</span>(.sizes<span class="sc">$</span>n, .sizes<span class="sc">$</span>K, <span class="at">FUN =</span> min), <span class="st">&quot;smallest at this K&quot;</span>, <span class="st">&quot;&quot;</span>)</span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(.shown, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a><span class="co"># Saved unformatted for an ar analysis report; the report formats it.</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.save_exhibit</span>(.sizes, <span class="st">&quot;table&quot;</span>, <span class="fu">set_path</span>(<span class="st">&quot;documents&quot;</span>, <span class="st">&quot;sid-clusters-sizes.rds&quot;</span>))</span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>.small <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) .sizes[.sizes<span class="sc">$</span>K <span class="sc">==</span> K <span class="sc">&amp;</span> .sizes<span class="sc">$</span>n <span class="sc">&lt;</span> MIN_SIZE, ] <span class="cf">else</span> .sizes[<span class="dv">0</span>, ]</span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nrow</span>(.small)) {</span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>  <span class="fu">warning</span>(<span class="st">&quot;At K = &quot;</span>, K, <span class="st">&quot;, cluster(s) &quot;</span>, <span class="fu">toString</span>(.small<span class="sc">$</span>letter), <span class="st">&quot; hold fewer than &quot;</span>, MIN_SIZE, <span class="st">&quot; patients.&quot;</span>,</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>          <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-sizes" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -3170,18 +3221,22 @@ Table 2: Patients per cluster at each K, by letter; pam is the PAM cluster numb
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A Sankey needs two or more K to follow patients between.</span></span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(K_RANGE) <span class="sc">&gt;</span> <span class="dv">1</span>L) {</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  .sk <span class="ot">&lt;-</span> hvtiPlotR<span class="sc">::</span><span class="fu">hv_sankey</span>(sid_letters, <span class="at">cluster_cols =</span> <span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K_RANGE))</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  .plt_sankey <span class="ot">&lt;-</span> <span class="fu">plot</span>(.sk) <span class="sc">+</span> hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The page is 6.5 in wide; the Sankey&#39;s columns need its full width.</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_sankey, <span class="st">&quot;sid-clusters-sankey&quot;</span>, <span class="at">width =</span> <span class="fl">6.5</span>, <span class="at">height =</span> <span class="dv">6</span>)</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  .plt_sankey</span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># With ORDER_BY, stacked in its order, smallest at the bottom; otherwise in</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="co"># hv_sankey&#39;s own order, which follows the splits.</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  .sk <span class="ot">&lt;-</span> hvtiPlotR<span class="sc">::</span><span class="fu">hv_sankey</span>(sid_letters, <span class="at">cluster_cols =</span> <span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K_RANGE),</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>                              <span class="at">node_levels =</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(sid_order_x)) <span class="fu">sid_node_order</span>(sid_orders))</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  .plt_sankey <span class="ot">&lt;-</span> <span class="fu">plot</span>(.sk) <span class="sc">+</span> hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The page is 6.5 in wide; the Sankey&#39;s columns need its full width.</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_sankey, <span class="st">&quot;sid-clusters-sankey&quot;</span>, <span class="at">width =</span> <span class="fl">6.5</span>, <span class="at">height =</span> <span class="dv">6</span>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.record_exhibit</span>(<span class="fu">set_path</span>(<span class="st">&quot;graphs&quot;</span>, <span class="st">&quot;sid-clusters-sankey.png&quot;</span>), <span class="st">&quot;figure&quot;</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>  .plt_sankey</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-sankey" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-sankey-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/71f282d73db2a9685ab3cae5458f2fca.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/121569d17036f8e927a5db7fb850f89e.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sankey-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: How patients move between clusters as K grows
@@ -3198,35 +3253,179 @@ Figure 2: How patients move between clusters as K grows
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <p>A cluster that keeps its letter and most of its patients across several K is stable; one that forms and dissolves between neighboring K is not.</p>
+<p><strong>How to read the lineage table.</strong> Each row follows one cluster letter across K. Letters are carried by lineage, so a row is the same cluster wherever it appears, and a blank cell is a K where it does not exist yet. A cell gives the cluster’s patients at that K and where they go at the next: <code>120: 95% to C</code> means 120 patients, 95% of whom are together in one cluster at the next K, named C. About 90% or more to its own letter is a cluster carried forward intact; about 50 to 70% is a split, and a row that begins in the next column shows what formed. Read down, a column is the solution at that K; the last K drawn has no column, as there is no next K. The list under the table gives, for each cluster at the K it first appears, the clusters its patients came from.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Persistence across K, read from the letters alone: for each cluster at K, the share of its patients that</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co"># land in one cluster at the next K, and the share of it that came from one cluster at the K before. A cluster</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co"># that splits shows a low share to its child; one formed by a merge shows a low share from its parent.</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="co"># sid-stability measures the same clusters against the forest&#39;s randomness and against resampled patients.</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(K_RANGE) <span class="sc">&gt;</span> <span class="dv">1</span>L) {</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  .ks <span class="ot">&lt;-</span> <span class="fu">sort</span>(K_RANGE)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  sid_lineage <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">seq_along</span>(.ks), <span class="cf">function</span>(i) {</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>    at <span class="ot">&lt;-</span> .letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[i])]</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(sid_orders[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[i])]], <span class="cf">function</span>(g) {</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>      inn <span class="ot">&lt;-</span> at <span class="sc">==</span> g</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>      share <span class="ot">&lt;-</span> <span class="cf">function</span>(j) {</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (j <span class="sc">&lt;</span> <span class="dv">1</span>L <span class="sc">||</span> j <span class="sc">&gt;</span> <span class="fu">length</span>(.ks)) <span class="fu">return</span>(<span class="fu">list</span>(<span class="at">share =</span> <span class="cn">NA_real_</span>, <span class="at">to =</span> <span class="cn">NA_character_</span>))</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>        tab <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">table</span>(.letters[inn, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[j])]), <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        <span class="fu">list</span>(<span class="at">share =</span> <span class="fu">as.numeric</span>(tab[<span class="dv">1</span>L]) <span class="sc">/</span> <span class="fu">sum</span>(inn), <span class="at">to =</span> <span class="fu">names</span>(tab)[<span class="dv">1</span>L])</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>      }</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>      nx <span class="ot">&lt;-</span> <span class="fu">share</span>(i <span class="sc">+</span> <span class="dv">1</span>L)</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>      pv <span class="ot">&lt;-</span> <span class="fu">share</span>(i <span class="sc">-</span> <span class="dv">1</span>L)</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>      <span class="fu">data.frame</span>(<span class="at">K =</span> .ks[i], <span class="at">cluster =</span> g, <span class="at">n =</span> <span class="fu">sum</span>(inn), <span class="at">child =</span> nx<span class="sc">$</span>to, <span class="at">to_child =</span> nx<span class="sc">$</span>share,</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>                 <span class="at">parent =</span> pv<span class="sc">$</span>to, <span class="at">from_parent =</span> pv<span class="sc">$</span>share)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>    }))</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>  }))</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>  .lin <span class="ot">&lt;-</span> sid_lineage[sid_lineage<span class="sc">$</span>K <span class="sc">&lt;</span> <span class="fu">max</span>(.ks), ]</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>  .lin_cells <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">cluster =</span> .lin<span class="sc">$</span>cluster, <span class="at">K =</span> .lin<span class="sc">$</span>K,</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>                           <span class="at">cell =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%d: %.0f%% to %s&quot;</span>, .lin<span class="sc">$</span>n, <span class="dv">100</span> <span class="sc">*</span> .lin<span class="sc">$</span>to_child, .lin<span class="sc">$</span>child))</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>  .lin_w <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">reshape</span>(.lin_cells, <span class="at">idvar =</span> <span class="st">&quot;cluster&quot;</span>, <span class="at">timevar =</span> <span class="st">&quot;K&quot;</span>, <span class="at">direction =</span> <span class="st">&quot;wide&quot;</span>)</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(.lin_w) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Cluster&quot;</span>, <span class="fu">paste0</span>(<span class="st">&quot;K = &quot;</span>, <span class="fu">sort</span>(<span class="fu">unique</span>(.lin<span class="sc">$</span>K))))</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>  .lin_w[<span class="fu">is.na</span>(.lin_w)] <span class="ot">&lt;-</span> <span class="st">&quot;&quot;</span></span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Rows in the order the largest K lists its clusters, so a lineage reads across.</span></span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>  .lin_w <span class="ot">&lt;-</span> .lin_w[<span class="fu">order</span>(<span class="fu">match</span>(.lin_w<span class="sc">$</span>Cluster, sid_orders[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, <span class="fu">max</span>(.ks))]])), ]</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.save_exhibit</span>(sid_lineage, <span class="st">&quot;table&quot;</span>, <span class="fu">set_path</span>(<span class="st">&quot;documents&quot;</span>, <span class="st">&quot;sid-clusters-lineage.rds&quot;</span>))</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(.lin_w, <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">align =</span> <span class="st">&quot;l&quot;</span>)</span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-lineage" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-lineage-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 3: Each cluster’s patients at the next K: the share in its largest child, and that child
+</figcaption>
+<div aria-describedby="tbl-lineage-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 20%">
+<col style="width: 22%">
+<col style="width: 22%">
+<col style="width: 22%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Cluster</th>
+<th style="text-align: left;">K = 2</th>
+<th style="text-align: left;">K = 3</th>
+<th style="text-align: left;">K = 4</th>
+<th style="text-align: left;">K = 5</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A</td>
+<td style="text-align: left;">549: 73% to A</td>
+<td style="text-align: left;">400: 57% to A</td>
+<td style="text-align: left;">228: 100% to A</td>
+<td style="text-align: left;">228: 55% to A</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B</td>
+<td style="text-align: left;">251: 98% to B</td>
+<td style="text-align: left;">246: 99% to B</td>
+<td style="text-align: left;">244: 58% to B</td>
+<td style="text-align: left;">144: 100% to B</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">C</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">154: 100% to C</td>
+<td style="text-align: left;">154: 100% to C</td>
+<td style="text-align: left;">154: 100% to C</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">D</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">174: 99% to D</td>
+<td style="text-align: left;">172: 92% to D</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">E</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">102: 100% to E</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Where each cluster came from, at the K it first appears: the share of its patients from each cluster at the</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co"># K before. Shares under 5% are summed as &quot;others&quot;.</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(K_RANGE) <span class="sc">&gt;</span> <span class="dv">1</span>L) {</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  .ks <span class="ot">&lt;-</span> <span class="fu">sort</span>(K_RANGE)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  sid_formed <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">seq_along</span>(.ks)[<span class="sc">-</span><span class="dv">1</span>L], <span class="cf">function</span>(i) {</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    at <span class="ot">&lt;-</span> .letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[i])]</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    before <span class="ot">&lt;-</span> .letters[, <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[i <span class="sc">-</span> <span class="dv">1</span>L])]</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    born <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(sid_orders[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, .ks[i])]], <span class="fu">unique</span>(before))</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(born, <span class="cf">function</span>(g) {</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>      tab <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">table</span>(before[at <span class="sc">==</span> g]), <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>      <span class="fu">data.frame</span>(<span class="at">K =</span> .ks[i], <span class="at">cluster =</span> g, <span class="at">n =</span> <span class="fu">sum</span>(at <span class="sc">==</span> g), <span class="at">from =</span> <span class="fu">names</span>(tab), <span class="at">patients =</span> <span class="fu">as.integer</span>(tab),</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>                 <span class="at">share =</span> <span class="fu">as.numeric</span>(tab) <span class="sc">/</span> <span class="fu">sum</span>(at <span class="sc">==</span> g))</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>    }))</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>  }))</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(sid_formed)) {</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    hvtiRtemplates<span class="sc">:::</span><span class="fu">.save_exhibit</span>(sid_formed, <span class="st">&quot;table&quot;</span>, <span class="fu">set_path</span>(<span class="st">&quot;documents&quot;</span>, <span class="st">&quot;sid-clusters-formed.rds&quot;</span>))</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Where each cluster came from, at the K it first appears:</span><span class="sc">\n\n</span><span class="st">&quot;</span>)</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (.f <span class="cf">in</span> <span class="fu">split</span>(sid_formed, <span class="fu">paste</span>(sid_formed<span class="sc">$</span>K, sid_formed<span class="sc">$</span>cluster))[<span class="fu">unique</span>(<span class="fu">paste</span>(sid_formed<span class="sc">$</span>K, sid_formed<span class="sc">$</span>cluster))]) {</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>      .big <span class="ot">&lt;-</span> .f<span class="sc">$</span>share <span class="sc">&gt;=</span> <span class="fl">0.05</span></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>      .parts <span class="ot">&lt;-</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%% from %s&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> .f<span class="sc">$</span>share[.big], .f<span class="sc">$</span>from[.big])</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">any</span>(<span class="sc">!</span>.big)) .parts <span class="ot">&lt;-</span> <span class="fu">c</span>(.parts, <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%% from others&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> <span class="fu">sum</span>(.f<span class="sc">$</span>share[<span class="sc">!</span>.big])))</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="st">&quot;- **&quot;</span>, .f<span class="sc">$</span>cluster[<span class="dv">1</span>L], <span class="st">&quot;** (K = &quot;</span>, .f<span class="sc">$</span>K[<span class="dv">1</span>L], <span class="st">&quot;, &quot;</span>, .f<span class="sc">$</span>n[<span class="dv">1</span>L], <span class="st">&quot; patients): &quot;</span>, <span class="fu">toString</span>(.parts), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>          <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<p>Where each cluster came from, at the K it first appears:</p>
+<ul>
+<li><strong>C</strong> (K = 3, 154 patients): 97% from A, 3% from others</li>
+<li><strong>D</strong> (K = 4, 174 patients): 99% from A, 1% from others</li>
+<li><strong>E</strong> (K = 5, 102 patients): 100% from B</li>
+<li><strong>F</strong> (K = 6, 103 patients): 100% from A</li>
+</ul>
 </section>
 <section id="the-solution-at-k" class="level2">
 <h2 class="anchored" data-anchor-id="the-solution-at-k">The solution at K</h2>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The chunks below are hidden while K is NULL, so this says why the section is empty.</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(K)) {</span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">::: {.callout-note}</span><span class="sc">\n</span><span class="st">K is not set yet, so the sections that describe one solution are left out. Choose K&quot;</span>,</span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>      <span class="st">&quot;from the metrics and sizes above, then set it in the study choices.</span><span class="sc">\n</span><span class="st">:::</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The chunks below are hidden while K is NULL, so this says why the section is empty.</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(K)) {</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">::: {.callout-note}</span><span class="sc">\n</span><span class="st">K is not set yet, so the sections that describe one solution are left out. Choose K&quot;</span>,</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>      <span class="st">&quot;from the metrics and sizes above, then set it in the study choices.</span><span class="sc">\n</span><span class="st">:::</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  .at <span class="ot">&lt;-</span> sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K)]]</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The fit already holds the widths; pam() returns them ordered by cluster, so put them in the patients&#39; order.</span></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  .w <span class="ot">&lt;-</span> sid_pam[[K]]<span class="sc">$</span>silinfo<span class="sc">$</span>widths</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  .sil_d <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">letter =</span> .at, <span class="at">width =</span> .w[<span class="fu">match</span>(<span class="fu">rownames</span>(sid<span class="sc">$</span>dist), <span class="fu">rownames</span>(.w)), <span class="st">&quot;sil_width&quot;</span>])</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  .sil_d <span class="ot">&lt;-</span> .sil_d[<span class="fu">order</span>(.sil_d<span class="sc">$</span>letter, <span class="sc">-</span>.sil_d<span class="sc">$</span>width), ]</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  .sil_d<span class="sc">$</span>rank <span class="ot">&lt;-</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(.sil_d))</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  .plt_sil <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(.sil_d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(rank, width, <span class="at">fill =</span> letter)) <span class="sc">+</span></span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_col</span>(<span class="at">width =</span> <span class="dv">1</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">coord_flip</span>() <span class="sc">+</span></span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">&quot;Silhouette width&quot;</span>, <span class="at">fill =</span> <span class="st">&quot;Cluster&quot;</span>) <span class="sc">+</span></span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span></span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">theme</span>(<span class="at">axis.text.y =</span> ggplot2<span class="sc">::</span><span class="fu">element_blank</span>(), <span class="at">axis.ticks.y =</span> ggplot2<span class="sc">::</span><span class="fu">element_blank</span>())</span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_sil, <span class="st">&quot;sid-clusters-silhouette&quot;</span>)</span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(.plt_sil)</span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  .at <span class="ot">&lt;-</span> sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K)]]</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The fit already holds the widths; pam() returns them ordered by cluster, so put them in the patients&#39; order.</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  .w <span class="ot">&lt;-</span> sid_pam[[K]]<span class="sc">$</span>silinfo<span class="sc">$</span>widths</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The clusters at K in ORDER_BY&#39;s order (or by letter), the first at the bottom.</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  .lev <span class="ot">&lt;-</span> sid_orders[[<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K)]]</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  .sil_d <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">letter =</span> <span class="fu">factor</span>(.at, <span class="at">levels =</span> .lev),</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>                       <span class="at">width =</span> .w[<span class="fu">match</span>(<span class="fu">rownames</span>(sid<span class="sc">$</span>dist), <span class="fu">rownames</span>(.w)), <span class="st">&quot;sil_width&quot;</span>])</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  .sil_d <span class="ot">&lt;-</span> .sil_d[<span class="fu">order</span>(.sil_d<span class="sc">$</span>letter, <span class="sc">-</span>.sil_d<span class="sc">$</span>width), ]</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  .sil_d<span class="sc">$</span>rank <span class="ot">&lt;-</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(.sil_d))</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>  .plt_sil <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(.sil_d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(rank, width, <span class="at">fill =</span> letter)) <span class="sc">+</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_col</span>(<span class="at">width =</span> <span class="dv">1</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">coord_flip</span>() <span class="sc">+</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">&quot;Silhouette width&quot;</span>, <span class="at">fill =</span> <span class="st">&quot;Cluster&quot;</span>) <span class="sc">+</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">theme</span>(<span class="at">axis.text.y =</span> ggplot2<span class="sc">::</span><span class="fu">element_blank</span>(), <span class="at">axis.ticks.y =</span> ggplot2<span class="sc">::</span><span class="fu">element_blank</span>())</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_sil, <span class="st">&quot;sid-clusters-silhouette&quot;</span>)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.record_exhibit</span>(<span class="fu">set_path</span>(<span class="st">&quot;graphs&quot;</span>, <span class="st">&quot;sid-clusters-silhouette.png&quot;</span>), <span class="st">&quot;figure&quot;</span>)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(.plt_sil)</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-silhouette" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -3244,16 +3443,20 @@ Figure 3: Silhouette width of every patient at K, by cluster
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">split</span>(.sil_d<span class="sc">$</span>width, .sil_d<span class="sc">$</span>letter), <span class="cf">function</span>(w) {</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(<span class="at">n =</span> <span class="fu">length</span>(w), <span class="at">average =</span> <span class="fu">round</span>(<span class="fu">mean</span>(w), <span class="dv">3</span>), <span class="at">negative =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%%&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(w <span class="sc">&lt;</span> <span class="dv">0</span>)))</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  })))</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  .sil_tab <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">split</span>(.sil_d<span class="sc">$</span>width, .sil_d<span class="sc">$</span>letter), <span class="cf">function</span>(w) {</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(<span class="at">n =</span> <span class="fu">length</span>(w), <span class="at">average =</span> <span class="fu">mean</span>(w), <span class="at">negative =</span> <span class="fu">mean</span>(w <span class="sc">&lt;</span> <span class="dv">0</span>))</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>  }))</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Saved unformatted for an ar analysis report, the negative widths as a share.</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.save_exhibit</span>(<span class="fu">data.frame</span>(<span class="at">cluster =</span> <span class="fu">rownames</span>(.sil_tab), .sil_tab, <span class="at">row.names =</span> <span class="cn">NULL</span>), <span class="st">&quot;table&quot;</span>,</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>                                 <span class="fu">set_path</span>(<span class="st">&quot;documents&quot;</span>, <span class="st">&quot;sid-clusters-silhouette.rds&quot;</span>))</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">transform</span>(.sil_tab, <span class="at">average =</span> <span class="fu">round</span>(average, <span class="dv">3</span>), <span class="at">negative =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%%&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> negative)))</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-silhouette" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-silhouette-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table 3: Average silhouette width and share of negative widths, by cluster at K
+Table 4: Average silhouette width and share of negative widths, by cluster at K
 </figcaption>
 <div aria-describedby="tbl-silhouette-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3296,16 +3499,16 @@ Table 3: Average silhouette width and share of negative widths, by cluster at K
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  sid_mds <span class="ot">&lt;-</span> <span class="fu">sid_mds_signs</span>(stats<span class="sc">::</span><span class="fu">cmdscale</span>(D, <span class="at">k =</span> <span class="dv">2</span>))</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  .plt_mds <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(<span class="fu">data.frame</span>(<span class="at">x =</span> sid_mds[, <span class="dv">1</span>], <span class="at">y =</span> sid_mds[, <span class="dv">2</span>], <span class="at">letter =</span> .at),</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>                              ggplot2<span class="sc">::</span><span class="fu">aes</span>(x, y, <span class="at">color =</span> letter)) <span class="sc">+</span></span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Dimension 1&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Dimension 2&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Cluster&quot;</span>) <span class="sc">+</span></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_mds, <span class="st">&quot;sid-clusters-mds&quot;</span>)</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(.plt_mds)</span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  sid_mds <span class="ot">&lt;-</span> <span class="fu">sid_mds_signs</span>(stats<span class="sc">::</span><span class="fu">cmdscale</span>(D, <span class="at">k =</span> <span class="dv">2</span>))</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  .plt_mds <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(<span class="fu">data.frame</span>(<span class="at">x =</span> sid_mds[, <span class="dv">1</span>], <span class="at">y =</span> sid_mds[, <span class="dv">2</span>], <span class="at">letter =</span> <span class="fu">factor</span>(.at, <span class="at">levels =</span> .lev)),</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>                              ggplot2<span class="sc">::</span><span class="fu">aes</span>(x, y, <span class="at">color =</span> letter)) <span class="sc">+</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Dimension 1&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Dimension 2&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Cluster&quot;</span>) <span class="sc">+</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.plt_mds, <span class="st">&quot;sid-clusters-mds&quot;</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(.plt_mds)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-mds" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -3324,7 +3527,7 @@ Figure 4: Patients placed in two dimensions by classical MDS of the SID distanc
 </section>
 <section id="reading-the-result" class="level2">
 <h2 class="anchored" data-anchor-id="reading-the-result">Reading the result</h2>
-<p>A SID cluster is a region of the clustering variables where patients are alike, found without any outcome. It is a description, not a diagnosis, and the letters carry no order. Read the Sankey for stability, the silhouette for separation, and the sizes for whether a cluster is large enough to say anything about. To describe the clusters, a <code>dc-tables</code> job joins the registered dataset below; to ask which variables separate them, a <code>vp-fit</code> job takes the cluster at K as a classification outcome.</p>
+<p>A SID cluster is a region of the clustering variables where patients are alike, found without any outcome. It is a description, not a diagnosis. The letters are names, not ranks; with <code>ORDER_BY</code> set, the tables and figures list the clusters by its median, which gives them an order to read. Read the Sankey for stability, the silhouette for separation, and the sizes for whether a cluster is large enough to say anything about. To describe the clusters, a <code>dc-tables</code> job joins the registered dataset below; to ask which variables separate them, a <code>vp-fit</code> job takes the cluster at K as a classification outcome.</p>
 <p>A job that models one row per patient, such as <code>vp-fit</code>, also sets <code>REDUCE</code> to keep the first record by the patient ID; the line to use is printed in the save section below.</p>
 </section>
 <section id="save" class="level2">
@@ -3332,102 +3535,108 @@ Figure 4: Patients placed in two dimensions by classical MDS of the SID distanc
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The letters, for any later job to JOIN by the patient ID. Only the ID and</span></span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co"># letters are written: no clustering variable leaves this job.</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Written as .rds, which keeps the ID&#39;s type: a CSV read back without column types</span></span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co"># turns &quot;0012345&quot; into 12345, which matches no patient (#618). A set registered as</span></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co"># CSV before then keeps its CSV, whose IDs passed the check below when it was written.</span></span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>.dataset <span class="ot">&lt;-</span> <span class="fu">sid_dataset_name</span>(SUBJECT, TYPE)</span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>.reg <span class="ot">&lt;-</span> .cfg<span class="sc">$</span>additional_datasets[[.dataset]]</span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>.csv_name <span class="ot">&lt;-</span> <span class="fu">paste0</span>(SUBJECT, <span class="st">&quot;-&quot;</span>, TYPE, <span class="st">&quot;-clusters.csv&quot;</span>)</span>
-<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>.as_csv <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="fu">identical</span>(.reg<span class="sc">$</span>built, .csv_name)</span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>.out_name <span class="ot">&lt;-</span> <span class="cf">if</span> (.as_csv) .csv_name <span class="cf">else</span> <span class="fu">paste0</span>(SUBJECT, <span class="st">&quot;-&quot;</span>, TYPE, <span class="st">&quot;-clusters.rds&quot;</span>)</span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A name already registered to another file or key is not this set&#39;s: two sets</span></span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a><span class="co"># whose names differ only in case meet here. update_manifest() would follow</span></span>
-<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a><span class="co"># that other file and report success on stale letters, so stop instead.</span></span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.reg<span class="sc">$</span>built, .out_name)) {</span>
-<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The dataset name `&quot;</span>, .dataset, <span class="st">&quot;` is already registered to &quot;</span>, .reg<span class="sc">$</span>built, <span class="st">&quot;, not this set&#39;s &quot;</span>, .out_name,</span>
-<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;. Give this set a subject or type that differs by more than case.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.reg<span class="sc">$</span>key, .id)) {</span>
-<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The dataset `&quot;</span>, .dataset, <span class="st">&quot;` is already registered with key &quot;</span>, .reg<span class="sc">$</span>key, <span class="st">&quot;, not this set&#39;s ID &quot;</span>, .id,</span>
-<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;. Register it again under the ID, or remove the old entry.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>.out_path <span class="ot">&lt;-</span> <span class="fu">file.path</span>(hvtiRutilities<span class="sc">::</span><span class="fu">study_dir</span>(<span class="st">&quot;datasets&quot;</span>, .root), .out_name)</span>
-<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Write to a temporary file in the same folder first, so a failed check below</span></span>
-<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a><span class="co"># never touches a file an earlier render already registered. Same folder, so the</span></span>
-<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a><span class="co"># final move is a rename on one file system.</span></span>
-<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>.out_tmp <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">&quot;sid-clusters-&quot;</span>, <span class="at">tmpdir =</span> <span class="fu">dirname</span>(.out_path), <span class="at">fileext =</span> <span class="fu">paste0</span>(<span class="st">&quot;.&quot;</span>, tools<span class="sc">::</span><span class="fu">file_ext</span>(.out_name)))</span>
-<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (.as_csv) {</span>
-<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>  utils<span class="sc">::</span><span class="fu">write.csv</span>(sid_letters, .out_tmp, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>  <span class="co"># A CSV is read back without column types, so an ID such as &quot;0012345&quot; would</span></span>
-<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>  <span class="co"># return as 12345 and match no patient. Read the temporary file back as later</span></span>
-<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>  <span class="co"># jobs do and stop, removing only it, if the ID changed.</span></span>
-<span id="cb18-32"><a href="#cb18-32" aria-hidden="true" tabindex="-1"></a>  .reread <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">read.csv</span>(.out_tmp)</span>
-<span id="cb18-33"><a href="#cb18-33" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">identical</span>(<span class="fu">as.character</span>(.reread[[.id]]), <span class="fu">as.character</span>(sid_letters[[.id]]))) {</span>
-<span id="cb18-34"><a href="#cb18-34" aria-hidden="true" tabindex="-1"></a>    <span class="fu">file.remove</span>(.out_tmp)</span>
-<span id="cb18-35"><a href="#cb18-35" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The ID `&quot;</span>, .id, <span class="st">&quot;` would not survive as CSV: read back, its values differ (a leading zero or a long number &quot;</span>,</span>
-<span id="cb18-36"><a href="#cb18-36" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;is read as a number). No new file was kept and any earlier one is unchanged. This set&#39;s clusters were &quot;</span>,</span>
-<span id="cb18-37"><a href="#cb18-37" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;registered as &quot;</span>, .csv_name, <span class="st">&quot; before 1.6.3; remove that entry and render again to register them as .rds, &quot;</span>,</span>
-<span id="cb18-38"><a href="#cb18-38" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;which keeps the ID as it is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb18-39"><a href="#cb18-39" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb18-40"><a href="#cb18-40" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb18-41"><a href="#cb18-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(sid_letters, .out_tmp)</span>
-<span id="cb18-42"><a href="#cb18-42" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-43"><a href="#cb18-43" aria-hidden="true" tabindex="-1"></a><span class="co"># The solution at K for jobs that read this file rather than the dataset, such</span></span>
-<span id="cb18-44"><a href="#cb18-44" aria-hidden="true" tabindex="-1"></a><span class="co"># as vt-survival_explain&#39;s stratifier: patients by ID digest, as in sid.rds, never by ID.</span></span>
-<span id="cb18-45"><a href="#cb18-45" aria-hidden="true" tabindex="-1"></a>sid_clusters <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
-<span id="cb18-46"><a href="#cb18-46" aria-hidden="true" tabindex="-1"></a>  out <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> <span class="fu">rownames</span>(sid<span class="sc">$</span>dist), <span class="at">cluster =</span> <span class="fu">as.character</span>(sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K)]]))</span>
-<span id="cb18-47"><a href="#cb18-47" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(COLLAPSE)) out<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">as.character</span>(sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;G&quot;</span>, K)]])</span>
-<span id="cb18-48"><a href="#cb18-48" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Each patient&#39;s group in REFERENCE, and the group COLLAPSE makes of it, for sid-stability.</span></span>
-<span id="cb18-49"><a href="#cb18-49" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.ref_letters)) {</span>
-<span id="cb18-50"><a href="#cb18-50" aria-hidden="true" tabindex="-1"></a>    out<span class="sc">$</span>reference <span class="ot">&lt;-</span> .ref_letters</span>
-<span id="cb18-51"><a href="#cb18-51" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(COLLAPSE)) out<span class="sc">$</span>reference_group <span class="ot">&lt;-</span> <span class="fu">sid_collapse</span>(.ref_letters, COLLAPSE)</span>
-<span id="cb18-52"><a href="#cb18-52" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb18-53"><a href="#cb18-53" aria-hidden="true" tabindex="-1"></a>  out</span>
-<span id="cb18-54"><a href="#cb18-54" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-55"><a href="#cb18-55" aria-hidden="true" tabindex="-1"></a>.cohort <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n =</span> <span class="fu">as.integer</span>(<span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>)))</span>
-<span id="cb18-56"><a href="#cb18-56" aria-hidden="true" tabindex="-1"></a>sid_clusters_handoff <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
-<span id="cb18-57"><a href="#cb18-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">clusters =</span> sid_clusters, <span class="at">id_key =</span> sid<span class="sc">$</span>id_key, <span class="at">pam =</span> sid_pam, <span class="at">metrics =</span> sid_metrics,</span>
-<span id="cb18-58"><a href="#cb18-58" aria-hidden="true" tabindex="-1"></a>       <span class="at">letters =</span> <span class="fu">lapply</span>(stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K_RANGE), <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K_RANGE)), <span class="cf">function</span>(col) {</span>
-<span id="cb18-59"><a href="#cb18-59" aria-hidden="true" tabindex="-1"></a>         tab <span class="ot">&lt;-</span> <span class="fu">table</span>(.pm[[col]], .letters[, col])</span>
-<span id="cb18-60"><a href="#cb18-60" aria-hidden="true" tabindex="-1"></a>         stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">colnames</span>(tab)[<span class="fu">apply</span>(tab, <span class="dv">1</span>, which.max)], <span class="fu">rownames</span>(tab))</span>
-<span id="cb18-61"><a href="#cb18-61" aria-hidden="true" tabindex="-1"></a>       }),</span>
-<span id="cb18-62"><a href="#cb18-62" aria-hidden="true" tabindex="-1"></a>       <span class="co"># The overrides as written, so they can be copied back beside REFERENCE.</span></span>
-<span id="cb18-63"><a href="#cb18-63" aria-hidden="true" tabindex="-1"></a>       <span class="at">k =</span> K, <span class="at">overrides =</span> .overrides_given, <span class="at">reference =</span> REFERENCE, <span class="at">collapse =</span> COLLAPSE, <span class="at">pam_on =</span> PAM_ON,</span>
-<span id="cb18-64"><a href="#cb18-64" aria-hidden="true" tabindex="-1"></a>       <span class="at">cluster_method =</span> CLUSTER_METHOD),</span>
-<span id="cb18-65"><a href="#cb18-65" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> .provenance_data,</span>
-<span id="cb18-66"><a href="#cb18-66" aria-hidden="true" tabindex="-1"></a>  <span class="at">artifacts =</span> .provenance_artifacts,</span>
-<span id="cb18-67"><a href="#cb18-67" aria-hidden="true" tabindex="-1"></a>  <span class="at">cohort =</span> .cohort</span>
-<span id="cb18-68"><a href="#cb18-68" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb18-69"><a href="#cb18-69" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(sid_clusters_handoff, <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;sid-clusters.rds&quot;</span>))</span>
-<span id="cb18-70"><a href="#cb18-70" aria-hidden="true" tabindex="-1"></a><span class="co"># Only now is the registered file replaced. Order: the handoff first, so a failure there</span></span>
-<span id="cb18-71"><a href="#cb18-71" aria-hidden="true" tabindex="-1"></a><span class="co"># leaves the registered file as it was; then the move; then the manifest, which records the</span></span>
-<span id="cb18-72"><a href="#cb18-72" aria-hidden="true" tabindex="-1"></a><span class="co"># file that is on disk.</span></span>
-<span id="cb18-73"><a href="#cb18-73" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">isTRUE</span>(<span class="fu">file.rename</span>(.out_tmp, .out_path))) {</span>
-<span id="cb18-74"><a href="#cb18-74" aria-hidden="true" tabindex="-1"></a>  <span class="co"># rename() fails across file systems or onto a locked file; copy then remove.</span></span>
-<span id="cb18-75"><a href="#cb18-75" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.copy</span>(.out_tmp, .out_path, <span class="at">overwrite =</span> <span class="cn">TRUE</span>)) <span class="fu">stop</span>(<span class="st">&quot;Could not write &quot;</span>, .out_path, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb18-76"><a href="#cb18-76" aria-hidden="true" tabindex="-1"></a>  <span class="fu">unlink</span>(.out_tmp)</span>
-<span id="cb18-77"><a href="#cb18-77" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-78"><a href="#cb18-78" aria-hidden="true" tabindex="-1"></a><span class="co"># register_data() registers a dataset once and stops on a second call. A later</span></span>
-<span id="cb18-79"><a href="#cb18-79" aria-hidden="true" tabindex="-1"></a><span class="co"># render records the rewritten file as a new dated version instead, so later</span></span>
-<span id="cb18-80"><a href="#cb18-80" aria-hidden="true" tabindex="-1"></a><span class="co"># jobs read the current letters and their manifest check passes. invisible(): the</span></span>
-<span id="cb18-81"><a href="#cb18-81" aria-hidden="true" tabindex="-1"></a><span class="co"># captured lines would otherwise print as the chunk&#39;s value, and they open with the</span></span>
-<span id="cb18-82"><a href="#cb18-82" aria-hidden="true" tabindex="-1"></a><span class="co"># study&#39;s full path, which does not belong in a report.</span></span>
-<span id="cb18-83"><a href="#cb18-83" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg)) {</span>
-<span id="cb18-84"><a href="#cb18-84" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(utils<span class="sc">::</span><span class="fu">capture.output</span>(<span class="fu">suppressMessages</span>(</span>
-<span id="cb18-85"><a href="#cb18-85" aria-hidden="true" tabindex="-1"></a>    withr<span class="sc">::</span><span class="fu">with_dir</span>(.root, hvtiRutilities<span class="sc">::</span><span class="fu">update_manifest</span>(<span class="at">dataset =</span> .dataset))</span>
-<span id="cb18-86"><a href="#cb18-86" aria-hidden="true" tabindex="-1"></a>  )))</span>
-<span id="cb18-87"><a href="#cb18-87" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb18-88"><a href="#cb18-88" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(utils<span class="sc">::</span><span class="fu">capture.output</span>(<span class="fu">suppressMessages</span>(</span>
-<span id="cb18-89"><a href="#cb18-89" aria-hidden="true" tabindex="-1"></a>    hvtiRutilities<span class="sc">::</span><span class="fu">register_data</span>(<span class="at">file =</span> .out_name, <span class="at">dataset =</span> .dataset, <span class="at">role =</span> <span class="st">&quot;named&quot;</span>,</span>
-<span id="cb18-90"><a href="#cb18-90" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">population =</span> <span class="st">&quot;SID cluster assignments&quot;</span>, <span class="at">kind =</span> <span class="st">&quot;ancillary&quot;</span>, <span class="at">key_cols =</span> .id,</span>
-<span id="cb18-91"><a href="#cb18-91" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">root =</span> .root)</span>
-<span id="cb18-92"><a href="#cb18-92" aria-hidden="true" tabindex="-1"></a>  )))</span>
-<span id="cb18-93"><a href="#cb18-93" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb18-94"><a href="#cb18-94" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Registered `&quot;</span>, .dataset, <span class="st">&quot;`: set JOIN &lt;- </span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .dataset, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st"> in a later job to use these clusters.</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
-<span id="cb18-95"><a href="#cb18-95" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;A job that models one row per patient also sets REDUCE &lt;- list(rule = </span><span class="sc">\&quot;</span><span class="st">first</span><span class="sc">\&quot;</span><span class="st">, by = </span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .id, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">).</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
-<span id="cb18-96"><a href="#cb18-96" aria-hidden="true" tabindex="-1"></a>    <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The letters, for any later job to JOIN by the patient ID. Only the ID and</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co"># letters are written: no clustering variable leaves this job.</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Written as .rds, which keeps the ID&#39;s type: a CSV read back without column types</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="co"># turns &quot;0012345&quot; into 12345, which matches no patient (#618). A set registered as</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="co"># CSV before then keeps its CSV, whose IDs passed the check below when it was written.</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>.dataset <span class="ot">&lt;-</span> <span class="fu">sid_dataset_name</span>(SUBJECT, TYPE)</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>.reg <span class="ot">&lt;-</span> .cfg<span class="sc">$</span>additional_datasets[[.dataset]]</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>.csv_name <span class="ot">&lt;-</span> <span class="fu">paste0</span>(SUBJECT, <span class="st">&quot;-&quot;</span>, TYPE, <span class="st">&quot;-clusters.csv&quot;</span>)</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>.as_csv <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="fu">identical</span>(.reg<span class="sc">$</span>built, .csv_name)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>.out_name <span class="ot">&lt;-</span> <span class="cf">if</span> (.as_csv) .csv_name <span class="cf">else</span> <span class="fu">paste0</span>(SUBJECT, <span class="st">&quot;-&quot;</span>, TYPE, <span class="st">&quot;-clusters.rds&quot;</span>)</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A name already registered to another file or key is not this set&#39;s: two sets</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a><span class="co"># whose names differ only in case meet here. update_manifest() would follow</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a><span class="co"># that other file and report success on stale letters, so stop instead.</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.reg<span class="sc">$</span>built, .out_name)) {</span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The dataset name `&quot;</span>, .dataset, <span class="st">&quot;` is already registered to &quot;</span>, .reg<span class="sc">$</span>built, <span class="st">&quot;, not this set&#39;s &quot;</span>, .out_name,</span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;. Give this set a subject or type that differs by more than case.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.reg<span class="sc">$</span>key, .id)) {</span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The dataset `&quot;</span>, .dataset, <span class="st">&quot;` is already registered with key &quot;</span>, .reg<span class="sc">$</span>key, <span class="st">&quot;, not this set&#39;s ID &quot;</span>, .id,</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;. Register it again under the ID, or remove the old entry.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>.out_path <span class="ot">&lt;-</span> <span class="fu">file.path</span>(hvtiRutilities<span class="sc">::</span><span class="fu">study_dir</span>(<span class="st">&quot;datasets&quot;</span>, .root), .out_name)</span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Write to a temporary file in the same folder first, so a failed check below</span></span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a><span class="co"># never touches a file an earlier render already registered. Same folder, so the</span></span>
+<span id="cb20-25"><a href="#cb20-25" aria-hidden="true" tabindex="-1"></a><span class="co"># final move is a rename on one file system.</span></span>
+<span id="cb20-26"><a href="#cb20-26" aria-hidden="true" tabindex="-1"></a>.out_tmp <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">&quot;sid-clusters-&quot;</span>, <span class="at">tmpdir =</span> <span class="fu">dirname</span>(.out_path), <span class="at">fileext =</span> <span class="fu">paste0</span>(<span class="st">&quot;.&quot;</span>, tools<span class="sc">::</span><span class="fu">file_ext</span>(.out_name)))</span>
+<span id="cb20-27"><a href="#cb20-27" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (.as_csv) {</span>
+<span id="cb20-28"><a href="#cb20-28" aria-hidden="true" tabindex="-1"></a>  utils<span class="sc">::</span><span class="fu">write.csv</span>(sid_letters, .out_tmp, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-29"><a href="#cb20-29" aria-hidden="true" tabindex="-1"></a>  <span class="co"># A CSV is read back without column types, so an ID such as &quot;0012345&quot; would</span></span>
+<span id="cb20-30"><a href="#cb20-30" aria-hidden="true" tabindex="-1"></a>  <span class="co"># return as 12345 and match no patient. Read the temporary file back as later</span></span>
+<span id="cb20-31"><a href="#cb20-31" aria-hidden="true" tabindex="-1"></a>  <span class="co"># jobs do and stop, removing only it, if the ID changed.</span></span>
+<span id="cb20-32"><a href="#cb20-32" aria-hidden="true" tabindex="-1"></a>  .reread <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">read.csv</span>(.out_tmp)</span>
+<span id="cb20-33"><a href="#cb20-33" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">identical</span>(<span class="fu">as.character</span>(.reread[[.id]]), <span class="fu">as.character</span>(sid_letters[[.id]]))) {</span>
+<span id="cb20-34"><a href="#cb20-34" aria-hidden="true" tabindex="-1"></a>    <span class="fu">file.remove</span>(.out_tmp)</span>
+<span id="cb20-35"><a href="#cb20-35" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The ID `&quot;</span>, .id, <span class="st">&quot;` would not survive as CSV: read back, its values differ (a leading zero or a long number &quot;</span>,</span>
+<span id="cb20-36"><a href="#cb20-36" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;is read as a number). No new file was kept and any earlier one is unchanged. This set&#39;s clusters were &quot;</span>,</span>
+<span id="cb20-37"><a href="#cb20-37" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;registered as &quot;</span>, .csv_name, <span class="st">&quot; before 1.6.3; remove that entry and render again to register them as .rds, &quot;</span>,</span>
+<span id="cb20-38"><a href="#cb20-38" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;which keeps the ID as it is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-39"><a href="#cb20-39" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-40"><a href="#cb20-40" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb20-41"><a href="#cb20-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(sid_letters, .out_tmp)</span>
+<span id="cb20-42"><a href="#cb20-42" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-43"><a href="#cb20-43" aria-hidden="true" tabindex="-1"></a><span class="co"># The solution at K for jobs that read this file rather than the dataset, such</span></span>
+<span id="cb20-44"><a href="#cb20-44" aria-hidden="true" tabindex="-1"></a><span class="co"># as vt-survival_explain&#39;s stratifier: patients by ID digest, as in sid.rds, never by ID.</span></span>
+<span id="cb20-45"><a href="#cb20-45" aria-hidden="true" tabindex="-1"></a>sid_clusters <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
+<span id="cb20-46"><a href="#cb20-46" aria-hidden="true" tabindex="-1"></a>  out <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> <span class="fu">rownames</span>(sid<span class="sc">$</span>dist), <span class="at">cluster =</span> <span class="fu">as.character</span>(sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K)]]))</span>
+<span id="cb20-47"><a href="#cb20-47" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(COLLAPSE)) out<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">as.character</span>(sid_letters[[<span class="fu">paste0</span>(<span class="st">&quot;G&quot;</span>, K)]])</span>
+<span id="cb20-48"><a href="#cb20-48" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Each patient&#39;s group in REFERENCE, and the group COLLAPSE makes of it, for sid-stability.</span></span>
+<span id="cb20-49"><a href="#cb20-49" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.ref_letters)) {</span>
+<span id="cb20-50"><a href="#cb20-50" aria-hidden="true" tabindex="-1"></a>    out<span class="sc">$</span>reference <span class="ot">&lt;-</span> .ref_letters</span>
+<span id="cb20-51"><a href="#cb20-51" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(COLLAPSE)) out<span class="sc">$</span>reference_group <span class="ot">&lt;-</span> <span class="fu">sid_collapse</span>(.ref_letters, COLLAPSE)</span>
+<span id="cb20-52"><a href="#cb20-52" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb20-53"><a href="#cb20-53" aria-hidden="true" tabindex="-1"></a>  out</span>
+<span id="cb20-54"><a href="#cb20-54" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-55"><a href="#cb20-55" aria-hidden="true" tabindex="-1"></a>.cohort <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n =</span> <span class="fu">as.integer</span>(<span class="fu">attr</span>(D, <span class="st">&quot;Size&quot;</span>)))</span>
+<span id="cb20-56"><a href="#cb20-56" aria-hidden="true" tabindex="-1"></a>sid_clusters_handoff <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
+<span id="cb20-57"><a href="#cb20-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">clusters =</span> sid_clusters, <span class="at">id_key =</span> sid<span class="sc">$</span>id_key, <span class="at">pam =</span> sid_pam, <span class="at">metrics =</span> sid_metrics,</span>
+<span id="cb20-58"><a href="#cb20-58" aria-hidden="true" tabindex="-1"></a>       <span class="at">letters =</span> <span class="fu">lapply</span>(stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K_RANGE), <span class="fu">paste0</span>(<span class="st">&quot;pm&quot;</span>, K_RANGE)), <span class="cf">function</span>(col) {</span>
+<span id="cb20-59"><a href="#cb20-59" aria-hidden="true" tabindex="-1"></a>         tab <span class="ot">&lt;-</span> <span class="fu">table</span>(.pm[[col]], .letters[, col])</span>
+<span id="cb20-60"><a href="#cb20-60" aria-hidden="true" tabindex="-1"></a>         stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">colnames</span>(tab)[<span class="fu">apply</span>(tab, <span class="dv">1</span>, which.max)], <span class="fu">rownames</span>(tab))</span>
+<span id="cb20-61"><a href="#cb20-61" aria-hidden="true" tabindex="-1"></a>       }),</span>
+<span id="cb20-62"><a href="#cb20-62" aria-hidden="true" tabindex="-1"></a>       <span class="co"># The overrides as written, so they can be copied back beside REFERENCE.</span></span>
+<span id="cb20-63"><a href="#cb20-63" aria-hidden="true" tabindex="-1"></a>       <span class="at">k =</span> K, <span class="at">overrides =</span> .overrides_given, <span class="at">reference =</span> REFERENCE, <span class="at">collapse =</span> COLLAPSE, <span class="at">pam_on =</span> PAM_ON,</span>
+<span id="cb20-64"><a href="#cb20-64" aria-hidden="true" tabindex="-1"></a>       <span class="at">cluster_method =</span> CLUSTER_METHOD,</span>
+<span id="cb20-65"><a href="#cb20-65" aria-hidden="true" tabindex="-1"></a>       <span class="co"># The order the clusters at each K, and the groups reported at K, are shown in, so</span></span>
+<span id="cb20-66"><a href="#cb20-66" aria-hidden="true" tabindex="-1"></a>       <span class="co"># sid-stability lists its groups the same way.</span></span>
+<span id="cb20-67"><a href="#cb20-67" aria-hidden="true" tabindex="-1"></a>       <span class="at">order_by =</span> ORDER_BY, <span class="at">orders =</span> sid_orders,</span>
+<span id="cb20-68"><a href="#cb20-68" aria-hidden="true" tabindex="-1"></a>       <span class="at">group_order =</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(K)) {</span>
+<span id="cb20-69"><a href="#cb20-69" aria-hidden="true" tabindex="-1"></a>         <span class="fu">sid_order</span>(sid_letters[[<span class="cf">if</span> (<span class="fu">is.null</span>(COLLAPSE)) <span class="fu">paste0</span>(<span class="st">&quot;C&quot;</span>, K) <span class="cf">else</span> <span class="fu">paste0</span>(<span class="st">&quot;G&quot;</span>, K)]], sid_order_x)</span>
+<span id="cb20-70"><a href="#cb20-70" aria-hidden="true" tabindex="-1"></a>       }),</span>
+<span id="cb20-71"><a href="#cb20-71" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> .provenance_data,</span>
+<span id="cb20-72"><a href="#cb20-72" aria-hidden="true" tabindex="-1"></a>  <span class="at">artifacts =</span> .provenance_artifacts,</span>
+<span id="cb20-73"><a href="#cb20-73" aria-hidden="true" tabindex="-1"></a>  <span class="at">cohort =</span> .cohort</span>
+<span id="cb20-74"><a href="#cb20-74" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb20-75"><a href="#cb20-75" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(sid_clusters_handoff, <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;sid-clusters.rds&quot;</span>))</span>
+<span id="cb20-76"><a href="#cb20-76" aria-hidden="true" tabindex="-1"></a><span class="co"># Only now is the registered file replaced. Order: the handoff first, so a failure there</span></span>
+<span id="cb20-77"><a href="#cb20-77" aria-hidden="true" tabindex="-1"></a><span class="co"># leaves the registered file as it was; then the move; then the manifest, which records the</span></span>
+<span id="cb20-78"><a href="#cb20-78" aria-hidden="true" tabindex="-1"></a><span class="co"># file that is on disk.</span></span>
+<span id="cb20-79"><a href="#cb20-79" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">isTRUE</span>(<span class="fu">file.rename</span>(.out_tmp, .out_path))) {</span>
+<span id="cb20-80"><a href="#cb20-80" aria-hidden="true" tabindex="-1"></a>  <span class="co"># rename() fails across file systems or onto a locked file; copy then remove.</span></span>
+<span id="cb20-81"><a href="#cb20-81" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.copy</span>(.out_tmp, .out_path, <span class="at">overwrite =</span> <span class="cn">TRUE</span>)) <span class="fu">stop</span>(<span class="st">&quot;Could not write &quot;</span>, .out_path, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb20-82"><a href="#cb20-82" aria-hidden="true" tabindex="-1"></a>  <span class="fu">unlink</span>(.out_tmp)</span>
+<span id="cb20-83"><a href="#cb20-83" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-84"><a href="#cb20-84" aria-hidden="true" tabindex="-1"></a><span class="co"># register_data() registers a dataset once and stops on a second call. A later</span></span>
+<span id="cb20-85"><a href="#cb20-85" aria-hidden="true" tabindex="-1"></a><span class="co"># render records the rewritten file as a new dated version instead, so later</span></span>
+<span id="cb20-86"><a href="#cb20-86" aria-hidden="true" tabindex="-1"></a><span class="co"># jobs read the current letters and their manifest check passes. invisible(): the</span></span>
+<span id="cb20-87"><a href="#cb20-87" aria-hidden="true" tabindex="-1"></a><span class="co"># captured lines would otherwise print as the chunk&#39;s value, and they open with the</span></span>
+<span id="cb20-88"><a href="#cb20-88" aria-hidden="true" tabindex="-1"></a><span class="co"># study&#39;s full path, which does not belong in a report.</span></span>
+<span id="cb20-89"><a href="#cb20-89" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.reg)) {</span>
+<span id="cb20-90"><a href="#cb20-90" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(utils<span class="sc">::</span><span class="fu">capture.output</span>(<span class="fu">suppressMessages</span>(</span>
+<span id="cb20-91"><a href="#cb20-91" aria-hidden="true" tabindex="-1"></a>    withr<span class="sc">::</span><span class="fu">with_dir</span>(.root, hvtiRutilities<span class="sc">::</span><span class="fu">update_manifest</span>(<span class="at">dataset =</span> .dataset))</span>
+<span id="cb20-92"><a href="#cb20-92" aria-hidden="true" tabindex="-1"></a>  )))</span>
+<span id="cb20-93"><a href="#cb20-93" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb20-94"><a href="#cb20-94" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(utils<span class="sc">::</span><span class="fu">capture.output</span>(<span class="fu">suppressMessages</span>(</span>
+<span id="cb20-95"><a href="#cb20-95" aria-hidden="true" tabindex="-1"></a>    hvtiRutilities<span class="sc">::</span><span class="fu">register_data</span>(<span class="at">file =</span> .out_name, <span class="at">dataset =</span> .dataset, <span class="at">role =</span> <span class="st">&quot;named&quot;</span>,</span>
+<span id="cb20-96"><a href="#cb20-96" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">population =</span> <span class="st">&quot;SID cluster assignments&quot;</span>, <span class="at">kind =</span> <span class="st">&quot;ancillary&quot;</span>, <span class="at">key_cols =</span> .id,</span>
+<span id="cb20-97"><a href="#cb20-97" aria-hidden="true" tabindex="-1"></a>                                  <span class="at">root =</span> .root)</span>
+<span id="cb20-98"><a href="#cb20-98" aria-hidden="true" tabindex="-1"></a>  )))</span>
+<span id="cb20-99"><a href="#cb20-99" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-100"><a href="#cb20-100" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Registered `&quot;</span>, .dataset, <span class="st">&quot;`: set JOIN &lt;- </span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .dataset, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st"> in a later job to use these clusters.</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
+<span id="cb20-101"><a href="#cb20-101" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;A job that models one row per patient also sets REDUCE &lt;- list(rule = </span><span class="sc">\&quot;</span><span class="st">first</span><span class="sc">\&quot;</span><span class="st">, by = </span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .id, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">).</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
+<span id="cb20-102"><a href="#cb20-102" aria-hidden="true" tabindex="-1"></a>    <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>Registered `clusters_4_echo_sid`: set JOIN &lt;- &quot;clusters_4_echo_sid&quot; in a later job to use these clusters.
@@ -3454,12 +3663,12 @@ A job that models one row per patient also sets REDUCE &lt;- list(rule = &quot;f
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:19:31 EST</td>
+<td style="text-align: left;">2026-12-11 03:47:12 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:19:36 EST</td>
+<td style="text-align: left;">2026-12-11 03:47:16 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3519,17 +3728,17 @@ A job that models one row per patient also sets REDUCE &lt;- list(rule = &quot;f
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3559,7 +3768,7 @@ A job that models one row per patient also sets REDUCE &lt;- list(rule = &quot;f
 <tr class="even">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>echo-sid/sid.rds</code> (SID fit), rendered 2026-12-05 09:19:22 -0500, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>echo-sid/sid.rds</code> (SID fit), rendered 2026-12-11 03:47:03 -0500, data built_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
@@ -3569,12 +3778,12 @@ A job that models one row per patient also sets REDUCE &lt;- list(rule = &quot;f
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">cluster 2.1.8.3, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31</td>
+<td style="text-align: left;">cluster 2.1.8.3, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"sid.clusters.echo.sid","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:19:36","job":"sid.clusters.echo.sid","rendered":"2026-12-05T14:19:36Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"6089c7526828fa75f1ad0f6b4f2db2b588532f060a02059960901bd6d3100399"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"cluster","version":"2.1.8.3","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggsankey","version":"0.0.99999","source":"github","sha":"b675d0d5144b1b5758d3b2b41e86ceee66a1e071"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.26","source":null},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/echo-sid/sid.rds","role":"SID fit","bytes":4863278,"mtime":"2026-12-05T14:19:26Z","sha256":"966c5d687f9856f0000a8ea9743223648d1bdd7086bffe37f82b40b4f1a8f63a"}],"subject":"echo","type":"sid","cohort":{"n":800},"pam_on":"sid","cluster_method":"pam","source_sha256":"e93be49e013ac1bc085bd530e048424efe78c8e54c0e5fdab4daa825cf4c1013","run":{"start":"2026-12-05T09:19:31-0500","end":"2026-12-05T09:19:36-0500","time_zone":"EST","duration_seconds":4.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"sid.clusters.echo.sid.qmd","template":"sid.clusters","prefix":"sid","qualifier":"clusters","subject":"echo","type":"sid","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/echo-sid/sid.rds","set":"echo-sid","role":"SID fit","rendered_at":"2026-12-05T09:19:22-0500","dataset_version":"built_20261205.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"cluster":"2.1.8.3","hvtiPlotR":"2.8.26","hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"sid.clusters","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:19:31"},"identifiability":[{"check":"small","column":"C3 by C4","count":1},{"check":"small","column":"C4 by C5","count":1},{"check":"small","column":"silhouette widths by sign and cluster","count":1}]},"source":"30_analyses/sid.clusters.echo.sid.qmd",".hvti_render_id":"fac1986d43c3ba4f0e8d2a8d9cbd7523186928ace74e76a1c6bc7abc76a5af25",".hvti_source_sha256":"e93be49e013ac1bc085bd530e048424efe78c8e54c0e5fdab4daa825cf4c1013"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"sid.clusters.echo.sid","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:47:16","job":"sid.clusters.echo.sid","rendered":"2026-12-11T08:47:16Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"42043e4d74cc3a36011840c724b8d19b99ea22d7ee96297b55897c141bc04928"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"cluster","version":"2.1.8.3","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/echo-sid/sid.rds","role":"SID fit","bytes":4863281,"mtime":"2026-12-11T08:47:07Z","sha256":"ca122839c635a1fc3cb2777151d62df4b2ac330f06146ac093600b57ea28e321"}],"subject":"echo","type":"sid","cohort":{"n":800},"pam_on":"sid","cluster_method":"pam","source_sha256":"0ec67f63150a3e651ad6a881b85ed71649cc5d9e78eae44fcc2f21d4110089dd","exhibits":[{"label":"tbl-sizes","kind":"table","file":"50_documents/echo-sid/sid-clusters-sizes.rds","sha256":"afbdf0c4abe4598976e9237a0f9e11b4519428dacdc07a7e6ad4c68cf2364892"},{"label":"fig-sankey","kind":"figure","file":"40_graphs/echo-sid/sid-clusters-sankey.png","sha256":"60967e2ff67e9c508185169330bd32dc90bca13cb480aea02b3d0b701d69291c"},{"label":"tbl-lineage","kind":"table","file":"50_documents/echo-sid/sid-clusters-lineage.rds","sha256":"dd1a7813cd3d7eb8ddfaf057955c04e1904d3d41f3cf20224983307857f05fcc"},{"label":"lineage-formed","kind":"table","file":"50_documents/echo-sid/sid-clusters-formed.rds","sha256":"fdacdfd0b6eaac06e71e5073cb6a88e6bbd4120609bdb22f095ab4feea249738"},{"label":"fig-silhouette","kind":"figure","file":"40_graphs/echo-sid/sid-clusters-silhouette.png","sha256":"d6686a0149792dd3b6f6339e97e804a6f8fc9a9cad99f22cd773789a81e977db"},{"label":"tbl-silhouette","kind":"table","file":"50_documents/echo-sid/sid-clusters-silhouette.rds","sha256":"6099b78df8541b5bb1b250c2f5dfa3905069730e21839cdca91f98cdd075e1d8"},{"label":"methods","kind":"value","file":"90_estimates/echo-sid/sid-clusters-methods.rds","sha256":"629aadd98c35957b6469945a8426e6834d2e2e25ac4b65f9ed4efa9c8a11936d"}],"methods":{"text":"Patients were clustered without reference to any outcome by random forest unsupervised clustering (sidClustering, randomForestSRC 3.10.0) on 6 variables. The 800 patients were partitioned by partitioning around medoids (PAM) on the SID distance for K = 2 to 6, and the solution at K = 3 is reported. Cluster letters were carried from each K to the next by the cluster each was drawn from.","sha256":"602bc38c0d41070fa1b72cb2725857ee5e53e51aa258b520f5293f2c4e119dc4"},"run":{"start":"2026-12-11T03:47:12-0500","end":"2026-12-11T03:47:16-0500","time_zone":"EST","duration_seconds":4.2,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"sid.clusters.echo.sid.qmd","template":"sid.clusters","prefix":"sid","qualifier":"clusters","subject":"echo","type":"sid","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/echo-sid/sid.rds","set":"echo-sid","role":"SID fit","rendered_at":"2026-12-11T03:47:03-0500","dataset_version":"built_20261211.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"cluster":"2.1.8.3","hvtiPlotR":"2.8.28","hvtiRutilities":"1.5.32"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"sid.clusters","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:47:12"},"identifiability":[{"check":"small","column":"C3 by C4","count":1},{"check":"small","column":"C4 by C5","count":1},{"check":"small","column":"silhouette widths by sign and cluster","count":1}]},"source":"30_analyses/sid.clusters.echo.sid.qmd",".hvti_render_id":"7a1c241777c6e3123e98027f74b89f76aafe3b2ab101f9122d8a3649d3212d63",".hvti_source_sha256":"0ec67f63150a3e651ad6a881b85ed71649cc5d9e78eae44fcc2f21d4110089dd"}</script>
 </section>
 
 </main>

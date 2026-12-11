@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:03
+2026-12-11 03:13
 
 An `lg` job decides which scale a covariate should enter a model on,
 before it goes into `PREDICTORS` in an `lm` job. A model of an event
@@ -60,8 +60,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -191,7 +191,7 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -203,7 +203,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -563,9 +563,9 @@ PREDICTORS <- c("age", "nyha_pr")
 
 | Group           | Item           | Value                                   |
 |:----------------|:---------------|:----------------------------------------|
-| Run             | Started        | 2026-12-05 09:03:44 EST                 |
-|                 | Ended          | 2026-12-05 09:03:47 EST                 |
-|                 | Duration       | 3 s                                     |
+| Run             | Started        | 2026-12-11 03:13:23 EST                 |
+|                 | Ended          | 2026-12-11 03:13:25 EST                 |
+|                 | Duration       | 2 s                                     |
 |                 | Status         | final                                   |
 |                 | Rendered by    | gallery                                 |
 |                 | Host           | gallery                                 |
@@ -574,13 +574,13 @@ PREDICTORS <- c("age", "nyha_pr")
 |                 | Template       | lg                                      |
 |                 | Subject        | dead                                    |
 |                 | Type           | calibration                             |
-|                 | hvtiRtemplates | 1.7.1                                   |
-| Dataset `built` | Version file   | built_20261205.parquet                  |
-|                 | Version date   | 2026-12-05                              |
+|                 | hvtiRtemplates | 1.7.4                                   |
+| Dataset `built` | Version file   | built_20261211.parquet                  |
+|                 | Version date   | 2026-12-11                              |
 |                 | Source file    | built.rds                               |
 |                 | Rows kept      | 800 rows on 800 patients                |
 |                 | WHERE          | none                                    |
 |                 | sha256         | d99147a5c095                            |
 |                 | Manifest       | current                                 |
 | Reproducibility | renv           | not active                              |
-|                 | Packages       | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |
+|                 | Packages       | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |

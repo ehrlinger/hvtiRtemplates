@@ -44,7 +44,7 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Study choices**: 5 choices marked `EDIT:`.
+1.  **Study choices**: 7 choices marked `EDIT:`.
 2.  **The reported solution**: reads what **sid-fit** and
     **sid-clusters** saved (`sid.rds`, `sid-clusters.rds`).
 3.  **The data the refits use**
@@ -57,8 +57,11 @@ shows three ways to find them.
 7.  **Label-free agreement**
 8.  **When a group is not found**
 9.  **Co-association**
-10. **Without the dropped variables**
-11. **Save**
+10. **The clusters before COLLAPSE**
+11. **Across K**
+12. **Patient subsamples**
+13. **Without the dropped variables**
+14. **Save**
 
 ## Run it
 
@@ -84,5 +87,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

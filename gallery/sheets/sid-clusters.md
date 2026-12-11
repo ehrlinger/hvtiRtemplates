@@ -43,7 +43,7 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Study choices**: 9 choices marked `EDIT:`.
+1.  **Study choices**: 10 choices marked `EDIT:`.
 2.  **The dissimilarity**: reads what **sid-fit** saved (`sid.rds`).
 3.  **Clustering over K**
 4.  **Choosing K**
@@ -77,5 +77,5 @@ and it records the job's provenance beside the report.
   marked `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   shows how.
 - **No dataset to read.** This job builds the study dataset rather than
   reading one; the choices marked `EDIT:` say what it starts from.
-- **Packages:** `hvtiRdatabuild` (\>= 0.3.5), `hvtiRutilities` (\>=
+- **Packages:** `hvtiRdatabuild` (\>= 0.3.8), `hvtiRutilities` (\>=
   1.5.27). The job checks each floor when it starts, so an older library
   stops it at the top rather than partway through.
 
@@ -66,5 +66,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

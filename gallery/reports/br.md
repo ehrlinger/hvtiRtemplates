@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 08:57
+2026-12-11 03:12
 
 This job reports a bootstrap variable selection screen over a **linear**
 model: how often each candidate survived stepwise selection across
@@ -101,7 +101,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -207,7 +207,7 @@ if (!file.exists(.single_file)) {
        "runner wrote with boot_bag(); it does not run the screen.\nRun the ",
        "companion runner first, or correct BOOT_PREFIX.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .bag_read <- hvtiRtemplates:::.read_bootstrap_artifact(
   .single_file, "bootstrap-bag", .cfg
 )
@@ -392,7 +392,7 @@ provenance
     8                                                                      100
     9                                                                        0
     10                                                                     0.0
-    11                            sha:199e06115d4dcc9c73154e13d349c51ba836c962
+    11                                                           version:0.9.8
     12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
     13                                               1 distinct (listed below)
 
@@ -525,6 +525,55 @@ if (.want[[2L]] %in% .failed) {
        "mean nothing.", call. = FALSE)
 }
 ```
+
+## Summary of results
+
+The SAS summary job’s first table, `%sumboot`’s Summary of Results: each
+candidate the screen selected at least once, most often selected first.
+N is the replicates that selected it and PCT that as a percent of all
+100. MIN, MAX, MEAN and STD summarize its coefficient over the
+replicates that selected it, so a coefficient that changes sign, or a
+STD as large as the MEAN, marks a term the screen took for different
+reasons in different replicates. The SAS table also opened with the
+model’s log-likelihood; the R screen does not record one per replicate.
+
+Code
+
+``` r
+# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
+# unselected term left NA -- that is how it counts "at least one member". The
+# pooled replicates are long, so pivot rather than pass them straight in.
+#
+# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
+# each chunk's ids before stacking, and refuses to pool at all if any chunk's
+# ids fall outside its own range. The direct indexing below relies on that.
+terms <- sort(unique(reps$parameter))
+coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
+                dimnames = list(NULL, terms))
+coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
+```
+
+Code
+
+``` r
+knitr::kable(hvtiRtemplates:::.sumboot_table(boot_summary(coefs)), digits = c(0, 0, 0, 1, 2, 2, 2, 4),
+             col.names = c("Obs", "Variable", "N", "PCT", "MIN", "MAX", "MEAN", "STD"))
+```
+
+| Obs | Variable    |   N | PCT |    MIN |   MAX |  MEAN |    STD |
+|----:|:------------|----:|----:|-------:|------:|------:|-------:|
+|   1 | (Intercept) | 100 | 100 | -10.61 | 21.56 | -0.40 | 6.0509 |
+|   2 | age         | 100 | 100 |   0.39 |  0.60 |  0.50 | 0.0458 |
+|   3 | hx_chf      | 100 | 100 |  12.08 | 18.51 | 14.95 | 1.3694 |
+|   4 | hx_dm       | 100 | 100 |   7.33 | 15.30 | 11.32 | 1.6049 |
+|   5 | plvmassi    |  23 |  23 |  -0.09 | -0.04 | -0.06 | 0.0126 |
+|   6 | bmi         |  18 |  18 |  -0.42 | -0.30 | -0.34 | 0.0409 |
+|   7 | female      |  15 |  15 |  -4.40 | -2.45 | -3.21 | 0.6979 |
+|   8 | nyha_pr     |  11 |  11 |  -2.56 | -1.52 | -1.90 | 0.3825 |
+|   9 | lvef        |   4 |   4 |  -0.18 |  0.18 | -0.07 | 0.1689 |
+
+Table 3: Summary of results: each candidate’s selection frequency and
+its coefficient across the replicates that selected it
 
 ## What a selection frequency is, and what it is not
 
@@ -747,22 +796,6 @@ apart.
 Code
 
 ``` r
-# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
-# unselected term left NA -- that is how it counts "at least one member". The
-# pooled replicates are long, so pivot rather than pass them straight in.
-#
-# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
-# each chunk's ids before stacking, and refuses to pool at all if any chunk's
-# ids fall outside its own range. The direct indexing below relies on that.
-terms <- sort(unique(reps$parameter))
-coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
-                dimnames = list(NULL, terms))
-coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
-```
-
-Code
-
-``` r
 # Demo: your clusters, one per concept you want reported. The SAS jobs this
 # replaces named around eight -- Age, Size, BMI, race, GFR, Renal and the like.
 # There is no sensible default: which concepts are worth clustering is a
@@ -774,11 +807,29 @@ Code
 # nothing would otherwise read as a concept nobody selected.
 
 clusters <- boot_clusters(coefs, CLUSTERS)
-clusters
 ```
 
-      cluster n_any pct_any       members
-    1 History   100     100 hx_chf, hx_dm
+The SAS summary job’s `%cluster` tables, stacked as its Cluster Summary:
+for each cluster you declared, how many replicates selected none of its
+members (ncluster 0), one, two and so on, as a COUNT and a PERCENT of
+all replicates. pctclust, on each cluster’s first row, is the percent
+that selected at least one member, the cluster’s own selection
+frequency. SAS printed it only on the ncluster 0 row, so a cluster every
+replicate reached showed a blank; here it reads 100.
+
+Code
+
+``` r
+knitr::kable(hvtiRtemplates:::.cluster_distribution(coefs, CLUSTERS), digits = c(0, 0, 0, 1, 0, 1),
+             col.names = c("Obs", "ncluster", "COUNT", "PERCENT", "clname", "pctclust"))
+```
+
+| Obs | ncluster | COUNT | PERCENT | clname  | pctclust |
+|----:|---------:|------:|--------:|:--------|---------:|
+|   1 |        2 |   100 |     100 | History |      100 |
+
+Table 4: Cluster summary: how many of each declared cluster’s members
+each replicate selected
 
 The table above groups by DECLARATION, not by data: `boot_clusters()`
 counts replicates retaining any member of a list you wrote, and computes
@@ -910,8 +961,8 @@ saveRDS(report, report_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 08:57:44 EST |
-|  | Ended | 2026-12-05 08:57:45 EST |
+| Run | Started | 2026-12-11 03:12:23 EST |
+|  | Ended | 2026-12-11 03:12:24 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -920,14 +971,14 @@ saveRDS(report, report_file)
 |  | Template | br |
 |  | Subject | icu |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `icu-boot/br.rds` (bootstrap-bag), rendered not recorded, data built_20261205.parquet |
+| Upstream | Handoff | `icu-boot/br.rds` (bootstrap-bag), rendered not recorded, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3 |
+|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.32, ggplot2 4.0.3 |

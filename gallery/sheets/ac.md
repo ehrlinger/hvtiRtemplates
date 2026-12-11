@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
 - **Packages:** `hvtiRutilities`, `patchwork`, `TemporalHazard` (\>=
-  1.3.2), `hvtiPlotR` (\>= 2.8.26). The job checks each floor when it
+  1.4.1), `hvtiPlotR` (\>= 2.8.26). The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
 
@@ -37,7 +37,9 @@ These are the job's own sections, in order. The detail lives in the
 template: the comments at each `EDIT:` marker say what to set and why,
 and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
-shows three ways to find them.
+shows three ways to find them. A chunk labeled `optional-`
+(`optional-derive`) works as shipped: change it only when the study
+needs to.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
 2.  **Study choices**: 7 choices marked `EDIT:`.
@@ -71,5 +73,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

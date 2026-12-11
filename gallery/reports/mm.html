@@ -2231,7 +2231,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:08</p>
+      <p class="date">2026-12-11 03:24</p>
     </div>
   </div>
   
@@ -2243,7 +2243,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: mm 1.7.1 sha256:f7e6c167357a355e18dd8076ab97a3cbd8206dc4c08afa5510c5989ba4daf2a6 -->
+<!-- hvtiRtemplates: mm 1.7.4 sha256:4a7bcf45a4f663e382cc5bab7ae70f2bfe78113973c2cc5513d120a182a85ebb -->
 <p>Fits a linear mixed model to a continuous response measured repeatedly on each patient, as PROC MIXED did with a REPEATED or RANDOM statement, and saves the population-average course over time, with its confidence limits, for a plot.</p>
 <details class="code-fold">
 <summary>Code</summary>
@@ -2272,7 +2272,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>echo</code> <code>echo_20261205.parquet</code>, dated 2026-12-05 · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data <code>echo</code> <code>echo_20261211.parquet</code>, dated 2026-12-11 · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2370,7 +2370,7 @@ vertical-align: -.125em;
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The checksum of every dataset in manifest.yaml is checked before anything is</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># read, so a result can name the data that produced it. It stops on a mismatch.</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>hvtiRutilities<span class="sc">::</span><span class="fu">verify_manifest</span>(<span class="fu">file.path</span>(.root, <span class="st">&quot;manifest.yaml&quot;</span>))</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.needs_study_dataset</span>(DATASET, ANALYSIS_SET))</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>job_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">::</span><span class="fu">read_job_data</span>(.cfg, <span class="at">dataset =</span> DATASET, <span class="at">analysis_set =</span> ANALYSIS_SET,</span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">where =</span> WHERE, <span class="at">id_col =</span> ID, <span class="at">key_cols =</span> KEY, <span class="at">join =</span> JOIN, <span class="at">join_cols =</span> JOIN_VARS,</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">reduce =</span> REDUCE, <span class="at">join_key_cols =</span> JOIN_KEY, <span class="at">one_row_per_patient =</span> <span class="cn">FALSE</span>,</span>
@@ -2406,7 +2406,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>echo</code> (echo_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>echo</code> (echo_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -3008,12 +3008,12 @@ Table 6: Population-average course of the response, first and last times of eac
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:08:38 EST</td>
+<td style="text-align: left;">2026-12-11 03:24:41 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:08:38 EST</td>
+<td style="text-align: left;">2026-12-11 03:24:41 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3058,17 +3058,17 @@ Table 6: Population-average course of the response, first and last times of eac
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>echo</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">echo_20261205.parquet</td>
+<td style="text-align: left;">echo_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3103,12 +3103,12 @@ Table 6: Population-average course of the response, first and last times of eac
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">nlme 3.1-172, hvtiRutilities 1.5.31</td>
+<td style="text-align: left;">nlme 3.1-172, hvtiRutilities 1.5.32</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"mm.lvef.mixed","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:08:38","job":"mm.lvef.mixed","rendered":"2026-12-05T14:08:38Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"643650dc3441ef8125f8caad34c1406cc1241bf9290cdee6aa3000338776c02e"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stats4","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261205.parquet","role":"training","bytes":20990,"mtime":"2026-12-05T14:08:36Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"mixed","analysis":{"outcome":{"variable":"lvef","scale":"identity"},"model":{"engine":"nlme","structure":"cs","method":"REML","formula":"lvef ~ iv_echo + age + female + hx_chf + iv_echo:age + iv_echo:female +      iv_echo:hx_chf"}},"cohort":{"patients":300,"measurements":1180},"source_sha256":"70a36a5e78a451997c484819321e532005f159a17456738f1a69e6c247c9e653","run":{"start":"2026-12-05T09:08:38-0500","end":"2026-12-05T09:08:38-0500","time_zone":"EST","duration_seconds":0.7,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"mm.lvef.mixed.qmd","template":"mm","prefix":"mm","subject":"lvef","type":"mixed","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"echo","version_file":"echo_20261205.parquet","registered":"2026-12-05","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"nlme":"3.1-172","hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"mm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:08:38"}},"source":"30_analyses/mm.lvef.mixed.qmd",".hvti_render_id":"9669dd565f42f52f4ee3338bb0afcb702ae1450d2e0be7c440d707d89a92f325",".hvti_source_sha256":"70a36a5e78a451997c484819321e532005f159a17456738f1a69e6c247c9e653"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"mm.lvef.mixed","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:24:41","job":"mm.lvef.mixed","rendered":"2026-12-11T08:24:41Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stats4","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261211.parquet","role":"training","bytes":20990,"mtime":"2026-12-11T08:24:39Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"mixed","analysis":{"outcome":{"variable":"lvef","scale":"identity"},"model":{"engine":"nlme","structure":"cs","method":"REML","formula":"lvef ~ iv_echo + age + female + hx_chf + iv_echo:age + iv_echo:female +      iv_echo:hx_chf"}},"cohort":{"patients":300,"measurements":1180},"source_sha256":"8c3877a2032a204096d19dc749a98610998af26bc2755327da28a0de1e7f4d7f","run":{"start":"2026-12-11T03:24:41-0500","end":"2026-12-11T03:24:41-0500","time_zone":"EST","duration_seconds":0.6,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"mm.lvef.mixed.qmd","template":"mm","prefix":"mm","subject":"lvef","type":"mixed","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"echo","version_file":"echo_20261211.parquet","registered":"2026-12-11","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"nlme":"3.1-172","hvtiRutilities":"1.5.32"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"mm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:24:41"}},"source":"30_analyses/mm.lvef.mixed.qmd",".hvti_render_id":"77c1866f086397fa868d8989a0b292829da31197286b1ee8d089f16b8e295c09",".hvti_source_sha256":"8c3877a2032a204096d19dc749a98610998af26bc2755327da28a0de1e7f4d7f"}</script>
 </section>
 
 </main>

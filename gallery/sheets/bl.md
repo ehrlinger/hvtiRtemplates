@@ -41,18 +41,22 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 5 choices marked `EDIT:`.
+2.  **Study choices**: 7 choices marked `EDIT:`.
 3.  **The screen**
     - **The runner**: reads what the bootstrap runner saved.
 4.  **Provenance**
 5.  **Candidates that were never screened**
 6.  **Did the screen actually run?**
-7.  **What a selection frequency is, and what it is not**
-8.  **Concepts**: 1 choice marked `EDIT:`.
-9.  **Correlation clusters**: 2 choices marked `EDIT:`; reads the study
+7.  **Summary of results**
+8.  **What a selection frequency is, and what it is not**
+9.  **Concepts**: 1 choice marked `EDIT:`.
+10. **Correlation clusters**: 2 choices marked `EDIT:`; reads the study
     data.
-10. **Figure**
-11. **Save**
+11. **Carried forward**
+12. **Figure**
+13. **Save**: saves `bl-report.rds`, which **mi** and
+    **lm-propensity_binary** can read; saves `bl-selection.rds`, which
+    **mi** and **lm-propensity_binary** can read.
 
 ## Run it
 
@@ -68,5 +72,14 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+## Where to go next
+
+- **lm-propensity_binary** can read what this job saves; its choices
+  marked `EDIT:` name the file and its set. Add it with
+  `add_job("lm.propensity_binary", subject = "<subject>", type = "<type>")`.
+- **mi** can read what this job saves; its choices marked `EDIT:` name
+  the file and its set. Add it with
+  `add_job("mi", subject = "<subject>", type = "<type>")`.
+
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

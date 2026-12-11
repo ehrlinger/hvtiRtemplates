@@ -2235,7 +2235,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:07</p>
+      <p class="date">2026-12-11 03:23</p>
     </div>
   </div>
   
@@ -2247,7 +2247,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: hs.score 1.7.1 sha256:55cc7dba317c35f32bc4c20c8f1f73ac5a4c4dc89600562633595fd7c2051fff -->
+<!-- hvtiRtemplates: hs.score 1.7.4 sha256:249dc37d4a1e7461086d47cee5a9c1e84755191eb6bc65a1e2c61b1fca3365af -->
 <!-- Demo: name the SAS job this replaces, and say what reads the scores it
      writes. Replace this comment with that text. -->
 <p>An <code>hs-score</code> job scores each <strong>segment</strong> of a start/stop cohort with the time-varying model an <code>hm</code> job fitted on it. A segment is a stretch of one patient’s follow-up during which the covariates hold their values. Its score is the model evaluated <strong>at the segment’s own start, with the segment’s own covariates</strong>: the risk the model assigns to the patient as they stood when that segment began. The model is not refitted here; it is read.</p>
@@ -2280,26 +2280,27 @@ vertical-align: -.125em;
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.2.13 is the floor hm sets for a start/stop fit, and the one this job&#39;s</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># tests run against. An hm.rds of start/stop rows was written by 1.2.13 or</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># later, and a reader older than its writer is not a pairing anyone tested.</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;1.3.2&quot;</span>) {</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs TemporalHazard &gt;= 1.3.2; &quot;</span>,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>       utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>), <span class="st">&quot; is installed. &quot;</span>,</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;hm fits start/stop rows only from 1.2.13.</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Update it, then re-render.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="co"># The study root is the nearest directory above this file holding _study.yml,</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># so the job renders the same from the Render button, quarto render, or</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># render_job(), at any depth, with no path in this document to edit.</span></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="co"># To render a job you have not finished, leave a chunk out with the chunk</span></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="co"># option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()</span></span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># in a chunk to leave out everything below it. A draft lists each one in a</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># callout; a final render refuses them, as it refuses an unresolved marker.</span></span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="co"># ?stop_here has more.</span></span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>.job <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.job_setup</span>(SUBJECT, TYPE, <span class="at">envir =</span> <span class="fu">environment</span>())</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>.root <span class="ot">&lt;-</span> .job<span class="sc">$</span>root</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>set_path <span class="ot">&lt;-</span> .job<span class="sc">$</span>set_path</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="co"># The draft banners, if any, and the box under the title, after all the code above.</span></span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>.job<span class="sc">$</span>notice</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># 1.4.1 is the floor hvtiRtemplates declares.</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;1.4.1&quot;</span>) {</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs TemporalHazard &gt;= 1.4.1; &quot;</span>,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>       utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;TemporalHazard&quot;</span>), <span class="st">&quot; is installed. &quot;</span>,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;hm fits start/stop rows only from 1.2.13.</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Update it, then re-render.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># The study root is the nearest directory above this file holding _study.yml,</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># so the job renders the same from the Render button, quarto render, or</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="co"># render_job(), at any depth, with no path in this document to edit.</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="co"># To render a job you have not finished, leave a chunk out with the chunk</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># in a chunk to leave out everything below it. A draft lists each one in a</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="co"># callout; a final render refuses them, as it refuses an unresolved marker.</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="co"># ?stop_here has more.</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>.job <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.job_setup</span>(SUBJECT, TYPE, <span class="at">envir =</span> <span class="fu">environment</span>())</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>.root <span class="ot">&lt;-</span> .job<span class="sc">$</span>root</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>set_path <span class="ot">&lt;-</span> .job<span class="sc">$</span>set_path</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="co"># The draft banners, if any, and the box under the title, after all the code above.</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>.job<span class="sc">$</span>notice</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="callout callout-style-simple callout-note no-icon">
 <div class="callout-body d-flex">
@@ -2307,7 +2308,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2351,7 +2352,7 @@ vertical-align: -.125em;
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The checksum of every dataset in manifest.yaml is checked before anything is</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># read, so a result can name the data that produced it. It stops on a mismatch.</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>hvtiRutilities<span class="sc">::</span><span class="fu">verify_manifest</span>(<span class="fu">file.path</span>(.root, <span class="st">&quot;manifest.yaml&quot;</span>))</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.needs_study_dataset</span>(DATASET, ANALYSIS_SET))</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># The model, not a refit, from the hm job in this same set.</span></span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>.hm_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;hm.rds&quot;</span>), <span class="st">&quot;hazard-regression-model&quot;</span>, .cfg, <span class="st">&quot;the hm job&quot;</span></span>
@@ -2404,7 +2405,7 @@ Table 1: The data this job read, as hz read it
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>segments</code> (segments_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>segments</code> (segments_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2516,22 +2517,23 @@ Table 1: The data this job read, as hz read it
 <span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>.carry_miss <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(CARRY, <span class="fu">names</span>(d))</span>
 <span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.carry_miss)) {</span>
-<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;CARRY names column(s) not in the cohort: &quot;</span>, <span class="fu">paste</span>(.carry_miss, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">row =</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(d)), <span class="at">patient =</span> <span class="fu">match</span>(d[[.id_col]], <span class="fu">unique</span>(d[[.id_col]])))</span>
-<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>score[<span class="fu">c</span>(START, TIME, EVENT)] <span class="ot">&lt;-</span> d[<span class="fu">c</span>(START, TIME, EVENT)]</span>
-<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>score<span class="sc">$</span>scr_haz <span class="ot">&lt;-</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">unname</span>(.haz)</span>
-<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>score<span class="sc">$</span>scr_mort <span class="ot">&lt;-</span> <span class="dv">100</span> <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> <span class="fu">unname</span>(.surv))</span>
-<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="fu">cbind</span>(score, d[, CARRY, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
-<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>summary_tbl <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>  <span class="at">score =</span> <span class="fu">c</span>(<span class="st">&quot;scr_haz&quot;</span>, <span class="st">&quot;scr_mort&quot;</span>),</span>
-<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>  <span class="at">segments =</span> <span class="fu">nrow</span>(score), <span class="at">patients =</span> <span class="fu">max</span>(score<span class="sc">$</span>patient),</span>
-<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  <span class="at">median =</span> <span class="fu">c</span>(stats<span class="sc">::</span><span class="fu">median</span>(score<span class="sc">$</span>scr_haz), stats<span class="sc">::</span><span class="fu">median</span>(score<span class="sc">$</span>scr_mort)),</span>
-<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  <span class="at">min =</span> <span class="fu">c</span>(<span class="fu">min</span>(score<span class="sc">$</span>scr_haz), <span class="fu">min</span>(score<span class="sc">$</span>scr_mort)),</span>
-<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  <span class="at">max =</span> <span class="fu">c</span>(<span class="fu">max</span>(score<span class="sc">$</span>scr_haz), <span class="fu">max</span>(score<span class="sc">$</span>scr_mort))</span>
-<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(summary_tbl, <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;CARRY names column(s) not in the cohort: &quot;</span>, <span class="fu">paste</span>(.carry_miss, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;.&quot;</span>,</span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>       hvtiRtemplates<span class="sc">:::</span><span class="fu">.column_case_hint</span>(.carry_miss, <span class="fu">names</span>(d)), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">row =</span> <span class="fu">seq_len</span>(<span class="fu">nrow</span>(d)), <span class="at">patient =</span> <span class="fu">match</span>(d[[.id_col]], <span class="fu">unique</span>(d[[.id_col]])))</span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>score[<span class="fu">c</span>(START, TIME, EVENT)] <span class="ot">&lt;-</span> d[<span class="fu">c</span>(START, TIME, EVENT)]</span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>score<span class="sc">$</span>scr_haz <span class="ot">&lt;-</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">unname</span>(.haz)</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>score<span class="sc">$</span>scr_mort <span class="ot">&lt;-</span> <span class="dv">100</span> <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> <span class="fu">unname</span>(.surv))</span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="fu">cbind</span>(score, d[, CARRY, <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>summary_tbl <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>  <span class="at">score =</span> <span class="fu">c</span>(<span class="st">&quot;scr_haz&quot;</span>, <span class="st">&quot;scr_mort&quot;</span>),</span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  <span class="at">segments =</span> <span class="fu">nrow</span>(score), <span class="at">patients =</span> <span class="fu">max</span>(score<span class="sc">$</span>patient),</span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  <span class="at">median =</span> <span class="fu">c</span>(stats<span class="sc">::</span><span class="fu">median</span>(score<span class="sc">$</span>scr_haz), stats<span class="sc">::</span><span class="fu">median</span>(score<span class="sc">$</span>scr_mort)),</span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  <span class="at">min =</span> <span class="fu">c</span>(<span class="fu">min</span>(score<span class="sc">$</span>scr_haz), <span class="fu">min</span>(score<span class="sc">$</span>scr_mort)),</span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>  <span class="at">max =</span> <span class="fu">c</span>(<span class="fu">max</span>(score<span class="sc">$</span>scr_haz), <span class="fu">max</span>(score<span class="sc">$</span>scr_mort))</span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(summary_tbl, <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-score" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -2617,12 +2619,12 @@ Table 2: Scores across the segments, in percent
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:07:28 EST</td>
+<td style="text-align: left;">2026-12-11 03:23:32 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:07:28 EST</td>
+<td style="text-align: left;">2026-12-11 03:23:32 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -2667,17 +2669,17 @@ Table 2: Scores across the segments, in percent
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>segments</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">segments_20261205.parquet</td>
+<td style="text-align: left;">segments_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2712,7 +2714,7 @@ Table 2: Scores across the segments, in percent
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead_segments-hz/hm.rds</code> (hazard-regression-model), rendered 2026-12-05 09:06:38 -0500, data segments_20261205.parquet</td>
+<td style="text-align: left;"><code>dead_segments-hz/hm.rds</code> (hazard-regression-model), rendered 2026-12-11 03:22:42 -0500, data segments_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
@@ -2722,12 +2724,12 @@ Table 2: Scores across the segments, in percent
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">TemporalHazard 1.3.2, hvtiRutilities 1.5.31</td>
+<td style="text-align: left;">TemporalHazard 1.4.1, hvtiRutilities 1.5.32</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"hs.score.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:07:28","job":"hs.score.dead_segments.hz","rendered":"2026-12-05T14:07:28Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"TemporalHazard","version":"1.3.2","source":null},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261205.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T14:06:07Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261205.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T14:06:07Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261205.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-05T14:06:07Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hm.rds","role":"hazard-regression-model","bytes":269595,"mtime":"2026-12-05T14:07:23Z","sha256":"438bde582153268d8a6074cf6eda6d431e2f3033d4a538b2d7663742dd40d50a"},{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21149,"mtime":"2026-12-05T14:06:32Z","sha256":"604574e5eaef532266e38fdc3efb3dd10da8b70c6273c0f64b79abb286e00c70"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"f0b0c5ba515f76d8a4532c6cbe2a2ac698431128b3c6e29467430ef84da92a84","run":{"start":"2026-12-05T09:07:28-0500","end":"2026-12-05T09:07:28-0500","time_zone":"EST","duration_seconds":0.3,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hs.score.dead_segments.hz.qmd","template":"hs.score","prefix":"hs","qualifier":"score","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"segments","version_file":"segments_20261205.parquet","registered":"2026-12-05","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model"},{"file":"90_estimates/dead_segments-hz/hm.rds","set":"dead_segments-hz","role":"hazard-regression-model","rendered_at":"2026-12-05T09:06:38-0500","dataset_version":"segments_20261205.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.3.2","hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"hs.score","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:07:28"}},"source":"40_graphs/hs.score.dead_segments.hz.qmd",".hvti_render_id":"6b4cb2395ba2a689c5113fcfda1e76cc8e8a11bb8cbfdde8d76be8fdc0c19c6d",".hvti_source_sha256":"f0b0c5ba515f76d8a4532c6cbe2a2ac698431128b3c6e29467430ef84da92a84"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"hs.score.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:23:32","job":"hs.score.dead_segments.hz","rendered":"2026-12-11T08:23:32Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"ee77a211382c37f7c7e949e08f1ad861d6885c5dadec38c873515880dd68e445"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"TemporalHazard","version":"1.4.1","source":null},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261211.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-11T08:22:02Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261211.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-11T08:22:02Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261211.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-11T08:22:02Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hm.rds","role":"hazard-regression-model","bytes":269860,"mtime":"2026-12-11T08:23:26Z","sha256":"dd549130de5f5e2c204137bf67600ccdd983d6f06dd6f0bdd9ff41605131585e"},{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21333,"mtime":"2026-12-11T08:22:36Z","sha256":"6775593e6177bf07e2d1c8a56f81a3c08e4661ed9030f7e2c8459dc45c4189a4"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"8f5bfd6bd793bf571002307a107e1970a35d52af7d4881f576889f08cd677f6e","run":{"start":"2026-12-11T03:23:32-0500","end":"2026-12-11T03:23:32-0500","time_zone":"EST","duration_seconds":0.3,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hs.score.dead_segments.hz.qmd","template":"hs.score","prefix":"hs","qualifier":"score","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"segments","version_file":"segments_20261211.parquet","registered":"2026-12-11","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model"},{"file":"90_estimates/dead_segments-hz/hm.rds","set":"dead_segments-hz","role":"hazard-regression-model","rendered_at":"2026-12-11T03:22:42-0500","dataset_version":"segments_20261211.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.1","hvtiRutilities":"1.5.32"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"hs.score","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:23:32"}},"source":"40_graphs/hs.score.dead_segments.hz.qmd",".hvti_render_id":"f6fe38bc9964ed06afac6553488dabfb1d81dbdeef69273d6f3f1d06de2d6bac",".hvti_source_sha256":"8f5bfd6bd793bf571002307a107e1970a35d52af7d4881f576889f08cd677f6e"}</script>
 </section>
 
 </main>

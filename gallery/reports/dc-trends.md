@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:03
+2026-12-11 03:12
 
 A `dc-trends` job shows how the cohort changed over the years of
 operation: the share of patients with a characteristic, or the level of
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -193,7 +193,7 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
@@ -207,7 +207,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -302,7 +302,7 @@ trend_long <- function(d, spec) {
   absent <- setdiff(spec$cols, names(d))
   if (length(absent)) {
     stop("TRENDS names column(s) not in the data: ",
-         paste(absent, collapse = ", "), call. = FALSE)
+         paste(absent, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(absent, names(d)), call. = FALSE)
   }
   labels <- if (is.null(spec$labels)) spec$cols else spec$labels
   if (length(labels) != length(spec$cols)) {
@@ -534,8 +534,8 @@ against an older figure by its shape and not point by point.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:03:09 EST |
-|  | Ended | 2026-12-05 09:03:11 EST |
+| Run | Started | 2026-12-11 03:12:48 EST |
+|  | Ended | 2026-12-11 03:12:49 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -546,13 +546,13 @@ against an older figure by its shape and not point by point.
 |  | Template | dc.trends |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3 |
+|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3 |

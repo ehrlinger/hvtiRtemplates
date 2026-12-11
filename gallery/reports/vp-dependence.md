@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:18
+2026-12-11 03:46
 
 Gallery job on the synthetic cohort: how the nine preoperative
 predictors the rf fits grow on depend on each other, with no outcome
@@ -92,8 +92,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -256,7 +256,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -278,7 +278,9 @@ if (length(.identifiers)) {
 }
 .missing <- setdiff(.cols, names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 .not_listed <- setdiff(ORDINAL, .cols)
 if (length(.not_listed)) {
@@ -302,7 +304,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -609,14 +611,14 @@ knitr::kable(.coverage, row.names = FALSE)
 | variable | rules | state        |
 |:---------|------:|:-------------|
 | age      |     2 | examined     |
-| female   |   612 | examined     |
+| female   |   644 | examined     |
 | bmi      |     0 | not examined |
-| hx_chf   |  3365 | examined     |
-| hx_dm    |  2319 | examined     |
-| nyha_pr  |    31 | examined     |
-| lvef     |    36 | examined     |
-| plvmassi |     0 | not examined |
-| creat_pr |     5 | examined     |
+| hx_chf   |  3234 | examined     |
+| hx_dm    |  2305 | examined     |
+| nyha_pr  |    32 | examined     |
+| lvef     |    11 | examined     |
+| plvmassi |     6 | examined     |
+| creat_pr |     2 | examined     |
 
 Table 3: Whether the forest examined each variable
 
@@ -630,8 +632,8 @@ if (length(.not_examined)) {
 }
 ```
 
-Not examined: bmi, plvmassi. The forest built no rule for them, so no
-edge leaves them; edges into them can still appear.
+Not examined: bmi. The forest built no rule for them, so no edge leaves
+them; edges into them can still appear.
 
 Code
 
@@ -669,7 +671,7 @@ cat(if (bar$from == "noise") {
 })
 ```
 
-The noise bar is 0.598, the largest weight a permuted noise column
+The noise bar is 1.03, the largest weight a permuted noise column
 reached; varPro’s fixed cutoff is 0.25.
 
 Code
@@ -697,7 +699,7 @@ if (length(.unlinked)) {
 ```
 
 No link at the bar, so not drawn (not evidence of independence): female,
-hx_dm, age, bmi, nyha_pr, plvmassi, creat_pr.
+hx_dm, nyha_pr, plvmassi, age, bmi, creat_pr.
 
 Code
 
@@ -716,7 +718,7 @@ save_figure(.fig, "vp-dependence-graph", width = 6.5, height = 6)
 .fig
 ```
 
-![](assets/36e64144638771d52c66dc25a7c1641d.png)
+![](assets/48048098989d1ce0324e8c54e881b971.png)
 
 Figure 1: Dependence between the variables, at the noise bar. An arrow
 runs from a released variable to a variable that helps separate the
@@ -745,7 +747,7 @@ save_figure(.fig, "vp-dependence-heatmap", width = 6.5, height = 6)
 .fig
 ```
 
-![](assets/55eb4576c70c91bc5bb23bdacb350b66.png)
+![](assets/d6d0ebb20a3f5432b50d07883da2b199.png)
 
 Figure 2: Dependence between every pair of variables at any strength,
 the larger of the two directions, clustered so related variables sit
@@ -836,11 +838,12 @@ if (REPEATS > 0) {
 }
 ```
 
-    The noise bar ranged from 0.757 to 1.21 across the refits.
+    The noise bar ranged from 0.548 to 3.37 across the refits.
 
-| from   | to   | share | refits |
-|:-------|:-----|------:|-------:|
-| hx_chf | lvef |     1 |      3 |
+| from   | to       | share | refits |
+|:-------|:---------|------:|-------:|
+| hx_chf | lvef     |  0.67 |      3 |
+| hx_dm  | creat_pr |  0.33 |      3 |
 
 Table 4: How often each edge cleared its refit’s noise bar, most often
 first
@@ -921,9 +924,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:14:55 EST |
-|  | Ended | 2026-12-05 09:18:50 EST |
-|  | Duration | 3 min 55 s |
+| Run | Started | 2026-12-11 03:30:42 EST |
+|  | Ended | 2026-12-11 03:46:31 EST |
+|  | Duration | 15 min 49 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -931,9 +934,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Template | vp.dependence |
 |  | Subject | preop |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -941,4 +944,4 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.3.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, ggraph 2.2.2, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, ggraph 2.2.2, randomForestSRC 3.10.0 |

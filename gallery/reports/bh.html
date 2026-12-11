@@ -2218,6 +2218,7 @@ vertical-align: -.125em;
   <li><a href="#provenance" id="toc-provenance" class="nav-link" data-scroll-target="#provenance">Provenance</a></li>
   <li><a href="#candidates-that-were-never-screened" id="toc-candidates-that-were-never-screened" class="nav-link" data-scroll-target="#candidates-that-were-never-screened">Candidates that were never screened</a></li>
   <li><a href="#did-the-screen-actually-run" id="toc-did-the-screen-actually-run" class="nav-link" data-scroll-target="#did-the-screen-actually-run">Did the screen actually run?</a></li>
+  <li><a href="#summary-of-results" id="toc-summary-of-results" class="nav-link" data-scroll-target="#summary-of-results">Summary of results</a></li>
   <li><a href="#what-a-selection-frequency-is-and-what-it-is-not" id="toc-what-a-selection-frequency-is-and-what-it-is-not" class="nav-link" data-scroll-target="#what-a-selection-frequency-is-and-what-it-is-not">What a selection frequency is, and what it is not</a></li>
   <li><a href="#concepts" id="toc-concepts" class="nav-link" data-scroll-target="#concepts">Concepts</a></li>
   <li><a href="#correlation-clusters" id="toc-correlation-clusters" class="nav-link" data-scroll-target="#correlation-clusters">Correlation clusters</a></li>
@@ -2244,7 +2245,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:02</p>
+      <p class="date">2026-12-11 03:18</p>
     </div>
   </div>
   
@@ -2256,14 +2257,14 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: bh 1.7.1 sha256:7e60f2a910d3a854ce6e54dd3c68f52559f5a2c1784b7db3f8f9fd7099cea671 -->
+<!-- hvtiRtemplates: bh 1.7.4 sha256:6f9139e62070f1b23509e95d3d5ed4e8be32239daa9054f3d05737e863b172ca -->
 <!-- Demo: name the SAS job this replaces, and paste its `%hazboot` call
      verbatim. The call is the specification: it names the candidate pool, the
      phases each candidate was offered to, the entry and stay levels, and the
      replicate count. Prose describing it is a paraphrase that drifts; the call
      does not. Replace this comment with that text. -->
-<p>This job <strong>does not fit the final model</strong>. It screens. The companion <code>hm</code> job fits the multivariable model.</p>
-<p>⚠️ <code>bh</code> and <code>hm</code> are <strong>parallel analyses, not a pipeline.</strong> <code>%hazboot</code> and <code>%model</code> were parallel in SAS and these jobs reproduce that. Do not describe this job’s retained set as what <code>hm</code> fits, and do not write a handoff file for it — an earlier study report did both, and nothing read the file. A reader who believes the claim will assume the <code>hm</code> model was screened for reliability first. It was not.</p>
+<p>This job <strong>does not fit the final model</strong>. It screens, and its ranking goes back to <code>hm</code>, which fits the multivariable model. The order is <code>ac</code>, <code>hz</code>, then <code>hm</code>’s first pass on the mean-imputed data, with its runner’s stepwise screen; then this job on the same mean-imputed data and <code>hz</code>’s shapes; then <code>hm</code>’s check pass, on the covariates the analyst chose with this ranking in hand, which can repeat; then multiple imputation, and <code>hm</code>’s final pass on the imputed data.</p>
+<p>⚠️ <strong>The ranking informs that choice; it does not make it.</strong> Do not describe this job’s retained set as the model <code>hm</code> fits unless <code>hm</code>’s <code>COVARIATES</code> are that set, and say which variables were kept or added against it. An earlier study report claimed <code>hm</code> had been screened by <code>bh</code> when it had not, and a reader who believes such a claim assumes a reliability screen that never ran.</p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2282,7 +2283,7 @@ vertical-align: -.125em;
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>SUBJECT <span class="ot">&lt;-</span> <span class="st">&quot;dead&quot;</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>TYPE    <span class="ot">&lt;-</span> <span class="st">&quot;boot&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>TYPE    <span class="ot">&lt;-</span> <span class="st">&quot;hz&quot;</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>.in <span class="ot">&lt;-</span> knitr<span class="sc">::</span><span class="fu">current_input</span>(<span class="at">dir =</span> <span class="cn">TRUE</span>)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">suppressPackageStartupMessages</span>({</span>
@@ -2347,7 +2348,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2416,8 +2417,8 @@ vertical-align: -.125em;
 <span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="co">#   const.Age = c(&quot;const.age&quot;, &quot;const.ln_age&quot;)</span></span>
 <span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="co"># )</span></span>
 <span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>CLUSTERS <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>  <span class="at">early.Age      =</span> <span class="st">&quot;early.age&quot;</span>,</span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>  <span class="at">constant.Heart =</span> <span class="fu">c</span>(<span class="st">&quot;constant.hx_chf&quot;</span>, <span class="st">&quot;constant.lvef&quot;</span>)</span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>  <span class="at">early.Age     =</span> <span class="st">&quot;early.age&quot;</span>,</span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a>  <span class="at">late.Heart    =</span> <span class="fu">c</span>(<span class="st">&quot;late.hx_chf&quot;</span>, <span class="st">&quot;late.lvef&quot;</span>)</span>
 <span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># Correlation cutoff for near-duplicate candidates.</span></span>
@@ -2443,7 +2444,7 @@ vertical-align: -.125em;
 </div>
 <section id="the-runner" class="level3">
 <h3 class="anchored" data-anchor-id="the-runner">The runner</h3>
-<p>The screen is run by its own job, <code>bh.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, which <code>add_job()</code> writes beside this file. Run it first: it reads its rows with <code>hvtiRtemplates::read_job_data()</code>, screens, and saves the bag with the selection that call records. This report only reads the bag. It prints that selection, and stops on a bag that carries none. <strong>A bag written before the data contract carries none: rerun its runner.</strong></p>
+<p>The screen is run by its own job, <code>bh.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, which <code>add_job()</code> writes beside this file. Run it after <code>hz</code> and <code>hm</code>’s selection runner and before this report: it reads <code>hz</code>’s rows and shapes from <code>hz.rds</code> and the candidates <code>hm</code>’s selection runner offered from <code>hm-selection.rds</code>, screens them, and saves the bag with the selection <code>hz.rds</code> records. This report only reads the bag. It prints that selection, and stops on a bag that carries none. <strong>A bag written before the data contract carries none: rerun its runner.</strong></p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2466,7 +2467,7 @@ vertical-align: -.125em;
 <span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="co"># cap, and refuses two chunks sharing a seed. Every one of those failures is</span></span>
 <span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="co"># silent on its own -- it shows up as a slightly different frequency, never</span></span>
 <span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>  <span class="co"># as an error -- which is why the refusal belongs here rather than in a note.</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>  .cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>  .cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>  .chunk_reads <span class="ot">&lt;-</span> <span class="fu">lapply</span>(.chunk_files, hvtiRtemplates<span class="sc">:::</span>.read_bootstrap_artifact,</span>
 <span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>                         <span class="at">role =</span> <span class="st">&quot;bootstrap-chunk&quot;</span>, <span class="at">cfg =</span> .cfg)</span>
 <span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>  bag <span class="ot">&lt;-</span> <span class="fu">boot_pool_chunks</span>(<span class="fu">lapply</span>(.chunk_reads, <span class="st">`</span><span class="at">[[</span><span class="st">`</span>, <span class="st">&quot;value&quot;</span>))</span>
@@ -2476,7 +2477,7 @@ vertical-align: -.125em;
 <span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>  .provenance_data <span class="ot">&lt;-</span> .combined<span class="sc">$</span>data</span>
 <span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  .provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(.combined<span class="sc">$</span>artifacts, <span class="fu">lapply</span>(.chunk_reads, <span class="st">`</span><span class="at">[[</span><span class="st">`</span>, <span class="st">&quot;record&quot;</span>))</span>
 <span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> <span class="cf">if</span> (<span class="fu">file.exists</span>(.single_file)) {</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  .cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  .cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  .bag_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_bootstrap_artifact</span>(</span>
 <span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>    .single_file, <span class="st">&quot;bootstrap-bag&quot;</span>, .cfg</span>
 <span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  )</span>
@@ -2558,11 +2559,11 @@ Table 1: The data the bootstrap runner read
 </tr>
 <tr class="odd">
 <td style="text-align: left;">WHERE</td>
-<td style="text-align: left;">!is.na(creat_pr)</td>
+<td style="text-align: left;">none</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows</td>
-<td style="text-align: left;">725</td>
+<td style="text-align: left;">800</td>
 </tr>
 </tbody>
 </table>
@@ -2664,14 +2665,14 @@ Table 1: The data the bootstrap runner read
 2                                                                        4
 3                                                                      0.1
 4                                                                     0.05
-5                                                      early 7, constant 7
-6                                                      early 7, constant 7
-7                                                                      725
+5                                                          early 5, late 6
+6                                                          early 5, late 6
+7                                                                      800
 8                                                                        8
 9                                                                        0
 10                                                                     0.2
-11                                                           version:1.3.2
-12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
+11                                                           version:1.4.1
+12 sha256:9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e
 13                                               4 distinct (listed below)</code></pre>
 </div>
 </div>
@@ -2745,27 +2746,28 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the candidate pool, written LITERALLY in your runner&#39;s formula.</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: read this table before the frequencies below; it has nothing to set.</span></span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Not in a variable, not via as.formula() or reformulate(). hzr_bootstrap() and</span></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># hzr_stepwise() rewrite the stored formula per replicate, and a symbol standing</span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># where the formula should be does not survive that rewrite. See the health</span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co"># check below for what the failure looks like -- it does not error.</span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Still bound here, and not only for this chunk: `cluster-matrix` below pivots</span></span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="co"># these same replicates into the wide matrix boot_clusters() wants. Dropping the</span></span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="co"># binding when this body moved into the package would fail 250 lines away,</span></span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="co"># naming `reps` and nothing about the cause.</span></span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>reps <span class="ot">&lt;-</span> bag<span class="sc">$</span>boot<span class="sc">$</span>replicates</span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>health <span class="ot">&lt;-</span> <span class="fu">boot_health</span>(bag)</span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>health</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Before TemporalHazard 1.2.1, hzr_bootstrap() and hzr_stepwise() lost a</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># formula held in a variable when they rewrote it per replicate, and the screen</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># selected nothing without erroring. The runner needs 1.3.2, which resolves</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co"># the formula either way; the checks below still stop on a screen that</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># selected nothing, which is what any refit failing on every step looks like.</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Still bound here, and not only for this chunk: `cluster-matrix` below pivots</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="co"># these same replicates into the wide matrix boot_clusters() wants. Dropping the</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="co"># binding when this body moved into the package would fail 250 lines away,</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="co"># naming `reps` and nothing about the cause.</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>reps <span class="ot">&lt;-</span> bag<span class="sc">$</span>boot<span class="sc">$</span>replicates</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>health <span class="ot">&lt;-</span> <span class="fu">boot_health</span>(bag)</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>health</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>                                check    value   ok note
 1              Replicates that fitted        8 TRUE &lt;NA&gt;
 2              Replicates that failed        0 TRUE &lt;NA&gt;
-3   Distinct candidates ever selected       14 TRUE &lt;NA&gt;
-4 SD of the first free base parameter 3.248388 TRUE &lt;NA&gt;</code></pre>
+3   Distinct candidates ever selected       16 TRUE &lt;NA&gt;
+4 SD of the first free base parameter 3.015876 TRUE &lt;NA&gt;</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -2790,20 +2792,255 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (.want[[<span class="dv">1</span>L]] <span class="sc">%in%</span> .failed) {</span>
 <span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The screen selected NOTHING: no parameter outside the base model &quot;</span>,</span>
 <span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;appears in any replicate. That is a failed screen, not a null result, &quot;</span>,</span>
-<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;and it is what a formula held in a variable looks like from here -- &quot;</span>,</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;and it is what a refit failing at every step looks like from here -- &quot;</span>,</span>
 <span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;n_failed is &quot;</span>, bag<span class="sc">$</span>boot<span class="sc">$</span>n_failed, <span class="st">&quot;, because the refit error was &quot;</span>,</span>
-<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;caught and the step simply accepted nothing.</span><span class="sc">\n</span><span class="st">Write the model formula &quot;</span>,</span>
-<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;literally at the call site in your runner and rerun.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (.want[[<span class="dv">2</span>L]] <span class="sc">%in%</span> .failed) {</span>
-<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The first free base parameter has SD exactly 0 across &quot;</span>, bag<span class="sc">$</span>n_boot,</span>
-<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot; replicates, so every replicate returned the SAME fit. A bootstrap &quot;</span>,</span>
-<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;built on the vector interface does that: it refits nothing and reports &quot;</span>,</span>
-<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;n_success = &quot;</span>, bag<span class="sc">$</span>boot<span class="sc">$</span>n_success, <span class="st">&quot; with no warning.</span><span class="sc">\n</span><span class="st">The frequencies &quot;</span>,</span>
-<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;below would all be 100% and mean nothing.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;caught and the step simply accepted nothing.</span><span class="sc">\n</span><span class="st">Check that the runner &quot;</span>,</span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;ran on TemporalHazard &gt;= 1.3.2 and on the candidates in hm-selection.rds, &quot;</span>,</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;and rerun it.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (.want[[<span class="dv">2</span>L]] <span class="sc">%in%</span> .failed) {</span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The first free base parameter has SD exactly 0 across &quot;</span>, bag<span class="sc">$</span>n_boot,</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot; replicates, so every replicate returned the SAME fit. A bootstrap &quot;</span>,</span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;built on the vector interface does that: it refits nothing and reports &quot;</span>,</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;n_success = &quot;</span>, bag<span class="sc">$</span>boot<span class="sc">$</span>n_success, <span class="st">&quot; with no warning.</span><span class="sc">\n</span><span class="st">The frequencies &quot;</span>,</span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;below would all be 100% and mean nothing.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
+</div>
+</section>
+<section id="summary-of-results" class="level2">
+<h2 class="anchored" data-anchor-id="summary-of-results">Summary of results</h2>
+<p>The SAS summary job’s first table, <code>%sumboot</code>’s Summary of Results: each candidate the screen selected at least once, most often selected first. N is the replicates that selected it and PCT that as a percent of all 8. MIN, MAX, MEAN and STD summarize its coefficient over the replicates that selected it, so a coefficient that changes sign, or a STD as large as the MEAN, marks a term the screen took for different reasons in different replicates. The SAS table also opened with the model’s log-likelihood; the R screen does not record one per replicate.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># boot_clusters() wants one ROW per replicate and one COLUMN per term, with an</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co"># unselected term left NA -- that is how it counts &quot;at least one member&quot;. The</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co"># pooled replicates are long, so pivot rather than pass them straight in.</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="co"># each chunk&#39;s ids before stacking, and refuses to pool at all if any chunk&#39;s</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># ids fall outside its own range. The direct indexing below relies on that.</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>terms <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(reps<span class="sc">$</span>parameter))</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>coefs <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="cn">NA_real_</span>, <span class="at">nrow =</span> bag<span class="sc">$</span>n_boot, <span class="at">ncol =</span> <span class="fu">length</span>(terms),</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>                <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, terms))</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>coefs[<span class="fu">cbind</span>(reps<span class="sc">$</span>replicate, <span class="fu">match</span>(reps<span class="sc">$</span>parameter, terms))] <span class="ot">&lt;-</span> reps<span class="sc">$</span>estimate</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.sumboot_table</span>(<span class="fu">boot_summary</span>(coefs)), <span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">2</span>, <span class="dv">2</span>, <span class="dv">4</span>),</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;Obs&quot;</span>, <span class="st">&quot;Variable&quot;</span>, <span class="st">&quot;N&quot;</span>, <span class="st">&quot;PCT&quot;</span>, <span class="st">&quot;MIN&quot;</span>, <span class="st">&quot;MAX&quot;</span>, <span class="st">&quot;MEAN&quot;</span>, <span class="st">&quot;STD&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-boot-summary" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-boot-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 3: Summary of results: each candidate’s selection frequency and its coefficient across the replicates that selected it
+</figcaption>
+<div aria-describedby="tbl-boot-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Obs</th>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: right;">N</th>
+<th style="text-align: right;">PCT</th>
+<th style="text-align: right;">MIN</th>
+<th style="text-align: right;">MAX</th>
+<th style="text-align: right;">MEAN</th>
+<th style="text-align: right;">STD</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">early.age</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">0.04</td>
+<td style="text-align: right;">0.14</td>
+<td style="text-align: right;">0.09</td>
+<td style="text-align: right;">0.0289</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: left;">early.log_mu</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">-13.70</td>
+<td style="text-align: right;">-3.48</td>
+<td style="text-align: right;">-9.55</td>
+<td style="text-align: right;">3.0159</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">early.log_t_half</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">-3.84</td>
+<td style="text-align: right;">-3.84</td>
+<td style="text-align: right;">-3.84</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: left;">early.m</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">-0.31</td>
+<td style="text-align: right;">-0.31</td>
+<td style="text-align: right;">-0.31</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">early.nu</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">4.01</td>
+<td style="text-align: right;">4.01</td>
+<td style="text-align: right;">4.01</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">late.age</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">0.04</td>
+<td style="text-align: right;">0.0052</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">7</td>
+<td style="text-align: left;">late.alpha</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">8</td>
+<td style="text-align: left;">late.eta</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">9</td>
+<td style="text-align: left;">late.gamma</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: left;">late.hx_chf</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">0.72</td>
+<td style="text-align: right;">0.84</td>
+<td style="text-align: right;">0.78</td>
+<td style="text-align: right;">0.0356</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">11</td>
+<td style="text-align: left;">late.log_mu</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">-4.61</td>
+<td style="text-align: right;">-3.64</td>
+<td style="text-align: right;">-4.15</td>
+<td style="text-align: right;">0.3476</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">12</td>
+<td style="text-align: left;">late.log_tau</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.0000</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">13</td>
+<td style="text-align: left;">late.lvef</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100.0</td>
+<td style="text-align: right;">-0.03</td>
+<td style="text-align: right;">-0.02</td>
+<td style="text-align: right;">-0.02</td>
+<td style="text-align: right;">0.0042</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">14</td>
+<td style="text-align: left;">late.hx_dm</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">87.5</td>
+<td style="text-align: right;">0.29</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.44</td>
+<td style="text-align: right;">0.0990</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">15</td>
+<td style="text-align: left;">early.creat_pr</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">50.0</td>
+<td style="text-align: right;">1.55</td>
+<td style="text-align: right;">2.01</td>
+<td style="text-align: right;">1.78</td>
+<td style="text-align: right;">0.1975</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">16</td>
+<td style="text-align: left;">early.bmi</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">25.0</td>
+<td style="text-align: right;">-0.19</td>
+<td style="text-align: right;">-0.10</td>
+<td style="text-align: right;">-0.15</td>
+<td style="text-align: right;">0.0661</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">17</td>
+<td style="text-align: left;">early.hx_chf</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">12.5</td>
+<td style="text-align: right;">1.10</td>
+<td style="text-align: right;">1.10</td>
+<td style="text-align: right;">1.10</td>
+<td style="text-align: right;">NA</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">18</td>
+<td style="text-align: left;">late.female</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">12.5</td>
+<td style="text-align: right;">-0.25</td>
+<td style="text-align: right;">-0.25</td>
+<td style="text-align: right;">-0.25</td>
+<td style="text-align: right;">NA</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
 </div>
 </section>
 <section id="what-a-selection-frequency-is-and-what-it-is-not" class="level2">
@@ -2816,56 +3053,63 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Settings for this section are in Study choices.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Settings for this section are in Study choices.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># mc_error is the per-variable Monte-Carlo error described above; near_threshold</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="co"># flags a variable within two Monte-Carlo errors of RETAIN_PCT, whose retention</span></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co"># would not survive a rerun with different seeds.</span></span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>freq <span class="ot">&lt;-</span> <span class="fu">boot_frequencies</span>(bag, <span class="at">phase =</span> PHASE_OF, <span class="at">threshold =</span> RETAIN_PCT)</span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>freq[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;pct&quot;</span>, <span class="st">&quot;mc_error&quot;</span>, <span class="st">&quot;near_threshold&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># mc_error is the per-variable Monte-Carlo error described above; near_threshold</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="co"># flags a variable within two Monte-Carlo errors of RETAIN_PCT, whose retention</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co"># would not survive a rerun with different seeds.</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>freq <span class="ot">&lt;-</span> <span class="fu">boot_frequencies</span>(bag, <span class="at">phase =</span> PHASE_OF, <span class="at">threshold =</span> RETAIN_PCT)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>freq[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;pct&quot;</span>, <span class="st">&quot;mc_error&quot;</span>, <span class="st">&quot;near_threshold&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>      phase   variable n   pct mc_error near_threshold
-1  constant        age 8 100.0  0.00000          FALSE
-2  constant     hx_chf 8 100.0  0.00000          FALSE
-3  constant       lvef 8 100.0  0.00000          FALSE
-4  constant      hx_dm 7  87.5 11.69268          FALSE
-5  constant   creat_pr 3  37.5 17.11633           TRUE
-6  constant     female 1  12.5 11.69268          FALSE
-7     early        age 8 100.0  0.00000          FALSE
-8     early log_t_half 8 100.0  0.00000          FALSE
-9     early          m 8 100.0  0.00000          FALSE
-10    early         nu 8 100.0  0.00000          FALSE
-11    early     hx_chf 3  37.5 17.11633           TRUE
-12    early        bmi 2  25.0 15.30931           TRUE
-13    early   creat_pr 2  25.0 15.30931           TRUE
-14    early     female 1  12.5 11.69268          FALSE</code></pre>
+<pre><code>   phase   variable n   pct mc_error near_threshold
+1  early        age 8 100.0  0.00000          FALSE
+2  early log_t_half 8 100.0  0.00000          FALSE
+3  early          m 8 100.0  0.00000          FALSE
+4  early         nu 8 100.0  0.00000          FALSE
+5  early   creat_pr 4  50.0 17.67767           TRUE
+6  early        bmi 2  25.0 15.30931           TRUE
+7  early     hx_chf 1  12.5 11.69268          FALSE
+8   late        age 8 100.0  0.00000          FALSE
+9   late      alpha 8 100.0  0.00000          FALSE
+10  late        eta 8 100.0  0.00000          FALSE
+11  late      gamma 8 100.0  0.00000          FALSE
+12  late     hx_chf 8 100.0  0.00000          FALSE
+13  late    log_tau 8 100.0  0.00000          FALSE
+14  late       lvef 8 100.0  0.00000          FALSE
+15  late      hx_dm 7  87.5 11.69268          FALSE
+16  late     female 1  12.5 11.69268          FALSE</code></pre>
 </div>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The retained set, by phase. Reported WITH the near-threshold flag rather than</span></span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="co"># as a bare list: a variable that cleared the cutoff by less than its own</span></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Monte-Carlo error cleared it on noise, and a list that does not say so invites</span></span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the reader to treat the two kinds of retention as the same claim.</span></span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>retained <span class="ot">&lt;-</span> freq[freq<span class="sc">$</span>retained, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>retained[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;pct&quot;</span>, <span class="st">&quot;mc_error&quot;</span>, <span class="st">&quot;near_threshold&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The retained set, by phase. Reported WITH the near-threshold flag rather than</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="co"># as a bare list: a variable that cleared the cutoff by less than its own</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Monte-Carlo error cleared it on noise, and a list that does not say so invites</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the reader to treat the two kinds of retention as the same claim.</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>retained <span class="ot">&lt;-</span> freq[freq<span class="sc">$</span>retained, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>retained[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;n&quot;</span>, <span class="st">&quot;pct&quot;</span>, <span class="st">&quot;mc_error&quot;</span>, <span class="st">&quot;near_threshold&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>      phase   variable n   pct mc_error near_threshold
-1  constant        age 8 100.0  0.00000          FALSE
-2  constant     hx_chf 8 100.0  0.00000          FALSE
-3  constant       lvef 8 100.0  0.00000          FALSE
-4  constant      hx_dm 7  87.5 11.69268          FALSE
-7     early        age 8 100.0  0.00000          FALSE
-8     early log_t_half 8 100.0  0.00000          FALSE
-9     early          m 8 100.0  0.00000          FALSE
-10    early         nu 8 100.0  0.00000          FALSE</code></pre>
+<pre><code>   phase   variable n   pct mc_error near_threshold
+1  early        age 8 100.0  0.00000          FALSE
+2  early log_t_half 8 100.0  0.00000          FALSE
+3  early          m 8 100.0  0.00000          FALSE
+4  early         nu 8 100.0  0.00000          FALSE
+5  early   creat_pr 4  50.0 17.67767           TRUE
+8   late        age 8 100.0  0.00000          FALSE
+9   late      alpha 8 100.0  0.00000          FALSE
+10  late        eta 8 100.0  0.00000          FALSE
+11  late      gamma 8 100.0  0.00000          FALSE
+12  late     hx_chf 8 100.0  0.00000          FALSE
+13  late    log_tau 8 100.0  0.00000          FALSE
+14  late       lvef 8 100.0  0.00000          FALSE
+15  late      hx_dm 7  87.5 11.69268          FALSE</code></pre>
 </div>
 </div>
 </section>
@@ -2877,124 +3121,132 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the affix vocabulary, if your study&#39;s variable names do not follow</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="co"># vars.sas conventions. POOL_AFFIXES carries ln_, in2, in_ and a trailing 2, in</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="co"># the order they strip; POOL_PLAIN_SUFFIX carries _pr; and the vocabulary</span></span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="co"># deliberately refuses to reduce agee to age. Those are facts about this institution&#39;s names, not about statistics,</span></span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="co"># which is why they are data you can replace rather than logic you cannot.</span></span>
-<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The pool grouped here is the set of forms that reached at least one replicate.</span></span>
-<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="co"># A candidate the screen never saw is in the unscreened table above, not here.</span></span>
-<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>concept <span class="ot">&lt;-</span> <span class="fu">concept_map</span>(<span class="fu">unique</span>(freq<span class="sc">$</span>variable), <span class="at">affixes =</span> POOL_AFFIXES,</span>
-<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>                       <span class="at">min_stem =</span> POOL_MIN_STEM,</span>
-<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>                       <span class="at">plain_suffix =</span> POOL_PLAIN_SUFFIX)</span>
-<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>concept</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the affix vocabulary, if your study&#39;s variable names do not follow</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="co"># vars.sas conventions. POOL_AFFIXES carries ln_, in2, in_ and a trailing 2, in</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co"># the order they strip; POOL_PLAIN_SUFFIX carries _pr; and the vocabulary</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co"># deliberately refuses to reduce agee to age. Those are facts about this institution&#39;s names, not about statistics,</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="co"># which is why they are data you can replace rather than logic you cannot.</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="co"># The pool grouped here is the set of forms that reached at least one replicate.</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="co"># A candidate the screen never saw is in the unscreened table above, not here.</span></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>concept <span class="ot">&lt;-</span> <span class="fu">concept_map</span>(<span class="fu">unique</span>(freq<span class="sc">$</span>variable), <span class="at">affixes =</span> POOL_AFFIXES,</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>                       <span class="at">min_stem =</span> POOL_MIN_STEM,</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>                       <span class="at">plain_suffix =</span> POOL_PLAIN_SUFFIX)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>concept</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>     variable    concept representative
 1         age        age           TRUE
-10        bmi        bmi           TRUE
+8       alpha      alpha           TRUE
+6         bmi        bmi           TRUE
 5    creat_pr   creat_pr           TRUE
-6      female     female           TRUE
-2      hx_chf     hx_chf           TRUE
-4       hx_dm      hx_dm           TRUE
-7  log_t_half log_t_half           TRUE
-3        lvef       lvef           TRUE
-8           m          m           TRUE
-9          nu         nu           TRUE</code></pre>
+9         eta        eta           TRUE
+14     female     female           TRUE
+10      gamma      gamma           TRUE
+7      hx_chf     hx_chf           TRUE
+13      hx_dm      hx_dm           TRUE
+2  log_t_half log_t_half           TRUE
+11    log_tau    log_tau           TRUE
+12       lvef       lvef           TRUE
+3           m          m           TRUE
+4          nu         nu           TRUE</code></pre>
 </div>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Grouped for READING. Every form keeps its own row and its own frequency --</span></span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing is collapsed, summed or dropped -- because the whole argument above is</span></span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co"># that two forms of one concept may carry different information. The concept</span></span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co"># column is a reading aid, not an aggregation.</span></span>
-<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>by_concept <span class="ot">&lt;-</span> <span class="fu">merge</span>(freq, concept[, <span class="fu">c</span>(<span class="st">&quot;variable&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;representative&quot;</span>)],</span>
-<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>                    <span class="at">by =</span> <span class="st">&quot;variable&quot;</span>, <span class="at">all.x =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>by_concept <span class="ot">&lt;-</span> by_concept[<span class="fu">order</span>(by_concept<span class="sc">$</span>phase, by_concept<span class="sc">$</span>concept,</span>
-<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>                               <span class="sc">-</span>by_concept<span class="sc">$</span>pct), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a><span class="fu">rownames</span>(by_concept) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>by_concept[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;representative&quot;</span>, <span class="st">&quot;pct&quot;</span>,</span>
-<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>               <span class="st">&quot;mc_error&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Grouped for READING. Every form keeps its own row and its own frequency --</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing is collapsed, summed or dropped -- because the whole argument above is</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co"># that two forms of one concept may carry different information. The concept</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co"># column is a reading aid, not an aggregation.</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>by_concept <span class="ot">&lt;-</span> <span class="fu">merge</span>(freq, concept[, <span class="fu">c</span>(<span class="st">&quot;variable&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;representative&quot;</span>)],</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>                    <span class="at">by =</span> <span class="st">&quot;variable&quot;</span>, <span class="at">all.x =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>by_concept <span class="ot">&lt;-</span> by_concept[<span class="fu">order</span>(by_concept<span class="sc">$</span>phase, by_concept<span class="sc">$</span>concept,</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>                               <span class="sc">-</span>by_concept<span class="sc">$</span>pct), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="fu">rownames</span>(by_concept) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>by_concept[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;variable&quot;</span>, <span class="st">&quot;representative&quot;</span>, <span class="st">&quot;pct&quot;</span>,</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>               <span class="st">&quot;mc_error&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>      phase    concept   variable representative   pct mc_error
-1  constant        age        age           TRUE 100.0  0.00000
-2  constant   creat_pr   creat_pr           TRUE  37.5 17.11633
-3  constant     female     female           TRUE  12.5 11.69268
-4  constant     hx_chf     hx_chf           TRUE 100.0  0.00000
-5  constant      hx_dm      hx_dm           TRUE  87.5 11.69268
-6  constant       lvef       lvef           TRUE 100.0  0.00000
-7     early        age        age           TRUE 100.0  0.00000
-8     early        bmi        bmi           TRUE  25.0 15.30931
-9     early   creat_pr   creat_pr           TRUE  25.0 15.30931
-10    early     female     female           TRUE  12.5 11.69268
-11    early     hx_chf     hx_chf           TRUE  37.5 17.11633
-12    early log_t_half log_t_half           TRUE 100.0  0.00000
-13    early          m          m           TRUE 100.0  0.00000
-14    early         nu         nu           TRUE 100.0  0.00000</code></pre>
+<pre><code>   phase    concept   variable representative   pct mc_error
+1  early        age        age           TRUE 100.0  0.00000
+2  early        bmi        bmi           TRUE  25.0 15.30931
+3  early   creat_pr   creat_pr           TRUE  50.0 17.67767
+4  early     hx_chf     hx_chf           TRUE  12.5 11.69268
+5  early log_t_half log_t_half           TRUE 100.0  0.00000
+6  early          m          m           TRUE 100.0  0.00000
+7  early         nu         nu           TRUE 100.0  0.00000
+8   late        age        age           TRUE 100.0  0.00000
+9   late      alpha      alpha           TRUE 100.0  0.00000
+10  late        eta        eta           TRUE 100.0  0.00000
+11  late     female     female           TRUE  12.5 11.69268
+12  late      gamma      gamma           TRUE 100.0  0.00000
+13  late     hx_chf     hx_chf           TRUE 100.0  0.00000
+14  late      hx_dm      hx_dm           TRUE  87.5 11.69268
+15  late    log_tau    log_tau           TRUE 100.0  0.00000
+16  late       lvef       lvef           TRUE 100.0  0.00000</code></pre>
 </div>
 </div>
 <p>A per-form row answers “how often was <em>this form</em> selected”. It cannot answer “how often was <em>this concept</em> selected”, and that is the number a paper quotes. The gap runs both ways: competing forms split replicates between them, so the concept reads weaker than any single figure suggests, or two forms both clear the cutoff and one finding is reported twice.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Nothing above is collapsed -- every form keeps its row and its frequency.</span></span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="co"># This is an ADDITIONAL row per concept, not a replacement for them.</span></span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Computed from the replicate table, never from the summary. A union across a</span></span>
-<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="co"># concept&#39;s forms cannot be recovered from marginal percentages: two forms at</span></span>
-<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 30% each are anywhere between 30% and 60% of replicates, depending entirely</span></span>
-<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a><span class="co"># on how often the same replicate took both, and the summary does not record</span></span>
-<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a><span class="co"># that.</span></span>
-<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a><span class="co"># How much the per-form table understates the concept. A large spread is the</span></span>
-<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="co"># whole reason this table exists; a spread of zero means the concept has one</span></span>
-<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="co"># form and the two views agree.</span></span>
-<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a><span class="co"># This table&#39;s at-least-one figure is `pct_any`, not `union_pct`; every value</span></span>
-<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a><span class="co"># is unchanged.</span></span>
-<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>concept_union <span class="ot">&lt;-</span> <span class="fu">boot_concepts</span>(bag, <span class="at">concept_map =</span> concept[, <span class="fu">c</span>(<span class="st">&quot;variable&quot;</span>, <span class="st">&quot;concept&quot;</span>)],</span>
-<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>                               <span class="at">phase =</span> PHASE_OF, <span class="at">threshold =</span> RETAIN_PCT)</span>
-<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>concept_union[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;n_forms&quot;</span>, <span class="st">&quot;pct_any&quot;</span>, <span class="st">&quot;best_form_pct&quot;</span>,</span>
-<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;spread&quot;</span>, <span class="st">&quot;retained&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Nothing above is collapsed -- every form keeps its row and its frequency.</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="co"># This is an ADDITIONAL row per concept, not a replacement for them.</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Computed from the replicate table, never from the summary. A union across a</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a><span class="co"># concept&#39;s forms cannot be recovered from marginal percentages: two forms at</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 30% each are anywhere between 30% and 60% of replicates, depending entirely</span></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a><span class="co"># on how often the same replicate took both, and the summary does not record</span></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a><span class="co"># that.</span></span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a><span class="co"># How much the per-form table understates the concept. A large spread is the</span></span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a><span class="co"># whole reason this table exists; a spread of zero means the concept has one</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a><span class="co"># form and the two views agree.</span></span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a><span class="co"># This table&#39;s at-least-one figure is `pct_any`, not `union_pct`; every value</span></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a><span class="co"># is unchanged.</span></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>concept_union <span class="ot">&lt;-</span> <span class="fu">boot_concepts</span>(bag, <span class="at">concept_map =</span> concept[, <span class="fu">c</span>(<span class="st">&quot;variable&quot;</span>, <span class="st">&quot;concept&quot;</span>)],</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>                               <span class="at">phase =</span> PHASE_OF, <span class="at">threshold =</span> RETAIN_PCT)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>concept_union[, <span class="fu">c</span>(<span class="st">&quot;phase&quot;</span>, <span class="st">&quot;concept&quot;</span>, <span class="st">&quot;n_forms&quot;</span>, <span class="st">&quot;pct_any&quot;</span>, <span class="st">&quot;best_form_pct&quot;</span>,</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;spread&quot;</span>, <span class="st">&quot;retained&quot;</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>      phase    concept n_forms pct_any best_form_pct spread retained
-1  constant        age       1   100.0         100.0      0     TRUE
-2  constant     hx_chf       1   100.0         100.0      0     TRUE
-3  constant       lvef       1   100.0         100.0      0     TRUE
-4  constant      hx_dm       1    87.5          87.5      0     TRUE
-5  constant   creat_pr       1    37.5          37.5      0    FALSE
-6  constant     female       1    12.5          12.5      0    FALSE
-7     early        age       1   100.0         100.0      0     TRUE
-8     early log_t_half       1   100.0         100.0      0     TRUE
-9     early          m       1   100.0         100.0      0     TRUE
-10    early         nu       1   100.0         100.0      0     TRUE
-11    early     hx_chf       1    37.5          37.5      0    FALSE
-12    early        bmi       1    25.0          25.0      0    FALSE
-13    early   creat_pr       1    25.0          25.0      0    FALSE
-14    early     female       1    12.5          12.5      0    FALSE</code></pre>
+<pre><code>   phase    concept n_forms pct_any best_form_pct spread retained
+1  early        age       1   100.0         100.0      0     TRUE
+2  early log_t_half       1   100.0         100.0      0     TRUE
+3  early          m       1   100.0         100.0      0     TRUE
+4  early         nu       1   100.0         100.0      0     TRUE
+5  early   creat_pr       1    50.0          50.0      0     TRUE
+6  early        bmi       1    25.0          25.0      0    FALSE
+7  early     hx_chf       1    12.5          12.5      0    FALSE
+8   late        age       1   100.0         100.0      0     TRUE
+9   late      alpha       1   100.0         100.0      0     TRUE
+10  late        eta       1   100.0         100.0      0     TRUE
+11  late      gamma       1   100.0         100.0      0     TRUE
+12  late     hx_chf       1   100.0         100.0      0     TRUE
+13  late    log_tau       1   100.0         100.0      0     TRUE
+14  late       lvef       1   100.0         100.0      0     TRUE
+15  late      hx_dm       1    87.5          87.5      0     TRUE
+16  late     female       1    12.5          12.5      0    FALSE</code></pre>
 </div>
 </div>
 <p>⚠️ <strong>A selection frequency is conditional on the candidate pool</strong>, and no column here removes that. On the study this template came from, re-running with 226 candidates instead of 189 moved one variable from 26.6% to 95.2% and another from 93.8% to 20.2% — same data, same seeds. Quote a reliability figure with the pool it came from.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Crowding: a phase that spent several of its slots on forms of ONE concept is</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="co"># budget-limited by redundancy, and that is invisible in a coefficient table.</span></span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Grouping is concept_map()&#39;s, so this is a FLOOR -- a concept nobody&#39;s affix</span></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co"># vocabulary reaches is still counted as separate variables.</span></span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>crowding <span class="ot">&lt;-</span> <span class="fu">selection_crowding</span>(retained<span class="sc">$</span>term, <span class="at">affixes =</span> POOL_AFFIXES,</span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>                               <span class="at">min_stem =</span> POOL_MIN_STEM,</span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>                               <span class="at">plain_suffix =</span> POOL_PLAIN_SUFFIX)</span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">nrow</span>(crowding)) {</span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No phase retained more than one form of any concept.</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>  crowding</span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Crowding: a phase that spent several of its slots on forms of ONE concept is</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co"># budget-limited by redundancy, and that is invisible in a coefficient table.</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Grouping is concept_map()&#39;s, so this is a FLOOR -- a concept nobody&#39;s affix</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="co"># vocabulary reaches is still counted as separate variables.</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>crowding <span class="ot">&lt;-</span> <span class="fu">selection_crowding</span>(retained<span class="sc">$</span>term, <span class="at">affixes =</span> POOL_AFFIXES,</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>                               <span class="at">min_stem =</span> POOL_MIN_STEM,</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>                               <span class="at">plain_suffix =</span> POOL_PLAIN_SUFFIX)</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">nrow</span>(crowding)) {</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No phase retained more than one form of any concept.</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>  crowding</span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>No phase retained more than one form of any concept.</code></pre>
@@ -3008,87 +3260,115 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># boot_clusters() wants one ROW per replicate and one COLUMN per term, with an</span></span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co"># unselected term left NA -- that is how it counts &quot;at least one member&quot;. The</span></span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co"># pooled replicates are long, so pivot rather than pass them straight in.</span></span>
-<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets</span></span>
-<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="co"># each chunk&#39;s ids before stacking, and refuses to pool at all if any chunk&#39;s</span></span>
-<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="co"># ids fall outside its own range. The direct indexing below relies on that.</span></span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>terms <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(reps<span class="sc">$</span>parameter))</span>
-<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>coefs <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="cn">NA_real_</span>, <span class="at">nrow =</span> bag<span class="sc">$</span>n_boot, <span class="at">ncol =</span> <span class="fu">length</span>(terms),</span>
-<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>                <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, terms))</span>
-<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>coefs[<span class="fu">cbind</span>(reps<span class="sc">$</span>replicate, <span class="fu">match</span>(reps<span class="sc">$</span>parameter, terms))] <span class="ot">&lt;-</span> reps<span class="sc">$</span>estimate</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: your clusters, one per concept you want reported, and the phase each</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="co"># runs against. The SAS job named eight -- Age, Size, BMI, race, GFR, iv_opyrs,</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Renal, blrbn_pr -- and ran each against both the early and constant phases.</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co"># The default is an empty list, because which concepts are worth clustering is a</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="co"># statement about your candidate pool. CLUSTERS, in the study choices above,</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="co"># carries a commented example to copy.</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Members are PHASE-QUALIFIED, as `&lt;phase&gt;.&lt;variable&gt;`, because a variable</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a><span class="co"># offered to two phases is two screening decisions. Naming a term that no</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a><span class="co"># replicate carries is refused rather than reported as 0%: a typo that grouped</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing would otherwise read as a concept nobody selected.</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>clusters <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">cluster =</span> <span class="fu">character</span>(), <span class="at">n_any =</span> <span class="fu">integer</span>(), <span class="at">pct_any =</span> <span class="fu">numeric</span>(), <span class="at">members =</span> <span class="fu">character</span>())</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(CLUSTERS)) clusters <span class="ot">&lt;-</span> <span class="fu">boot_clusters</span>(coefs, CLUSTERS)</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">nrow</span>(clusters)) {</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No clusters declared: CLUSTERS is empty. Declare the concepts to report in the study choices.</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+<p>The SAS summary job’s <code>%cluster</code> tables, stacked as its Cluster Summary: for each cluster you declared, how many replicates selected none of its members (ncluster 0), one, two and so on, as a COUNT and a PERCENT of all replicates. pctclust, on each cluster’s first row, is the percent that selected at least one member, the cluster’s own selection frequency. SAS printed it only on the ncluster 0 row, so a cluster every replicate reached showed a blank; here it reads 100.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: your clusters, one per concept you want reported, and the phase each</span></span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="co"># runs against. The SAS job named eight -- Age, Size, BMI, race, GFR, iv_opyrs,</span></span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Renal, blrbn_pr -- and ran each against both the early and constant phases.</span></span>
-<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="co"># The default is an empty list, because which concepts are worth clustering is a</span></span>
-<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a><span class="co"># statement about your candidate pool. CLUSTERS, in the study choices above,</span></span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="co"># carries a commented example to copy.</span></span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Members are PHASE-QUALIFIED, as `&lt;phase&gt;.&lt;variable&gt;`, because a variable</span></span>
-<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a><span class="co"># offered to two phases is two screening decisions. Naming a term that no</span></span>
-<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a><span class="co"># replicate carries is refused rather than reported as 0%: a typo that grouped</span></span>
-<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing would otherwise read as a concept nobody selected.</span></span>
-<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>clusters <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">cluster =</span> <span class="fu">character</span>(), <span class="at">n_any =</span> <span class="fu">integer</span>(), <span class="at">pct_any =</span> <span class="fu">numeric</span>(), <span class="at">members =</span> <span class="fu">character</span>())</span>
-<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(CLUSTERS)) clusters <span class="ot">&lt;-</span> <span class="fu">boot_clusters</span>(coefs, CLUSTERS)</span>
-<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nrow</span>(clusters)) {</span>
-<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>  clusters</span>
-<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No clusters declared: CLUSTERS is empty. Declare the concepts to report in the study choices.</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(CLUSTERS)) {</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.cluster_distribution</span>(coefs, CLUSTERS), <span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>),</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>               <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;Obs&quot;</span>, <span class="st">&quot;ncluster&quot;</span>, <span class="st">&quot;COUNT&quot;</span>, <span class="st">&quot;PERCENT&quot;</span>, <span class="st">&quot;clname&quot;</span>, <span class="st">&quot;pctclust&quot;</span>))</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stdout">
-<pre><code>         cluster n_any pct_any                        members
-1 constant.Heart     8     100 constant.hx_chf, constant.lvef
-2      early.Age     8     100                      early.age</code></pre>
+<div id="tbl-cluster-summary" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cluster-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 4: Cluster summary: how many of each declared cluster’s members each replicate selected
+</figcaption>
+<div aria-describedby="tbl-cluster-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Obs</th>
+<th style="text-align: right;">ncluster</th>
+<th style="text-align: right;">COUNT</th>
+<th style="text-align: right;">PERCENT</th>
+<th style="text-align: left;">clname</th>
+<th style="text-align: right;">pctclust</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: left;">early.Age</td>
+<td style="text-align: right;">100</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: left;">late.Heart</td>
+<td style="text-align: right;">100</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
 </div>
 </div>
 <p>The table above groups by DECLARATION, not by data: <code>boot_clusters()</code> counts replicates retaining any member of a list you wrote, and computes no correlation at all. The correlation is below, and the two are worth keeping apart. A declaration says a clinician thinks these are one thing; a correlation says the pool cannot tell them apart.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the correlation above which two candidates count as indistinguishable.</span></span>
-<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 0.99 finds near-duplicates -- a variable and its rescaling, a dummy and its</span></span>
-<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co"># complement. Lower it to see the pool&#39;s structure rather than only its</span></span>
-<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="co"># accidents.</span></span>
-<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Read to CORRELATE the pool, not to re-run anything. The screen already</span></span>
-<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a><span class="co"># happened; this reads the rows its runner recorded, through the same data</span></span>
-<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a><span class="co"># step, so the correlations describe the rows the frequencies came from and</span></span>
-<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a><span class="co"># not the whole dataset.</span></span>
-<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>.job_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">::</span><span class="fu">read_job_data</span>(</span>
-<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>  .cfg, <span class="at">dataset =</span> .sel<span class="sc">$</span>dataset, <span class="at">analysis_set =</span> .sel<span class="sc">$</span>analysis_set,</span>
-<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">where =</span> <span class="cf">if</span> (<span class="fu">length</span>(.sel<span class="sc">$</span>where)) <span class="fu">lapply</span>(.sel<span class="sc">$</span>where, str2lang), <span class="at">id_col =</span> .sel<span class="sc">$</span>id, <span class="at">key_cols =</span> .sel<span class="sc">$</span>key</span>
-<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> .job_data<span class="sc">$</span>data</span>
-<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.provenance_data, <span class="fu">list</span>(.job_data<span class="sc">$</span>provenance))</span>
-<span id="cb34-16"><a href="#cb34-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb34-17"><a href="#cb34-17" aria-hidden="true" tabindex="-1"></a><span class="co"># A build that moved since the screen ran would leave these correlations</span></span>
-<span id="cb34-18"><a href="#cb34-18" aria-hidden="true" tabindex="-1"></a><span class="co"># describing one dataset and every frequency above describing another, with</span></span>
-<span id="cb34-19"><a href="#cb34-19" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing in the report to say so. A warning rather than a stop: the</span></span>
-<span id="cb34-20"><a href="#cb34-20" aria-hidden="true" tabindex="-1"></a><span class="co"># frequencies above remain valid, and it is only this table that goes stale.</span></span>
-<span id="cb34-21"><a href="#cb34-21" aria-hidden="true" tabindex="-1"></a><span class="co"># The key hash tells changed patients from an unchanged count.</span></span>
-<span id="cb34-22"><a href="#cb34-22" aria-hidden="true" tabindex="-1"></a>.now <span class="ot">&lt;-</span> <span class="fu">attr</span>(.job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
-<span id="cb34-23"><a href="#cb34-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> ((<span class="sc">!</span><span class="fu">is.null</span>(bag<span class="sc">$</span>n_rows) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(<span class="fu">as.integer</span>(<span class="fu">nrow</span>(d)), <span class="fu">as.integer</span>(bag<span class="sc">$</span>n_rows))) <span class="sc">||</span></span>
-<span id="cb34-24"><a href="#cb34-24" aria-hidden="true" tabindex="-1"></a>      (<span class="sc">!</span><span class="fu">is.null</span>(.sel<span class="sc">$</span>key_hash) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.now<span class="sc">$</span>key_hash, .sel<span class="sc">$</span>key_hash))) {</span>
-<span id="cb34-25"><a href="#cb34-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">warning</span>(<span class="st">&quot;The rows read now are not the rows this screen ran against: &quot;</span>, <span class="fu">nrow</span>(d), <span class="st">&quot; rows now, &quot;</span>,</span>
-<span id="cb34-26"><a href="#cb34-26" aria-hidden="true" tabindex="-1"></a>          <span class="cf">if</span> (<span class="fu">is.null</span>(bag<span class="sc">$</span>n_rows)) .sel<span class="sc">$</span>rows <span class="cf">else</span> bag<span class="sc">$</span>n_rows, <span class="st">&quot; then. The correlations below describe TODAY&#39;S &quot;</span>,</span>
-<span id="cb34-27"><a href="#cb34-27" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;data, not the data the frequencies above were computed on.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb34-28"><a href="#cb34-28" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb34-29"><a href="#cb34-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb34-30"><a href="#cb34-30" aria-hidden="true" tabindex="-1"></a>collinear <span class="ot">&lt;-</span> <span class="fu">pool_collinear_pairs</span>(d, <span class="at">pool =</span> <span class="fu">unique</span>(freq<span class="sc">$</span>variable), <span class="at">threshold =</span> COLLINEAR_R)</span>
-<span id="cb34-31"><a href="#cb34-31" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">nrow</span>(collinear)) {</span>
-<span id="cb34-32"><a href="#cb34-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No pair of screened candidates correlates at |r| &gt;= &quot;</span>, COLLINEAR_R, <span class="st">&quot;.</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
-<span id="cb34-33"><a href="#cb34-33" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb34-34"><a href="#cb34-34" aria-hidden="true" tabindex="-1"></a>  collinear</span>
-<span id="cb34-35"><a href="#cb34-35" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the correlation above which two candidates count as indistinguishable.</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 0.99 finds near-duplicates -- a variable and its rescaling, a dummy and its</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="co"># complement. Lower it to see the pool&#39;s structure rather than only its</span></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="co"># accidents.</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Read to CORRELATE the pool, not to re-run anything. The screen already</span></span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a><span class="co"># happened; this reads the rows its runner recorded, through the same data</span></span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a><span class="co"># step, so the correlations describe the rows the frequencies came from and</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a><span class="co"># not the whole dataset.</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>.job_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">::</span><span class="fu">read_job_data</span>(</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>  .cfg, <span class="at">dataset =</span> .sel<span class="sc">$</span>dataset, <span class="at">analysis_set =</span> .sel<span class="sc">$</span>analysis_set,</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">where =</span> <span class="cf">if</span> (<span class="fu">length</span>(.sel<span class="sc">$</span>where)) <span class="fu">lapply</span>(.sel<span class="sc">$</span>where, str2lang), <span class="at">id_col =</span> .sel<span class="sc">$</span>id, <span class="at">key_cols =</span> .sel<span class="sc">$</span>key</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> .job_data<span class="sc">$</span>data</span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.provenance_data, <span class="fu">list</span>(.job_data<span class="sc">$</span>provenance))</span>
+<span id="cb35-16"><a href="#cb35-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-17"><a href="#cb35-17" aria-hidden="true" tabindex="-1"></a><span class="co"># A build that moved since the screen ran would leave these correlations</span></span>
+<span id="cb35-18"><a href="#cb35-18" aria-hidden="true" tabindex="-1"></a><span class="co"># describing one dataset and every frequency above describing another, with</span></span>
+<span id="cb35-19"><a href="#cb35-19" aria-hidden="true" tabindex="-1"></a><span class="co"># nothing in the report to say so. A warning rather than a stop: the</span></span>
+<span id="cb35-20"><a href="#cb35-20" aria-hidden="true" tabindex="-1"></a><span class="co"># frequencies above remain valid, and it is only this table that goes stale.</span></span>
+<span id="cb35-21"><a href="#cb35-21" aria-hidden="true" tabindex="-1"></a><span class="co"># The key hash tells changed patients from an unchanged count.</span></span>
+<span id="cb35-22"><a href="#cb35-22" aria-hidden="true" tabindex="-1"></a>.now <span class="ot">&lt;-</span> <span class="fu">attr</span>(.job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
+<span id="cb35-23"><a href="#cb35-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> ((<span class="sc">!</span><span class="fu">is.null</span>(bag<span class="sc">$</span>n_rows) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(<span class="fu">as.integer</span>(<span class="fu">nrow</span>(d)), <span class="fu">as.integer</span>(bag<span class="sc">$</span>n_rows))) <span class="sc">||</span></span>
+<span id="cb35-24"><a href="#cb35-24" aria-hidden="true" tabindex="-1"></a>      (<span class="sc">!</span><span class="fu">is.null</span>(.sel<span class="sc">$</span>key_hash) <span class="sc">&amp;&amp;</span> <span class="sc">!</span><span class="fu">identical</span>(.now<span class="sc">$</span>key_hash, .sel<span class="sc">$</span>key_hash))) {</span>
+<span id="cb35-25"><a href="#cb35-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">warning</span>(<span class="st">&quot;The rows read now are not the rows this screen ran against: &quot;</span>, <span class="fu">nrow</span>(d), <span class="st">&quot; rows now, &quot;</span>,</span>
+<span id="cb35-26"><a href="#cb35-26" aria-hidden="true" tabindex="-1"></a>          <span class="cf">if</span> (<span class="fu">is.null</span>(bag<span class="sc">$</span>n_rows)) .sel<span class="sc">$</span>rows <span class="cf">else</span> bag<span class="sc">$</span>n_rows, <span class="st">&quot; then. The correlations below describe TODAY&#39;S &quot;</span>,</span>
+<span id="cb35-27"><a href="#cb35-27" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;data, not the data the frequencies above were computed on.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb35-28"><a href="#cb35-28" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb35-29"><a href="#cb35-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-30"><a href="#cb35-30" aria-hidden="true" tabindex="-1"></a>collinear <span class="ot">&lt;-</span> <span class="fu">pool_collinear_pairs</span>(d, <span class="at">pool =</span> <span class="fu">unique</span>(freq<span class="sc">$</span>variable), <span class="at">threshold =</span> COLLINEAR_R)</span>
+<span id="cb35-31"><a href="#cb35-31" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">nrow</span>(collinear)) {</span>
+<span id="cb35-32"><a href="#cb35-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No pair of screened candidates correlates at |r| &gt;= &quot;</span>, COLLINEAR_R, <span class="st">&quot;.</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
+<span id="cb35-33"><a href="#cb35-33" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb35-34"><a href="#cb35-34" aria-hidden="true" tabindex="-1"></a>  collinear</span>
+<span id="cb35-35"><a href="#cb35-35" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>No pair of screened candidates correlates at |r| &gt;= 0.99.</code></pre>
@@ -3102,35 +3382,35 @@ Table 2: The seed of each bootstrap chunk, for a reproducible rerun
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Free size: faceted by phase, with one row per variable, so the height grows with the list.</span></span>
-<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The error bar is the point of the figure, not decoration. A bare dot plot</span></span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="co"># invites the reader to rank variables by a difference of two points, which is</span></span>
-<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="co"># inside the noise at every frequency near the middle of the range.</span></span>
-<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Each facet is sorted on its own. reorder(variable, pct) would rank a variable</span></span>
-<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="co"># once, across both phases, so a variable offered to two phases would sit where</span></span>
-<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="co"># its mean falls and neither facet would be in order. The phase goes into the</span></span>
-<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="co"># row&#39;s key, the key is ordered by pct, and the axis prints the variable alone.</span></span>
-<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>.fig_data <span class="ot">&lt;-</span> freq</span>
-<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>.fig_data<span class="sc">$</span>.row <span class="ot">&lt;-</span> <span class="fu">paste</span>(.fig_data<span class="sc">$</span>phase, .fig_data<span class="sc">$</span>variable, <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\r</span><span class="st">&quot;</span>)</span>
-<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>.fig_data<span class="sc">$</span>.row <span class="ot">&lt;-</span> <span class="fu">factor</span>(.fig_data<span class="sc">$</span>.row, <span class="at">levels =</span> .fig_data<span class="sc">$</span>.row[<span class="fu">order</span>(.fig_data<span class="sc">$</span>pct)])</span>
-<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(.fig_data, <span class="fu">aes</span>(<span class="at">x =</span> .row, <span class="at">y =</span> pct)) <span class="sc">+</span></span>
-<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> <span class="cf">function</span>(x) <span class="fu">sub</span>(<span class="st">&quot;^[^</span><span class="sc">\r</span><span class="st">]*</span><span class="sc">\r</span><span class="st">&quot;</span>, <span class="st">&quot;&quot;</span>, x)) <span class="sc">+</span></span>
-<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> RETAIN_PCT, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
-<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_errorbar</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> pct <span class="sc">-</span> mc_error, <span class="at">ymax =</span> pct <span class="sc">+</span> mc_error), <span class="at">width =</span> <span class="dv">0</span>) <span class="sc">+</span></span>
-<span id="cb36-17"><a href="#cb36-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>() <span class="sc">+</span></span>
-<span id="cb36-18"><a href="#cb36-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_flip</span>() <span class="sc">+</span></span>
-<span id="cb36-19"><a href="#cb36-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>phase, <span class="at">scales =</span> <span class="st">&quot;free_y&quot;</span>) <span class="sc">+</span></span>
-<span id="cb36-20"><a href="#cb36-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">&quot;Replicates selecting the variable (%)&quot;</span>) <span class="sc">+</span></span>
-<span id="cb36-21"><a href="#cb36-21" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
-<span id="cb36-22"><a href="#cb36-22" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;bh-frequencies&quot;</span>, <span class="at">height =</span> <span class="dv">7</span>)</span>
-<span id="cb36-23"><a href="#cb36-23" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Free size: faceted by phase, with one row per variable, so the height grows with the list.</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The error bar is the point of the figure, not decoration. A bare dot plot</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="co"># invites the reader to rank variables by a difference of two points, which is</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="co"># inside the noise at every frequency near the middle of the range.</span></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Each facet is sorted on its own. reorder(variable, pct) would rank a variable</span></span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a><span class="co"># once, across both phases, so a variable offered to two phases would sit where</span></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a><span class="co"># its mean falls and neither facet would be in order. The phase goes into the</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a><span class="co"># row&#39;s key, the key is ordered by pct, and the axis prints the variable alone.</span></span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>.fig_data <span class="ot">&lt;-</span> freq</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>.fig_data<span class="sc">$</span>.row <span class="ot">&lt;-</span> <span class="fu">paste</span>(.fig_data<span class="sc">$</span>phase, .fig_data<span class="sc">$</span>variable, <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\r</span><span class="st">&quot;</span>)</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>.fig_data<span class="sc">$</span>.row <span class="ot">&lt;-</span> <span class="fu">factor</span>(.fig_data<span class="sc">$</span>.row, <span class="at">levels =</span> .fig_data<span class="sc">$</span>.row[<span class="fu">order</span>(.fig_data<span class="sc">$</span>pct)])</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(.fig_data, <span class="fu">aes</span>(<span class="at">x =</span> .row, <span class="at">y =</span> pct)) <span class="sc">+</span></span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> <span class="cf">function</span>(x) <span class="fu">sub</span>(<span class="st">&quot;^[^</span><span class="sc">\r</span><span class="st">]*</span><span class="sc">\r</span><span class="st">&quot;</span>, <span class="st">&quot;&quot;</span>, x)) <span class="sc">+</span></span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> RETAIN_PCT, <span class="at">linetype =</span> <span class="st">&quot;dashed&quot;</span>) <span class="sc">+</span></span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_errorbar</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> pct <span class="sc">-</span> mc_error, <span class="at">ymax =</span> pct <span class="sc">+</span> mc_error), <span class="at">width =</span> <span class="dv">0</span>) <span class="sc">+</span></span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>() <span class="sc">+</span></span>
+<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_flip</span>() <span class="sc">+</span></span>
+<span id="cb37-19"><a href="#cb37-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>phase, <span class="at">scales =</span> <span class="st">&quot;free_y&quot;</span>) <span class="sc">+</span></span>
+<span id="cb37-20"><a href="#cb37-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">&quot;Replicates selecting the variable (%)&quot;</span>) <span class="sc">+</span></span>
+<span id="cb37-21"><a href="#cb37-21" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
+<span id="cb37-22"><a href="#cb37-22" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;bh-frequencies&quot;</span>, <span class="at">height =</span> <span class="dv">7</span>)</span>
+<span id="cb37-23"><a href="#cb37-23" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-frequencies" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-frequencies-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/3e02c4de8e2ac590105a14351fd6788c.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/e6409a9d6f8646ae8b6196ecf4cbc087.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-frequencies-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Bootstrap selection frequency of each candidate variable, one panel per phase. Black filled circles mark the percent of replicates selecting the variable, horizontal black bars ±1 Monte Carlo error, and the dashed vertical line the retention threshold.
@@ -3145,43 +3425,51 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Written through set_path(), so the screen is filed against the SET whose</span></span>
-<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="co"># candidates it screened rather than against the endpoint alone.</span></span>
-<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="co"># There is deliberately NO handoff file here -- no selection_bh.csv, no retained</span></span>
-<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="co"># set written for `hm` to read. `bh` and `hm` are parallel analyses and the</span></span>
-<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a><span class="co"># study report that wrote such a file also claimed `hm` fits what `bh` retained.</span></span>
-<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Nothing read the file, and the claim was not true. A file whose existence</span></span>
-<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a><span class="co"># implies a dependency that does not exist is worse than no file.</span></span>
-<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a><span class="co"># NOT `&lt;BOOT_PREFIX&gt;.rds`. An unchunked run&#39;s INPUT is exactly that name, so</span></span>
-<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a><span class="co"># writing the report there overwrites the screen it just read -- and this is</span></span>
-<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a><span class="co"># the one job where that is unrecoverable: the input is days of compute that</span></span>
-<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a><span class="co"># `hzr_bootstrap()` produces only on its final replicate. The second render</span></span>
-<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a><span class="co"># then reports no bootstrap output found, having destroyed it on the first.</span></span>
-<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a><span class="co"># The suffix alone is not the guard. BOOT_PREFIX is an edit point, so a study</span></span>
-<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a><span class="co"># can set it to anything, including this name. Checked rather than assumed,</span></span>
-<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a><span class="co"># because the failure destroys data instead of erroring.</span></span>
-<span id="cb37-19"><a href="#cb37-19" aria-hidden="true" tabindex="-1"></a>report_file <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;bh-report.rds&quot;</span>)</span>
-<span id="cb37-20"><a href="#cb37-20" aria-hidden="true" tabindex="-1"></a>inputs <span class="ot">&lt;-</span> <span class="fu">normalizePath</span>(<span class="fu">c</span>(.single_file, .chunk_files), <span class="at">mustWork =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb37-21"><a href="#cb37-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">normalizePath</span>(report_file, <span class="at">mustWork =</span> <span class="cn">FALSE</span>) <span class="sc">%in%</span> inputs) {</span>
-<span id="cb37-22"><a href="#cb37-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This report would be written to &quot;</span>, <span class="fu">basename</span>(report_file), <span class="st">&quot;, which is &quot;</span>,</span>
-<span id="cb37-23"><a href="#cb37-23" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;the bootstrap output it just read. That file is the screen -- days of &quot;</span>,</span>
-<span id="cb37-24"><a href="#cb37-24" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;compute, written only at the final replicate -- and overwriting it &quot;</span>,</span>
-<span id="cb37-25"><a href="#cb37-25" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;cannot be undone.</span><span class="sc">\n</span><span class="st">Change BOOT_PREFIX so the runner&#39;s output and this &quot;</span>,</span>
-<span id="cb37-26"><a href="#cb37-26" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;report do not collide.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb37-27"><a href="#cb37-27" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb37-28"><a href="#cb37-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb37-29"><a href="#cb37-29" aria-hidden="true" tabindex="-1"></a>report <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">freq =</span> freq, <span class="at">retained =</span> retained, <span class="at">concept =</span> concept,</span>
-<span id="cb37-30"><a href="#cb37-30" aria-hidden="true" tabindex="-1"></a>               <span class="at">crowding =</span> crowding, <span class="at">clusters =</span> clusters,</span>
-<span id="cb37-31"><a href="#cb37-31" aria-hidden="true" tabindex="-1"></a>               <span class="at">provenance =</span> provenance, <span class="at">retain_pct =</span> RETAIN_PCT,</span>
-<span id="cb37-32"><a href="#cb37-32" aria-hidden="true" tabindex="-1"></a>               <span class="at">expect_chunks =</span> EXPECT_CHUNKS, <span class="at">expect_boot =</span> EXPECT_BOOT)</span>
-<span id="cb37-33"><a href="#cb37-33" aria-hidden="true" tabindex="-1"></a>report <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
-<span id="cb37-34"><a href="#cb37-34" aria-hidden="true" tabindex="-1"></a>  report, <span class="at">data =</span> .provenance_data, <span class="at">artifacts =</span> .provenance_artifacts,</span>
-<span id="cb37-35"><a href="#cb37-35" aria-hidden="true" tabindex="-1"></a>  <span class="at">analysis =</span> .bootstrap_lineage<span class="sc">$</span>analysis, <span class="at">cohort =</span> .bootstrap_lineage<span class="sc">$</span>cohort, <span class="at">selection =</span> .sel</span>
-<span id="cb37-36"><a href="#cb37-36" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb37-37"><a href="#cb37-37" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(report, report_file)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Written through set_path(), so the screen is filed against the SET whose</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="co"># candidates it screened rather than against the endpoint alone.</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Beside the report, bh-ranking.rds holds the ranking for hm&#39;s check pass,</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a><span class="co"># which prints it beside the covariates it fits. It is a ranking, never a</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a><span class="co"># model: a study report once claimed `hm` fitted what `bh` retained when it did</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a><span class="co"># not, so the check pass shows which ranked candidates its COVARIATES name.</span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a><span class="co"># NOT `&lt;BOOT_PREFIX&gt;.rds`. An unchunked run&#39;s INPUT is exactly that name, so</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a><span class="co"># writing the report there overwrites the screen it just read -- and this is</span></span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a><span class="co"># the one job where that is unrecoverable: the input is days of compute that</span></span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a><span class="co"># `hzr_bootstrap()` produces only on its final replicate. The second render</span></span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a><span class="co"># then reports no bootstrap output found, having destroyed it on the first.</span></span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a><span class="co"># The suffix alone is not the guard. BOOT_PREFIX is an edit point, so a study</span></span>
+<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a><span class="co"># can set it to anything, including this name. Checked rather than assumed,</span></span>
+<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a><span class="co"># because the failure destroys data instead of erroring.</span></span>
+<span id="cb38-18"><a href="#cb38-18" aria-hidden="true" tabindex="-1"></a>report_file <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;bh-report.rds&quot;</span>)</span>
+<span id="cb38-19"><a href="#cb38-19" aria-hidden="true" tabindex="-1"></a>ranking_file <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;bh-ranking.rds&quot;</span>)</span>
+<span id="cb38-20"><a href="#cb38-20" aria-hidden="true" tabindex="-1"></a>inputs <span class="ot">&lt;-</span> <span class="fu">normalizePath</span>(<span class="fu">c</span>(.single_file, .chunk_files), <span class="at">mustWork =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb38-21"><a href="#cb38-21" aria-hidden="true" tabindex="-1"></a>.outputs <span class="ot">&lt;-</span> <span class="fu">c</span>(report_file, ranking_file)</span>
+<span id="cb38-22"><a href="#cb38-22" aria-hidden="true" tabindex="-1"></a>.collide <span class="ot">&lt;-</span> .outputs[<span class="fu">normalizePath</span>(.outputs, <span class="at">mustWork =</span> <span class="cn">FALSE</span>) <span class="sc">%in%</span> inputs]</span>
+<span id="cb38-23"><a href="#cb38-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.collide)) {</span>
+<span id="cb38-24"><a href="#cb38-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This report would be written to &quot;</span>, <span class="fu">basename</span>(.collide[[<span class="dv">1</span>L]]), <span class="st">&quot;, which is &quot;</span>,</span>
+<span id="cb38-25"><a href="#cb38-25" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;the bootstrap output it just read. That file is the screen -- days of &quot;</span>,</span>
+<span id="cb38-26"><a href="#cb38-26" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;compute, written only at the final replicate -- and overwriting it &quot;</span>,</span>
+<span id="cb38-27"><a href="#cb38-27" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;cannot be undone.</span><span class="sc">\n</span><span class="st">Change BOOT_PREFIX so the runner&#39;s output and this &quot;</span>,</span>
+<span id="cb38-28"><a href="#cb38-28" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;report do not collide.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb38-29"><a href="#cb38-29" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb38-30"><a href="#cb38-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-31"><a href="#cb38-31" aria-hidden="true" tabindex="-1"></a>report <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">freq =</span> freq, <span class="at">retained =</span> retained, <span class="at">concept =</span> concept,</span>
+<span id="cb38-32"><a href="#cb38-32" aria-hidden="true" tabindex="-1"></a>               <span class="at">crowding =</span> crowding, <span class="at">clusters =</span> clusters,</span>
+<span id="cb38-33"><a href="#cb38-33" aria-hidden="true" tabindex="-1"></a>               <span class="at">provenance =</span> provenance, <span class="at">retain_pct =</span> RETAIN_PCT,</span>
+<span id="cb38-34"><a href="#cb38-34" aria-hidden="true" tabindex="-1"></a>               <span class="at">expect_chunks =</span> EXPECT_CHUNKS, <span class="at">expect_boot =</span> EXPECT_BOOT)</span>
+<span id="cb38-35"><a href="#cb38-35" aria-hidden="true" tabindex="-1"></a>report <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
+<span id="cb38-36"><a href="#cb38-36" aria-hidden="true" tabindex="-1"></a>  report, <span class="at">data =</span> .provenance_data, <span class="at">artifacts =</span> .provenance_artifacts,</span>
+<span id="cb38-37"><a href="#cb38-37" aria-hidden="true" tabindex="-1"></a>  <span class="at">analysis =</span> .bootstrap_lineage<span class="sc">$</span>analysis, <span class="at">cohort =</span> .bootstrap_lineage<span class="sc">$</span>cohort, <span class="at">selection =</span> .sel</span>
+<span id="cb38-38"><a href="#cb38-38" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb38-39"><a href="#cb38-39" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(report, report_file)</span>
+<span id="cb38-40"><a href="#cb38-40" aria-hidden="true" tabindex="-1"></a>ranking <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.bh_ranking</span>(freq, RETAIN_PCT, bag<span class="sc">$</span>n_boot, <span class="fu">is.null</span>(.shortfall))</span>
+<span id="cb38-41"><a href="#cb38-41" aria-hidden="true" tabindex="-1"></a>ranking <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.attach_handoff_lineage</span>(</span>
+<span id="cb38-42"><a href="#cb38-42" aria-hidden="true" tabindex="-1"></a>  ranking, <span class="at">data =</span> .provenance_data, <span class="at">artifacts =</span> .provenance_artifacts,</span>
+<span id="cb38-43"><a href="#cb38-43" aria-hidden="true" tabindex="-1"></a>  <span class="at">analysis =</span> .bootstrap_lineage<span class="sc">$</span>analysis, <span class="at">cohort =</span> .bootstrap_lineage<span class="sc">$</span>cohort, <span class="at">selection =</span> .sel</span>
+<span id="cb38-44"><a href="#cb38-44" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb38-45"><a href="#cb38-45" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(ranking, ranking_file)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -3204,12 +3492,12 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:02:57 EST</td>
+<td style="text-align: left;">2026-12-11 03:18:56 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:02:58 EST</td>
+<td style="text-align: left;">2026-12-11 03:18:57 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3234,7 +3522,7 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <tr class="odd">
 <td style="text-align: left;">Job</td>
 <td style="text-align: left;">File</td>
-<td style="text-align: left;">bh.dead.boot.qmd</td>
+<td style="text-align: left;">bh.dead.hz.qmd</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3249,42 +3537,42 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Type</td>
-<td style="text-align: left;">boot</td>
+<td style="text-align: left;">hz</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">Dataset <code>built</code></td>
+<td style="text-align: left;">Dataset <code>imputed_mean</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">imputed_mean_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Source file</td>
-<td style="text-align: left;">built.rds</td>
+<td style="text-align: left;">imputed_mean.rds</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Rows kept</td>
-<td style="text-align: left;">725 rows on 725 patients</td>
+<td style="text-align: left;">800 rows on 800 patients</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">WHERE</td>
-<td style="text-align: left;"><code>!is.na(creat_pr)</code></td>
+<td style="text-align: left;">none</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">sha256</td>
-<td style="text-align: left;">d99147a5c095</td>
+<td style="text-align: left;">9e9d7197162e</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3294,22 +3582,32 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-boot/bh.chunk01.rds</code> (bootstrap-chunk), rendered not recorded, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>dead-hz/hz.rds</code> (hazard-shape-model), rendered not recorded</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-boot/bh.chunk02.rds</code> (bootstrap-chunk), rendered not recorded, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>dead-hz/hm-selection.rds</code> (selection), rendered not recorded</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-boot/bh.chunk03.rds</code> (bootstrap-chunk), rendered not recorded, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>dead-hz/bh.chunk01.rds</code> (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-boot/bh.chunk04.rds</code> (bootstrap-chunk), rendered not recorded, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>dead-hz/bh.chunk02.rds</code> (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Handoff</td>
+<td style="text-align: left;"><code>dead-hz/bh.chunk03.rds</code> (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Handoff</td>
+<td style="text-align: left;"><code>dead-hz/bh.chunk04.rds</code> (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
@@ -3319,12 +3617,12 @@ Figure 1: Bootstrap selection frequency of each candidate variable, one panel p
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">TemporalHazard 1.3.2, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3</td>
+<td style="text-align: left;">TemporalHazard 1.4.1, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.32, ggplot2 4.0.3</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"bh.dead.boot","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:02:58","job":"bh.dead.boot","rendered":"2026-12-05T14:02:58Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8d1dfb4f4ac43272273952775846ae06ae12ed02f97c3e898d5036adc0857cc0"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.26","source":null},{"package":"hvtiRbootstrap","version":"0.9.8","source":"github","sha":"199e06115d4dcc9c73154e13d349c51ba836c962"},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.3.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-boot/bh.chunk01.rds","role":"bootstrap-chunk","bytes":1933,"mtime":"2026-12-05T14:02:55Z","sha256":"4738a4d22d6eadf73b51146202b6a95964b2c400e50b5029933d4563bbf866c1"},{"path":"90_estimates/dead-boot/bh.chunk02.rds","role":"bootstrap-chunk","bytes":1812,"mtime":"2026-12-05T14:01:57Z","sha256":"e53692f01aaa5cf2d66f7dbf0e37769f82f44ade85d160eb0b81967db32078b1"},{"path":"90_estimates/dead-boot/bh.chunk03.rds","role":"bootstrap-chunk","bytes":1872,"mtime":"2026-12-05T14:01:46Z","sha256":"765f6bb898a9d8a3a73b8390dcc5939e14145e8e08aea7d2983ea372924f6b62"},{"path":"90_estimates/dead-boot/bh.chunk04.rds","role":"bootstrap-chunk","bytes":1953,"mtime":"2026-12-05T14:00:23Z","sha256":"995e6edc56860db450502acec373aca69ccefb4945c55d7e912eaff7931f84e6"}],"subject":"dead","type":"boot","source_sha256":"0d9bdafaa7ac8ab5e5d76e4b1bf2f8b7d8828569f27830eebaa857e202879530","run":{"start":"2026-12-05T09:02:57-0500","end":"2026-12-05T09:02:58-0500","time_zone":"EST","duration_seconds":1.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"bh.dead.boot.qmd","template":"bh","prefix":"bh","subject":"dead","type":"boot","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":725,"patients":725,"where":"!is.na(creat_pr)","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-boot/bh.chunk01.rds","set":"dead-boot","role":"bootstrap-chunk","dataset_version":"built_20261205.parquet"},{"file":"90_estimates/dead-boot/bh.chunk02.rds","set":"dead-boot","role":"bootstrap-chunk","dataset_version":"built_20261205.parquet"},{"file":"90_estimates/dead-boot/bh.chunk03.rds","set":"dead-boot","role":"bootstrap-chunk","dataset_version":"built_20261205.parquet"},{"file":"90_estimates/dead-boot/bh.chunk04.rds","set":"dead-boot","role":"bootstrap-chunk","dataset_version":"built_20261205.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.3.2","hvtiRbootstrap":"0.9.8","hvtiRutilities":"1.5.31","ggplot2":"4.0.3"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"bh","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:02:57"}},"source":"30_analyses/bh.dead.boot.qmd",".hvti_render_id":"e3f03923b69c40fc04cee321cb6429c6d370113d7061156222544a83f6c97e03",".hvti_source_sha256":"0d9bdafaa7ac8ab5e5d76e4b1bf2f8b7d8828569f27830eebaa857e202879530"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"bh.dead.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:18:57","job":"bh.dead.hz","rendered":"2026-12-11T08:18:57Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRbootstrap","version":"0.9.8","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.1","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"}],"artifacts":[{"path":"90_estimates/dead-hz/bh.chunk01.rds","role":"bootstrap-chunk","bytes":2350,"mtime":"2026-12-11T08:18:20Z","sha256":"fe664dcc875f23146a67ab8927a835113f3049b2fde8169eec31e8eb9c1fdeb0"},{"path":"90_estimates/dead-hz/bh.chunk02.rds","role":"bootstrap-chunk","bytes":2315,"mtime":"2026-12-11T08:18:34Z","sha256":"22ab549d145af8fd515198c9ad2302794a14d05af3203115a3c5c893e6d1a4b8"},{"path":"90_estimates/dead-hz/bh.chunk03.rds","role":"bootstrap-chunk","bytes":2428,"mtime":"2026-12-11T08:18:48Z","sha256":"f3680444ea87b87dc7233bfe3d393eb87528d230b33d2438adf983c5e4a25644"},{"path":"90_estimates/dead-hz/bh.chunk04.rds","role":"bootstrap-chunk","bytes":2385,"mtime":"2026-12-11T08:18:54Z","sha256":"2ae78a839b99e13c0d3e0de5e7022dc091d00186b51efdd666b4fde4a85286e1"},{"path":"90_estimates/dead-hz/hm-selection.rds","role":"selection","bytes":5312,"mtime":"2026-12-11T08:14:48Z","sha256":"02dc16a8843b96de7bf0b3552426bc06c6e35829af05228e9b0d0c179ec51fb0"},{"path":"90_estimates/dead-hz/hm-selection.rds","role":"selection","bytes":5312,"mtime":"2026-12-11T08:14:48Z","sha256":"02dc16a8843b96de7bf0b3552426bc06c6e35829af05228e9b0d0c179ec51fb0"},{"path":"90_estimates/dead-hz/hm-selection.rds","role":"selection","bytes":5312,"mtime":"2026-12-11T08:14:48Z","sha256":"02dc16a8843b96de7bf0b3552426bc06c6e35829af05228e9b0d0c179ec51fb0"},{"path":"90_estimates/dead-hz/hm-selection.rds","role":"selection","bytes":5312,"mtime":"2026-12-11T08:14:48Z","sha256":"02dc16a8843b96de7bf0b3552426bc06c6e35829af05228e9b0d0c179ec51fb0"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-shape-model","bytes":8638,"mtime":"2026-12-11T08:14:09Z","sha256":"3ef18565e5f28be8b4322c729a8d4db366d529252cc23819979801a10000a42c"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-shape-model","bytes":8638,"mtime":"2026-12-11T08:14:09Z","sha256":"3ef18565e5f28be8b4322c729a8d4db366d529252cc23819979801a10000a42c"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-shape-model","bytes":8638,"mtime":"2026-12-11T08:14:09Z","sha256":"3ef18565e5f28be8b4322c729a8d4db366d529252cc23819979801a10000a42c"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-shape-model","bytes":8638,"mtime":"2026-12-11T08:14:09Z","sha256":"3ef18565e5f28be8b4322c729a8d4db366d529252cc23819979801a10000a42c"}],"subject":"dead","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"source_sha256":"b06791b51eff8b9c56a5d468c65839b077c7a153c8833b2126a0531ad1cb6f4b","run":{"start":"2026-12-11T03:18:56-0500","end":"2026-12-11T03:18:57-0500","time_zone":"EST","duration_seconds":1.2,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"bh.dead.hz.qmd","template":"bh","prefix":"bh","subject":"dead","type":"hz","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"imputed_mean","version_file":"imputed_mean_20261211.parquet","registered":"2026-12-11","source_file":"imputed_mean.rds","rows":800,"patients":800,"where":[],"sha256":"9e9d7197162e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-hz/hz.rds","set":"dead-hz","role":"hazard-shape-model"},{"file":"90_estimates/dead-hz/hm-selection.rds","set":"dead-hz","role":"selection"},{"file":"90_estimates/dead-hz/bh.chunk01.rds","set":"dead-hz","role":"bootstrap-chunk","dataset_version":"imputed_mean_20261211.parquet"},{"file":"90_estimates/dead-hz/bh.chunk02.rds","set":"dead-hz","role":"bootstrap-chunk","dataset_version":"imputed_mean_20261211.parquet"},{"file":"90_estimates/dead-hz/bh.chunk03.rds","set":"dead-hz","role":"bootstrap-chunk","dataset_version":"imputed_mean_20261211.parquet"},{"file":"90_estimates/dead-hz/bh.chunk04.rds","set":"dead-hz","role":"bootstrap-chunk","dataset_version":"imputed_mean_20261211.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.1","hvtiRbootstrap":"0.9.8","hvtiRutilities":"1.5.32","ggplot2":"4.0.3"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"bh","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:18:56"}},"source":"30_analyses/bh.dead.hz.qmd",".hvti_render_id":"102fd3c07fc51961c0c3e9e100ddd8aa2a7c8079442909dd8d41bab5961138fd",".hvti_source_sha256":"b06791b51eff8b9c56a5d468c65839b077c7a153c8833b2126a0531ad1cb6f4b"}</script>
 </section>
 
 </main>

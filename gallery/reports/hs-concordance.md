@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:06
+2026-12-11 03:22
 
 An `hs-concordance` job predicts **every patient through every treatment
 group’s model**. Each group’s risk-factor model was fitted by its own
@@ -85,8 +85,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -241,7 +241,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -253,7 +253,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -327,7 +327,7 @@ models <- list()
 for (m in .mn) {
   # A model from another study is recorded against that study's root, which
   # is where its provenance is anchored.
-  .mcfg <- if (.is_path[[m]]) study_config(start = dirname(.model_path[[m]])) else .cfg
+  .mcfg <- if (.is_path[[m]]) study_config(start = dirname(.model_path[[m]]), require_data = FALSE) else .cfg
   .read <- hvtiRtemplates:::.read_handoff(.model_path[[m]], "hazard-regression-model", .mcfg,
                                           paste0("the hm job for ", m))
   # The time and event the hm job recorded, checked against TIME and EVENT
@@ -597,7 +597,8 @@ if (length(.carry_clash)) {
 }
 .carry_miss <- setdiff(CARRY, names(d))
 if (length(.carry_miss)) {
-  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".", call. = FALSE)
+  stop("CARRY names column(s) not in the cohort: ", paste(.carry_miss, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.carry_miss, names(d)), call. = FALSE)
 }
 patients <- data.frame(row = seq_len(nrow(d)), group = .actual)
 patients <- cbind(patients, d[, CARRY, drop = FALSE])
@@ -1070,8 +1071,8 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:05:58 EST |
-|  | Ended | 2026-12-05 09:06:04 EST |
+| Run | Started | 2026-12-11 03:21:54 EST |
+|  | Ended | 2026-12-11 03:21:59 EST |
 |  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -1080,17 +1081,17 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 |  | Template | hs.concordance |
 |  | Subject | dead |
 |  | Type | approach |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-surgical/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-05 09:05:21 -0500, data built_20261205.parquet |
+|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-11 03:21:15 -0500, data built_20261211.parquet |
 |  | Handoff | `dead-transcatheter/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-05 09:05:45 -0500, data built_20261205.parquet |
+|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-11 03:21:41 -0500, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |
+|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |

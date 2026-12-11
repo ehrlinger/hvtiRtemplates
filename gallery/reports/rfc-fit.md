@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:11
+2026-12-11 03:27
 
 Gallery job on the synthetic cohort: major postoperative complication
 (complication, 0/1).
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -233,7 +233,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -265,7 +265,9 @@ if (any(tolower(RESPONSE) == tolower(.selection$id))) {
 }
 .missing <- setdiff(c(RESPONSE, PREDICTORS), names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 d <- d[, c(RESPONSE, PREDICTORS), drop = FALSE]
 
@@ -311,7 +313,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -874,8 +876,8 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:11:36 EST |
-|  | Ended | 2026-12-05 09:11:46 EST |
+| Run | Started | 2026-12-11 03:27:32 EST |
+|  | Ended | 2026-12-11 03:27:42 EST |
 |  | Duration | 10 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -884,9 +886,9 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 |  | Template | rfc.fit |
 |  | Subject | complication |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -894,4 +896,4 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:08
+2026-12-11 03:24
 
 Fits the treatment’s hazard ratio for one outcome on the dataset
 `match_set`, which a `cm-match` job registered: the propensity match,
@@ -67,7 +67,7 @@ save_figure <- function(plot, name, width = 6, height = 4) {
 ```
 
 **final** · data `match_set.rds` · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -146,7 +146,7 @@ Code
 # outside the study's estimates.
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-propensity_binary", set_example = "treatment-propensity")
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET))
 # A bundle without its lineage stops here with the job to render again.
 .model_read <- hvtiRtemplates:::.read_handoff(MODEL_PATH, "propensity-model", .cfg, "the lm-propensity_binary job")
 bundle <- .model_read$value
@@ -218,12 +218,12 @@ if (is.null(.made_by$sha256) || is.null(.made_by$estimand)) {
        "upgrade, render it with REGISTER <- FALSE, read the draft, then render it with REGISTER <- TRUE to register ",
        "the new set.", call. = FALSE)
 }
-# cm-match accepts only these three, so any other value was changed after it
+# cm-match accepts only these five, so any other value was changed after it
 # wrote the record, and upgrading the job would not mend it.
-if (!isTRUE(.made_by$estimand %in% c("ATT", "ATE", "ATC"))) {
-  stop(DATASET, " records the weights' estimand as \"", toString(.made_by$estimand), "\", which is not ATT, ATE or ",
-       "ATC. cm-match writes only those, so the record was changed after it was written: render the cm-match job ",
-       "again to write the matched set afresh.", call. = FALSE)
+if (!isTRUE(.made_by$estimand %in% c("ATT", "ATM", "ATO", "ATE", "ATC"))) {
+  stop(DATASET, " records the weights' estimand as \"", toString(.made_by$estimand), "\", which is not ATT, ATM, ",
+       "ATO, ATE or ATC. cm-match writes only those, so the record was changed after it was written: render the ",
+       "cm-match job again to write the matched set afresh.", call. = FALSE)
 }
 if (!identical(.made_by$sha256, .model_read$record$sha256)) {
   stop("The match was made on ", .made_by$file, ", not on the bundle this job read (", basename(MODEL_PATH), "): ",
@@ -566,8 +566,8 @@ match_set.rds, which is not registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:08:15 EST |
-|  | Ended | 2026-12-05 09:08:18 EST |
+| Run | Started | 2026-12-11 03:24:19 EST |
+|  | Ended | 2026-12-11 03:24:21 EST |
 |  | Duration | 2 s |
 |  | Status | draft (it read match_set.rds, which is not registered) |
 |  | Rendered by | gallery |
@@ -576,17 +576,17 @@ match_set.rds, which is not registered.
 |  | Template | cm.cox |
 |  | Subject | death |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Dataset `match_set.rds` | Version file | match_set.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
-|  | sha256 | 34303da999de |
+|  | sha256 | 9b8eb28a610e |
 |  | Manifest | not in the manifest |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-11 03:23:56 -0500, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, survival 3.8-12, hvtiPlotR 2.8.26 |
+|  | Packages | hvtiRutilities 1.5.32, survival 3.8-13, hvtiPlotR 2.8.28 |

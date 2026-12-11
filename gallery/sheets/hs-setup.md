@@ -24,7 +24,7 @@ on the gallery's synthetic study.
   same `subject` and `type` as this job, which is how it finds what that
   job saved (`hm.rds`). For a final render, render it final too: a final
   render refuses a hand-off saved from unregistered data.
-- **Packages:** `TemporalHazard` (\>= 1.3.2), `hvtiRutilities`,
+- **Packages:** `TemporalHazard` (\>= 1.4.1), `hvtiRutilities`,
   `hvtiRlifetables` (\>= 0.1.2), `hvtiPlotR`. The job checks each floor
   when it starts, so an older library stops it at the top rather than
   partway through.
@@ -58,5 +58,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

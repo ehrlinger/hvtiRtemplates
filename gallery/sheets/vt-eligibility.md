@@ -48,7 +48,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 23 choices marked `EDIT:`.
+2.  **Study choices**: 24 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
 4.  **The variables judged on**: reads a saved result from the job its
     choices name, when they name one.
@@ -80,5 +80,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_fit", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

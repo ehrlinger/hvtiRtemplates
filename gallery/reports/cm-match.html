@@ -2232,7 +2232,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:08</p>
+      <p class="date">2026-12-11 03:24</p>
     </div>
   </div>
   
@@ -2244,7 +2244,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: cm.match 1.7.1 sha256:26abbc9b7c2ad9656b9e892a86550248f5c10e5c6cb06ab314c33c98704528ba -->
+<!-- hvtiRtemplates: cm.match 1.7.4 sha256:65550275dca4bc21125f26ed530bf85afebf6371e47bc269cc85bf9cce654fc2 -->
 <p>Matches each treated patient to one control, or up to <code>RATIO</code> controls, on the propensity score an <code>lm-propensity_binary</code> job saved, adds inverse-probability weights, and writes the cohort with five new columns: <code>ps</code> and <code>ps_logit</code> (the score the match used), <code>match</code>, <code>pair_id</code> and <code>weight</code>. A match with more than one control per treated patient adds a sixth, <code>match_wt</code>, which every matched analysis of it must use. Patients the propensity model could not score (a missing predictor or treatment) can be neither matched nor weighted, so they are left out of the written set, and the report counts them.</p>
 <p>The match is a job of its own because the balance table (<code>dc-stddiff</code>) and the mirrored histogram (<code>lp-mirror</code>) need the matched set before any outcome model runs. Made inside the outcome job, every balance check would wait on that model or repeat the match. Here it runs once, and every job reads the same match.</p>
 <p>The result is registered as the dataset <code>match_set</code>, so the jobs that read it can render final reports: an unregistered file is read as a draft, and a final render downstream refuses one. It is registered only after a draft has been read (<code>REGISTER</code> below), so the match registered is the match someone checked. Point <code>dc-stddiff</code> and <code>lp-mirror</code> at it with <code>DATASET &lt;- &quot;match_set&quot;</code> and <code>MATCH &lt;- &quot;match&quot;</code>, set <code>WEIGHT &lt;- &quot;weight&quot;</code> in <code>dc-stddiff</code>, and in both add <code>MATCH_WEIGHT &lt;- &quot;match_wt&quot;</code> when <code>RATIO</code> is above 1. The set also carries <code>pair_id</code>, the match set each patient belongs to, because the outcome model, <code>cm-cox</code>, must account for the matching.</p>
@@ -2262,8 +2262,8 @@ vertical-align: -.125em;
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(hvtiRutilities)</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># ps_match()&#39;s caliper_sd and scale arguments need hvtiRpropensity 0.2.3 or later.</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiRpropensity&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;0.2.7&quot;</span>) {</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs hvtiRpropensity &gt;= 0.2.7, which has ps_match()&#39;s caliper_sd and scale arguments; &quot;</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiRpropensity&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;0.2.8&quot;</span>) {</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs hvtiRpropensity &gt;= 0.2.8, which has ps_match()&#39;s ratio and ps_weight()&#39;s ATM and ATO; &quot;</span>,</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>       utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiRpropensity&quot;</span>), <span class="st">&quot; is installed.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># The study root is the nearest directory above this file holding _study.yml,</span></span>
@@ -2287,7 +2287,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2333,22 +2333,26 @@ vertical-align: -.125em;
 <span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the question the weights answer. A 1:1 match estimates the effect on</span></span>
 <span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co"># the treated, so &quot;ATT&quot; keeps the weighted and the matched analyses answering</span></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co"># the same question. &quot;ATE&quot; asks what the effect would be had every patient</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co"># been treated (its weights are stabilized); choose it only when that is the</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="co"># question the study asks.</span></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>ESTIMAND <span class="ot">&lt;-</span> <span class="st">&quot;ATT&quot;</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: NULL, or a number below 0.5, such as 0.01. Trimming caps the most</span></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># extreme weights at the TRIM and 1 - TRIM quantiles (for ATT, the controls&#39;</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="co"># weights only). No patient is dropped, but capping changes what the weighted</span></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="co"># estimate describes, so it is a reviewed choice. The report counts the</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co"># weights capped.</span></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>TRIM <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co"># FALSE writes the matched set and registers nothing. Render with FALSE first and</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># read the report, then set TRUE and render again: TRUE registers the file only</span></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="co"># if the draft report beside this job names its bytes.</span></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>REGISTER <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co"># the same question. &quot;ATM&quot; gives the matching weights (Li and Greene 2013),</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co"># the SAS mt_wt: the weighting analogue of a 1:1 match, which keeps every</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="co"># scored patient where a caliper drops some. Choose it for the weighted</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="co"># analysis the matched one is set beside. &quot;ATO&quot; gives overlap weights, which</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="co"># describe the patients either treatment could have gone to. &quot;ATE&quot; asks what</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co"># the effect would be had every patient been treated (its weights are</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># stabilized); choose it only when that is the question the study asks.</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>ESTIMAND <span class="ot">&lt;-</span> <span class="st">&quot;ATT&quot;</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: NULL, or a number below 0.5, such as 0.01. Trimming caps the most</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># extreme weights at the TRIM and 1 - TRIM quantiles (for ATT, the controls&#39;</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># weights only). No patient is dropped, but capping changes what the weighted</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co"># estimate describes, so it is a reviewed choice. The report counts the</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># weights capped.</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>TRIM <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># FALSE writes the matched set and registers nothing. Render with FALSE first and</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># read the report, then set TRUE and render again: TRUE registers the file only</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="co"># if the draft report beside this job names its bytes.</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>REGISTER <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2373,11 +2377,13 @@ vertical-align: -.125em;
 <span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.numeric</span>(RATIO) <span class="sc">||</span> <span class="fu">length</span>(RATIO) <span class="sc">!=</span> <span class="dv">1</span>L <span class="sc">||</span> <span class="sc">!</span><span class="fu">is.finite</span>(RATIO) <span class="sc">||</span> RATIO <span class="sc">&lt;</span> <span class="dv">1</span> <span class="sc">||</span> RATIO <span class="sc">!=</span> <span class="fu">round</span>(RATIO)) {</span>
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;RATIO must be one whole number of at least 1, the most controls per treated patient.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span>ESTIMAND <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;ATT&quot;</span>, <span class="st">&quot;ATE&quot;</span>, <span class="st">&quot;ATC&quot;</span>)) <span class="fu">stop</span>(<span class="st">&quot;ESTIMAND must be </span><span class="sc">\&quot;</span><span class="st">ATT</span><span class="sc">\&quot;</span><span class="st">, </span><span class="sc">\&quot;</span><span class="st">ATE</span><span class="sc">\&quot;</span><span class="st"> or </span><span class="sc">\&quot;</span><span class="st">ATC</span><span class="sc">\&quot;</span><span class="st">.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(TRIM) <span class="sc">&amp;&amp;</span> <span class="sc">!</span>(<span class="fu">is.numeric</span>(TRIM) <span class="sc">&amp;&amp;</span> <span class="fu">length</span>(TRIM) <span class="sc">==</span> <span class="dv">1</span>L <span class="sc">&amp;&amp;</span> TRIM <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;&amp;</span> TRIM <span class="sc">&lt;</span> <span class="fl">0.5</span>)) {</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;TRIM must be NULL or one number between 0 and 0.5.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.logical</span>(REGISTER) <span class="sc">||</span> <span class="fu">length</span>(REGISTER) <span class="sc">!=</span> <span class="dv">1</span>L <span class="sc">||</span> <span class="fu">is.na</span>(REGISTER)) <span class="fu">stop</span>(<span class="st">&quot;REGISTER must be TRUE or FALSE.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">isTRUE</span>(ESTIMAND <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;ATT&quot;</span>, <span class="st">&quot;ATM&quot;</span>, <span class="st">&quot;ATO&quot;</span>, <span class="st">&quot;ATE&quot;</span>, <span class="st">&quot;ATC&quot;</span>))) {</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;ESTIMAND must be </span><span class="sc">\&quot;</span><span class="st">ATT</span><span class="sc">\&quot;</span><span class="st">, </span><span class="sc">\&quot;</span><span class="st">ATM</span><span class="sc">\&quot;</span><span class="st">, </span><span class="sc">\&quot;</span><span class="st">ATO</span><span class="sc">\&quot;</span><span class="st">, </span><span class="sc">\&quot;</span><span class="st">ATE</span><span class="sc">\&quot;</span><span class="st"> or </span><span class="sc">\&quot;</span><span class="st">ATC</span><span class="sc">\&quot;</span><span class="st">.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(TRIM) <span class="sc">&amp;&amp;</span> <span class="sc">!</span>(<span class="fu">is.numeric</span>(TRIM) <span class="sc">&amp;&amp;</span> <span class="fu">length</span>(TRIM) <span class="sc">==</span> <span class="dv">1</span>L <span class="sc">&amp;&amp;</span> TRIM <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;&amp;</span> TRIM <span class="sc">&lt;</span> <span class="fl">0.5</span>)) {</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;TRIM must be NULL or one number between 0 and 0.5.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.logical</span>(REGISTER) <span class="sc">||</span> <span class="fu">length</span>(REGISTER) <span class="sc">!=</span> <span class="dv">1</span>L <span class="sc">||</span> <span class="fu">is.na</span>(REGISTER)) <span class="fu">stop</span>(<span class="st">&quot;REGISTER must be TRUE or FALSE.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2387,7 +2393,7 @@ vertical-align: -.125em;
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># outside the study&#39;s estimates.</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>MODEL_PATH <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.handoff_path</span>(MODEL_FILE, MODEL_SET, .root, <span class="cf">function</span>(file) <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, file),</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>                                             <span class="at">upstream =</span> <span class="st">&quot;lm-propensity_binary&quot;</span>, <span class="at">set_example =</span> <span class="st">&quot;treatment-propensity&quot;</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># A bundle without its lineage stops here with the job to render again.</span></span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>.model_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(MODEL_PATH, <span class="st">&quot;propensity-model&quot;</span>, .cfg, <span class="st">&quot;the lm-propensity_binary job&quot;</span>)</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>bundle <span class="ot">&lt;-</span> .model_read<span class="sc">$</span>value</span>
@@ -2435,7 +2441,7 @@ Table 1: The data the propensity job read, read again
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>study</code> (built_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>study</code> (built_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2730,7 +2736,7 @@ Table 3: Standardized differences before and after matching, weighted by match_
 <span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;The matched set was written with SHA-256 &quot;</span>, .out_sha256, <span class="st">&quot;.</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
 <span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<p>The matched set was written with SHA-256 34303da999de15cca0e65901fa0c10c789c9b1f49398912b4d88629449d70108.</p>
+<p>The matched set was written with SHA-256 9b8eb28a610e227d42951b5d02353d3de662d6a3c314164983aff63809e3557a.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A study author can switch a check chunk off, which leaves .checks_ran undefined. Read it tolerantly, so the</span></span>
@@ -2771,12 +2777,12 @@ Table 3: Standardized differences before and after matching, weighted by match_
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:08:10 EST</td>
+<td style="text-align: left;">2026-12-11 03:24:14 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:08:11 EST</td>
+<td style="text-align: left;">2026-12-11 03:24:14 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -2821,17 +2827,17 @@ Table 3: Standardized differences before and after matching, weighted by match_
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2861,7 +2867,7 @@ Table 3: Standardized differences before and after matching, weighted by match_
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>approach-propensity/lm-propensity_binary.rds</code> (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>approach-propensity/lm-propensity_binary.rds</code> (propensity-model), rendered 2026-12-11 03:23:56 -0500, data built_20261211.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -2876,12 +2882,12 @@ Table 3: Standardized differences before and after matching, weighted by match_
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">hvtiRutilities 1.5.31, hvtiRpropensity 0.2.7</td>
+<td style="text-align: left;">hvtiRutilities 1.5.32, hvtiRpropensity 1.0.0</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"cm.match.approach.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:08:11","job":"cm.match.approach.propensity","rendered":"2026-12-05T14:08:11Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8618b9b9eed5be7ee977a0b82e6fb0de211b250e66b01f149ca29ee8f19ce807"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"0.2.7","source":null},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"training","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/approach-propensity/lm-propensity_binary.rds","role":"propensity-model","bytes":262831,"mtime":"2026-12-05T14:07:53Z","sha256":"688ff6e61e452e1a1abd1f340978f62df5444bfb7ac82ee1c3c8b98ed9e17f3e"}],"subject":"approach","type":"propensity","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"match":{"register":"Matched set written: nothing registered","model_file":"lm-propensity_binary.rds","caliper":0.2,"scale":"logit","seed":20261130,"estimand":"ATT","trim":null,"ratio":1},"source_sha256":"a7e7031a2632603e1a99184d9bc2dd325d382594d5d23a7fb908570397739067","run":{"start":"2026-12-05T09:08:10-0500","end":"2026-12-05T09:08:11-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"cm.match.approach.propensity.qmd","template":"cm.match","prefix":"cm","qualifier":"match","subject":"approach","type":"propensity","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/approach-propensity/lm-propensity_binary.rds","set":"approach-propensity","role":"propensity-model","rendered_at":"2026-12-05T09:07:52-0500","dataset_version":"built_20261205.parquet"}],"reproducibility":{"seed":"20261130","renv":{"active":false},"packages":{"hvtiRutilities":"1.5.31","hvtiRpropensity":"0.2.7"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"cm.match","seed":20261130,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:08:10"}},"source":"30_analyses/cm.match.approach.propensity.qmd",".hvti_render_id":"cd705477c9a75ac36248af3c0990800653a7b3eb8ea83a01e355b606c02e1e00",".hvti_source_sha256":"a7e7031a2632603e1a99184d9bc2dd325d382594d5d23a7fb908570397739067"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"cm.match.approach.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:24:14","job":"cm.match.approach.propensity","rendered":"2026-12-11T08:24:14Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"ee77a211382c37f7c7e949e08f1ad861d6885c5dadec38c873515880dd68e445"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"1.0.0","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"training","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/approach-propensity/lm-propensity_binary.rds","role":"propensity-model","bytes":262931,"mtime":"2026-12-11T08:23:57Z","sha256":"0727e5e76944b9659e3128daf13ff63c74b812161249b554bb5fbf826234c130"}],"subject":"approach","type":"propensity","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"match":{"register":"Matched set written: nothing registered","model_file":"lm-propensity_binary.rds","caliper":0.2,"scale":"logit","seed":20261130,"estimand":"ATT","trim":null,"ratio":1},"source_sha256":"740e804b1d0eaac3a3f276aaffa1b859b87540a9137e3deac51417c3a35f4f2e","run":{"start":"2026-12-11T03:24:14-0500","end":"2026-12-11T03:24:14-0500","time_zone":"EST","duration_seconds":0.4,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"cm.match.approach.propensity.qmd","template":"cm.match","prefix":"cm","qualifier":"match","subject":"approach","type":"propensity","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/approach-propensity/lm-propensity_binary.rds","set":"approach-propensity","role":"propensity-model","rendered_at":"2026-12-11T03:23:56-0500","dataset_version":"built_20261211.parquet"}],"reproducibility":{"seed":"20261130","renv":{"active":false},"packages":{"hvtiRutilities":"1.5.32","hvtiRpropensity":"1.0.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"cm.match","seed":20261130,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:24:14"}},"source":"30_analyses/cm.match.approach.propensity.qmd",".hvti_render_id":"da2bc74adac40b96d5aefa2ca82105aa43672cbd53c6a479390c05cd90cb3c82",".hvti_source_sha256":"740e804b1d0eaac3a3f276aaffa1b859b87540a9137e3deac51417c3a35f4f2e"}</script>
 </section>
 
 </main>

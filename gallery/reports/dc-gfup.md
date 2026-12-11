@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:03
+2026-12-11 03:12
 
 Replaces `descriptive/dc.gfup`.
 
@@ -69,8 +69,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -250,7 +250,7 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -264,7 +264,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -822,7 +822,8 @@ Code
 hvtiRtemplates:::.refuse_display(CHECKS, .no_values, "CHECKS")
 unknown_checks <- setdiff(unlist(CHECKS, use.names = FALSE), names(dc_data))
 if (length(unknown_checks)) {
-  stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), call. = FALSE)
+  stop("Unknown event-check column(s): ", paste(unknown_checks, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(unknown_checks, names(dc_data)), call. = FALSE)
 }
 .fence <- strrep("`", 3)
 .seen <- new.env()
@@ -860,8 +861,8 @@ Table 5: dead by reop
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:03:15 EST |
-|  | Ended | 2026-12-05 09:03:16 EST |
+| Run | Started | 2026-12-11 03:12:54 EST |
+|  | Ended | 2026-12-11 03:12:55 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -870,13 +871,13 @@ Table 5: dead by reop
 |  | Template | dc.gfup |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3 |
+|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3 |

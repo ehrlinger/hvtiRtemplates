@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:08
+2026-12-11 03:24
 
 Draws the propensity score of the treated patients above the axis and of
 the controls below it, from the bundle an `lm-propensity_binary` job
@@ -24,8 +24,8 @@ suppressPackageStartupMessages({
   library(ggplot2)
 })
 # The bundle records its declared treatment levels from hvtiRpropensity 0.1.10.
-if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
-  stop("This job needs hvtiRpropensity >= 0.2.7 (bundles record their treatment levels from 0.1.10); ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.8") {
+  stop("This job needs hvtiRpropensity >= 0.2.8 (bundles record their treatment levels from 0.1.10); ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
@@ -54,8 +54,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -302,7 +302,7 @@ Code
 # outside the study's estimates.
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-propensity_binary", set_example = "treatment-propensity")
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET))
 # A bundle without its lineage stops here with the job to render again.
 .model_read <- hvtiRtemplates:::.read_handoff(MODEL_PATH, "propensity-model", .cfg, "the lm-propensity_binary job")
 bundle <- .model_read$value
@@ -335,7 +335,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261205.parquet) |
+| Source              | dataset `study` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -596,8 +596,8 @@ Table 5: Patients in each group, and those matched
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:08:04 EST |
-|  | Ended | 2026-12-05 09:08:06 EST |
+| Run | Started | 2026-12-11 03:24:08 EST |
+|  | Ended | 2026-12-11 03:24:09 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -606,14 +606,14 @@ Table 5: Patients in each group, and those matched
 |  | Template | lp.mirror |
 |  | Subject | approach |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-11 03:23:56 -0500, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3, hvtiRpropensity 0.2.7 |
+|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3, hvtiRpropensity 1.0.0 |

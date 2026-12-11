@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:07
+2026-12-11 03:23
 
 An `hm` job builds the risk-factor model **on top of** the shape
 parameters the `hz` job fitted. The shapes are not re-derived here; they
@@ -17,6 +17,44 @@ fixed only at a canonical value: `nu` or `m` at -1, 0 or 1, `eta` at 1.
 This job holds each shape at the estimate `hz` reached, whatever number
 that is, and spends its fits on the covariates: which transform of each
 candidate enters, and whether it is significant.
+
+⚠️ **Before you render this job, run its selection runner.** `add_job()`
+wrote `hm.<subject>.<type>.runner.R` beside this file. The order is:
+
+1.  `ac`, then `hz`, which saves the `hz.rds` this job and its runner
+    read.
+2.  The runner, which screens the candidates and saves
+    `hm-selection.rds`. It is a long run: start it with `submit_job()`
+    and wait for it to finish. On Windows, where `submit_job()` cannot
+    start a runner, run `Rscript <folder>/hm.<subject>.<type>.runner.R`
+    from a terminal at the study root and leave that window open until
+    it finishes. The runner’s opening comments give both commands in
+    full.
+3.  This job’s first pass, `PASS <- "first"`, on the mean-imputed data.
+4.  `bh`, the bootstrap of the screen, on the same mean-imputed data and
+    `hz`’s shapes. It ranks the candidates by how often the screen
+    selects them.
+5.  This job’s check pass, `PASS <- "check"`, with `COVARIATES` revised
+    against `bh`’s ranking: forced in, left out, or kept. This step can
+    repeat.
+6.  Multiple imputation, then this job’s final pass, `PASS <- "final"`,
+    on the imputed data: the `hm.rds` that the `hs` jobs read. Each pass
+    saves its own file, so none overwrites another.
+
+The mean-imputed data is `imputed_mean`, which an `mi` job writes with
+`METHOD <- "mean"` before `hz` runs. This job reads the dataset `hz`
+fitted, so `hz` names `imputed_mean` as its `DATASET`, and the first and
+check passes follow. `ac` reads the built data it was made from. The
+Cohort section says which data each pass fits. The final pass fits the
+model to each copy of the multiply imputed data, `imputed_mi`, which an
+`mi` job writes with `METHOD <- "mice"` or `"rf"`, and pools the fits by
+Rubin’s rules: the Pooling section says how.
+
+Rendering before the runner has finished does not stop: the Selection
+section reports “not run” and the rest of the report is built without
+it, so render again once the runner is done. The check pass reads `bh`’s
+ranking, `bh-ranking.rds`, and prints it beside the covariates it fits;
+the analyst chooses `COVARIATES`, and the ranking does not.
 
 Code
 
@@ -74,7 +112,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -96,6 +134,21 @@ EVENT <- NULL
 
 # No expected counts here: they are typed once, in the hz job, and hz.rds
 # carries them. The cohort chunk checks this job's rows against them.
+
+# Which pass of the hm workflow this render is. "first" is the first pass, with
+# the selection runner's screen; "check" is the model after bh, with COVARIATES
+# revised against bh's ranking, and can repeat; "final" is the model the hs jobs
+# read. Each pass saves its own file, hm-first.rds, hm-check.rds or
+# hm.rds, so a later pass never overwrites an earlier one, and only "final"
+# writes the hm.rds downstream jobs read. A new job starts at the first pass.
+PASS <- "final"
+
+# The multiply imputed data the final pass pools: the M copies an `mi` job with
+# METHOD "mice" or "rf" registers, stacked and numbered in `.imp`. The first and
+# check passes do not read it. NULL pools nothing: the final model is then the
+# reported stage fit on hz's data, which suits a cohort with no missing values in
+# the model, and start/stop rows, which the pool cannot take.
+IMPUTED <- NULL
 
 # MIGRATE-BEGIN: hm-sas
 # Demo: SAS job and macro holding covariate blocks. NULL for a study with no
@@ -145,6 +198,26 @@ SAVE_FIGURES <- TRUE
 FIGURES <- NULL
 ```
 
+Code
+
+``` r
+.pass_file <- hvtiRtemplates:::.hm_pass_file(PASS)
+cat("::: {.callout-note}\n## This render is ", hvtiRtemplates:::.hm_passes[[PASS]], " (`PASS <- \"", PASS, "\"`)\n\n",
+    "It saves `", .pass_file, "`.",
+    if (PASS == "final") " The `hs` jobs read it." else
+      " The `hs` jobs read only the final pass's `hm.rds`, which this render leaves alone.",
+    if (PASS == "check") " It prints `bh`'s ranking beside the covariates it fits." else "",
+    if (PASS == "first") " The Selection section prints the selection runner's screen." else
+      " The selection runner's screen belongs to the first pass, so the Selection section says so and prints nothing.",
+    "\n:::\n", sep = "")
+```
+
+NoteThis render is the final pass (`PASS <- "final"`)
+
+It saves `hm.rds`. The `hs` jobs read it. The selection runner’s screen
+belongs to the first pass, so the Selection section says so and prints
+nothing.
+
 ## Cohort
 
 Code
@@ -153,7 +226,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # The shape values come from the companion hz job, NOT from a literal. This is
 # what "builds on the HZ fit" means concretely: SAS holds the shapes with
 # `fixthalf fixnu fixm fixeta` while it screens covariates. A held shape here is
@@ -185,6 +258,12 @@ START <- .up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT, as PROC HAZARD does;
 # this job weights them the same way, so the screen and the fit stay on hz's model.
 WEIGHT <- .up$selection$weight
+# A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, not the
+# cohort a risk model is fitted to, so hm does not build on it.
+if (!is.null(.up$selection$case_weight)) {
+  stop("hz.rds was fitted with CASE_WEIGHT (\"", .up$selection$case_weight, "\"), a weighted comparison's hazard. ",
+       "Fit hm on an unweighted hz: scaffold a second hz job without CASE_WEIGHT for the risk model.", call. = FALSE)
+}
 # Start/stop calibration needs an hzr_deciles() that subtracts H(start).
 hvtiRtemplates:::.check_start_engine(START)
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
@@ -194,7 +273,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                                |
 |:--------------------|:-----------------------------------------------|
-| Source              | dataset `segments` (segments_20261205.parquet) |
+| Source              | dataset `segments` (segments_20261211.parquet) |
 | Rows read           | 2,014                                          |
 | ID                  | `patient_id`                                   |
 | Identifiers dropped | none                                           |
@@ -202,6 +281,20 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 | Rows kept           | 1,823 rows on 725 patients                     |
 
 Table 1: The data this job read, as hz read it
+
+Code
+
+``` r
+# The data this pass fits, against the data the hm workflow means it to fit.
+cat(hvtiRtemplates:::.hm_pass_dataset(PASS, .up$selection$dataset, IMPUTED))
+```
+
+NoteThe final pass fits `segments` and pools nothing
+
+`IMPUTED` is NULL, so the final model is the stage fit the edit-reported
+chunk names, on `segments`, the data the hz job fitted. That is right
+when no variable in the model has a missing value, or for start/stop
+rows, which the pool cannot take.
 
 Code
 
@@ -215,7 +308,16 @@ knitr::kable(data.frame(
 ))
 # hz fitted an event at a time of zero on (0, one day], and so does this job: its
 # fit is hz's model with covariates, on the same response. hz.rds records the day.
+# When hz's ZERO_EVENT_TIME moved those events to a time of their own and fitted
+# them as exact events, this job moves them to the same time, and they are then
+# no longer at zero. A choice hz did not record leaves them where they are.
 .censoring <- hz_art$censoring
+.n_moved <- if (is.null(.censoring$zero_event_time)) 0L else sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))
+d <- hvtiRtemplates:::.apply_zero_event_time(d, TIME, EVENT, .censoring$zero_event_time)
+if (.n_moved > 0) {
+  warning(.n_moved, " event(s) at a ", TIME, " of exactly zero are moved to ", format(.censoring$zero_event_time, digits = 4),
+          " and fitted as exact events there, as the hz job's ZERO_EVENT_TIME moved them.", call. = FALSE)
+}
 .n_zero <- sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT))
 # This job rebuilds its response from TIME and EVENT, and can rebuild an interval
 # only for an event at time zero. An hz fit with any other interval-censored row
@@ -352,11 +454,12 @@ lists came from
 
 `vars.sas`, called as `%vars(missing=1, impute=1)`, fills a column’s
 missing values with the column mean and adds a paired `ms_*` flag
-marking the rows it filled. Those `ms_*` flags are themselves covariates
-here. It also means a yes/no variable can show a third value: 0, 1, or
-the mean. One real column reads `0.714`, the share of the cohort with
-hypertension, not any one patient’s status. That is expected, not a data
-error.
+marking the rows it filled. In R the `mi` job does the same in
+`imputed_mean`, with an `ms_*` column beside each variable it filled.
+Those `ms_*` flags are themselves covariates here. It also means a
+yes/no variable can show a third value: 0, 1, or the mean. One real
+column reads `0.714`, the share of the cohort with hypertension, not any
+one patient’s status. That is expected, not a data error.
 
 What changes in R is how these columns are read. In SAS they are numbers
 and enter the model as numbers. R can read them as factors instead, and
@@ -369,7 +472,11 @@ back to plain numbers, so the fit matches the SAS job.
 Code
 
 ``` r
-audit <- covariate_audit(d, unlist(COVARIATES))
+# `action` is what was done; a star marks what covariates_to_numeric() below did
+# without being asked. `next_step` is what should happen: None, Check (look, the
+# rule cannot tell) or Remove (it cannot be a covariate).
+audit <- hvtiRtemplates:::.audit_next_step(covariate_audit(d, unlist(COVARIATES)), d,
+                                           response = c(START, TIME, EVENT), id = .up$selection$id)
 knitr::kable(audit, row.names = FALSE)
 # Fail rather than fit a model whose covariates are not what the job specifies.
 if (any(grepl("^ERROR", audit$action))) {
@@ -389,19 +496,25 @@ invisible(hvtiRtemplates:::.missing_cases(d, START = START, TIME = TIME, EVENT =
 dd <- covariates_to_numeric(d[unique(c(START, TIME, EVENT, unlist(COVARIATES)))], unlist(COVARIATES))
 ```
 
-| variable | storage | n_levels | noninteger_levels | action          |
-|:---------|:--------|---------:|:------------------|:----------------|
-| age      | numeric |       63 | NA                | left as numeric |
-| creat_pr | numeric |      194 | NA                | left as numeric |
-| hx_chf   | integer |        2 |                   | left as numeric |
-| lvef     | numeric |       53 | NA                | left as numeric |
-| hx_dm    | integer |        2 |                   | left as numeric |
+| variable | storage | n_levels | noninteger_levels | action | next_step |
+|:---|:---|---:|:---|:---|:---|
+| age | numeric | 63 | NA | left as numeric | None: continuous. |
+| creat_pr | numeric | 194 | NA | left as numeric | None: continuous. |
+| hx_chf | integer | 2 |  | left as numeric | None: two values enter as one contrast, as a two-level factor would. |
+| lvef | numeric | 53 | NA | left as numeric | None: continuous. |
+| hx_dm | integer | 2 |  | left as numeric | None: two values enter as one contrast, as a two-level factor would. |
 
-Table 4: Covariate storage and the conversion applied
+Table 4: Covariate storage, the conversion applied (★ automatic) and
+what each column needs next
 
 One column can be genuinely categorical, and there a factor is the right
-call. The `action` column records what was done to each one. Read it
-before you read any coefficient.
+call. The `action` column records what was done to each one, and a ★
+marks an action taken automatically. The `next_step` column says what
+should happen next: a `Remove` is a column that cannot be a covariate,
+such as part of the response or the patient identifier, and a `Check` is
+one the rule cannot decide, such as a small whole-number column that may
+be a count or a set of categories. Read both before you read any
+coefficient.
 
 Code
 
@@ -413,26 +526,41 @@ Code
 # `male` and `female` are the case that got through a real screen: exact
 # complements, both offered, and 101 of 500 replicates selected BOTH. A design
 # holding both is singular, and nothing in the output said so.
-collinear <- pool_collinear_pairs(dd, unlist(COVARIATES))
+#
+# Reported from 0.90, not only at 0.99: a model with room for five covariates
+# spends one of them on a pair at 0.95 as surely as on a pair at 0.99, and
+# neither fit can say which of the two carries the effect.
+collinear <- pool_collinear_pairs(dd, unlist(COVARIATES), threshold = 0.90)
+collinear$tier <- cut(abs(collinear$r), c(0.90, 0.95, 0.99, Inf), right = FALSE,
+                      labels = c("0.90 to 0.95", "0.95 to 0.99", "0.99 or more"))
 if (nrow(collinear)) {
   knitr::kable(collinear, row.names = FALSE, digits = 4)
 } else {
-  knitr::kable(data.frame(result = "no candidate pair reaches |r| = 0.99"))
+  knitr::kable(data.frame(result = "no candidate pair reaches |r| = 0.90"))
 }
 ```
 
 | result                                 |
 |:---------------------------------------|
-| no candidate pair reaches \|r\| = 0.99 |
+| no candidate pair reaches \|r\| = 0.90 |
 
-Table 5: Candidate pairs at \|r\| \>= 0.99
+Table 5: Candidate pairs at \|r\| \>= 0.90, in three tiers
 
 An exact `complement` is a coding duplicate and one of the pair should
 simply not be a candidate. A high correlation between genuinely
 different measurements is a judgment call about what the model can
-identify — make it here, not after reading a coefficient.
+identify — make it here, not after reading a coefficient. The `tier`
+says how close a pair is. At 0.99 or more the two are one variable as
+far as the model can tell. Below that the model can fit both, but the
+data say little about how to divide the effect between them, and a
+selection that keeps few covariates is the case where that matters most.
 
 ## Phases
+
+The `hz` job’s fit, which this model builds on, printed as that job’s
+Estimates for Model Parameters: each phase’s rate and shapes on their
+natural scale, with `Fixed?` saying whether `hz` held them. Every shape
+below enters this model at the value shown, and stage 1 holds it there.
 
 Code
 
@@ -454,25 +582,25 @@ make_phases <- function(hold_shapes) {
   # and stage 1 fit the same model.
   hvtiRtemplates:::.hold_hz_shapes(p, coef(hz_fit))
 }
-knitr::kable(data.frame(
-  parameter = names(coef(hz_fit)),
-  from_hz   = unname(coef(hz_fit))
-), digits = 6)
+knitr::kable(hvtiRtemplates:::.hz_estimates_display(hvtiRtemplates:::.hz_estimates(hz_fit)), align = "lllr",
+             row.names = FALSE)
 ```
 
-| parameter        |   from_hz |
-|:-----------------|----------:|
-| early.log_mu     | -3.547533 |
-| early.log_t_half | -5.413998 |
-| early.nu         |  2.693648 |
-| early.m          | -0.219787 |
-| late.log_mu      | -2.566396 |
-| late.log_tau     |  0.000000 |
-| late.gamma       |  1.000000 |
-| late.alpha       |  1.000000 |
-| late.eta         |  0.880007 |
+| Phase  | Parameter | Fixed? |  Estimate |
+|:-------|:----------|:-------|----------:|
+| Early: | DELTA     | Yes    |         0 |
+|        | THALF     | No     | 0.0044538 |
+|        | NU        | No     |  2.693648 |
+|        | M         | No     | -0.219787 |
+|        | MUE       |        | 0.0287956 |
+| Late:  | TAU       | Yes    |         1 |
+|        | GAMMA     | Yes    |         1 |
+|        | ALPHA     | Yes    |         1 |
+|        | ETA       | No     | 0.8800072 |
+|        | MUL       |        | 0.0768119 |
 
-Table 6: Shape parameters inherited from the hz job
+Table 6: Shape parameters inherited from the hz job, as its Estimates
+for Model Parameters
 
 ## Fitting
 
@@ -582,6 +710,9 @@ stage1 <- fit_env$stage1
 stage2 <- fit_env$stage2
 
 if (!is.null(old_seed)) .GlobalEnv$.Random.seed <- old_seed
+# The final pass fills these in the Pooling section: a fit to each imputation, and their pool.
+imputation_fits <- NULL
+pool <- NULL
 ```
 
 Code
@@ -675,7 +806,116 @@ with.
 Code
 
 ``` r
-reported <- stage1   # Demo: stage2 if the table above favors it
+reported <- stage1   # Demo: stage2 if the table above favors it; the final pass pools the stage named here
+```
+
+## Pooling the imputations
+
+The final pass fits the model once to each copy in `IMPUTED`, the data
+an `mi` job filled M times, and pools the fits by Rubin’s rules. It is
+one model in every copy: the stage `reported` names above, started from
+that stage’s estimates. Stage 1 holds the shapes at the `hz` values, so
+only covariates and each phase’s mu are pooled; stage 2 frees the
+shapes, and they are pooled too. Only the covariates’ filled values
+differ between the copies, so the spread of an estimate across them is
+the uncertainty the filling adds, and the pooled standard error carries
+it. With `IMPUTED <- NULL` nothing is pooled, this section is empty, and
+the reported stage fit is the final model.
+
+Each copy must be `hz`’s cohort as `hz` read it: the same patients and
+outcome, made from the same registered datasets, and with every value
+the `mi` job did not flag as filled equal to `hz`’s. The render stops on
+any copy that is not.
+
+The pool is taken on the scale the parameters are estimated on, where
+each phase’s mu is a logarithm and each covariate a log hazard ratio.
+The pooled model replaces the reported fit above for everything that
+follows: the estimates, the calibration, and the `hm.rds` the `hs` jobs
+read. The stage fits above are on the data `hz` fitted and serve as the
+starting point.
+
+`fmi`, the fraction of missing information, is the share of a
+parameter’s variance that the filling contributes. A large one is an
+estimate the imputation moves; read it beside the per-imputation table,
+where that movement shows.
+
+Code
+
+``` r
+if (PASS != "final") {
+  cat("Not in this pass: the imputations are pooled by the final pass, `PASS <- \"final\"`.\n\n")
+} else if (is.null(IMPUTED)) {
+  cat("Nothing is pooled: `IMPUTED` is NULL, so the reported stage fit above is the final model.\n\n")
+} else {
+  .id <- attr(job_data$record, "selection")$id
+  # The imputed data were made from the datasets hz's data came from.
+  hvtiRtemplates:::.hm_check_imputed_parents(.cfg, .up$selection$dataset, IMPUTED, .up$selection$join)
+  .stack <- hvtiRtemplates::read_job_data(.cfg, dataset = IMPUTED, id_col = .id, key_cols = c(.id, ".imp"),
+                                          imputation_col = ".imp")
+  .provenance_data <- c(.provenance_data, list(.stack$provenance))
+  .covs <- unique(unlist(COVARIATES))
+  # Each copy's rows in d's order, checked to be hz's patients with hz's outcome and observed values.
+  .copies <- hvtiRtemplates:::.hm_imputations(d, .stack$data, .id, attr(.stack$record, "selection")$imputation,
+                                              outcome = c(START, TIME, EVENT, WEIGHT), covariates = .covs)
+  cat(hvtiRtemplates:::.hm_imputation_count(length(.copies), attr(.copies, "incomplete")), "\n\n")
+  # The model the edit-reported chunk chose, refitted on each copy from that stage's estimates.
+  .stage <- hvtiRtemplates:::.hm_pooled_stage(reported, stage1, stage2)
+  .start <- if (.stage == "stage1") stage1 else stage2
+  old_seed <- if (exists(".Random.seed", .GlobalEnv)) .GlobalEnv$.Random.seed else NULL
+  set.seed(20260827)
+  # Each fit runs in an environment holding only its own data, as the stage fits do, so a
+  # saved fit carries no patient identifier. The response columns are fit_env$dd's.
+  imputation_fits <- lapply(.copies, function(copy) {
+    env <- new.env(parent = globalenv())
+    env$dd <- fit_env$dd
+    env$dd[.covs] <- covariates_to_numeric(copy[.covs], .covs)
+    env$form <- fit_env$form
+    env$phases <- if (.stage == "stage1") fit_env$ph1 else fit_env$ph2
+    env$ctl <- if (.stage == "stage1") fit_env$ctl1 else fit_env$ctl2
+    env$wts <- fit_env$wts
+    env$theta0 <- .start$fit$theta
+    environment(env$form) <- env
+    for (p in names(env$phases)) environment(env$phases[[p]]$formula) <- env
+    local({
+      fit <- suppressWarnings(
+        hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
+               control = ctl)
+      )
+    }, envir = env)
+    env$fit
+  })
+  if (!is.null(old_seed)) .GlobalEnv$.Random.seed <- old_seed
+  hvtiRtemplates:::.hm_check_imputation_fits(imputation_fits)
+  # Barnard and Rubin's degrees of freedom, with the complete data's taken as the rows less the free parameters.
+  pool <- hvtiRtemplates:::.rubin_pool(imputation_fits,
+                                       dfcom = nrow(fit_env$dd) - sum(!as.logical(.start$fit$fixed_mask)))
+  reported <- hvtiRtemplates:::.hm_pooled_fit(imputation_fits, pool, .stage)
+}
+```
+
+Nothing is pooled: `IMPUTED` is NULL, so the reported stage fit above is
+the final model.
+
+Code
+
+``` r
+# unnumbered: each table is a child chunk with its own label and caption, shown only by the final pass
+if (PASS == "final" && !is.null(pool)) {
+  pooled_table <- pool$table
+  pooled_table$p <- hvtiRtemplates:::.format_p(pooled_table$p)
+  per_imputation <- hvtiRtemplates:::.hm_imputation_estimates(pool)
+  .fence <- strrep("`", 3)
+  .child <- function(label, cap, code) {
+    cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), paste0("#| label: ", label),
+                                   paste0("#| tbl-cap: ", encodeString(cap, quote = "\"")), code, .fence),
+                          envir = environment(), quiet = TRUE), sep = "\n")
+  }
+  .child("tbl-pooled", paste0("Free parameters pooled over ", pool$m, " imputations by Rubin's rules, with ",
+                              "Barnard-Rubin degrees of freedom and the fraction of missing information"),
+         "knitr::kable(pooled_table, digits = 4, row.names = FALSE)")
+  .child("tbl-imputation-estimates", "Each imputation's estimate of each free parameter, beside the pooled one",
+         "knitr::kable(per_imputation, digits = 4, row.names = FALSE)")
+}
 ```
 
 Code
@@ -715,6 +955,71 @@ if (length(.no_se)) {
 
 ## Estimates
 
+### Model Specifications
+
+The model as PROC HAZARD’s listing states it before the final fit, one
+row per shape and rate of each phase, laid out as the `hz` job’s table
+of the same name. `Specified` is the `hz` estimate this job takes, and
+`Used` the value the reported fit is started from, with a `*` where the
+two differ. Stage 1 is given no start: its shapes are held at the `hz`
+estimates, and TemporalHazard starts each rate at 0.1, so the rates
+carry a `*`. Stage 2 starts from stage 1’s estimates. The final pass
+refits the stage it pools on each imputation from that stage’s
+estimates, and `Used` shows them. `Estimated?` is `No` for a shape the
+reported fit holds at its `hz` value, as SAS’s
+`fixthalf fixnu fixm fixeta` do; each phase’s rate is always estimated.
+With `conserve = TRUE` in the fit’s control, Conservation of Events also
+rescales the rates inside the fit, which TemporalHazard does not report,
+so `Used` is the start before that, without the `#` SAS adds. Of
+`n_starts` restarts, `Used` is the first, the one not perturbed. The
+covariates are not listed here: they appear, each in its phase, in the
+Parameter Estimate Summary below.
+
+Code
+
+``` r
+# The pooled model is the stage the edit-reported chunk named, refitted on each imputation.
+.stage <- if (!is.null(reported$fit$pooled)) reported$fit$pooled$stage else
+  hvtiRtemplates:::.hm_pooled_stage(reported, stage1, stage2)
+.phases_reported <- if (is.null(reported$fit$phases)) reported$spec$phases else reported$fit$phases
+# The start each path hands hazard(): the pool refits from the pooled stage's own estimates
+# (fit-imputations), stage 2 from stage 1's (edit-fit), and stage 1, given none, from
+# TemporalHazard's assembled start, its shapes held at hz's.
+.theta_of <- function(f) stats::setNames(f$fit$theta, names(coef(f)))
+.used <- if (!is.null(reported$fit$pooled)) {
+  .theta_of(if (.stage == "stage1") stage1 else stage2)
+} else if (.stage == "stage2") {
+  .theta_of(stage1)
+} else {
+  hvtiRtemplates:::.hm_model_start(fit_env$ph1)
+}
+model_spec <- hvtiRtemplates:::.hz_model_spec(.phases_reported, coef(hz_fit), .used)
+knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrllr", row.names = FALSE)
+```
+
+| Phase  | Parameter | Specified |      Used | Theta        | Estimated? | Starting Value |
+|:-------|:----------|----------:|----------:|:-------------|:-----------|---------------:|
+| Early: | DELTA     |         0 |         0 | E1           | No         |                |
+|        | THALF     | 0.0044538 | 0.0044538 | E2           | No         |                |
+|        | NU        |  2.693648 |  2.693648 | E3           | No         |                |
+|        | M         | -0.219787 | -0.219787 | E4           | No         |                |
+|        | MUE       | 0.0287956 |    0.1 \* | E0 = Ln(muE) | Yes        |      -2.302585 |
+| Late:  | TAU       |         1 |         1 | L1           | No         |                |
+|        | GAMMA     |         1 |         1 | L2           | No         |                |
+|        | ALPHA     |         1 |         1 | L3           | No         |                |
+|        | ETA       | 0.8800072 | 0.8800072 | L4           | No         |                |
+|        | MUL       | 0.0768119 |    0.1 \* | L0 = Ln(muL) | Yes        |      -2.302585 |
+
+Table 9: Model Specifications. \* The value used is different from the
+value specified.
+
+### Covariate effects per interquartile range
+
+Not a table the listing prints. Each covariate’s coefficient, its
+standard error, the spread between its quartiles as fitted, and the
+hazard ratio across that spread, so effects measured in different units
+can be compared. Within each phase the largest effect comes first.
+
 Code
 
 ``` r
@@ -733,6 +1038,7 @@ iqr_of <- function(v) {
 iqr <- vapply(cov_names, iqr_of, numeric(1))
 
 est <- data.frame(
+  phase     = sub("[.].*$", "", cov_names),
   parameter = cov_names,
   estimate  = unname(cf[cov_names]),
   se        = unname(se[cov_names]),
@@ -743,29 +1049,46 @@ est <- data.frame(
                              exp(cf[cov_names] * iqr), NA_real_)),
   row.names = NULL
 )
-knitr::kable(est[order(-abs(est$estimate)), ], digits = 6, row.names = FALSE)
+# Each phase's covariates together, in the fit's phase order, and within a phase
+# the largest effect first. Effect is the hazard ratio per IQR, either side of
+# 1: a raw coefficient's size depends on its covariate's units, so a creatinine
+# in mg/dL would outrank an age in years for no reason but the scale. A
+# covariate with no IQR to scale by follows the rest of its phase.
+est <- est[order(match(est$phase, unique(est$phase)), -abs(log(est$hr_per_iqr)), -abs(est$estimate)), ]
+knitr::kable(est, digits = 6, row.names = FALSE)
 ```
 
-| parameter      |  estimate |       se |   iqr | hr_per_iqr |
-|:---------------|----------:|---------:|------:|-----------:|
-| early.creat_pr |  0.829187 | 0.780794 |  0.45 |   1.452279 |
-| late.hx_chf    |  0.711530 | 0.115154 |  1.00 |   2.037106 |
-| late.hx_dm     |  0.434894 | 0.117156 |  0.00 |         NA |
-| early.hx_chf   |  0.276375 | 0.682477 |  1.00 |   1.318342 |
-| early.age      |  0.085443 | 0.023596 | 16.00 |   3.923918 |
-| late.age       |  0.039193 | 0.004666 | 16.00 |   1.872152 |
-| late.lvef      | -0.019311 | 0.005407 | 14.00 |   0.763107 |
+| phase | parameter      |  estimate |       se |   iqr | hr_per_iqr |
+|:------|:---------------|----------:|---------:|------:|-----------:|
+| early | early.age      |  0.085443 | 0.023596 | 16.00 |   3.923918 |
+| early | early.creat_pr |  0.829187 | 0.780794 |  0.45 |   1.452279 |
+| early | early.hx_chf   |  0.276375 | 0.682477 |  1.00 |   1.318342 |
+| late  | late.hx_chf    |  0.711530 | 0.115154 |  1.00 |   2.037106 |
+| late  | late.age       |  0.039193 | 0.004666 | 16.00 |   1.872152 |
+| late  | late.lvef      | -0.019311 | 0.005407 | 14.00 |   0.763107 |
+| late  | late.hx_dm     |  0.434894 | 0.117156 |  0.00 |         NA |
 
-Table 9: Covariate estimates with standard errors and hazard ratios per
-interquartile range, largest first
+Table 10: Covariate estimates with standard errors and hazard ratios per
+interquartile range, by phase, the largest effect per IQR first
 
-### As the SAS listing prints them
+### Parameter Estimate Summary
 
-The three tables a `%final` step’s listing printed for the final model:
-its Parameter Estimate Summary, then the asymptotic covariance and
-correlation matrices. They are how a fit is checked against the SAS one,
-parameter by parameter, and the correlations say which estimates the
-data cannot separate.
+The tables a `%final` step’s listing prints for the final model, in its
+layout: this summary, the Estimates for Model Parameters, then the
+asymptotic covariance and correlation matrices. They are how the fit is
+checked against the SAS one, parameter by parameter.
+
+One row per estimated parameter, each phase’s shapes and rate first,
+then its covariates. A shape or rate is named by its theta, as in the
+Model Specifications above, so `E0` is the logarithm of the early
+phase’s rate `MUE` and `L4` of the late phase’s `ETA`; a covariate by
+its column, with the column’s label where the data has one. `Estimate`
+and `Std error` are on that fitted scale, `Z` is their ratio, and
+`Prob>|Z|` its two-sided Wald P value. For a covariate that tests its
+coefficient against zero. For a shape on a log scale it asks whether the
+size of the shape differs from 1, and says whether the data determine
+it. A shape held at the `hz` estimate is not estimated and does not
+appear.
 
 Code
 
@@ -819,23 +1142,61 @@ theta_sas <- data.frame(
 )
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
-knitr::kable(theta_sas, digits = c(0, 0, 0, 0, 6, 6, 3, 4), row.names = FALSE)
+knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas), row.names = FALSE)
 ```
 
-| phase | parameter | label | scale       |   estimate |       se |       z |      p |
-|:------|:----------|:------|:------------|-----------:|---------:|--------:|-------:|
-| early | E0        |       | ln(mu)      | -10.441027 | 2.153236 |  -4.849 | 0.0000 |
-| early | age       |       | coefficient |   0.085443 | 0.023596 |   3.621 | 0.0003 |
-| early | creat_pr  |       | coefficient |   0.829187 | 0.780794 |   1.062 | 0.2882 |
-| early | hx_chf    |       | coefficient |   0.276375 | 0.682477 |   0.405 | 0.6855 |
-| late  | L0        |       | ln(mu)      |  -4.325114 | 0.421361 | -10.265 | 0.0000 |
-| late  | age       |       | coefficient |   0.039193 | 0.004666 |   8.399 | 0.0000 |
-| late  | hx_chf    |       | coefficient |   0.711530 | 0.115154 |   6.179 | 0.0000 |
-| late  | lvef      |       | coefficient |  -0.019311 | 0.005407 |  -3.571 | 0.0004 |
-| late  | hx_dm     |       | coefficient |   0.434894 | 0.117156 |   3.712 | 0.0002 |
+| Phase  | Parameter | Estimate  | Std error | Z       | Prob\>\|Z\| |
+|:-------|:----------|:----------|:----------|:--------|:------------|
+| Early: | E0        | -10.44103 | 2.153236  | -4.849  | \<.0001     |
+|        | age       | 0.0854432 | 0.0235957 | 3.621   | 0.0003      |
+|        | creat_pr  | 0.8291865 | 0.7807941 | 1.062   | 0.2882      |
+|        | hx_chf    | 0.2763749 | 0.6824771 | 0.405   | 0.6855      |
+| Late:  | L0        | -4.325114 | 0.4213612 | -10.265 | \<.0001     |
+|        | age       | 0.039193  | 0.0046664 | 8.399   | \<.0001     |
+|        | hx_chf    | 0.71153   | 0.1151537 | 6.179   | \<.0001     |
+|        | lvef      | -0.019311 | 0.0054071 | -3.571  | 0.0004      |
+|        | hx_dm     | 0.4348939 | 0.1171565 | 3.712   | 0.0002      |
 
-Table 10: Free parameters of the reported fit, by phase, on the scale
-PROC HAZARD estimates them, with Wald Z and p
+Table 11: Parameter Estimate Summary
+
+### Estimates for Model Parameters
+
+Each phase’s rate and shapes on their natural scale, as the `hz` job
+prints them: `MUE`, `MUC` and `MUL` the rates, `THALF` the early phase’s
+half-time in the units of TIME, with its `RHO` beneath it, and `NU`,
+`M`, `TAU`, `GAMMA`, `ALPHA` and `ETA` the shapes. `Fixed?` says whether
+the reported fit held the shape at its `hz` value; a rate has none, as
+in the listing. Set beside the `hz` table under Phases above, the rates
+show how far the covariates moved each phase’s baseline.
+
+Code
+
+``` r
+model_est <- hvtiRtemplates:::.hz_estimates(reported)
+knitr::kable(hvtiRtemplates:::.hz_estimates_display(model_est), align = "lllr", row.names = FALSE)
+```
+
+| Phase  | Parameter | Fixed? |  Estimate |
+|:-------|:----------|:-------|----------:|
+| Early: | DELTA     | Yes    |         0 |
+|        | THALF     | Yes    | 0.0044538 |
+|        | NU        | Yes    |  2.693648 |
+|        | M         | Yes    | -0.219787 |
+|        | MUE       |        | 2.921e-05 |
+| Late:  | TAU       | Yes    |         1 |
+|        | GAMMA     | Yes    | 0.8800072 |
+|        | ALPHA     | Yes    |         1 |
+|        | ETA       | Yes    |         1 |
+|        | MUL       |        |  0.013232 |
+
+Table 12: Estimates for Model Parameters
+
+### Covariance and correlation
+
+The listing’s asymptotic covariance and correlation matrices of the
+estimated parameters, on the scale and in the order of the Parameter
+Estimate Summary, each labeled by its phase. Two estimates correlated
+near +1 or -1 are one quantity the data cannot separate.
 
 Code
 
@@ -862,7 +1223,7 @@ knitr::kable(V_sas, digits = 6)
 | late.lvef | 0.000052 | 0.000000 | -0.000023 | -0.000056 | -0.001545 | 0.000000 | 0.000272 | 0.000029 | -0.000004 |
 | late.hx_dm | 0.002737 | -0.000020 | -0.001243 | 0.001388 | -0.002955 | -0.000004 | -0.000277 | -0.000004 | 0.013726 |
 
-Table 11: Asymptotic variance-covariance matrix of the free parameters,
+Table 13: Asymptotic variance-covariance matrix of the free parameters,
 on the scale of the table above
 
 Code
@@ -889,7 +1250,7 @@ knitr::kable(R_sas, digits = 4)
 | late.lvef | 0.0045 | -0.0019 | -0.0054 | -0.0152 | -0.6783 | -0.0113 | 0.4366 | 1.0000 | -0.0062 |
 | late.hx_dm | 0.0108 | -0.0074 | -0.0136 | 0.0174 | -0.0599 | -0.0071 | -0.0205 | -0.0062 | 1.0000 |
 
-Table 12: Asymptotic correlation matrix of the free parameters
+Table 14: Asymptotic correlation matrix of the free parameters
 
 ### Variables not in the model
 
@@ -946,7 +1307,8 @@ if (length(.unknown)) {
 }
 .unknown <- setdiff(unlist(.offer), names(d))
 if (length(.unknown)) {
-  stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".", call. = FALSE)
+  stop("CANDIDATES names columns the cohort does not have: ", paste(.unknown, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.unknown, names(d)), call. = FALSE)
 }
 .outside <- setdiff(unlist(.offer), .pool)
 if (length(.outside)) {
@@ -971,7 +1333,10 @@ if (!exists("hzr_score_candidates", envir = asNamespace("TemporalHazard"), inher
   not_in_model <- data.frame(note = "No candidate is left out of the model in any phase.")
 } else {
   .data <- cbind(fit_env$dd, .num[setdiff(.cand, names(fit_env$dd))])
-  not_in_model <- hzr_score_candidates(reported, scope = .scope, data = .data)
+  # The pooled model of the final pass carries the first imputation's rows, not
+  # these, so the candidates are scored against the stage it pools, fitted here.
+  .scored <- if (is.null(pool)) reported else if (.stage == "stage1") stage1 else stage2
+  not_in_model <- hzr_score_candidates(.scored, scope = .scope, data = .data)
   not_in_model$p_value <- hvtiRtemplates:::.format_p(not_in_model$p_value)
 }
 ```
@@ -1001,8 +1366,54 @@ knitr::kable(not_in_model, digits = 6, row.names = FALSE)
 | early | hx_dm    | -0.720329 |  0.666803 | -1.080273 | .3      | 1.166991 | NA     |
 | late  | creat_pr |  0.293069 |  0.133116 |  2.201599 | .028    | 4.847037 | NA     |
 
-Table 13: Variables not in the final model, scored against it by phase,
+Table 15: Variables not in the final model, scored against it by phase,
 with Q statistics
+
+### `bh`’s ranking beside the model
+
+The check pass reads the ranking `bh` saved, `bh-ranking.rds`: how often
+the bootstrap screen selected each candidate, by phase, on the data `hz`
+fitted. It is printed beside the covariates this pass fits so the choice
+can be made with it in hand. It informs the choice and does not make it:
+a candidate the screen retained is in the model only when `COVARIATES`
+names it.
+
+Code
+
+``` r
+# unnumbered: the ranking is a child chunk with its own label and caption, since the caption names the replicates
+if (PASS != "check") {
+  cat("Not in this pass: `bh`'s ranking is printed by the check pass, `PASS <- \"check\"`.\n\n")
+} else {
+  .ranking_path <- set_path("estimates", "bh-ranking.rds")
+  if (!file.exists(.ranking_path)) {
+    stop("The check pass prints bh's ranking, and there is no ", basename(.ranking_path), " in this set. Render the ",
+         "bh job, after its runner has run, then render this pass again.", call. = FALSE)
+  }
+  # The file is written out, not the name above, so the job's run sheet sees that this pass reads bh's ranking.
+  .ranking_read <- hvtiRtemplates:::.read_handoff(set_path("estimates", "bh-ranking.rds"), "bootstrap-ranking", .cfg,
+                                                  "the bh job")
+  hvtiRtemplates:::.check_ranking_data(.ranking_read$lineage, .hz_read$lineage)
+  # The ranking's own lineage comes with it, so this report names the bootstrap bag and chunks behind it.
+  .provenance_data <- c(.provenance_data, .ranking_read$lineage$data)
+  .provenance_artifacts <- c(.provenance_artifacts, .ranking_read$lineage$artifacts, list(.ranking_read$record))
+  bh_ranking <- hvtiRtemplates:::.ranking_beside_model(.ranking_read$value$ranking, COVARIATES)
+  if (!.ranking_read$value$complete) {
+    cat("::: {.callout-warning}\n`bh`'s pool was incomplete when it was rendered: this ranking is provisional.\n:::\n\n")
+  }
+  bh_ranking$pct <- round(bh_ranking$pct, 1)
+  .ranking_cap <- paste0("bh's ranking over ", .ranking_read$value$n_boot, " replicates, retained at ",
+                         .ranking_read$value$retain_pct, "%, beside this pass's covariates")
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), "#| label: tbl-bh-ranking",
+                                 paste0("#| tbl-cap: ", encodeString(.ranking_cap, quote = "\"")),
+                                 "knitr::kable(bh_ranking, row.names = FALSE, digits = 3)", .fence),
+                        envir = environment(), quiet = TRUE), sep = "\n")
+}
+```
+
+Not in this pass: `bh`’s ranking is printed by the check pass,
+`PASS <- "check"`.
 
 ## Selection
 
@@ -1044,8 +1455,14 @@ Code
   cat("\n")
 }
 sel_rds   <- set_path("estimates", "hm-selection.rds")
+# The screen belongs to the first pass. A later pass fits the COVARIATES the
+# analyst chose against bh's ranking, and printing the first pass's screen
+# beside them would read as though it had selected them.
+.sel_used <- PASS == "first" && file.exists(sel_rds)
 
-if (!file.exists(sel_rds)) {
+if (PASS != "first") {
+  cat("Not in this pass: the selection runner's screen is printed by the first pass, `PASS <- \"first\"`.\n\n")
+} else if (!file.exists(sel_rds)) {
   not_run <- data.frame(
     selection = "not run",
     how       = paste0("Run hm.", SUBJECT, ".", TYPE, ".runner.R, the companion selection runner, which writes ",
@@ -1057,7 +1474,7 @@ if (!file.exists(sel_rds)) {
   .child("tbl selection not run", "Selection has not been run", "knitr::kable(not_run)")
 } else {
   .selection_read <- hvtiRtemplates:::.read_handoff(
-    sel_rds, "selection", hvtiRutilities::study_config(start = .root), "the companion hm selection runner"
+    sel_rds, "selection", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the companion hm selection runner"
   )
   sel <- .selection_read$value
   .provenance_data <- c(.selection_read$lineage$data, .provenance_data)
@@ -1135,17 +1552,8 @@ if (!file.exists(sel_rds)) {
 }
 ```
 
-Code
-
-``` r
-knitr::kable(not_run)
-```
-
-| selection | how | slentry | slstay | max_steps |
-|:---|:---|---:|---:|---:|
-| not run | Run hm.dead_segments.hz.runner.R, the companion selection runner, which writes hm-selection.rds | 0.1 | 0.07 | 50 |
-
-Table 14: Selection has not been run
+Not in this pass: the selection runner’s screen is printed by the first
+pass, `PASS <- "first"`.
 
 Code
 
@@ -1170,7 +1578,7 @@ Code
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
   cat("\n")
 }
-if (file.exists(sel_rds)) {
+if (.sel_used) {
   sel <- .selection_read$value
   # A screen that admitted nothing is a real outcome, not a broken run: it says
   # no candidate cleared the entry level. Report that and skip the check, since
@@ -1232,7 +1640,7 @@ Code
                         envir = parent.frame(), quiet = TRUE), sep = "\n")
   cat("\n")
 }
-if (file.exists(sel_rds)) {
+if (.sel_used) {
   sel <- .selection_read$value
   al  <- if (is.null(sel$concept_aliases)) character(0) else sel$concept_aliases
   cr  <- selection_crowding(sel$selected, aliases = al)
@@ -1264,7 +1672,15 @@ Code
 
 # An event at a time of zero, fitted on (0, one day], is counted here at one day:
 # hzr_deciles() and hzr_gof() take only a right-censored response. The model is not refitted.
-dec <- hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
+# The final pass groups by each patient's prediction averaged over the imputations,
+# on the log scale, each imputation's predicted from the pooled estimates.
+dec <- if (is.null(pool)) {
+  hzr_deciles(hvtiRtemplates:::.right_censored_fit(reported), time = DECILE_TIME, groups = 10)
+} else {
+  .at_pool <- lapply(imputation_fits, function(f) hvtiRtemplates:::.hm_pooled_fit(list(f), pool, .stage))
+  hvtiRtemplates:::.hm_pooled_deciles(lapply(.at_pool, hvtiRtemplates:::.right_censored_fit), time = DECILE_TIME,
+                                      groups = 10)
+}
 
 # print(), NOT knitr::kable(). The print method carries the OVERALL chi-square,
 # its degrees of freedom and its p value -- the one number that answers "does
@@ -1302,7 +1718,7 @@ print(dec)
 
     Overall: chi-sq = 17.8 on 9 df, p = 0.0381 
 
-Table 15: Observed against expected events in ten groups of predicted
+Table 16: Observed against expected events in ten groups of predicted
 risk
 
 A group where observed and expected diverge is a region of risk the
@@ -1342,6 +1758,7 @@ Code
 # factors the screen may have overlooked -- that statistic has no R equivalent
 # yet, so this checks the FIT rather than the omitted variables. Stated, rather
 # than presented as the same thing.
+# In the final pass `reported` is the pooled model, and this reads it on the first imputation's rows.
 gof <- hzr_gof(hvtiRtemplates:::.right_censored_fit(reported))
 knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
                                            "cum_observed", "cum_expected",
@@ -1362,7 +1779,7 @@ knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
 | 34.426 | 0.23065 |  0.19491 |          406 |     405.1905 | -0.80952 |
 | 34.604 | 0.23065 |  0.19348 |          406 |     406.0000 | -0.00005 |
 
-Table 16: Observed vs parametric, last ten event times
+Table 17: Observed vs parametric, last ten event times
 
 ## Save
 
@@ -1370,9 +1787,12 @@ Code
 
 ``` r
 # `hs` builds patient-level predictions from this model and `bh` bootstraps
-# this screen, both by set.
+# this screen, both by set. Each pass saves its own file, named in the pass
+# chunk; only the final pass writes the hm.rds the hs jobs read.
+# The final pass adds the fit to each imputation and the pool: `reported` is then the pooled model.
 hm_art <- list(reported = reported, stage1 = stage1, stage2 = stage2,
-               covariates = COVARIATES, audit = audit, deciles = dec)
+               covariates = COVARIATES, audit = audit, deciles = dec, pass = PASS,
+               imputations = imputation_fits, pool = pool)
 hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   hm_art,
   data = .provenance_data,
@@ -1385,16 +1805,24 @@ hm_art <- hvtiRtemplates:::.attach_handoff_lineage(
   # hz's record, which hs rebuilds its rows from.
   selection = .up$selection
 )
-saveRDS(hm_art, set_path("estimates", "hm.rds"))
+# Each file is written out, not computed, so the job's run sheet can see which
+# pass saves the hm.rds the hs jobs read.
+if (PASS == "final") {
+  saveRDS(hm_art, set_path("estimates", "hm.rds"))
+} else if (PASS == "check") {
+  saveRDS(hm_art, set_path("estimates", "hm-check.rds"))
+} else {
+  saveRDS(hm_art, set_path("estimates", "hm-first.rds"))
+}
 ```
 
 ## About this run
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:06:38 EST |
-|  | Ended | 2026-12-05 09:07:23 EST |
-|  | Duration | 45 s |
+| Run | Started | 2026-12-11 03:22:42 EST |
+|  | Ended | 2026-12-11 03:23:26 EST |
+|  | Duration | 44 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1402,14 +1830,14 @@ saveRDS(hm_art, set_path("estimates", "hm.rds"))
 |  | Template | hm |
 |  | Subject | dead_segments |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `segments` | Version file | segments_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `segments` | Version file | segments_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | segments.rds |
 |  | Rows kept | 1,823 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | bdbfaba0795e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead_segments-hz/hz.rds` (hazard-shape-model), rendered 2026-12-05 09:06:09 -0500, data segments_20261205.parquet |
+| Upstream | Handoff | `dead_segments-hz/hz.rds` (hazard-shape-model), rendered 2026-12-11 03:22:04 -0500, data segments_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, numDeriv 2016.8-1.1, hvtiPlotR 2.8.26 |
+|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, numDeriv 2016.8-1.1, hvtiPlotR 2.8.28 |

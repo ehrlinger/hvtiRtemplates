@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:08
+2026-12-11 03:24
 
 Fits a linear mixed model to a continuous response measured repeatedly
 on each patient, as PROC MIXED did with a REPEATED or RANDOM statement,
@@ -34,8 +34,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `echo` `echo_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 Code
 
@@ -131,7 +131,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = FALSE,
@@ -153,7 +153,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261205.parquet) |
+| Source              | dataset `echo` (echo_20261211.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -551,8 +551,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 
 | Group           | Item           | Value                               |
 |:----------------|:---------------|:------------------------------------|
-| Run             | Started        | 2026-12-05 09:08:38 EST             |
-|                 | Ended          | 2026-12-05 09:08:38 EST             |
+| Run             | Started        | 2026-12-11 03:24:41 EST             |
+|                 | Ended          | 2026-12-11 03:24:41 EST             |
 |                 | Duration       | 1 s                                 |
 |                 | Status         | final                               |
 |                 | Rendered by    | gallery                             |
@@ -561,13 +561,13 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 |                 | Template       | mm                                  |
 |                 | Subject        | lvef                                |
 |                 | Type           | mixed                               |
-|                 | hvtiRtemplates | 1.7.1                               |
-| Dataset `echo`  | Version file   | echo_20261205.parquet               |
-|                 | Version date   | 2026-12-05                          |
+|                 | hvtiRtemplates | 1.7.4                               |
+| Dataset `echo`  | Version file   | echo_20261211.parquet               |
+|                 | Version date   | 2026-12-11                          |
 |                 | Source file    | echo.rds                            |
 |                 | Rows kept      | 1,180 rows on 300 patients          |
 |                 | WHERE          | none                                |
 |                 | sha256         | 96a19e865571                        |
 |                 | Manifest       | current                             |
 | Reproducibility | renv           | not active                          |
-|                 | Packages       | nlme 3.1-172, hvtiRutilities 1.5.31 |
+|                 | Packages       | nlme 3.1-172, hvtiRutilities 1.5.32 |

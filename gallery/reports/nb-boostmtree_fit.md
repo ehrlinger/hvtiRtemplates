@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:09
+2026-12-11 03:25
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -35,7 +35,7 @@ TYPE    <- "boost"
 # 2.0.8 added the progress = argument and the lower worker memory this job relies on.
 if (!requireNamespace("boostmtree", quietly = TRUE) || utils::packageVersion("boostmtree") < "2.0.13") {
   stop("This job needs boostmtree >= 2.0.13 from the CCF fork. Install it with\n",
-       "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.13-ccf\")\n",
+       "  remotes::install_github(\"ehrlinger/boostmtree_src\", subdir = \"boostmtree\", ref = \"v2.0.15-ccf\")\n",
        "then re-render.", call. = FALSE)
 }
 # ggBoostedTrees 0.10.3 fixes boost_shadow(), which in 0.10.2 refused every labeled
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `echo` `echo_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -145,6 +145,22 @@ JOIN <- NULL
 JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
+
+# Missing predictors. By default this job fills them once, before the fit, with
+# randomForestSRC::impute() on one row per patient (the row boostmtree uses),
+# seeded by SEED, and reports how many it filled. Left to the fit instead, each
+# tree would impute them at random and every prediction, partial effect and
+# importance run would impute again, so a patient's fitted trajectory would
+# change between calls. The imputation uses the predictors only, not the
+# response, which pulls their associations with it toward zero.
+# EDIT, opt in to multiple imputation: render 00_datasets/mi.qmd (METHOD "rf"
+# or "mice"; it lets the outcome inform the draws), then set DATASET <-
+# "imputed_mi" with the visits in JOIN, IMPUTATION <- ".imp", and the completed
+# dataset to fit in IMPUTATION_USE. One completed dataset is fitted; fits are
+# not pooled across imputations. Any predictor mi.qmd left missing is filled
+# as above.
+IMPUTATION <- NULL
+IMPUTATION_USE <- 1
 
 # Demo: the response measured at each visit, and its kind: "continuous",
 # "binary", "ordinal" or "nominal".
@@ -271,11 +287,23 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
+# Stacked imputations repeat each visit once per imputation, so a row is unique on KEY and the imputation.
+if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
-                                          reduce = REDUCE, join_key_cols = JOIN_KEY)
+                                          reduce = REDUCE, join_key_cols = JOIN_KEY, imputation_col = IMPUTATION)
 d <- job_data$data
+if (!is.null(IMPUTATION)) {
+  IMPUTATION <- attr(job_data$record, "selection")$imputation
+  .m <- length(unique(d[[IMPUTATION]]))
+  if (!IMPUTATION_USE %in% d[[IMPUTATION]]) {
+    stop("IMPUTATION_USE = ", IMPUTATION_USE, " is not an imputation in ", IMPUTATION, ".", call. = FALSE)
+  }
+  d <- d[d[[IMPUTATION]] == IMPUTATION_USE, setdiff(names(d), IMPUTATION), drop = FALSE]
+  cat("This job fits imputation ", IMPUTATION_USE, " of ", .m, ". The fits are not pooled across imputations.\n",
+      sep = "")
+}
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
@@ -330,7 +358,9 @@ if (tolower(.time) %in% tolower(.identifier_cols)) {
 }
 .missing <- setdiff(c(.time, .response, .predictors), names(d))
 if (length(.missing)) {
-  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
 }
 d <- d[, c(.id, .time, .response, .predictors), drop = FALSE]
 # boostmtree imputes a missing predictor but cannot learn from a visit with no
@@ -345,11 +375,57 @@ if (length(.chr)) {
   d[.chr] <- lapply(d[.chr], factor)
   cat("Text predictors converted to factors: ", paste(.chr, collapse = ", "), "\n", sep = "")
 }
+# Missing predictors are filled once here (see IMPUTATION above). boostmtree
+# reads each patient's first visit, so that row is imputed, one per patient,
+# and each patient's imputed values fill only that patient's missing cells. A
+# column missing for every patient is left alone: boostmtree drops it. A
+# patient missing every other predictor has nothing to impute from, and
+# boostmtree drops such a patient too, so they are left out here, and counted.
+# randomForestSRC::impute() leaves a date column unfilled, so dates are
+# imputed as numbers and turned back into dates. It also drops a row with no
+# value at all, so imputed values are looked up by patient, never by position.
+.used <- .predictors[vapply(.predictors, function(v) !all(is.na(d[[v]][!duplicated(d[[.id]])])), logical(1L))]
+.first <- !duplicated(d[[.id]])
+.no_predictor <- d[[.id]][.first][rowSums(!is.na(d[.first, .used, drop = FALSE])) == 0L]
+# With no usable predictor at all, boostmtree's own error says so; nothing is dropped here.
+if (length(.used) && length(.no_predictor)) {
+  cat(length(.no_predictor), " patient(s) have no value for any predictor and are left out.\n", sep = "")
+  d <- d[!d[[.id]] %in% .no_predictor, , drop = FALSE]
+  .first <- !duplicated(d[[.id]])
+}
+.fill <- .used[vapply(.used, function(v) anyNA(d[[v]][.first]), logical(1L))]
+.imputed_counts <- NULL
+if (length(.fill)) {
+  .x <- d[.first, .used, drop = FALSE]
+  rownames(.x) <- as.character(d[[.id]][.first])
+  .dates <- names(.x)[vapply(.x, function(col) inherits(col, c("Date", "POSIXt")), logical(1L))]
+  .classes <- lapply(.x[.dates], function(col) col[0])
+  .x[.dates] <- lapply(.x[.dates], as.numeric)
+  .x <- withr::with_seed(SEED, randomForestSRC::impute(data = .x, verbose = FALSE))
+  for (v in .dates) .x[[v]] <- `attributes<-`(.x[[v]], attributes(.classes[[v]]))
+  .row <- match(as.character(d[[.id]]), rownames(.x))
+  if (anyNA(.row) || anyNA(.x[.fill])) {
+    stop("randomForestSRC::impute() did not return a complete row for every patient (",
+         sum(is.na(match(as.character(d[[.id]][.first]), rownames(.x)))), " missing; values left missing in: ",
+         paste(.fill[vapply(.x[.fill], anyNA, logical(1L))], collapse = ", "), ").", call. = FALSE)
+  }
+  .imputed_counts <- data.frame(predictor = .fill,
+                                patients = vapply(.fill, function(v) sum(is.na(d[[v]][.first])), integer(1L)),
+                                row.names = NULL)
+  .n_imputed <- sum(!stats::complete.cases(d[.first, .fill, drop = FALSE]))
+  for (v in .fill) {
+    .na <- is.na(d[[v]])
+    d[[v]][.na] <- .x[[v]][.row[.na]]
+  }
+  cat("Missing predictor values filled once by randomForestSRC::impute() (seed ", SEED, "), for ",
+      .n_imputed, " of ", sum(.first), " patients: ",
+      paste0(.imputed_counts$predictor, " ", .imputed_counts$patients, collapse = ", "), ".\n", sep = "")
+}
 ```
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261205.parquet) |
+| Source              | dataset `echo` (echo_20261211.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -440,10 +516,15 @@ if (K_SHADOW > 0) {
 # The fit runs for hours at study size. Started from the console, the Render button or a terminal,
 # it dies with the session, so a fit that will be computed is refused there: run the job with
 # hvtiRtemplates::run_job() instead. Once cached, the Render button and these chunks load it.
+# A smoke test, one fit (N_REFITS 0) with M at 100 or fewer, is let through: it checks the
+# data and predictors before the real fit. That is minutes at a few hundred patients (M = 50
+# took 4 on 379 operations); a much larger study may take longer. SENSITIVITY's grid has
+# its own guard below and is not a smoke test.
 for (.i in seq_along(.fit_names)) {
   if (.fitting[[.i]]) {
     hvtiRtemplates::guard_long_fit(.fit_names[[.i]], dir = CACHE_DIR,
-                                   why = "a cross-validated boostmtree fit takes hours at study size", refit = REFIT)
+                                   why = "a cross-validated boostmtree fit takes hours at study size", refit = REFIT,
+                                   short = isTRUE(M <= 100 && N_REFITS == 0))
   }
 }
 hvtiRtemplates::guard_memory(if (any(.fitting)) .need(CORES) else 0,
@@ -551,7 +632,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 131 | 0.9088354 | 50 to 200 | 0.9165013 |
+| l2 | lvef | 129 | 0.9088691 | 43 to 200 | 0.9166712 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -615,7 +696,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/7104d28232704091ac3e8903d9e2abb5.png)
+![](assets/4fca39d014f98435a71c1dadd2d72ad4.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -632,7 +713,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/56dee2753ea5fb34343a1335853b8868.png)
+![](assets/e0dfbdbe20acbc74964542ea17bb0712.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -649,7 +730,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/d528ba86db7f08bce40f886134209852.png)
+![](assets/94dd52d8deec0f35b5c0246a2be77e44.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -750,9 +831,9 @@ knitr::kable(data.frame(package = names(.versions), version = unname(.versions))
 
 | Package         | Version |
 |:----------------|:--------|
-| boostmtree      | 2.0.13  |
+| boostmtree      | 2.0.15  |
 | randomForestSRC | 3.10.0  |
-| ggBoostedTrees  | 0.10.3  |
+| ggBoostedTrees  | 0.10.4  |
 
 Table 4: Package versions the fit was grown with
 
@@ -779,9 +860,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:08:43 EST |
-|  | Ended | 2026-12-05 09:09:37 EST |
-|  | Duration | 54 s |
+| Run | Started | 2026-12-11 03:24:46 EST |
+|  | Ended | 2026-12-11 03:25:39 EST |
+|  | Duration | 53 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -789,9 +870,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Template | nb.boostmtree_fit |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `echo` | Version file | echo_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `echo` | Version file | echo_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | echo.rds |
 |  | Rows kept | 1,180 rows on 300 patients |
 |  | WHERE | none |
@@ -799,4 +880,4 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | boostmtree 2.0.13, ggBoostedTrees 0.10.3, hvtiRutilities 1.5.31 |
+|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.4, hvtiRutilities 1.5.32 |

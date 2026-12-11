@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:11
+2026-12-11 03:27
 
 Explains the forest the `rfc-fit` job in this set saved: which
 predictors drive it, and how.
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -168,7 +168,7 @@ if (!file.exists(.handoff)) {
   stop("No forest at ", .handoff, ". Render the rfc-fit job in this set first; ",
        "this job explains that forest and never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .forest_read <- hvtiRtemplates:::.read_handoff(.handoff, "forest", .cfg, "the rfc-fit job")
 forest <- .forest_read$value
 .provenance_data <- .forest_read$lineage$data
@@ -367,7 +367,7 @@ Code
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/cdc0ec7b0bfbece9791b6782baa13e43.png)
+![](assets/1d8b2a8d3b6fa75785ac4ee273617117.png)
 
 Figure 2: Predicted class probability against each selected predictor,
 as observed, one panel per predictor. Points are individual patients,
@@ -417,9 +417,9 @@ level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:11:52 EST |
-|  | Ended | 2026-12-05 09:11:57 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-11 03:27:47 EST |
+|  | Ended | 2026-12-11 03:27:52 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -427,13 +427,13 @@ level of a categorical one.
 |  | Template | rfc.explain |
 |  | Subject | complication |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-05 09:11:36 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-11 03:27:32 -0500, data built_20261211.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32 |

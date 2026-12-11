@@ -2239,7 +2239,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:18</p>
+      <p class="date">2026-12-11 03:46</p>
     </div>
   </div>
   
@@ -2251,7 +2251,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: vp.dependence 1.7.1 sha256:d6a7dedcdbb4edcd2a13c646016a823a48a4413f967dcd509342641b9370273b -->
+<!-- hvtiRtemplates: vp.dependence 1.7.4 sha256:90df0f00a306a17de7cc09d0187bb1b59343b7c487a9ab9eb824da37f05ae388 -->
 <p>Gallery job on the synthetic cohort: how the nine preoperative predictors the rf fits grow on depend on each other, with no outcome entered.</p>
 <!--
      dependence answers, and whether the outcome is entered among them.
@@ -2336,7 +2336,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>built</code> <code>built_20261205.parquet</code>, dated 2026-12-05 · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data <code>built</code> <code>built_20261211.parquet</code>, dated 2026-12-11 · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2501,7 +2501,7 @@ vertical-align: -.125em;
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The checksum of every dataset in manifest.yaml is checked before anything is</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># read, so a result can name the data that produced it. It stops on a mismatch.</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>hvtiRutilities<span class="sc">::</span><span class="fu">verify_manifest</span>(<span class="fu">file.path</span>(.root, <span class="st">&quot;manifest.yaml&quot;</span>))</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.needs_study_dataset</span>(DATASET, ANALYSIS_SET))</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>job_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">::</span><span class="fu">read_job_data</span>(.cfg, <span class="at">dataset =</span> DATASET, <span class="at">analysis_set =</span> ANALYSIS_SET,</span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">where =</span> WHERE, <span class="at">id_col =</span> ID, <span class="at">key_cols =</span> KEY, <span class="at">join =</span> JOIN, <span class="at">join_cols =</span> JOIN_VARS,</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">reduce =</span> REDUCE, <span class="at">join_key_cols =</span> JOIN_KEY, <span class="at">one_row_per_patient =</span> <span class="cn">TRUE</span>)</span>
@@ -2523,26 +2523,28 @@ vertical-align: -.125em;
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>.missing <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(.cols, <span class="fu">names</span>(d))</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.missing)) {</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Not in the data this job read: &quot;</span>, <span class="fu">paste</span>(.missing, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>.not_listed <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(ORDINAL, .cols)</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.not_listed)) {</span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;ORDINAL names variable(s) not in VARIABLES or OUTCOME: &quot;</span>, <span class="fu">paste</span>(.not_listed, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> d[, .cols, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.v <span class="cf">in</span> ORDINAL) {</span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>  .num <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">as.numeric</span>(<span class="fu">as.character</span>(d[[.v]])))</span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">any</span>(<span class="fu">is.na</span>(.num) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.na</span>(d[[.v]]))) {</span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(.v, <span class="st">&quot; is in ORDINAL but has values that are not numbers.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>  d[[.v]] <span class="ot">&lt;-</span> .num</span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>.chr <span class="ot">&lt;-</span> .cols[<span class="fu">vapply</span>(d[.cols], is.character, <span class="fu">logical</span>(<span class="dv">1</span>L))]</span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.chr)) {</span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  d[.chr] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(d[.chr], factor)</span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;Text variables converted to factors: &quot;</span>, <span class="fu">paste</span>(.chr, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>.analysis <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">kind =</span> <span class="st">&quot;unsupervised&quot;</span>, <span class="at">variables =</span> VARIABLES, <span class="at">outcome =</span> OUTCOME)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Not in the data this job read: &quot;</span>, <span class="fu">paste</span>(.missing, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;.&quot;</span>,</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>       hvtiRtemplates<span class="sc">:::</span><span class="fu">.column_case_hint</span>(.missing, <span class="fu">names</span>(d)),</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>       <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>.not_listed <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(ORDINAL, .cols)</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.not_listed)) {</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;ORDINAL names variable(s) not in VARIABLES or OUTCOME: &quot;</span>, <span class="fu">paste</span>(.not_listed, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> d[, .cols, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.v <span class="cf">in</span> ORDINAL) {</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>  .num <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">as.numeric</span>(<span class="fu">as.character</span>(d[[.v]])))</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">any</span>(<span class="fu">is.na</span>(.num) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.na</span>(d[[.v]]))) {</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(.v, <span class="st">&quot; is in ORDINAL but has values that are not numbers.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>  d[[.v]] <span class="ot">&lt;-</span> .num</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>.chr <span class="ot">&lt;-</span> .cols[<span class="fu">vapply</span>(d[.cols], is.character, <span class="fu">logical</span>(<span class="dv">1</span>L))]</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.chr)) {</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>  d[.chr] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(d[.chr], factor)</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;Text variables converted to factors: &quot;</span>, <span class="fu">paste</span>(.chr, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>.analysis <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">kind =</span> <span class="st">&quot;unsupervised&quot;</span>, <span class="at">variables =</span> VARIABLES, <span class="at">outcome =</span> OUTCOME)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-data" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -2561,7 +2563,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>built</code> (built_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>built</code> (built_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2925,7 +2927,7 @@ Table 3: Whether the forest examined each variable
 </tr>
 <tr class="even">
 <td style="text-align: left;">female</td>
-<td style="text-align: right;">612</td>
+<td style="text-align: right;">644</td>
 <td style="text-align: left;">examined</td>
 </tr>
 <tr class="odd">
@@ -2935,32 +2937,32 @@ Table 3: Whether the forest examined each variable
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
-<td style="text-align: right;">3365</td>
+<td style="text-align: right;">3234</td>
 <td style="text-align: left;">examined</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">hx_dm</td>
-<td style="text-align: right;">2319</td>
+<td style="text-align: right;">2305</td>
 <td style="text-align: left;">examined</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">nyha_pr</td>
-<td style="text-align: right;">31</td>
+<td style="text-align: right;">32</td>
 <td style="text-align: left;">examined</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">lvef</td>
-<td style="text-align: right;">36</td>
+<td style="text-align: right;">11</td>
 <td style="text-align: left;">examined</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">plvmassi</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: left;">not examined</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">examined</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">creat_pr</td>
-<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: left;">examined</td>
 </tr>
 </tbody>
@@ -2978,7 +2980,7 @@ Table 3: Whether the forest examined each variable
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>      <span class="st">&quot;leaves them; edges into them can still appear.</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
 <span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<p>Not examined: bmi, plvmassi. The forest built no rule for them, so no edge leaves them; edges into them can still appear.</p>
+<p>Not examined: bmi. The forest built no rule for them, so no edge leaves them; edges into them can still appear.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Both must be exceeded, so MIN_UNTESTED is a floor under the share&#39;s allowance:</span></span>
@@ -3008,7 +3010,7 @@ Table 3: Whether the forest examined each variable
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sprintf</span>(<span class="st">&quot;No noise column earned any weight, so the fixed cutoff %.3g stands in for the noise bar.</span><span class="sc">\n</span><span class="st">&quot;</span>, THRESHOLD_FIXED)</span>
 <span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<p>The noise bar is 0.598, the largest weight a permuted noise column reached; varPro’s fixed cutoff is 0.25.</p>
+<p>The noise bar is 1.03, the largest weight a permuted noise column reached; varPro’s fixed cutoff is 0.25.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The graph holds real variables only. sdependent() keeps an edge at &gt;= its</span></span>
@@ -3031,7 +3033,7 @@ Table 3: Whether the forest examined each variable
 <span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">No link at the bar, so not drawn (not evidence of independence): &quot;</span>, <span class="fu">paste</span>(.unlinked, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;.</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
 <span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<p>No link at the bar, so not drawn (not evidence of independence): female, hx_dm, age, bmi, nyha_pr, plvmassi, creat_pr.</p>
+<p>No link at the bar, so not drawn (not evidence of independence): female, hx_dm, nyha_pr, plvmassi, age, bmi, creat_pr.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3052,7 +3054,7 @@ Table 3: Whether the forest examined each variable
 <div id="fig-graph" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/36e64144638771d52c66dc25a7c1641d.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/48048098989d1ce0324e8c54e881b971.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-graph-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Dependence between the variables, at the noise bar. An arrow runs from a released variable to a variable that helps separate the patients its rules pick out, and the stronger the link the darker the arrow; blue variables are the signal set. A variable with no edge at the bar is not drawn.
@@ -3085,7 +3087,7 @@ Figure 1: Dependence between the variables, at the noise bar. An arrow runs fro
 <div id="fig-heatmap" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-heatmap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/55eb4576c70c91bc5bb23bdacb350b66.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/d6d0ebb20a3f5432b50d07883da2b199.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-heatmap-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Dependence between every pair of variables at any strength, the larger of the two directions, clustered so related variables sit together. Outcome columns, if any, are outlined.
@@ -3170,7 +3172,7 @@ Figure 2: Dependence between every pair of variables at any strength, the large
 <span id="cb18-67"><a href="#cb18-67" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>The noise bar ranged from 0.757 to 1.21 across the refits.</code></pre>
+<pre><code>The noise bar ranged from 0.548 to 3.37 across the refits.</code></pre>
 </div>
 <div id="tbl-stability" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -3192,7 +3194,13 @@ Table 4: How often each edge cleared its refit’s noise bar, most often first
 <tr class="odd">
 <td style="text-align: left;">hx_chf</td>
 <td style="text-align: left;">lvef</td>
-<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.67</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">hx_dm</td>
+<td style="text-align: left;">creat_pr</td>
+<td style="text-align: right;">0.33</td>
 <td style="text-align: right;">3</td>
 </tr>
 </tbody>
@@ -3276,17 +3284,17 @@ Table 5: How often each variable was in the signal set across the refits, most 
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:14:55 EST</td>
+<td style="text-align: left;">2026-12-11 03:30:42 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:18:50 EST</td>
+<td style="text-align: left;">2026-12-11 03:46:31 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">3 min 55 s</td>
+<td style="text-align: left;">15 min 49 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3326,17 +3334,17 @@ Table 5: How often each variable was in the signal set across the refits, most 
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3376,12 +3384,12 @@ Table 5: How often each variable was in the signal set across the refits, most 
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">varPro 3.3.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, ggraph 2.2.2, randomForestSRC 3.10.0</td>
+<td style="text-align: left;">varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, ggraph 2.2.2, randomForestSRC 3.10.0</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"vp.dependence.preop.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:18:50","job":"vp.dependence.preop.vp","rendered":"2026-12-05T14:18:50Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"643650dc3441ef8125f8caad34c1406cc1241bf9290cdee6aa3000338776c02e"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cachem","version":"1.1.0","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggforce","version":"0.5.0","source":"CRAN"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":"github","sha":"ffacbe0dc8536af639a6b88c7d7382808fac5f72"},{"package":"ggraph","version":"2.2.2","source":"CRAN"},{"package":"ggrepel","version":"0.9.8","source":"CRAN"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"graphlayouts","version":"1.2.5","source":"CRAN"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gridExtra","version":"2.3.1","source":"CRAN"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.26","source":null},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"MASS","version":"7.3.66","source":"CRAN"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"memoise","version":"2.0.1","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"polyclip","version":"1.10.7","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidygraph","version":"1.3.1","source":"CRAN"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"tweenr","version":"2.0.3","source":"CRAN"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.3.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"viridis","version":"0.6.5","source":"CRAN"},{"package":"viridisLite","version":"0.4.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"preop","type":"vp","analysis":{"kind":"unsupervised","variables":["age","female","bmi","hx_chf","hx_dm","nyha_pr","lvef","plvmassi","creat_pr"],"outcome":null},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0},"source_sha256":"ea8ad54684d64944d6b18f4db02418959b9d10bdd702245cd03a4e3d54b6467b","run":{"start":"2026-12-05T09:14:55-0500","end":"2026-12-05T09:18:50-0500","time_zone":"EST","duration_seconds":234.6,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.dependence.preop.vp.qmd","template":"vp.dependence","prefix":"vp","qualifier":"dependence","subject":"preop","type":"vp","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.3.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.31","ggraph":"2.2.2","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"vp.dependence","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:14:55"}},"source":"30_analyses/vp.dependence.preop.vp.qmd",".hvti_render_id":"22a30c7de53adcdc22a8287a4a18e85de0f1fa5ca708a128eb3bbc246aa4d6ce",".hvti_source_sha256":"ea8ad54684d64944d6b18f4db02418959b9d10bdd702245cd03a4e3d54b6467b"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"vp.dependence.preop.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:46:31","job":"vp.dependence.preop.vp","rendered":"2026-12-11T08:46:31Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cachem","version":"1.1.0","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggforce","version":"0.5.0","source":"CRAN"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggraph","version":"2.2.2","source":"CRAN"},{"package":"ggrepel","version":"0.9.8","source":"CRAN"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"graphlayouts","version":"1.2.5","source":"CRAN"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gridExtra","version":"2.3.1","source":"CRAN"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"MASS","version":"7.3.66","source":"CRAN"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"memoise","version":"2.0.1","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"polyclip","version":"1.10.7","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidygraph","version":"1.3.1","source":"CRAN"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"tweenr","version":"2.0.3","source":"CRAN"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"viridis","version":"0.6.5","source":"CRAN"},{"package":"viridisLite","version":"0.4.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"preop","type":"vp","analysis":{"kind":"unsupervised","variables":["age","female","bmi","hx_chf","hx_dm","nyha_pr","lvef","plvmassi","creat_pr"],"outcome":null},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0},"source_sha256":"d441ddc00cd8236e9d4ecb4704f8feb1d4033d14f464920248eb12b7a6a656ca","run":{"start":"2026-12-11T03:30:42-0500","end":"2026-12-11T03:46:31-0500","time_zone":"EST","duration_seconds":948.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.dependence.preop.vp.qmd","template":"vp.dependence","prefix":"vp","qualifier":"dependence","subject":"preop","type":"vp","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.4.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.32","ggraph":"2.2.2","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"vp.dependence","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:30:42"}},"source":"30_analyses/vp.dependence.preop.vp.qmd",".hvti_render_id":"824367ba5776a1928867af5a6db9ab00847ddee9ed395ec768d34526cf127032",".hvti_source_sha256":"d441ddc00cd8236e9d4ecb4704f8feb1d4033d14f464920248eb12b7a6a656ca"}</script>
 </section>
 
 </main>

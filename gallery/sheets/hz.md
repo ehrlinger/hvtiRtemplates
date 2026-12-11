@@ -36,7 +36,9 @@ These are the job's own sections, in order. The detail lives in the
 template: the comments at each `EDIT:` marker say what to set and why,
 and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
-shows three ways to find them.
+shows three ways to find them. A chunk labeled `optional-`
+(`optional-alt-model-choices`) works as shipped: change it only when the
+study needs to.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
 2.  **Study choices**: 10 choices marked `EDIT:`.
@@ -46,15 +48,20 @@ shows three ways to find them.
 6.  **Response**: 3 choices marked `EDIT:`.
 7.  **Fit**
     - **Fit 1 — deterministic**
+    - **Model Specifications**
+    - **Fit 1 again: refit from its own estimates**
     - **Fit 2 — did the starting point matter?**: 1 choice marked
       `EDIT:`.
     - **Is every phase used?**
     - **Would another phase help, or one fewer?**
     - **Fit 3 — `noconserve` sensitivity**
-8.  **Estimates**: 1 choice marked `EDIT:`.
-    - **As the SAS listing prints them**
+8.  **Estimates**
+    - **Parameter Estimate Summary**
+    - **Estimates for Model Parameters**
+    - **Covariance and correlation**
 9.  **Fit against the data**
     - **On logarithmic scales, and phase by phase**
+    - **Observed against expected events**
 10. **Nomogram**
 11. **Save**: saves `hz.rds`, which **hm** and **hp** read.
 
@@ -83,5 +90,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

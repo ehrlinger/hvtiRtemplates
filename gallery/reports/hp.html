@@ -2244,7 +2244,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:04</p>
+      <p class="date">2026-12-11 03:20</p>
     </div>
   </div>
   
@@ -2256,7 +2256,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: hp 1.7.1 sha256:bdb7da4abc7745927a82bf26b755bce6c8a217c216316fb3e30941e2a81c129b -->
+<!-- hvtiRtemplates: hp 1.7.4 sha256:60df2722d64286b9172f891f5ccecf2f7961176b51bcae8dfe4e85d68b278e6f -->
 <!-- Demo: name the SAS job this replaces, and say WHICH upstream fits it
      reads. A stratified hp job reads the per-stratum fits and never the
      overall one; getting that backwards produces a plausible figure. Then
@@ -2332,7 +2332,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2428,75 +2428,73 @@ vertical-align: -.125em;
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># The checksum of every dataset in manifest.yaml is checked before anything is</span></span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co"># read, so a result can name the data that produced it. It stops on a mismatch.</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>hvtiRutilities<span class="sc">::</span><span class="fu">verify_manifest</span>(<span class="fu">file.path</span>(.root, <span class="st">&quot;manifest.yaml&quot;</span>))</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.needs_study_dataset</span>(DATASET, ANALYSIS_SET))</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>.ac_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(</span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;ac.rds&quot;</span>), <span class="st">&quot;actuarial-estimate&quot;</span>, .cfg, <span class="st">&quot;the ac job&quot;</span></span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>.hz_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(</span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;hz.rds&quot;</span>), <span class="st">&quot;hazard-model&quot;</span>, .cfg, <span class="st">&quot;the hz job&quot;</span></span>
 <span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>.source_identity <span class="ot">&lt;-</span> <span class="cf">function</span>(records) {</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  required <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;dataset&quot;</span>, <span class="st">&quot;path&quot;</span>, <span class="st">&quot;bytes&quot;</span>, <span class="st">&quot;sha256&quot;</span>)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lapply</span>(records, <span class="cf">function</span>(record) {</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.list</span>(record) <span class="sc">||</span> <span class="sc">!</span><span class="fu">all</span>(required <span class="sc">%in%</span> <span class="fu">names</span>(record))) {</span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>      <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs have incomplete source data lineage. Rebuild both upstream jobs.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    record[required]</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">identical</span>(<span class="fu">.source_identity</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data), <span class="fu">.source_identity</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data))) {</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs have incompatible source data lineage. Rebuild both from the same source data.&quot;</span>,</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>       <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># ac and hz read the same data, or ac read the built data and hz the</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co"># mean-imputed data an mi job made from it: mean imputation keeps every row and</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># never fills the outcome. In that case the data chunk below checks that hz&#39;s</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co"># rows hold ac&#39;s patients with ac&#39;s TIME and EVENT.</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>.ac_hz_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_ac_hz_data</span>(.cfg, .ac_read<span class="sc">$</span>lineage, .hz_read<span class="sc">$</span>lineage)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.field <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;analysis&quot;</span>, <span class="st">&quot;cohort&quot;</span>)) {</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>  .ac_field <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>lineage[[.field]]</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  .hz_field <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>lineage[[.field]]</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(.ac_field) <span class="sc">||</span> <span class="fu">is.null</span>(.hz_field) <span class="sc">||</span> <span class="sc">!</span><span class="fu">identical</span>(.ac_field, .hz_field)) {</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs have incompatible &quot;</span>, .field,</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot; lineage. Rebuild both with matching analysis choices and cohort.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  }</span>
 <span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.field <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;analysis&quot;</span>, <span class="st">&quot;cohort&quot;</span>)) {</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  .ac_field <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>lineage[[.field]]</span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  .hz_field <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>lineage[[.field]]</span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(.ac_field) <span class="sc">||</span> <span class="fu">is.null</span>(.hz_field) <span class="sc">||</span> <span class="sc">!</span><span class="fu">identical</span>(.ac_field, .hz_field)) {</span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs have incompatible &quot;</span>, .field,</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot; lineage. Rebuild both with matching analysis choices and cohort.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="co"># A start/stop fit has no single covariate row per patient to predict from.</span></span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Stopped first: its selection, carrying START, also differs from ac&#39;s.</span></span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.stop_start_stop_prediction</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>start, <span class="st">&quot;hz.rds&quot;</span>)</span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="co"># A fit weighted by the SAS job&#39;s WEIGHT is stopped too, before the selection</span></span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="co"># check, which its recorded weight would fail with a message about the rows.</span></span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="co"># ac&#39;s life table counts each event once, so it does not estimate the weighted</span></span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="co"># model, and the overlay would not check it.</span></span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>weight)) {</span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The fit in hz.rds weights each event by WEIGHT (</span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>weight, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">), as PROC &quot;</span>,</span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;HAZARD&#39;s WEIGHT does. The ac life table counts each event once, so it is not an estimate of that model, &quot;</span>,</span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;and drawing one over the other would not check the fit. hz&#39;s own figures overlay the Kaplan-Meier and &quot;</span>,</span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Nelson-Aalen estimates weighted as the fit is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="co"># The life table and the fit must describe the same rows. The data chunk below</span></span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="co"># rebuilds hz&#39;s rows, so an ac that chose other rows is stopped here.</span></span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span> <span class="fu">is.null</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection)) {</span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac job&#39;s saved output (ac.rds) carries no recorded data selection: it predates the data contract. &quot;</span>,</span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Rerun the ac job with the current template, then rerun this one.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span></span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">identical</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection)) {</span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same &quot;</span>,</span>
-<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>ac_art <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>value</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>hz_art <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>value</span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data)</span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>  .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.ac_read<span class="sc">$</span>record),</span>
-<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>  .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hz_read<span class="sc">$</span>record)</span>
-<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="co"># which fit and which life table this job plots.</span></span>
-<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="co"># ⚠️ A STRATIFIED hp job reads the PER-STRATUM fits and never the overall one.</span></span>
-<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting that backwards does not error -- it draws a plausible figure of the</span></span>
-<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="co"># wrong thing. Read the SAS job to see which `est.` datasets it opens.</span></span>
-<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hz_art[[FIT_NAME]]</span>
-<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>km  <span class="ot">&lt;-</span> ac_art[[KM_NAME]]</span>
-<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">is.null</span>(fit), <span class="sc">!</span><span class="fu">is.null</span>(km))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="co"># A start/stop fit has no single covariate row per patient to predict from.</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Stopped first: its selection, carrying START, also differs from ac&#39;s.</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.stop_start_stop_prediction</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>start, <span class="st">&quot;hz.rds&quot;</span>)</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="co"># A fit weighted by the SAS job&#39;s WEIGHT is stopped too, before the selection</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="co"># check, which its recorded weight would fail with a message about the rows.</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="co"># ac&#39;s life table counts each event once, so it does not estimate the weighted</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="co"># model, and the overlay would not check it.</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>weight)) {</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The fit in hz.rds weights each event by WEIGHT (</span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>weight, <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">), as PROC &quot;</span>,</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;HAZARD&#39;s WEIGHT does. The ac life table counts each event once, so it is not an estimate of that model, &quot;</span>,</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;and drawing one over the other would not check the fit. hz&#39;s own figures overlay the Kaplan-Meier and &quot;</span>,</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Nelson-Aalen estimates weighted as the fit is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight)) {</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The fit in hz.rds weights every patient by CASE_WEIGHT (</span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight,</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">). The ac life table is not weighted, so it is not an estimate of that model; hz&#39;s own figures overlay &quot;</span>,</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;the Kaplan-Meier and Nelson-Aalen estimates weighted as the fit is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="co"># The life table and the fit must describe the same rows. The data chunk below</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="co"># rebuilds hz&#39;s rows, so an ac that chose other rows is stopped here.</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span> <span class="fu">is.null</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection)) {</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac job&#39;s saved output (ac.rds) carries no recorded data selection: it predates the data contract. &quot;</span>,</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Rerun the ac job with the current template, then rerun this one.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">identical</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data),</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>                 hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data))) {</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same &quot;</span>,</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>ac_art <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>value</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>hz_art <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>value</span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data)</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>  .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.ac_read<span class="sc">$</span>record),</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>  .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hz_read<span class="sc">$</span>record)</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="co"># which fit and which life table this job plots.</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="co"># ⚠️ A STRATIFIED hp job reads the PER-STRATUM fits and never the overall one.</span></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting that backwards does not error -- it draws a plausible figure of the</span></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="co"># wrong thing. Read the SAS job to see which `est.` datasets it opens.</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hz_art[[FIT_NAME]]</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>km  <span class="ot">&lt;-</span> ac_art[[KM_NAME]]</span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">is.null</span>(fit), <span class="sc">!</span><span class="fu">is.null</span>(km))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2514,9 +2512,17 @@ vertical-align: -.125em;
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>EVENT <span class="ot">&lt;-</span> .up<span class="sc">$</span>selection<span class="sc">$</span>event</span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># The counts hz.rds records, from hz&#39;s EXPECTED; a mismatch names both.</span></span>
 <span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.check_upstream_cohort</span>(d, .hz_read<span class="sc">$</span>lineage, <span class="at">event =</span> EVENT, <span class="at">time =</span> TIME, <span class="at">source =</span> <span class="st">&quot;hz.rds&quot;</span>)</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="cf">if</span> (<span class="fu">exists</span>(<span class="st">&quot;.provenance_data&quot;</span>)) .provenance_data <span class="cf">else</span> <span class="fu">list</span>(), <span class="fu">list</span>(job_data<span class="sc">$</span>provenance),</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>                      <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(job_data<span class="sc">$</span>provenance_join)) <span class="fu">list</span>(job_data<span class="sc">$</span>provenance_join))</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(job_data<span class="sc">$</span>record, <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;Data&quot;</span>, <span class="st">&quot;&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co"># ac read the data hz&#39;s was made from: both reads must be the data each job</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co"># recorded, and ac&#39;s rows, rebuilt, must be hz&#39;s.</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">identical</span>(.ac_hz_data, <span class="st">&quot;derived&quot;</span>)) {</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_check_read_current</span>(job_data, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data, <span class="st">&quot;hz&quot;</span>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  .ac_up <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_upstream_job_data</span>(.cfg, .ac_read<span class="sc">$</span>lineage, <span class="fu">list</span>(), <span class="at">source =</span> <span class="st">&quot;ac.rds&quot;</span>)</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_check_read_current</span>(.ac_up<span class="sc">$</span>job_data, .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data, <span class="st">&quot;ac&quot;</span>)</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_check_same_rows</span>(.ac_up<span class="sc">$</span>job_data<span class="sc">$</span>data, d, <span class="at">id =</span> .up<span class="sc">$</span>selection<span class="sc">$</span>id, <span class="at">time =</span> TIME, <span class="at">event =</span> EVENT)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="cf">if</span> (<span class="fu">exists</span>(<span class="st">&quot;.provenance_data&quot;</span>)) .provenance_data <span class="cf">else</span> <span class="fu">list</span>(), <span class="fu">list</span>(job_data<span class="sc">$</span>provenance),</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>                      <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(job_data<span class="sc">$</span>provenance_join)) <span class="fu">list</span>(job_data<span class="sc">$</span>provenance_join))</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(job_data<span class="sc">$</span>record, <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;Data&quot;</span>, <span class="st">&quot;&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-data" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -2526,6 +2532,10 @@ Table 1: The data this job read, as hz read it
 <div aria-describedby="tbl-data-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
 <table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 26%">
+<col style="width: 73%">
+</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">Data</th>
@@ -2535,7 +2545,7 @@ Table 1: The data this job read, as hz read it
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>study</code> (built_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>imputed_mean</code> (imputed_mean_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2550,12 +2560,8 @@ Table 1: The data this job read, as hz read it
 <td style="text-align: left;">none</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;"><code>!is.na(creat_pr)</code></td>
-<td style="text-align: left;">removed 75</td>
-</tr>
-<tr class="even">
 <td style="text-align: left;">Rows kept</td>
-<td style="text-align: left;">725 rows on 725 patients</td>
+<td style="text-align: left;">800 rows on 800 patients</td>
 </tr>
 </tbody>
 </table>
@@ -2664,14 +2670,14 @@ Table 2: End of follow-up against the longest horizon on each grid
 <td style="text-align: left;">reporting (table)</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">34.604</td>
-<td style="text-align: right;">279</td>
+<td style="text-align: right;">307</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">plotting (curves)</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">34.604</td>
-<td style="text-align: right;">279</td>
+<td style="text-align: right;">307</td>
 <td style="text-align: left;">FALSE</td>
 </tr>
 </tbody>
@@ -2759,120 +2765,120 @@ Table 3: Survival, hazard and their confidence limits at each horizon
 <tbody>
 <tr class="odd">
 <td style="text-align: right;">0.082137</td>
-<td style="text-align: right;">0.968953</td>
-<td style="text-align: right;">0.961692</td>
-<td style="text-align: right;">0.974873</td>
-<td style="text-align: right;">0.115089</td>
-<td style="text-align: right;">0.095818</td>
-<td style="text-align: right;">0.138234</td>
+<td style="text-align: right;">0.969331</td>
+<td style="text-align: right;">0.962772</td>
+<td style="text-align: right;">0.974765</td>
+<td style="text-align: right;">0.117928</td>
+<td style="text-align: right;">0.098241</td>
+<td style="text-align: right;">0.141559</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">0.250000</td>
-<td style="text-align: right;">0.953569</td>
-<td style="text-align: right;">0.945634</td>
-<td style="text-align: right;">0.960394</td>
-<td style="text-align: right;">0.085335</td>
-<td style="text-align: right;">0.075419</td>
-<td style="text-align: right;">0.096554</td>
+<td style="text-align: right;">0.954104</td>
+<td style="text-align: right;">0.946680</td>
+<td style="text-align: right;">0.960538</td>
+<td style="text-align: right;">0.082706</td>
+<td style="text-align: right;">0.073545</td>
+<td style="text-align: right;">0.093008</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">0.500000</td>
-<td style="text-align: right;">0.934770</td>
-<td style="text-align: right;">0.926306</td>
-<td style="text-align: right;">0.942322</td>
-<td style="text-align: right;">0.075643</td>
-<td style="text-align: right;">0.067615</td>
-<td style="text-align: right;">0.084624</td>
+<td style="text-align: right;">0.936006</td>
+<td style="text-align: right;">0.927950</td>
+<td style="text-align: right;">0.943216</td>
+<td style="text-align: right;">0.072479</td>
+<td style="text-align: right;">0.065345</td>
+<td style="text-align: right;">0.080392</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1.000000</td>
-<td style="text-align: right;">0.901943</td>
-<td style="text-align: right;">0.892149</td>
-<td style="text-align: right;">0.910936</td>
-<td style="text-align: right;">0.068457</td>
-<td style="text-align: right;">0.062308</td>
-<td style="text-align: right;">0.075213</td>
+<td style="text-align: right;">0.904478</td>
+<td style="text-align: right;">0.895214</td>
+<td style="text-align: right;">0.913003</td>
+<td style="text-align: right;">0.065729</td>
+<td style="text-align: right;">0.060145</td>
+<td style="text-align: right;">0.071832</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">2.000000</td>
-<td style="text-align: right;">0.845112</td>
-<td style="text-align: right;">0.832821</td>
-<td style="text-align: right;">0.856654</td>
-<td style="text-align: right;">0.062539</td>
-<td style="text-align: right;">0.058215</td>
-<td style="text-align: right;">0.067184</td>
+<td style="text-align: right;">0.849416</td>
+<td style="text-align: right;">0.837930</td>
+<td style="text-align: right;">0.860223</td>
+<td style="text-align: right;">0.060660</td>
+<td style="text-align: right;">0.056588</td>
+<td style="text-align: right;">0.065026</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">3.000000</td>
-<td style="text-align: right;">0.795206</td>
-<td style="text-align: right;">0.781201</td>
-<td style="text-align: right;">0.808534</td>
-<td style="text-align: right;">0.059442</td>
-<td style="text-align: right;">0.055980</td>
-<td style="text-align: right;">0.063119</td>
+<td style="text-align: right;">0.800519</td>
+<td style="text-align: right;">0.787423</td>
+<td style="text-align: right;">0.812999</td>
+<td style="text-align: right;">0.058128</td>
+<td style="text-align: right;">0.054815</td>
+<td style="text-align: right;">0.061642</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">4.000000</td>
-<td style="text-align: right;">0.750135</td>
-<td style="text-align: right;">0.735027</td>
-<td style="text-align: right;">0.764657</td>
-<td style="text-align: right;">0.057369</td>
-<td style="text-align: right;">0.054329</td>
-<td style="text-align: right;">0.060578</td>
+<td style="text-align: right;">0.755978</td>
+<td style="text-align: right;">0.741795</td>
+<td style="text-align: right;">0.769624</td>
+<td style="text-align: right;">0.056462</td>
+<td style="text-align: right;">0.053543</td>
+<td style="text-align: right;">0.059539</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">5.000000</td>
-<td style="text-align: right;">0.708883</td>
-<td style="text-align: right;">0.693072</td>
-<td style="text-align: right;">0.724204</td>
-<td style="text-align: right;">0.055822</td>
-<td style="text-align: right;">0.052964</td>
-<td style="text-align: right;">0.058835</td>
+<td style="text-align: right;">0.714937</td>
+<td style="text-align: right;">0.700031</td>
+<td style="text-align: right;">0.729389</td>
+<td style="text-align: right;">0.055228</td>
+<td style="text-align: right;">0.052491</td>
+<td style="text-align: right;">0.058107</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">6.000000</td>
-<td style="text-align: right;">0.670822</td>
-<td style="text-align: right;">0.654557</td>
-<td style="text-align: right;">0.686687</td>
-<td style="text-align: right;">0.054595</td>
-<td style="text-align: right;">0.051779</td>
-<td style="text-align: right;">0.057563</td>
+<td style="text-align: right;">0.676865</td>
+<td style="text-align: right;">0.661475</td>
+<td style="text-align: right;">0.691881</td>
+<td style="text-align: right;">0.054252</td>
+<td style="text-align: right;">0.051568</td>
+<td style="text-align: right;">0.057076</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">7.000000</td>
-<td style="text-align: right;">0.635512</td>
-<td style="text-align: right;">0.618943</td>
-<td style="text-align: right;">0.651765</td>
-<td style="text-align: right;">0.053581</td>
-<td style="text-align: right;">0.050731</td>
-<td style="text-align: right;">0.056592</td>
+<td style="text-align: right;">0.641388</td>
+<td style="text-align: right;">0.625665</td>
+<td style="text-align: right;">0.656812</td>
+<td style="text-align: right;">0.053448</td>
+<td style="text-align: right;">0.050739</td>
+<td style="text-align: right;">0.056303</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">8.000000</td>
-<td style="text-align: right;">0.602622</td>
-<td style="text-align: right;">0.585833</td>
-<td style="text-align: right;">0.619173</td>
-<td style="text-align: right;">0.052720</td>
-<td style="text-align: right;">0.049793</td>
-<td style="text-align: right;">0.055819</td>
+<td style="text-align: right;">0.608219</td>
+<td style="text-align: right;">0.592253</td>
+<td style="text-align: right;">0.623957</td>
+<td style="text-align: right;">0.052766</td>
+<td style="text-align: right;">0.049987</td>
+<td style="text-align: right;">0.055700</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">9.000000</td>
-<td style="text-align: right;">0.571893</td>
-<td style="text-align: right;">0.554923</td>
-<td style="text-align: right;">0.588696</td>
-<td style="text-align: right;">0.051973</td>
-<td style="text-align: right;">0.048950</td>
-<td style="text-align: right;">0.055184</td>
+<td style="text-align: right;">0.577133</td>
+<td style="text-align: right;">0.560970</td>
+<td style="text-align: right;">0.593132</td>
+<td style="text-align: right;">0.052174</td>
+<td style="text-align: right;">0.049301</td>
+<td style="text-align: right;">0.055214</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">10.000000</td>
-<td style="text-align: right;">0.543112</td>
-<td style="text-align: right;">0.525973</td>
-<td style="text-align: right;">0.560149</td>
-<td style="text-align: right;">0.051315</td>
-<td style="text-align: right;">0.048185</td>
-<td style="text-align: right;">0.054648</td>
+<td style="text-align: right;">0.547939</td>
+<td style="text-align: right;">0.531599</td>
+<td style="text-align: right;">0.564176</td>
+<td style="text-align: right;">0.051652</td>
+<td style="text-align: right;">0.048674</td>
+<td style="text-align: right;">0.054813</td>
 </tr>
 </tbody>
 </table>
@@ -2912,80 +2918,80 @@ Table 4: Survival (%) with 68% confidence limits (plus or minus 1 SD), not 95%
 <tr class="odd">
 <td style="text-align: right;">0.0821372</td>
 <td style="text-align: right;">96.9</td>
-<td style="text-align: right;">96.2</td>
+<td style="text-align: right;">96.3</td>
 <td style="text-align: right;">97.5</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">0.2500000</td>
 <td style="text-align: right;">95.4</td>
-<td style="text-align: right;">94.6</td>
-<td style="text-align: right;">96.0</td>
+<td style="text-align: right;">94.7</td>
+<td style="text-align: right;">96.1</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">0.5000000</td>
-<td style="text-align: right;">93.5</td>
-<td style="text-align: right;">92.6</td>
-<td style="text-align: right;">94.2</td>
+<td style="text-align: right;">93.6</td>
+<td style="text-align: right;">92.8</td>
+<td style="text-align: right;">94.3</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1.0000000</td>
-<td style="text-align: right;">90.2</td>
-<td style="text-align: right;">89.2</td>
-<td style="text-align: right;">91.1</td>
+<td style="text-align: right;">90.4</td>
+<td style="text-align: right;">89.5</td>
+<td style="text-align: right;">91.3</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">2.0000000</td>
-<td style="text-align: right;">84.5</td>
-<td style="text-align: right;">83.3</td>
-<td style="text-align: right;">85.7</td>
+<td style="text-align: right;">84.9</td>
+<td style="text-align: right;">83.8</td>
+<td style="text-align: right;">86.0</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">3.0000000</td>
-<td style="text-align: right;">79.5</td>
-<td style="text-align: right;">78.1</td>
-<td style="text-align: right;">80.9</td>
+<td style="text-align: right;">80.1</td>
+<td style="text-align: right;">78.7</td>
+<td style="text-align: right;">81.3</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">4.0000000</td>
-<td style="text-align: right;">75.0</td>
-<td style="text-align: right;">73.5</td>
-<td style="text-align: right;">76.5</td>
+<td style="text-align: right;">75.6</td>
+<td style="text-align: right;">74.2</td>
+<td style="text-align: right;">77.0</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">5.0000000</td>
-<td style="text-align: right;">70.9</td>
-<td style="text-align: right;">69.3</td>
-<td style="text-align: right;">72.4</td>
+<td style="text-align: right;">71.5</td>
+<td style="text-align: right;">70.0</td>
+<td style="text-align: right;">72.9</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">6.0000000</td>
-<td style="text-align: right;">67.1</td>
-<td style="text-align: right;">65.5</td>
-<td style="text-align: right;">68.7</td>
+<td style="text-align: right;">67.7</td>
+<td style="text-align: right;">66.1</td>
+<td style="text-align: right;">69.2</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">7.0000000</td>
-<td style="text-align: right;">63.6</td>
-<td style="text-align: right;">61.9</td>
-<td style="text-align: right;">65.2</td>
+<td style="text-align: right;">64.1</td>
+<td style="text-align: right;">62.6</td>
+<td style="text-align: right;">65.7</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">8.0000000</td>
-<td style="text-align: right;">60.3</td>
-<td style="text-align: right;">58.6</td>
-<td style="text-align: right;">61.9</td>
+<td style="text-align: right;">60.8</td>
+<td style="text-align: right;">59.2</td>
+<td style="text-align: right;">62.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">9.0000000</td>
-<td style="text-align: right;">57.2</td>
-<td style="text-align: right;">55.5</td>
-<td style="text-align: right;">58.9</td>
+<td style="text-align: right;">57.7</td>
+<td style="text-align: right;">56.1</td>
+<td style="text-align: right;">59.3</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">10.0000000</td>
-<td style="text-align: right;">54.3</td>
-<td style="text-align: right;">52.6</td>
-<td style="text-align: right;">56.0</td>
+<td style="text-align: right;">54.8</td>
+<td style="text-align: right;">53.2</td>
+<td style="text-align: right;">56.4</td>
 </tr>
 </tbody>
 </table>
@@ -3083,7 +3089,7 @@ Table 4: Survival (%) with 68% confidence limits (plus or minus 1 SD), not 95%
 <div id="fig-survival" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-survival-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/40fafa15679d571a917e45faa3abf0a2.png" class="img-fluid figure-img" width="900">
+<img role="img" src="assets/7dc68e3ebe407cda1c8604ebe7c1aabd.png" class="img-fluid figure-img" width="900">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-survival-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Parametric survival after the operation. The solid line is the parametric (hz) estimate and the dashed lines its 68% confidence limits; the circles, or the steps, are the Kaplan-Meier (ac) estimate at each event, with error bars at the times chosen in CI_TIMES.
@@ -3124,7 +3130,7 @@ Figure 1: Parametric survival after the operation. The solid line is the parame
 <div id="fig-hazard" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-hazard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/0ad0922a6f2a6f5fe39fb9b925a4efb8.png" class="img-fluid figure-img" width="900">
+<img role="img" src="assets/b6ab4ae9f3c4187b68a5b28f70e1cbfe.png" class="img-fluid figure-img" width="900">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-hazard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Hazard of the parametric model after the operation. The solid line is the parametric hazard, in percent per unit of time, and the dashed lines its 68% confidence limits.
@@ -3176,7 +3182,7 @@ Figure 2: Hazard of the parametric model after the operation. The solid line is
 <div id="fig-phases" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-phases-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/034d88e00981c5bd091c48f6c130acf0.png" class="img-fluid figure-img" width="900">
+<img role="img" src="assets/b636acdce046df900e21af2eb7f8aec9.png" class="img-fluid figure-img" width="900">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-phases-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 3: Phase decomposition of the cumulative hazard. The solid line is the total and each dashed line one phase, one color per curve, as in the legend.
@@ -3217,12 +3223,12 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:04:52 EST</td>
+<td style="text-align: left;">2026-12-11 03:20:45 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:04:53 EST</td>
+<td style="text-align: left;">2026-12-11 03:20:46 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3267,17 +3273,17 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3287,12 +3293,12 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Rows kept</td>
-<td style="text-align: left;">725 rows on 725 patients</td>
+<td style="text-align: left;">800 rows on 800 patients</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">WHERE</td>
-<td style="text-align: left;"><code>!is.na(creat_pr)</code></td>
+<td style="text-align: left;">none</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3305,29 +3311,64 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <td style="text-align: left;">current</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Upstream</td>
-<td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-hz/ac.rds</code> (actuarial-estimate), rendered 2026-12-05 09:03:51 -0500, data built_20261205.parquet</td>
+<td style="text-align: left;">Dataset <code>imputed_mean</code></td>
+<td style="text-align: left;">Version file</td>
+<td style="text-align: left;">imputed_mean_20261211.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-hz/hz.rds</code> (hazard-model), rendered 2026-12-05 09:04:08 -0500, data built_20261205.parquet</td>
+<td style="text-align: left;">Version date</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Source file</td>
+<td style="text-align: left;">imputed_mean.rds</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Rows kept</td>
+<td style="text-align: left;">800 rows on 800 patients</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">WHERE</td>
+<td style="text-align: left;">none</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">sha256</td>
+<td style="text-align: left;">9e9d7197162e</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Manifest</td>
+<td style="text-align: left;">current</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Upstream</td>
+<td style="text-align: left;">Handoff</td>
+<td style="text-align: left;"><code>dead-hz/ac.rds</code> (actuarial-estimate), rendered 2026-12-11 03:13:30 -0500, data built_20261211.parquet</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Handoff</td>
+<td style="text-align: left;"><code>dead-hz/hz.rds</code> (hazard-model), rendered 2026-12-11 03:13:47 -0500, data imputed_mean_20261211.parquet</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">Reproducibility</td>
 <td style="text-align: left;">renv</td>
 <td style="text-align: left;">not active</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26</td>
+<td style="text-align: left;">TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"hp.dead.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:04:53","job":"hp.dead.hz","rendered":"2026-12-05T14:04:53Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8d1dfb4f4ac43272273952775846ae06ae12ed02f97c3e898d5036adc0857cc0"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.26","source":null},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"png","version":"0.1.9","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.3.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-hz/ac.rds","role":"actuarial-estimate","bytes":28033,"mtime":"2026-12-05T14:03:52Z","sha256":"077b25b027c28ef48629df9ce1656473401b39786044a33fae38eb0be423d769"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-model","bytes":7381,"mtime":"2026-12-05T14:04:22Z","sha256":"fc0d2507290bf10d97beefd1f2ad91db74ad6d9c58b16afc9b131413f10ea5fd"}],"subject":"dead","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":725,"n_events":406,"n_censored":319},"source_sha256":"6685d877257c94426f32fb1b88e4b5937954a4bd6fea239eb23efafcce2adf91","exhibits":[{"label":"fig-survival","kind":"figure","file":"40_graphs/dead-hz/hp-survival.png","sha256":"96b384943ff1b5c028bf92db1fdd31fe5383cb214ec3e594bfa9695f59852a73"},{"label":"fig-hazard","kind":"figure","file":"40_graphs/dead-hz/hp-hazard.png","sha256":"c732541dd751d445bcd0be0fa69a07f2c87921b0162a655623f7fb47ad6aa8cb"}],"run":{"start":"2026-12-05T09:04:52-0500","end":"2026-12-05T09:04:53-0500","time_zone":"EST","duration_seconds":1.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hp.dead.hz.qmd","template":"hp","prefix":"hp","subject":"dead","type":"hz","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":725,"patients":725,"where":"!is.na(creat_pr)","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-hz/ac.rds","set":"dead-hz","role":"actuarial-estimate","rendered_at":"2026-12-05T09:03:51-0500","dataset_version":"built_20261205.parquet"},{"file":"90_estimates/dead-hz/hz.rds","set":"dead-hz","role":"hazard-model","rendered_at":"2026-12-05T09:04:08-0500","dataset_version":"built_20261205.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.3.2","hvtiRutilities":"1.5.31","hvtiPlotR":"2.8.26"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"hp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:04:52"}},"source":"40_graphs/hp.dead.hz.qmd",".hvti_render_id":"a0660a11cd6f3968ad30d3614fe317d6430cf0410c26fe1cbfda0f672b04406b",".hvti_source_sha256":"6685d877257c94426f32fb1b88e4b5937954a4bd6fea239eb23efafcce2adf91"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"hp.dead.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:20:46","job":"hp.dead.hz","rendered":"2026-12-11T08:20:46Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"png","version":"0.1.9","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.1","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261211.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-11T08:11:53Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"}],"artifacts":[{"path":"90_estimates/dead-hz/ac.rds","role":"actuarial-estimate","bytes":30535,"mtime":"2026-12-11T08:13:31Z","sha256":"0c24292a43014bdb8872225520c5a9b5542f0fd14ee77e1f0386c142407e6eeb"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-model","bytes":8638,"mtime":"2026-12-11T08:14:09Z","sha256":"3ef18565e5f28be8b4322c729a8d4db366d529252cc23819979801a10000a42c"}],"subject":"dead","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"n_events":445,"n_censored":355},"source_sha256":"93e534d555cec996d2349e29a045735839ca7164734942b22e14c63631899569","exhibits":[{"label":"fig-survival","kind":"figure","file":"40_graphs/dead-hz/hp-survival.png","sha256":"21e9620ceb8e43edb2b005881b90fef82c5a149d5dc6907b37e3550ad93216ab"},{"label":"fig-hazard","kind":"figure","file":"40_graphs/dead-hz/hp-hazard.png","sha256":"b1406ca4bf1ae3efe2e5f700c269a72f06947ea6e2229ba98bf7d94393ce72e9"}],"run":{"start":"2026-12-11T03:20:45-0500","end":"2026-12-11T03:20:46-0500","time_zone":"EST","duration_seconds":1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hp.dead.hz.qmd","template":"hp","prefix":"hp","subject":"dead","type":"hz","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"},{"name":"imputed_mean","version_file":"imputed_mean_20261211.parquet","registered":"2026-12-11","source_file":"imputed_mean.rds","rows":800,"patients":800,"where":[],"sha256":"9e9d7197162e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-hz/ac.rds","set":"dead-hz","role":"actuarial-estimate","rendered_at":"2026-12-11T03:13:30-0500","dataset_version":"built_20261211.parquet"},{"file":"90_estimates/dead-hz/hz.rds","set":"dead-hz","role":"hazard-model","rendered_at":"2026-12-11T03:13:47-0500","dataset_version":"imputed_mean_20261211.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.1","hvtiRutilities":"1.5.32","hvtiPlotR":"2.8.28"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"hp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:20:45"}},"source":"40_graphs/hp.dead.hz.qmd",".hvti_render_id":"316e591aa8717e895e1b1a36bf521b20cc97d1b15c9bcb1f1433f622abc3f1c7",".hvti_source_sha256":"93e534d555cec996d2349e29a045735839ca7164734942b22e14c63631899569"}</script>
 </section>
 
 </main>

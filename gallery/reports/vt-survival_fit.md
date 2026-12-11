@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:20
+2026-12-11 03:48
 
 Gallery job on the synthetic cohort: mitral repair against replacement,
 and freedom from reintervention to eight years.
@@ -45,7 +45,7 @@ options(rf.cores = 1L, mc.cores = 1L)
 # The floors hvtiRtemplates declares for these packages; hvtiPlotR has
 # its own check, below. Below them a call here can fail or change meaning, and
 # the message would arrive mid-render rather than here.
-for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.7"))) {
+for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.8"))) {
   if (utils::packageVersion(.floor[1]) < .floor[2]) {
     stop("This job needs ", .floor[1], " >= ", .floor[2], "; ", utils::packageVersion(.floor[1]),
          " is installed.\nUpdate it, then re-render.", call. = FALSE)
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -217,7 +217,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # Stacked imputations repeat each patient once per imputation, so a row is unique on the ID and the imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(if (is.null(KEY)) ID else KEY, IMPUTATION))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
@@ -291,7 +291,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -383,7 +383,11 @@ if (length(.leaks)) {
        call. = FALSE)
 }
 .missing <- setdiff(.predictors, names(d))
-if (length(.missing)) stop("Not in the data this job read: ", paste(.missing, collapse = ", "), call. = FALSE)
+if (length(.missing)) {
+  stop("Not in the data this job read: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
+}
 if (!length(.predictors)) stop("No predictors are left after EXCLUDE.", call. = FALSE)
 # The eligibility set's age cap, when it had one: the forests see the ages it judged,
 # and vt-survival_explain caps the age it re-reads by the same number (eligibility$age_cap).
@@ -1306,8 +1310,8 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:20:36 EST |
-|  | Ended | 2026-12-05 09:20:45 EST |
+| Run | Started | 2026-12-11 03:48:16 EST |
+|  | Ended | 2026-12-11 03:48:25 EST |
 |  | Duration | 9 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -1317,9 +1321,9 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 |  | Template | vt.survival_fit |
 |  | Subject | reint |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1327,4 +1331,4 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, hvtiRpropensity 0.2.7, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31 |
+|  | Packages | randomForestSRC 3.10.0, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |

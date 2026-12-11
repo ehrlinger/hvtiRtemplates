@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:05
+2026-12-11 03:20
 
 An `hs` job turns the risk-factor model an `hm` job fitted into
 **predictions for individual patients**, and sets those against the
@@ -52,8 +52,9 @@ if (utils::packageVersion("hvtiRlifetables") < "0.1.2") {
 # it on the survival path from se(H) to se(S) without a version bump, so a
 # build reporting 1.2.11 may write either. 1.2.12 is the first release that
 # certainly writes se(S), which is what the pred frame below says it holds.
-if (utils::packageVersion("TemporalHazard") < "1.3.2") {
-  stop("This job needs TemporalHazard >= 1.3.2; ",
+# 1.4.1 is the floor hvtiRtemplates declares.
+if (utils::packageVersion("TemporalHazard") < "1.4.1") {
+  stop("This job needs TemporalHazard >= 1.4.1; ",
        utils::packageVersion("TemporalHazard"), " is installed. ",
        "Earlier builds may store se(H) in se.fit.\n",
        "Update it, then re-render.", call. = FALSE)
@@ -92,7 +93,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -161,7 +162,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # The model, not a refit. `hm.rds` is written by the hm job in this same set,
 # so a prediction can never be filed against a different set than the model it
 # came from.
@@ -198,14 +199,13 @@ EVENT <- .up$selection$event
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
-| Data                |                                          |
-|:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261205.parquet) |
-| Rows read           | 800                                      |
-| ID                  | `patient_id`                             |
-| Identifiers dropped | none                                     |
-| `!is.na(creat_pr)`  | removed 75                               |
-| Rows kept           | 725 rows on 725 patients                 |
+| Data |  |
+|:---|:---|
+| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Rows read | 800 |
+| ID | `patient_id` |
+| Identifiers dropped | none |
+| Rows kept | 800 rows on 800 patients |
 
 Table 1: The data this job read, as hz read it
 
@@ -413,9 +413,9 @@ knitr::kable(summary_tbl, row.names = FALSE, digits = 4)
 
 | horizon |   n |   mean |    q15 | median |    q85 |    min |    max |
 |--------:|----:|-------:|-------:|-------:|-------:|-------:|-------:|
-|       1 | 725 | 0.8910 | 0.8191 | 0.9111 | 0.9576 | 0.5109 | 0.9854 |
-|       5 | 725 | 0.6859 | 0.5035 | 0.7223 | 0.8511 | 0.1461 | 0.9455 |
-|      10 | 725 | 0.5300 | 0.2957 | 0.5561 | 0.7477 | 0.0299 | 0.9031 |
+|       1 | 800 | 0.8951 | 0.8239 | 0.9158 | 0.9590 | 0.5190 | 0.9865 |
+|       5 | 800 | 0.6921 | 0.5098 | 0.7298 | 0.8541 | 0.1626 | 0.9484 |
+|      10 | 800 | 0.5340 | 0.2939 | 0.5628 | 0.7496 | 0.0343 | 0.9069 |
 
 Table 2: Predicted survival by horizon, across the cohort
 
@@ -444,10 +444,10 @@ knitr::kable(rbind(attr(.male, "mapping"), attr(.other, "mapping")), row.names =
 
 | column   | value |   n | counted_as |
 |:---------|:------|----:|:-----------|
-| male     | 0     | 268 | female     |
-| male     | 1     | 457 | male       |
-| nonwhite | 0     | 571 | white      |
-| nonwhite | 1     | 154 | non-white  |
+| male     | 0     | 299 | female     |
+| male     | 1     | 501 | male       |
+| nonwhite | 0     | 631 | white      |
+| nonwhite | 1     | 169 | non-white  |
 
 Table 3: How each patient’s sex and race are counted for the life tables
 
@@ -551,9 +551,9 @@ knitr::kable(model_vs_population, row.names = FALSE, digits = 4)
 
 | horizon |  model | population |  ratio |
 |--------:|-------:|-----------:|-------:|
-|       1 | 0.8910 |     0.9812 | 0.9081 |
-|       5 | 0.6859 |     0.8999 | 0.7622 |
-|      10 | 0.5300 |     0.7843 | 0.6758 |
+|       1 | 0.8951 |     0.9807 | 0.9127 |
+|       5 | 0.6921 |     0.8978 | 0.7708 |
+|      10 | 0.5340 |     0.7807 | 0.6840 |
 
 Table 5: Model-predicted against age, sex and race matched population
 survival
@@ -610,7 +610,7 @@ save_figure(.fig, "hs-setup-expected")
 .fig
 ```
 
-![](assets/7d544f7587186bd6b481f5765358aa06.png)
+![](assets/37ee9fb92c25a230b67431824108edfb.png)
 
 Figure 1: Model-predicted survival of this cohort (solid) against the
 survival of a matched general population (dashed), each the cohort
@@ -649,8 +649,8 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:05:03 EST |
-|  | Ended | 2026-12-05 09:05:04 EST |
+| Run | Started | 2026-12-11 03:20:55 EST |
+|  | Ended | 2026-12-11 03:20:57 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -659,15 +659,20 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 |  | Template | hs.setup |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
-|  | Source file | built.rds |
-|  | Rows kept | 725 rows on 725 patients |
-|  | WHERE | `!is.na(creat_pr)` |
-|  | sha256 | d99147a5c095 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
+|  | Version date | 2026-12-11 |
+|  | Source file | imputed_mean.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | 9e9d7197162e |
+|  | Manifest | current |
+| Dataset `imputed_mi` | Version file | imputed_mi_20261211.parquet |
+|  | Version date | 2026-12-11 |
+|  | Source file | imputed_mi.rds |
+|  | sha256 | d1ff79f80c6e |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-05 09:04:28 -0500, data built_20261205.parquet |
+|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-11 03:19:31 -0500, data imputed_mean_20261211.parquet, imputed_mi_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.26 |
+|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.28 |

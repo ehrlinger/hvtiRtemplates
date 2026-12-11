@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:07
+2026-12-11 03:23
 
 Fits a binary-treatment propensity model, including pooled inference for
 stacked imputations and the scored columns used by matching and
@@ -46,8 +46,8 @@ suppressPackageStartupMessages({
   library(hvtiRpropensity)
   library(hvtiRutilities)
 })
-if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
-  stop("This template needs hvtiRpropensity >= 0.2.7.", call. = FALSE)
+if (utils::packageVersion("hvtiRpropensity") < "0.2.8") {
+  stop("This template needs hvtiRpropensity >= 0.2.8.", call. = FALSE)
 }
 # To render a job you have not finished, leave a chunk out with the chunk
 # option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
@@ -62,8 +62,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 Code
 
@@ -128,6 +128,27 @@ TREATMENT_LEVELS <- c("surgical", "transcatheter")
 TREATED_LEVEL <- "transcatheter"
 IMPUTATION <- NULL
 # MIGRATE-END: lm-model
+# Demo: the set ("<subject>-<type>") of the bl screen whose carried-forward list
+# this report prints beside PREDICTORS, such as "treatment-propensity". NULL looks in
+# this job's own set and prints nothing when the list is not there. A set is
+# named rather than assumed because the matching path can hold more than one
+# imputation: mean imputation for the bootstrap screen, then multiple
+# imputation for the model, and only the second reads bl's list.
+BL_SET <- NULL
+# Demo: the saturated model's covariates beyond PREDICTORS. PREDICTORS is the
+# parsimonious model: the variables that predict treatment, usually bl's list.
+# The saturated model adds every other pre-treatment variable that could
+# confound, whether or not it predicts treatment, because a propensity model is
+# judged by the balance its score buys and not by its coefficients.
+# character() fits the parsimonious model alone.
+SATURATED <- character()
+# Demo: whose score is saved for cm-match, lp-mirror and cm-cox, "saturated" or
+# "parsimonious". There is no default: the choice is made with the C-statistics
+# of both models in hand. With NULL a draft renders up to their comparison and
+# stops there, and a final render refuses the job.
+SCORE_MODEL <- "parsimonious"
+# Checked here, before any data are read; a final render needs SCORE_MODEL set.
+.score_model <- hvtiRtemplates:::.ps_model_choices(SATURATED, PREDICTORS, TREATMENT, SCORE_MODEL)
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -138,7 +159,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE,
@@ -155,12 +176,13 @@ d <- job_data$data
 IMPUTATION <- attr(job_data$record, "selection")$imputation
 knitr::kable(job_data$record, col.names = c("Data", ""))
 # A column the study choices name that the data lack stops here, naming the setting to change.
-hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS)
+hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS,
+                                    SATURATED = if (length(SATURATED)) SATURATED)
 ```
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -187,8 +209,12 @@ Code
 ``` r
 # The fit drops a row missing any model variable, so the cohort it uses is said here,
 # counted within one imputation when the data are multiply imputed.
-.missing_values <- hvtiRtemplates:::.missing_cases(d, TREATMENT = TREATMENT, PREDICTORS = PREDICTORS,
-                                                   imputation = IMPUTATION)
+# The saved model's covariates: the saturated model's when it is the one saved. Until SCORE_MODEL is set, and for
+# the parsimonious model, PREDICTORS alone; the C-statistic table below gives each fit's own count of patients.
+.missing_values <- hvtiRtemplates:::.missing_cases(
+  d, TREATMENT = TREATMENT, PREDICTORS = if (identical(.score_model, "saturated")) c(PREDICTORS, SATURATED) else PREDICTORS,
+  imputation = IMPUTATION
+)
 knitr::kable(.missing_values)
 ```
 
@@ -201,13 +227,87 @@ Table 2: Missing values in the model’s variables
 Code
 
 ``` r
-model_formula <- stats::reformulate(PREDICTORS, response = TREATMENT)
-fit <- hvtiRpropensity::ps_logistic(
-  model_formula, d, treatment_col = TREATMENT, id_col = .id,
-  imputation_col = IMPUTATION, covariate_cols = PREDICTORS,
-  treatment_levels = TREATMENT_LEVELS, treated_level = TREATED_LEVEL
-)
+.score_model <- hvtiRtemplates:::.ps_model_choices(SATURATED, PREDICTORS, TREATMENT, SCORE_MODEL)
+# One fit per model, each on every imputation. `fit` is the model whose score is saved, and every
+# table below describes it.
+.ps_fit <- function(covariates) {
+  hvtiRpropensity::ps_logistic(
+    stats::reformulate(covariates, response = TREATMENT), d, treatment_col = TREATMENT, id_col = .id,
+    imputation_col = IMPUTATION, covariate_cols = covariates,
+    treatment_levels = TREATMENT_LEVELS, treated_level = TREATED_LEVEL
+  )
+}
+.model_covariates <- list(parsimonious = PREDICTORS, saturated = if (length(SATURATED)) c(PREDICTORS, SATURATED))
+fit_parsimonious <- .ps_fit(PREDICTORS)
+fit_saturated <- if (length(SATURATED)) .ps_fit(.model_covariates$saturated)
+# With SCORE_MODEL still NULL a render stops after the comparison below, so the parsimonious fit stands in only
+# where chunks run outside a render.
+.fit_model <- if (is.null(.score_model)) "parsimonious" else .score_model
+fit <- if (identical(.fit_model, "saturated")) fit_saturated else fit_parsimonious
+model_formula <- stats::reformulate(.model_covariates[[.fit_model]], response = TREATMENT)
 ```
+
+## Parsimonious and saturated models
+
+The parsimonious model holds `PREDICTORS`, the variables that predict
+treatment. The saturated model adds `SATURATED`, every other
+pre-treatment variable that could confound. Both are fitted on each
+imputation, and the table below gives each one’s C-statistic, the share
+of treated and untreated pairs it orders correctly, with the mean over
+imputations, and the patients each fit analyzed. A fit leaves out a
+patient missing any of its covariates, so a `SATURATED` variable with
+missing values leaves the saturated model fewer patients, and the two
+C-statistics then compare cohorts as well as covariates. A C-statistic
+near 0.5 says the groups were comparable before any adjustment; one near
+1 says some patients had no counterpart in the other group, which
+matching will show as patients left unmatched. The saturated model’s
+C-statistic is almost always the higher on the data it was fitted to, so
+the comparison measures how much the added variables tell the groups
+apart, not which model is better.
+
+Code
+
+``` r
+model_c <- hvtiRtemplates:::.ps_model_c(list(parsimonious = fit_parsimonious, saturated = fit_saturated), .model_covariates)
+knitr::kable(model_c, digits = c(0, 0, 0, 0, 3), col.names = c("Model", "Covariates", "Imputation", "Patients", "C-statistic"))
+```
+
+| Model        | Covariates | Imputation | Patients | C-statistic |
+|:-------------|-----------:|:-----------|---------:|------------:|
+| parsimonious |          6 | 1          |      800 |       0.774 |
+
+Table 3: C-statistic of the parsimonious and saturated models, by
+imputation
+
+Code
+
+``` r
+if (hvtiRtemplates:::.ps_models_differ_in_n(model_c)) {
+  cat("::: {.callout-warning title=\"The two models analyzed different patients\"}\n",
+      "A `SATURATED` covariate has missing values, so the saturated model left out patients the parsimonious one ",
+      "kept. Its C-statistic is on fewer patients, and a saturated score would leave them unscored. Impute it in ",
+      "`mi`, or leave it out of `SATURATED`.\n:::\n\n", sep = "")
+}
+```
+
+Code
+
+``` r
+if (is.null(.score_model)) {
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Read the C-statistics above, set `SCORE_MODEL` to ",
+      "\"saturated\" or \"parsimonious\", and render again.\n", sep = "")
+  # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
+  # SCORE_MODEL is NULL, and a final render refuses it then.
+  hvtiRtemplates::stop_here(envir = environment())
+} else {
+  cat("The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the ", .score_model, " model's, and the tables ",
+      "from here to the end of the report describe that model.\n", sep = "")
+}
+```
+
+The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the
+parsimonious model’s, and the tables from here to the end of the report
+describe that model.
 
 Code
 
@@ -219,7 +319,7 @@ knitr::kable(fit$tables$fit_status)
 |-----------:|:----------|--------:|-----------:|-----------:|
 |          1 | TRUE      |     800 |        800 |          0 |
 
-Table 3: Fit status of the model
+Table 4: Fit status of the model
 
 Code
 
@@ -237,7 +337,7 @@ knitr::kable(fit$tables$estimates)
 | lvef | -0.0252926 | 0.0093520 | -2.7045057 | Inf | 0.0068406 | -0.0436223 | -0.0069630 | 0.9750245 | 0.9573155 | 0.9930612 | FALSE |
 | bmi | -0.0239989 | 0.0187276 | -1.2814727 | Inf | 0.2000277 | -0.0607043 | 0.0127065 | 0.9762868 | 0.9411015 | 1.0127876 | FALSE |
 
-Table 4: Coefficient estimates of the fitted model
+Table 5: Coefficient estimates of the fitted model
 
 Code
 
@@ -255,7 +355,7 @@ knitr::kable(fit$tables$covariance)
 | lvef | -0.0042977 | -0.0000062 | 0.0000056 | 0.0006687 | -0.0000329 | 0.0000875 | 0.0000005 |
 | bmi | -0.0094316 | -0.0000046 | 0.0000398 | 0.0000078 | -0.0001929 | 0.0000005 | 0.0003507 |
 
-Table 5: Covariance matrix of the coefficient estimates
+Table 6: Covariance matrix of the coefficient estimates
 
 Code
 
@@ -272,7 +372,7 @@ knitr::kable(fit$tables$smd)
 | lvef     | -0.3432 |
 | bmi      | -0.0920 |
 
-Table 6: Standardized mean differences between the treatment groups
+Table 7: Standardized mean differences between the treatment groups
 
 Code
 
@@ -285,7 +385,59 @@ knitr::kable(fit$tables$group_counts)
 | surgical      | FALSE   | 514 |
 | transcatheter | TRUE    | 286 |
 
-Table 7: Patients in each group
+Table 8: Patients in each group
+
+## `bl`’s list beside PREDICTORS
+
+In the matching path a `bl` screen comes first and saves what it carries
+forward, `bl-selection.rds`. When that file is in the set `BL_SET`
+names, or in this job’s own set when `BL_SET` is `NULL`, it is printed
+below, one row per carried variable, with a column saying whether
+`PREDICTORS` holds it. It informs the choice and does not make it: this
+job models only what `PREDICTORS` names, and a variable in `PREDICTORS`
+that the screen did not carry is listed too, marked so.
+
+Code
+
+``` r
+# unnumbered: the table is a child chunk with its own label and caption
+.provenance_artifacts <- if (exists(".provenance_artifacts")) .provenance_artifacts else list()
+.bl_path <- hvtiRtemplates:::.bl_selection_path(BL_SET, .root, SUBJECT, TYPE)
+if (!file.exists(.bl_path)) {
+  cat("There is no `bl-selection.rds` in this set, so no screen's list is printed. In the matching path, render ",
+      "the `bl` job first, and set `BL_SET` to its set when it is not this one.\n\n", sep = "")
+} else {
+  .bl_read <- hvtiRtemplates:::.read_handoff(.bl_path, "bootstrap-selection", .cfg, "the bl job")
+  .provenance_artifacts <- c(.provenance_artifacts, .bl_read$lineage$artifacts, list(.bl_read$record))
+  bl_selection <- hvtiRtemplates:::.bl_selection_beside(.bl_read$value$selection, PREDICTORS)
+  bl_selection$pct <- round(bl_selection$pct, 1)
+  names(bl_selection) <- c("Variable", "Reason", "Selected (%)", "In PREDICTORS")
+  if (!isTRUE(.bl_read$value$complete)) {
+    cat("::: {.callout-warning}\n`bl`'s pool was incomplete when it was rendered: this list is provisional.\n:::\n\n")
+  }
+  # A list screened on other rows than this job read is still printed, with the difference said.
+  .bl_drift <- hvtiRtemplates:::.bl_selection_drift(.bl_read$lineage, .provenance_data, attr(job_data$record, "selection"))
+  if (length(.bl_drift)) {
+    cat("::: {.callout-warning title=\"bl screened other data than this job read\"}\n",
+        paste(.bl_drift, collapse = "\n\n"), "\n:::\n\n", sep = "")
+  }
+  if (length(.bl_read$value$unpicked)) {
+    cat("`bl` left out the ", paste(.bl_read$value$unpicked, collapse = ", "), " cluster, which its screen kept.\n\n",
+        sep = "")
+  }
+  .bl_cap <- paste0("bl's carried-forward list over ", .bl_read$value$n_boot, " replicates, retained at ",
+                    .bl_read$value$retain_pct, "%, beside PREDICTORS")
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(paste0(.fence, "{r}"), "#| label: tbl-bl-selection",
+                                 paste0("#| tbl-cap: ", encodeString(.bl_cap, quote = "\"")),
+                                 "knitr::kable(bl_selection, row.names = FALSE)", .fence),
+                        envir = environment(), quiet = TRUE), sep = "\n")
+}
+```
+
+There is no `bl-selection.rds` in this set, so no screen’s list is
+printed. In the matching path, render the `bl` job first, and set
+`BL_SET` to its set when it is not this one.
 
 ## How well the model fits
 
@@ -310,7 +462,7 @@ knitr::kable(fit$tables$fit_statistics)
 | 1          | SC        |       1049.831 |                 903.9684 |
 | 1          | -2 Log L  |       1043.146 |                 857.1761 |
 
-Table 8: Model fit statistics: the intercept-only model against the
+Table 9: Model fit statistics: the intercept-only model against the
 fitted model
 
 Code
@@ -324,7 +476,7 @@ knitr::kable(fit$tables$global_tests)
 | 1          | Likelihood Ratio |  185.9698 |   6 |     NA |       0 |
 | 1          | Wald             |  134.0751 |   6 |     NA |       0 |
 
-Table 9: Tests that every slope is zero
+Table 10: Tests that every slope is zero
 
 Code
 
@@ -343,7 +495,7 @@ knitr::kable(fit$tables$type3)
 | lvef   | 1          | Wald |   7.3143509 |   1 |     NA | 0.0068406 |
 | bmi    | 1          | Wald |   1.6421722 |   1 |     NA | 0.2000277 |
 
-Table 10: Type 3 tests, one per effect
+Table 11: Type 3 tests, one per effect
 
 Code
 
@@ -356,7 +508,7 @@ knitr::kable(fit$tables$association)
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 147004 | 77.42783 | 22.57217 | 0 | 0.5485565 | 0.5485565 | 0.2523154 | 0.7742783 |
 
-Table 11: Association of predicted probabilities and observed responses
+Table 12: Association of predicted probabilities and observed responses
 
 Code
 
@@ -370,7 +522,7 @@ knitr::kable(fit$tables$hosmer_lemeshow)
 |:-----------|----------:|----:|----------:|
 | 1          |  8.978732 |   8 | 0.3440933 |
 
-Table 12: Hosmer-Lemeshow goodness-of-fit test
+Table 13: Hosmer-Lemeshow goodness-of-fit test
 
 Code
 
@@ -391,7 +543,7 @@ knitr::kable(fit$tables$hosmer_lemeshow_partition)
 | 1 | 9 | 80 | 53 | 49.762806 | 27 | 30.23719 |
 | 1 | 10 | 80 | 63 | 62.757498 | 17 | 17.24250 |
 
-Table 13: Hosmer-Lemeshow partition: observed and expected events by
+Table 14: Hosmer-Lemeshow partition: observed and expected events by
 group
 
 Code
@@ -416,7 +568,7 @@ knitr::kable(fit$tables$deciles)
 | 1 | 8 | 80 | 49.762806 | 0.6220351 | 53 | 0.6625 | -3.2371936 | -0.0404649 | 0.4576218 | 0.5656938 | 0.6976552 |
 | 1 | 9 | 80 | 62.757498 | 0.7844687 | 63 | 0.7875 | -0.2425015 | -0.0030313 | 0.9475949 | 0.6983937 | 0.9141266 |
 
-Table 14: Observed and expected events by decile of predicted
+Table 15: Observed and expected events by decile of predicted
 probability
 
 Code
@@ -438,9 +590,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:07:52 EST |
-|  | Ended | 2026-12-05 09:07:53 EST |
-|  | Duration | 0 s |
+| Run | Started | 2026-12-11 03:23:56 EST |
+|  | Ended | 2026-12-11 03:23:57 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -448,13 +600,13 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.propensity_binary |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRpropensity 0.2.7, hvtiRutilities 1.5.31 |
+|  | Packages | hvtiRpropensity 1.0.0, hvtiRutilities 1.5.32 |

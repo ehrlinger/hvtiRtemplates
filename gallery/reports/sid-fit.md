@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:19
+2026-12-11 03:47
 
 This job builds the dissimilarity that `sid-clusters` turns into
 clusters. SID clustering (Mantero and Ishwaran, 2021) is unsupervised:
@@ -68,8 +68,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -197,7 +197,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = TRUE)
@@ -246,7 +246,7 @@ cat("Patients with every clustering variable missing, dropped:", sum(.empty), "\
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -513,8 +513,8 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:19:22 EST |
-|  | Ended | 2026-12-05 09:19:26 EST |
+| Run | Started | 2026-12-11 03:47:03 EST |
+|  | Ended | 2026-12-11 03:47:07 EST |
 |  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -523,9 +523,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Template | sid.fit |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -533,4 +533,4 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, mice 3.19.0, hvtiRutilities 1.5.31 |
+|  | Packages | randomForestSRC 3.10.0, mice 3.19.0, hvtiRutilities 1.5.32 |

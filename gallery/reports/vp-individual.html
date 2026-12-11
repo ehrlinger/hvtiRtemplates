@@ -2236,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:14</p>
+      <p class="date">2026-12-11 03:30</p>
     </div>
   </div>
   
@@ -2248,7 +2248,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: vp.individual 1.7.1 sha256:09100685bceffc6706372698112e1a015f93272008129cbe4e6d488e1fe2d5c1 -->
+<!-- hvtiRtemplates: vp.individual 1.7.4 sha256:922e9b121ca6b64e4d69781a0d17683fd74b737dfc856e33d3c28b042cd502c1 -->
 <p>Describes the <code>vp-fit</code> screen in this set patient by patient: each selected predictor’s local gradient.</p>
 <!--
      what the patient-level view is meant to show. -->
@@ -2323,7 +2323,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2380,7 +2380,7 @@ vertical-align: -.125em;
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;No screen at &quot;</span>, .handoff, <span class="st">&quot;. Render the vp-fit job in this set first; &quot;</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;this job explains that screen and never fits its own.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>.vp_read <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.read_handoff</span>(.handoff, <span class="st">&quot;screen&quot;</span>, .cfg, <span class="st">&quot;the vp-fit job&quot;</span>)</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> .vp_read<span class="sc">$</span>value<span class="sc">$</span>fit</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>cov <span class="ot">&lt;-</span> .vp_read<span class="sc">$</span>value<span class="sc">$</span>coverage</span>
@@ -2600,7 +2600,7 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 </figcaption>
 <div aria-describedby="tbl-coverage-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <p>Each gradient is the local slope of varPro’s ensemble mortality, in expected events, not a probability.</p>
-<p>noise reference (95th percentile of |gradient| over 17 noise columns): 10.2</p>
+<p>noise reference (95th percentile of |gradient| over 16 noise columns): 10.6</p>
 <table class="cell caption-top table table-sm table-striped small">
 <colgroup>
 <col style="width: 15%">
@@ -2628,8 +2628,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">age</td>
 <td style="text-align: left;">age</td>
-<td style="text-align: right;">0.562</td>
-<td style="text-align: right;">4.729</td>
+<td style="text-align: right;">0.667</td>
+<td style="text-align: right;">5.157</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">selected</td>
@@ -2638,8 +2638,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">female</td>
 <td style="text-align: left;">female</td>
-<td style="text-align: right;">0.571</td>
-<td style="text-align: right;">3.508</td>
+<td style="text-align: right;">0.611</td>
+<td style="text-align: right;">3.571</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2648,18 +2648,18 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">bmi</td>
 <td style="text-align: left;">bmi</td>
-<td style="text-align: right;">1.000</td>
-<td style="text-align: right;">NA</td>
-<td style="text-align: left;">none for any patient</td>
+<td style="text-align: right;">0.996</td>
+<td style="text-align: right;">9.322</td>
+<td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">examined, not selected</td>
-<td style="text-align: left;">FALSE</td>
+<td style="text-align: left;">TRUE</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
 <td style="text-align: left;">hx_chf</td>
-<td style="text-align: right;">0.021</td>
-<td style="text-align: right;">22.713</td>
+<td style="text-align: right;">0.025</td>
+<td style="text-align: right;">22.426</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">selected</td>
@@ -2668,8 +2668,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">hx_dm</td>
 <td style="text-align: left;">hx_dm</td>
-<td style="text-align: right;">0.248</td>
-<td style="text-align: right;">4.293</td>
+<td style="text-align: right;">0.220</td>
+<td style="text-align: right;">4.248</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">selected</td>
@@ -2688,8 +2688,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">lvef</td>
 <td style="text-align: left;">lvef</td>
-<td style="text-align: right;">0.904</td>
-<td style="text-align: right;">2.424</td>
+<td style="text-align: right;">0.892</td>
+<td style="text-align: right;">3.725</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">selected</td>
@@ -2698,8 +2698,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">plvmassi</td>
 <td style="text-align: left;">plvmassi</td>
-<td style="text-align: right;">0.881</td>
-<td style="text-align: right;">4.340</td>
+<td style="text-align: right;">0.920</td>
+<td style="text-align: right;">1.355</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2708,8 +2708,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">creat_pr</td>
 <td style="text-align: left;">creat_pr</td>
-<td style="text-align: right;">0.949</td>
-<td style="text-align: right;">7.329</td>
+<td style="text-align: right;">0.943</td>
+<td style="text-align: right;">8.278</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">FALSE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2718,8 +2718,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise1_female</td>
 <td style="text-align: left;">noise1_female</td>
-<td style="text-align: right;">0.556</td>
-<td style="text-align: right;">3.865</td>
+<td style="text-align: right;">0.492</td>
+<td style="text-align: right;">3.118</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2728,8 +2728,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise2_female</td>
 <td style="text-align: left;">noise2_female</td>
-<td style="text-align: right;">0.540</td>
-<td style="text-align: right;">2.700</td>
+<td style="text-align: right;">0.614</td>
+<td style="text-align: right;">3.021</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2738,8 +2738,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise3_female</td>
 <td style="text-align: left;">noise3_female</td>
-<td style="text-align: right;">0.708</td>
-<td style="text-align: right;">3.033</td>
+<td style="text-align: right;">0.736</td>
+<td style="text-align: right;">3.721</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2748,8 +2748,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise4_hx_chf</td>
 <td style="text-align: left;">noise4_hx_chf</td>
-<td style="text-align: right;">0.760</td>
-<td style="text-align: right;">2.462</td>
+<td style="text-align: right;">0.851</td>
+<td style="text-align: right;">4.182</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2758,8 +2758,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise5_female</td>
 <td style="text-align: left;">noise5_female</td>
-<td style="text-align: right;">0.797</td>
-<td style="text-align: right;">2.607</td>
+<td style="text-align: right;">0.724</td>
+<td style="text-align: right;">1.575</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2768,8 +2768,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise6_hx_dm</td>
 <td style="text-align: left;">noise6_hx_dm</td>
-<td style="text-align: right;">0.846</td>
-<td style="text-align: right;">2.288</td>
+<td style="text-align: right;">0.761</td>
+<td style="text-align: right;">2.553</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2778,7 +2778,7 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise7_hx_dm</td>
 <td style="text-align: left;">noise7_hx_dm</td>
-<td style="text-align: right;">0.681</td>
+<td style="text-align: right;">0.724</td>
 <td style="text-align: right;">2.838</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
@@ -2818,8 +2818,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise11_creat_pr</td>
 <td style="text-align: left;">noise11_creat_pr</td>
-<td style="text-align: right;">0.873</td>
-<td style="text-align: right;">2.454</td>
+<td style="text-align: right;">0.970</td>
+<td style="text-align: right;">2.306</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2828,8 +2828,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise12_plvmassi</td>
 <td style="text-align: left;">noise12_plvmassi</td>
-<td style="text-align: right;">0.983</td>
-<td style="text-align: right;">4.631</td>
+<td style="text-align: right;">0.940</td>
+<td style="text-align: right;">4.505</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2838,7 +2838,7 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise13_bmi</td>
 <td style="text-align: left;">noise13_bmi</td>
-<td style="text-align: right;">0.905</td>
+<td style="text-align: right;">0.912</td>
 <td style="text-align: right;">2.194</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
@@ -2848,8 +2848,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise14_bmi</td>
 <td style="text-align: left;">noise14_bmi</td>
-<td style="text-align: right;">0.973</td>
-<td style="text-align: right;">9.881</td>
+<td style="text-align: right;">0.921</td>
+<td style="text-align: right;">2.131</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2858,18 +2858,18 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise15_lvef</td>
 <td style="text-align: left;">noise15_lvef</td>
+<td style="text-align: right;">0.966</td>
+<td style="text-align: right;">10.487</td>
+<td style="text-align: left;">computed</td>
+<td style="text-align: left;">TRUE</td>
+<td style="text-align: left;">examined, not selected</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">noise16_creat_pr</td>
+<td style="text-align: left;">noise16_creat_pr</td>
 <td style="text-align: right;">0.949</td>
-<td style="text-align: right;">13.731</td>
-<td style="text-align: left;">computed</td>
-<td style="text-align: left;">TRUE</td>
-<td style="text-align: left;">examined, not selected</td>
-<td style="text-align: left;">TRUE</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">noise16_creat_pr</td>
-<td style="text-align: left;">noise16_creat_pr</td>
-<td style="text-align: right;">0.970</td>
-<td style="text-align: right;">3.217</td>
+<td style="text-align: right;">4.076</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2878,17 +2878,17 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise17_age</td>
 <td style="text-align: left;">noise17_age</td>
-<td style="text-align: right;">0.991</td>
-<td style="text-align: right;">5.139</td>
-<td style="text-align: left;">computed</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">NA</td>
+<td style="text-align: left;">none for any patient</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
-<td style="text-align: left;">TRUE</td>
+<td style="text-align: left;">FALSE</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">noise18_plvmassi</td>
 <td style="text-align: left;">noise18_plvmassi</td>
-<td style="text-align: right;">0.860</td>
+<td style="text-align: right;">0.896</td>
 <td style="text-align: right;">6.266</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
@@ -2898,8 +2898,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="even">
 <td style="text-align: left;">noise19_bmi</td>
 <td style="text-align: left;">noise19_bmi</td>
-<td style="text-align: right;">0.945</td>
-<td style="text-align: right;">6.505</td>
+<td style="text-align: right;">0.932</td>
+<td style="text-align: right;">3.700</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2908,8 +2908,8 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <tr class="odd">
 <td style="text-align: left;">noise20_bmi</td>
 <td style="text-align: left;">noise20_bmi</td>
-<td style="text-align: right;">0.954</td>
-<td style="text-align: right;">1.204</td>
+<td style="text-align: right;">0.991</td>
+<td style="text-align: right;">3.136</td>
 <td style="text-align: left;">computed</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">examined, not selected</td>
@@ -2933,22 +2933,6 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_check</span>(.shown_values, show, <span class="at">cells =</span> show[.few], <span class="at">extremes =</span> show[<span class="sc">!</span>.few])</span>
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="callout callout-style-default callout-warning callout-titled" title="Before this goes in a manuscript">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Before this goes in a manuscript
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>A number published from this report can point to one patient: a count of 3, an age of 94, the one longest follow-up. The checks below found such numbers here. Nothing has been changed. For each, decide whether to publish it as it is, round or group it, or leave it out.</p>
-<ul>
-<li>1 patient in <code>age</code> is older than 89, and an age over 89 is an identifier under HIPAA. Wherever age is shown, report ages 90 and older as one group.</li>
-</ul>
-</div>
-</div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2979,7 +2963,7 @@ Table 2: Local gradients for each predictor: patients without one, their typica
 <div id="fig-beeswarm" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-beeswarm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/94a7b4e538cf62c56225299b4457be91.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/69b601c7802149ba48f15b26ecd853b9.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-beeswarm-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Each patient’s local gradient for each drawn predictor, one row per predictor, colored by the patient’s standardized value of that predictor; permuted noise columns, when the rules released any, are gray. The dashed line is no change, and each label gives the share of patients with a gradient. The axis names what the gradient is the slope of.
@@ -3042,7 +3026,7 @@ Figure 1: Each patient’s local gradient for each drawn predictor, one row per
 <div id="fig-gradient-1" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-gradient-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/7ed1d2c3c039f779fc41facf3a3c70be.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/aa6aa3db15891d03592893cba1f7f1d0.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gradient-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Each patient’s local gradient against their value of the predictor, one panel per drawn predictor. Each point is a patient, and its height the local slope of the prediction against the predictor; the dashed line is no change.
@@ -3091,12 +3075,12 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:14:45 EST</td>
+<td style="text-align: left;">2026-12-11 03:30:32 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:14:50 EST</td>
+<td style="text-align: left;">2026-12-11 03:30:36 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3119,84 +3103,79 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <td style="text-align: left;">gallery</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Identifiability</td>
-<td style="text-align: left;">age: <code>age</code></td>
-<td style="text-align: left;">1</td>
-</tr>
-<tr class="even">
 <td style="text-align: left;">Job</td>
 <td style="text-align: left;">File</td>
 <td style="text-align: left;">vp.individual.dead.vp.qmd</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Template</td>
 <td style="text-align: left;">vp.individual</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Subject</td>
 <td style="text-align: left;">dead</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Type</td>
 <td style="text-align: left;">vp</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Dataset <code>built</code></td>
-<td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;"></td>
-<td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">Dataset <code>built</code></td>
+<td style="text-align: left;">Version file</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Version date</td>
+<td style="text-align: left;">2026-12-11</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Source file</td>
 <td style="text-align: left;">built.rds</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">sha256</td>
 <td style="text-align: left;">d99147a5c095</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Manifest</td>
 <td style="text-align: left;">current</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-vp/vp.rds</code> (screen), rendered 2026-12-05 09:12:28 -0500, data built_20261205.parquet</td>
+<td style="text-align: left;"><code>dead-vp/vp.rds</code> (screen), rendered 2026-12-11 03:28:23 -0500, data built_20261211.parquet</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Reproducibility</td>
 <td style="text-align: left;">Seed</td>
 <td style="text-align: left;">2026</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">renv</td>
 <td style="text-align: left;">not active</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">varPro 3.3.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, randomForestSRC 3.10.0</td>
+<td style="text-align: left;">varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, randomForestSRC 3.10.0</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"vp.individual.dead.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:14:50","job":"vp.individual.dead.vp","rendered":"2026-12-05T14:14:50Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"643650dc3441ef8125f8caad34c1406cc1241bf9290cdee6aa3000338776c02e"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":"github","sha":"ffacbe0dc8536af639a6b88c7d7382808fac5f72"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.26","source":null},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.12","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.3.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-vp/vp.rds","role":"screen","bytes":8088810,"mtime":"2026-12-05T14:13:31Z","sha256":"89086b3482ba0af3b2d83e6c3e664bcfa5b3e913e2e754f675903f8ff3743081"}],"subject":"dead","type":"vp","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0,"n_events":445,"n_censored":355},"source_sha256":"8d65a284ea1801e2807ee2971b0afc2bfb68e76c33ffd95d55f351ba47a0317a","run":{"start":"2026-12-05T09:14:45-0500","end":"2026-12-05T09:14:50-0500","time_zone":"EST","duration_seconds":4.8,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.individual.dead.vp.qmd","template":"vp.individual","prefix":"vp","qualifier":"individual","subject":"dead","type":"vp","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-vp/vp.rds","set":"dead-vp","role":"screen","rendered_at":"2026-12-05T09:12:28-0500","dataset_version":"built_20261205.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.3.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.31","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"vp.individual","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:14:45"},"identifiability":[{"check":"age","column":"age","count":1}]},"source":"30_analyses/vp.individual.dead.vp.qmd",".hvti_render_id":"c50879dbb34c20f5c2c440d0b75d7aec3325afac25df727786c16927abcc85da",".hvti_source_sha256":"8d65a284ea1801e2807ee2971b0afc2bfb68e76c33ffd95d55f351ba47a0317a"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"vp.individual.dead.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:30:36","job":"vp.individual.dead.vp","rendered":"2026-12-11T08:30:36Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-vp/vp.rds","role":"screen","bytes":8091737,"mtime":"2026-12-11T08:29:24Z","sha256":"7bc7a0a0f11e352a35c87e1080bc5921419ed55f09b3c17158e3e27eab5a2b29"}],"subject":"dead","type":"vp","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0,"n_events":445,"n_censored":355},"source_sha256":"d826f14d42d5ee559a9ddf6f7c82e75dd0fafdcbb733af5ea3c1ad0400d2f7af","run":{"start":"2026-12-11T03:30:32-0500","end":"2026-12-11T03:30:36-0500","time_zone":"EST","duration_seconds":4.7,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.individual.dead.vp.qmd","template":"vp.individual","prefix":"vp","qualifier":"individual","subject":"dead","type":"vp","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-vp/vp.rds","set":"dead-vp","role":"screen","rendered_at":"2026-12-11T03:28:23-0500","dataset_version":"built_20261211.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.4.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.32","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"vp.individual","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:30:32"}},"source":"30_analyses/vp.individual.dead.vp.qmd",".hvti_render_id":"02d29332d0fb3bd08af131718996c2e4493f797e9b5f1283e7959966244e112d",".hvti_source_sha256":"d826f14d42d5ee559a9ddf6f7c82e75dd0fafdcbb733af5ea3c1ad0400d2f7af"}</script>
 </section>
 
 </main>

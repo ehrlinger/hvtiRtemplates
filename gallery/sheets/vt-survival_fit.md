@@ -87,5 +87,5 @@ and it records the job's provenance beside the report.
   shared pair is how it finds the file:
   `add_job("vt.survival_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

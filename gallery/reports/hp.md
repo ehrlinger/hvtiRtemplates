@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:04
+2026-12-11 03:20
 
 An `hp` job **reads** its inputs and does not recompute them: the
 actuarial life table from the `ac` job and the parametric fit from the
@@ -64,7 +64,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -158,26 +158,18 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 .ac_read <- hvtiRtemplates:::.read_handoff(
   set_path("estimates", "ac.rds"), "actuarial-estimate", .cfg, "the ac job"
 )
 .hz_read <- hvtiRtemplates:::.read_handoff(
   set_path("estimates", "hz.rds"), "hazard-model", .cfg, "the hz job"
 )
-.source_identity <- function(records) {
-  required <- c("dataset", "path", "bytes", "sha256")
-  lapply(records, function(record) {
-    if (!is.list(record) || !all(required %in% names(record))) {
-      stop("The ac and hz handoffs have incomplete source data lineage. Rebuild both upstream jobs.", call. = FALSE)
-    }
-    record[required]
-  })
-}
-if (!identical(.source_identity(.ac_read$lineage$data), .source_identity(.hz_read$lineage$data))) {
-  stop("The ac and hz handoffs have incompatible source data lineage. Rebuild both from the same source data.",
-       call. = FALSE)
-}
+# ac and hz read the same data, or ac read the built data and hz the
+# mean-imputed data an mi job made from it: mean imputation keeps every row and
+# never fills the outcome. In that case the data chunk below checks that hz's
+# rows hold ac's patients with ac's TIME and EVENT.
+.ac_hz_data <- hvtiRtemplates:::.hp_ac_hz_data(.cfg, .ac_read$lineage, .hz_read$lineage)
 for (.field in c("analysis", "cohort")) {
   .ac_field <- .ac_read$lineage[[.field]]
   .hz_field <- .hz_read$lineage[[.field]]
@@ -199,6 +191,11 @@ if (!is.null(.hz_read$lineage$selection$weight)) {
        "and drawing one over the other would not check the fit. hz's own figures overlay the Kaplan-Meier and ",
        "Nelson-Aalen estimates weighted as the fit is.", call. = FALSE)
 }
+if (!is.null(.hz_read$lineage$selection$case_weight)) {
+  stop("The fit in hz.rds weights every patient by CASE_WEIGHT (\"", .hz_read$lineage$selection$case_weight,
+       "\"). The ac life table is not weighted, so it is not an estimate of that model; hz's own figures overlay ",
+       "the Kaplan-Meier and Nelson-Aalen estimates weighted as the fit is.", call. = FALSE)
+}
 # The life table and the fit must describe the same rows. The data chunk below
 # rebuilds hz's rows, so an ac that chose other rows is stopped here.
 if (!is.null(.hz_read$lineage$selection) && is.null(.ac_read$lineage$selection)) {
@@ -206,7 +203,8 @@ if (!is.null(.hz_read$lineage$selection) && is.null(.ac_read$lineage$selection))
        "Rerun the ac job with the current template, then rerun this one.", call. = FALSE)
 }
 if (!is.null(.hz_read$lineage$selection) &&
-      !identical(.ac_read$lineage$selection, .hz_read$lineage$selection)) {
+      !identical(hvtiRtemplates:::.hp_selection(.ac_read$lineage$selection, .ac_hz_data),
+                 hvtiRtemplates:::.hp_selection(.hz_read$lineage$selection, .ac_hz_data))) {
   stop("The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same ",
        "DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.", call. = FALSE)
 }
@@ -244,19 +242,26 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
 hvtiRtemplates:::.check_upstream_cohort(d, .hz_read$lineage, event = EVENT, time = TIME, source = "hz.rds")
+# ac read the data hz's was made from: both reads must be the data each job
+# recorded, and ac's rows, rebuilt, must be hz's.
+if (identical(.ac_hz_data, "derived")) {
+  hvtiRtemplates:::.hp_check_read_current(job_data, .hz_read$lineage$data, "hz")
+  .ac_up <- hvtiRtemplates:::.read_upstream_job_data(.cfg, .ac_read$lineage, list(), source = "ac.rds")
+  hvtiRtemplates:::.hp_check_read_current(.ac_up$job_data, .ac_read$lineage$data, "ac")
+  hvtiRtemplates:::.hp_check_same_rows(.ac_up$job_data$data, d, id = .up$selection$id, time = TIME, event = EVENT)
+}
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
 ```
 
-| Data                |                                          |
-|:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261205.parquet) |
-| Rows read           | 800                                      |
-| ID                  | `patient_id`                             |
-| Identifiers dropped | none                                     |
-| `!is.na(creat_pr)`  | removed 75                               |
-| Rows kept           | 725 rows on 725 patients                 |
+| Data |  |
+|:---|:---|
+| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Rows read | 800 |
+| ID | `patient_id` |
+| Identifiers dropped | none |
+| Rows kept | 800 rows on 800 patients |
 
 Table 1: The data this job read, as hz read it
 
@@ -313,8 +318,8 @@ for (i in which(horizons$extrapolating)) {
 
 | grid              | max_horizon | end_of_follow_up | n_at_risk | extrapolating |
 |:------------------|------------:|-----------------:|----------:|:--------------|
-| reporting (table) |          10 |           34.604 |       279 | FALSE         |
-| plotting (curves) |          10 |           34.604 |       279 | FALSE         |
+| reporting (table) |          10 |           34.604 |       307 | FALSE         |
+| plotting (curves) |          10 |           34.604 |       307 | FALSE         |
 
 Table 2: End of follow-up against the longest horizon on each grid
 
@@ -398,19 +403,19 @@ knitr::kable(nomogram, digits = 6)
 
 |     years | survival |  surv_lo |  surv_hi |   hazard |   haz_lo |   haz_hi |
 |----------:|---------:|---------:|---------:|---------:|---------:|---------:|
-|  0.082137 | 0.968953 | 0.961692 | 0.974873 | 0.115089 | 0.095818 | 0.138234 |
-|  0.250000 | 0.953569 | 0.945634 | 0.960394 | 0.085335 | 0.075419 | 0.096554 |
-|  0.500000 | 0.934770 | 0.926306 | 0.942322 | 0.075643 | 0.067615 | 0.084624 |
-|  1.000000 | 0.901943 | 0.892149 | 0.910936 | 0.068457 | 0.062308 | 0.075213 |
-|  2.000000 | 0.845112 | 0.832821 | 0.856654 | 0.062539 | 0.058215 | 0.067184 |
-|  3.000000 | 0.795206 | 0.781201 | 0.808534 | 0.059442 | 0.055980 | 0.063119 |
-|  4.000000 | 0.750135 | 0.735027 | 0.764657 | 0.057369 | 0.054329 | 0.060578 |
-|  5.000000 | 0.708883 | 0.693072 | 0.724204 | 0.055822 | 0.052964 | 0.058835 |
-|  6.000000 | 0.670822 | 0.654557 | 0.686687 | 0.054595 | 0.051779 | 0.057563 |
-|  7.000000 | 0.635512 | 0.618943 | 0.651765 | 0.053581 | 0.050731 | 0.056592 |
-|  8.000000 | 0.602622 | 0.585833 | 0.619173 | 0.052720 | 0.049793 | 0.055819 |
-|  9.000000 | 0.571893 | 0.554923 | 0.588696 | 0.051973 | 0.048950 | 0.055184 |
-| 10.000000 | 0.543112 | 0.525973 | 0.560149 | 0.051315 | 0.048185 | 0.054648 |
+|  0.082137 | 0.969331 | 0.962772 | 0.974765 | 0.117928 | 0.098241 | 0.141559 |
+|  0.250000 | 0.954104 | 0.946680 | 0.960538 | 0.082706 | 0.073545 | 0.093008 |
+|  0.500000 | 0.936006 | 0.927950 | 0.943216 | 0.072479 | 0.065345 | 0.080392 |
+|  1.000000 | 0.904478 | 0.895214 | 0.913003 | 0.065729 | 0.060145 | 0.071832 |
+|  2.000000 | 0.849416 | 0.837930 | 0.860223 | 0.060660 | 0.056588 | 0.065026 |
+|  3.000000 | 0.800519 | 0.787423 | 0.812999 | 0.058128 | 0.054815 | 0.061642 |
+|  4.000000 | 0.755978 | 0.741795 | 0.769624 | 0.056462 | 0.053543 | 0.059539 |
+|  5.000000 | 0.714937 | 0.700031 | 0.729389 | 0.055228 | 0.052491 | 0.058107 |
+|  6.000000 | 0.676865 | 0.661475 | 0.691881 | 0.054252 | 0.051568 | 0.057076 |
+|  7.000000 | 0.641388 | 0.625665 | 0.656812 | 0.053448 | 0.050739 | 0.056303 |
+|  8.000000 | 0.608219 | 0.592253 | 0.623957 | 0.052766 | 0.049987 | 0.055700 |
+|  9.000000 | 0.577133 | 0.560970 | 0.593132 | 0.052174 | 0.049301 | 0.055214 |
+| 10.000000 | 0.547939 | 0.531599 | 0.564176 | 0.051652 | 0.048674 | 0.054813 |
 
 Table 3: Survival, hazard and their confidence limits at each horizon
 
@@ -428,19 +433,19 @@ knitr::kable(nomogram_pct)
 
 |      years | survival_pct | cl_lower_pct | cl_upper_pct |
 |-----------:|-------------:|-------------:|-------------:|
-|  0.0821372 |         96.9 |         96.2 |         97.5 |
-|  0.2500000 |         95.4 |         94.6 |         96.0 |
-|  0.5000000 |         93.5 |         92.6 |         94.2 |
-|  1.0000000 |         90.2 |         89.2 |         91.1 |
-|  2.0000000 |         84.5 |         83.3 |         85.7 |
-|  3.0000000 |         79.5 |         78.1 |         80.9 |
-|  4.0000000 |         75.0 |         73.5 |         76.5 |
-|  5.0000000 |         70.9 |         69.3 |         72.4 |
-|  6.0000000 |         67.1 |         65.5 |         68.7 |
-|  7.0000000 |         63.6 |         61.9 |         65.2 |
-|  8.0000000 |         60.3 |         58.6 |         61.9 |
-|  9.0000000 |         57.2 |         55.5 |         58.9 |
-| 10.0000000 |         54.3 |         52.6 |         56.0 |
+|  0.0821372 |         96.9 |         96.3 |         97.5 |
+|  0.2500000 |         95.4 |         94.7 |         96.1 |
+|  0.5000000 |         93.6 |         92.8 |         94.3 |
+|  1.0000000 |         90.4 |         89.5 |         91.3 |
+|  2.0000000 |         84.9 |         83.8 |         86.0 |
+|  3.0000000 |         80.1 |         78.7 |         81.3 |
+|  4.0000000 |         75.6 |         74.2 |         77.0 |
+|  5.0000000 |         71.5 |         70.0 |         72.9 |
+|  6.0000000 |         67.7 |         66.1 |         69.2 |
+|  7.0000000 |         64.1 |         62.6 |         65.7 |
+|  8.0000000 |         60.8 |         59.2 |         62.4 |
+|  9.0000000 |         57.7 |         56.1 |         59.3 |
+| 10.0000000 |         54.8 |         53.2 |         56.4 |
 
 Table 4: Survival (%) with 68% confidence limits (plus or minus 1 SD),
 not 95%
@@ -549,7 +554,7 @@ hvtiRtemplates:::.record_exhibit(.png, "figure")
 knitr::include_graphics(.png)
 ```
 
-![](assets/40fafa15679d571a917e45faa3abf0a2.png)
+![](assets/7dc68e3ebe407cda1c8604ebe7c1aabd.png)
 
 Figure 1: Parametric survival after the operation. The solid line is the
 parametric (hz) estimate and the dashed lines its 68% confidence limits;
@@ -585,7 +590,7 @@ hvtiRtemplates:::.record_exhibit(.png, "figure")
 knitr::include_graphics(.png)
 ```
 
-![](assets/0ad0922a6f2a6f5fe39fb9b925a4efb8.png)
+![](assets/b6ab4ae9f3c4187b68a5b28f70e1cbfe.png)
 
 Figure 2: Hazard of the parametric model after the operation. The solid
 line is the parametric hazard, in percent per unit of time, and the
@@ -636,7 +641,7 @@ draw <- function() {
 knitr::include_graphics(save_figure(draw, "hp-phases", linked = TRUE))
 ```
 
-![](assets/034d88e00981c5bd091c48f6c130acf0.png)
+![](assets/b636acdce046df900e21af2eb7f8aec9.png)
 
 Figure 3: Phase decomposition of the cumulative hazard. The solid line
 is the total and each dashed line one phase, one color per curve, as in
@@ -656,8 +661,8 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:04:52 EST |
-|  | Ended | 2026-12-05 09:04:53 EST |
+| Run | Started | 2026-12-11 03:20:45 EST |
+|  | Ended | 2026-12-11 03:20:46 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -666,15 +671,22 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 |  | Template | hp |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
-|  | Rows kept | 725 rows on 725 patients |
-|  | WHERE | `!is.na(creat_pr)` |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-05 09:03:51 -0500, data built_20261205.parquet |
-|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-05 09:04:08 -0500, data built_20261205.parquet |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
+|  | Version date | 2026-12-11 |
+|  | Source file | imputed_mean.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | 9e9d7197162e |
+|  | Manifest | current |
+| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-11 03:13:30 -0500, data built_20261211.parquet |
+|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-11 03:13:47 -0500, data imputed_mean_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.3.2, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |
+|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |

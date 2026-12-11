@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 08:57
+2026-12-11 03:12
 
 This job reports a bootstrap variable selection screen over a
 **logistic** model: how often each candidate survived stepwise selection
@@ -13,12 +13,13 @@ which candidates the screen never saw. **It does not run the screen and
 it does not fit the final model.** A companion runner screens; the
 companion `lm` job fits the multivariable model.
 
-⚠️ `bl` and `lm` are **parallel analyses, not a pipeline.** `%bootreg`
-and the model job were parallel in SAS and these jobs reproduce that. Do
-not describe this job’s retained set as what `lm` fits, and do not write
-a handoff file for it — an earlier study report did both for the hazard
-pair, and nothing read the file. A reader who believes the claim will
-assume the `lm` model was screened for reliability first. It was not.
+In the propensity matching path `bl` comes first. Its list of what goes
+forward, the reliable single variables, the members chosen from each
+cluster and the variables carried regardless, is saved as
+`bl-selection.rds`, and the `mi` and `lm-propensity_binary` jobs in the
+same set print it beside the columns they impute and model. The list
+informs those jobs and does not set them: each fits only what its own
+study choices name, and its report says where the two differ.
 
 A selection frequency is an estimate, not a count of something fixed.
 Every table below is built to keep that visible, because the decision
@@ -101,7 +102,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -163,6 +164,20 @@ CLUSTERS <- list(
   Heart = c("hx_chf", "lvef")
 )
 
+# Demo: what goes forward to the imputation (mi) and the propensity model
+# (lm-propensity_binary). A variable retained at RETAIN_PCT that belongs to no
+# cluster above goes forward on its own. A cluster goes forward through the
+# members you choose for it here, named by cluster: the screen reports how
+# often a replicate kept ANY of Age's forms, not which one the model should
+# carry, so the choice is yours. A cluster the screen kept and CARRY leaves out
+# is listed in the report, so leaving one out is a decision you can see.
+# For example, CARRY <- list(Age = "age") carries age from the Age cluster.
+CARRY <- list()
+
+# Demo: variables carried forward whatever the screen did: the common
+# demographics and anything the group always considers, such as "female".
+FORCE <- character()
+
 # Correlation cutoff for near-duplicate candidates.
 COLLINEAR_R <- 0.99
 
@@ -207,7 +222,7 @@ if (!file.exists(.single_file)) {
        "runner wrote with boot_bag(); it does not run the screen.\nRun the ",
        "companion runner first, or correct BOOT_PREFIX.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .bag_read <- hvtiRtemplates:::.read_bootstrap_artifact(
   .single_file, "bootstrap-bag", .cfg
 )
@@ -392,7 +407,7 @@ provenance
     8                                                                      100
     9                                                                        0
     10                                                                     0.0
-    11                            sha:199e06115d4dcc9c73154e13d349c51ba836c962
+    11                                                           version:0.9.8
     12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
     13                                               1 distinct (listed below)
 
@@ -525,6 +540,55 @@ if (.want[[2L]] %in% .failed) {
        "mean nothing.", call. = FALSE)
 }
 ```
+
+## Summary of results
+
+The SAS summary job’s first table, `%sumboot`’s Summary of Results: each
+candidate the screen selected at least once, most often selected first.
+N is the replicates that selected it and PCT that as a percent of all
+100. MIN, MAX, MEAN and STD summarize its coefficient over the
+replicates that selected it, so a coefficient that changes sign, or a
+STD as large as the MEAN, marks a term the screen took for different
+reasons in different replicates. The SAS table also opened with the
+model’s log-likelihood; the R screen does not record one per replicate.
+
+Code
+
+``` r
+# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
+# unselected term left NA -- that is how it counts "at least one member". The
+# pooled replicates are long, so pivot rather than pass them straight in.
+#
+# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
+# each chunk's ids before stacking, and refuses to pool at all if any chunk's
+# ids fall outside its own range. The direct indexing below relies on that.
+terms <- sort(unique(reps$parameter))
+coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
+                dimnames = list(NULL, terms))
+coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
+```
+
+Code
+
+``` r
+knitr::kable(hvtiRtemplates:::.sumboot_table(boot_summary(coefs)), digits = c(0, 0, 0, 1, 2, 2, 2, 4),
+             col.names = c("Obs", "Variable", "N", "PCT", "MIN", "MAX", "MEAN", "STD"))
+```
+
+| Obs | Variable    |   N | PCT |   MIN |   MAX |  MEAN |    STD |
+|----:|:------------|----:|----:|------:|------:|------:|-------:|
+|   1 | (Intercept) | 100 | 100 | -5.04 |  0.21 | -1.88 | 1.0281 |
+|   2 | age         | 100 | 100 |  0.04 |  0.08 |  0.06 | 0.0077 |
+|   3 | hx_chf      | 100 | 100 |  0.46 |  1.40 |  0.93 | 0.2181 |
+|   4 | lvef        |  99 |  99 | -0.06 | -0.02 | -0.04 | 0.0083 |
+|   5 | bmi         |  65 |  65 | -0.09 | -0.04 | -0.05 | 0.0112 |
+|   6 | nyha_pr     |   9 |   9 | -0.32 | -0.22 | -0.25 | 0.0293 |
+|   7 | plvmassi    |   8 |   8 |  0.01 |  0.01 |  0.01 | 0.0009 |
+|   8 | hx_dm       |   7 |   7 | -0.75 | -0.44 | -0.55 | 0.1001 |
+|   9 | female      |   6 |   6 | -0.47 | -0.35 | -0.41 | 0.0548 |
+
+Table 3: Summary of results: each candidate’s selection frequency and
+its coefficient across the replicates that selected it
 
 ## What a selection frequency is, and what it is not
 
@@ -738,22 +802,6 @@ apart.
 Code
 
 ``` r
-# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
-# unselected term left NA -- that is how it counts "at least one member". The
-# pooled replicates are long, so pivot rather than pass them straight in.
-#
-# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
-# each chunk's ids before stacking, and refuses to pool at all if any chunk's
-# ids fall outside its own range. The direct indexing below relies on that.
-terms <- sort(unique(reps$parameter))
-coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
-                dimnames = list(NULL, terms))
-coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
-```
-
-Code
-
-``` r
 # Demo: your clusters, one per concept you want reported. The SAS jobs this
 # replaces named around eight -- Age, Size, BMI, race, GFR, Renal and the like.
 # There is no sensible default: which concepts are worth clustering is a
@@ -765,11 +813,30 @@ Code
 # nothing would otherwise read as a concept nobody selected.
 
 clusters <- boot_clusters(coefs, CLUSTERS)
-clusters
 ```
 
-      cluster n_any pct_any      members
-    1   Heart   100     100 hx_chf, lvef
+The SAS summary job’s `%cluster` tables, stacked as its Cluster Summary:
+for each cluster you declared, how many replicates selected none of its
+members (ncluster 0), one, two and so on, as a COUNT and a PERCENT of
+all replicates. pctclust, on each cluster’s first row, is the percent
+that selected at least one member, the cluster’s own selection
+frequency. SAS printed it only on the ncluster 0 row, so a cluster every
+replicate reached showed a blank; here it reads 100.
+
+Code
+
+``` r
+knitr::kable(hvtiRtemplates:::.cluster_distribution(coefs, CLUSTERS), digits = c(0, 0, 0, 1, 0, 1),
+             col.names = c("Obs", "ncluster", "COUNT", "PERCENT", "clname", "pctclust"))
+```
+
+| Obs | ncluster | COUNT | PERCENT | clname | pctclust |
+|----:|---------:|------:|--------:|:-------|---------:|
+|   1 |        1 |     1 |       1 | Heart  |      100 |
+|   2 |        2 |    99 |      99 | Heart  |       NA |
+
+Table 4: Cluster summary: how many of each declared cluster’s members
+each replicate selected
 
 The table above groups by DECLARATION, not by data: `boot_clusters()`
 counts replicates retaining any member of a list you wrote, and computes
@@ -830,6 +897,52 @@ factor-coded binaries are invisible to it. This report has no coercion
 table of its own, so check how your runner coded them before reading an
 empty result as an absence of collinearity.
 
+## Carried forward
+
+What goes forward to the imputation and the propensity model: every
+candidate retained at 50% that belongs to no declared cluster, the
+members `CARRY` chose for each cluster, and the variables `FORCE` names.
+The SAS summary job ended with this list written as comments; here it is
+saved as `bl-selection.rds`, which `mi` and `lm-propensity_binary` in
+the same set print beside the columns they impute and model. It informs
+those lists and does not set them: each job models only what its own
+study choices name.
+
+Code
+
+``` r
+# A list from an incomplete pool says so, and mi and lm-propensity_binary print it as provisional.
+carried <- hvtiRtemplates:::.bl_selection(freq, CLUSTERS, clusters, CARRY, FORCE, RETAIN_PCT, bag$n_boot,
+                                          complete = is.null(.shortfall))
+if (length(carried$unpicked)) {
+  warning("The screen kept the ", paste(carried$unpicked, collapse = ", "), " cluster at ", RETAIN_PCT,
+          "% or more and CARRY chooses no member of it, so it is not carried forward.", call. = FALSE)
+}
+```
+
+    Warning: The screen kept the Heart cluster at 50% or more and CARRY chooses no
+    member of it, so it is not carried forward.
+
+Code
+
+``` r
+knitr::kable(carried$selection, digits = c(0, 0, 1), col.names = c("Variable", "Reason", "Selected (%)"))
+```
+
+| Variable | Reason   | Selected (%) |
+|:---------|:---------|-------------:|
+| age      | retained |          100 |
+| bmi      | retained |           65 |
+
+Table 5: The variables carried forward to imputation and model building
+
+Selected is each variable’s own frequency. A member chosen from a
+cluster can sit below the cutoff on its own, so its reason gives the
+cluster’s frequency, which is what carried it, and says when the screen
+did not keep the cluster at all. A blank under Selected is a variable
+the screen never offered: one `FORCE` carries without a bootstrap behind
+it.
+
 ## Figure
 
 Code
@@ -865,12 +978,10 @@ Code
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# There is deliberately NO handoff file here -- no selection_bl.csv, no
-# retained set written for `lm` to read. `bl` and `lm` are parallel analyses,
-# and the study report that wrote such a file for the hazard pair also claimed
-# the model fits what the screen retained. Nothing read the file, and the claim
-# was not true. A file whose existence implies a dependency that does not exist
-# is worse than no file.
+# Two files. bl-report.rds is the screen's report. bl-selection.rds is the
+# carried-forward list above, which mi and lm-propensity_binary read: in the
+# matching path bl comes first and its list goes forward. Neither job fits
+# what the file says; each prints it beside its own choices.
 
 # NOT <BOOT_PREFIX>.rds. The run's INPUT is that name, so writing the report there
 # overwrites the screen it just read. BOOT_PREFIX is an edit point, so a study
@@ -895,14 +1006,23 @@ report <- hvtiRtemplates:::.attach_handoff_lineage(
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
 )
 saveRDS(report, report_file)
+
+# The carried-forward list, for mi and lm-propensity_binary to print beside
+# their own lists. It carries the screen's lineage, so either report names the
+# screen behind the list it printed.
+carried <- hvtiRtemplates:::.attach_handoff_lineage(
+  carried, data = .provenance_data, artifacts = .provenance_artifacts,
+  analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
+)
+saveRDS(carried, set_path("estimates", "bl-selection.rds"))
 ```
 
 ## About this run
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 08:57:35 EST |
-|  | Ended | 2026-12-05 08:57:36 EST |
+| Run | Started | 2026-12-11 03:12:15 EST |
+|  | Ended | 2026-12-11 03:12:16 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -911,14 +1031,14 @@ saveRDS(report, report_file)
 |  | Template | bl |
 |  | Subject | vent |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `vent-boot/bl.rds` (bootstrap-bag), rendered not recorded, data built_20261205.parquet |
+| Upstream | Handoff | `vent-boot/bl.rds` (bootstrap-bag), rendered not recorded, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3 |
+|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.32, ggplot2 4.0.3 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:19
+2026-12-11 03:47
 
 This job turns a `sid-fit` dissimilarity into clusters. It runs PAM
 (partitioning around medoids) on the SID distance for each K in a range,
@@ -74,7 +74,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -129,6 +129,18 @@ COLLAPSE <- NULL
 # Demo: a cluster smaller than this at K is flagged. Later per-cluster tables
 # and a vp-fit with the cluster as outcome need enough patients in each.
 MIN_SIZE <- 20
+
+# Demo: optionally, a numeric column of the clustered data whose median orders
+# the clusters for reading, such as
+#   ORDER_BY <- "lv_width"
+# At each K the tables and figures list the clusters by their median of it,
+# smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks
+# them the same way, smallest at the bottom, and sid-stability lists its groups
+# in this order. It changes no cluster and no letter, only the order they are
+# shown in. A clinical scale, such as a ventricle's size, lets the tables, the
+# figures and the Sankey read as one story; OVERRIDES can then pin letters to
+# the ends of it. NULL lists the clusters by letter.
+ORDER_BY <- NULL
 
 # Demo: how far the K metrics run. They are drawn beyond K_RANGE on purpose: an
 # elbow is only visible with points on both sides of it.
@@ -370,6 +382,26 @@ sid_hclust_cut <- function(tree, d, k) {
   }
   fit
 }
+
+# The order clusters are shown in: by their median of `x`, smallest first, ties
+# and clusters with no value of it by letter; by letter when `x` is NULL. Never
+# by PAM's numbers, which change with every refit.
+sid_order <- function(letters, x = NULL) {
+  l <- sort(unique(stats::na.omit(as.character(letters))))
+  if (is.null(x)) return(l)
+  m <- vapply(l, function(a) stats::median(x[!is.na(letters) & letters == a], na.rm = TRUE), numeric(1))
+  l[order(m, l, na.last = TRUE)]
+}
+
+# One stacking order for the Sankey, which takes a single order for every
+# column: each letter's mean place in its K's order (0 first, 1 last), so a
+# letter sits where it sits on average across the K it appears in.
+sid_node_order <- function(orders) {
+  # unname(): unlist() would prefix each letter with its K's name ("pm2.A").
+  pos <- unlist(lapply(unname(orders), function(o) stats::setNames((seq_along(o) - 1) / max(length(o) - 1, 1), o)))
+  m <- tapply(pos, names(pos), mean)
+  names(m)[order(m, names(m))]
+}
 ```
 
 ## The dissimilarity
@@ -382,7 +414,7 @@ if (!file.exists(.handoff)) {
   stop("No SID fit at ", .handoff, ". Render the sid-fit job in this set first; ",
        "this job clusters that fit and never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .sid_read <- hvtiRtemplates:::.read_handoff(.handoff, "SID fit", .cfg, "the sid-fit job")
 sid <- .sid_read$value
 .provenance_data <- .sid_read$lineage$data
@@ -410,6 +442,20 @@ job_data <- .up$job_data
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 .at_fit <- match(rownames(sid$dist), hvtiRtemplates:::.id_digest(.rebuilt, .key))
 if (anyNA(.at_fit)) stop("The rebuilt cohort lacks patients the SID fit clustered; rerun sid-fit.", call. = FALSE)
+# ORDER_BY's values for the clustered patients, in the distance's order. Matched
+# ignoring case, as every column setting is. NULL lists clusters by letter.
+sid_order_x <- NULL
+if (!is.null(ORDER_BY)) {
+  if (!is.character(ORDER_BY) || length(ORDER_BY) != 1L || is.na(ORDER_BY)) {
+    stop("ORDER_BY names one column, such as ORDER_BY <- \"lv_width\", or is NULL.", call. = FALSE)
+  }
+  .ob <- names(job_data$data)[tolower(names(job_data$data)) == tolower(ORDER_BY)][1L]
+  if (is.na(.ob)) stop("ORDER_BY, ", ORDER_BY, ", is not a column of the clustered data.", call. = FALSE)
+  sid_order_x <- job_data$data[[.ob]][.at_fit]
+  if (!is.numeric(sid_order_x)) {
+    stop("ORDER_BY orders clusters by a median, so it names a numeric column; ", .ob, " is not.", call. = FALSE)
+  }
+}
 sid_ids <- .rebuilt[.at_fit]
 if (any(diff(K_RANGE) != 1) || min(K_RANGE) < 2L) {
   stop("K_RANGE must be consecutive and start at 2 or more, such as 2:9.", call. = FALSE)
@@ -588,14 +634,19 @@ if (!is.null(REFERENCE) && !is.null(K)) {
 .letters <- sid_align_labels(.pm, OVERRIDES)
 sid_letters <- data.frame(sid_ids, .letters, check.names = FALSE)
 names(sid_letters) <- c(.id, paste0("C", K_RANGE))
+# The order each K's clusters are shown in, by ORDER_BY or by letter.
+sid_orders <- lapply(stats::setNames(K_RANGE, paste0("pm", K_RANGE)),
+                     function(k) sid_order(.letters[, paste0("pm", k)], sid_order_x))
 .sizes <- do.call(rbind, lapply(K_RANGE, function(k) {
-  tab <- table(.letters[, paste0("pm", k)], .pm[[paste0("pm", k)]])
+  tab <- table(.letters[, paste0("pm", k)], .pm[[paste0("pm", k)]])[sid_orders[[paste0("pm", k)]], , drop = FALSE]
   data.frame(K = k, letter = rownames(tab), pam = colnames(tab)[apply(tab, 1, which.max)],
              n = as.integer(rowSums(tab)))
 }))
 .shown <- .sizes
 .shown$smallest <- ifelse(.sizes$n == stats::ave(.sizes$n, .sizes$K, FUN = min), "smallest at this K", "")
 knitr::kable(.shown, row.names = FALSE)
+# Saved unformatted for an ar analysis report; the report formats it.
+hvtiRtemplates:::.save_exhibit(.sizes, "table", set_path("documents", "sid-clusters-sizes.rds"))
 .small <- if (!is.null(K)) .sizes[.sizes$K == K & .sizes$n < MIN_SIZE, ] else .sizes[0, ]
 if (nrow(.small)) {
   warning("At K = ", K, ", cluster(s) ", toString(.small$letter), " hold fewer than ", MIN_SIZE, " patients.",
@@ -685,15 +736,19 @@ Code
 ``` r
 # A Sankey needs two or more K to follow patients between.
 if (length(K_RANGE) > 1L) {
-  .sk <- hvtiPlotR::hv_sankey(sid_letters, cluster_cols = paste0("C", K_RANGE))
+  # With ORDER_BY, stacked in its order, smallest at the bottom; otherwise in
+  # hv_sankey's own order, which follows the splits.
+  .sk <- hvtiPlotR::hv_sankey(sid_letters, cluster_cols = paste0("C", K_RANGE),
+                              node_levels = if (!is.null(sid_order_x)) sid_node_order(sid_orders))
   .plt_sankey <- plot(.sk) + hvtiPlotR::theme_hv_manuscript(base_size = 12)
   # The page is 6.5 in wide; the Sankey's columns need its full width.
   save_figure(.plt_sankey, "sid-clusters-sankey", width = 6.5, height = 6)
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "sid-clusters-sankey.png"), "figure")
   .plt_sankey
 }
 ```
 
-![](assets/71f282d73db2a9685ab3cae5458f2fca.png)
+![](assets/121569d17036f8e927a5db7fb850f89e.png)
 
 Figure 2: How patients move between clusters as K grows
 
@@ -708,6 +763,104 @@ if (length(K_RANGE) < 2L) {
 
 A cluster that keeps its letter and most of its patients across several
 K is stable; one that forms and dissolves between neighboring K is not.
+
+**How to read the lineage table.** Each row follows one cluster letter
+across K. Letters are carried by lineage, so a row is the same cluster
+wherever it appears, and a blank cell is a K where it does not exist
+yet. A cell gives the cluster’s patients at that K and where they go at
+the next: `120: 95% to C` means 120 patients, 95% of whom are together
+in one cluster at the next K, named C. About 90% or more to its own
+letter is a cluster carried forward intact; about 50 to 70% is a split,
+and a row that begins in the next column shows what formed. Read down, a
+column is the solution at that K; the last K drawn has no column, as
+there is no next K. The list under the table gives, for each cluster at
+the K it first appears, the clusters its patients came from.
+
+Code
+
+``` r
+# Persistence across K, read from the letters alone: for each cluster at K, the share of its patients that
+# land in one cluster at the next K, and the share of it that came from one cluster at the K before. A cluster
+# that splits shows a low share to its child; one formed by a merge shows a low share from its parent.
+# sid-stability measures the same clusters against the forest's randomness and against resampled patients.
+if (length(K_RANGE) > 1L) {
+  .ks <- sort(K_RANGE)
+  sid_lineage <- do.call(rbind, lapply(seq_along(.ks), function(i) {
+    at <- .letters[, paste0("pm", .ks[i])]
+    do.call(rbind, lapply(sid_orders[[paste0("pm", .ks[i])]], function(g) {
+      inn <- at == g
+      share <- function(j) {
+        if (j < 1L || j > length(.ks)) return(list(share = NA_real_, to = NA_character_))
+        tab <- sort(table(.letters[inn, paste0("pm", .ks[j])]), decreasing = TRUE)
+        list(share = as.numeric(tab[1L]) / sum(inn), to = names(tab)[1L])
+      }
+      nx <- share(i + 1L)
+      pv <- share(i - 1L)
+      data.frame(K = .ks[i], cluster = g, n = sum(inn), child = nx$to, to_child = nx$share,
+                 parent = pv$to, from_parent = pv$share)
+    }))
+  }))
+  .lin <- sid_lineage[sid_lineage$K < max(.ks), ]
+  .lin_cells <- data.frame(cluster = .lin$cluster, K = .lin$K,
+                           cell = sprintf("%d: %.0f%% to %s", .lin$n, 100 * .lin$to_child, .lin$child))
+  .lin_w <- stats::reshape(.lin_cells, idvar = "cluster", timevar = "K", direction = "wide")
+  names(.lin_w) <- c("Cluster", paste0("K = ", sort(unique(.lin$K))))
+  .lin_w[is.na(.lin_w)] <- ""
+  # Rows in the order the largest K lists its clusters, so a lineage reads across.
+  .lin_w <- .lin_w[order(match(.lin_w$Cluster, sid_orders[[paste0("pm", max(.ks))]])), ]
+  hvtiRtemplates:::.save_exhibit(sid_lineage, "table", set_path("documents", "sid-clusters-lineage.rds"))
+  knitr::kable(.lin_w, row.names = FALSE, align = "l")
+}
+```
+
+| Cluster | K = 2         | K = 3          | K = 4          | K = 5          |
+|:--------|:--------------|:---------------|:---------------|:---------------|
+| A       | 549: 73% to A | 400: 57% to A  | 228: 100% to A | 228: 55% to A  |
+| B       | 251: 98% to B | 246: 99% to B  | 244: 58% to B  | 144: 100% to B |
+| C       |               | 154: 100% to C | 154: 100% to C | 154: 100% to C |
+| D       |               |                | 174: 99% to D  | 172: 92% to D  |
+| E       |               |                |                | 102: 100% to E |
+
+Table 3: Each cluster’s patients at the next K: the share in its largest
+child, and that child
+
+Code
+
+``` r
+# Where each cluster came from, at the K it first appears: the share of its patients from each cluster at the
+# K before. Shares under 5% are summed as "others".
+if (length(K_RANGE) > 1L) {
+  .ks <- sort(K_RANGE)
+  sid_formed <- do.call(rbind, lapply(seq_along(.ks)[-1L], function(i) {
+    at <- .letters[, paste0("pm", .ks[i])]
+    before <- .letters[, paste0("pm", .ks[i - 1L])]
+    born <- setdiff(sid_orders[[paste0("pm", .ks[i])]], unique(before))
+    do.call(rbind, lapply(born, function(g) {
+      tab <- sort(table(before[at == g]), decreasing = TRUE)
+      data.frame(K = .ks[i], cluster = g, n = sum(at == g), from = names(tab), patients = as.integer(tab),
+                 share = as.numeric(tab) / sum(at == g))
+    }))
+  }))
+  if (!is.null(sid_formed)) {
+    hvtiRtemplates:::.save_exhibit(sid_formed, "table", set_path("documents", "sid-clusters-formed.rds"))
+    cat("Where each cluster came from, at the K it first appears:\n\n")
+    for (.f in split(sid_formed, paste(sid_formed$K, sid_formed$cluster))[unique(paste(sid_formed$K, sid_formed$cluster))]) {
+      .big <- .f$share >= 0.05
+      .parts <- sprintf("%.0f%% from %s", 100 * .f$share[.big], .f$from[.big])
+      if (any(!.big)) .parts <- c(.parts, sprintf("%.0f%% from others", 100 * sum(.f$share[!.big])))
+      cat("- **", .f$cluster[1L], "** (K = ", .f$K[1L], ", ", .f$n[1L], " patients): ", toString(.parts), "\n",
+          sep = "")
+    }
+  }
+}
+```
+
+Where each cluster came from, at the K it first appears:
+
+- **C** (K = 3, 154 patients): 97% from A, 3% from others
+- **D** (K = 4, 174 patients): 99% from A, 1% from others
+- **E** (K = 5, 102 patients): 100% from B
+- **F** (K = 6, 103 patients): 100% from A
 
 ## The solution at K
 
@@ -728,7 +881,10 @@ if (!is.null(K)) {
   .at <- sid_letters[[paste0("C", K)]]
   # The fit already holds the widths; pam() returns them ordered by cluster, so put them in the patients' order.
   .w <- sid_pam[[K]]$silinfo$widths
-  .sil_d <- data.frame(letter = .at, width = .w[match(rownames(sid$dist), rownames(.w)), "sil_width"])
+  # The clusters at K in ORDER_BY's order (or by letter), the first at the bottom.
+  .lev <- sid_orders[[paste0("pm", K)]]
+  .sil_d <- data.frame(letter = factor(.at, levels = .lev),
+                       width = .w[match(rownames(sid$dist), rownames(.w)), "sil_width"])
   .sil_d <- .sil_d[order(.sil_d$letter, -.sil_d$width), ]
   .sil_d$rank <- seq_len(nrow(.sil_d))
   .plt_sil <- ggplot2::ggplot(.sil_d, ggplot2::aes(rank, width, fill = letter)) +
@@ -737,6 +893,7 @@ if (!is.null(K)) {
     hvtiPlotR::theme_hv_manuscript(base_size = 12) +
     ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
   save_figure(.plt_sil, "sid-clusters-silhouette")
+  hvtiRtemplates:::.record_exhibit(set_path("graphs", "sid-clusters-silhouette.png"), "figure")
   print(.plt_sil)
 }
 ```
@@ -749,9 +906,13 @@ Code
 
 ``` r
 if (!is.null(K)) {
-  knitr::kable(do.call(rbind, lapply(split(.sil_d$width, .sil_d$letter), function(w) {
-    data.frame(n = length(w), average = round(mean(w), 3), negative = sprintf("%.0f%%", 100 * mean(w < 0)))
-  })))
+  .sil_tab <- do.call(rbind, lapply(split(.sil_d$width, .sil_d$letter), function(w) {
+    data.frame(n = length(w), average = mean(w), negative = mean(w < 0))
+  }))
+  # Saved unformatted for an ar analysis report, the negative widths as a share.
+  hvtiRtemplates:::.save_exhibit(data.frame(cluster = rownames(.sil_tab), .sil_tab, row.names = NULL), "table",
+                                 set_path("documents", "sid-clusters-silhouette.rds"))
+  knitr::kable(transform(.sil_tab, average = round(average, 3), negative = sprintf("%.0f%%", 100 * negative)))
 }
 ```
 
@@ -761,7 +922,7 @@ if (!is.null(K)) {
 | B   | 246 |   0.643 | 0%       |
 | C   | 154 |   0.648 | 0%       |
 
-Table 3: Average silhouette width and share of negative widths, by
+Table 4: Average silhouette width and share of negative widths, by
 cluster at K
 
 A negative width means a patient is closer to another cluster than to
@@ -773,7 +934,7 @@ Code
 ``` r
 if (!is.null(K)) {
   sid_mds <- sid_mds_signs(stats::cmdscale(D, k = 2))
-  .plt_mds <- ggplot2::ggplot(data.frame(x = sid_mds[, 1], y = sid_mds[, 2], letter = .at),
+  .plt_mds <- ggplot2::ggplot(data.frame(x = sid_mds[, 1], y = sid_mds[, 2], letter = factor(.at, levels = .lev)),
                               ggplot2::aes(x, y, color = letter)) +
     ggplot2::geom_point(alpha = 0.7) +
     ggplot2::labs(x = "Dimension 1", y = "Dimension 2", color = "Cluster") +
@@ -794,12 +955,14 @@ here may still be separate; the silhouette above is the better guide.
 ## Reading the result
 
 A SID cluster is a region of the clustering variables where patients are
-alike, found without any outcome. It is a description, not a diagnosis,
-and the letters carry no order. Read the Sankey for stability, the
-silhouette for separation, and the sizes for whether a cluster is large
-enough to say anything about. To describe the clusters, a `dc-tables`
-job joins the registered dataset below; to ask which variables separate
-them, a `vp-fit` job takes the cluster at K as a classification outcome.
+alike, found without any outcome. It is a description, not a diagnosis.
+The letters are names, not ranks; with `ORDER_BY` set, the tables and
+figures list the clusters by its median, which gives them an order to
+read. Read the Sankey for stability, the silhouette for separation, and
+the sizes for whether a cluster is large enough to say anything about.
+To describe the clusters, a `dc-tables` job joins the registered dataset
+below; to ask which variables separate them, a `vp-fit` job takes the
+cluster at K as a classification outcome.
 
 A job that models one row per patient, such as `vp-fit`, also sets
 `REDUCE` to keep the first record by the patient ID; the line to use is
@@ -873,7 +1036,13 @@ sid_clusters_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
        }),
        # The overrides as written, so they can be copied back beside REFERENCE.
        k = K, overrides = .overrides_given, reference = REFERENCE, collapse = COLLAPSE, pam_on = PAM_ON,
-       cluster_method = CLUSTER_METHOD),
+       cluster_method = CLUSTER_METHOD,
+       # The order the clusters at each K, and the groups reported at K, are shown in, so
+       # sid-stability lists its groups the same way.
+       order_by = ORDER_BY, orders = sid_orders,
+       group_order = if (!is.null(K)) {
+         sid_order(sid_letters[[if (is.null(COLLAPSE)) paste0("C", K) else paste0("G", K)]], sid_order_x)
+       }),
   data = .provenance_data,
   artifacts = .provenance_artifacts,
   cohort = .cohort
@@ -915,8 +1084,8 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:19:31 EST |
-|  | Ended | 2026-12-05 09:19:36 EST |
+| Run | Started | 2026-12-11 03:47:12 EST |
+|  | Ended | 2026-12-11 03:47:16 EST |
 |  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -928,14 +1097,14 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 |  | Template | sid.clusters |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-05 09:19:22 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-11 03:47:03 -0500, data built_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | cluster 2.1.8.3, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31 |
+|  | Packages | cluster 2.1.8.3, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |

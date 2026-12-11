@@ -2221,6 +2221,7 @@ vertical-align: -.125em;
   <li><a href="#laboratory" id="toc-laboratory" class="nav-link" data-scroll-target="#laboratory">Laboratory</a></li>
   </ul></li>
   <li><a href="#pair-wise-correlations" id="toc-pair-wise-correlations" class="nav-link" data-scroll-target="#pair-wise-correlations">Pair-wise correlations</a></li>
+  <li><a href="#screening-against-the-group" id="toc-screening-against-the-group" class="nav-link" data-scroll-target="#screening-against-the-group">Screening against the group</a></li>
   <li><a href="#exploration" id="toc-exploration" class="nav-link" data-scroll-target="#exploration">Exploration</a></li>
   <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link" data-scroll-target="#about-this-run">About this run</a></li>
   </ul>
@@ -2243,7 +2244,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-05 09:03</p>
+      <p class="date">2026-12-11 03:13</p>
     </div>
   </div>
   
@@ -2255,7 +2256,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: dc.general 1.7.1 sha256:bdfddea98ca5001fa6bad61a350fb01d68e0fabbd19c12f6741567a47bd9d0e7 -->
+<!-- hvtiRtemplates: dc.general 1.7.4 sha256:ce5550f9e3dcbb1cf4dd678d00486c86ab63c294ae7020d98ea0708497db1858 -->
 <!-- Demo: name the job this replaces (descriptive/dc.general). -->
 <p>Replaces <code>descriptive/dc.general</code>.</p>
 <p>A <code>dc-general</code> job is the first look at a built cohort, before any table or model: what the data contain, how each categorical variable breaks down, how each continuous variable is distributed, and which variables move together. It uses base procedures only.</p>
@@ -2287,7 +2288,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>built</code> <code>built_20261205.parquet</code>, dated 2026-12-05 · rendered by gallery on gallery · hvtiRtemplates 1.7.1</p>
+<p><strong>final</strong> · data <code>built</code> <code>built_20261211.parquet</code>, dated 2026-12-11 · rendered by gallery on gallery · hvtiRtemplates 1.7.4</p>
 </div>
 </div>
 </div>
@@ -2375,7 +2376,21 @@ vertical-align: -.125em;
 <span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: leave NULL for most jobs. A column name (the SAS job used id ccfid) lists</span></span>
 <span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="co"># the extreme values with it on the console, on stderr(), so a value can be looked</span></span>
 <span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a><span class="co"># up. It never reaches the report: no table shows a patient identifier.</span></span>
-<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a>ID_COL <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a>ID_COL <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the binary group to screen every variable above against, one column taking two</span></span>
+<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a><span class="co"># values, or NULL for no screen. A propensity study names its treatment, the column its</span></span>
+<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a><span class="co"># propensity model will predict; another study may name its outcome. The screen reports,</span></span>
+<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a><span class="co"># per variable, its missing values overall and in each group, the values it takes, its</span></span>
+<span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="co"># smallest cell against the group and how nearly it alone separates the groups.</span></span>
+<span id="cb2-86"><a href="#cb2-86" aria-hidden="true" tabindex="-1"></a>GROUP <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-87"><a href="#cb2-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-88"><a href="#cb2-88" aria-hidden="true" tabindex="-1"></a><span class="co"># The screen&#39;s thresholds, which need no edit for most studies: a crosstab cell under</span></span>
+<span id="cb2-89"><a href="#cb2-89" aria-hidden="true" tabindex="-1"></a><span class="co"># SPARSE_N patients is sparse, a variable missing in over MISSING_PCT percent of a group</span></span>
+<span id="cb2-90"><a href="#cb2-90" aria-hidden="true" tabindex="-1"></a><span class="co"># is flagged, and one whose C-statistic against GROUP reaches SURROGATE_C may be a surrogate.</span></span>
+<span id="cb2-91"><a href="#cb2-91" aria-hidden="true" tabindex="-1"></a>SPARSE_N <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb2-92"><a href="#cb2-92" aria-hidden="true" tabindex="-1"></a>MISSING_PCT <span class="ot">&lt;-</span> <span class="dv">30</span></span>
+<span id="cb2-93"><a href="#cb2-93" aria-hidden="true" tabindex="-1"></a>SURROGATE_C <span class="ot">&lt;-</span> <span class="fl">0.9</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2406,7 +2421,7 @@ vertical-align: -.125em;
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>hvtiRutilities<span class="sc">::</span><span class="fu">verify_manifest</span>(<span class="fu">file.path</span>(.root, <span class="st">&quot;manifest.yaml&quot;</span>))</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>.cfg <span class="ot">&lt;-</span> <span class="fu">study_config</span>(<span class="at">start =</span> .root, <span class="at">require_data =</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.needs_study_dataset</span>(DATASET, ANALYSIS_SET))</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>job_data <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">::</span><span class="fu">read_job_data</span>(.cfg, <span class="at">dataset =</span> DATASET, <span class="at">analysis_set =</span> ANALYSIS_SET,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">where =</span> WHERE, <span class="at">id_col =</span> ID, <span class="at">key_cols =</span> KEY, <span class="at">join =</span> JOIN, <span class="at">join_cols =</span> JOIN_VARS,</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">reduce =</span> REDUCE, <span class="at">join_key_cols =</span> JOIN_KEY)</span>
@@ -2434,7 +2449,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>built</code> (built_20261205.parquet)</td>
+<td style="text-align: left;">dataset <code>built</code> (built_20261211.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2494,98 +2509,107 @@ Table 1: The data this job read
 <span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>cat_vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>con_vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(CONTINUOUS, <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>unknown <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">unique</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS, ID_COL, .id)), <span class="fu">names</span>(dc_data))</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(unknown)) {</span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Unknown column(s): &quot;</span>, <span class="fu">paste</span>(unknown, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>numeric_vars <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">c</span>(con_vars, CORR_VARS))</span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>not_numeric <span class="ot">&lt;-</span> numeric_vars[<span class="sc">!</span><span class="fu">vapply</span>(numeric_vars, <span class="cf">function</span>(v) <span class="fu">is.numeric</span>(dc_data[[v]]), <span class="fu">logical</span>(<span class="dv">1</span>))]</span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(not_numeric)) {</span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Not numeric, so not summarized as continuous or correlated: &quot;</span>,</span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>       <span class="fu">paste</span>(not_numeric, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>key_overlap <span class="ot">&lt;-</span> <span class="fu">intersect</span>(<span class="fu">unique</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS)), .id)</span>
-<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(key_overlap)) {</span>
-<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ID column cannot be summarized: &quot;</span>, <span class="fu">paste</span>(key_overlap, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="co"># The ID, every KEY column and any other identifier are kept out of the tables: the</span></span>
-<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="co"># overall minimum and maximum would each be one patient&#39;s identifier.</span></span>
-<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>.selection <span class="ot">&lt;-</span> <span class="fu">attr</span>(job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
-<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>.no_values <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.no_values</span>(dc_data, .id, .selection<span class="sc">$</span>key, ID_COL)</span>
-<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.refuse_display</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS), .no_values, <span class="st">&quot;CATEGORICAL, CONTINUOUS or CORR_VARS&quot;</span>)</span>
-<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>.overall <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.displayable</span>(<span class="fu">names</span>(dc_data)[<span class="fu">vapply</span>(dc_data, is.numeric, <span class="fu">logical</span>(<span class="dv">1</span>))], .no_values)</span>
-<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>overall_vars <span class="ot">&lt;-</span> .overall<span class="sc">$</span>keep</span>
-<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>freqs <span class="ot">&lt;-</span> <span class="fu">lapply</span>(CATEGORICAL, <span class="cf">function</span>(vars) {</span>
-<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>  stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">lapply</span>(vars, <span class="cf">function</span>(v) {</span>
-<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>    tab <span class="ot">&lt;-</span> <span class="fu">table</span>(dc_data[[v]], <span class="at">useNA =</span> <span class="st">&quot;ifany&quot;</span>)</span>
-<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>    is_na_level <span class="ot">&lt;-</span> <span class="fu">is.na</span>(<span class="fu">names</span>(tab))</span>
-<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>    n_int <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(tab)</span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>    total_nonmissing <span class="ot">&lt;-</span> <span class="fu">sum</span>(n_int[<span class="sc">!</span>is_na_level])</span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>    percent <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="cn">NA_real_</span>, <span class="fu">length</span>(tab))</span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (total_nonmissing <span class="sc">&gt;</span> <span class="dv">0</span>L) {</span>
-<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>      percent[<span class="sc">!</span>is_na_level] <span class="ot">&lt;-</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> n_int[<span class="sc">!</span>is_na_level] <span class="sc">/</span> total_nonmissing, <span class="dv">1</span>)</span>
-<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(</span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>      <span class="at">level =</span> <span class="fu">ifelse</span>(is_na_level, <span class="st">&quot;(missing)&quot;</span>, <span class="fu">names</span>(tab)),</span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>      <span class="at">n =</span> n_int,</span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>      <span class="at">percent =</span> percent</span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>  }), vars)</span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>cdfs <span class="ot">&lt;-</span> <span class="fu">lapply</span>(CONTINUOUS, <span class="cf">function</span>(vars) {</span>
-<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>  stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">lapply</span>(vars, <span class="cf">function</span>(v) {</span>
-<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>    x <span class="ot">&lt;-</span> dc_data[[v]]</span>
-<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>    seen <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="sc">!</span><span class="fu">is.na</span>(x))</span>
-<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>    lowest <span class="ot">&lt;-</span> seen[<span class="fu">order</span>(x[seen])][<span class="fu">seq_len</span>(<span class="fu">min</span>(<span class="dv">5</span>L, <span class="fu">length</span>(seen)))]</span>
-<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>    highest <span class="ot">&lt;-</span> seen[<span class="fu">order</span>(<span class="sc">-</span>x[seen])][<span class="fu">seq_len</span>(<span class="fu">min</span>(<span class="dv">5</span>L, <span class="fu">length</span>(seen)))]</span>
-<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>    extremes <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>      <span class="at">end =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;lowest&quot;</span>, <span class="st">&quot;highest&quot;</span>), <span class="fu">c</span>(<span class="fu">length</span>(lowest), <span class="fu">length</span>(highest))),</span>
-<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>      <span class="at">value =</span> x[<span class="fu">c</span>(lowest, highest)]</span>
-<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(ID_COL)) {</span>
-<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="fu">paste</span>(v, extremes<span class="sc">$</span>end, extremes<span class="sc">$</span>value, dc_data[[ID_COL]][<span class="fu">c</span>(lowest, highest)]), <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">file =</span> <span class="fu">stderr</span>())</span>
-<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(</span>
-<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>      <span class="at">summary =</span> <span class="fu">data.frame</span>(<span class="at">n =</span> <span class="fu">length</span>(seen), <span class="at">nmiss =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(x))),</span>
-<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>      <span class="at">quantiles =</span> <span class="fu">data.frame</span>(</span>
-<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>        <span class="at">percent =</span> <span class="dv">100</span> <span class="sc">*</span> PROBS,</span>
-<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>        <span class="at">value =</span> <span class="cf">if</span> (<span class="fu">length</span>(seen)) stats<span class="sc">::</span><span class="fu">quantile</span>(x[seen], PROBS, <span class="at">type =</span> <span class="dv">2</span>, <span class="at">names =</span> <span class="cn">FALSE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span></span>
-<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>      ),</span>
-<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>      <span class="at">extremes =</span> extremes</span>
-<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>  }), vars)</span>
-<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>corr_vars <span class="ot">&lt;-</span> <span class="fu">unique</span>(CORR_VARS)</span>
-<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>corrs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">var1 =</span> <span class="fu">character</span>(), <span class="at">var2 =</span> <span class="fu">character</span>(), <span class="at">r =</span> <span class="fu">numeric</span>(), <span class="at">n =</span> <span class="fu">integer</span>())</span>
-<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(corr_vars) <span class="sc">&gt;=</span> <span class="dv">2</span>L) {</span>
-<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>  pairs <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">combn</span>(corr_vars, <span class="dv">2</span>L)</span>
-<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>  pair_stats <span class="ot">&lt;-</span> <span class="fu">apply</span>(pairs, <span class="dv">2</span>L, <span class="cf">function</span>(p) {</span>
-<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>    ok <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">complete.cases</span>(dc_data[[p[[<span class="dv">1</span>L]]]], dc_data[[p[[<span class="dv">2</span>L]]]])</span>
-<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>    r <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">sum</span>(ok) <span class="sc">&gt;=</span> <span class="dv">2</span>L) stats<span class="sc">::</span><span class="fu">cor</span>(dc_data[[p[[<span class="dv">1</span>L]]]][ok], dc_data[[p[[<span class="dv">2</span>L]]]][ok]) <span class="cf">else</span> <span class="cn">NA_real_</span></span>
-<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(<span class="at">r =</span> r, <span class="at">n =</span> <span class="fu">sum</span>(ok))</span>
-<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>  corrs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>    <span class="at">var1 =</span> pairs[<span class="dv">1</span>L, ], <span class="at">var2 =</span> pairs[<span class="dv">2</span>L, ],</span>
-<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>    <span class="at">r =</span> pair_stats[<span class="st">&quot;r&quot;</span>, ], <span class="at">n =</span> <span class="fu">as.integer</span>(pair_stats[<span class="st">&quot;n&quot;</span>, ])</span>
-<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>  corrs <span class="ot">&lt;-</span> corrs[<span class="fu">order</span>(<span class="sc">-</span><span class="fu">abs</span>(corrs<span class="sc">$</span>r)), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rownames</span>(corrs) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a><span class="co"># What an Exploration pair checks before it shows a subset: no column it counts, summarizes or</span></span>
-<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a><span class="co"># groups by may identify a patient, and the notice names what its crosstab and summary let a reader</span></span>
-<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a><span class="co"># learn about one patient, as the standard sections&#39; checks do. `cells` are counted by level with</span></span>
-<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a><span class="co"># missing values, as the crosstab counts them; `extremes` are summarized, minimum and maximum included.</span></span>
-<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>explore_check <span class="ot">&lt;-</span> <span class="cf">function</span>(data, <span class="at">cells =</span> <span class="cn">NULL</span>, <span class="at">extremes =</span> <span class="cn">NULL</span>, <span class="at">by =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.refuse_display</span>(<span class="fu">c</span>(cells, extremes, by), .no_values, <span class="st">&quot;.var, .vars or .by&quot;</span>)</span>
-<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_notice</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_check</span>(</span>
-<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>    data, <span class="fu">c</span>(cells, extremes), <span class="at">by =</span> by, <span class="at">extremes =</span> extremes, <span class="at">within =</span> by,</span>
-<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>    <span class="at">tables =</span> <span class="cf">if</span> (<span class="fu">length</span>(cells)) <span class="fu">list</span>(<span class="fu">c</span>(by, cells)) <span class="cf">else</span> <span class="fu">list</span>()</span>
-<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>  ))</span>
-<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.dc_screen_choices</span>(GROUP, SPARSE_N, MISSING_PCT, SURROGATE_C, <span class="fu">c</span>(cat_vars, con_vars))</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>unknown <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">unique</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS, ID_COL, GROUP, .id)), <span class="fu">names</span>(dc_data))</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(unknown)) {</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Unknown column(s): &quot;</span>, <span class="fu">paste</span>(unknown, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;.&quot;</span>, hvtiRtemplates<span class="sc">:::</span><span class="fu">.column_case_hint</span>(unknown, <span class="fu">names</span>(dc_data)),</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>       <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>numeric_vars <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">c</span>(con_vars, CORR_VARS))</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>not_numeric <span class="ot">&lt;-</span> numeric_vars[<span class="sc">!</span><span class="fu">vapply</span>(numeric_vars, <span class="cf">function</span>(v) <span class="fu">is.numeric</span>(dc_data[[v]]), <span class="fu">logical</span>(<span class="dv">1</span>))]</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(not_numeric)) {</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;Not numeric, so not summarized as continuous or correlated: &quot;</span>,</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>       <span class="fu">paste</span>(not_numeric, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>key_overlap <span class="ot">&lt;-</span> <span class="fu">intersect</span>(<span class="fu">unique</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS)), .id)</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(key_overlap)) {</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ID column cannot be summarized: &quot;</span>, <span class="fu">paste</span>(key_overlap, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="co"># The ID, every KEY column and any other identifier are kept out of the tables: the</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="co"># overall minimum and maximum would each be one patient&#39;s identifier.</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>.selection <span class="ot">&lt;-</span> <span class="fu">attr</span>(job_data<span class="sc">$</span>record, <span class="st">&quot;selection&quot;</span>)</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>.no_values <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.no_values</span>(dc_data, .id, .selection<span class="sc">$</span>key, ID_COL)</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.refuse_display</span>(<span class="fu">c</span>(cat_vars, con_vars, CORR_VARS), .no_values, <span class="st">&quot;CATEGORICAL, CONTINUOUS or CORR_VARS&quot;</span>)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>hvtiRtemplates<span class="sc">:::</span><span class="fu">.refuse_display</span>(GROUP, .no_values, <span class="st">&quot;GROUP&quot;</span>)</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>.overall <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.displayable</span>(<span class="fu">names</span>(dc_data)[<span class="fu">vapply</span>(dc_data, is.numeric, <span class="fu">logical</span>(<span class="dv">1</span>))], .no_values)</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>overall_vars <span class="ot">&lt;-</span> .overall<span class="sc">$</span>keep</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>freqs <span class="ot">&lt;-</span> <span class="fu">lapply</span>(CATEGORICAL, <span class="cf">function</span>(vars) {</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>  stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">lapply</span>(vars, <span class="cf">function</span>(v) {</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>    tab <span class="ot">&lt;-</span> <span class="fu">table</span>(dc_data[[v]], <span class="at">useNA =</span> <span class="st">&quot;ifany&quot;</span>)</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>    is_na_level <span class="ot">&lt;-</span> <span class="fu">is.na</span>(<span class="fu">names</span>(tab))</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    n_int <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(tab)</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>    total_nonmissing <span class="ot">&lt;-</span> <span class="fu">sum</span>(n_int[<span class="sc">!</span>is_na_level])</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>    percent <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="cn">NA_real_</span>, <span class="fu">length</span>(tab))</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (total_nonmissing <span class="sc">&gt;</span> <span class="dv">0</span>L) {</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>      percent[<span class="sc">!</span>is_na_level] <span class="ot">&lt;-</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> n_int[<span class="sc">!</span>is_na_level] <span class="sc">/</span> total_nonmissing, <span class="dv">1</span>)</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(</span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>      <span class="at">level =</span> <span class="fu">ifelse</span>(is_na_level, <span class="st">&quot;(missing)&quot;</span>, <span class="fu">names</span>(tab)),</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>      <span class="at">n =</span> n_int,</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>      <span class="at">percent =</span> percent</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>  }), vars)</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>cdfs <span class="ot">&lt;-</span> <span class="fu">lapply</span>(CONTINUOUS, <span class="cf">function</span>(vars) {</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>  stats<span class="sc">::</span><span class="fu">setNames</span>(<span class="fu">lapply</span>(vars, <span class="cf">function</span>(v) {</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>    x <span class="ot">&lt;-</span> dc_data[[v]]</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>    seen <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="sc">!</span><span class="fu">is.na</span>(x))</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>    lowest <span class="ot">&lt;-</span> seen[<span class="fu">order</span>(x[seen])][<span class="fu">seq_len</span>(<span class="fu">min</span>(<span class="dv">5</span>L, <span class="fu">length</span>(seen)))]</span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>    highest <span class="ot">&lt;-</span> seen[<span class="fu">order</span>(<span class="sc">-</span>x[seen])][<span class="fu">seq_len</span>(<span class="fu">min</span>(<span class="dv">5</span>L, <span class="fu">length</span>(seen)))]</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>    extremes <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>      <span class="at">end =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;lowest&quot;</span>, <span class="st">&quot;highest&quot;</span>), <span class="fu">c</span>(<span class="fu">length</span>(lowest), <span class="fu">length</span>(highest))),</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>      <span class="at">value =</span> x[<span class="fu">c</span>(lowest, highest)]</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(ID_COL)) {</span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="fu">paste</span>(v, extremes<span class="sc">$</span>end, extremes<span class="sc">$</span>value, dc_data[[ID_COL]][<span class="fu">c</span>(lowest, highest)]), <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">file =</span> <span class="fu">stderr</span>())</span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">summary =</span> <span class="fu">data.frame</span>(<span class="at">n =</span> <span class="fu">length</span>(seen), <span class="at">nmiss =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(x))),</span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>      <span class="at">quantiles =</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>        <span class="at">percent =</span> <span class="dv">100</span> <span class="sc">*</span> PROBS,</span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>        <span class="at">value =</span> <span class="cf">if</span> (<span class="fu">length</span>(seen)) stats<span class="sc">::</span><span class="fu">quantile</span>(x[seen], PROBS, <span class="at">type =</span> <span class="dv">2</span>, <span class="at">names =</span> <span class="cn">FALSE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span></span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>      ),</span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>      <span class="at">extremes =</span> extremes</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>  }), vars)</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a><span class="co"># The screen against GROUP, NULL when GROUP is.</span></span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>screen <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(GROUP)) {</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.dc_screen</span>(dc_data, GROUP, CATEGORICAL, CONTINUOUS, <span class="at">sparse_n =</span> SPARSE_N,</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>                              <span class="at">missing_pct =</span> MISSING_PCT, <span class="at">surrogate_c =</span> SURROGATE_C)</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>corr_vars <span class="ot">&lt;-</span> <span class="fu">unique</span>(CORR_VARS)</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>corrs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">var1 =</span> <span class="fu">character</span>(), <span class="at">var2 =</span> <span class="fu">character</span>(), <span class="at">r =</span> <span class="fu">numeric</span>(), <span class="at">n =</span> <span class="fu">integer</span>())</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(corr_vars) <span class="sc">&gt;=</span> <span class="dv">2</span>L) {</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>  pairs <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">combn</span>(corr_vars, <span class="dv">2</span>L)</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>  pair_stats <span class="ot">&lt;-</span> <span class="fu">apply</span>(pairs, <span class="dv">2</span>L, <span class="cf">function</span>(p) {</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>    ok <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">complete.cases</span>(dc_data[[p[[<span class="dv">1</span>L]]]], dc_data[[p[[<span class="dv">2</span>L]]]])</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>    r <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">sum</span>(ok) <span class="sc">&gt;=</span> <span class="dv">2</span>L) stats<span class="sc">::</span><span class="fu">cor</span>(dc_data[[p[[<span class="dv">1</span>L]]]][ok], dc_data[[p[[<span class="dv">2</span>L]]]][ok]) <span class="cf">else</span> <span class="cn">NA_real_</span></span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(<span class="at">r =</span> r, <span class="at">n =</span> <span class="fu">sum</span>(ok))</span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>  corrs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>    <span class="at">var1 =</span> pairs[<span class="dv">1</span>L, ], <span class="at">var2 =</span> pairs[<span class="dv">2</span>L, ],</span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>    <span class="at">r =</span> pair_stats[<span class="st">&quot;r&quot;</span>, ], <span class="at">n =</span> <span class="fu">as.integer</span>(pair_stats[<span class="st">&quot;n&quot;</span>, ])</span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>  corrs <span class="ot">&lt;-</span> corrs[<span class="fu">order</span>(<span class="sc">-</span><span class="fu">abs</span>(corrs<span class="sc">$</span>r)), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rownames</span>(corrs) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a><span class="co"># What an Exploration pair checks before it shows a subset: no column it counts, summarizes or</span></span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a><span class="co"># groups by may identify a patient, and the notice names what its crosstab and summary let a reader</span></span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a><span class="co"># learn about one patient, as the standard sections&#39; checks do. `cells` are counted by level with</span></span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a><span class="co"># missing values, as the crosstab counts them; `extremes` are summarized, minimum and maximum included.</span></span>
+<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a>explore_check <span class="ot">&lt;-</span> <span class="cf">function</span>(data, <span class="at">cells =</span> <span class="cn">NULL</span>, <span class="at">extremes =</span> <span class="cn">NULL</span>, <span class="at">by =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.refuse_display</span>(<span class="fu">c</span>(cells, extremes, by), .no_values, <span class="st">&quot;.var, .vars or .by&quot;</span>)</span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_notice</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_check</span>(</span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a>    data, <span class="fu">c</span>(cells, extremes), <span class="at">by =</span> by, <span class="at">extremes =</span> extremes, <span class="at">within =</span> by,</span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a>    <span class="at">tables =</span> <span class="cf">if</span> (<span class="fu">length</span>(cells)) <span class="fu">list</span>(<span class="fu">c</span>(by, cells)) <span class="cf">else</span> <span class="fu">list</span>()</span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb5-121"><a href="#cb5-121" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -3734,6 +3758,40 @@ Table 14: Pearson correlations, pairwise complete, strongest first
 </div>
 <p><code>proc_means()</code> covers every numeric column that does not identify a patient. Percentages in the contingency tables are over non-missing rows, as SAS <code>MISSPRINT</code> computes them; the <code>(missing)</code> row shows its count with a blank percent. Quantiles are SAS <code>QNTLDEF=5</code>, the <code>proc univariate</code> default. The highest extremes are listed largest first (SAS lists them ascending). The SAS job printed <code>ccfid</code> beside every extreme value so an author could look the patient up; this job prints the values alone, and <code>ID_COL</code> lists them with the identifier on the console, never in this report.</p>
 </section>
+<section id="screening-against-the-group" class="level2">
+<h2 class="anchored" data-anchor-id="screening-against-the-group">Screening against the group</h2>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># unnumbered: its child chunk carries its own label and caption</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(screen)) {</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;No screen: `GROUP` is NULL. Name the binary treatment or outcome in `GROUP` to screen every&quot;</span>,</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>      <span class="st">&quot;variable above against it.</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;Every variable in `CATEGORICAL` and `CONTINUOUS`, against `&quot;</span>, GROUP, <span class="st">&quot;`: &quot;</span>, screen<span class="sc">$</span>n[[<span class="dv">1</span>L]], <span class="st">&quot; patients with &quot;</span>,</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>      GROUP, <span class="st">&quot; = &quot;</span>, screen<span class="sc">$</span>levels[[<span class="dv">1</span>L]], <span class="st">&quot; and &quot;</span>, screen<span class="sc">$</span>n[[<span class="dv">2</span>L]], <span class="st">&quot; with &quot;</span>, GROUP, <span class="st">&quot; = &quot;</span>, screen<span class="sc">$</span>levels[[<span class="dv">2</span>L]], <span class="st">&quot;.&quot;</span>,</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (screen<span class="sc">$</span>group_missing) <span class="fu">paste0</span>(<span class="st">&quot; &quot;</span>, screen<span class="sc">$</span>group_missing, <span class="st">&quot; rows with `&quot;</span>, GROUP, <span class="st">&quot;` missing are left out of &quot;</span>,</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>                                       <span class="st">&quot;the columns by group and the C-statistic, and counted in the overall column.&quot;</span>),</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>      <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>, <span class="at">sep =</span> <span class="st">&quot;&quot;</span>)</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>  .kable_na <span class="ot">&lt;-</span> <span class="fu">options</span>(<span class="at">knitr.kable.NA =</span> <span class="st">&quot;&quot;</span>)</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>  .fence <span class="ot">&lt;-</span> <span class="fu">strrep</span>(<span class="st">&quot;`&quot;</span>, <span class="dv">3</span>)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(knitr<span class="sc">::</span><span class="fu">knit_child</span>(<span class="at">text =</span> <span class="fu">c</span>(</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste0</span>(.fence, <span class="st">&quot;{r}&quot;</span>), <span class="st">&quot;#| label: tbl-screen&quot;</span>,</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste0</span>(<span class="st">&quot;#| tbl-cap: &quot;</span>, <span class="fu">encodeString</span>(<span class="fu">paste0</span>(<span class="st">&quot;Each variable against &quot;</span>, GROUP, <span class="st">&quot;: missing values, smallest cell, &quot;</span>,</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>                                               <span class="st">&quot;C-statistic and flags&quot;</span>), <span class="at">quote =</span> <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">&quot;</span>)),</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;knitr::kable(screen$table, row.names = FALSE)&quot;</span>, .fence</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>  ), <span class="at">envir =</span> <span class="fu">environment</span>(), <span class="at">quiet =</span> <span class="cn">TRUE</span>), <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">options</span>(.kable_na)</span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<p>No screen: <code>GROUP</code> is NULL. Name the binary treatment or outcome in <code>GROUP</code> to screen every variable above against it.</p>
+<p>The screen is the first step of a propensity analysis: it decides which variables are fit to go on to the bootstrap (<code>bl</code>) and the propensity model, and which need work first. Each column answers one question.</p>
+<ul>
+<li><strong>missing</strong>, overall and in each group: a variable must be populated in both groups. One recorded in a single group, often because a form changed with the treatment, cannot be balanced and is flagged <em>unpopulated in a group</em>. One missing in over <code>MISSING_PCT</code> percent of a group is flagged too: imputation rests on the patients who have it, and at that rate it is usually left out. The overall column, which also counts rows with the group missing, is not flagged.</li>
+<li><strong>values</strong>: the distinct values among patients whose group is known, the rows a propensity model uses. A variable taking a <em>single value</em> there carries no information, and a model cannot estimate it.</li>
+<li><strong>smallest_cell</strong>, for categorical variables: the fewest patients in any cell of the variable’s crosstab with the group. A cell under <code>SPARSE_N</code> makes the variable’s coefficient unstable, and a zero cell means a value seen in one group alone. Recategorize a <em>sparse</em> variable, by combining its rare values, before the bootstrap.</li>
+<li><strong>c</strong>: the C-statistic of the variable alone against the group, 0.5 for no separation and 1 for complete separation. A continuous variable is ordered by its own value, in whichever direction separates. A categorical one scores each patient by the share of the second group among patients with the same value, after pooling the values fewer than <code>SPARSE_N</code> patients hold into one, so many rare values cannot add up to a separation that is only noise. The C is apparent, measured on the patients it was learned from, so it can run a little high for a variable of many values; read it as a screen, not as discrimination. A variable at <code>SURROGATE_C</code> or above may nearly determine the group: it may be part of how the treatment was defined, or recorded because of it, and then it would leave no overlap for a propensity score. A <em>surrogate?</em> flag is a question for the clinical team before the variable is modeled, not a verdict.</li>
+</ul>
+</section>
 <section id="exploration" class="level2">
 <h2 class="anchored" data-anchor-id="exploration">Exploration</h2>
 <div class="callout callout-style-default callout-note callout-titled">
@@ -3751,80 +3809,80 @@ Table 14: Pearson correlations, pairwise complete, strongest first
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
-<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
-<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
-<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
-<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
-<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
-<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
-<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
-<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
-<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
-<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
-<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
-<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
-<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
-<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
-<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
-<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
-<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the rows to look at; dc_data is the job&#39;s cohort, after WHERE.</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>.x <span class="ot">&lt;-</span> dc_data</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the grouping column: made here if the data lacks it, or NULL for none.</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="co">#   .x$older &lt;- ifelse(.x$age &gt;= 70, &quot;70 and older&quot;, &quot;under 70&quot;); .by &lt;- &quot;older&quot;</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>.by <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Change the column to count, by .by, and the continuous columns to summarize below.</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>.var <span class="ot">&lt;-</span> utils<span class="sc">::</span><span class="fu">head</span>(<span class="fu">unlist</span>(CATEGORICAL, <span class="at">use.names =</span> <span class="cn">FALSE</span>), <span class="dv">1</span>L)</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>.vars <span class="ot">&lt;-</span> <span class="fu">unlist</span>(utils<span class="sc">::</span><span class="fu">head</span>(CONTINUOUS, <span class="dv">1</span>L), <span class="at">use.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Refuses an identifier, and finds what the subset lets a reader learn about one patient.</span></span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">explore_check</span>(.x, <span class="at">cells =</span> .var, <span class="at">extremes =</span> .vars, <span class="at">by =</span> .by))</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a><span class="co"># A crosstab as SAS PROC FREQ prints it, missing values counted as a level.</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.var)) knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_freq</span>(.x, <span class="fu">c</span>(.by, .var), <span class="at">missing =</span> <span class="cn">TRUE</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
-<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
-<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The continuous columns chosen above, summarized by .by as SAS PROC MEANS with a CLASS statement.</span></span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(.vars)) {</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(hvtiRutilities<span class="sc">::</span><span class="fu">proc_means</span>(.x, <span class="at">var_cols =</span> .vars, <span class="at">class_cols =</span> .by,</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>                                          <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">&quot;n&quot;</span>, <span class="st">&quot;nmiss&quot;</span>, <span class="st">&quot;mean&quot;</span>, <span class="st">&quot;std&quot;</span>, <span class="st">&quot;min&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;max&quot;</span>)),</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">row.names =</span> <span class="cn">FALSE</span>, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -3842,12 +3900,12 @@ Table 14: Pearson correlations, pairwise complete, strongest first
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-05 09:03:33 EST</td>
+<td style="text-align: left;">2026-12-11 03:13:12 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-05 09:03:33 EST</td>
+<td style="text-align: left;">2026-12-11 03:13:13 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3892,17 +3950,17 @@ Table 14: Pearson correlations, pairwise complete, strongest first
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.1</td>
+<td style="text-align: left;">1.7.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261205.parquet</td>
+<td style="text-align: left;">built_20261211.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-05</td>
+<td style="text-align: left;">2026-12-11</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3937,12 +3995,12 @@ Table 14: Pearson correlations, pairwise complete, strongest first
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">hvtiRutilities 1.5.31</td>
+<td style="text-align: left;">hvtiRutilities 1.5.32</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.31","sha":null,"method":"dc.general.cohort.eda","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:03:33","job":"dc.general.cohort.eda","rendered":"2026-12-05T14:03:33Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"8d1dfb4f4ac43272273952775846ae06ae12ed02f97c3e898d5036adc0857cc0"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.1","source":null},{"package":"hvtiRutilities","version":"1.5.31","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261205.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-05T13:57:22Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"cohort","type":"eda","source_sha256":"0f583efc96e8c3865b052233d93b635891a4ea27e1ca85068b428d3ed54bed8d","run":{"start":"2026-12-05T09:03:33-0500","end":"2026-12-05T09:03:33-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"dc.general.cohort.eda.qmd","template":"dc.general","prefix":"dc","qualifier":"general","subject":"cohort","type":"eda","hvtiRtemplates":"1.7.1"},"datasets":[{"name":"built","version_file":"built_20261205.parquet","registered":"2026-12-05","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRutilities":"1.5.31"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.1","sha":null,"method":"dc.general","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-05 09:03:33"}},"source":"10_descriptive/dc.general.cohort.eda.qmd",".hvti_render_id":"b878195d5d386589c7274d8d183e4ceeab346a48878789b66d57e4eb8f50ccb4",".hvti_source_sha256":"0f583efc96e8c3865b052233d93b635891a4ea27e1ca85068b428d3ed54bed8d"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":null,"method":"dc.general.cohort.eda","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:13:13","job":"dc.general.cohort.eda","rendered":"2026-12-11T08:13:13Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.4","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261211.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-11T08:11:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"cohort","type":"eda","source_sha256":"29727cf0e214bbb296e62b6c74709c1fc96b12f8ef60dacaa999271265b5437b","run":{"start":"2026-12-11T03:13:12-0500","end":"2026-12-11T03:13:13-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"dc.general.cohort.eda.qmd","template":"dc.general","prefix":"dc","qualifier":"general","subject":"cohort","type":"eda","hvtiRtemplates":"1.7.4"},"datasets":[{"name":"built","version_file":"built_20261211.parquet","registered":"2026-12-11","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRutilities":"1.5.32"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.4","sha":null,"method":"dc.general","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 03:13:12"}},"source":"10_descriptive/dc.general.cohort.eda.qmd",".hvti_render_id":"b20bc8af87b1b56361640a0fa6538eecd35c580e45bad136ddf1ccf343360af8",".hvti_source_sha256":"29727cf0e214bbb296e62b6c74709c1fc96b12f8ef60dacaa999271265b5437b"}</script>
 </section>
 
 </main>

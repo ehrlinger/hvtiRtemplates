@@ -28,7 +28,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRutilities`, `hvtiRpropensity` (\>= 0.2.7),
+- **Packages:** `hvtiRutilities`, `hvtiRpropensity` (\>= 0.2.8),
   `hvtiPlotR` (\>= 2.8.26), `ggplot2`. The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
@@ -42,12 +42,13 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 13 choices marked `EDIT:`.
+2.  **Study choices**: 15 choices marked `EDIT:`.
 3.  **Data**: reads the study data.
 4.  **Groups compared**
 5.  **Standardized differences**
 6.  **Balance figure**
 7.  **Permutation reference**
+8.  **Outcomes**
 
 ## Run it
 
@@ -63,5 +64,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

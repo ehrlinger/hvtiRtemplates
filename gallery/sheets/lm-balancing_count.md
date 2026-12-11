@@ -26,7 +26,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRpropensity` (\>= 0.2.7), `hvtiRutilities`. The job
+- **Packages:** `hvtiRpropensity` (\>= 0.2.8), `hvtiRutilities`. The job
   checks each floor when it starts, so an older library stops it at the
   top rather than partway through.
 
@@ -61,5 +61,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("lm.checkpred", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

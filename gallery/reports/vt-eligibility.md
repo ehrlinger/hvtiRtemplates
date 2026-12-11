@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:20
+2026-12-11 03:48
 
 Gallery job on the synthetic cohort: which patients mitral repair and
 replacement can each speak for.
@@ -46,7 +46,7 @@ options(rf.cores = 1L, mc.cores = 1L)
 # The floors hvtiRtemplates declares for these packages; hvtiPlotR has
 # its own check, below. Below them a call here can fail or change meaning, and
 # the message would arrive mid-render rather than here.
-for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.7"))) {
+for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.8"))) {
   if (utils::packageVersion(.floor[1]) < .floor[2]) {
     stop("This job needs ", .floor[1], " >= ", .floor[2], "; ", utils::packageVersion(.floor[1]),
          " is installed.\nUpdate it, then re-render.", call. = FALSE)
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -162,11 +162,16 @@ VP_SET <- NULL
 # when a variable was measured, and a later procedure flag tells the arms apart
 # because it is part of the path from one of them.
 EXCLUDE <- character()
-# Demo: eligibility methods, one or more of "gower", "sid" and "isolation". "sid"
-# reads the SID distance of the sid set named in SID_SET. "isolation" grows an
-# isolation forest (the isotree package) on each arm: Gower asks whether the arm
-# holds a patient like this one, the forest whether the arm rarely produces this
-# combination of values. They catch different kinds of unusual.
+# Demo: eligibility methods, one or more of "gower", "sid", "isolation",
+# "impute.ood" and "outpro". "sid" reads the SID distance of the sid set named in
+# SID_SET. "isolation" grows an isolation forest (the isotree package) on each
+# arm: Gower asks whether the arm holds a patient like this one, the forest
+# whether the arm rarely produces this combination of values. They catch
+# different kinds of unusual. "impute.ood" (randomForestSRC) asks whether the
+# arm's other values predict each of this patient's values, so it catches a
+# combination the arm does not hold together. "outpro" (varPro) is the mean
+# distance to the patient's nearest patients in the arm, on standardized
+# variables; it needs every eligibility variable observed.
 ELIGIBILITY <- c("gower", "sid")
 # Demo: "any" flags a patient any method flags, so with two methods a patient is
 # eligible only when both keep them; "all" flags only when every method does. To
@@ -185,6 +190,11 @@ SID_SET <- "echo-sid"
 # arm's single most unusual score is mostly noise from the random cuts. The 95th
 # and 99.5th percentiles are reported beside it.
 ISOLATION_CUTOFF <- 0.99
+# Demo: the impute.ood and outpro cutoffs, each a quantile of the arm's own
+# scores, as ISOLATION_CUTOFF is; impute.ood's are cross-fitted. A patient scoring
+# above the line is flagged. The 95th and 99.5th percentiles are reported beside each.
+IMPUTE_OOD_CUTOFF <- 0.99
+OUTPRO_CUTOFF <- 0.99
 # Demo: when one arm's ages were capped for de-identification (HIPAA caps at
 # 90), the age column and the cap, as one named number: c(age = 90). Both arms
 # are capped, so an uncapped 95 does not look out of range against an arm that
@@ -208,7 +218,7 @@ KEY_VARS <- c("age", "lvef", "nyha_pr")
 # study ID, arm and verdicts, for a collaborator's own outcome model. It holds real
 # IDs, so it is off unless asked for, and refused when ID is an MRN.
 EXPORT_IDS <- FALSE
-SEED <- 1024                                # Demo: seeds the isolation and propensity forests.
+SEED <- 1024                                # Demo: seeds the isolation, impute.ood and propensity forests.
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -227,7 +237,7 @@ Code
 # The checksum of every dataset in manifest.yaml is checked before anything is
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # Stacked imputations repeat each patient once per imputation, so a row is unique on the ID and the imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(if (is.null(KEY)) ID else KEY, IMPUTATION))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
@@ -289,7 +299,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -330,7 +340,11 @@ if (length(.leaks)) {
        call. = FALSE)
 }
 .missing <- setdiff(.elig_vars, names(d))
-if (length(.missing)) stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
+if (length(.missing)) {
+  stop("ELIGIBILITY_VARS not in the data: ", paste(.missing, collapse = ", "), ".",
+       hvtiRtemplates:::.column_case_hint(.missing, names(d)),
+       call. = FALSE)
+}
 if (!length(.elig_vars)) stop("No eligibility variables are left after EXCLUDE.", call. = FALSE)
 if (!is.null(AGE_CAP)) {
   if (!is.numeric(AGE_CAP) || length(AGE_CAP) != 1L || !is.finite(AGE_CAP) || is.null(names(AGE_CAP)) ||
@@ -384,6 +398,34 @@ patient is dealt one of the five folds too and scored by that fold’s
 forest, so both sides are scored the same way: by one forest, grown on
 four fifths of the arm, that never saw them. The line is
 `ISOLATION_CUTOFF`, a quantile of the arm’s own scores.
+
+`"impute.ood"` asks whether the arm’s patients predict this patient’s
+values from one another. On one arm, randomForestSRC’s `impute.learn()`
+grows a forest for each eligibility variable that predicts it from the
+rest, and `impute.ood()` scores a patient by how far each forest’s
+prediction misses their value, each miss calibrated against the arm’s
+own out-of-bag misses, combined into one score between 0 and 1. A
+patient whose values the arm never sees together scores high, even when
+each value alone is common. It is cross-fitted in five folds, as the
+isolation forest is, and the line is `IMPUTE_OOD_CUTOFF`, a quantile of
+the arm’s own cross-fitted scores. A missing value is left out of the
+score. The reason for each flag names the variables the score is highest
+on.
+
+`"outpro"` measures distance, as Gower does, but averaged over a
+patient’s nearest patients in the arm rather than the one nearest, with
+every variable standardized by the arm’s own spread (varPro’s
+`outpro()`, `distancef = "knn"`). No outcome enters: the forest it is
+handed is grown without one, and every eligibility variable weighs the
+same, a factor’s columns sharing one variable’s weight among them. The
+arm’s own patients are scored among their fellow members, never against
+themselves, and the line is `OUTPRO_CUTOFF`, a quantile of those scores.
+A distance needs every value, so a patient missing one stops the job;
+read a completed imputation for it. A variable that never varies within
+an arm cannot be standardized there and drops out of that arm’s
+distance, so outpro does not see a level the arm never shows; impute.ood
+does, and the table of eligible patients outside the arm’s range lists
+them.
 
 Patients are **flagged, not dropped**. The flags are saved in this job’s
 set, and the outcome jobs that read it carry them, so a report can show
@@ -597,9 +639,187 @@ vt_elig_isolation <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivit
   structure(do.call(base::rbind, rows), sensitivity = do.call(base::rbind, unname(sens)))
 }
 
+# One arm's rows for a method that scores patients (higher is more unusual) rather
+# than measuring a gap, in vt_ood()'s row shape: the line is the `cutoff` quantile
+# of the arm's own scores `own`, and the sensitivity rows count the flags at each
+# quantile in `probs`. An NA score is a patient the method could not score; as
+# with a patient vt_ood() finds no finite distance for, that is no evidence of
+# nearness, so they are out of distribution, with that reason. `why` is appended
+# to a flagged patient's reason, and `fmt` prints the score and the line.
+vt_cutoff_rows <- function(a, ids, own, score, cutoff, probs, label, why = "", fmt = "%.3f") {
+  lines <- stats::quantile(own, probs, names = FALSE, na.rm = TRUE)
+  reference <- lines[probs == cutoff]
+  none <- is.na(score)
+  out <- none | score > reference
+  reason <- ifelse(none, sprintf("no %s: no eligibility variable observed", label),
+                   ifelse(out, sprintf(paste0("%s ", fmt, ", above %s's %s quantile ", fmt, "%s"), label, score, a,
+                                       format(cutoff), reference, why), ""))
+  list(rows = data.frame(ID = ids, method = NA_character_, arm = a, nn_id = NA_character_, distance = score,
+                         reference = reference, ratio = score / stats::median(own, na.rm = TRUE), in_distribution = !out,
+                         reason = reason),
+       sensitivity = data.frame(arm = a, quantile = probs, cutoff = lines, judged = length(score),
+                                flagged = vapply(lines, function(l) sum(none | score > l), integer(1L))))
+}
+
+# The impute.ood judgment (randomForestSRC). Grown on one arm, impute.learn() keeps
+# a forest per eligibility variable that predicts it from the others; impute.ood()
+# scores a patient by how badly those forests reconstruct each of their values,
+# each variable calibrated against the arm's own out-of-bag errors, and combines
+# them into one score in [0, 1]. Higher is more unusual. Cross-fitted as the
+# isolation forest is, for the same reason: in five folds, each fold's forests
+# grown on the other four, a judged patient dealt one fold. The line is the
+# `cutoff` quantile of the arm's own cross-fitted scores. impute.ood() also returns
+# a percentile, against a reference of its own; the line here is drawn as the
+# isolation forest's is, so the two cutoffs mean the same thing.
+# A missing value is left out of the score, which is built from the variables a
+# patient has; a patient with none observed has no score and is flagged. A level
+# the arm never shows scores as far out as it can.
+vt_elig_imputeood <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivity = c(0.95, 0.995),
+                              folds = 5L, seed = 1L, ntree = 100L) {
+  if (!is.numeric(cutoff) || length(cutoff) != 1L || is.na(cutoff) || cutoff <= 0 || cutoff >= 1) {
+    stop("IMPUTE_OOD_CUTOFF must be one number between 0 and 1, such as 0.99.", call. = FALSE)
+  }
+  if (length(vars) < 2L) {
+    stop("\"impute.ood\" scores each eligibility variable by how well the others predict it, so it needs at least two. ",
+         "Leave \"impute.ood\" out of ELIGIBILITY.", call. = FALSE)
+  }
+  x <- d[vars]
+  probs <- sort(unique(c(sensitivity, cutoff)))
+  sens <- list()
+  rows <- lapply(arms, function(a) {
+    members <- which(arm %in% a)
+    judged <- which(is.na(arm) | !arm %in% c(a, NA))
+    if (!length(judged)) return(NULL)
+    if (length(members) < 3L) {
+      stop("Arm ", a, " has ", length(members), " patient(s); impute.ood needs at least 3. ",
+           "Leave \"impute.ood\" out of ELIGIBILITY.", call. = FALSE)
+    }
+    k <- min(folds, length(members))
+    set.seed(seed)
+    fold <- sample(rep_len(seq_len(k), length(members)))
+    fold_judged <- sample(rep_len(seq_len(k), length(judged)))
+    own <- rep(NA_real_, length(members))
+    score <- rep(NA_real_, length(judged))
+    per_var <- matrix(NA_real_, length(judged), length(vars), dimnames = list(NULL, vars))
+    for (f in seq_len(k)) {
+      set.seed(seed + f)
+      # droplevels(): a level absent from the training folds is an empty class, which the forests warn about.
+      fit <- randomForestSRC::impute.learn(data = droplevels(x[members[fold != f], , drop = FALSE]), target.mode = "all",
+                                           save.ood = TRUE, verbose = FALSE, ntree = ntree,
+                                           full.sweep.options = list(ntree = ntree, nsplit = 10L))
+      own[fold == f] <- randomForestSRC::impute.ood(fit, x[members[fold == f], , drop = FALSE], verbose = FALSE)$score
+      at <- fold_judged == f
+      if (any(at)) {
+        o <- randomForestSRC::impute.ood(fit, x[judged[at], , drop = FALSE], return.details = TRUE, verbose = FALSE)
+        score[at] <- o$score
+        per_var[at, colnames(o$target.score)] <- o$target.score
+      }
+    }
+    # The variables each judged patient's score is highest on, at most three: what to check in the chart.
+    why <- apply(per_var, 1L, function(s) {
+      s <- utils::head(sort(s[!is.na(s)], decreasing = TRUE), 3L)
+      if (!length(s)) "" else paste0("; highest on ", paste(sprintf("%s (%.2f)", names(s), s), collapse = ", "))
+    })
+    # Six places: the combined score crowds toward 1, and at three a flag reads "1.000, above 1.000".
+    got <- vt_cutoff_rows(a, ids[judged], own, score, cutoff, probs, "impute.ood score", why, fmt = "%.6f")
+    sens[[a]] <<- got$sensitivity
+    got$rows
+  })
+  structure(do.call(base::rbind, rows), sensitivity = do.call(base::rbind, unname(sens)))
+}
+
+# The eligibility variables as numbers, for outpro's distance: a number as read, a
+# two-level factor as one 0/1 column, and a factor of more levels as one 0/1
+# column per level. One column for a binary variable, not two, so a sex mismatch
+# counts once. Encoded on every patient together, so each arm gets the same columns.
+# Attribute "variable" names the eligibility variable each column came from.
+vt_outpro_x <- function(x) {
+  cols <- lapply(names(x), function(v) {
+    col <- x[[v]]
+    if (is.numeric(col)) return(stats::setNames(data.frame(as.numeric(col)), v))
+    col <- factor(col)
+    lv <- levels(col)
+    keep <- if (length(lv) == 2L) lv[2L] else lv
+    stats::setNames(as.data.frame(lapply(keep, function(l) as.numeric(col == l))), paste0(v, "_", keep))
+  })
+  out <- do.call(base::cbind, cols)
+  variable <- rep(names(x), vapply(cols, ncol, integer(1L)))
+  names(out) <- make.names(names(out), unique = TRUE)
+  structure(out, variable = stats::setNames(variable, names(out)))
+}
+
+# The outpro judgment (varPro), with distancef = "knn": a patient's score is the
+# mean distance to their nearest patients in the arm, each variable standardized by
+# the arm's own mean and standard deviation, every eligibility variable weighted
+# equally. outpro() squares the weights it is given and scales them to sum to 1,
+# so each of a factor's k columns gets 1 / sqrt(k): together they weigh what one
+# number or one binary does, and a many-level factor does not outweigh the rest.
+# The weights are set per arm, over the columns that vary in it. The forest
+# outpro() is handed is unsupervised, grown with no outcome, and the knn distance
+# never consults its trees; it carries the arm's data and variable list. outpro's
+# own variable selection would rank variables by their importance for an outcome,
+# so it is not used. The line is the `cutoff` quantile of the arm's own scores,
+# each found among the arm's other patients (outpro() leaves a patient out of their
+# own neighbors when it scores the training data), so the reference is not
+# flattered by self-matches. A variable constant within an arm cannot be
+# standardized there and drops out of that arm's distance. Nothing here is drawn
+# at random, so the scores do not change with SEED.
+vt_elig_outpro <- function(d, vars, ids, arm, arms, cutoff = 0.99, sensitivity = c(0.95, 0.995), seed = 1L,
+                           ntree = 50L) {
+  if (!requireNamespace("varPro", quietly = TRUE)) {
+    stop("ELIGIBILITY includes \"outpro\", which needs the varPro package. Install it, then re-render.", call. = FALSE)
+  }
+  if (!is.numeric(cutoff) || length(cutoff) != 1L || is.na(cutoff) || cutoff <= 0 || cutoff >= 1) {
+    stop("OUTPRO_CUTOFF must be one number between 0 and 1, such as 0.99.", call. = FALSE)
+  }
+  x <- vt_outpro_x(d[vars])
+  miss <- !stats::complete.cases(x)
+  if (any(miss)) {
+    stop("\"outpro\" measures a distance on every eligibility variable, and ", sum(miss), " patient(s) are missing one. ",
+         "Read a completed imputation (IMPUTATION), or leave \"outpro\" out of ELIGIBILITY.", call. = FALSE)
+  }
+  cols <- names(x)
+  variable <- attr(x, "variable")
+  # An unsupervised forest needs two variables. With one, a constant column is
+  # added for the forest alone; the weights below leave it out of the distance.
+  if (length(cols) < 2L) x$.outpro_pad <- 0
+  probs <- sort(unique(c(sensitivity, cutoff)))
+  sens <- list()
+  rows <- lapply(arms, function(a) {
+    members <- which(arm %in% a)
+    judged <- which(is.na(arm) | !arm %in% c(a, NA))
+    if (!length(judged)) return(NULL)
+    if (length(members) < 3L) {
+      stop("Arm ", a, " has ", length(members), " patient(s); outpro needs at least 3. ",
+           "Leave \"outpro\" out of ELIGIBILITY.", call. = FALSE)
+    }
+    set.seed(seed)
+    fit <- randomForestSRC::rfsrc(data = x[members, , drop = FALSE], ntree = ntree, seed = -abs(seed))
+    varying <- cols[vapply(x[members, cols, drop = FALSE], function(v) isTRUE(stats::sd(v) > 0), logical(1L))]
+    if (!length(varying)) {
+      stop("No eligibility variable varies within arm ", a, ", so outpro has no distance there. ",
+           "Leave \"outpro\" out of ELIGIBILITY.", call. = FALSE)
+    }
+    k <- table(variable[varying])
+    weights <- stats::setNames(1 / sqrt(as.numeric(k[variable[varying]])), varying)
+    set.seed(seed)
+    ref <- varPro::outpro(fit, distancef = "knn", reduce = weights)$distance
+    if (!isTRUE(attr(ref, "knn.self.excluded"))) {
+      stop("varPro::outpro() counted the arm's own patients among their neighbors, so arm ", a,
+           "'s line would sit too low. Check the varPro version.", call. = FALSE)
+    }
+    set.seed(seed)
+    score <- varPro::outpro(fit, newdata = x[judged, , drop = FALSE], distancef = "knn", reduce = weights)$distance
+    got <- vt_cutoff_rows(a, ids[judged], as.numeric(ref), as.numeric(score), cutoff, probs, "outpro distance")
+    sens[[a]] <<- got$sensitivity
+    got$rows
+  })
+  structure(do.call(base::rbind, rows), sensitivity = do.call(base::rbind, unname(sens)))
+}
+
 # Eligible patients with a value the arm they were judged against never shows: a
 # number outside the arm's observed range, or a level none of its patients has.
-# Gower and the isolation forest each fold every variable into one number, so one extreme value
+# Every method folds every variable into one number, so one extreme value
 # among many can leave a patient eligible while the arm's forest extrapolates on
 # that variable for them. They stay eligible; this lists them for review. `pairs`
 # holds the ID and arm of each eligible patient's judgments.
@@ -680,7 +900,17 @@ vt_overlap <- function(flags, group) {
 Code
 
 ``` r
-.methods <- match.arg(ELIGIBILITY, c("gower", "sid", "isolation"), several.ok = TRUE)
+.methods <- match.arg(ELIGIBILITY, c("gower", "sid", "isolation", "impute.ood", "outpro"), several.ok = TRUE)
+# Floors for the methods that need more than the setup chunk checks, only when chosen. randomForestSRC 3.8.0
+# corrected impute.ood()'s scores above the training reference, the scores the line is drawn among; varPro 3.3.0
+# is hvtiRtemplates' floor, and has outpro()'s knn distance on an unsupervised forest.
+.method_floors <- list(impute.ood = c("randomForestSRC", "3.8.0"), outpro = c("varPro", "3.3.0"))
+for (.floor in .method_floors[intersect(.methods, names(.method_floors))]) {
+  if (!requireNamespace(.floor[1], quietly = TRUE) || utils::packageVersion(.floor[1]) < .floor[2]) {
+    stop("This job needs ", .floor[1], " >= ", .floor[2], " for the methods in ELIGIBILITY.\nUpdate it, then re-render.",
+         call. = FALSE)
+  }
+}
 .ids <- d[[ID]]
 .arm <- ifelse(.no_arm, NA_character_, as.character(d[[ARM]]))
 .sid_read <- NULL
@@ -707,9 +937,13 @@ if (!identical(GOWER_REFERENCE, "max") &&
 }
 .judged <- lapply(stats::setNames(.methods, .methods), function(m) {
   if (m == "isolation") return(vt_elig_isolation(d, .elig_vars, .ids, .arm, ARMS, cutoff = ISOLATION_CUTOFF, seed = SEED))
+  if (m == "impute.ood") return(vt_elig_imputeood(d, .elig_vars, .ids, .arm, ARMS, cutoff = IMPUTE_OOD_CUTOFF, seed = SEED))
+  if (m == "outpro") return(vt_elig_outpro(d, .elig_vars, .ids, .arm, ARMS, cutoff = OUTPRO_CUTOFF, seed = SEED))
   vt_ood(.dist[[m]](), .ids, .arm, ARMS, rule = if (m == "gower") GOWER_REFERENCE else "max")
 })
 .iso_sens <- attr(.judged$isolation, "sensitivity")
+.imputeood_sens <- attr(.judged$impute.ood, "sensitivity")
+.outpro_sens <- attr(.judged$outpro, "sensitivity")
 .elig_rows <- do.call(base::rbind, unname(lapply(.methods, function(m) transform(.judged[[m]], method = m))))
 if (anyNA(.elig_rows$reference)) {
   .bad <- unique(.elig_rows$method[is.na(.elig_rows$reference)])
@@ -720,7 +954,8 @@ if (anyNA(.elig_rows$reference)) {
 .ood_at <- which(!.elig_rows$in_distribution)
 .sid_vars <- if (!is.null(.sid_read)) .sid_read$value$vars
 .elig_rows$features[.ood_at] <- vt_flag_features(.elig_rows[.ood_at, ], .d_read, ID, .arm,
-                                                 list(gower = .elig_vars, sid = .sid_vars, isolation = .elig_vars))
+                                                 list(gower = .elig_vars, sid = .sid_vars, isolation = .elig_vars,
+                                                      impute.ood = .elig_vars, outpro = .elig_vars))
 # With no finite distance there is no comparison to explain; vt_ood()'s reason says why.
 .nofin <- .ood_at[!is.finite(.elig_rows$distance[.ood_at])]
 .elig_rows$features[.nofin] <- .elig_rows$reason[.nofin]
@@ -905,22 +1140,24 @@ Code
   ggplot2::geom_hline(data = .ref, ggplot2::aes(yintercept = reference), linetype = "dashed") +
   ggplot2::facet_grid(method ~ arm, scales = "free", labeller = ggplot2::labeller(arm = function(x) paste("Judged against", x))) +
   ggplot2::scale_color_manual(values = .own_colors, drop = TRUE) +
-  ggplot2::labs(x = "Patient rank", y = "Distance, or isolation score", color = NULL) +
+  ggplot2::labs(x = "Patient rank", y = "Distance, or score", color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +
   ggplot2::theme(legend.position = "top")
 save_figure(.fig, "vt-eligibility-ranked")
 .fig
 ```
 
-![](assets/a39d9a029b496e18adf5ef99fbfff739.png)
+![](assets/384443d4460a1d2c474d645bfe6d64bd.png)
 
 Figure 1: Distance to the nearest patient of the arm judged against (for
-the isolation forest, the score), patients ranked within each panel. The
-dashed line is that arm’s line, its largest nearest-neighbor gap among
-its own patients (for Gower, the GOWER_REFERENCE quantile of those gaps
-when one is set; for the isolation forest, the ISOLATION_CUTOFF quantile
-of its own scores): points above it are out of distribution, and black.
-A patient kept is in their own arm’s color.
+the isolation forest, impute.ood and outpro, the score), patients ranked
+within each panel. The dashed line is that arm’s line, its largest
+nearest-neighbor gap among its own patients (for Gower, the
+GOWER_REFERENCE quantile of those gaps when one is set; for the
+isolation forest, impute.ood and outpro, the ISOLATION_CUTOFF,
+IMPUTE_OOD_CUTOFF or OUTPRO_CUTOFF quantile of its own scores): points
+above it are out of distribution, and black. A patient kept is in their
+own arm’s color.
 
 Code
 
@@ -957,10 +1194,30 @@ if (is.null(.iso_sens)) {
 Table 4: Isolation forest: patients flagged against each arm at the
 cutoff in use and at the quantiles beside it
 
+Code
+
+``` r
+# As the isolation table above, for the two other methods drawn by a quantile of the arm's own scores.
+.cut_sens <- do.call(base::rbind, list(
+  if (!is.null(.imputeood_sens)) transform(.imputeood_sens, method = "impute.ood", in_use = quantile == IMPUTE_OOD_CUTOFF),
+  if (!is.null(.outpro_sens)) transform(.outpro_sens, method = "outpro", in_use = quantile == OUTPRO_CUTOFF)
+))
+if (is.null(.cut_sens)) {
+  cat("Neither impute.ood nor outpro is among the ELIGIBILITY methods.\n")
+} else {
+  knitr::kable(.cut_sens[c("method", setdiff(names(.cut_sens), "method"))], digits = 3, row.names = FALSE)
+}
+```
+
+    Neither impute.ood nor outpro is among the ELIGIBILITY methods.
+
+Table 5: impute.ood and outpro: patients flagged against each arm at the
+cutoff in use and at the quantiles beside it
+
 ### Eligible, with a value the arm does not cover
 
-Gower and the isolation forest each fold every eligibility variable into
-one number, so one extreme value among many can leave a patient in
+Every eligibility method folds every eligibility variable into one
+number, so one extreme value among many can leave a patient in
 distribution. A model fitted on the arm still extrapolates on that
 variable for them. These patients stay eligible; this counts them for
 review, and a value outside the arm is often a data error or a unit
@@ -1001,7 +1258,7 @@ if (!nrow(.outside)) {
 | rvsp     | repair  | above |        1 |
 | rvsp     | repair  | below |        1 |
 
-Table 5: Eligible patients with a value outside what the arm judged
+Table 6: Eligible patients with a value outside what the arm judged
 against shows, by variable
 
 ### How far the rules overlap
@@ -1035,7 +1292,7 @@ knitr::kable(.overlap$combinations, row.names = FALSE)
 | none       |    411 |     387 |
 | propensity |      1 |       1 |
 
-Table 6: Patients by the rules that flag them, in each arm. A patient
+Table 7: Patients by the rules that flag them, in each arm. A patient
 appears once, under the exact set of rules that flag them.
 
 Code
@@ -1053,7 +1310,7 @@ knitr::kable(.overlap$pairs, row.names = FALSE)
 | sid vs caliper | 800 | 800 | 0 | 0 | 0 | NA |
 | propensity vs caliper | 800 | 798 | 0 | 2 | 0 | 0 |
 
-Table 7: Agreement between each pair of rules, over the patients both
+Table 8: Agreement between each pair of rules, over the patients both
 judged. Kappa is agreement beyond chance: 1 is the same patients, 0 no
 more alike than chance.
 
@@ -1114,7 +1371,7 @@ if ("gower" %in% .methods) {
 | repair         |             388 |                   0 |      388 |
 | replace        |             412 |                   0 |      412 |
 
-Table 8: The figure above, counted: judged patients in and out of
+Table 9: The figure above, counted: judged patients in and out of
 distribution by Gower.
 
 Code
@@ -1154,7 +1411,7 @@ if ("isolation" %in% .methods) {
 }
 ```
 
-Table 9: The figure above, counted: judged patients in and out of
+Table 10: The figure above, counted: judged patients in and out of
 distribution by the isolation forest.
 
 Code
@@ -1197,7 +1454,7 @@ if (all(c("gower", "isolation") %in% .methods)) {
 }
 ```
 
-Table 10: The figure above, counted: judged patients the combined rule
+Table 11: The figure above, counted: judged patients the combined rule
 (any) keeps and flags.
 
 Code
@@ -1244,7 +1501,7 @@ if ("gower" %in% .methods) {
 | repair         |             388 |                   0 |      388 |
 | replace        |             412 |                   0 |      412 |
 
-Table 11: The figure above, counted: judged patients in and out of
+Table 12: The figure above, counted: judged patients in and out of
 distribution by Gower.
 
 Code
@@ -1305,7 +1562,7 @@ knitr::kable(vt_fig_keep("counts under the map", .n), row.names = FALSE)
 | repair         |             388 |                   0 |      388 |
 | replace        |             412 |                   0 |      412 |
 
-Table 12: The figure above, counted: judged patients the combined rule
+Table 13: The figure above, counted: judged patients the combined rule
 (any) keeps and flags.
 
 Code
@@ -1356,7 +1613,7 @@ knitr::kable(vt_fig_keep("counts under the propensity figure", data.frame(
 | repair | 412 | 412 | 0 | 1 |
 | replace | 388 | 388 | 0 | 1 |
 
-Table 13: The figure above, counted, for comparison only: patients with
+Table 14: The figure above, counted, for comparison only: patients with
 and without a match within the caliper, and outside the range both arms
 occupy.
 
@@ -1367,7 +1624,10 @@ if (is.null(KEY_VARS)) {
   cat("KEY_VARS is NULL, so no covariate is drawn.\n")
 } else {
   .missing <- setdiff(KEY_VARS, names(.d_read))
-  if (length(.missing)) stop("KEY_VARS not in the data: ", paste(.missing, collapse = ", "), call. = FALSE)
+  if (length(.missing)) {
+    stop("KEY_VARS not in the data: ", paste(.missing, collapse = ", "), ".",
+         hvtiRtemplates:::.column_case_hint(.missing, names(.d_read)), call. = FALSE)
+  }
   .kv <- .d_read[!.no_arm, c(ARM, KEY_VARS), drop = FALSE]
   .kv[[ARM]] <- factor(.kv[[ARM]], ARMS)
   .num <- KEY_VARS[vapply(.kv[KEY_VARS], function(x) is.numeric(x) && !all(stats::na.omit(x) %in% c(0, 1)), logical(1L))]
@@ -1432,7 +1692,7 @@ if (!is.null(KEY_VARS)) {
 | repair  |      412 |       0 |      412 |
 | replace |      388 |       0 |      388 |
 
-Table 14: The patients the covariates above are drawn for, by the
+Table 15: The patients the covariates above are drawn for, by the
 combined rule (any).
 
 Code
@@ -1483,7 +1743,9 @@ elig_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
   list(rows = .elig_rows, decision = .elig, arm = data.frame(ID = .ids, arm = .arm),
        methods = .methods, combine = COMBINE, gower_reference = GOWER_REFERENCE, sid_set = SID_SET,
        ordinal = ORDINAL, variables = .elig_vars, sid_variables = .sid_vars,
-       isolation = list(cutoff = ISOLATION_CUTOFF, sensitivity = .iso_sens), age_cap = AGE_CAP,
+       isolation = list(cutoff = ISOLATION_CUTOFF, sensitivity = .iso_sens),
+       impute_ood = list(cutoff = IMPUTE_OOD_CUTOFF, sensitivity = .imputeood_sens),
+       outpro = list(cutoff = OUTPRO_CUTOFF, sensitivity = .outpro_sens), age_cap = AGE_CAP,
        outside_range = .outside, ps_support = .support[c(ID, ARM, "prob_t", "weak_common", "weak_caliper")], ps_caliper = .caliper,
        settings = list(id = ID, id_key = hvtiRtemplates:::.id_key_fingerprint(.id_key), arm = ARM, arms = ARMS,
                        no_arm = NO_ARM, seed = SEED, ps_ntree = PS_NTREE, vp_set = VP_SET,
@@ -1549,8 +1811,8 @@ rm(.id_map)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:20:25 EST |
-|  | Ended | 2026-12-05 09:20:30 EST |
+| Run | Started | 2026-12-11 03:48:05 EST |
+|  | Ended | 2026-12-11 03:48:11 EST |
 |  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -1561,9 +1823,9 @@ rm(.id_map)
 |  | Template | vt.eligibility |
 |  | Subject | eligible |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1571,4 +1833,4 @@ rm(.id_map)
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, cluster 2.1.8.3, hvtiRpropensity 0.2.7, hvtiPlotR 2.8.26, hvtiRutilities 1.5.31 |
+|  | Packages | randomForestSRC 3.10.0, cluster 2.1.8.3, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |

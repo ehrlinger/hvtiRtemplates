@@ -47,12 +47,13 @@ shows three ways to find them.
 4.  **Provenance**
 5.  **Candidates that were never screened**
 6.  **Did the screen actually run?**
-7.  **What a selection frequency is, and what it is not**
-8.  **Concepts**: 1 choice marked `EDIT:`.
-9.  **Correlation clusters**: 2 choices marked `EDIT:`; reads the study
+7.  **Summary of results**
+8.  **What a selection frequency is, and what it is not**
+9.  **Concepts**: 1 choice marked `EDIT:`.
+10. **Correlation clusters**: 2 choices marked `EDIT:`; reads the study
     data.
-10. **Figure**
-11. **Save**
+11. **Figure**
+12. **Save**
 
 ## Run it
 
@@ -68,5 +69,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

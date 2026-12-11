@@ -46,12 +46,11 @@ shows three ways to find them.
 1.  **Above the first section**: 1 choice marked `EDIT:`.
 2.  **Study choices**: 16 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
-4.  **Fit**: a long fit (a cross-validated boostmtree fit takes hours at
-    study size) that will not start in an interactive session, from the
-    Render button or from a terminal, so the job runs in the background;
-    checks the fit's memory need against this session's limit before it
-    starts; fits and caches its results, so a later render reloads them
-    (`REFIT <- TRUE` recomputes them).
+4.  **Fit**: a long fit that will not start in an interactive session,
+    from the Render button or from a terminal, so the job runs in the
+    background; checks the fit's memory need against this session's
+    limit before it starts; fits and caches its results, so a later
+    render reloads them (`REFIT <- TRUE` recomputes them).
 5.  **Does the fit work?**: a long fit (the sensitivity grid refits
     boostmtree) that will not start in an interactive session, from the
     Render button or from a terminal, so the job runs in the background;
@@ -63,9 +62,8 @@ shows three ways to find them.
 
 ## Run it
 
-**Run it in the background.** The fit is long (a cross-validated
-boostmtree fit takes hours at study size), and a fit run chunk by chunk
-dies with the session. From the study's R console,
+**Run it in the background.** The fit is long, and a fit run chunk by
+chunk dies with the session. From the study's R console,
 `hvtiRtemplates::run_job("30_analyses/nb.boostmtree_fit.<subject>.<type>.qmd")`
 (`analyses/` in an older study whose folders carry no number) checks the
 job, then renders it in a background process that outlives the session;
@@ -94,5 +92,5 @@ and it records the job's provenance beside the report.
   file:
   `add_job("nb.boostmtree_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

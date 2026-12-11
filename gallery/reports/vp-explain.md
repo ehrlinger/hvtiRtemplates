@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:14
+2026-12-11 03:30
 
 Explains the `vp-fit` screen in this set: survival at five years along
 each selected predictor.
@@ -76,7 +76,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -132,7 +132,7 @@ if (!file.exists(.handoff)) {
   stop("No screen at ", .handoff, ". Render the vp-fit job in this set first; ",
        "this job explains that screen and never fits its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .vp_read <- hvtiRtemplates:::.read_handoff(.handoff, "screen", .cfg, "the vp-fit job")
 fit <- .vp_read$value$fit
 cov <- .vp_read$value$coverage
@@ -263,9 +263,9 @@ for (.i in seq_along(.pages)) {
 }
 ```
 
-    Warning: Removed 220 rows containing non-finite outside the scale range
+    Warning: Removed 316 rows containing non-finite outside the scale range
     (`stat_boxplot()`).
-    Removed 220 rows containing non-finite outside the scale range
+    Removed 316 rows containing non-finite outside the scale range
     (`stat_boxplot()`).
 
 Code
@@ -274,10 +274,10 @@ Code
 .fig
 ```
 
-    Warning: Removed 220 rows containing non-finite outside the scale range
+    Warning: Removed 316 rows containing non-finite outside the scale range
     (`stat_boxplot()`).
 
-![](assets/9da05a196be1617a831fb600a806d3d1.png)
+![](assets/bf50c97da78be18602b96b6c1f85aea8.png)
 
 Figure 1: VarPro partial dependence on each drawn predictor, one panel
 per predictor. For a continuous predictor a black solid line marks the
@@ -289,9 +289,9 @@ spread of the partial effect at each level.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:13:37 EST |
-|  | Ended | 2026-12-05 09:14:40 EST |
-|  | Duration | 1 min 3 s |
+| Run | Started | 2026-12-11 03:29:30 EST |
+|  | Ended | 2026-12-11 03:30:27 EST |
+|  | Duration | 57 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -299,13 +299,13 @@ spread of the partial effect at each level.
 |  | Template | vp.explain |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-05 09:12:28 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-11 03:28:23 -0500, data built_20261211.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.3.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, randomForestSRC 3.10.0 |

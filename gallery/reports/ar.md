@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:04
+2026-12-11 03:20
 
 Code
 
@@ -27,7 +27,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Question
 
@@ -53,17 +53,17 @@ hvtiRtemplates::ar_item("hz.dead.hz#fig-fit")
 
 **Item 1** · `hz.dead.hz#fig-fit`
 
-![](assets/74d73c1dc3a006ee69ebef4982f652f5.png)
+![](assets/c2965a220f88b884d095fe3f62bb1503.png)
 
 [Download the figure
-(PNG)](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/assets/74d73c1dc3a006ee69ebef4982f652f5.png)
+(PNG)](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/assets/c2965a220f88b884d095fe3f62bb1503.png)
 
 [The full report of `hz.dead.hz`, in the study
 folder](https://ehrlinger.github.io/hvtiRtemplates/gallery/20_distributions/hz.dead.hz.md)
 
 The hazard of the event recorded in dead was modeled as a parametric
-multiphase hazard with 2 phases (TemporalHazard 1.3.2), fitted by
-maximum likelihood to 725 patients with 406 events.
+multiphase hazard with 2 phases (TemporalHazard 1.4.1), fitted by
+maximum likelihood to 800 patients with 445 events.
 
 ## Item 2: Parameter estimates
 
@@ -76,21 +76,23 @@ hvtiRtemplates::ar_item("hz.dead.hz#tbl-estimates")
 
 **Item 2** · `hz.dead.hz#tbl-estimates`
 
-| parameter |   estimate | se_on_r_scale | r_scale |
-|:----------|-----------:|--------------:|:--------|
-| MUE       |  0.0287956 |     0.6503541 | log     |
-| THALF     |  0.0044538 |     2.4642214 | log     |
-| NU        |  2.6936482 |     2.3449537 | natural |
-| M         | -0.2197872 |     0.4695841 | natural |
-| MUL       |  0.0768119 |     0.1712626 | log     |
-| ETA       |  0.8800072 |     0.0568175 | natural |
+| Phase  | Parameter | Fixed? | Estimate  |
+|:-------|:----------|:-------|:----------|
+| Early: | DELTA     | Yes    | 0         |
+|        | THALF     | No     | 0.0214917 |
+|        | NU        | No     | 4.011364  |
+|        | M         | No     | -0.305412 |
+|        | MUE       |        | 0.038614  |
+| Late:  | TAU       | Yes    | 1         |
+|        | GAMMA     | Yes    | 1         |
+|        | ALPHA     | Yes    | 1         |
+|        | ETA       | No     | 0.9073644 |
+|        | MUL       |        | 0.070299  |
 
 [The full report of `hz.dead.hz`, in the study
 folder](https://ehrlinger.github.io/hvtiRtemplates/gallery/20_distributions/hz.dead.hz.md)
 
-The hazard of the event recorded in dead was modeled as a parametric
-multiphase hazard with 2 phases (TemporalHazard 1.3.2), fitted by
-maximum likelihood to 725 patients with 406 events.
+As in Item 1.
 
 ## About this run
 
@@ -98,8 +100,8 @@ maximum likelihood to 725 patients with 406 events.
 
 | Group           | Item           | Value                   |
 |:----------------|:---------------|:------------------------|
-| Run             | Started        | 2026-12-05 09:04:58 EST |
-|                 | Ended          | 2026-12-05 09:04:58 EST |
+| Run             | Started        | 2026-12-11 03:20:51 EST |
+|                 | Ended          | 2026-12-11 03:20:51 EST |
 |                 | Duration       | 0 s                     |
 |                 | Status         | final                   |
 |                 | Rendered by    | gallery                 |
@@ -108,6 +110,6 @@ maximum likelihood to 725 patients with 406 events.
 |                 | Template       | ar                      |
 |                 | Subject        | dead                    |
 |                 | Type           | question                |
-|                 | hvtiRtemplates | 1.7.1                   |
+|                 | hvtiRtemplates | 1.7.4                   |
 | Reproducibility | renv           | not active              |
-|                 | Packages       | hvtiRutilities 1.5.31   |
+|                 | Packages       | hvtiRutilities 1.5.32   |

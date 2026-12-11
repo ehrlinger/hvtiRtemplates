@@ -26,7 +26,12 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRpropensity` (\>= 0.2.7), `hvtiRutilities`. The job
+- **Optional: the job it can read from.** Some of its choices read a
+  saved result from **bl**. Left as the template sets them, the job runs
+  without one. A choice that names one needs that job rendered first, in
+  the set the choice names. For a final render, render it final too: a
+  final render refuses a hand-off saved from unregistered data.
+- **Packages:** `hvtiRpropensity` (\>= 0.2.8), `hvtiRutilities`. The job
   checks each floor when it starts, so an older library stops it at the
   top rather than partway through.
 
@@ -38,9 +43,12 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Above the first section**: 10 choices marked `EDIT:`; reads the
+1.  **Above the first section**: 13 choices marked `EDIT:`; reads the
     study data.
-2.  **How well the model fits**: saves `lm-propensity_binary.rds`, which
+2.  **Parsimonious and saturated models**
+3.  **`bl`'s list beside PREDICTORS**: reads a saved result from the job
+    its choices name, when they name one.
+4.  **How well the model fits**: saves `lm-propensity_binary.rds`, which
     **cm-cox**, **cm-match**, **lm-checkpred** and **lp-mirror** can
     read.
 
@@ -73,5 +81,5 @@ and it records the job's provenance beside the report.
   name the file and its set. Add it with
   `add_job("lp.mirror", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

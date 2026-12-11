@@ -40,14 +40,15 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 9 choices marked `EDIT:`.
+2.  **Study choices**: 10 choices marked `EDIT:`.
 3.  **Data**: reads the study data.
 4.  **Overall statistics**
 5.  **Contingency tables for categorical variables**
 6.  **Cumulative distributions for continuous variables**
 7.  **Pair-wise correlations**
-8.  **Exploration**
-9.  **Not part of the standard analysis**
+8.  **Screening against the group**
+9.  **Exploration**
+10. **Not part of the standard analysis**
 
 ## Run it
 
@@ -63,5 +64,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.1 · built 2026-12-05.
+Generated from the template by hvtiRtemplates, 1.7.4 · built 2026-12-11.
 The template holds the details; this sheet is its outline.

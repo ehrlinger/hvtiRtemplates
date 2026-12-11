@@ -4,23 +4,28 @@
 
 Published
 
-2026-12-05 09:02
+2026-12-11 03:18
 
-This job **does not fit the final model**. It screens. The companion
-`hm` job fits the multivariable model.
+This job **does not fit the final model**. It screens, and its ranking
+goes back to `hm`, which fits the multivariable model. The order is
+`ac`, `hz`, then `hm`’s first pass on the mean-imputed data, with its
+runner’s stepwise screen; then this job on the same mean-imputed data
+and `hz`’s shapes; then `hm`’s check pass, on the covariates the analyst
+chose with this ranking in hand, which can repeat; then multiple
+imputation, and `hm`’s final pass on the imputed data.
 
-⚠️ `bh` and `hm` are **parallel analyses, not a pipeline.** `%hazboot`
-and `%model` were parallel in SAS and these jobs reproduce that. Do not
-describe this job’s retained set as what `hm` fits, and do not write a
-handoff file for it — an earlier study report did both, and nothing read
-the file. A reader who believes the claim will assume the `hm` model was
-screened for reliability first. It was not.
+⚠️ **The ranking informs that choice; it does not make it.** Do not
+describe this job’s retained set as the model `hm` fits unless `hm`’s
+`COVARIATES` are that set, and say which variables were kept or added
+against it. An earlier study report claimed `hm` had been screened by
+`bh` when it had not, and a reader who believes such a claim assumes a
+reliability screen that never ran.
 
 Code
 
 ``` r
 SUBJECT <- "dead"
-TYPE    <- "boot"
+TYPE    <- "hz"
 .in <- knitr::current_input(dir = TRUE)
 .provenance_artifacts <- list()
 suppressPackageStartupMessages({
@@ -81,7 +86,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -149,8 +154,8 @@ PHASE_OF <- function(term) sub("[.].*$", "", term)
 #   const.Age = c("const.age", "const.ln_age")
 # )
 CLUSTERS <- list(
-  early.Age      = "early.age",
-  constant.Heart = c("constant.hx_chf", "constant.lvef")
+  early.Age     = "early.age",
+  late.Heart    = c("late.hx_chf", "late.lvef")
 )
 
 # Correlation cutoff for near-duplicate candidates.
@@ -176,11 +181,13 @@ Code
 ### The runner
 
 The screen is run by its own job, `bh.<subject>.<type>.runner.R`, which
-`add_job()` writes beside this file. Run it first: it reads its rows
-with `hvtiRtemplates::read_job_data()`, screens, and saves the bag with
-the selection that call records. This report only reads the bag. It
-prints that selection, and stops on a bag that carries none. **A bag
-written before the data contract carries none: rerun its runner.**
+`add_job()` writes beside this file. Run it after `hz` and `hm`’s
+selection runner and before this report: it reads `hz`’s rows and shapes
+from `hz.rds` and the candidates `hm`’s selection runner offered from
+`hm-selection.rds`, screens them, and saves the bag with the selection
+`hz.rds` records. This report only reads the bag. It prints that
+selection, and stops on a bag that carries none. **A bag written before
+the data contract carries none: rerun its runner.**
 
 Code
 
@@ -204,7 +211,7 @@ if (length(.chunk_files)) {
   # cap, and refuses two chunks sharing a seed. Every one of those failures is
   # silent on its own -- it shows up as a slightly different frequency, never
   # as an error -- which is why the refusal belongs here rather than in a note.
-  .cfg <- study_config(start = .root)
+  .cfg <- study_config(start = .root, require_data = FALSE)
   .chunk_reads <- lapply(.chunk_files, hvtiRtemplates:::.read_bootstrap_artifact,
                          role = "bootstrap-chunk", cfg = .cfg)
   bag <- boot_pool_chunks(lapply(.chunk_reads, `[[`, "value"))
@@ -214,7 +221,7 @@ if (length(.chunk_files)) {
   .provenance_data <- .combined$data
   .provenance_artifacts <- c(.combined$artifacts, lapply(.chunk_reads, `[[`, "record"))
 } else if (file.exists(.single_file)) {
-  .cfg <- study_config(start = .root)
+  .cfg <- study_config(start = .root, require_data = FALSE)
   .bag_read <- hvtiRtemplates:::.read_bootstrap_artifact(
     .single_file, "bootstrap-bag", .cfg
   )
@@ -272,12 +279,12 @@ hvtiRtemplates:::.check_bag_resampling(hvtiRtemplates:::.repeats_patients(.sel),
                                        pooled = !length(.chunk_files))
 ```
 
-| Data  |                  |
-|:------|:-----------------|
-| ID    | patient_id       |
-| KEY   | patient_id       |
-| WHERE | !is.na(creat_pr) |
-| Rows  | 725              |
+| Data  |            |
+|:------|:-----------|
+| ID    | patient_id |
+| KEY   | patient_id |
+| WHERE | none       |
+| Rows  | 800        |
 
 Table 1: The data the bootstrap runner read
 
@@ -374,14 +381,14 @@ provenance
     2                                                                        4
     3                                                                      0.1
     4                                                                     0.05
-    5                                                      early 7, constant 7
-    6                                                      early 7, constant 7
-    7                                                                      725
+    5                                                          early 5, late 6
+    6                                                          early 5, late 6
+    7                                                                      800
     8                                                                        8
     9                                                                        0
     10                                                                     0.2
-    11                                                           version:1.3.2
-    12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
+    11                                                           version:1.4.1
+    12 sha256:9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e
     13                                               4 distinct (listed below)
 
 Code
@@ -447,12 +454,13 @@ reliable variables.
 Code
 
 ``` r
-# Demo: the candidate pool, written LITERALLY in your runner's formula.
+# Demo: read this table before the frequencies below; it has nothing to set.
 #
-# Not in a variable, not via as.formula() or reformulate(). hzr_bootstrap() and
-# hzr_stepwise() rewrite the stored formula per replicate, and a symbol standing
-# where the formula should be does not survive that rewrite. See the health
-# check below for what the failure looks like -- it does not error.
+# Before TemporalHazard 1.2.1, hzr_bootstrap() and hzr_stepwise() lost a
+# formula held in a variable when they rewrote it per replicate, and the screen
+# selected nothing without erroring. The runner needs 1.3.2, which resolves
+# the formula either way; the checks below still stop on a screen that
+# selected nothing, which is what any refit failing on every step looks like.
 # Still bound here, and not only for this chunk: `cluster-matrix` below pivots
 # these same replicates into the wide matrix boot_clusters() wants. Dropping the
 # binding when this body moved into the package would fail 250 lines away,
@@ -466,8 +474,8 @@ health
                                     check    value   ok note
     1              Replicates that fitted        8 TRUE <NA>
     2              Replicates that failed        0 TRUE <NA>
-    3   Distinct candidates ever selected       14 TRUE <NA>
-    4 SD of the first free base parameter 3.248388 TRUE <NA>
+    3   Distinct candidates ever selected       16 TRUE <NA>
+    4 SD of the first free base parameter 3.015876 TRUE <NA>
 
 Code
 
@@ -493,10 +501,11 @@ if (!all(.want %in% health$check)) {
 if (.want[[1L]] %in% .failed) {
   stop("The screen selected NOTHING: no parameter outside the base model ",
        "appears in any replicate. That is a failed screen, not a null result, ",
-       "and it is what a formula held in a variable looks like from here -- ",
+       "and it is what a refit failing at every step looks like from here -- ",
        "n_failed is ", bag$boot$n_failed, ", because the refit error was ",
-       "caught and the step simply accepted nothing.\nWrite the model formula ",
-       "literally at the call site in your runner and rerun.", call. = FALSE)
+       "caught and the step simply accepted nothing.\nCheck that the runner ",
+       "ran on TemporalHazard >= 1.3.2 and on the candidates in hm-selection.rds, ",
+       "and rerun it.", call. = FALSE)
 }
 
 if (.want[[2L]] %in% .failed) {
@@ -507,6 +516,64 @@ if (.want[[2L]] %in% .failed) {
        "below would all be 100% and mean nothing.", call. = FALSE)
 }
 ```
+
+## Summary of results
+
+The SAS summary job’s first table, `%sumboot`’s Summary of Results: each
+candidate the screen selected at least once, most often selected first.
+N is the replicates that selected it and PCT that as a percent of all 8.
+MIN, MAX, MEAN and STD summarize its coefficient over the replicates
+that selected it, so a coefficient that changes sign, or a STD as large
+as the MEAN, marks a term the screen took for different reasons in
+different replicates. The SAS table also opened with the model’s
+log-likelihood; the R screen does not record one per replicate.
+
+Code
+
+``` r
+# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
+# unselected term left NA -- that is how it counts "at least one member". The
+# pooled replicates are long, so pivot rather than pass them straight in.
+#
+# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
+# each chunk's ids before stacking, and refuses to pool at all if any chunk's
+# ids fall outside its own range. The direct indexing below relies on that.
+terms <- sort(unique(reps$parameter))
+coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
+                dimnames = list(NULL, terms))
+coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
+```
+
+Code
+
+``` r
+knitr::kable(hvtiRtemplates:::.sumboot_table(boot_summary(coefs)), digits = c(0, 0, 0, 1, 2, 2, 2, 4),
+             col.names = c("Obs", "Variable", "N", "PCT", "MIN", "MAX", "MEAN", "STD"))
+```
+
+| Obs | Variable         |   N |   PCT |    MIN |   MAX |  MEAN |    STD |
+|----:|:-----------------|----:|------:|-------:|------:|------:|-------:|
+|   1 | early.age        |   8 | 100.0 |   0.04 |  0.14 |  0.09 | 0.0289 |
+|   2 | early.log_mu     |   8 | 100.0 | -13.70 | -3.48 | -9.55 | 3.0159 |
+|   3 | early.log_t_half |   8 | 100.0 |  -3.84 | -3.84 | -3.84 | 0.0000 |
+|   4 | early.m          |   8 | 100.0 |  -0.31 | -0.31 | -0.31 | 0.0000 |
+|   5 | early.nu         |   8 | 100.0 |   4.01 |  4.01 |  4.01 | 0.0000 |
+|   6 | late.age         |   8 | 100.0 |   0.03 |  0.05 |  0.04 | 0.0052 |
+|   7 | late.alpha       |   8 | 100.0 |   1.00 |  1.00 |  1.00 | 0.0000 |
+|   8 | late.eta         |   8 | 100.0 |   1.00 |  1.00 |  1.00 | 0.0000 |
+|   9 | late.gamma       |   8 | 100.0 |   0.91 |  0.91 |  0.91 | 0.0000 |
+|  10 | late.hx_chf      |   8 | 100.0 |   0.72 |  0.84 |  0.78 | 0.0356 |
+|  11 | late.log_mu      |   8 | 100.0 |  -4.61 | -3.64 | -4.15 | 0.3476 |
+|  12 | late.log_tau     |   8 | 100.0 |   0.00 |  0.00 |  0.00 | 0.0000 |
+|  13 | late.lvef        |   8 | 100.0 |  -0.03 | -0.02 | -0.02 | 0.0042 |
+|  14 | late.hx_dm       |   7 |  87.5 |   0.29 |  0.56 |  0.44 | 0.0990 |
+|  15 | early.creat_pr   |   4 |  50.0 |   1.55 |  2.01 |  1.78 | 0.1975 |
+|  16 | early.bmi        |   2 |  25.0 |  -0.19 | -0.10 | -0.15 | 0.0661 |
+|  17 | early.hx_chf     |   1 |  12.5 |   1.10 |  1.10 |  1.10 |     NA |
+|  18 | late.female      |   1 |  12.5 |  -0.25 | -0.25 | -0.25 |     NA |
+
+Table 3: Summary of results: each candidate’s selection frequency and
+its coefficient across the replicates that selected it
 
 ## What a selection frequency is, and what it is not
 
@@ -538,21 +605,23 @@ freq <- boot_frequencies(bag, phase = PHASE_OF, threshold = RETAIN_PCT)
 freq[, c("phase", "variable", "n", "pct", "mc_error", "near_threshold")]
 ```
 
-          phase   variable n   pct mc_error near_threshold
-    1  constant        age 8 100.0  0.00000          FALSE
-    2  constant     hx_chf 8 100.0  0.00000          FALSE
-    3  constant       lvef 8 100.0  0.00000          FALSE
-    4  constant      hx_dm 7  87.5 11.69268          FALSE
-    5  constant   creat_pr 3  37.5 17.11633           TRUE
-    6  constant     female 1  12.5 11.69268          FALSE
-    7     early        age 8 100.0  0.00000          FALSE
-    8     early log_t_half 8 100.0  0.00000          FALSE
-    9     early          m 8 100.0  0.00000          FALSE
-    10    early         nu 8 100.0  0.00000          FALSE
-    11    early     hx_chf 3  37.5 17.11633           TRUE
-    12    early        bmi 2  25.0 15.30931           TRUE
-    13    early   creat_pr 2  25.0 15.30931           TRUE
-    14    early     female 1  12.5 11.69268          FALSE
+       phase   variable n   pct mc_error near_threshold
+    1  early        age 8 100.0  0.00000          FALSE
+    2  early log_t_half 8 100.0  0.00000          FALSE
+    3  early          m 8 100.0  0.00000          FALSE
+    4  early         nu 8 100.0  0.00000          FALSE
+    5  early   creat_pr 4  50.0 17.67767           TRUE
+    6  early        bmi 2  25.0 15.30931           TRUE
+    7  early     hx_chf 1  12.5 11.69268          FALSE
+    8   late        age 8 100.0  0.00000          FALSE
+    9   late      alpha 8 100.0  0.00000          FALSE
+    10  late        eta 8 100.0  0.00000          FALSE
+    11  late      gamma 8 100.0  0.00000          FALSE
+    12  late     hx_chf 8 100.0  0.00000          FALSE
+    13  late    log_tau 8 100.0  0.00000          FALSE
+    14  late       lvef 8 100.0  0.00000          FALSE
+    15  late      hx_dm 7  87.5 11.69268          FALSE
+    16  late     female 1  12.5 11.69268          FALSE
 
 Code
 
@@ -565,15 +634,20 @@ retained <- freq[freq$retained, , drop = FALSE]
 retained[, c("phase", "variable", "n", "pct", "mc_error", "near_threshold")]
 ```
 
-          phase   variable n   pct mc_error near_threshold
-    1  constant        age 8 100.0  0.00000          FALSE
-    2  constant     hx_chf 8 100.0  0.00000          FALSE
-    3  constant       lvef 8 100.0  0.00000          FALSE
-    4  constant      hx_dm 7  87.5 11.69268          FALSE
-    7     early        age 8 100.0  0.00000          FALSE
-    8     early log_t_half 8 100.0  0.00000          FALSE
-    9     early          m 8 100.0  0.00000          FALSE
-    10    early         nu 8 100.0  0.00000          FALSE
+       phase   variable n   pct mc_error near_threshold
+    1  early        age 8 100.0  0.00000          FALSE
+    2  early log_t_half 8 100.0  0.00000          FALSE
+    3  early          m 8 100.0  0.00000          FALSE
+    4  early         nu 8 100.0  0.00000          FALSE
+    5  early   creat_pr 4  50.0 17.67767           TRUE
+    8   late        age 8 100.0  0.00000          FALSE
+    9   late      alpha 8 100.0  0.00000          FALSE
+    10  late        eta 8 100.0  0.00000          FALSE
+    11  late      gamma 8 100.0  0.00000          FALSE
+    12  late     hx_chf 8 100.0  0.00000          FALSE
+    13  late    log_tau 8 100.0  0.00000          FALSE
+    14  late       lvef 8 100.0  0.00000          FALSE
+    15  late      hx_dm 7  87.5 11.69268          FALSE
 
 ## Concepts
 
@@ -612,15 +686,19 @@ concept
 
          variable    concept representative
     1         age        age           TRUE
-    10        bmi        bmi           TRUE
+    8       alpha      alpha           TRUE
+    6         bmi        bmi           TRUE
     5    creat_pr   creat_pr           TRUE
-    6      female     female           TRUE
-    2      hx_chf     hx_chf           TRUE
-    4       hx_dm      hx_dm           TRUE
-    7  log_t_half log_t_half           TRUE
-    3        lvef       lvef           TRUE
-    8           m          m           TRUE
-    9          nu         nu           TRUE
+    9         eta        eta           TRUE
+    14     female     female           TRUE
+    10      gamma      gamma           TRUE
+    7      hx_chf     hx_chf           TRUE
+    13      hx_dm      hx_dm           TRUE
+    2  log_t_half log_t_half           TRUE
+    11    log_tau    log_tau           TRUE
+    12       lvef       lvef           TRUE
+    3           m          m           TRUE
+    4          nu         nu           TRUE
 
 Code
 
@@ -638,21 +716,23 @@ by_concept[, c("phase", "concept", "variable", "representative", "pct",
                "mc_error")]
 ```
 
-          phase    concept   variable representative   pct mc_error
-    1  constant        age        age           TRUE 100.0  0.00000
-    2  constant   creat_pr   creat_pr           TRUE  37.5 17.11633
-    3  constant     female     female           TRUE  12.5 11.69268
-    4  constant     hx_chf     hx_chf           TRUE 100.0  0.00000
-    5  constant      hx_dm      hx_dm           TRUE  87.5 11.69268
-    6  constant       lvef       lvef           TRUE 100.0  0.00000
-    7     early        age        age           TRUE 100.0  0.00000
-    8     early        bmi        bmi           TRUE  25.0 15.30931
-    9     early   creat_pr   creat_pr           TRUE  25.0 15.30931
-    10    early     female     female           TRUE  12.5 11.69268
-    11    early     hx_chf     hx_chf           TRUE  37.5 17.11633
-    12    early log_t_half log_t_half           TRUE 100.0  0.00000
-    13    early          m          m           TRUE 100.0  0.00000
-    14    early         nu         nu           TRUE 100.0  0.00000
+       phase    concept   variable representative   pct mc_error
+    1  early        age        age           TRUE 100.0  0.00000
+    2  early        bmi        bmi           TRUE  25.0 15.30931
+    3  early   creat_pr   creat_pr           TRUE  50.0 17.67767
+    4  early     hx_chf     hx_chf           TRUE  12.5 11.69268
+    5  early log_t_half log_t_half           TRUE 100.0  0.00000
+    6  early          m          m           TRUE 100.0  0.00000
+    7  early         nu         nu           TRUE 100.0  0.00000
+    8   late        age        age           TRUE 100.0  0.00000
+    9   late      alpha      alpha           TRUE 100.0  0.00000
+    10  late        eta        eta           TRUE 100.0  0.00000
+    11  late     female     female           TRUE  12.5 11.69268
+    12  late      gamma      gamma           TRUE 100.0  0.00000
+    13  late     hx_chf     hx_chf           TRUE 100.0  0.00000
+    14  late      hx_dm      hx_dm           TRUE  87.5 11.69268
+    15  late    log_tau    log_tau           TRUE 100.0  0.00000
+    16  late       lvef       lvef           TRUE 100.0  0.00000
 
 A per-form row answers “how often was *this form* selected”. It cannot
 answer “how often was *this concept* selected”, and that is the number a
@@ -685,21 +765,23 @@ concept_union[, c("phase", "concept", "n_forms", "pct_any", "best_form_pct",
                   "spread", "retained")]
 ```
 
-          phase    concept n_forms pct_any best_form_pct spread retained
-    1  constant        age       1   100.0         100.0      0     TRUE
-    2  constant     hx_chf       1   100.0         100.0      0     TRUE
-    3  constant       lvef       1   100.0         100.0      0     TRUE
-    4  constant      hx_dm       1    87.5          87.5      0     TRUE
-    5  constant   creat_pr       1    37.5          37.5      0    FALSE
-    6  constant     female       1    12.5          12.5      0    FALSE
-    7     early        age       1   100.0         100.0      0     TRUE
-    8     early log_t_half       1   100.0         100.0      0     TRUE
-    9     early          m       1   100.0         100.0      0     TRUE
-    10    early         nu       1   100.0         100.0      0     TRUE
-    11    early     hx_chf       1    37.5          37.5      0    FALSE
-    12    early        bmi       1    25.0          25.0      0    FALSE
-    13    early   creat_pr       1    25.0          25.0      0    FALSE
-    14    early     female       1    12.5          12.5      0    FALSE
+       phase    concept n_forms pct_any best_form_pct spread retained
+    1  early        age       1   100.0         100.0      0     TRUE
+    2  early log_t_half       1   100.0         100.0      0     TRUE
+    3  early          m       1   100.0         100.0      0     TRUE
+    4  early         nu       1   100.0         100.0      0     TRUE
+    5  early   creat_pr       1    50.0          50.0      0     TRUE
+    6  early        bmi       1    25.0          25.0      0    FALSE
+    7  early     hx_chf       1    12.5          12.5      0    FALSE
+    8   late        age       1   100.0         100.0      0     TRUE
+    9   late      alpha       1   100.0         100.0      0     TRUE
+    10  late        eta       1   100.0         100.0      0     TRUE
+    11  late      gamma       1   100.0         100.0      0     TRUE
+    12  late     hx_chf       1   100.0         100.0      0     TRUE
+    13  late    log_tau       1   100.0         100.0      0     TRUE
+    14  late       lvef       1   100.0         100.0      0     TRUE
+    15  late      hx_dm       1    87.5          87.5      0     TRUE
+    16  late     female       1    12.5          12.5      0    FALSE
 
 ⚠️ **A selection frequency is conditional on the candidate pool**, and
 no column here removes that. On the study this template came from,
@@ -743,22 +825,6 @@ apart.
 Code
 
 ``` r
-# boot_clusters() wants one ROW per replicate and one COLUMN per term, with an
-# unselected term left NA -- that is how it counts "at least one member". The
-# pooled replicates are long, so pivot rather than pass them straight in.
-#
-# Replicate ids are 1..n_boot across the whole pool: boot_pool_chunks() offsets
-# each chunk's ids before stacking, and refuses to pool at all if any chunk's
-# ids fall outside its own range. The direct indexing below relies on that.
-terms <- sort(unique(reps$parameter))
-coefs <- matrix(NA_real_, nrow = bag$n_boot, ncol = length(terms),
-                dimnames = list(NULL, terms))
-coefs[cbind(reps$replicate, match(reps$parameter, terms))] <- reps$estimate
-```
-
-Code
-
-``` r
 # Demo: your clusters, one per concept you want reported, and the phase each
 # runs against. The SAS job named eight -- Age, Size, BMI, race, GFR, iv_opyrs,
 # Renal, blrbn_pr -- and ran each against both the early and constant phases.
@@ -773,16 +839,35 @@ Code
 
 clusters <- data.frame(cluster = character(), n_any = integer(), pct_any = numeric(), members = character())
 if (length(CLUSTERS)) clusters <- boot_clusters(coefs, CLUSTERS)
-if (nrow(clusters)) {
-  clusters
-} else {
+if (!nrow(clusters)) {
   cat("No clusters declared: CLUSTERS is empty. Declare the concepts to report in the study choices.\n")
 }
 ```
 
-             cluster n_any pct_any                        members
-    1 constant.Heart     8     100 constant.hx_chf, constant.lvef
-    2      early.Age     8     100                      early.age
+The SAS summary job’s `%cluster` tables, stacked as its Cluster Summary:
+for each cluster you declared, how many replicates selected none of its
+members (ncluster 0), one, two and so on, as a COUNT and a PERCENT of
+all replicates. pctclust, on each cluster’s first row, is the percent
+that selected at least one member, the cluster’s own selection
+frequency. SAS printed it only on the ncluster 0 row, so a cluster every
+replicate reached showed a blank; here it reads 100.
+
+Code
+
+``` r
+if (length(CLUSTERS)) {
+  knitr::kable(hvtiRtemplates:::.cluster_distribution(coefs, CLUSTERS), digits = c(0, 0, 0, 1, 0, 1),
+               col.names = c("Obs", "ncluster", "COUNT", "PERCENT", "clname", "pctclust"))
+}
+```
+
+| Obs | ncluster | COUNT | PERCENT | clname     | pctclust |
+|----:|---------:|------:|--------:|:-----------|---------:|
+|   1 |        1 |     8 |     100 | early.Age  |      100 |
+|   2 |        2 |     8 |     100 | late.Heart |      100 |
+
+Table 4: Cluster summary: how many of each declared cluster’s members
+each replicate selected
 
 The table above groups by DECLARATION, not by data: `boot_clusters()`
 counts replicates retaining any member of a list you wrote, and computes
@@ -873,7 +958,7 @@ save_figure(.fig, "bh-frequencies", height = 7)
 .fig
 ```
 
-![](assets/3e02c4de8e2ac590105a14351fd6788c.png)
+![](assets/e6409a9d6f8646ae8b6196ecf4cbc087.png)
 
 Figure 1: Bootstrap selection frequency of each candidate variable, one
 panel per phase. Black filled circles mark the percent of replicates
@@ -888,11 +973,10 @@ Code
 # Written through set_path(), so the screen is filed against the SET whose
 # candidates it screened rather than against the endpoint alone.
 #
-# There is deliberately NO handoff file here -- no selection_bh.csv, no retained
-# set written for `hm` to read. `bh` and `hm` are parallel analyses and the
-# study report that wrote such a file also claimed `hm` fits what `bh` retained.
-# Nothing read the file, and the claim was not true. A file whose existence
-# implies a dependency that does not exist is worse than no file.
+# Beside the report, bh-ranking.rds holds the ranking for hm's check pass,
+# which prints it beside the covariates it fits. It is a ranking, never a
+# model: a study report once claimed `hm` fitted what `bh` retained when it did
+# not, so the check pass shows which ranked candidates its COVARIATES name.
 #
 # NOT `<BOOT_PREFIX>.rds`. An unchunked run's INPUT is exactly that name, so
 # writing the report there overwrites the screen it just read -- and this is
@@ -904,9 +988,12 @@ Code
 # can set it to anything, including this name. Checked rather than assumed,
 # because the failure destroys data instead of erroring.
 report_file <- set_path("estimates", "bh-report.rds")
+ranking_file <- set_path("estimates", "bh-ranking.rds")
 inputs <- normalizePath(c(.single_file, .chunk_files), mustWork = FALSE)
-if (normalizePath(report_file, mustWork = FALSE) %in% inputs) {
-  stop("This report would be written to ", basename(report_file), ", which is ",
+.outputs <- c(report_file, ranking_file)
+.collide <- .outputs[normalizePath(.outputs, mustWork = FALSE) %in% inputs]
+if (length(.collide)) {
+  stop("This report would be written to ", basename(.collide[[1L]]), ", which is ",
        "the bootstrap output it just read. That file is the screen -- days of ",
        "compute, written only at the final replicate -- and overwriting it ",
        "cannot be undone.\nChange BOOT_PREFIX so the runner's output and this ",
@@ -922,33 +1009,41 @@ report <- hvtiRtemplates:::.attach_handoff_lineage(
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
 )
 saveRDS(report, report_file)
+ranking <- hvtiRtemplates:::.bh_ranking(freq, RETAIN_PCT, bag$n_boot, is.null(.shortfall))
+ranking <- hvtiRtemplates:::.attach_handoff_lineage(
+  ranking, data = .provenance_data, artifacts = .provenance_artifacts,
+  analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
+)
+saveRDS(ranking, ranking_file)
 ```
 
 ## About this run
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:02:57 EST |
-|  | Ended | 2026-12-05 09:02:58 EST |
+| Run | Started | 2026-12-11 03:18:56 EST |
+|  | Ended | 2026-12-11 03:18:57 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
-| Job | File | bh.dead.boot.qmd |
+| Job | File | bh.dead.hz.qmd |
 |  | Template | bh |
 |  | Subject | dead |
-|  | Type | boot |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
-|  | Source file | built.rds |
-|  | Rows kept | 725 rows on 725 patients |
-|  | WHERE | `!is.na(creat_pr)` |
-|  | sha256 | d99147a5c095 |
+|  | Type | hz |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
+|  | Version date | 2026-12-11 |
+|  | Source file | imputed_mean.rds |
+|  | Rows kept | 800 rows on 800 patients |
+|  | WHERE | none |
+|  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-boot/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data built_20261205.parquet |
-|  | Handoff | `dead-boot/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data built_20261205.parquet |
-|  | Handoff | `dead-boot/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data built_20261205.parquet |
-|  | Handoff | `dead-boot/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data built_20261205.parquet |
+| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
+|  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded |
+|  | Handoff | `dead-hz/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet |
+|  | Handoff | `dead-hz/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet |
+|  | Handoff | `dead-hz/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet |
+|  | Handoff | `dead-hz/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261211.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.3.2, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.31, ggplot2 4.0.3 |
+|  | Packages | TemporalHazard 1.4.1, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.32, ggplot2 4.0.3 |

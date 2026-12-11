@@ -33,6 +33,8 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-stddiff.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-tables.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-trends.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/hm-check.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/hm-first.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/hm-segments.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/hm.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/hp.html</loc></url>
@@ -52,6 +54,8 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/lm-propensity_ordinal.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/lp-mirror-matched.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/lp-mirror.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/mi-mean.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/mi.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/mm.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/nb-boostmtree_explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/nb-boostmtree_fit.html</loc></url>
@@ -106,6 +110,7 @@
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/lm-propensity_nominal.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/lm-propensity_ordinal.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/lp-mirror.html</loc></url>
+<url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/mi.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/mm.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/nb-boostmtree_explain.html</loc></url>
 <url><loc>https://ehrlinger.github.io/hvtiRtemplates/gallery/sheets/nb-boostmtree_fit.html</loc></url>

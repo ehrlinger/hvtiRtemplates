@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:08
+2026-12-11 03:24
 
 Matches each treated patient to one control, or up to `RATIO` controls,
 on the propensity score an `lm-propensity_binary` job saved, adds
@@ -45,8 +45,8 @@ suppressPackageStartupMessages({
   library(hvtiRutilities)
 })
 # ps_match()'s caliper_sd and scale arguments need hvtiRpropensity 0.2.3 or later.
-if (utils::packageVersion("hvtiRpropensity") < "0.2.7") {
-  stop("This job needs hvtiRpropensity >= 0.2.7, which has ps_match()'s caliper_sd and scale arguments; ",
+if (utils::packageVersion("hvtiRpropensity") < "0.2.8") {
+  stop("This job needs hvtiRpropensity >= 0.2.8, which has ps_match()'s ratio and ps_weight()'s ATM and ATO; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -66,7 +66,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -110,9 +110,13 @@ SEED <- 20261130
 
 # Demo: the question the weights answer. A 1:1 match estimates the effect on
 # the treated, so "ATT" keeps the weighted and the matched analyses answering
-# the same question. "ATE" asks what the effect would be had every patient
-# been treated (its weights are stabilized); choose it only when that is the
-# question the study asks.
+# the same question. "ATM" gives the matching weights (Li and Greene 2013),
+# the SAS mt_wt: the weighting analogue of a 1:1 match, which keeps every
+# scored patient where a caliper drops some. Choose it for the weighted
+# analysis the matched one is set beside. "ATO" gives overlap weights, which
+# describe the patients either treatment could have gone to. "ATE" asks what
+# the effect would be had every patient been treated (its weights are
+# stabilized); choose it only when that is the question the study asks.
 ESTIMAND <- "ATT"
 
 # Demo: NULL, or a number below 0.5, such as 0.01. Trimming caps the most
@@ -150,7 +154,9 @@ if (!is.numeric(SEED) || length(SEED) != 1L || is.na(SEED) || SEED != round(SEED
 if (!is.numeric(RATIO) || length(RATIO) != 1L || !is.finite(RATIO) || RATIO < 1 || RATIO != round(RATIO)) {
   stop("RATIO must be one whole number of at least 1, the most controls per treated patient.", call. = FALSE)
 }
-if (!ESTIMAND %in% c("ATT", "ATE", "ATC")) stop("ESTIMAND must be \"ATT\", \"ATE\" or \"ATC\".", call. = FALSE)
+if (!isTRUE(ESTIMAND %in% c("ATT", "ATM", "ATO", "ATE", "ATC"))) {
+  stop("ESTIMAND must be \"ATT\", \"ATM\", \"ATO\", \"ATE\" or \"ATC\".", call. = FALSE)
+}
 if (!is.null(TRIM) && !(is.numeric(TRIM) && length(TRIM) == 1L && TRIM > 0 && TRIM < 0.5)) {
   stop("TRIM must be NULL or one number between 0 and 0.5.", call. = FALSE)
 }
@@ -164,7 +170,7 @@ Code
 # outside the study's estimates.
 MODEL_PATH <- hvtiRtemplates:::.handoff_path(MODEL_FILE, MODEL_SET, .root, function(file) set_path("estimates", file),
                                              upstream = "lm-propensity_binary", set_example = "treatment-propensity")
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 # A bundle without its lineage stops here with the job to render again.
 .model_read <- hvtiRtemplates:::.read_handoff(MODEL_PATH, "propensity-model", .cfg, "the lm-propensity_binary job")
 bundle <- .model_read$value
@@ -198,7 +204,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261205.parquet) |
+| Source              | dataset `study` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -406,7 +412,7 @@ if (.unreviewable) {
 ```
 
 The matched set was written with SHA-256
-34303da999de15cca0e65901fa0c10c789c9b1f49398912b4d88629449d70108.
+9b8eb28a610e227d42951b5d02353d3de662d6a3c314164983aff63809e3557a.
 
 Code
 
@@ -435,8 +441,8 @@ Registration: Matched set written: nothing registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:08:10 EST |
-|  | Ended | 2026-12-05 09:08:11 EST |
+| Run | Started | 2026-12-11 03:24:14 EST |
+|  | Ended | 2026-12-11 03:24:14 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -445,15 +451,15 @@ Registration: Matched set written: nothing registered.
 |  | Template | cm.match |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-05 09:07:52 -0500, data built_20261205.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-11 03:23:56 -0500, data built_20261211.parquet |
 | Reproducibility | Seed | 20261130 |
 |  | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, hvtiRpropensity 0.2.7 |
+|  | Packages | hvtiRutilities 1.5.32, hvtiRpropensity 1.0.0 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:19
+2026-12-11 03:46
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.1
+hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -143,7 +143,7 @@ if (!file.exists(.handoff)) {
   stop("No forest at ", .handoff, ". Render the rhf-fit job in this set first; ",
        "this job explains that forest and never grows its own.", call. = FALSE)
 }
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = FALSE)
 .forest_read <- hvtiRtemplates:::.read_handoff(.handoff, "forest", .cfg, "the rhf-fit job")
 forest <- .forest_read$value
 .provenance_data <- .forest_read$lineage$data
@@ -330,7 +330,7 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 .fig
 ```
 
-![](assets/2484947ba7b1c2247b91d9740d7df607.png)
+![](assets/c22154588980f70805c74130fb086a16.png)
 
 Figure 5: VarPro importance of each predictor at points across
 follow-up.
@@ -352,8 +352,8 @@ as.data.frame(imp)
     7       x_2 0.07936124          4 (0.05925916, 0.07936124] 0.05925916
     10      x_1 0.15200539          6 (0.11833967, 0.15200539] 0.11833967
     12      x_3 0.15200539          6 (0.11833967, 0.15200539] 0.11833967
-    11      x_2 0.15200539          6 (0.11833967, 0.15200539] 0.11833967
     9       xtd 0.15200539          6 (0.11833967, 0.15200539] 0.11833967
+    11      x_2 0.15200539          6 (0.11833967, 0.15200539] 0.11833967
     14      x_1 0.26939733          9 (0.23891066, 0.26939733] 0.23891066
     16      x_3 0.26939733          9 (0.23891066, 0.26939733] 0.23891066
     15      x_2 0.26939733          9 (0.23891066, 0.26939733] 0.23891066
@@ -363,26 +363,26 @@ as.data.frame(imp)
     19      x_2 1.58222842         12 (0.40479201, 1.58222842] 0.40479201
     17      xtd 1.58222842         12 (0.40479201, 1.58222842] 0.40479201
              stop    midpoint n.risk n.rules importance
-    1  0.01978419 0.009892094    245    1310 4.14133218
-    2  0.01978419 0.009892094    245    1310 0.77939241
-    4  0.01978419 0.009892094    245    1310 0.34870874
-    3  0.01978419 0.009892094    245    1310 0.19191829
-    6  0.07936124 0.069310203    135     890 1.26089608
-    5  0.07936124 0.069310203    135     890 0.72734812
-    8  0.07936124 0.069310203    135     890 0.30455109
-    7  0.07936124 0.069310203    135     890 0.11720421
-    10 0.15200539 0.135172527    112     794 0.97050885
-    12 0.15200539 0.135172527    112     794 0.40026483
-    11 0.15200539 0.135172527    112     794 0.25148825
-    9  0.15200539 0.135172527    112     794 0.19248935
-    14 0.26939733 0.254153994     62     646 1.18221283
-    16 0.26939733 0.254153994     62     646 0.26143557
-    15 0.26939733 0.254153994     62     646 0.09655036
-    13 0.26939733 0.254153994     62     646 0.00000000
-    18 1.58222842 0.993510214     34     394 0.87807159
-    20 1.58222842 0.993510214     34     394 0.19981972
-    19 1.58222842 0.993510214     34     394 0.00000000
-    17 1.58222842 0.993510214     34     394 0.00000000
+    1  0.01978419 0.009892094    245    1322 3.92225755
+    2  0.01978419 0.009892094    245    1322 0.79421909
+    4  0.01978419 0.009892094    245    1322 0.40151470
+    3  0.01978419 0.009892094    245    1322 0.20658802
+    6  0.07936124 0.069310203    135     910 1.20528807
+    5  0.07936124 0.069310203    135     910 0.63493654
+    8  0.07936124 0.069310203    135     910 0.32888679
+    7  0.07936124 0.069310203    135     910 0.11015310
+    10 0.15200539 0.135172527    112     827 0.88831194
+    12 0.15200539 0.135172527    112     827 0.46363143
+    9  0.15200539 0.135172527    112     827 0.23812199
+    11 0.15200539 0.135172527    112     827 0.22461201
+    14 0.26939733 0.254153994     62     678 1.13495267
+    16 0.26939733 0.254153994     62     678 0.25859276
+    15 0.26939733 0.254153994     62     678 0.11387092
+    13 0.26939733 0.254153994     62     678 0.02951002
+    18 1.58222842 0.993510214     34     383 0.85561399
+    20 1.58222842 0.993510214     34     383 0.24770238
+    19 1.58222842 0.993510214     34     383 0.00000000
+    17 1.58222842 0.993510214     34     383 0.00000000
 
 Table 3: VarPro importance of each predictor at each point of follow-up
 
@@ -524,8 +524,8 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:19:03 EST |
-|  | Ended | 2026-12-05 09:19:05 EST |
+| Run | Started | 2026-12-11 03:46:45 EST |
+|  | Ended | 2026-12-11 03:46:47 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -534,13 +534,13 @@ if (length(PD_VARS)) {
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `intervals` | Version file | intervals_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `intervals` | Version file | intervals_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-05 09:18:56 -0500, data intervals_20261205.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-11 03:46:38 -0500, data intervals_20261211.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.31, hvtiPlotR 2.8.26 |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |

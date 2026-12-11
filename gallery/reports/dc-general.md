@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:03
+2026-12-11 03:13
 
 Replaces `descriptive/dc.general`.
 
@@ -42,8 +42,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -131,6 +131,20 @@ CORR_VARS <- unlist(CONTINUOUS, use.names = FALSE)
 # the extreme values with it on the console, on stderr(), so a value can be looked
 # up. It never reaches the report: no table shows a patient identifier.
 ID_COL <- NULL
+
+# Demo: the binary group to screen every variable above against, one column taking two
+# values, or NULL for no screen. A propensity study names its treatment, the column its
+# propensity model will predict; another study may name its outcome. The screen reports,
+# per variable, its missing values overall and in each group, the values it takes, its
+# smallest cell against the group and how nearly it alone separates the groups.
+GROUP <- NULL
+
+# The screen's thresholds, which need no edit for most studies: a crosstab cell under
+# SPARSE_N patients is sparse, a variable missing in over MISSING_PCT percent of a group
+# is flagged, and one whose C-statistic against GROUP reaches SURROGATE_C may be a surrogate.
+SPARSE_N <- 5
+MISSING_PCT <- 30
+SURROGATE_C <- 0.9
 ```
 
 ## Data
@@ -139,7 +153,7 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
@@ -153,7 +167,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -198,9 +212,11 @@ if (!is.null(ID_COL) && !(is.character(ID_COL) && length(ID_COL) == 1L)) {
 }
 cat_vars <- unlist(CATEGORICAL, use.names = FALSE)
 con_vars <- unlist(CONTINUOUS, use.names = FALSE)
-unknown <- setdiff(unique(c(cat_vars, con_vars, CORR_VARS, ID_COL, .id)), names(dc_data))
+hvtiRtemplates:::.dc_screen_choices(GROUP, SPARSE_N, MISSING_PCT, SURROGATE_C, c(cat_vars, con_vars))
+unknown <- setdiff(unique(c(cat_vars, con_vars, CORR_VARS, ID_COL, GROUP, .id)), names(dc_data))
 if (length(unknown)) {
-  stop("Unknown column(s): ", paste(unknown, collapse = ", "), call. = FALSE)
+  stop("Unknown column(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(dc_data)),
+       call. = FALSE)
 }
 numeric_vars <- unique(c(con_vars, CORR_VARS))
 not_numeric <- numeric_vars[!vapply(numeric_vars, function(v) is.numeric(dc_data[[v]]), logical(1))]
@@ -217,6 +233,7 @@ if (length(key_overlap)) {
 .selection <- attr(job_data$record, "selection")
 .no_values <- hvtiRtemplates:::.no_values(dc_data, .id, .selection$key, ID_COL)
 hvtiRtemplates:::.refuse_display(c(cat_vars, con_vars, CORR_VARS), .no_values, "CATEGORICAL, CONTINUOUS or CORR_VARS")
+hvtiRtemplates:::.refuse_display(GROUP, .no_values, "GROUP")
 .overall <- hvtiRtemplates:::.displayable(names(dc_data)[vapply(dc_data, is.numeric, logical(1))], .no_values)
 overall_vars <- .overall$keep
 
@@ -261,6 +278,12 @@ cdfs <- lapply(CONTINUOUS, function(vars) {
     )
   }), vars)
 })
+
+# The screen against GROUP, NULL when GROUP is.
+screen <- if (!is.null(GROUP)) {
+  hvtiRtemplates:::.dc_screen(dc_data, GROUP, CATEGORICAL, CONTINUOUS, sparse_n = SPARSE_N,
+                              missing_pct = MISSING_PCT, surrogate_c = SURROGATE_C)
+}
 
 corr_vars <- unique(CORR_VARS)
 corrs <- data.frame(var1 = character(), var2 = character(), r = numeric(), n = integer())
@@ -831,6 +854,70 @@ extreme value so an author could look the patient up; this job prints
 the values alone, and `ID_COL` lists them with the identifier on the
 console, never in this report.
 
+## Screening against the group
+
+Code
+
+``` r
+# unnumbered: its child chunk carries its own label and caption
+if (is.null(screen)) {
+  cat("No screen: `GROUP` is NULL. Name the binary treatment or outcome in `GROUP` to screen every",
+      "variable above against it.\n")
+} else {
+  cat("Every variable in `CATEGORICAL` and `CONTINUOUS`, against `", GROUP, "`: ", screen$n[[1L]], " patients with ",
+      GROUP, " = ", screen$levels[[1L]], " and ", screen$n[[2L]], " with ", GROUP, " = ", screen$levels[[2L]], ".",
+      if (screen$group_missing) paste0(" ", screen$group_missing, " rows with `", GROUP, "` missing are left out of ",
+                                       "the columns by group and the C-statistic, and counted in the overall column."),
+      "\n", sep = "")
+  .kable_na <- options(knitr.kable.NA = "")
+  .fence <- strrep("`", 3)
+  cat(knitr::knit_child(text = c(
+    paste0(.fence, "{r}"), "#| label: tbl-screen",
+    paste0("#| tbl-cap: ", encodeString(paste0("Each variable against ", GROUP, ": missing values, smallest cell, ",
+                                               "C-statistic and flags"), quote = "\"")),
+    "knitr::kable(screen$table, row.names = FALSE)", .fence
+  ), envir = environment(), quiet = TRUE), sep = "\n")
+  options(.kable_na)
+}
+```
+
+No screen: `GROUP` is NULL. Name the binary treatment or outcome in
+`GROUP` to screen every variable above against it.
+
+The screen is the first step of a propensity analysis: it decides which
+variables are fit to go on to the bootstrap (`bl`) and the propensity
+model, and which need work first. Each column answers one question.
+
+- **missing**, overall and in each group: a variable must be populated
+  in both groups. One recorded in a single group, often because a form
+  changed with the treatment, cannot be balanced and is flagged
+  *unpopulated in a group*. One missing in over `MISSING_PCT` percent of
+  a group is flagged too: imputation rests on the patients who have it,
+  and at that rate it is usually left out. The overall column, which
+  also counts rows with the group missing, is not flagged.
+- **values**: the distinct values among patients whose group is known,
+  the rows a propensity model uses. A variable taking a *single value*
+  there carries no information, and a model cannot estimate it.
+- **smallest_cell**, for categorical variables: the fewest patients in
+  any cell of the variable’s crosstab with the group. A cell under
+  `SPARSE_N` makes the variable’s coefficient unstable, and a zero cell
+  means a value seen in one group alone. Recategorize a *sparse*
+  variable, by combining its rare values, before the bootstrap.
+- **c**: the C-statistic of the variable alone against the group, 0.5
+  for no separation and 1 for complete separation. A continuous variable
+  is ordered by its own value, in whichever direction separates. A
+  categorical one scores each patient by the share of the second group
+  among patients with the same value, after pooling the values fewer
+  than `SPARSE_N` patients hold into one, so many rare values cannot add
+  up to a separation that is only noise. The C is apparent, measured on
+  the patients it was learned from, so it can run a little high for a
+  variable of many values; read it as a screen, not as discrimination. A
+  variable at `SURROGATE_C` or above may nearly determine the group: it
+  may be part of how the treatment was defined, or recorded because of
+  it, and then it would leave no overlap for a propensity score. A
+  *surrogate?* flag is a question for the clinical team before the
+  variable is modeled, not a verdict.
+
 ## Exploration
 
 NoteNot part of the standard analysis
@@ -932,8 +1019,8 @@ if (length(.vars)) {
 
 | Group           | Item           | Value                     |
 |:----------------|:---------------|:--------------------------|
-| Run             | Started        | 2026-12-05 09:03:33 EST   |
-|                 | Ended          | 2026-12-05 09:03:33 EST   |
+| Run             | Started        | 2026-12-11 03:13:12 EST   |
+|                 | Ended          | 2026-12-11 03:13:13 EST   |
 |                 | Duration       | 0 s                       |
 |                 | Status         | final                     |
 |                 | Rendered by    | gallery                   |
@@ -942,13 +1029,13 @@ if (length(.vars)) {
 |                 | Template       | dc.general                |
 |                 | Subject        | cohort                    |
 |                 | Type           | eda                       |
-|                 | hvtiRtemplates | 1.7.1                     |
-| Dataset `built` | Version file   | built_20261205.parquet    |
-|                 | Version date   | 2026-12-05                |
+|                 | hvtiRtemplates | 1.7.4                     |
+| Dataset `built` | Version file   | built_20261211.parquet    |
+|                 | Version date   | 2026-12-11                |
 |                 | Source file    | built.rds                 |
 |                 | Rows kept      | 800 rows on 800 patients  |
 |                 | WHERE          | none                      |
 |                 | sha256         | d99147a5c095              |
 |                 | Manifest       | current                   |
 | Reproducibility | renv           | not active                |
-|                 | Packages       | hvtiRutilities 1.5.31     |
+|                 | Packages       | hvtiRutilities 1.5.32     |

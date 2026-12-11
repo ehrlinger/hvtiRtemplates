@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 08:57
+2026-12-11 03:11
 
 This job cuts the study’s dataset from a master snapshot, records who
 was excluded and why, and writes the study’s working dataset with its
@@ -22,7 +22,7 @@ belong to the master’s corrections, in hvtiRdatabuild, so every study
 sees them); imputation, propensity scores and variables for one model (a
 `vars` job).
 
-**final** · rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -48,7 +48,7 @@ never from chunks run by hand.
 
 A comparison build: study_cohort.rds is not the study dataset. It is
 compared against the study dataset built.rds, registered as
-built_20261205.parquet, which this build leaves unchanged.
+built_20261211.parquet, which this build leaves unchanged.
 
 | Item                           | Value |
 |:-------------------------------|------:|
@@ -165,8 +165,8 @@ console
 | Rows in the dataset | 683 |
 | Patients | 683 |
 | Columns | 14 |
-| Study dataset before | built_20261205.parquet |
-| Study dataset after | built_20261205.parquet |
+| Study dataset before | built_20261211.parquet |
+| Study dataset after | built_20261211.parquet |
 | Registration | Working file only: the study’s dataset is still built.rds, so this build was not declared or registered |
 | Build reviewed (sha256) | 6596c1a4a83541cce8b973dd2a75fa6c5ceec316516dea1f1bbbe3ae4b21f7f8 |
 
@@ -209,8 +209,8 @@ Table 10: Type, missing count and range of each column
 
 | Group           | Item           | Value                                       |
 |:----------------|:---------------|:--------------------------------------------|
-| Run             | Started        | 2026-12-05 08:57:24 EST                     |
-|                 | Ended          | 2026-12-05 08:57:25 EST                     |
+| Run             | Started        | 2026-12-11 03:11:42 EST                     |
+|                 | Ended          | 2026-12-11 03:11:43 EST                     |
 |                 | Duration       | 0 s                                         |
 |                 | Status         | final                                       |
 |                 | Rendered by    | gallery                                     |
@@ -219,6 +219,6 @@ Table 10: Type, missing count and range of each column
 |                 | Template       | bd                                          |
 |                 | Subject        | study                                       |
 |                 | Type           | build                                       |
-|                 | hvtiRtemplates | 1.7.1                                       |
+|                 | hvtiRtemplates | 1.7.4                                       |
 | Reproducibility | renv           | not active                                  |
-|                 | Packages       | hvtiRdatabuild 0.3.7, hvtiRutilities 1.5.31 |
+|                 | Packages       | hvtiRdatabuild 0.3.8, hvtiRutilities 1.5.32 |

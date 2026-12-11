@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-05 09:03
+2026-12-11 03:13
 
 Replaces an older EDA report.
 
@@ -81,8 +81,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261205.parquet`, dated 2026-12-05 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.1
+**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.4
 
 ## Study choices
 
@@ -228,7 +228,8 @@ EVENTS <- list(reop = list(event = "reop", time = "iv_reop", death = "dead", dea
 # The follow-up columns are drawn too, like any other column, but the ODS list
 # carries only dead and iv_dead: name an event's columns here to draw them.
 # A named column that is not in the data stops the render, and the error
-# lists every missing name at once.
+# lists every missing name at once. Column names are read in lowercase, so
+# name them that way: D_recovered in a CSV is d_recovered here.
 # GRID_NCOL by GRID_NROW panels make a page, and a page is drawn on the printed
 # page, 6.5 by 9 in: two panels across keep each one's title and year axis
 # readable at 8 pt, and more than two crowd them.
@@ -342,7 +343,7 @@ Code
 
 ``` r
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
-.cfg <- study_config(start = .root)
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET,
                                           where = WHERE, id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY)
@@ -356,7 +357,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261205.parquet) |
+| Source              | dataset `built` (built_20261211.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -431,7 +432,7 @@ if (!is.null(ABBREVIATIONS) && (!(is.character(ABBREVIATIONS) || is.list(ABBREVI
 }
 unknown <- setdiff(c(X_VAR, VARIABLES, EXCLUDE), names(dc_data))
 if (length(unknown)) {
-  stop("Unknown EDA column(s): ", paste(unknown, collapse = ", "), ".",
+  stop("Unknown EDA column(s): ", paste(unknown, collapse = ", "), ".", hvtiRtemplates:::.column_case_hint(unknown, names(dc_data)),
        if (isTRUE(X_VAR %in% unknown)) " Set X_VAR in the study choices to the study's reference date or year column.",
        call. = FALSE)
 }
@@ -1344,9 +1345,9 @@ for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-05 09:03:21 EST |
-|  | Ended | 2026-12-05 09:03:27 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-11 03:13:00 EST |
+|  | Ended | 2026-12-11 03:13:06 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1354,13 +1355,13 @@ for (.v in .drawn$percent$data$variable) print(knitr::kable(hvtiRutilities::proc
 |  | Template | dc.eda |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.7.1 |
-| Dataset `built` | Version file | built_20261205.parquet |
-|  | Version date | 2026-12-05 |
+|  | hvtiRtemplates | 1.7.4 |
+| Dataset `built` | Version file | built_20261211.parquet |
+|  | Version date | 2026-12-11 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.31, hvtiPlotR 2.8.26, ggplot2 4.0.3, patchwork 1.3.2 |
+|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3, patchwork 1.3.2 |
