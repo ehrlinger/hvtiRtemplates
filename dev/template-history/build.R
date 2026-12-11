@@ -10,6 +10,13 @@
 # installed package reads the archive with readRDS(). See
 # dev/specs/2026-10-22-upgrade-job-merge-design.md, decision 2.
 
+# The archive records the session's native encoding, and its texts are stored unmarked, so a
+# build under a non-UTF-8 locale (LANG unset, C or POSIX) writes an archive that Windows reads
+# as "embedded nul in string". That shipped once, on the 1.7.4 bump branch. Refuse it here.
+if (!isTRUE(l10n_info()[["UTF-8"]])) {
+  stop("build.R needs a UTF-8 locale, e.g. LANG=C.UTF-8 Rscript dev/template-history/build.R", call. = FALSE)
+}
+
 source("R/templates.R")
 source("R/template-history.R")
 
