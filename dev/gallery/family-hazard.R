@@ -51,8 +51,9 @@ hazard_counts <- list(
 # template perturbs only the free positions, read from each phase's fixed set.
 hazard_hz_choices <- list(
   "^  early = hzr_phase\\(\"cdf\", t_half = 1" = "  early = hzr_phase(\"cdf\", t_half = 0.04, nu = 1, m = 1),",
-  "^theta0 <- c\\(log\\(1\\), log\\(1\\), 1, 1,$" = "theta0 <- c(log(0.05), log(0.04), 1, 1,",
-  "^            log\\(1\\), log\\(1\\), 1, 1, 1\\)$" = "            log(0.035), log(1), 1, 1, 1)"
+  "^theta0 <- hvtiRtemplates:::[.]hz_theta\\(phases, MUE = 1, THALF = 1, NU = 1, M = 1,$" =
+    "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.05, THALF = 0.04, NU = 1, M = 1,",
+  "^                                     MUL = 1, ETA = 1\\)$" = "                                     MUL = 0.035, ETA = 1)"
 )
 
 # The companion SAS job hm reads its candidate covariates from. A real
@@ -212,8 +213,9 @@ concordance_groups <- c("surgical", "transcatheter")
 concordance_hz_choices <- list(
   "^  early = hzr_phase\\(\"cdf\", t_half = 1" =
     "  early = hzr_phase(\"cdf\", t_half = 0.0017, nu = 1.85, m = -0.11, fixed = \"nu\"),",
-  "^theta0 <- c\\(log\\(1\\), log\\(1\\), 1, 1,$" = "theta0 <- c(-3.85, -6.40, 1.85, -0.11,",
-  "^            log\\(1\\), log\\(1\\), 1, 1, 1\\)$" = "            -2.47, log(1), 1, 1, 0.83)"
+  "^theta0 <- hvtiRtemplates:::[.]hz_theta\\(phases, MUE = 1, THALF = 1, NU = 1, M = 1,$" =
+    "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = exp(-3.85), THALF = exp(-6.40), NU = 1.85, M = -0.11,",
+  "^                                     MUL = 1, ETA = 1\\)$" = "                                     MUL = exp(-2.47), ETA = 0.83)"
 )
 
 # A group's hm reads a smaller companion SAS job than the chain's hm: age in
