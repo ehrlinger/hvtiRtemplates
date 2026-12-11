@@ -444,12 +444,12 @@ hm_runner_settings <- function(...) {
 
 # Run the runner add_job() writes beside an hm job, with `settings`. The job is
 # scaffolded once: add_job() refuses to overwrite it, so a second run reuses it.
-hm_run_runner <- function(root, settings = hm_runner_settings()) {
+hm_run_runner <- function(root, settings = hm_runner_settings(), prefix = "hm") {
   env <- new.env(parent = globalenv())
   path <- sub("[.]qmd$", ".runner.R", hvtiRtemplates:::.job_path(
-    hvtiRtemplates:::.select_template(template_list(), "hm", NULL), "dead", "hz", root
+    hvtiRtemplates:::.select_template(template_list(), prefix, NULL), "dead", "hz", root
   ))
-  if (!file.exists(path)) suppressMessages(add_job("hm", "dead", "hz", root = root))
+  if (!file.exists(path)) suppressMessages(add_job(prefix, "dead", "hz", root = root))
   code <- parse(file = path, keep.source = FALSE)
   withr::local_dir(root)
   for (expr in code) {

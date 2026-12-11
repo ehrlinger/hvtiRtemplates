@@ -101,7 +101,7 @@ SEED <- 20260827L
 # ---- the data contract -----------------------------------------------------------
 # hz.rds names how hz chose its rows; read_upstream rebuilds exactly those rows
 # and stops when they no longer match.
-cfg <- hvtiRutilities::study_config()
+cfg <- hvtiRutilities::study_config(require_data = FALSE)
 set_dir <- file.path(hvtiRutilities::study_dir("estimates", cfg$root), paste0(SUBJECT, "-", TYPE))
 hz_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, "hz.rds"), "hazard-shape-model", cfg, "the hz job")
 hz_art <- hz_read$value
@@ -112,6 +112,13 @@ event_col <- up$selection$event
 start_col <- up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- up$selection$weight
+# A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
+# screen, which weights only by WEIGHT, would describe a different model.
+if (!is.null(up$selection$case_weight)) {
+  stop("hz.rds was fitted with CASE_WEIGHT (\"", up$selection$case_weight, "\"), a weighted comparison's hazard, and ",
+       "this screen does not carry case weights. Screen an unweighted hz: scaffold a second hz job without ",
+       "CASE_WEIGHT.", call. = FALSE)
+}
 # The rows hz fitted, by the counts hz.rds records; a mismatch names both.
 invisible(hvtiRtemplates:::.check_upstream_cohort(d, hz_read$lineage, event = event_col, time = time_col,
                                                   source = "hz.rds"))

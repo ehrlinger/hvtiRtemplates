@@ -2030,8 +2030,11 @@ test_that("a job that names a registered dataset reads it in a study with no stu
   expect_no_match(hvtiRtemplates:::.key_repeat_hint(got, "built", NULL, "ccfid", cfg), "require_data")
 })
 
-test_that("every study_config() call in a template says whether it needs the study dataset", {
-  for (f in template_list()$file) {
+test_that("every study_config() call in a template or runner says whether it needs the study dataset", {
+  # The runners read their upstream through the same handoff calls, so they are checked too (review of #800).
+  runners <- list.files(system.file("runners", package = "hvtiRtemplates"), pattern = "[.]R$", full.names = TRUE)
+  expect_gt(length(runners), 0L)
+  for (f in c(template_list()$file, runners)) {
     code <- readLines(f, warn = FALSE)
     # Every call, whichever study it opens: a handoff from another study is read the same way.
     calls <- grep("study_config(", code, fixed = TRUE, value = TRUE)
