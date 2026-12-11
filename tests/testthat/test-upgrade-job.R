@@ -972,4 +972,11 @@ test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
   expect_true(open$changed)
   expect_null(open$u$reset)
   expect_false(any(grepl("is reset to", .runner_report(open, file.path(dir, "old"), dir), fixed = TRUE)))
+  # A runner only renamed from its pre-2026-10 name, its code current, keeps TRUE (review of #800).
+  legacy <- file.path(dir, "job-runner.R")
+  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), legacy)
+  moved <- .upgrade_runner(legacy, staged, file.path(dir, "moved.runner.R"))
+  expect_true(moved$changed)
+  expect_null(moved$u$reset)
+  expect_identical(grep("^FINISHED <- ", moved$u$lines, value = TRUE), "FINISHED <- TRUE")
 })

@@ -751,13 +751,15 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   if (!length(old)) return(list(status = "added", old = old, target = target, lines = new, changed = TRUE))
   old_lines <- readLines(old, warn = FALSE)
   u <- .upgrade_runner_lines(old_lines, new)
-  changed <- !identical(u$lines, old_lines) ||
+  code_changed <- !identical(u$lines, old_lines)
+  changed <- code_changed ||
     normalizePath(target, winslash = "/", mustWork = FALSE) != normalizePath(old, winslash = "/")
-  # A runner that changed may hold new choices or new code nobody has worked,
-  # so the old runner's FINISHED <- TRUE is not carried: the template's line,
-  # FALSE under its marker, stands until the study sets it again.
+  # A runner whose code changed may hold new choices or new code nobody has
+  # worked, so the old runner's FINISHED <- TRUE is not carried: the template's
+  # line, FALSE under its marker, stands until the study sets it again. A runner
+  # only renamed, from its pre-2026-10 `-runner.R` name, keeps it.
   finished <- grepl("^FINISHED\\s*<-\\s*TRUE\\b", old_lines)
-  if (changed && "FINISHED" %in% u$carried && any(finished)) {
+  if (code_changed && "FINISHED" %in% u$carried && any(finished)) {
     u <- .upgrade_runner_lines(old_lines[!finished], new)
     u$new <- setdiff(u$new, "FINISHED")
     u$reset <- "FINISHED"
