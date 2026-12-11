@@ -936,3 +936,34 @@ test_that("upgrade_job() leaves the job and its runner as they were when the run
   expect_identical(readLines(job), old_job)
   expect_length(Sys.glob(file.path(dirname(job), "_archive", "*")), 0L)
 })
+
+test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
+  # Rollup review of 1.7.4: a finished runner kept FINISHED <- TRUE through an
+  # upgrade that brought new choices, so submit_job() would run it unreviewed.
+  token <- paste0("ED", "IT", ":")
+  tmpl <- c(paste("#", token, "set FINISHED to TRUE once every marker below is worked."), "FINISHED <- FALSE",
+            "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 100L", paste("#", token, "a new choice."), "NEW <- 1",
+            "run(N_BOOT, NEW)")
+  old <- c("# set FINISHED to TRUE once every marker below is worked.", "FINISHED <- TRUE",
+           "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 40L", "run(N_BOOT)")
+  dir <- withr::local_tempdir()
+  staged <- file.path(dir, "new.runner.R")
+  runner <- file.path(dir, "job.runner.R")
+  writeLines(tmpl, staged)
+  writeLines(old, runner)
+  r <- .upgrade_runner(runner, staged, runner)
+  expect_true(r$changed)
+  expect_identical(grep("^FINISHED <- ", r$lines, value = TRUE), "FINISHED <- FALSE")
+  at <- grep("^FINISHED <- ", r$lines)
+  expect_true(grepl(token, r$lines[[at - 1L]], fixed = TRUE))
+  expect_identical(grep("^N_BOOT <- ", r$lines, value = TRUE), "N_BOOT <- 40L")
+  expect_identical(r$u$reset, "FINISHED")
+  expect_false("FINISHED" %in% r$u$carried)
+  report <- .runner_report(r, file.path(dir, "old"), dir)
+  expect_true(any(grepl("`FINISHED` is reset to `FALSE`", report, fixed = TRUE)))
+  # A runner already current keeps FINISHED <- TRUE: nothing changed under it.
+  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), runner)
+  same <- .upgrade_runner(runner, staged, runner)
+  expect_false(same$changed)
+  expect_null(same$u$reset)
+})

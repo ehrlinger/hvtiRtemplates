@@ -753,6 +753,15 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   u <- .upgrade_runner_lines(old_lines, new)
   changed <- !identical(u$lines, old_lines) ||
     normalizePath(target, winslash = "/", mustWork = FALSE) != normalizePath(old, winslash = "/")
+  # A runner that changed may hold new choices or new code nobody has worked,
+  # so the old runner's FINISHED <- TRUE is not carried: the template's line,
+  # FALSE under its marker, stands until the study sets it again.
+  finished <- grepl("^FINISHED\\s*<-", old_lines)
+  if (changed && "FINISHED" %in% u$carried && any(finished)) {
+    u <- .upgrade_runner_lines(old_lines[!finished], new)
+    u$new <- setdiff(u$new, "FINISHED")
+    u$reset <- "FINISHED"
+  }
   list(status = "upgraded", old = old, target = target, lines = if (changed) u$lines, u = u, changed = changed)
 }
 
@@ -778,6 +787,10 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
         paste0("- Upgraded runner: ", rel(r$target)), "",
         "Its choices, the top-level upper-case assignments, are carried as the job's are, and every other line ",
         "comes from the current template's runner.", "",
+        if (length(u$reset)) {
+          c(paste0("`FINISHED` is reset to `FALSE` under its marker: the runner changed, so work its markers and ",
+                   "set it to `TRUE` again before you submit it."), "")
+        },
         "### Carried", "", lst(paste0("`", u$carried, "`", recycle0 = TRUE)), "",
         "### Not placed", "",
         "Set in the old runner, absent from the current one. Each is commented out at the end of the runner ",

@@ -304,3 +304,15 @@ test_that("hp and hm stop on a case-weighted hz fit, naming CASE_WEIGHT", {
   expect_match(msg("hp"), "weights every patient by CASE_WEIGHT (\"wt\")", fixed = TRUE)
   expect_match(msg("hm"), "fitted with CASE_WEIGHT (\"wt\")", fixed = TRUE)
 })
+
+test_that("hm's selection runner and bh's runner stop on a case-weighted hz fit, naming CASE_WEIGHT", {
+  # Rollup review of 1.7.4: both read only WEIGHT, so they screened a
+  # case-weighted hz fit unweighted and said nothing.
+  skip_hm_runner()
+  e <- hm_runner_estate(data = weight_data(), choices = list(CASE_WEIGHT = "wt"))
+  expect_identical(attr(readRDS(hazard_set_path(e$root, "hz.rds")), "hvti_provenance")$selection$case_weight, "wt")
+  for (prefix in c("hm", "bh")) {
+    expect_error(hm_run_runner(e$root, hm_runner_settings(), prefix = prefix), "fitted with CASE_WEIGHT (\"wt\")",
+                 fixed = TRUE)
+  }
+})

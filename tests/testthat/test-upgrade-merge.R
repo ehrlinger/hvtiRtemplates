@@ -138,3 +138,18 @@ test_that("a choice sharing a line with study code keeps that code, under a mark
   expect_identical(m$lines, chunk("edit-x", "A <- 1; B <- 1"))
   expect_identical(nrow(m$regions), 0L)
 })
+
+test_that("a choice the template adds where both sides changed the code is written live", {
+  # Rollup review of 1.7.4: it was written only inside the commented-out
+  # template block, so the job failed on an undefined object.
+  base <- chunk("edit-x", "a <- f(1)")
+  job <- chunk("edit-x", "a <- f(10)")
+  tmpl <- chunk("edit-x", "ONE_DAY <- 1 / 365.2425", "a <- f(1, ONE_DAY)")
+  m <- .merge_job(job, tmpl, list(exact = list(base)))
+  out <- m$lines
+  expect_true("a <- f(10)" %in% out)
+  expect_true("ONE_DAY <- 1 / 365.2425" %in% out)
+  expect_true("# a <- f(1, ONE_DAY)" %in% out)
+  expect_identical(m$regions$conflicts, 1L)
+  expect_no_error(parse(text = out[3:(length(out) - 1L)]))
+})

@@ -134,7 +134,12 @@
       c(rest(j, FALSE), t)
     } else {
       n <- n + 1L
-      c(j, if (length(t)) .template_block(.why_both, .unmask_chunk(t, text)) else paste("#", token, .why_removed))
+      # A choice the template added in this region is written live below the
+      # study's lines, as no_base() writes one, or it would exist only as a
+      # comment and the job would fail on it.
+      marks <- function(x) x[startsWith(x, .merge_mark)]
+      extra <- setdiff(marks(t), c(marks(j), marks(b)))
+      c(j, extra, if (length(t)) .template_block(.why_both, .unmask_chunk(t, text)) else paste("#", token, .why_removed))
     }
     lines <- c(lines[seq_len(m$conflicts$start[[k]] - 1L)], resolved, lines[-seq_len(m$conflicts$end[[k]])])
   }
