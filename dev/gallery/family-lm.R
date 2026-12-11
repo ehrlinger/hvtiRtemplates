@@ -90,7 +90,10 @@ gallery_family(
       "^TREATMENT <- " = "TREATMENT <- \"approach\"",
       "^PREDICTORS <- " = paste("PREDICTORS <-", lm_covariates),
       "^TREATMENT_LEVELS <- " = "TREATMENT_LEVELS <- c(\"surgical\", \"transcatheter\")",
-      "^TREATED_LEVEL <- " = "TREATED_LEVEL <- \"transcatheter\""
+      "^TREATED_LEVEL <- " = "TREATED_LEVEL <- \"transcatheter\"",
+      # SATURATED stays character(), so the parsimonious model is the only one
+      # fitted, and SCORE_MODEL, which has no default, must name it.
+      "^SCORE_MODEL <- NULL$" = "SCORE_MODEL <- \"parsimonious\""
     ))),
     # The mirrored histogram of that bundle, in its set, with no match flag.
     "lp-mirror" = list(subject = "approach", type = "propensity", choices = list(
