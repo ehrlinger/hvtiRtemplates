@@ -756,7 +756,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   # A runner that changed may hold new choices or new code nobody has worked,
   # so the old runner's FINISHED <- TRUE is not carried: the template's line,
   # FALSE under its marker, stands until the study sets it again.
-  finished <- grepl("^FINISHED\\s*<-", old_lines)
+  finished <- grepl("^FINISHED\\s*<-\\s*TRUE\\b", old_lines)
   if (changed && "FINISHED" %in% u$carried && any(finished)) {
     u <- .upgrade_runner_lines(old_lines[!finished], new)
     u$new <- setdiff(u$new, "FINISHED")

@@ -153,3 +153,15 @@ test_that("a choice the template adds where both sides changed the code is writt
   expect_identical(m$regions$conflicts, 1L)
   expect_no_error(parse(text = out[3:(length(out) - 1L)]))
 })
+
+test_that("a choice the study already sets elsewhere in the chunk is not written a second time", {
+  # Review of #800: the template's default would land below the study's value and override it.
+  job <- chunk("edit-x", "ONE_DAY <- 1 / 365", "b <- 2", "a <- f(10)")
+  base <- chunk("edit-x", "b <- 2", "a <- f(1)")
+  tmpl <- chunk("edit-x", "b <- 2", "ONE_DAY <- 1 / 365.2425", "a <- f(1, ONE_DAY)")
+  m <- .merge_job(job, tmpl, list(exact = list(base)))
+  expect_length(grep("^ONE_DAY <- ", m$lines), 1L)
+  # The choice keeps the template's text here; .upgrade_lines() carries the study's.
+  u <- .upgrade_lines(job, m$lines, merged = m$regions$chunk, any_case = character())
+  expect_identical(grep("^ONE_DAY <- ", u$lines, value = TRUE), "ONE_DAY <- 1 / 365")
+})

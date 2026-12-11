@@ -966,4 +966,10 @@ test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
   same <- .upgrade_runner(runner, staged, runner)
   expect_false(same$changed)
   expect_null(same$u$reset)
+  # A runner never finished has nothing to reset, and its report says nothing about it (review of #800).
+  writeLines(sub("FINISHED <- TRUE", "FINISHED <- FALSE", old), runner)
+  open <- .upgrade_runner(runner, staged, runner)
+  expect_true(open$changed)
+  expect_null(open$u$reset)
+  expect_false(any(grepl("is reset to", .runner_report(open, file.path(dir, "old"), dir), fixed = TRUE)))
 })

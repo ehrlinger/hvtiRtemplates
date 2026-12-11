@@ -83,7 +83,7 @@ SEED <- 20260100L + CHUNK
 # hz.rds names how hz chose its rows; read_upstream rebuilds exactly those rows
 # and stops when they no longer match. Its phases give the shapes the screen
 # holds, as %hazboot holds them.
-cfg <- hvtiRutilities::study_config()
+cfg <- hvtiRutilities::study_config(require_data = FALSE)
 set_dir <- file.path(hvtiRutilities::study_dir("estimates", cfg$root), paste0(SUBJECT, "-", TYPE))
 hz_read <- hvtiRtemplates:::.read_handoff(file.path(set_dir, "hz.rds"), "hazard-shape-model", cfg, "the hz job")
 hz_art <- hz_read$value

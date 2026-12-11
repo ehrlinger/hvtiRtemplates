@@ -100,7 +100,7 @@
 # .merge3()'s conflict regions resolved by the rule above. A region where both
 # sides hold only comments takes the study's, plus any template comment line
 # new since the base, unless the study had deleted a marker there.
-.resolve_conflicts <- function(m, text) {
+.resolve_conflicts <- function(m, text, have = character()) {
   lines <- m$lines
   n <- 0L
   is_comment <- function(x) all(grepl("^\\s*(#.*)?$", x) & !grepl("^#\\|", x))
@@ -138,7 +138,7 @@
       # study's lines, as no_base() writes one, or it would exist only as a
       # comment and the job would fail on it.
       marks <- function(x) x[startsWith(x, .merge_mark)]
-      extra <- setdiff(marks(t), c(marks(j), marks(b)))
+      extra <- setdiff(marks(t), c(marks(j), marks(b), paste0(.merge_mark, have)))
       c(j, extra, if (length(t)) .template_block(.why_both, .unmask_chunk(t, text)) else paste("#", token, .why_removed))
     }
     lines <- c(lines[seq_len(m$conflicts$start[[k]] - 1L)], resolved, lines[-seq_len(m$conflicts$end[[k]])])
@@ -211,7 +211,7 @@
     } else {
       if (identical(m_job$lines, base$lines)) next
       m <- .merge3(m_job$lines, base$lines, m_tmpl$lines, "base", "template")
-      r <- .resolve_conflicts(m, m_tmpl$text)
+      r <- .resolve_conflicts(m, m_tmpl$text, names(m_job$text))
       lines <- r$lines
       status <- "merged"
       n <- r$conflicts
