@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">hvtiRtemplates</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -178,7 +178,7 @@ record attached to it.</figcaption></figure><table class="table caption-top">
 <li>
 <code>vp-explain</code>: <code>PARTIAL_VARS</code>, which defaults to the screen’s selected set, with <code>SCALE</code> and <code>HORIZON</code>. <code>vp-individual</code>: <code>SHOW</code>, <code>SCALE</code> and <code>TARGET</code>.</li>
 <li>
-<code>nb-boostmtree_explain</code>: <code>N_VIMP</code>, the importance runs on each saved fit, and <code>EFFECT_VARIABLES</code> for the partial effects. Its importance permutes the predictors of the saved fits; it refits nothing.</li>
+<code>nb-boostmtree_explain</code>: <code>N_VIMP</code>, the importance runs on each saved fit, and <code>EFFECT_VARIABLES</code> for the partial effects. Left <code>NULL</code>, it draws the six predictors whose main effect or interaction with time cleared its noise band in the most runs, so a predictor whose only signal is its change over time is not left out. Its importance permutes the predictors of the saved fits; it refits nothing.</li>
 </ul>
 <p>Each template’s <code>edit-study-choices</code> chunk explains its own.</p>
 </section></section><section class="level2"><h2 id="provenance-how-each-report-knows-where-it-came-from">Provenance: how each report knows where it came from<a class="anchor" aria-label="anchor" href="#provenance-how-each-report-knows-where-it-came-from"></a>

@@ -1,5 +1,30 @@
 # Changelog
 
+## hvtiRtemplates 1.7.5
+
+- A render that stops on an error in a chunk, such as a
+  [`guard_long_fit()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_long_fit.md)
+  refusal, no longer ends in `Internal error in cli::ansi_strwrap()`.
+  That error is cli failing to format Quarto’s report when it holds
+  colored text beside a knitr progress bar, and it took the job’s own
+  error with it.
+  [`render_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/render_job.md)
+  now says the job stopped with an error and that Quarto printed it
+  above, or in the run log for a background run, where a failed chunk is
+  named on the `Quitting from` line.
+
+- `nb-boostmtree_explain`: with `EFFECT_VARIABLES <- NULL`, the six
+  partial effects are now the predictors whose main effect or
+  interaction with time cleared its noise band in the most importance
+  runs, then by median importance. They were ranked on main-effect
+  importance alone, so when every main effect sat inside the noise the
+  six were arbitrary, and a predictor whose only signal was its
+  interaction with time was left out. A fit with no shadow covariates
+  (`K_SHADOW <- 0`) has no noise band, and its six are now the
+  predictors with the largest importance over the main effect and the
+  interaction with time, where before they were ranked on the main
+  effect alone. A job that sets `EFFECT_VARIABLES` is unchanged.
+
 ## hvtiRtemplates 1.7.4
 
 - `bh` saves its ranking, `bh-ranking.rds`, beside its report: each

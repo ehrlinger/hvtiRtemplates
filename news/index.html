@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">hvtiRtemplates</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.7.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,6 +40,11 @@
       <small>Source: <a href="https://github.com/ehrlinger/hvtiRtemplates/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.7.5" id="hvtirtemplates-175">hvtiRtemplates 1.7.5<a class="anchor" aria-label="anchor" href="#hvtirtemplates-175"></a></h2>
+<ul><li><p>A render that stops on an error in a chunk, such as a <code><a href="../reference/guard_long_fit.html">guard_long_fit()</a></code> refusal, no longer ends in <code>Internal error in cli::ansi_strwrap()</code>. That error is cli failing to format Quarto’s report when it holds colored text beside a knitr progress bar, and it took the job’s own error with it. <code><a href="../reference/render_job.html">render_job()</a></code> now says the job stopped with an error and that Quarto printed it above, or in the run log for a background run, where a failed chunk is named on the <code>Quitting from</code> line.</p></li>
+<li><p><code>nb-boostmtree_explain</code>: with <code>EFFECT_VARIABLES &lt;- NULL</code>, the six partial effects are now the predictors whose main effect or interaction with time cleared its noise band in the most importance runs, then by median importance. They were ranked on main-effect importance alone, so when every main effect sat inside the noise the six were arbitrary, and a predictor whose only signal was its interaction with time was left out. A fit with no shadow covariates (<code>K_SHADOW &lt;- 0</code>) has no noise band, and its six are now the predictors with the largest importance over the main effect and the interaction with time, where before they were ranked on the main effect alone. A job that sets <code>EFFECT_VARIABLES</code> is unchanged.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.7.4" id="hvtirtemplates-174">hvtiRtemplates 1.7.4<a class="anchor" aria-label="anchor" href="#hvtirtemplates-174"></a></h2>
 <ul><li><p><code>bh</code> saves its ranking, <code>bh-ranking.rds</code>, beside its report: each candidate’s selection frequency by phase, with its Monte Carlo error, near-threshold flag and whether it was retained. <code>hm</code>’s check pass (<code>PASS &lt;- "check"</code>) reads it, stops if <code>bh</code> screened other data or other rows than <code>hz</code> fitted, and prints the ranking beside the covariates it fits, marking which ones <code>COVARIATES</code> names. The ranking informs the choice of covariates; it does not make it.</p></li>

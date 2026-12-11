@@ -118,7 +118,10 @@ differently:
   set, with `SCALE` and `HORIZON`. `vp-individual`: `SHOW`, `SCALE` and
   `TARGET`.
 - `nb-boostmtree_explain`: `N_VIMP`, the importance runs on each saved
-  fit, and `EFFECT_VARIABLES` for the partial effects. Its importance
+  fit, and `EFFECT_VARIABLES` for the partial effects. Left `NULL`, it
+  draws the six predictors whose main effect or interaction with time
+  cleared its noise band in the most runs, so a predictor whose only
+  signal is its change over time is not left out. Its importance
   permutes the predictors of the saved fits; it refits nothing.
 
 Each template’s `edit-study-choices` chunk explains its own.
