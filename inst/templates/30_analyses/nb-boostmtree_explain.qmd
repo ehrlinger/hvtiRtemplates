@@ -147,9 +147,11 @@ CORES <- if (.Platform$OS.type == "windows") 1 else 4
 # trajectory plot draws. Part of every cache key.
 SEED <- 2026
 
-# EDIT: the variables to draw partial effects for, or NULL for the six with the
-# largest median importance across runs. N_TRACES patients are sampled for the
-# trajectory plot; Inf draws every one.
+# EDIT: the variables to draw partial effects for, or NULL for the six whose main
+# effect or interaction with time cleared its noise band in the most runs, ties
+# broken by median importance. Name them yourself once the importance table shows
+# which predictors carry signal. N_TRACES patients are sampled for the trajectory
+# plot; Inf draws every one.
 EFFECT_VARIABLES <- NULL
 N_TRACES <- 100
 
@@ -364,19 +366,18 @@ if (is.null(.pool)) {
 #| label: effects
 #| results: asis
 # unnumbered: each child chunk below carries its own label and caption
-# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or the six
-# with the largest median importance across runs (the first run's importance
-# when the fit has no shadows), so the pages do not reshuffle between renders.
-# An ordinal or nominal fit reports importance once per response component, so a
-# variable is ranked by its largest importance across them.
-if (is.null(.pool)) {
-  .vimp_main <- gg_boost_vimp(.runs[[1L]], components = "main")
-  .top <- sort(tapply(.vimp_main$importance, as.character(.vimp_main$variable), max), decreasing = TRUE)
+# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or six chosen
+# from the pooled importance: those whose main effect or interaction with time
+# cleared its noise band in the largest share of runs, then by median importance
+# (the first run's largest importance when the fit has no shadows). Ranking on the
+# main effect alone missed a predictor whose only signal was its interaction with
+# time. An ordinal or nominal fit reports importance once per response component,
+# so a variable is ranked by its best component.
+.effect_vars <- if (is.null(EFFECT_VARIABLES)) {
+  hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool)
 } else {
-  .vimp_main <- .pool[.pool$component == "main", ]
-  .top <- sort(tapply(.vimp_main$median_importance, as.character(.vimp_main$variable), max), decreasing = TRUE)
+  EFFECT_VARIABLES
 }
-.effect_vars <- if (is.null(EFFECT_VARIABLES)) head(names(.top), 6L) else EFFECT_VARIABLES
 .unknown <- setdiff(.effect_vars, .predictors)
 if (length(.unknown)) stop("EFFECT_VARIABLES names no predictor: ", paste(.unknown, collapse = ", "), call. = FALSE)
 # One partial.plot() covers every response component: ggBoostedTrees 0.9.0 and

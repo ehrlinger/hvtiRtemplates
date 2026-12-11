@@ -404,14 +404,51 @@ test_that("with K_SHADOW = 0 explain runs importance once, draws one run, and ne
   expect_no_error(ggplot2::ggplot_build(env$p_vimp))
 })
 
-test_that("the default effect variables are the six with the largest median importance", {
+test_that("the default effect variables are ranked on the pool, main effect and time interaction alike", {
   nb_skip_unless_stack()
   local_child_chunks()
   root <- nb_fit_copy()
   env <- nb_explain_in(root, labels = nb_effect_labels, fit = FALSE)
-  main <- env$.pool[env$.pool$component == "main", ]
-  top <- sort(tapply(main$median_importance, as.character(main$variable), max), decreasing = TRUE)
-  expect_identical(env$.effect_vars, head(names(top), 6L))
+  expect_true(all(c("main", "interaction") %in% env$.pool$component))
+  expect_identical(env$.effect_vars, hvtiRtemplates:::.boost_effect_order(env$.pool))
+})
+
+# Importance pooled over 10 runs as gg_boost_vimp() returns it, shaped on the
+# 2026-12 tv_regn review: no main effect clears its band, and blrbn's interaction
+# with time clears it in every run, ptinr's in three.
+boost_pool <- function() {
+  vars <- c("age", "blrbn", "bmi", "ef", "hgb", "ptinr", "sex", "wt")
+  main <- data.frame(variable = vars, component = "main", share = 0,
+                     median_importance = c(0.9, 0.1, 0.8, 0.7, 0.6, 0.2, 0.5, 0.4))
+  inter <- data.frame(variable = vars, component = "interaction", share = c(0, 1, 0, 0, 0, 0.3, 0, 0),
+                      median_importance = c(0.05, 0.3, 0.04, 0.03, 0.02, 0.2, 0.01, 0.01))
+  rbind(main, inter)
+}
+
+test_that("a predictor whose time interaction clears its band leads the default effects", {
+  top <- hvtiRtemplates:::.boost_effect_order(boost_pool())
+  expect_identical(top, c("blrbn", "ptinr", "age", "bmi", "ef", "hgb"))
+})
+
+test_that("the default effects rank by share first, then by median importance", {
+  pool <- boost_pool()
+  pool$share[pool$variable == "age" & pool$component == "main"] <- 0.5
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("blrbn", "age", "ptinr"))
+  pool$share <- 0
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("age", "bmi", "ef"))
+})
+
+test_that("the default effects take the best response component, and break ties by name", {
+  pool <- data.frame(variable = c("b", "b", "a", "a", "c", "c"), component = "main", response = rep(c("y1", "y2"), 3),
+                     share = c(0, 0.6, 0.6, 0, 0.2, 0.2), median_importance = c(0.1, 0.5, 0.5, 0.1, 0.9, NA))
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool), c("a", "b", "c"))
+})
+
+test_that("one run without shadows is ranked by its largest importance, interaction included", {
+  run <- data.frame(variable = c("x", "y", "z", "x", "y", "z"), component = rep(c("main", "interaction"), each = 3),
+                    importance = c(0.3, 0.2, 0.1, 0.0, 0.9, 0.0))
+  expect_identical(hvtiRtemplates:::.boost_effect_order(run), c("y", "x", "z"))
+  expect_length(hvtiRtemplates:::.boost_effect_order(run, n = 2L), 2L)
 })
 
 test_that("every explain chunk draws for every family, from fresh runs and from the cache", {
