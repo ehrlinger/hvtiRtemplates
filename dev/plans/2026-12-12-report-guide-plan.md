@@ -466,7 +466,7 @@ figure is the evidence for the size the forest was grown at.
 **What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
 The chosen size sits at the minimum.
 
-**Warning signs.** A minimum at either end of the range. The search sets no bounds, and the upper end is limited by
+**Warning signs.** A minimum at either end of the range. This template passes no bounds, and the upper end is limited by
 the number of events, so a minimum there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
 and compare. A flat curve: tree size hardly matters here, and the forest may be finding little signal.
 
