@@ -525,7 +525,7 @@ After `tbl-data`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which forest that is.
+**Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which data.
 
 **What to look for.** The same identifier, selection and rows as the fit job's report.
 
@@ -563,7 +563,7 @@ After `fig-auc-incident`:
 **Why it's here.** It asks the sharper question: among the patients still at risk at time t, does the forest rank the
 one who has the event then above the rest?
 
-**What to look for.** A curve above 0.5, usually below the cumulative one. It is the better guide to how useful the
+**What to look for.** A curve above 0.5, often below the cumulative one. It is the better guide to how useful the
 forest is for a patient being followed now.
 
 **Warning signs.** A curve near 0.5 over a stretch of follow-up: the forest cannot tell who is about to have the event
@@ -586,8 +586,9 @@ After `tbl-auc`:
 291 deaths) cumulative iAUC was about 0.92 and incident 0.78 to 0.83, depending on the seed and the predictors.
 
 **Warning signs.** A difference between two forests smaller than the spread between seeds of one forest. In that
-study the incident value of one forest moved by up to 0.03 with the seed alone; render with two or three `SEED` values before
-preferring one forest to another on this number.
+study the incident value of one forest moved by up to 0.03 with the seed alone. The spread between seeds of one forest
+is found by re-running the fit job, and this job, with two or three fit `SEED` values, before preferring one forest to
+another on this number.
 
 **Method.** Uno's integrated AUC, weighted over follow-up. Not `iAUC.std`, which reads low when an AUC(t) is missing
 (see the chunk's comment).
@@ -603,7 +604,7 @@ After `fig-hazard`:
 **Why it's here.** It shows what the forest predicts along each sampled patient's path through follow-up, as their
 predictors change.
 
-**What to look for.** Which patients' hazard rises, and when, against the others. A rise often follows a change in a
+**What to look for.** Which patients' hazard rises, and when, against the others. A rise may follow a change in a
 predictor on that patient's path.
 
 **Warning signs.** Reading a height on this figure as an absolute risk. The paths are not calibrated; see the warning
@@ -655,7 +656,7 @@ After `tbl-importance`:
 **Why it's here.** The numbers behind the figure, by predictor and point of follow-up, for a report or for comparing
 renders.
 
-**What to look for.** The same top tier as the figure, and stable values for it across renders with different seeds.
+**What to look for.** The same top tier as the figure, and the same top tier across seeds.
 
 **Warning signs.** A ranking quoted from one seed. Before a ranking goes into a report, render with two or three
 `SEED` values and keep what holds in all of them.
@@ -668,12 +669,14 @@ After `tbl-pd-exposure`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** A partial dependence curve at a point of follow-up rests on the patients at risk there. This table
-says how many, and how many died nearby.
+**Why it's here.** When `PD_VARS` is set, this table counts the forest's patients at risk, and their deaths, in each
+importance window. That is an upper bound on what the sampled curve rests on: the curve uses only `PD_N` patients, and
+`PD_MIN_RISK` drops a point of it when fewer of those are at risk.
 
-**What to look for.** Enough deaths at each point for the curve there to mean something; a few dozen at least.
+**What to look for.** Enough deaths in each window for the curve there to mean something. A few dozen is a rough floor,
+not a tested threshold, and it counts deaths, where `PD_MIN_RISK` counts patients at risk.
 
-**Warning signs.** A point with few deaths. Its curve can take almost any shape; do not read it.
+**Warning signs.** A window with few deaths. Its curve can take almost any shape; do not read it.
 :::
 ```
 ````
@@ -683,14 +686,14 @@ After `fig-partial`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** It shows the shape of each named predictor's effect on the predicted hazard, at several points of
-follow-up.
+**Why it's here.** When `PD_VARS` is set, it shows the shape of each named predictor's effect on the predicted hazard,
+at several points of follow-up.
 
 **What to look for.** The shape: flat, a threshold, or a steady rise or fall, and the window where it shows. A flat
 stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss.
 
 **Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
-correlated with another in the forest: its curve shows only what the other leaves unexplained, so drop one and refit
+correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
 before calling an effect absent. Windows with few deaths (the table above).
 
 **Method.** Each grid value is set on every interval of a sample of patients, the forest predicts their hazard, and
