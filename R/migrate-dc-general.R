@@ -157,7 +157,9 @@
   selection <- list(dataset = NA_character_, data = NULL,
                     reason = "Exactly one SET <libref>.<member> is required to select registered data.")
   if (!is.na(member)) {
-    if (length(read_data) && !all(read_data %in% target)) {
+    if (anyNA(read_data)) {
+      selection$reason <- "A PROC names no DATA=, so SAS read the last data set made, not necessarily the SET's."
+    } else if (length(read_data) && !all(read_data %in% target)) {
       selection$reason <- paste0("A PROC reads DATA=", paste(setdiff(read_data, target), collapse = ", "),
                                  ", not the data set the SET makes.")
     } else {
@@ -277,9 +279,9 @@
 }
 
 # The DATA= a PROC statement names. Without one SAS reads the last data set
-# made, which need not be the one the SET makes, so it counts as _last_.
+# made, which need not be the one the SET makes, so it is NA: unknown.
 .dc_general_data_option <- function(head) {
-  if (!grepl("\\bdata ?= ?[a-z_][a-z0-9_.]*", head)) return("_last_")
+  if (!grepl("\\bdata ?= ?[a-z_][a-z0-9_.]*", head)) return(NA_character_)
   sub("^.*\\bdata ?= ?([a-z_][a-z0-9_.]*).*$", "\\1", head)
 }
 
