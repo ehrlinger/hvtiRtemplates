@@ -37,17 +37,21 @@ metadata passed by `render_job()` would break that: the Render button would neve
 
 A new exported helper returns the decision:
 
-    hvtiRtemplates::show_guide(cfg)   # TRUE or FALSE
+    hvtiRtemplates::show_guide(root)   # TRUE or FALSE
 
-`cfg` is the study config the job already loads. `show_guide()` reads `report_guide` from it and
-`HVTI_TEMPLATE_STRICT` from the environment, by the same rule the edit guard uses for strict. `draft` gives
-`!strict`; `always` gives `TRUE`; `never` gives `FALSE`. A job's setup chunk sets `SHOW_GUIDE <- show_guide(.cfg)`.
+`root` is the study root. `show_guide()` reads `report_guide` from `_study.yml` there with `yaml::read_yaml()`, not
+through `study_config()`, so a study whose config fails an unrelated check still gets an answer, and reads strict from
+`HVTI_TEMPLATE_STRICT` with `.strict_render()`, the rule `stop_here()` uses. `draft` gives `!strict`; `always` gives
+`TRUE`; `never` gives `FALSE`. A study root with no `_study.yml` gets `draft`.
+
+`.job_setup()`, which every template's setup chunk already calls, adds `show_guide = show_guide(root)` to the list it
+returns, so a template reads `.job$show_guide` and its setup chunk does not change.
 
 ### What a note looks like (decided)
 
 A knitr `asis` chunk directly after the figure or table chunk:
 
-    ```{asis, echo = SHOW_GUIDE}
+    ```{asis, echo = .job$show_guide}
     ::: {.callout-tip collapse="true" title="How to read this"}
     **Why it's here.** One sentence.
 
@@ -121,7 +125,7 @@ incident 0.78 to 0.83 across three seeds. They are given as one study's values, 
 - **`show_guide()`**: strict on and off, crossed with `draft`, `always`, `never` and an absent key; a bad value
   errors and names the three.
 - **Coverage**: for each template on an opt-in list (`rhf-fit`, `rhf-explain` in this PR), every chunk labelled
-  `fig-*` or `tbl-*` is followed, before the next code chunk or heading, by an `asis` chunk with `echo = SHOW_GUIDE`
+  `fig-*` or `tbl-*` is followed, before the next code chunk or heading, by an `asis` chunk with `echo = .job$show_guide`
   whose body has the three required labels. The list grows with each rollout PR.
 - **Both modes**: a scaffolded `rhf` pair on a small simulated data set, rendered once as a draft (notes present) and
   once strict (notes absent). If the render is too slow for the suite, the test runs the setup and one guided chunk
