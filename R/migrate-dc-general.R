@@ -276,16 +276,17 @@
                      inline)
 }
 
-# The DATA= a PROC statement names, or nothing.
+# The DATA= a PROC statement names. Without one SAS reads the last data set
+# made, which need not be the one the SET makes, so it counts as _last_.
 .dc_general_data_option <- function(head) {
-  if (!grepl("\\bdata ?= ?[a-z_][a-z0-9_]*", head)) return(character())
-  sub("^.*\\bdata ?= ?([a-z_][a-z0-9_]*).*$", "\\1", head)
+  if (!grepl("\\bdata ?= ?[a-z_][a-z0-9_.]*", head)) return("_last_")
+  sub("^.*\\bdata ?= ?([a-z_][a-z0-9_.]*).*$", "\\1", head)
 }
 
 # Why a skeleton PROC cannot fill its section, or NULL. Only the options and
 # statements the template reproduces are accepted.
 .dc_general_proc_problem <- function(proc, x, code) {
-  head <- sub("\\bdata ?= ?[a-z_][a-z0-9_]*", "", x$head)
+  head <- sub("\\bdata ?= ?[a-z_][a-z0-9_.]*", "", x$head)
   options <- strsplit(trimws(sub(paste0("^proc ", proc), "", head)), " ", fixed = TRUE)[[1L]]
   options <- options[nzchar(options)]
   allowed <- switch(proc, freq = character(), univariate = "freq", corr = c("nosimple", "rank"))

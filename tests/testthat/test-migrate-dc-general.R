@@ -185,8 +185,13 @@ test_that("the data set is selected from the one SET, and a job that changes it 
     expect_match(result$regions[["dc-general-data"]], "EDIT: resolve the registered dataset", fixed = TRUE)
   }
   # A PROC that reads another data set than the SET makes.
-  lines <- sub("proc freq data=built;", "proc freq data=other;", general_sas(), fixed = TRUE)
-  expect_identical(general_choices(general_run(lines))$DATASET, NA_character_)
+  # SAS reads the last data set made when a PROC names none, and a two-level name is another data set.
+  for (proc in c("proc freq data=other;", "proc freq;", "proc freq data=library.built;")) {
+    lines <- sub("proc freq data=built;", proc, general_sas(), fixed = TRUE)
+    result <- general_run(lines)
+    expect_identical(general_choices(result)$DATASET, NA_character_, info = proc)
+    expect_true("dc-general-categorical" %in% names(result$regions), info = proc)
+  }
 })
 
 test_that("an ad hoc job with no skeleton PROC fills nothing but its data set", {

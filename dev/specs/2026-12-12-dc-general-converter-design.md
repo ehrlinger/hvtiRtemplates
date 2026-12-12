@@ -83,7 +83,8 @@ the source line. Each section is judged alone, so a refused `TABLES` list does n
   `NOSIMPLE` and `RANK`, with `VAR`. Any other option or statement (`BY`, `CLASS`, `WEIGHT`,
   `WHERE`, a second `TABLES`) refuses the section.
 - **`DATASET`** is left as `NA_character_` with an `EDIT:` marker when there is not exactly one
-  `SET <libref>.<member>`, when a PROC reads another data set (`DATA=`), or when the member
+  `SET <libref>.<member>`, when a PROC reads another data set (`DATA=`, or no `DATA=`, which
+  reads the last data set made), or when the member
   matches no registered dataset.
 - **A job that changes the data.** Any other DATA-step statement, `%vars`, `%inc` or a
   `filename` line gives the data region an `EDIT:` marker. The R job reads the registered
