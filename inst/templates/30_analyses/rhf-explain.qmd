@@ -202,6 +202,17 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
              col.names = c("Data", ""))
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which forest that is.
+
+**What to look for.** The same patients, intervals and events as the fit job's report.
+
+**Warning signs.** Any difference from the fit job's counts: the forest on disk is not the one you think it is.
+Render the fit job again before reading on.
+:::
+```
+
 ## Discrimination over follow-up
 
 ```{r}
@@ -222,6 +233,22 @@ save_figure(.fig, "rhf-explain-auc-cumulative")
 .fig
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows how well the forest ranks the patients who have had the event by a time above those who
+have not, across follow-up.
+
+**What to look for.** A curve well above 0.5, chance, throughout. Cumulative AUC usually runs high, because by a late
+time it compares patients who died long ago with those still alive.
+
+**Warning signs.** A curve that falls late. Few patients remain at risk then, so the late values are noisy; read the
+early and middle part.
+
+**Method.** AUC(t) is the probability that a patient with the event by time t was given a higher predicted risk than
+one without it. The cumulative version counts every event up to t.
+:::
+```
+
 ```{r}
 #| label: fig-auc-incident
 #| fig-cap: "Incident AUC(t): how well the predicted hazard separates patients who have the event at time t from those
@@ -238,6 +265,22 @@ save_figure(.fig, "rhf-explain-auc-incident")
 .fig
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It asks the sharper question: among the patients still at risk at time t, does the forest rank the
+one who has the event then above the rest?
+
+**What to look for.** A curve above 0.5, usually below the cumulative one. It is the better guide to how useful the
+forest is for a patient being followed now.
+
+**Warning signs.** A curve near 0.5 over a stretch of follow-up: the forest cannot tell who is about to have the event
+there, whatever the cumulative curve says. Values late in follow-up are noisy, as above.
+
+**Method.** The incident version compares the patients with an event at t with those still at risk at t, rather than
+counting every event up to t.
+:::
+```
+
 ```{r}
 #| label: tbl-auc
 #| tbl-cap: "Integrated AUC over follow-up"
@@ -246,6 +289,22 @@ save_figure(.fig, "rhf-explain-auc-incident")
 # time range, so it reads low.
 data.frame(measure = c("Cumulative", "Incident"),
            iAUC = round(c(auc_cum$iAUC.uno, auc_inc$iAUC.uno), 3))
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It sums each curve above into one number, for comparing forests.
+
+**What to look for.** Values to set beside the curves, not in place of them. In one waitlist study (2,325 patients,
+291 deaths) cumulative iAUC was about 0.92 and incident 0.78 to 0.83, depending on the seed and the predictors.
+
+**Warning signs.** A difference between two forests smaller than the spread between seeds of one forest. In that
+study the incident value of one forest moved by up to 0.03 with the seed alone; render with two or three `SEED` values before preferring
+one forest to another on this number.
+
+**Method.** Uno's integrated AUC, weighted over follow-up. Not `iAUC.std`, which reads low when an AUC(t) is missing
+(see the chunk's comment).
+:::
 ```
 
 ## Hazard curves
@@ -273,6 +332,19 @@ save_figure(.fig, "rhf-explain-hazard")
 .fig
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows what the forest predicts along each sampled patient's path through follow-up, as their
+predictors change.
+
+**What to look for.** Which patients' hazard rises, and when, against the others. A rise often follows a change in a
+predictor on that patient's path.
+
+**Warning signs.** Reading a height on this figure as an absolute risk. The paths are not calibrated; see the warning
+at the top of this section.
+:::
+```
+
 ```{r}
 #| label: fig-chf
 #| fig-cap: "Out-of-bag predicted cumulative hazard over follow-up for the same patients, one line per patient."
@@ -280,6 +352,17 @@ save_figure(.fig, "rhf-explain-hazard")
   hvtiPlotR::theme_hv_manuscript(base_size = 12, legend.position = "none")
 save_figure(.fig, "rhf-explain-chf")
 .fig
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** The same patients' paths, summed: the cumulative hazard each has gathered by each time.
+
+**What to look for.** The order of the patients, and where their curves pull apart. Steep stretches are where the
+forest puts the risk.
+
+**Warning signs.** Turning a curve into a survival probability. The calibration warning above applies here too.
+:::
 ```
 
 **These paths are not calibrated probabilities.** No check has yet compared the
@@ -324,10 +407,38 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 .fig
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows which predictors the forest relies on, and whether that changes over follow-up.
+
+**What to look for.** A small top tier that stays near the top in every window. A predictor that matters early and
+fades, or the reverse, is a finding about timing.
+
+**Warning signs.** Reading the order below the first few predictors; it moves with the seed. Reading a missing value
+as unimportant; see the note on NA above.
+
+**Method.** VarPro importance. The forest's splits are turned into rules; for each predictor, the rules that split on
+it are released, and the importance is how much the hazard estimate in those regions changes. It is computed
+separately at each point of follow-up.
+:::
+```
+
 ```{r}
 #| label: tbl-importance
 #| tbl-cap: "VarPro importance of each predictor at each point of follow-up"
 as.data.frame(imp)
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** The numbers behind the figure, by predictor and point of follow-up, for a report or for comparing
+renders.
+
+**What to look for.** The same top tier as the figure, and stable values for it across renders with different seeds.
+
+**Warning signs.** A ranking quoted from one seed. Before a ranking goes into a report, render with two or three
+`SEED` values and keep what holds in all of them.
+:::
 ```
 
 **NA means untested, not unimportant.** A predictor gets NA when no rule in the
@@ -400,6 +511,17 @@ if (length(PD_VARS)) {
 }
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** A partial dependence curve at a point of follow-up rests on the patients at risk there. This table
+says how many, and how many died nearby.
+
+**What to look for.** Enough deaths at each point for the curve there to mean something; a few dozen at least.
+
+**Warning signs.** A point with few deaths. Its curve can take almost any shape; do not read it.
+:::
+```
+
 ```{r}
 #| label: fig-partial
 #| fig-cap: "Partial dependence: the mean predicted hazard at each importance point, as each predictor is set to each
@@ -457,6 +579,24 @@ if (length(PD_VARS)) {
   save_figure(.fig, "rhf-explain-partial")
   .fig
 }
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows the shape of each named predictor's effect on the predicted hazard, at several points of
+follow-up.
+
+**What to look for.** The shape: flat, a threshold, or a steady rise or fall, and the window where it shows. A flat
+stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss.
+
+**Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
+correlated with another in the forest: its curve shows only what the other leaves unexplained, so drop one and refit
+before calling an effect absent. Windows with few deaths (the table above).
+
+**Method.** Each grid value is set on every interval of a sample of patients, the forest predicts their hazard, and
+the predictions are averaged at each point of follow-up over the patients at risk there. The curve is marginal: it
+says nothing about two predictors acting together.
+:::
 ```
 
 ```{r}

@@ -1,7 +1,7 @@
 # The coverage check for the reading notes (dev/specs/2026-12-12-report-guide-design.md).
 # A template is added to GUIDED_TEMPLATES in the pull request that writes its notes.
 
-GUIDED_TEMPLATES <- list(c("rhf", "fit"))  # nolint: object_name_linter.
+GUIDED_TEMPLATES <- list(c("rhf", "fit"), c("rhf", "explain"))  # nolint: object_name_linter.
 
 GUIDE_PARTS <- c("**Why it's here.**", "**What to look for.**", "**Warning signs.**")  # nolint: object_name_linter.
 
