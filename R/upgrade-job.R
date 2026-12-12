@@ -584,6 +584,10 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     above <- if (n$block_start < n$start) n$block_start:(n$start - 1L) else integer()
     own <- if (o$note_start < o$start) o$note_start:(o$start - 1L) else integer()
     own <- own[grepl("^\\s*#", old[own])]
+    # A migration region's marker is the template's, never the study's: the
+    # current template places its own, and the archive lacks a marker added
+    # since the last bump, so it would otherwise be carried as a comment.
+    own <- own[!grepl("^\\s*# MIGRATE-(BEGIN|END): ", old[own])]
     if (o$chunk %in% merged) {
       # A merged chunk has the study's comments already, where the study wrote
       # them: they are named for review, and not written a second time.

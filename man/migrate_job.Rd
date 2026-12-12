@@ -73,7 +73,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
+\code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
 templates, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
@@ -152,6 +152,15 @@ so \verb{\%MACRO HMMODEL} is listed for review, with the candidates it offered
 each phase as TemporalHazard's translator reads them, for comparison with
 \code{hm}'s selection runner. Start/stop rows (\verb{_TVC=1}), a fraction of the
 rows, a test run or a study copy of the macro migrates nothing.
+The \code{dc-general} converter reads the \verb{/* banner */}-grouped lists of
+the job's \verb{PROC FREQ} \code{TABLES}, \verb{PROC UNIVARIATE} \code{VAR} and
+\verb{PROC CORR} \code{VAR} statements into \code{CATEGORICAL}, \code{CONTINUOUS} and
+\code{CORR_VARS}, one group per banner, and \code{DATASET} from the one
+\verb{SET <libref>.<member>}. A PROC inside \verb{\%macro freq}, \code{cdfs} or \code{corr}
+fills its section only when the job calls the macro, since the SAS
+template defines them without calling them. \code{ID_COL} stays \code{NULL}. A
+list with an option, statement or term the template does not reproduce
+keeps its marker, and a DATA step that changes the data marks \code{DATASET}.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its

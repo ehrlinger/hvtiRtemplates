@@ -67,7 +67,9 @@ Edit these values for this study before rendering.
 # "built" is the study's built dataset, whatever its file is called. A file name
 # with its extension, such as "match_set.rds", reads an unregistered file from
 # the study's datasets folder, and marks the report a draft.
+# MIGRATE-BEGIN: dc-general-data
 DATASET <- "built"
+# MIGRATE-END: dc-general-data
 
 # EDIT: a named subset of the study dataset, such as the CABG patients alone,
 # saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
@@ -118,22 +120,28 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: dc-general-categorical
 # EDIT: grouped categorical variables. Each name is a section heading, in this
 # order. Carry the /* Demography */ banners across from the SAS %macro freq
 # tables list. Missing values are tabulated as their own level (missprint).
 CATEGORICAL <- list(
   Demography = c("female")
 )
+# MIGRATE-END: dc-general-categorical
 
+# MIGRATE-BEGIN: dc-general-continuous
 # EDIT: continuous variables, grouped the same way (the SAS %macro cdfs var
 # list).
 CONTINUOUS <- list(
   Demography = c("age")
 )
+# MIGRATE-END: dc-general-continuous
 
+# MIGRATE-BEGIN: dc-general-corr
 # EDIT: variables for the pairwise correlation sweep (SAS proc corr nosimple
 # rank). Defaults to every continuous variable; character() skips the section.
 CORR_VARS <- unlist(CONTINUOUS, use.names = FALSE)
+# MIGRATE-END: dc-general-corr
 
 # EDIT: leave NULL for most jobs. A column name (the SAS job used id ccfid) lists
 # the extreme values with it on the console, on stderr(), so a value can be looked
