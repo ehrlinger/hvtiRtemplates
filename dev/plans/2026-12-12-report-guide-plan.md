@@ -404,9 +404,9 @@ After `tbl-data`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** It records which data this job read and how many rows came through, before anything is changed.
+**Why it's here.** It records which data this job read and how many rows and patients came through.
 
-**What to look for.** Patients, intervals and events that match the model this forest is compared with. If a HAZARD
+**What to look for.** Rows and patients that match the model this forest is compared with. If a HAZARD
 or Cox model on the same dataset reports its rows, the counts here should agree with it, or differ by rows you can
 name.
 
@@ -446,10 +446,11 @@ looks easier to predict than it is.
 are carried forward and a new measurement starts the last interval.
 
 **Warning signs.** Far more change among events than among the censored, above all in the predictors named above the
-table. Check when those values became available before trusting the fit; `LOOKAHEAD = "reset"` is the fallback.
+table. Check when those values became available before trusting the fit. `LOOKAHEAD = "reset"` grows the forest without those late
+changes, as a sensitivity check beside this one, not as a correction.
 
-**Method.** A final interval is a patient's last row. It counts as changed when any predictor differs from the row
-before. `LOOKAHEAD_INTERVAL`, when set, keeps only final intervals of that length.
+**Method.** A final interval is the last row of a patient with more than one. It counts as changed when any predictor
+differs from the row before. `LOOKAHEAD_INTERVAL`, when set, keeps only final intervals of about that length.
 :::
 ```
 ````
@@ -466,7 +467,7 @@ figure is the evidence for the size the forest was grown at.
 The chosen size sits at the minimum.
 
 **Warning signs.** A minimum at either end of the range: the best size may lie outside it, so widen the search. A flat
-curve: tree size hardly matters here, and the forest is likely finding little signal.
+curve: tree size hardly matters here, and the forest may be finding little signal.
 
 **Method.** `tune.treesize.rhf()` grows forests over a grid of tree sizes and scores each by out-of-bag risk, the
 loss on the patients each tree did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this
