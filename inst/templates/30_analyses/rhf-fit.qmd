@@ -289,6 +289,19 @@ if (length(.chr)) {
 }
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It records which data this job read and how many rows came through, before anything is changed.
+
+**What to look for.** Patients, intervals and events that match the model this forest is compared with. If a HAZARD
+or Cox model on the same dataset reports its rows, the counts here should agree with it, or differ by rows you can
+name.
+
+**Warning signs.** A count that differs from the comparison model with no reason you can give. Find the reason before
+reading anything further down: every later number rests on these rows.
+:::
+```
+
 ## Cleanup before the fit
 
 Every change this job makes to the rows happens here, before the forest sees
@@ -337,6 +350,19 @@ d <- .cp$data
 knitr::kable(.cp$counts, col.names = c("Rows", ""))
 ```
 
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** A hazard forest needs clean counting-process rows: no overlaps, no interval of zero length, an event
+only on a patient's last interval. This table counts what the checks found and what `REPAIR` changed.
+
+**What to look for.** Nothing repaired, or a few rows, none of them carrying an event. Gaps between intervals are
+allowed and only counted.
+
+**Warning signs.** A repair that touches an event row, or many repairs. Those are problems in the dataset build, and
+belong fixed there; a repair is a draft's, and a final render refuses it.
+:::
+```
+
 ```{r}
 #| label: repair
 #| results: asis
@@ -376,6 +402,23 @@ if (LOOKAHEAD == "reset" && length(.final)) {
   cat(length(.final), " final intervals given the predictors of the interval before (LOOKAHEAD = \"reset\").\n", sep = "")
 }
 knitr::kable(.lookahead, col.names = c("Final interval", "Checked", "A predictor changes"))
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** A predictor that changes on a patient's final interval may have been measured after the interval
+began. If it was measured because the patient was deteriorating, the forest learns from the future, and the event
+looks easier to predict than it is.
+
+**What to look for.** Similar proportions among events and among the censored. Some change is expected when values
+are carried forward and a new measurement starts the last interval.
+
+**Warning signs.** Far more change among events than among the censored, above all in the predictors named above the
+table. Check when those values became available before trusting the fit; `LOOKAHEAD = "reset"` is the fallback.
+
+**Method.** A final interval is a patient's last row. It counts as changed when any predictor differs from the row
+before. `LOOKAHEAD_INTERVAL`, when set, keeps only final intervals of that length.
+:::
 ```
 
 ## Forest
@@ -452,6 +495,23 @@ if (!is.null(tuned)) {
   save_figure(.fig, "rhf-fit-tuning")
   .fig
 }
+```
+
+```{asis, echo = .job$show_guide}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** Tree size, the number of terminal nodes, is the setting a hazard forest is most sensitive to. This
+figure is the evidence for the size the forest was grown at.
+
+**What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
+The chosen size sits at the minimum.
+
+**Warning signs.** A minimum at either end of the range: the best size may lie outside it, so widen the search. A flat
+curve: tree size hardly matters here, and the forest is likely finding little signal.
+
+**Method.** `tune.treesize.rhf()` grows forests over a grid of tree sizes and scores each by out-of-bag risk, the
+loss on the patients each tree did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this
+figure is not drawn.
+:::
 ```
 
 ```{r}
