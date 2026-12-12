@@ -71,7 +71,9 @@
     if (!dir.exists(d)) dir.create(d, recursive = TRUE)
     file.path(d, file)
   }
-  list(root = root, set_path = set_path, run = run, notice = knitr::asis_output(notice), progress = progress)
+  # Whether the reading notes after each figure and table appear: each note's asis chunk takes this as its echo.
+  list(root = root, set_path = set_path, run = run, notice = knitr::asis_output(notice), progress = progress,
+       show_guide = show_guide(root))
 }
 
 # add_job() writes SUBJECT and TYPE from the same values it put in the file's

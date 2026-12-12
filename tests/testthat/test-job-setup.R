@@ -6,7 +6,7 @@
 test_that(".job_setup() finds the study root and returns the root, set_path() and the run record", {
   fx <- setup_fixture()
   r <- run_setup()
-  expect_named(r$job, c("root", "set_path", "run", "notice", "progress"))
+  expect_named(r$job, c("root", "set_path", "run", "notice", "progress", "show_guide"))
   expect_null(r$job$progress("iteration"))
   expect_identical(normalizePath(r$job$root), normalizePath(fx$root))
   expect_true(is.function(r$job$set_path))
@@ -271,4 +271,10 @@ test_that("the draft banner says a marker is cleared by deleting it, even when i
     utils::capture.output(expect_error(hvtiRtemplates:::.guard_edits(show_source = show), rule, fixed = TRUE),
                           type = "message")
   }
+})
+
+test_that(".job_setup() returns show_guide(), on in a draft and off in a final render", {
+  setup_fixture()
+  withr::with_envvar(c(HVTI_TEMPLATE_STRICT = NA), expect_true(run_setup()$job$show_guide))
+  withr::with_envvar(c(HVTI_TEMPLATE_STRICT = "1"), expect_false(run_setup()$job$show_guide))
 })
