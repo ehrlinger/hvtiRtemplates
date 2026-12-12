@@ -525,7 +525,7 @@ After `tbl-data`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which data.
+**Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which data it was grown on.
 
 **What to look for.** The same identifier, selection and rows as the fit job's report.
 
@@ -656,7 +656,7 @@ After `tbl-importance`:
 **Why it's here.** The numbers behind the figure, by predictor and point of follow-up, for a report or for comparing
 renders.
 
-**What to look for.** The same top tier as the figure, and the same top tier across seeds.
+**What to look for.** The same top tier as the figure, holding across seeds.
 
 **Warning signs.** A ranking quoted from one seed. Before a ranking goes into a report, render with two or three
 `SEED` values and keep what holds in all of them.
