@@ -7,7 +7,7 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
+#' `dc-trends`, `dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
 #' templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
@@ -86,6 +86,15 @@
 #' each phase as TemporalHazard's translator reads them, for comparison with
 #' `hm`'s selection runner. Start/stop rows (`_TVC=1`), a fraction of the
 #' rows, a test run or a study copy of the macro migrates nothing.
+#' The `dc-general` converter reads the `/* banner */`-grouped lists of
+#' the job's `PROC FREQ` `TABLES`, `PROC UNIVARIATE` `VAR` and
+#' `PROC CORR` `VAR` statements into `CATEGORICAL`, `CONTINUOUS` and
+#' `CORR_VARS`, one group per banner, and `DATASET` from the one
+#' `SET <libref>.<member>`. A PROC inside `%macro freq`, `cdfs` or `corr`
+#' fills its section only when the job calls the macro, since the SAS
+#' template defines them without calling them. `ID_COL` stays `NULL`. A
+#' list with an option, statement or term the template does not reproduce
+#' keeps its marker, and a DATA step that changes the data marks `DATASET`.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -455,6 +464,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rgfup" = ".migrate_dc_gfup",
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
+    "dc\rgeneral" = ".migrate_dc_general",
     "ac\r" = ".migrate_ac",
     "hz\r" = ".migrate_hz",
     "hm\r" = ".migrate_hm",
