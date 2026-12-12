@@ -206,9 +206,9 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which forest that is.
 
-**What to look for.** The same patients, intervals and events as the fit job's report.
+**What to look for.** The same identifier, selection and rows as the fit job's report.
 
-**Warning signs.** Any difference from the fit job's counts: the forest on disk is not the one you think it is.
+**Warning signs.** Any difference from the fit job's report: the forest on disk is not the one you think it is.
 Render the fit job again before reading on.
 :::
 ```
@@ -299,8 +299,8 @@ data.frame(measure = c("Cumulative", "Incident"),
 291 deaths) cumulative iAUC was about 0.92 and incident 0.78 to 0.83, depending on the seed and the predictors.
 
 **Warning signs.** A difference between two forests smaller than the spread between seeds of one forest. In that
-study the incident value of one forest moved by up to 0.03 with the seed alone; render with two or three `SEED` values before preferring
-one forest to another on this number.
+study the incident value of one forest moved by up to 0.03 with the seed alone; render with two or three `SEED` values before
+preferring one forest to another on this number.
 
 **Method.** Uno's integrated AUC, weighted over follow-up. Not `iAUC.std`, which reads low when an AUC(t) is missing
 (see the chunk's comment).
@@ -341,7 +341,7 @@ predictors change.
 predictor on that patient's path.
 
 **Warning signs.** Reading a height on this figure as an absolute risk. The paths are not calibrated; see the warning
-at the top of this section.
+below these figures.
 :::
 ```
 
@@ -361,7 +361,7 @@ save_figure(.fig, "rhf-explain-chf")
 **What to look for.** The order of the patients, and where their curves pull apart. Steep stretches are where the
 forest puts the risk.
 
-**Warning signs.** Turning a curve into a survival probability. The calibration warning above applies here too.
+**Warning signs.** Turning a curve into a survival probability. The calibration warning below applies here too.
 :::
 ```
 
@@ -415,7 +415,7 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 fades, or the reverse, is a finding about timing.
 
 **Warning signs.** Reading the order below the first few predictors; it moves with the seed. Reading a missing value
-as unimportant; see the note on NA above.
+as unimportant; see the note on NA below the table.
 
 **Method.** VarPro importance. The forest's splits are turned into rules; for each predictor, the rules that split on
 it are released, and the importance is how much the hazard estimate in those regions changes. It is computed
