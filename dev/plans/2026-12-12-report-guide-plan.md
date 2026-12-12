@@ -466,12 +466,13 @@ figure is the evidence for the size the forest was grown at.
 **What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
 The chosen size sits at the minimum.
 
-**Warning signs.** A minimum at either end of the range: the best size may lie outside it, so widen the search. A flat
-curve: tree size hardly matters here, and the forest may be finding little signal.
+**Warning signs.** A minimum at either end of the range. The search sets no bounds, and the upper end is limited by
+the number of events, so a minimum there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
+and compare. A flat curve: tree size hardly matters here, and the forest may be finding little signal.
 
-**Method.** `tune.treesize.rhf()` grows forests over a grid of tree sizes and scores each by out-of-bag risk, the
-loss on the patients each tree did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this
-figure is not drawn.
+**Method.** `tune.treesize.rhf()` runs a golden-section search for the tree size, from a lower bound up to an upper
+bound set by the number of events. It scores each size it tries by out-of-bag risk, the loss on the patients each tree
+did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this figure is not drawn.
 :::
 ```
 ````
@@ -546,8 +547,8 @@ have not, across follow-up.
 **What to look for.** A curve well above 0.5, chance, throughout. Cumulative AUC usually runs high, because by a late
 time it compares patients who died long ago with those still alive.
 
-**Warning signs.** A curve that falls late. Few patients remain at risk then, so the late values are noisy; read the
-early and middle part.
+**Warning signs.** A curve that falls late is usually noise from the few patients left at risk. It needs attention only
+if the fall starts while many patients are still at risk.
 
 **Method.** AUC(t) is the probability that a patient with the event by time t was given a higher predicted risk than
 one without it. The cumulative version counts every event up to t.
@@ -580,7 +581,7 @@ After `tbl-auc`:
 ````markdown
 ```{asis, echo = .job$show_guide}
 ::: {.callout-tip collapse="true" title="How to read this"}
-**Why it's here.** It sums each curve above into one number, for comparing forests.
+**Why it's here.** It averages each curve over follow-up into one number, for comparing forests.
 
 **What to look for.** Values to set beside the curves, not in place of them. In one waitlist study (2,325 patients,
 291 deaths) cumulative iAUC was about 0.92 and incident 0.78 to 0.83, depending on the seed and the predictors.

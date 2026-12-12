@@ -506,12 +506,13 @@ figure is the evidence for the size the forest was grown at.
 **What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
 The chosen size sits at the minimum.
 
-**Warning signs.** A minimum at either end of the range: the best size may lie outside it, so widen the search. A flat
-curve: tree size hardly matters here, and the forest may be finding little signal.
+**Warning signs.** A minimum at either end of the range. The search sets no bounds, and the upper end is limited by
+the number of events, so a minimum there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
+and compare. A flat curve: tree size hardly matters here, and the forest may be finding little signal.
 
-**Method.** `tune.treesize.rhf()` grows forests over a grid of tree sizes and scores each by out-of-bag risk, the
-loss on the patients each tree did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this
-figure is not drawn.
+**Method.** `tune.treesize.rhf()` runs a golden-section search for the tree size, from a lower bound up to an upper
+bound set by the number of events. It scores each size it tries by out-of-bag risk, the loss on the patients each tree
+did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this figure is not drawn.
 :::
 ```
 

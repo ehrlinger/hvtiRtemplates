@@ -854,4 +854,5 @@ A study chooses when they appear with one key in `_study.yml`:
 - `report_guide: never`: in none.
 
 A note that is off is left out of the report, not hidden in it. Jobs scaffolded before the notes existed render as
-before; a study gets them when it next scaffolds a job.
+before; a study gets them when it next scaffolds a job. `upgrade_job()` also brings the notes into an existing job. An
+upgrade replaces a note the study has edited; the old text stays in the archived `.pre-upgrade` copy.
