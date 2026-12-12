@@ -1,7 +1,7 @@
 # A note is a knitr asis chunk whose echo is .job$show_guide. The asis engine
 # writes its body when echo is TRUE and nothing when it is FALSE, so a final
-# report carries no trace of the note. The design is
-# dev/specs/2026-12-12-report-guide-design.md.
+# report carries no trace of the note. The design is in the spec
+# report-guide-design, under dev/specs.
 
 test_that("an asis note is written when show_guide is TRUE and left out when it is FALSE", {
   note <- c("```{asis, echo = .job$show_guide}",
@@ -43,4 +43,26 @@ test_that("every figure and table in a guided template has a complete note", {
     path <- template_path(t[[1L]], qualifier = t[[2L]])
     expect_identical(guide_note_gaps(readLines(path, warn = FALSE)), character(), info = basename(path))
   }
+})
+
+test_that("a Quarto render shows the note in a draft, and leaves it out of a final render or when report_guide is never", {
+  skip_on_cran()
+  testthat::skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available(), "Quarto is not installed")
+  root <- withr::local_tempdir()
+  job <- file.path(root, "note.qmd")
+  writeLines(c("---", "format: html", "---", "",
+               "```{r}", paste0(".job <- list(show_guide = hvtiRtemplates::show_guide(\"", root, "\"))"), "```", "",
+               "```{asis, echo = .job$show_guide}",
+               "::: {.callout-tip collapse=\"true\" title=\"How to read this\"}",
+               "**Why it's here.** a-marker-only-the-note-has", ":::", "```"), job)
+  rendered <- function(guide, strict) {
+    writeLines(c("study_name: synthetic", guide), file.path(root, "_study.yml"))
+    withr::with_envvar(c(HVTI_TEMPLATE_STRICT = strict), quarto::quarto_render(job, execute_dir = root, quiet = TRUE))
+    html <- paste(readLines(file.path(root, "note.html"), warn = FALSE), collapse = "\n")
+    grepl("a-marker-only-the-note-has", html, fixed = TRUE)
+  }
+  expect_true(rendered(character(), strict = NA))
+  expect_false(rendered(character(), strict = "true"))
+  expect_false(rendered("report_guide: never", strict = NA))
 })

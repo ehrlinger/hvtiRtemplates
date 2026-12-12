@@ -928,9 +928,11 @@ test_that("a chunk is labeled edit- exactly when it holds an EDIT marker", {
     src <- readLines(f, warn = FALSE)
     # The parser below reads only ```{r} and a bare ``` close. Any other fence
     # (indented, four backticks, {R}, a label in the header) would let a marker
-    # slip past it silently, so an unrecognized fence fails here instead.
+    # slip past it silently, so an unrecognized fence fails here instead. A
+    # reading note opens with the one asis header below; it holds prose, never a
+    # marker, and closes with a bare ``` like an R chunk.
     fences <- grep("^\\s*`{3,}", src)
-    odd <- fences[!src[fences] %in% c("```{r}", "```")]
+    odd <- fences[!src[fences] %in% c("```{r}", "```", "```{asis, echo = .job$show_guide}")]
     if (length(odd)) {
       fail(paste0(basename(f), " has a fence this test cannot read at line(s) ", paste(odd, collapse = ", ")))
       next
