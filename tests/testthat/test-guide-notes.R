@@ -52,7 +52,9 @@ test_that("a Quarto render shows the note in a draft, and leaves it out of a fin
   root <- withr::local_tempdir()
   job <- file.path(root, "note.qmd")
   writeLines(c("---", "format: html", "---", "",
-               "```{r}", paste0(".job <- list(show_guide = hvtiRtemplates::show_guide(\"", root, "\"))"), "```", "",
+               # deparse() of a forward-slash path: a Windows temp path's backslashes would be escapes in R source.
+               "```{r}", paste0(".job <- list(show_guide = hvtiRtemplates::show_guide(",
+                                deparse(normalizePath(root, winslash = "/")), "))"), "```", "",
                "```{asis, echo = .job$show_guide}",
                "::: {.callout-tip collapse=\"true\" title=\"How to read this\"}",
                "**Why it's here.** a-marker-only-the-note-has", ":::", "```"), job)

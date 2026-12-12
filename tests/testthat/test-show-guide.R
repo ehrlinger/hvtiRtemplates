@@ -45,3 +45,10 @@ test_that("root must be one path", {
   expect_error(show_guide(NA_character_), "one path")
   expect_error(show_guide(1), "one path")
 })
+
+test_that("only the report_guide key counts, and a _study.yml that is not key: value pairs stops", {
+  withr::with_envvar(c(HVTI_TEMPLATE_STRICT = NA), expect_true(show_guide(guide_root("report_guidelines: never"))))
+  root <- withr::local_tempdir()
+  writeLines("just one word", file.path(root, "_study.yml"))
+  expect_error(show_guide(root), "key: value pairs")
+})

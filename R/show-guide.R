@@ -36,7 +36,11 @@ show_guide <- function(root) {
     stop("show_guide(): `root` must be the study root, one path.", call. = FALSE)
   }
   file <- file.path(root, "_study.yml")
-  mode <- if (file.exists(file)) yaml::read_yaml(file)$report_guide else NULL
+  cfg <- if (file.exists(file)) yaml::read_yaml(file) else NULL
+  if (!is.null(cfg) && !is.list(cfg)) {
+    stop("show_guide(): ", file, " must hold key: value pairs.", call. = FALSE)
+  }
+  mode <- cfg[["report_guide"]]
   if (is.null(mode)) mode <- "draft"
   if (!is.character(mode) || length(mode) != 1L || !mode %in% c("draft", "always", "never")) {
     stop("show_guide(): report_guide in ", file, " must be draft, always or never, not ",
