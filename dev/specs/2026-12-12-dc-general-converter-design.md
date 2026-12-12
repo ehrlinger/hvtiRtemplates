@@ -119,3 +119,13 @@ every later section's marker. An unclosed banner, a name before the first banner
 `:` list and a `BY` statement each refuse their section. Bare PROCs migrate. A name missing from
 the registered data keeps a marker. A subsetting DATA step marks the data region. An ad hoc job
 fills nothing.
+
+## `upgrade_job()` and new markers
+
+`upgrade_job()` reads a comment line above a choice as the study's own when it appears in no
+archived text of the template (`inst/extdata/template-history.rds`) and not in the template's
+block above that choice. A marker pair added to a template is in no archived text until the next
+bump rebuilds the archive. Before this change, a `dc-general` job scaffolded from `main` was
+rewritten with each `# MIGRATE-END` line moved below the next choice's comment. `.upgrade_lines()`
+now never carries a `# MIGRATE-BEGIN` or `# MIGRATE-END` line as the study's: the current template
+places its own.

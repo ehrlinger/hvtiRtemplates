@@ -980,3 +980,14 @@ test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
   expect_null(moved$u$reset)
   expect_identical(grep("^FINISHED <- ", moved$u$lines, value = TRUE), "FINISHED <- TRUE")
 })
+
+test_that("a migration marker the archive lacks is the template's, not a study comment", {
+  # A marker pair added to a template since the last bump is in no archived
+  # text, so the prose list cannot vouch for it.
+  new <- c("```{r}", "#| label: edit-study-choices", "# MIGRATE-BEGIN: x", "A <- 1", "# MIGRATE-END: x", "",
+           "# The B choice.", "B <- 2", "```")
+  old <- sub("^A <- 1$", "A <- 3", new)
+  out <- hvtiRtemplates:::.upgrade_lines(old, new, list("edit-study-choices" = "The B choice."))
+  expect_identical(out$lines, old)
+  expect_length(unlist(out$comments), 0L)
+})

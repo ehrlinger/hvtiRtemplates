@@ -6,3 +6,8 @@
   nothing. A list with an option, statement or term the template does not reproduce keeps its
   `EDIT:` marker, as do a column missing from the registered data and a DATA step that changes the
   data. `dc-general.qmd` gains the marker pairs the converter fills.
+
+* `upgrade_job()` no longer carries a template's `# MIGRATE-BEGIN` or `# MIGRATE-END` line as the
+  study's own comment. A job scaffolded after a template gained a marker pair, and before the next
+  release rebuilt the template archive, was rewritten with the marker displaced above the next
+  choice instead of being left as current.
