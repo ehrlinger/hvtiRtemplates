@@ -71,3 +71,23 @@ Synthetic SAS only: a plain migration fills both files and the runner parses; sp
 other than `PHREG` and the shared refusals; each model refusal above; an event coded 0/2 or as text; a time
 the DATA steps made; columns as the dataset spells them. Mutation checks on the censoring, event and
 offered-column rules.
+
+## Checked against real jobs
+
+On 2026-12-13 a scan on the server listed every `.sas` file under `/studies` that calls `%bootreg` with `PROC=PHREG`
+(149 files), and every job named `bc.*` (117, most of them the same files). Each of the 149 calls went through the
+converter's call reader. No job was copied into this repository, and nothing ran against the share.
+
+- **92 calls migrate (62%).** Every one censors on `(0)` alone. 69 of the events are named `dead`. No call sets
+  a positive `SEED=`, so every runner takes the template's seed. 75 calls read `IN=training`, a dataset the job
+  makes, so their model gets the `EDIT:` line asking the author to confirm the columns and that `EVENT` is 0/1.
+- **25 calls fit a fixed model (`FIXED=1`).** The macro then skips selection and fits every candidate in each
+  replicate. The runner always selects stepwise, so these are refused. `boot_select(select = "none")` could
+  express them, but the bag a fixed model makes is not a screen. Whether `bc` should offer that is a separate
+  decision, and it applies to `bl` and `br` as well.
+- **25 calls force terms in (`INCLUDE=` 20 to 25).** The runner offers no forced terms, so these are refused.
+- **7 are refused for other reasons:** an empty second positional argument (2) and a `SELECTION=` keyword the
+  macro does not take (1), both of which stop SAS; a `(start, stop)` time; `TEST=3`; a call with no model; and
+  a model with options after `/`.
+
+No call took a refusal this design does not expect, and no call reads into a wrong value.
