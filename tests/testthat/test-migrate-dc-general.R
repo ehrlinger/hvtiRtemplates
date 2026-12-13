@@ -111,7 +111,11 @@ test_that("bare PROCs outside any macro migrate", {
 
 test_that("a list the converter cannot read exactly refuses its section alone", {
   cases <- list(
-    unclosed = c("tables", "   /* Demographic *", "   female", "   /* Symptoms */", "   hx_chf", "  ;"),
+    spans = c("tables", "   /* Demographic *", "   female", "   /* Symptoms */", "   hx_chf", "  ;"),
+    box_rule = c("tables", "   /********/", "   female", "  ;"),
+    all = c("tables", "   /* Demographic */", "   _all_", "  ;"),
+    missing = c("tables", "   /* Demographic */", "   female / missing", "  ;"),
+    same_label = c("tables", "   /* Core health */", "   female", "   /* Core - health */", "   hx_chf", "  ;"),
     crosstab = c("tables", "   /* Demographic */", "   female*race_grp", "  ;"),
     prefix = c("tables", "   /* Demographic */", "   hx_:", "  ;"),
     option = c("tables", "   /* Demographic */", "   female / chisq", "  ;"),
@@ -127,9 +131,70 @@ test_that("a list the converter cannot read exactly refuses its section alone", 
   result <- general_run(general_sas(freq = c("tables female", "   /* Demographic */", "   race_grp", "  ;")))
   expect_false("dc-general-categorical" %in% names(result$regions))
   expect_true(any(grepl("^tables female", result$unresolved$text) & grepl("Not migrated", result$unresolved$reason)))
-  # missprint is what the template draws anyway.
-  result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", "   female / missprint", "  ;")))
+  # missprint is what the template draws anyway, and nocum changes nothing it shows.
+  for (option in c("missprint", "nocum")) {
+    result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", paste("   female /", option), "  ;")))
+    expect_identical(general_choices(result)$CATEGORICAL, list(Demographic = "female"), info = option)
+  }
+  # The reason is fixed text: the report masks the source excerpt, not the reason.
+  result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", "   female*race_grp", "  ;")))
+  expect_false(any(grepl("race_grp", result$unresolved$reason, fixed = TRUE)))
+})
+
+test_that("an unclosed banner swallows the rest of the job, so nothing after it fills", {
+  result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", "   female", "   /* Symptoms", "  ;")))
+  expect_false(any(c("dc-general-categorical", "dc-general-continuous") %in% names(result$regions)))
+})
+
+test_that("a VAR list takes no TABLES options", {
+  result <- general_run(general_sas(cdfs = c("var", "   /* Demographic */", "   age / nocum", "  ;")))
+  expect_false("dc-general-continuous" %in% names(result$regions))
+  result <- general_run(general_sas(corr = c("var", "   age / missprint", "  ;")))
+  expect_false("dc-general-corr" %in% names(result$regions))
+})
+
+test_that("a banner that reads as a commented-out variable keeps a marker, and a boxed banner is read for its words", {
+  result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", "   female", "   /* race_grp */",
+                                             "   hx_chf", "  ;")))
+  expect_match(result$regions[["dc-general-categorical"]], "EDIT: a banner reads as a variable commented out; check the SAS: race_grp")
+  result <- general_run(general_sas(freq = c("tables", "   /**** Demographic ****/", "   female", "  ;")))
   expect_identical(general_choices(result)$CATEGORICAL, list(Demographic = "female"))
+})
+
+test_that("an identifier in a list keeps a marker", {
+  result <- general_run(general_sas(freq = c("tables", "   /* Demographic */", "   female ccfid", "  ;")))
+  expect_match(result$regions[["dc-general-categorical"]], "EDIT: identifies patients.*ccfid")
+})
+
+test_that("CORR_VARS is empty and marked when SAS ran no PROC CORR", {
+  result <- general_run(general_sas(calls = c("%freq;", "%cdfs;")))
+  expect_identical(general_choices(result)$CORR_VARS, character(0))
+  expect_match(result$regions[["dc-general-corr"]], "EDIT: SAS ran no PROC CORR", fixed = TRUE)
+})
+
+test_that("two skeleton PROCs for one section keep its marker", {
+  lines <- general_sas(extra = c("proc freq data=built;", "tables", "   /* Other */", "   hx_chf", "  ;", "run;"))
+  result <- general_run(lines)
+  expect_false("dc-general-categorical" %in% names(result$regions))
+  expect_true(any(grepl("more than one PROC FREQ ran", result$unresolved$reason, fixed = TRUE)))
+})
+
+test_that("macro calls are read in order, through a wrapper and with arguments, and %IF stops the sections", {
+  # A call before its definition runs nothing.
+  lines <- general_sas(calls = "%cdfs;")
+  lines <- c(lines[1:5], "%freq;", lines[-(1:5)])
+  result <- general_run(lines)
+  expect_false("dc-general-categorical" %in% names(result$regions))
+  expect_true("dc-general-continuous" %in% names(result$regions))
+  # A wrapper, and a call with an empty argument list.
+  env <- general_choices(general_run(general_sas(calls = c("%macro all;", "%freq;", "%mend;", "%all;", "%cdfs();"))))
+  expect_identical(env$CATEGORICAL, list(Demographic = c("female", "race_grp"), `Cardiac comorbidity` = "hx_chf"))
+  expect_identical(names(env$CONTINUOUS), c("Demographic", "Procedure"))
+  # %IF decides at run time what SAS sees.
+  result <- general_run(general_sas(calls = c("%macro all;", "%if &run %then %do;", "%freq;", "%end;", "%mend;",
+                                              "%all;", "%cdfs;")))
+  expect_identical(names(result$regions), "dc-general-data")
+  expect_match(result$regions[["dc-general-data"]], "EDIT: resolve the registered dataset", fixed = TRUE)
 })
 
 test_that("a univariate option or a corr list the template cannot reproduce refuses that section", {
@@ -164,11 +229,17 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   expect_false(grepl("EDIT:", result$regions[["dc-general-data"]], fixed = TRUE))
 
   for (data in list(c("data built; set library.built;", "  if age > 45;"),
-                    c("data built; set library.built;", "  filename vars \"vars.sas\"; %inc vars; %vars;"))) {
+                    c("data built; set library.built;", "  filename vars \"vars.sas\"; %inc vars; %vars;"),
+                    c("data built; set library.built;", "  %include \"vars.sas\";"),
+                    c("data built; set library.built;", "  %let cut = 45; %fixup; if age > 45;"),
+                    c("options obs=10;", "data built; set library.built;"),
+                    c("data built; set library.built;", "run;", "proc sort data=built nodupkey; by female; run;"),
+                    c("data built; set library.built;", "run;", "data scratch work.built; set built; if age > 45; run;"))) {
     result <- general_run(general_sas(data = data))
-    expect_identical(general_choices(result)$DATASET, "built")
-    expect_match(result$regions[["dc-general-data"]], "EDIT: the SAS job changed its data", fixed = TRUE)
-    expect_true(any(grepl("changed the data", result$unresolved$reason, fixed = TRUE)))
+    expect_identical(general_choices(result)$DATASET, "built", info = paste(data, collapse = " "))
+    expect_match(result$regions[["dc-general-data"]], "EDIT: the SAS job changed its data", fixed = TRUE,
+                 info = paste(data, collapse = " "))
+    expect_true(any(grepl("changed the data|limits the rows", result$unresolved$reason)), info = paste(data, collapse = " "))
   }
 
   # The template's confidence-interval example writes another data set.
@@ -179,6 +250,7 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   expect_true(any(grepl("Not migrated", result$unresolved$reason, fixed = TRUE)))
 
   for (data in list("data built; set library.unknown_member;", "data built; set built2;",
+                    "data built; set external.built;",
                     c("data built; set library.built;", "data more; set library.complete_cases;"))) {
     result <- general_run(general_sas(data = data))
     expect_identical(general_choices(result)$DATASET, NA_character_, info = paste(data, collapse = " "))
@@ -186,6 +258,11 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   }
   # A PROC that reads another data set than the SET makes.
   # SAS reads the last data set made when a PROC names none, and a two-level name is another data set.
+  # The overall statistics count only when they read the cohort by name.
+  lines <- sub("proc contents data=built;", "proc contents data=other;", general_sas(), fixed = TRUE)
+  result <- general_run(lines)
+  expect_true(any(grepl("^proc contents data=other", result$unresolved$text) &
+                    grepl("Not migrated", result$unresolved$reason)))
   for (proc in c("proc freq data=other;", "proc freq;", "proc freq data=library.built;")) {
     lines <- sub("proc freq data=built;", proc, general_sas(), fixed = TRUE)
     result <- general_run(lines)

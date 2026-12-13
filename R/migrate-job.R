@@ -90,11 +90,13 @@
 #' the job's `PROC FREQ` `TABLES`, `PROC UNIVARIATE` `VAR` and
 #' `PROC CORR` `VAR` statements into `CATEGORICAL`, `CONTINUOUS` and
 #' `CORR_VARS`, one group per banner, and `DATASET` from the one
-#' `SET <libref>.<member>`. A PROC inside `%macro freq`, `cdfs` or `corr`
+#' `SET library.<member>`. A PROC inside `%macro freq`, `cdfs` or `corr`
 #' fills its section only when the job calls the macro, since the SAS
-#' template defines them without calling them. `ID_COL` stays `NULL`. A
-#' list with an option, statement or term the template does not reproduce
-#' keeps its marker, and a DATA step that changes the data marks `DATASET`.
+#' template defines them without calling them; a job running `%IF` or `%DO`
+#' fills none. With no PROC CORR run, `CORR_VARS` is empty and marked.
+#' `ID_COL` stays `NULL`. A list with an option, statement or term the
+#' template does not reproduce keeps its marker, and a DATA step, `%include`,
+#' `OPTIONS OBS=` or in-place PROC that changes the data marks `DATASET`.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its

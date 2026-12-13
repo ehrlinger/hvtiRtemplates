@@ -14,46 +14,55 @@
   record <- function(line, text, reason) data.frame(line = line, text = text, reason = reason)
   code <- tolower(trimws(gsub("[[:space:]]+", " ", statements$code)))
   block <- statements$comment & !nzchar(code)
-  # Which macro each statement sits in, and which macros the job calls
-  # outside any macro. A call in a comment is not a call.
+  # Which macro each statement sits in, where each definition ends, and which
+  # macros run: called in open code after their definition, or from a macro
+  # that runs. A call in a comment is not a call.
   stack <- character()
   within <- character(nrow(statements))
+  defined <- integer()
   for (i in seq_len(nrow(statements))) {
-    if (statements$comment[[i]]) {
-      within[[i]] <- if (length(stack)) stack[[length(stack)]] else ""
-      next
-    }
+    within[[i]] <- if (length(stack)) stack[[length(stack)]] else ""
+    if (statements$comment[[i]]) next
     if (grepl("^%macro ", code[[i]])) {
       stack <- c(stack, sub("^%macro ([a-z_][a-z0-9_]*).*$", "\\1", code[[i]]))
       within[[i]] <- stack[[length(stack)]]
-    } else if (grepl("^%mend\\b", code[[i]])) {
-      within[[i]] <- if (length(stack)) stack[[length(stack)]] else ""
+    } else if (grepl("^%mend\\b", code[[i]]) && length(stack)) {
+      defined[[stack[[length(stack)]]]] <- i
       stack <- stack[-length(stack)]
-    } else {
-      within[[i]] <- if (length(stack)) stack[[length(stack)]] else ""
     }
   }
-  top_calls <- code[!statements$comment & !nzchar(within) & grepl("^%[a-z_][a-z0-9_]*(\\(\\))?$", code)]
-  called <- sub("^%([a-z_][a-z0-9_]*).*$", "\\1", top_calls)
+  call_name <- sub("^%([a-z_][a-z0-9_]*).*$", "\\1", code)
+  is_call <- !statements$comment & grepl("^%[a-z_][a-z0-9_]*(\\(.*\\))?$", code) & call_name %in% names(defined)
+  called <- character()
+  repeat {
+    runs <- is_call & ((!nzchar(within) & seq_along(code) > defined[call_name]) | within %in% called)
+    more <- setdiff(call_name[runs], called)
+    if (!length(more)) break
+    called <- c(called, more)
+  }
   ran <- !nzchar(within) | within %in% called
   macro_statement <- grepl("^%(macro|mend)\\b", code)
+  # %IF and %DO decide at run time which statements SAS sees, so a job that
+  # runs them cannot be read from its source.
+  macro_logic <- any(!statements$comment & ran & grepl("^%(if|do|goto)\\b", code))
 
-  # Steps: a PROC or DATA statement and the statements after it, up to the
-  # next step boundary. Global statements inside a step stay global.
+  # Steps: a PROC or DATA statement and the statements after it, up to RUN,
+  # QUIT, the next step or a macro definition. Global statements inside a step
+  # stay global; a macro call inside one is part of the step.
   global <- "^(options|libname|filename|title[0-9]*|footnote[0-9]*|%let|%put|ods|goptions)\\b"
   step_of <- rep(NA_integer_, nrow(statements))
   steps <- list()
   current <- NA_integer_
   for (i in seq_len(nrow(statements))) {
-    if (statements$comment[[i]]) next
+    if (statements$comment[[i]] || grepl(global, code[[i]])) next
     if (grepl("^(proc|data) ", code[[i]]) || code[[i]] == "data") {
       steps[[length(steps) + 1L]] <- list(kind = if (startsWith(code[[i]], "proc")) "proc" else "data",
                                           rows = i)
       current <- length(steps)
       step_of[[i]] <- current
-    } else if (grepl("^(run|quit)$", code[[i]]) || macro_statement[[i]] || grepl("^%[a-z_]", code[[i]])) {
+    } else if (grepl("^(run|quit)$", code[[i]]) || macro_statement[[i]]) {
       current <- NA_integer_
-    } else if (!is.na(current) && !grepl(global, code[[i]])) {
+    } else if (!is.na(current)) {
       steps[[current]]$rows <- c(steps[[current]]$rows, i)
       step_of[[i]] <- current
     }
@@ -64,23 +73,33 @@
   member <- NA_character_
   target <- NA_character_
   sets <- list()
-  data_target <- rep(NA_character_, nrow(statements))
+  outputs <- vector("list", nrow(statements))
   for (s in steps[vapply(steps, `[[`, character(1L), "kind") == "data"]) {
     if (!ran[[s$rows[[1L]]]]) next
     data_rows <- c(data_rows, s$rows)
-    data_target[s$rows] <- sub("^data ([a-z_][a-z0-9_]*).*$", "\\1", code[[s$rows[[1L]]]])
+    outputs[s$rows] <- list(.dc_general_outputs(code[[s$rows[[1L]]]]))
     for (i in s$rows[-1L]) {
       if (grepl("^set [a-z_][a-z0-9_]*\\.[a-z_][a-z0-9_]*$", code[[i]])) {
-        sets[[length(sets) + 1L]] <- list(row = i, member = sub("^set [a-z_][a-z0-9_]*\\.", "", code[[i]]),
-                                          target = data_target[[i]])
+        sets[[length(sets) + 1L]] <- list(row = i, libref = sub("^set ([a-z_][a-z0-9_]*)\\..*$", "\\1", code[[i]]),
+                                          member = sub("^set [a-z_][a-z0-9_]*\\.", "", code[[i]]))
       }
     }
   }
   plain_set <- integer()
+  libref_reason <- NULL
   if (length(sets) == 1L && grepl("^data [a-z_][a-z0-9_]*$", code[[steps[[step_of[[sets[[1L]]$row]]]]$rows[[1L]]]])) {
-    member <- sets[[1L]]$member
-    target <- sets[[1L]]$target
     plain_set <- c(steps[[step_of[[sets[[1L]]$row]]]]$rows[[1L]], sets[[1L]]$row)
+    target <- outputs[[sets[[1L]]$row]]
+    # LIBRARY is the template's libref for the study's datasets folder; any
+    # other, or LIBRARY pointed elsewhere, cannot be matched to registered data.
+    paths <- sub("^libname library ['\"]?([^'\"]*)['\"]?.*$", "\\1", code[ran & grepl("^libname library\\b", code)])
+    if (sets[[1L]]$libref != "library") {
+      libref_reason <- "The SET reads a libref other than LIBRARY, so it cannot be matched to the study's registered data."
+    } else if (!all(grepl("(^|/)datasets/?$", paths))) {
+      libref_reason <- "LIBNAME LIBRARY names a folder other than the study's datasets folder."
+    } else {
+      member <- sets[[1L]]$member
+    }
   }
   changed <- FALSE
 
@@ -125,8 +144,12 @@
     }
     x <- running[[1L]]
     line <- statements$line[[x$rows[[1L]]]]
-    problem <- .dc_general_proc_problem(proc, x, code)
-    parsed <- if (is.null(problem)) .dc_general_groups(x$raw, headed = proc != "corr") else NULL
+    problem <- if (macro_logic) {
+      "the job runs %IF or %DO macro logic, so which statements SAS ran cannot be read from its source."
+    } else {
+      .dc_general_proc_problem(proc, x, code)
+    }
+    parsed <- if (is.null(problem)) .dc_general_groups(x$raw, proc) else NULL
     if (is.null(problem) && is.character(parsed)) problem <- parsed
     if (!is.null(problem)) {
       unresolved <- rbind(unresolved, record(line, x$head, paste0(field, ": ", problem,
@@ -156,12 +179,15 @@
   read_data <- unique(read_data)
   selection <- list(dataset = NA_character_, data = NULL,
                     reason = "Exactly one SET <libref>.<member> is required to select registered data.")
-  if (!is.na(member)) {
+  if (!is.null(libref_reason)) {
+    selection$reason <- libref_reason
+  } else if (macro_logic) {
+    selection$reason <- "The job runs %IF or %DO macro logic, so which data step ran cannot be read from its source."
+  } else if (!is.na(member)) {
     if (anyNA(read_data)) {
       selection$reason <- "A PROC names no DATA=, so SAS read the last data set made, not necessarily the SET's."
     } else if (length(read_data) && !all(read_data %in% target)) {
-      selection$reason <- paste0("A PROC reads DATA=", paste(setdiff(read_data, target), collapse = ", "),
-                                 ", not the data set the SET makes.")
+      selection$reason <- "A PROC reads another DATA= than the data set the SET makes."
     } else {
       selection <- .dc_tables_dataset(evidence$root, member)
     }
@@ -174,21 +200,31 @@
     translated <- rbind(translated, record(set_line, set_text, selection$reason))
   }
 
-  # Everything else.
+  # Everything else. The overall statistics count only when they read the
+  # cohort by name; a PROC that writes the cohort in place changes the data.
   overall <- integer()
+  modifies <- integer()
   for (s in steps[vapply(steps, `[[`, character(1L), "kind") == "proc"]) {
     head <- code[[s$rows[[1L]]]]
-    if (length(s$rows) == 1L && (grepl("^proc contents( data ?= ?[a-z_][a-z0-9_]*)?$", head) ||
-                                   grepl("^proc means( data ?= ?[a-z_][a-z0-9_]*)?( (n|nmiss|mean|std|min|max|sum))*$",
-                                         head))) {
+    if (!ran[[s$rows[[1L]]]] || any(s$rows %in% accounted)) next
+    if (.dc_general_writes(code[s$rows], target)) modifies <- c(modifies, s$rows)
+    plain <- grepl("^proc contents( data ?= ?[a-z_][a-z0-9_]*)?$", head) ||
+      grepl("^proc means( data ?= ?[a-z_][a-z0-9_]*)?( (n|nmiss|mean|std|min|max|sum))*$", head)
+    if (length(s$rows) == 1L && plain && !is.na(target) && identical(.dc_general_data_option(head), target)) {
       overall <- c(overall, s$rows)
     }
   }
   for (i in seq_len(nrow(statements))) {
     row <- statements[i, ]
     if (block[[i]] || i %in% accounted) next
-    if (row$comment || macro_statement[[i]] || !ran[[i]] || grepl(global, code[[i]]) ||
-          grepl("^(run|quit)$", code[[i]]) || grepl("^%(freq|cdfs|corr)(\\(\\))?$", code[[i]])) {
+    if (ran[[i]] && grepl("^options\\b.*\\b(obs|firstobs) ?=", code[[i]])) {
+      changed <- TRUE
+      unresolved <- rbind(unresolved, record(row$line, row$text, paste(
+        "OBS= or FIRSTOBS= limits the rows SAS read; the R job reads the registered dataset whole,",
+        "so this is not reproduced."
+      )))
+    } else if (row$comment || macro_statement[[i]] || !ran[[i]] || grepl(global, code[[i]]) ||
+                 grepl("^(run|quit)$", code[[i]]) || grepl("^%(freq|cdfs|corr)(\\(\\))?$", code[[i]])) {
       ignored <- rbind(ignored, record(row$line, row$text,
                                        if (!ran[[i]] && !row$comment) "Inside a macro the job never calls."
                                        else "Comment, global statement, macro wrapper or call."))
@@ -197,8 +233,8 @@
                                              "Overall statistics: the job prints the contents and the means."))
     } else if (i %in% plain_set) {
       next
-    } else if ((i %in% data_rows && (is.na(target) || identical(data_target[[i]], target))) ||
-                 grepl("^(%inc|%vars)\\b", code[[i]])) {
+    } else if ((i %in% data_rows && (is.na(target) || anyNA(outputs[[i]]) || target %in% outputs[[i]])) ||
+                 i %in% modifies || grepl("^(%inc(lude)?|%vars)\\b", code[[i]])) {
       changed <- TRUE
       unresolved <- rbind(unresolved, record(row$line, row$text, paste(
         "The SAS job changed the data before the procedures; the R job reads the registered dataset",
@@ -215,13 +251,29 @@
   vector_r <- function(x) if (length(x)) paste0("c(", paste(quote_r(x), collapse = ", "), ")") else "character(0)"
   d <- selection$data
   # A filled list the registered data cannot confirm keeps a marker: a column
-  # made by %vars or a DATA step, or one the template cannot summarize.
-  check <- function(field, vars) {
+  # made by %vars or a DATA step, one the template cannot summarize or will not
+  # show, or a banner that reads as a variable commented out.
+  check <- function(field, vars, headings = character()) {
     lines <- character()
     rows <- none
+    like_name <- headings[grepl("^[a-z_][a-z0-9_]*$", headings) | (!is.null(d) & tolower(headings) %in% tolower(names(d)))]
+    if (length(like_name)) {
+      lines <- c(lines, paste0("# EDIT: a banner reads as a variable commented out; check the SAS: ",
+                               paste(like_name, collapse = ", ")))
+      rows <- rbind(rows, record(values[[field]]$line, paste(like_name, collapse = ", "),
+                                 paste0(field, ": a banner reads as a variable commented out, not a heading.")))
+    }
     if (!length(vars)) return(list(lines = lines, rows = rows))
-    if (is.null(d)) return(list(lines = "# EDIT: no registered dataset to check these columns against.", rows = rows))
+    if (is.null(d)) {
+      return(list(lines = c(lines, "# EDIT: no registered dataset to check these columns against."), rows = rows))
+    }
     missing <- setdiff(vars, names(d))
+    blocked <- vars[tolower(vars) %in% tolower(.no_values(d, character()))]
+    if (length(blocked)) {
+      lines <- c(lines, paste0("# EDIT: identifies patients, so the report cannot show it: ", paste(blocked, collapse = ", ")))
+      rows <- rbind(rows, record(values[[field]]$line, paste(blocked, collapse = ", "),
+                                 paste0(field, ": a column that identifies patients; the template stops on it.")))
+    }
     other <- character()
     if (field != "CATEGORICAL") {
       present <- setdiff(vars, missing)
@@ -256,7 +308,7 @@
   for (field in names(values)) {
     groups <- values[[field]]$groups
     vars <- unique(unlist(groups, use.names = FALSE))
-    checked <- check(field, vars)
+    checked <- check(field, vars, if (field == "CORR_VARS") character() else names(groups))
     unresolved <- rbind(unresolved, checked$rows)
     declared <- if (field == "CORR_VARS") {
       c("# Variables for the pairwise correlation sweep, the SAS PROC CORR VAR list.",
@@ -265,6 +317,14 @@
       grouped(field, groups, what[[field]])
     }
     regions[[region[[field]]]] <- paste(c(declared, checked$lines), collapse = "\n")
+  }
+  # The template's CORR_VARS defaults to every continuous variable. When SAS
+  # ran no PROC CORR, that default would draw a sweep SAS never printed.
+  if (length(values) && !"CORR_VARS" %in% names(values) && !any(vapply(found$corr, `[[`, logical(1L), "ran"))) {
+    regions[["dc-general-corr"]] <- paste(c(
+      "# EDIT: SAS ran no PROC CORR, so the job draws no correlation sweep. Name the variables to add one.",
+      "CORR_VARS <- character()"
+    ), collapse = "\n")
   }
   data <- paste0("DATASET <- ", if (is.na(selection$dataset)) "NA_character_" else quote_r(selection$dataset))
   if (is.na(selection$dataset)) data <- c(data, "# EDIT: resolve the registered dataset for the SAS input.")
@@ -285,38 +345,60 @@
   sub("^.*\\bdata ?= ?([a-z_][a-z0-9_.]*).*$", "\\1", head)
 }
 
+# The data sets a DATA statement writes, with WORK. dropped, or NA when an
+# option or an unusual name leaves them unknown. `data;` and `data _null_;`
+# write nothing the job reads by name.
+.dc_general_outputs <- function(head) {
+  names <- strsplit(trimws(sub("^data\\b", "", head)), " ", fixed = TRUE)[[1L]]
+  names <- sub("^work\\.", "", names[nzchar(names)])
+  if (!all(grepl("^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)?$", names))) return(NA_character_)
+  setdiff(names, "_null_")
+}
+
+# Whether a PROC step writes the cohort: an OUT=, BASE= or similar option
+# naming it, PROC SORT with no OUT= (it replaces its DATA=), or PROC SQL,
+# DATASETS or APPEND naming it at all.
+.dc_general_writes <- function(code, target) {
+  if (is.na(target)) return(FALSE)
+  text <- paste(code, collapse = " ")
+  proc <- sub("^proc ([a-z_][a-z0-9_]*).*$", "\\1", code[[1L]])
+  data <- .dc_general_data_option(code[[1L]])
+  grepl(paste0("\\b(out[a-z]*|base) ?= ?(work\\.)?", target, "\\b"), text) ||
+    (proc == "sort" && !grepl("\\bout ?=", text) && (is.na(data) || data %in% c(target, paste0("work.", target)))) ||
+    (proc %in% c("sql", "datasets", "append") && grepl(paste0("\\b", target, "\\b"), text))
+}
+
 # Why a skeleton PROC cannot fill its section, or NULL. Only the options and
-# statements the template reproduces are accepted.
+# statements the template reproduces are accepted. The reasons are fixed text:
+# the migration report masks the source excerpt, not the reason.
 .dc_general_proc_problem <- function(proc, x, code) {
   head <- sub("\\bdata ?= ?[a-z_][a-z0-9_.]*", "", x$head)
   options <- strsplit(trimws(sub(paste0("^proc ", proc), "", head)), " ", fixed = TRUE)[[1L]]
   options <- options[nzchar(options)]
   allowed <- switch(proc, freq = character(), univariate = "freq", corr = c("nosimple", "rank"))
   if (length(setdiff(options, allowed))) {
-    return(paste0("PROC ", toupper(proc), " option ", paste(setdiff(options, allowed), collapse = " "),
-                  " has no equivalent in the template."))
+    return(paste0("PROC ", toupper(proc), " has an option the template does not reproduce."))
   }
   others <- code[setdiff(x$rows[-1L], x$lists[1L])]
   keep <- if (proc == "univariate") "^id [a-z_][a-z0-9_]*$" else "^$"
   others <- others[!grepl(keep, others)]
   if (length(x$lists) != 1L) return(paste0("PROC ", toupper(proc), " needs exactly one variable list."))
-  if (length(others)) {
-    return(paste0("the PROC has a statement the template does not reproduce: ",
-                  sub("^([a-z_%]+).*$", "\\1", others[[1L]]), "."))
-  }
+  if (length(others)) return("the PROC has a statement the template does not reproduce.")
   NULL
 }
 
 # A PROC list read as SAS reads it: a list of groups, or the reason it cannot
-# be. With `headed`, every name must follow a /* banner */.
-.dc_general_groups <- function(raw, headed = TRUE) {
+# be. FREQ and UNIVARIATE lists need a /* banner */ before every name; CORR's
+# banners are only comments. Only a FREQ TABLES list takes options after `/`.
+.dc_general_groups <- function(raw, proc) {
+  headed <- proc != "corr"
   masked <- paste(.sas_mask_comments(strsplit(raw, "\n", fixed = TRUE)[[1L]]), collapse = "\n")
   slash <- regexpr("/", masked, fixed = TRUE)[[1L]]
   if (slash > 0L) {
+    if (proc != "freq") return("a VAR list takes no options after `/`.")
     options <- tolower(strsplit(trimws(substr(masked, slash + 1L, nchar(masked))), "[[:space:]]+")[[1L]])
     options <- options[nzchar(options)]
-    bad <- setdiff(options, c("missprint", "nocum"))
-    if (length(bad)) return(paste0("TABLES option ", paste(bad, collapse = " "), " has no equivalent in the template."))
+    if (length(setdiff(options, c("missprint", "nocum")))) return("a TABLES option has no equivalent in the template.")
     raw <- substr(raw, 1L, slash - 1L)
   }
   tokens <- regmatches(raw, gregexpr("(?s)/\\*.*?(?:\\*/|$)|[^[:space:]/]+|/", raw, perl = TRUE))[[1L]]
@@ -327,17 +409,18 @@
   for (token in tokens) {
     if (startsWith(token, "/*")) {
       if (!endsWith(token, "*/") || nchar(token) < 4L) return("a /* banner */ is not closed.")
+      if (grepl("\n", token, fixed = TRUE)) return("a /* banner */ spans lines; SAS read everything inside it as comment.")
       if (!headed) next
-      heading <- trimws(substr(token, 3L, nchar(token) - 2L))
-      if (grepl("\n", heading, fixed = TRUE)) {
-        return("a /* banner */ spans lines; SAS read everything inside it as comment.")
-      }
-      if (!nzchar(heading)) return("a /* banner */ is empty.")
+      # A boxed banner, /**** Demography ****/, is read for its words.
+      heading <- trimws(gsub("^[*[:space:]]+|[*[:space:]]+$", "", substr(token, 3L, nchar(token) - 2L)))
+      if (!grepl("[[:alnum:]]", heading)) return("a /* banner */ has no words to head a group.")
       current <- heading
       next
     }
     name <- tolower(token)
-    if (!grepl("^[a-z_][a-z0-9_]*$", name)) return(paste0("`", token, "` is not a plain variable name."))
+    if (!grepl("^[a-z_][a-z0-9_]*$", name) || name %in% c("_all_", "_numeric_", "_character_")) {
+      return("a list term is not a plain variable name.")
+    }
     if (is.na(current)) return("a variable comes before the first /* banner */.")
     if (name %in% seen) {
       repeated <- c(repeated, name)
@@ -346,5 +429,9 @@
     seen <- c(seen, name)
     groups[[current]] <- c(groups[[current]], name)
   }
+  # The template labels each group's output from its heading's letters and
+  # digits alone; two headings that share a label stop the render.
+  labels <- gsub("(^-+|-+$)", "", gsub("[^a-z0-9]+", "-", tolower(names(groups))))
+  if (anyDuplicated(labels)) return("two /* banners */ give their groups the same output label.")
   list(groups = groups, repeated = unique(repeated))
 }

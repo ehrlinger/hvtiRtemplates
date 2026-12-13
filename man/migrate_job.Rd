@@ -156,11 +156,13 @@ The \code{dc-general} converter reads the \verb{/* banner */}-grouped lists of
 the job's \verb{PROC FREQ} \code{TABLES}, \verb{PROC UNIVARIATE} \code{VAR} and
 \verb{PROC CORR} \code{VAR} statements into \code{CATEGORICAL}, \code{CONTINUOUS} and
 \code{CORR_VARS}, one group per banner, and \code{DATASET} from the one
-\verb{SET <libref>.<member>}. A PROC inside \verb{\%macro freq}, \code{cdfs} or \code{corr}
+\verb{SET library.<member>}. A PROC inside \verb{\%macro freq}, \code{cdfs} or \code{corr}
 fills its section only when the job calls the macro, since the SAS
-template defines them without calling them. \code{ID_COL} stays \code{NULL}. A
-list with an option, statement or term the template does not reproduce
-keeps its marker, and a DATA step that changes the data marks \code{DATASET}.
+template defines them without calling them; a job running \verb{\%IF} or \verb{\%DO}
+fills none. With no PROC CORR run, \code{CORR_VARS} is empty and marked.
+\code{ID_COL} stays \code{NULL}. A list with an option, statement or term the
+template does not reproduce keeps its marker, and a DATA step, \verb{\%include},
+\verb{OPTIONS OBS=} or in-place PROC that changes the data marks \code{DATASET}.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its
