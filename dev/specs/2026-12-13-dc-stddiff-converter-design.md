@@ -113,11 +113,12 @@ text, because the report masks source text but not reasons.
 - **`WEIGHT`.** More than one weight column, or a weight that is not one column. A refusal of
   `MATCH` alone leaves a readable weight filled.
 - **`N_PERM`.** Unweighted calls asking for different permutation counts, a count that is blank or
-  not a whole number, a non-literal `ASDCI=`, or a count asked for by the weighted call alone: the
+  not a whole number, a non-literal `ASDCI=`, or a count asked for by a weighted call alone (a `WEIGHT=` that is not one column counts as weighted): the
   template permutes the unweighted comparisons only.
 - **`OUTCOMES`.** A `%summarytable` call with `MWOUTCOMES=1`, or a non-literal one: its lists are
   outcomes, not baseline variables, so the job refuses the lists too. Any macro call after the last
-  balance call, such as `%mw_var`, since it may compare outcomes.
+  balance call read, such as `%mw_var`, since it may compare outcomes; a `%summarytable` with `ASD=0`
+  is not a balance call.
 - **The lists and `MATCH`.** An argument that is neither one the converter reads nor in the
   macro's list of presentation arguments, since it may carry variables (`CAT3=`, `ORD2=`) or a
   filter (`BY=`, `WHERE=`).

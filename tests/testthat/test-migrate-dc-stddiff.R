@@ -363,6 +363,9 @@ test_that("NPERM follows each macro's signature: %stddiffci has no default, %sum
   weighted <- c(" %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);",
                 " %stddiffci(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, WEIGHT=mt_wt, NPERM=500);")
   expect_identical(stddiff_run(weighted)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
+  # A WEIGHT= that is not one column may weight the call too.
+  unreadable <- sub("WEIGHT=mt_wt", "WEIGHT=&w.", weighted, fixed = TRUE)
+  expect_identical(stddiff_run(unreadable)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
 })
 
 test_that("a call whose lists stay marked is reported unresolved, not translated", {
@@ -399,6 +402,11 @@ test_that("a %summarytable call without ASD=1 still governs what its settings sa
   # A macro call after the last balance call may compare outcomes.
   after <- c(summarytable_sas(calls = "unadj"), " %mw_var(data=built, class=treatment, var=death);")
   expect_identical(stddiff_run(after)$regions[["dc-stddiff-outcomes"]], stddiff_region("outcomes"))
+  # Still after the last balance call when a descriptive table follows it.
+  table <- summarytable_sas(calls = "noasd")
+  table <- table[seq.int(min(grep("%summarytable", table, fixed = TRUE)), length(table))]
+  trailing <- c(after, table)
+  expect_identical(stddiff_run(trailing)$regions[["dc-stddiff-outcomes"]], stddiff_region("outcomes"))
 })
 
 test_that("an argument the converter does not read keeps the lists' marker", {

@@ -333,7 +333,8 @@
     }
     # The template permutes the unweighted comparisons only, so their count is the one read.
     each_perm <- vapply(calls, `[[`, character(1L), "nperm")
-    weighted <- vapply(calls, function(x) !is.na(x$weight) && nzchar(x$weight), logical(1L))
+    # A WEIGHT= that is not one column may weight the call, so its count is not read either.
+    weighted <- vapply(calls, function(x) is.na(x$weight) || nzchar(x$weight), logical(1L))
     nperm <- setdiff(unique(each_perm[!weighted]), "0")
     if (length(nperm) > 1L ||
           (length(nperm) == 1L && (!grepl("^[0-9]+$", nperm) || is.na(suppressWarnings(as.integer(nperm)))))) {
@@ -408,6 +409,8 @@
   # above the last call made the data the comparison reads, which stays for
   # review: DATASET, ANALYSIS_SET and WHERE are the author's.
   last <- max(ends[union(heads, stray)])
+  # The end of the last balance call read; a %summarytable without ASD=1 is not one.
+  last_balance <- if (length(calls)) max(vapply(calls, `[[`, numeric(1L), "end")) else last
   state$outs <- unlist(lapply(seq_along(heads), function(k) {
     args <- .sas_arguments(statements$code[[heads[[k]]]])
     names(args) <- tolower(names(args))
@@ -453,7 +456,7 @@
       next
     }
     if (grepl("^%[a-z_]", code[[i]]) && !grepl(global, code[[i]]) && !grepl(macro_include, code[[i]]) &&
-          statements$line[[i]] > last) {
+          statements$line[[i]] > last_balance) {
       close_step()
       refuse("outcomes", statements$line[[i]], statements$text[[i]],
              "A macro call after the balance calls may compare outcomes, which the converter cannot read.")
