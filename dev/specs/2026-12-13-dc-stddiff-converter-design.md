@@ -82,10 +82,10 @@ Calls may then differ only in the comparison they make: unadjusted, matched or w
 Each leaves the template's text and marker in the regions it touches. The reasons are fixed
 text, because the report masks source text but not reasons.
 
-- **Lists or group.** A `%let` that a refused list read is reported as unresolved, not translated.
-- **Lists or group, continued.** A list using a variable-list shortcut (`a--b`, `x1-x5`, `_all_`, `:`), a
+- **Lists or group.** A list using a variable-list shortcut (`a--b`, `x1-x5`, `_all_`, `:`), a
   `&` reference to a name with no single open-code `%let`, a variable given two types, or calls
-  that disagree on the group or the lists. These refuse `GROUP`, `GROUP_1` and the lists together.
+  that disagree on the group or the lists. These refuse `GROUP`, `GROUP_1` and the lists together,
+  and a `%let` such a list read is reported as unresolved, not translated.
 - **`MATCH`.** A `SUBSET=` that is an expression rather than one column; a `%summarytable`
   `SUBSET=` without `PROPENMT=1`, or `PROPENMT=1` with no `SUBSET=` column, since its rows are then
   whatever `DATA=` holds; more than one matched column; a `%std_dif` job with more than
