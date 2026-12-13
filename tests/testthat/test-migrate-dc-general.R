@@ -187,7 +187,7 @@ test_that("macro calls are read in order, through a wrapper and with arguments, 
   expect_false("dc-general-categorical" %in% names(result$regions))
   expect_true("dc-general-continuous" %in% names(result$regions))
   # A wrapper, and a call with an empty argument list.
-  env <- general_choices(general_run(general_sas(calls = c("%macro all;", "%freq;", "%mend;", "%all;", "%cdfs();"))))
+  env <- general_choices(general_run(general_sas(calls = c("%macro all;", "%freq;", "%mend;", "%all;", "%cdfs ();"))))
   expect_identical(env$CATEGORICAL, list(Demographic = c("female", "race_grp"), `Cardiac comorbidity` = "hx_chf"))
   expect_identical(names(env$CONTINUOUS), c("Demographic", "Procedure"))
   # %IF decides at run time what SAS sees.
@@ -251,6 +251,7 @@ test_that("the data set is selected from the one SET, and a job that changes it 
 
   for (data in list("data built; set library.unknown_member;", "data built; set built2;",
                     "data built; set external.built;",
+                    c("libname library \"../other\";", "data built; set library.built;"),
                     c("data built; set library.built;", "data more; set library.complete_cases;"))) {
     result <- general_run(general_sas(data = data))
     expect_identical(general_choices(result)$DATASET, NA_character_, info = paste(data, collapse = " "))
@@ -258,6 +259,11 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   }
   # A PROC that reads another data set than the SET makes.
   # SAS reads the last data set made when a PROC names none, and a two-level name is another data set.
+  # A LIBNAME engine, OPTIONS OBS=MAX and a wrapper called in the DATA step change nothing.
+  result <- general_run(general_sas(data = c("libname library v9 \"../datasets\";", "options obs=max;",
+                                             "%macro all;", "%mend;", "data built; set library.built;", "%all;")))
+  expect_identical(general_choices(result)$DATASET, "built")
+  expect_false(grepl("EDIT:", result$regions[["dc-general-data"]], fixed = TRUE))
   # The overall statistics count only when they read the cohort by name.
   lines <- sub("proc contents data=built;", "proc contents data=other;", general_sas(), fixed = TRUE)
   result <- general_run(lines)

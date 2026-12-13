@@ -32,7 +32,7 @@
     }
   }
   call_name <- sub("^%([a-z_][a-z0-9_]*).*$", "\\1", code)
-  is_call <- !statements$comment & grepl("^%[a-z_][a-z0-9_]*(\\(.*\\))?$", code) & call_name %in% names(defined)
+  is_call <- !statements$comment & grepl("^%[a-z_][a-z0-9_]*( ?\\(.*\\))?$", code) & call_name %in% names(defined)
   called <- character()
   repeat {
     runs <- is_call & ((!nzchar(within) & seq_along(code) > defined[call_name]) | within %in% called)
@@ -92,7 +92,9 @@
     target <- outputs[[sets[[1L]]$row]]
     # LIBRARY is the template's libref for the study's datasets folder; any
     # other, or LIBRARY pointed elsewhere, cannot be matched to registered data.
-    paths <- sub("^libname library ['\"]?([^'\"]*)['\"]?.*$", "\\1", code[ran & grepl("^libname library\\b", code)])
+    libnames <- code[ran & grepl("^libname library\\b", code)]
+    paths <- ifelse(grepl("['\"]", libnames), sub("^[^'\"]*['\"]([^'\"]*)['\"].*$", "\\1", libnames),
+                    sub("^libname library ", "", libnames))
     if (sets[[1L]]$libref != "library") {
       libref_reason <- "The SET reads a libref other than LIBRARY, so it cannot be matched to the study's registered data."
     } else if (!all(grepl("(^|/)datasets/?$", paths))) {
@@ -217,14 +219,15 @@
   for (i in seq_len(nrow(statements))) {
     row <- statements[i, ]
     if (block[[i]] || i %in% accounted) next
-    if (ran[[i]] && grepl("^options\\b.*\\b(obs|firstobs) ?=", code[[i]])) {
+    limits <- gsub("\\bobs ?= ?max\\b|\\bfirstobs ?= ?1\\b", "", code[[i]])
+    if (ran[[i]] && grepl("^options\\b.*\\b(obs|firstobs) ?=", limits)) {
       changed <- TRUE
       unresolved <- rbind(unresolved, record(row$line, row$text, paste(
         "OBS= or FIRSTOBS= limits the rows SAS read; the R job reads the registered dataset whole,",
         "so this is not reproduced."
       )))
     } else if (row$comment || macro_statement[[i]] || !ran[[i]] || grepl(global, code[[i]]) ||
-                 grepl("^(run|quit)$", code[[i]]) || grepl("^%(freq|cdfs|corr)(\\(\\))?$", code[[i]])) {
+                 grepl("^(run|quit)$", code[[i]]) || is_call[[i]]) {
       ignored <- rbind(ignored, record(row$line, row$text,
                                        if (!ran[[i]] && !row$comment) "Inside a macro the job never calls."
                                        else "Comment, global statement, macro wrapper or call."))
