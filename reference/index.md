@@ -45,6 +45,8 @@
   : Render a job
 - [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
   : Check a job, run it in the background, and wait for its own checks
+- [`show_guide()`](https://ehrlinger.github.io/hvtiRtemplates/reference/show_guide.md)
+  : Show the reading notes in a job's report
 - [`stop_here()`](https://ehrlinger.github.io/hvtiRtemplates/reference/stop_here.md)
   : Render a job only down to this point
 - [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
