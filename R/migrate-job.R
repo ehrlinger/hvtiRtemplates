@@ -7,8 +7,8 @@
 #'
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
-#' `dc-trends`, `dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates, the two `rm` templates, `mm`, `lg`, `bl`, `br` and `bh`, each interpreting its own source
+#' `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six
+#' `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -90,6 +90,12 @@
 #' markers.
 #' The `br` converter is `bl`'s for a `PROC=REG` call, which `bl` refuses, and
 #' ignores `ORDER=`, as the macro does for any PROC but LOGISTIC.
+#' The `bc` converter is `bl`'s for a `PROC=PHREG` call. It reads the model
+#' statement `MODEL <time>*<event>(0) = <candidates>` into the runner's `TIME`,
+#' `EVENT` and `POOL`, and refuses any censoring value but 0 alone. An event
+#' the registered dataset does not hold as 0/1 leaves the model's markers. The
+#' report notes that PHREG's Breslow ties differ from `coxph()`'s Efron ties.
+#' `BASE`, the term the report's spread check watches, stays the author's.
 #' The `bh` converter reads the job's one `%HAZBOOT` call into the runner's
 #' `SLENTRY`, `SLSTAY`, `MAX_STEPS` and a positive `SEED`, and into the
 #' report's `EXPECT_BOOT` and `PHASE_OF`. The replicates per chunk stay the
@@ -509,7 +515,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lg\r" = ".migrate_lg",
     "bl\r" = ".migrate_bl",
     "bh\r" = ".migrate_bh",
-    "br\r" = ".migrate_br"
+    "br\r" = ".migrate_br",
+    "bc\r" = ".migrate_bc"
   )
 }
 

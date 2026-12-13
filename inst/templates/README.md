@@ -553,7 +553,7 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`,
-`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `dc-general` reads the
+`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc` and `bh` from their supported legacy source shapes. `bc` reads a `PROC=PHREG` `%BOOTREG` call's `MODEL <time>*<event>(0) = ...` into the runner's `TIME`, `EVENT` and `POOL`, as `bl` and `br` read theirs, and leaves `BASE` marked. `dc-general` reads the
 `/* banner */`-grouped lists of the job's `PROC FREQ`, `PROC UNIVARIATE` and `PROC CORR` into
 `CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, each only when its PROC ran, `dc-stddiff` reads the
 group, the variable lists and the matched, weighted and permutation choices from the job's

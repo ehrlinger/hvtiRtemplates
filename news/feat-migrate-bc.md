@@ -1,0 +1,7 @@
+* `migrate_job()` converts legacy bootstrap Cox screens (`%BOOTREG` with `PROC=PHREG`) into `bc` and
+  its runner. It reads the model statement `MODEL <time>*<event>(0) = <candidates>` into the runner's
+  `TIME`, `EVENT` and `POOL`, and the call's `RESAMPL=`, `SLE=`, `SLS=`, `SEED=` and `IN=` as the `bl`
+  converter does, with `EXPECT_BOOT` in the report. Censoring on anything but 0 alone, a
+  `(start, stop)` time, or an event the registered dataset does not hold as 0/1 keeps the model's
+  markers. The report notes that PROC PHREG breaks ties by Breslow's method and `coxph()` by Efron's.
+  `BASE` stays the author's. `bc.qmd` and the `bc` runner gain the marker pairs the converter fills.

@@ -1,12 +1,14 @@
-# The bl and br converters: a SAS job that screens a logistic (bl, PROC=LOGISTIC)
-# or linear (br, PROC=REG) model's candidates with the library's %BOOTREG
-# (bootstrap.models.sas) becomes the report and its runner. Almost every setting
-# lands in the runner, which screens; the report only reads the bag. See
-# dev/specs/2026-12-02-bl-converter-design.md and 2026-12-02-br-converter-design.md.
+# The bl, br and bc converters: a SAS job that screens a logistic (bl,
+# PROC=LOGISTIC), linear (br, PROC=REG) or Cox (bc, PROC=PHREG) model's
+# candidates with the library's %BOOTREG (bootstrap.models.sas) becomes the
+# report and its runner. Almost every setting lands in the runner, which
+# screens; the report only reads the bag. See dev/specs/2026-12-02-bl-converter-design.md,
+# 2026-12-02-br-converter-design.md and 2026-12-13-bc-converter-design.md.
 
 # The PROC= each template's runner fits, and how the refusal names the others.
-.bootreg_procs <- c(bl = "logistic", br = "reg")
-.bootreg_other <- c(bl = "a linear screen is br and a Cox screen bc", br = "a logistic screen is bl and a Cox screen bc")
+.bootreg_procs <- c(bl = "logistic", br = "reg", bc = "phreg")
+.bootreg_other <- c(bl = "a linear screen is br and a Cox screen bc", br = "a logistic screen is bl and a Cox screen bc",
+                    bc = "a logistic screen is bl and a linear screen br")
 
 # %BOOTREG's defaults, from its %MACRO statement in the library.
 .bl_defaults <- c(`in` = "in", order = "descending", seed = "-1", resampl = "1000", outboot = "outboot",
@@ -57,18 +59,34 @@
   }
   if (!grepl("^([0-9]*[.])?[0-9]+$", settings[["fraction"]])) return("has a FRACTION= that is not a number")
 
+  out <- list(n_rep = as.integer(settings[["resampl"]]), sle = sle, sls = sls, seed = as.numeric(settings[["seed"]]),
+              fraction = as.numeric(settings[["fraction"]]), input = settings[["in"]])
+  plain <- function(terms) length(terms) && all(grepl("^[a-z_][a-z0-9_]*$", terms))
+  if (prefix == "bc") {
+    # PHREG's response is <time>*<event>(<censoring values>).
+    model <- regmatches(pieces[[1L]], regexec("^model ([a-z_][a-z0-9_]*) ?[*] ?([a-z_][a-z0-9_]*) ?[(]([^)]*)[)] ?= ?(.*)$",
+                                              pieces[[1L]]))[[1L]]
+    if (!length(model)) {
+      return("has a model that is not MODEL <time>*<event>(0) = <candidates>, a (start, stop) time among them")
+    }
+    # The runner fits Surv(time, event) on a 0/1 event, which is censoring on 0 alone.
+    if (gsub(" ", "", model[[4L]]) != "0") return("censors on values other than 0 alone, which a 0/1 event cannot express")
+    terms <- strsplit(trimws(model[[5L]]), " ", fixed = TRUE)[[1L]]
+    if (!plain(terms)) return("offers a candidate that is not a plain column name: an interaction, a bar, an option or a list")
+    if (model[[2L]] == model[[3L]]) return("uses one column for the time and the event")
+    if (any(model[2:3] %in% terms)) return("offers the time or the event as a candidate, so no replicate could fit")
+    return(c(out, list(time = model[[2L]], event = model[[3L]], pool = unique(terms))))
+  }
   model <- regmatches(pieces[[1L]], regexec("^model ([a-z_][a-z0-9_]*) ?= ?(.*)$", pieces[[1L]]))[[1L]]
   if (!length(model)) return("has a model that is not MODEL <outcome> = <candidates>, an events/trials response among them")
   terms <- strsplit(trimws(model[[3L]]), " ", fixed = TRUE)[[1L]]
-  if (!length(terms) || any(!grepl("^[a-z_][a-z0-9_]*$", terms))) {
-    return("offers a candidate that is not a plain column name: an interaction, a bar, an option or a list")
-  }
+  if (!plain(terms)) return("offers a candidate that is not a plain column name: an interaction, a bar, an option or a list")
   if (model[[2L]] %in% terms) return("offers the outcome as a candidate, so no replicate could fit")
-  list(outcome = model[[2L]], pool = unique(terms), n_rep = as.integer(settings[["resampl"]]), sle = sle, sls = sls,
-       seed = as.numeric(settings[["seed"]]), fraction = as.numeric(settings[["fraction"]]), input = settings[["in"]])
+  c(out, list(outcome = model[[2L]], pool = unique(terms)))
 }
 
 .migrate_br <- function(evidence, template) .migrate_bl(evidence, template, "br")
+.migrate_bc <- function(evidence, template) .migrate_bl(evidence, template, "bc")
 
 .migrate_bl <- function(evidence, template, prefix = "bl") {
   region <- function(name) paste0(prefix, "-", name)
@@ -150,6 +168,10 @@
   q <- function(x) encodeString(x, quote = "\"")
   num <- function(x) format(x, scientific = FALSE, trim = TRUE)
   notes <- character()
+  if (prefix == "bc") {
+    notes <- c(notes, paste("PROC PHREG breaks tied event times by Breslow's method; the runner's coxph() uses Efron's,",
+                            "so coefficients and the screen can differ slightly where event times tie."))
+  }
   if (s$fraction != 1) {
     notes <- c(notes, paste("FRACTION= is not 1, but the macro always draws the full sample, so the runner's full draw is",
                             "what the SAS did."))
@@ -173,19 +195,34 @@
         "SEED <- 20260101")
     }
   ), collapse = "\n"), region("screen"))
-  model <- function(outcome, pool) {
+  pool <- function(x) paste0("POOL <- c(", paste(vapply(x, q, ""), collapse = ", "), ")")
+  model <- function(columns) {
+    if (prefix == "bc") {
+      return(c("# Read from the SAS job's %BOOTREG model statement: the time, the event, then every candidate it offered.",
+               paste0("TIME <- ", q(columns[[1L]])), paste0("EVENT <- ", q(columns[[2L]])), "", pool(columns[-(1:2)])))
+    }
     c("# Read from the SAS job's %BOOTREG model statement: the outcome, then every candidate it offered.",
-      paste0("OUTCOME <- ", q(outcome)), "",
-      paste0("POOL <- c(", paste(vapply(pool, q, ""), collapse = ", "), ")"))
+      paste0("OUTCOME <- ", q(columns[[1L]])), "", pool(columns[-1L]))
   }
+  columns <- if (prefix == "bc") c(s$time, s$event, s$pool) else c(s$outcome, s$pool)
+  # The event as the runner fits it: 0 censored, 1 an event, and nothing else.
+  binary <- function(x) (is.numeric(x) || is.logical(x)) && all(x[!is.na(x)] %in% c(0, 1))
   if (is.null(dataset)) {
-    runner[[region("model")]] <- paste(c("# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some.",
-                                         model(s$outcome, s$pool)), collapse = "\n")
+    confirm <- if (prefix == "bc") {
+      "# EDIT: confirm each column below is in DATASET and that EVENT is 0/1; the SAS DATA steps may have made some."
+    } else {
+      "# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some."
+    }
+    runner[[region("model")]] <- paste(c(confirm, model(columns)), collapse = "\n")
   } else {
-    absent <- setdiff(c(s$outcome, s$pool), tolower(names(data)))
+    absent <- setdiff(columns, tolower(names(data)))
     if (length(absent)) {
       notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
                                "made it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
+    } else if (prefix == "bc" && !binary(data[[match(s$event, tolower(names(data)))]])) {
+      # PHREG counts any value but the censoring value 0 as an event; Surv() reads 1, 2, ... as states.
+      notes <- c(notes, paste("The event is not coded 0/1 in the registered dataset, so the screen's Surv(time, event) would",
+                              "not read it as PHREG did; the model was not migrated. Recode it to 0/1 before the screen."))
     } else if (prefix == "br" && !is.numeric(data[[match(s$outcome, tolower(names(data)))]])) {
       # lm() fits a factor or text response without an error and returns coefficients that mean nothing.
       notes <- c(notes, paste("The outcome is not a number in the registered dataset (a factor, text or TRUE/FALSE), which",
@@ -193,7 +230,7 @@
     } else {
       # SAS names are not case-sensitive and R's are: write the dataset's own spelling.
       column <- function(x) names(data)[match(x, tolower(names(data)))]
-      runner[[region("model")]] <- paste(model(column(s$outcome), column(s$pool)), collapse = "\n")
+      runner[[region("model")]] <- paste(model(column(columns)), collapse = "\n")
     }
     runner[[region("data")]] <- paste(c("# The registered dataset the %BOOTREG call reads, through IN= or the DATA step's SET.",
                                         paste0("DATASET <- ", q(dataset))), collapse = "\n")
