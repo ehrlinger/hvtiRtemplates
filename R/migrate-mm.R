@@ -410,7 +410,8 @@
   } else if (!is.character(time) && identical(visits, time$time)) {
     region <- .region_set(region, "VISIT", "NULL", "SAS ranked the levels of the REPEATED effect, TIME, as NULL does.")
   } else {
-    held[["VISIT"]] <- paste0("the SAS REPEATED effect is ", paste(.sas_mask_literals(visits), collapse = ", "), ", not TIME's column, and a ",
+    held[["VISIT"]] <- paste0("the SAS REPEATED effect is ", paste(.sas_mask_literals(visits), collapse = ", "),
+                              ", not TIME's column, and a ",
                               "named VISIT keeps a schedule's gaps where SAS closed them")
     region <- .region_hold(region, "VISIT", held[["VISIT"]])
   }
@@ -420,7 +421,8 @@
   } else if (length(slopes) == 1L && !is.character(time) && slopes %in% names(time$term_of)) {
     region <- .region_set(region, "SLOPE", q(time$term_of[[slopes]]), paste0("the SAS RANDOM int ", slopes, "."))
   } else {
-    held[["SLOPE"]] <- paste0("the SAS RANDOM slope is on ", paste(.sas_mask_literals(slopes), collapse = ", "), ", which is not one time term read")
+    held[["SLOPE"]] <- paste0("the SAS RANDOM slope is on ", paste(.sas_mask_literals(slopes), collapse = ", "),
+                              ", which is not one time term read")
     region <- .region_hold(region, "SLOPE", held[["SLOPE"]])
   }
   method <- c(reml = "REML", ml = "ML")[fit$method]
