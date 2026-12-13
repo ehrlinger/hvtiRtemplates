@@ -252,6 +252,7 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   for (data in list("data built; set library.unknown_member;", "data built; set built2;",
                     "data built; set external.built;",
                     c("libname library \"../other\";", "data built; set library.built;"),
+                    c("libname library \"/elsewhere/datasets\";", "data built; set library.built;"),
                     c("data built; set library.built;", "data more; set library.complete_cases;"))) {
     result <- general_run(general_sas(data = data))
     expect_identical(general_choices(result)$DATASET, NA_character_, info = paste(data, collapse = " "))
@@ -259,6 +260,14 @@ test_that("the data set is selected from the one SET, and a job that changes it 
   }
   # A PROC that reads another data set than the SET makes.
   # SAS reads the last data set made when a PROC names none, and a two-level name is another data set.
+  # With no LIBNAME LIBRARY the SET cannot be matched.
+  lines <- general_sas()
+  result <- general_run(lines[!grepl("libname", lines, fixed = TRUE)])
+  expect_identical(general_choices(result)$DATASET, NA_character_)
+  # A server path counts when it ends in the study's own folder and datasets.
+  root <- migration_study_fixture()
+  lines <- sub("\"../datasets\"", paste0("\"/server/area/", basename(root), "/datasets/\""), general_sas(), fixed = TRUE)
+  expect_identical(general_choices(general_run(lines, root))$DATASET, "built")
   # A LIBNAME engine, OPTIONS OBS=MAX and a wrapper called in the DATA step change nothing.
   result <- general_run(general_sas(data = c("libname library v9 \"../datasets\";", "options obs=max;",
                                              "%macro all;", "%mend;", "data built; set library.built;", "%all;")))

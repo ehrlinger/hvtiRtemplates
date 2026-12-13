@@ -97,8 +97,9 @@
                     sub("^libname library ", "", libnames))
     if (sets[[1L]]$libref != "library") {
       libref_reason <- "The SET reads a libref other than LIBRARY, so it cannot be matched to the study's registered data."
-    } else if (!all(grepl("(^|/)datasets/?$", paths))) {
-      libref_reason <- "LIBNAME LIBRARY names a folder other than the study's datasets folder."
+    } else if (!length(paths) || !all(vapply(paths, .dc_general_libname_ok, logical(1L), root = evidence$root,
+                                             source = evidence$paths[["source"]]))) {
+      libref_reason <- "No LIBNAME LIBRARY names the study's datasets folder, so the SET cannot be matched to registered data."
     } else {
       member <- sets[[1L]]$member
     }
@@ -346,6 +347,30 @@
 .dc_general_data_option <- function(head) {
   if (!grepl("\\bdata ?= ?[a-z_][a-z0-9_.]*", head)) return(NA_character_)
   sub("^.*\\bdata ?= ?([a-z_][a-z0-9_.]*).*$", "\\1", head)
+}
+
+# Whether a LIBNAME LIBRARY path is the study's datasets folder. A relative
+# path is resolved from the job's folder and must reach <root>/datasets. An
+# absolute path names the server, which the study root here cannot be mapped
+# onto, so it must end in <study folder>/datasets.
+.dc_general_libname_ok <- function(path, root, source) {
+  path <- sub("/+$", "", gsub("\\\\", "/", trimws(path)))
+  if (!nzchar(path)) return(FALSE)
+  if (startsWith(path, "/") || grepl("^[a-z]:", path)) {
+    return(endsWith(path, paste0("/", tolower(basename(root)), "/datasets")))
+  }
+  parts <- c(strsplit(dirname(source), "/", fixed = TRUE)[[1L]], strsplit(path, "/", fixed = TRUE)[[1L]])
+  out <- character()
+  for (part in parts[nzchar(parts) & parts != "."]) {
+    if (part != "..") {
+      out <- c(out, part)
+    } else if (length(out)) {
+      out <- out[-length(out)]
+    } else {
+      return(FALSE)
+    }
+  }
+  identical(out, "datasets")
 }
 
 # The data sets a DATA statement writes, with WORK. dropped, or NA when an

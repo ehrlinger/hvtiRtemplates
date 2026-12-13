@@ -92,8 +92,9 @@ the source line. Each section is judged alone, so a refused `TABLES` list does n
   `NOSIMPLE` and `RANK`, with `VAR`. Any other option or statement (`BY`, `CLASS`, `WEIGHT`,
   `WHERE`, a second `TABLES`) refuses the section.
 - **`DATASET`** is left as `NA_character_` with an `EDIT:` marker when there is not exactly one
-  `SET <libref>.<member>`, when the libref is not `LIBRARY` or a `LIBNAME LIBRARY` names a
-  folder other than `datasets`, when a PROC reads another data set (`DATA=`, or no `DATA=`, which
+  `SET <libref>.<member>`, when the libref is not `LIBRARY`, when no `LIBNAME LIBRARY` runs, or
+  when one names a folder other than the study's datasets folder (a relative path must resolve
+  from the job's folder to `<root>/datasets`; a server path must end in `<study folder>/datasets`), when a PROC reads another data set (`DATA=`, or no `DATA=`, which
   reads the last data set made), or when the member
   matches no registered dataset.
 - **A job that changes the data.** Any other statement of the DATA step that makes the data
