@@ -10,24 +10,29 @@ listing_phases <- function() {
   )
 }
 
-test_that(".hz_theta() builds theta0 from SAS names on the natural scale", {
+test_that("hz_theta() builds theta0 from SAS names on the natural scale", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
-  th <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, mul = 0.1040021, ETA = 1.3)
+  th <- hvtiRtemplates::hz_theta(phases, MUE = 0.4770889, mul = 0.1040021, ETA = 1.3)
   expect_identical(names(th), TemporalHazard::hzr_theta_names(phases))
   expect_equal(unname(th[c("early.log_mu", "early.log_t_half", "early.nu", "early.m")]),
                c(log(0.4770889), log(0.2036443), -1.17484, 0))
   # A named value wins; a shape not named takes its phase's value, a rate 1.
   expect_equal(unname(th[c("late.log_mu", "late.log_tau", "late.gamma", "late.alpha", "late.eta")]),
                c(log(0.1040021), 0, 1, 1, 1.3))
-  expect_equal(unname(hvtiRtemplates:::.hz_theta(phases)[["early.log_mu"]]), 0)
+  expect_equal(unname(hvtiRtemplates::hz_theta(phases)[["early.log_mu"]]), 0)
 
-  expect_error(hvtiRtemplates:::.hz_theta(phases, MUC = 0.01), "No parameter of these phases is named MUC")
-  expect_error(hvtiRtemplates:::.hz_theta(phases, THALF = 0), "must be above zero: THALF = 0")
-  expect_error(hvtiRtemplates:::.hz_theta(phases, 0.2), "must be named")
-  expect_error(hvtiRtemplates:::.hz_theta(phases, NU = 1, nu = 2), "given twice: NU")
-  expect_error(hvtiRtemplates:::.hz_theta(phases, NU = NA_real_), "one finite number: NU")
-  expect_error(hvtiRtemplates:::.hz_theta(list(first = phases$early)), "named early, constant and late")
+  expect_error(hvtiRtemplates::hz_theta(phases, MUC = 0.01), "No parameter of these phases is named MUC")
+  expect_error(hvtiRtemplates::hz_theta(phases, THALF = 0), "must be above zero: THALF = 0")
+  expect_error(hvtiRtemplates::hz_theta(phases, 0.2), "must be named")
+  expect_error(hvtiRtemplates::hz_theta(phases, NU = 1, nu = 2), "given twice: NU")
+  expect_error(hvtiRtemplates::hz_theta(phases, NU = NA_real_), "one finite number: NU")
+  expect_error(hvtiRtemplates::hz_theta(list(first = phases$early)), "named early, constant and late")
+})
+
+test_that("hz_theta() is exported, and .hz_theta, which older hz jobs call through :::, is the same function", {
+  expect_true("hz_theta" %in% getNamespaceExports("hvtiRtemplates"))
+  expect_identical(hvtiRtemplates:::.hz_theta, hvtiRtemplates::hz_theta)
 })
 
 test_that(".hz_rho() gives the RHO a listing prints beneath THALF", {
@@ -47,7 +52,7 @@ test_that(".sas_number() and .sas_p() print as the listing does", {
 test_that("the Model Specifications table has the listing's rows, theta names and starts", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
-  used <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
+  used <- hvtiRtemplates::hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
   specified <- used
   specified[["late.log_tau"]] <- log(2)
   spec <- hvtiRtemplates:::.hz_model_spec(phases, specified, used)
@@ -73,7 +78,7 @@ test_that("the Model Specifications table has the listing's rows, theta names an
 test_that("the Model Specifications table marks the conserved rate # and a rescaled one *", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
-  specified <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
+  specified <- hvtiRtemplates::hz_theta(phases, MUE = 0.4770889, MUL = 0.1040021)
   # Conservation of Events scales every rate by one factor before the fit starts.
   used <- specified
   used[c("early.log_mu", "late.log_mu")] <- used[c("early.log_mu", "late.log_mu")] + log(0.75)
@@ -119,7 +124,7 @@ test_that("hz's Model Specifications reads Fit 1's start and conserved phase fro
 test_that("the Estimates for Model Parameters table reads values and Fixed? from the fit", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
-  fit <- structure(list(coefficients = hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015),
+  fit <- structure(list(coefficients = hvtiRtemplates::hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015),
                         fit = list(phases = phases)), class = "fake_fit")
   est <- hvtiRtemplates:::.hz_estimates(fit)
   expect_identical(est$parameter,
@@ -149,10 +154,10 @@ test_that("the Parameter Estimate Summary lists each phase's shapes before its r
 test_that("the refit's theta0 line names each rate and free shape, and rebuilds the same theta", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   phases <- listing_phases()
-  theta <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015)
+  theta <- hvtiRtemplates::hz_theta(phases, MUE = 0.4770884, MUL = 0.1040015)
   fit <- structure(list(coefficients = theta, fit = list(phases = phases)), class = "fake_fit")
   line <- hvtiRtemplates:::.hz_theta_call(fit, phases)
-  expect_identical(line, paste0("theta0 <- hvtiRtemplates:::.hz_theta(phases, THALF = 0.2036443, NU = -1.17484, ",
+  expect_identical(line, paste0("theta0 <- hvtiRtemplates::hz_theta(phases, THALF = 0.2036443, NU = -1.17484, ",
                                 "MUE = 0.4770884, ETA = 1.24195, MUL = 0.1040015)"))
   # Pasted back, it gives the theta it was read from.
   env <- new.env()
