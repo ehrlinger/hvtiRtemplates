@@ -40,6 +40,9 @@
   banner <- utils::capture.output(markers <- .guard_edits(show_source = show_markers))
   partial <- .guard_partial(knitr::current_input())
   .check_job_name(knitr::current_input(), subject, type)
+  # Read before the run record and the progress file start, so a bad report_guide
+  # stops the render before it has written anything.
+  guide <- show_guide(root)
   ck <- .check_render_r()
   if (!ck$ok) stop(ck$message, "\n", ck$fix, call. = FALSE)
   # A new run: what the last one read is not this one's.
@@ -71,7 +74,9 @@
     if (!dir.exists(d)) dir.create(d, recursive = TRUE)
     file.path(d, file)
   }
-  list(root = root, set_path = set_path, run = run, notice = knitr::asis_output(notice), progress = progress)
+  # Whether the reading notes after each figure and table appear: each note's asis chunk takes this as its echo.
+  list(root = root, set_path = set_path, run = run, notice = knitr::asis_output(notice), progress = progress,
+       show_guide = guide)
 }
 
 # add_job() writes SUBJECT and TYPE from the same values it put in the file's

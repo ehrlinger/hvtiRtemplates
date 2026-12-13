@@ -840,3 +840,19 @@ keeps the login under `user` and adds the name under `user_name`.
 people:
   pexample: Pat Example
 ```
+
+## Reading notes
+
+Each figure and table in a guided template is followed by a collapsed note, "How to read this", in up to four parts:
+why it is in the report, what to look for, the warning signs, and, for the machine learning figures, how it is
+computed. The notes are in `rhf-fit` and `rhf-explain` so far; other families follow.
+
+A study chooses when they appear with one key in `_study.yml`:
+
+- `report_guide: draft`, the default: in drafts, left out of a final render.
+- `report_guide: always`: in every report, for readers who want them in the final one too.
+- `report_guide: never`: in none.
+
+A note that is off is left out of the report, not hidden in it. Jobs scaffolded before the notes existed render as
+before; a study gets them when it next scaffolds a job. `upgrade_job()` also brings the notes into an existing job. An
+upgrade replaces a note the study has edited; the old text stays in the archived `.pre-upgrade` copy.
