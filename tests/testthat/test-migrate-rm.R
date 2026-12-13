@@ -246,3 +246,32 @@ test_that("a DATA step between two fits of one model migrates nothing, and SELEC
   out <- rm_migrate(rm_job(model = "  model los = age female / selection= none;"))
   expect_identical(rm_choices(out$job)$PREDICTORS, c("age", "female"))
 })
+
+test_that("a log() response holds when control flow, OTHERWISE or a later copy may change the saved rows", {
+  held <- list(
+    output_before = c("data built; set built;", "  output;", "  l_los = log(los);", "run;"),
+    return_before = c("data built; set built;", "  if female = 1 then return;", "  l_los = log(los);", "run;"),
+    otherwise = c("data built; set built;", "  l_los = log(los);", "run;", "data built; set built;", "  select (female);",
+                  "    when (1) put 'one';", "    otherwise l_los = los;", "  end;", "run;"),
+    replaced = c("data built; set built;", "  l_los = log(los);", "run;", "data built; set other;", "run;")
+  )
+  for (name in names(held)) {
+    out <- rm_migrate(rm_job(held[[name]], model = "  model l_los = age female;"))
+    region <- rm_region(out$job)
+    expect_identical(region[grep("^(OUTCOME|RESPONSE_SCALE) <- ", region)],
+                     grep("^(OUTCOME|RESPONSE_SCALE) <- ", rm_template_region(), value = TRUE), info = name)
+  }
+  # A later step that only reads the fit's dataset keeps the derivation.
+  out <- rm_migrate(rm_job(c("data built; set built;", "  l_los = log(los);", "run;", "data built; set built;",
+                             "  keep_me = 1;", "run;"), model = "  model l_los = age female;"))
+  expect_identical(rm_choices(out$job)$RESPONSE_SCALE, "log")
+})
+
+test_that("fits whose DATA= or statements differ only in a quoted value's case migrate nothing", {
+  out <- rm_migrate(c("* A synthetic rm job;", "proc reg data=built(where=(arm = 'A'));", "  model los = age;", "run;",
+                      "proc reg data=built(where=(arm = 'a'));", "  model los = age;", "run;"))
+  expect_identical(rm_region(out$job), rm_template_region())
+  out <- rm_migrate(c("* A synthetic rm job;", "proc glm data=built;", "  where arm = 'A';", "  model los = age;", "run;",
+                      "proc glm data=built;", "  where arm = 'a';", "  model los = age;", "run;"))
+  expect_identical(rm_region(out$job), rm_template_region())
+})

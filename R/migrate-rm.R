@@ -60,7 +60,8 @@
   out$response <- model[[2L]]
   # Fits of one model to different datasets are fits to different cohorts.
   # Its options, such as WHERE=, go with it.
-  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=.*$", low[[1L]]))
+  keyed <- .sas_lower_code(text)
+  out$data <- regmatches(keyed[[1L]], regexpr("\\bdata\\s*=.*$", keyed[[1L]]))
   parts <- regmatches(model[[3L]], regexpr("/", model[[3L]]), invert = TRUE)[[1L]]
   effects <- strsplit(trimws(parts[[1L]]), "\\s+")[[1L]]
   options <- if (length(parts) > 1L) parts[[2L]] else ""
@@ -83,7 +84,9 @@
   plain <- grepl("^[a-z][a-z0-9_]*$", effects) & make.names(effects) == effects
   out$effects <- effects
   out$class_vars <- sort(unique(class_vars))
-  out$statements <- sort(others[!grepl("^(ods|output|run|quit|by|plot)\\b", others)])
+  # Quoted values keep their case: SAS compares them by it.
+  keyed_others <- keyed[-1L][!low[-1L] %in% low[models]]
+  out$statements <- sort(unique(keyed_others[!grepl("^(ods|output|run|quit|by|plot)\\b", tolower(keyed_others))]))
   out$inexact <- if (!length(effects) || !all(nzchar(effects))) {
     "the MODEL lists no effects"
   } else if (!all(plain)) {
@@ -127,9 +130,7 @@
   if (!length(at)) return(list(outcome = response, scale = "identity"))
   log_of <- regmatches(low[at], regexec(paste0("^", response, "\\s*=\\s*log\\s*\\(\\s*([a-z_][a-z0-9_]*)\\s*\\)$"), low[at]))
   source <- if (length(at) == 1L && length(log_of[[1L]])) log_of[[1L]][[2L]] else NA_character_
-  conditioned <- length(at) == 1L && (.rm_do_depth(low, walk$step[seq_len(before)], at) != 0L ||
-                                        .ac_conditional(walk$joined, walk$st$offset[[at]]) ||
-                                        !.rm_feeds(walk, at, before, data))
+  conditioned <- length(at) == 1L && !.sas_plain_write(walk, at, before, data)
   if (is.na(source) || source %in% derived || conditioned) {
     return(paste0("the response ", response, " is made by a DATA step of this job, other than as log() of a column ",
                   "of the dataset in one unconditioned assignment, so the master's column and its scale are not stated"))
@@ -149,18 +150,58 @@
   depth
 }
 
+# Whether assignment `at`, before statement `before`, writes every row the fit
+# reads: outside any DO or SELECT block, %MACRO definition or %IF, after no
+# OUTPUT, RETURN, STOP, LINK or GOTO in its step, and in a DATA step whose
+# output reaches the fit's dataset (`data`, the fit's "data=..." text).
+.sas_plain_write <- function(walk, at, before, data) {
+  low <- walk$low[seq_len(before)]
+  step <- walk$step[seq_len(before)]
+  earlier <- low[step == step[[at]] & seq_along(low) < at]
+  flow <- any(grepl("(^|\\b(then|else)\\s+)(output|return|stop|link|goto)\\b", earlier))
+  .rm_do_depth(low, step, at) == 0L && !flow && !.ac_conditional(walk$joined, walk$st$offset[[at]]) &&
+    .rm_feeds(walk, at, before, data)
+}
+
 # Whether the DATA step holding statement `at` writes the dataset the fit
 # reads: its DATA= (`data`, the step's "data=..." text, "" when absent), with
-# or without WORK., or with no DATA= the last DATA step before the fit.
+# or without WORK., or with no DATA= the last DATA step before the fit. Each
+# later DATA step that writes that dataset must read it first (SET it), so the
+# derived column is carried through rather than replaced.
 .rm_feeds <- function(walk, at, before, data) {
   bare <- function(x) sub("^work\\.", "", x)
-  head <- gsub("\\([^)]*\\)", " ", sub("^data\\b", "", walk$head[[at]]))
-  outputs <- bare(strsplit(trimws(head), "\\s+")[[1L]])
-  if (!nzchar(data)) {
-    data_steps <- unique(walk$step[seq_len(before)][startsWith(walk$head[seq_len(before)], "data")])
-    return(identical(walk$step[[at]], max(data_steps)))
+  outputs_of <- function(i) {
+    head <- gsub("\\([^)]*\\)", " ", sub("^data\\b", "", walk$head[[i]]))
+    bare(strsplit(trimws(head), "\\s+")[[1L]])
   }
-  bare(trimws(sub("\\(.*$", "", sub("^data\\s*=\\s*", "", data)))) %in% outputs
+  steps <- walk$step[seq_len(before)]
+  data_steps <- unique(steps[startsWith(walk$head[seq_len(before)], "data")])
+  if (!nzchar(data)) return(identical(walk$step[[at]], max(data_steps)))
+  dataset <- bare(trimws(sub("\\(.*$", "", sub("^data\\s*=\\s*", "", data))))
+  if (!dataset %in% outputs_of(at)) return(FALSE)
+  for (s in data_steps[data_steps > walk$step[[at]]]) {
+    if (!dataset %in% outputs_of(s)) next
+    sets <- grep("^set\\b", walk$low[which(steps == s)], value = TRUE)
+    source <- bare(trimws(sub("\\(.*$", "", sub("^set\\s+", "", sets[1L]))))
+    if (!length(sets) || !identical(source, dataset)) return(FALSE)
+  }
+  TRUE
+}
+
+# SAS code lowercased outside its quoted values, which SAS compares by case.
+.sas_lower_code <- function(x) {
+  vapply(x, function(s) {
+    q <- gregexpr("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", s, perl = TRUE)[[1L]]
+    if (q[[1L]] == -1L) return(tolower(s))
+    ends <- q + attr(q, "match.length") - 1L
+    out <- ""
+    pos <- 1L
+    for (k in seq_along(q)) {
+      out <- paste0(out, tolower(substr(s, pos, q[[k]] - 1L)), substr(s, q[[k]], ends[[k]]))
+      pos <- ends[[k]] + 1L
+    }
+    paste0(out, tolower(substr(s, pos, nchar(s))))
+  }, "", USE.NAMES = FALSE)
 }
 
 # A reason the fitting steps cannot be read as one fit because a step between

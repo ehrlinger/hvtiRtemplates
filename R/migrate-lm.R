@@ -157,6 +157,8 @@
     if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
     if (grepl("\\brename\\s*=", low[[i]])) return("*")
     if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
+    # SELECT's WHEN and OTHERWISE may assign any column under a condition.
+    if (grepl("^(when|otherwise)\\b", low[[i]])) return("*")
     .bd_writes(low[[i]])
   })
   list(st = st, low = low, step = step, head = head, joined = joined, fits = fits, starts = starts, live = live,
