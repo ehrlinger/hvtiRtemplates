@@ -90,6 +90,14 @@
   state$let_used <- integer()
   consumed <- integer()
   plain <- "^[a-z_][a-z0-9_]{0,31}$"
+  # _ALL_, _NUMERIC_ and _CHARACTER_ are SAS name lists, not variables.
+  is_name <- function(x) grepl(plain, x) & !x %in% c("_all_", "_numeric_", "_character_")
+  # Only the macro's own file: a fileref of its name, or a path ending in it.
+  macros <- "(std_dif|stddiff|stddiffci|summarytable)"
+  macro_include <- paste0("^%inc(lude)? (", macros, "|['\"][^'\"]*[/!]", macros, "[.]sas['\"])$")
+  # Another %include, or CALL SYMPUT, can redefine a macro variable after its %let statement.
+  redefines <- active & ((grepl("^%inc(lude)?\\b", code) & !grepl(macro_include, code)) |
+                           grepl("\\bcall symputx? ?\\(", code))
   read_list <- function(value, line) {
     value <- trimws(gsub("[[:space:]]+", " ", tolower(value %||% "")))
     if (!nzchar(value)) return(character())
@@ -99,12 +107,13 @@
         name <- sub("^&([a-z_][a-z0-9_]*)\\.?$", "\\1", token)
         def <- let_rows[let_name == name]
         if (length(def) != 1L || in_macro[[def]] || statements$line[[def]] >= line) return(NULL)
+        if (any(redefines & statements$line > statements$line[[def]] & statements$line < line)) return(NULL)
         values <- trimws(sub("^%let [a-z_][a-z0-9_]* ?= ?", "", code[[def]]))
         values <- if (nzchar(values)) strsplit(values, " ", fixed = TRUE)[[1L]] else character()
-        if (any(!grepl(plain, values))) return(NULL)
+        if (any(!is_name(values))) return(NULL)
         state$let_used <- c(state$let_used, def)
         out <- c(out, values)
-      } else if (grepl(plain, token)) {
+      } else if (is_name(token)) {
         out <- c(out, token)
       } else {
         return(NULL)
@@ -115,8 +124,22 @@
   one_column <- function(value) {
     value <- trimws(tolower(value %||% ""))
     if (!nzchar(value)) return("")
-    if (grepl(plain, value)) value else NA_character_
+    if (is_name(value)) value else NA_character_
   }
+
+  # Each macro's presentation and output arguments, from its signature. Any
+  # other argument the converter does not read may carry variables or a filter.
+  presentation <- list(
+    std_dif = c("sig", "out"), stddiff = c("blackbox", "out"), stddiffci = c("blackbox", "out"),
+    summarytable = c("pp", "colpct", "pvalues", "cutexact", "totalcol", "ncol", "misscol", "adhoc", "oddsratios",
+                     "unitscon1", "unitscon2", "unitscon3", "sortby", "list", "out", "rtfout", "rtffile", "xmlfile",
+                     "pdffile", "odsmemo", "desclabel", "printptype", "sdopt", "tbltitle", "bdytitle", "style", "page",
+                     "printfn", "addfn", "daytime", "f1", "f2", "f3", "f4", "pfmt", "labeln", "perfmt", "cwidth1",
+                     "cwidth2", "cwidth3", "printp", "prints", "asdfmt", "papersize")
+  )
+  names_in <- function(x) strsplit(trimws(gsub("\\([^)]*\\)", " ", x)), " +")[[1L]]
+  # A dataset named in WORK is the same dataset with or without the libref.
+  dataset <- function(x) sub("^work[.]", "", tolower(trimws(x)))
 
   # Each supported call in open code, read into one comparison.
   calls <- list()
@@ -127,30 +150,64 @@
     args <- .sas_arguments(statements$code[[i]])
     names(args) <- tolower(names(args))
     line <- statements$line[[i]]
+    text <- statements$text[[i]]
     get <- function(name) args[[name]] %||% ""
+    # An argument left out takes the signature's default; one given blank is blank.
+    arg <- function(name, default) trimws(if (name %in% names(args)) get(name) else default)
+    # A flag the macro tests with %IF &flag.=1: "1", "0" (blank is not 1), or NA
+    # when it is not a literal, so it is decided at run time.
+    flag <- function(name) {
+      value <- arg(name, "0")
+      if (value %in% c("", "0")) "0" else if (value == "1") "1" else NA_character_
+    }
     if (macro == "summarytable") {
-      if (trimws(get("asd")) != "1") {
-        add("unresolved", line, statements$text[[i]],
+      asd <- flag("asd")
+      if (is.na(asd)) {
+        refuse(all_regions, line, text, "ASD= is not a literal 0 or 1, so whether the call compares groups is decided at run time.")
+        next
+      }
+      if (asd == "0") {
+        add("unresolved", line, text,
             "A %summarytable call without ASD=1 prints no standardized differences; it is a dc-tables job.")
+        # Its settings still say what the job compared, so they keep the markers they govern.
+        if (!identical(flag("mwoutcomes"), "0")) {
+          refuse("outcomes", line, text, "A %summarytable call without ASD=1 compares outcomes, or may.")
+        }
+        if (!identical(flag("propenmt"), "0") || nzchar(trimws(get("subset")))) {
+          refuse("match", line, text, "A %summarytable call without ASD=1 reads a matched or subset cohort, or may.")
+        }
+        if (nzchar(trimws(get("weight")))) {
+          refuse("weight", line, text, "A %summarytable call without ASD=1 is weighted.")
+        }
         next
       }
       lists <- list(group = one_column(get("class")), gaussian = read_list(get("con1"), line),
                     nong = read_list(paste(get("con2"), get("con3"), get("ord1")), line),
                     binary = read_list(get("cat1"), line), catg = read_list(get("cat2"), line))
-      propenmt <- trimws(get("propenmt"))
+      propenmt <- flag("propenmt")
       subset <- one_column(get("subset"))
       # PROPENMT=1 says the call is the matched comparison; without a SUBSET=
       # column its rows are whatever DATA= holds, which is not read here.
-      match <- if (identical(propenmt, "1")) {
+      match <- if (is.na(propenmt)) {
+        refuse("match", line, text, "PROPENMT= is not a literal 0 or 1, so which comparison the call makes is decided at run time.")
+        ""
+      } else if (propenmt == "1") {
         if (nzchar(subset)) subset else NA_character_
       } else if (nzchar(trimws(get("subset")))) {
         NA_character_
       } else {
         ""
       }
-      data <- tolower(trimws(get("data")))
-      nperm <- if (trimws(get("asdci")) == "1") trimws(.dc_stddiff_or(get("nperm"), "1000")) else "0"
-      outcomes <- trimws(get("mwoutcomes")) == "1"
+      data <- dataset(get("data"))
+      asdci <- flag("asdci")
+      if (is.na(asdci)) refuse("perm", line, text, "ASDCI= is not a literal 0 or 1, so whether SAS permuted is decided at run time.")
+      nperm <- if (identical(asdci, "1")) arg("nperm", "1000") else "0"
+      mwoutcomes <- flag("mwoutcomes")
+      if (is.na(mwoutcomes)) {
+        refuse(c("variables", "outcomes"), line, text,
+               "MWOUTCOMES= is not a literal 0 or 1, so whether the lists are outcomes is decided at run time.")
+      }
+      outcomes <- identical(mwoutcomes, "1")
       known <- c("data", "class", "con1", "con2", "con3", "cat1", "cat2", "ord1", "subset", "weight",
                  "propenmt", "asd", "asdci", "nperm", "mwoutcomes")
     } else if (macro == "std_dif") {
@@ -159,27 +216,34 @@
       match <- ""
       nperm <- "0"
       outcomes <- FALSE
-      data <- tolower(trimws(get("in")))
+      # LIBNAME= is half the input's name: in=built is a different dataset in another library.
+      library <- tolower(arg("libname", "work"))
+      data <- dataset(if (library %in% c("", "work")) get("in") else paste0(library, ".", trimws(get("in"))))
       known <- c("libname", "in", "group", "groupvalue", "continuous", "binary")
     } else {
       lists <- list(group = one_column(get("group")), gaussian = read_list(get("gaussian"), line),
                     nong = read_list(get("nong_ord"), line), binary = read_list(get("binary"), line),
                     catg = read_list(get("catg"), line))
       match <- one_column(get("subset"))
-      nperm <- if (macro == "stddiffci") trimws(get("nperm")) else "0"
-      data <- tolower(trimws(.dc_stddiff_or(get("dsn"), "built")))
+      # %stddiffci's signature gives NPERM no default, so a blank count stops SAS.
+      nperm <- if (macro == "stddiffci") arg("nperm", "") else "0"
+      data <- dataset(arg("dsn", "built"))
       outcomes <- FALSE
       known <- c("dsn", "group", "gaussian", "nong_ord", "binary", "catg", "subset", "weight", "nperm")
     }
     for (name in setdiff(names(args), known)) {
-      add("ignored", line, paste0(name, "=", args[[name]]),
-          "Presentation or output argument; the template's table and figure replace it.")
+      if (name %in% presentation[[macro]]) {
+        add("ignored", line, paste0(name, "=", args[[name]]),
+            "Presentation or output argument; the template's table and figure replace it.")
+      } else {
+        refuse(c("variables", "match"), line, paste0(name, "=", args[[name]]),
+               "An argument the converter does not read; it may carry variables or a filter.")
+      }
     }
     calls[[length(calls) + 1L]] <- list(
       macro = macro, row = i, line = line, end = ends[[i]], lists = lists, match = match,
       weight = if (macro == "std_dif") "" else one_column(get("weight")), nperm = nperm, outcomes = outcomes,
-      groupvalue = trimws(gsub("[[:space:]]+", " ", .dc_stddiff_or(get("groupvalue"), "0 1"))),
-      input = trimws(tolower(get("in"))), data = data
+      groupvalue = gsub("[[:space:]]+", " ", arg("groupvalue", "0 1")), input = data, data = data
     )
   }
 
@@ -264,26 +328,60 @@
         refuse("weight", lines_of, rep("[calls]", length(calls)), "The calls name more than one weight.")
       }
     }
-    nperm <- setdiff(unique(vapply(calls, `[[`, character(1L), "nperm")), "0")
+    # The template permutes the unweighted comparisons only, so their count is the one read.
+    each_perm <- vapply(calls, `[[`, character(1L), "nperm")
+    weighted <- vapply(calls, function(x) !is.na(x$weight) && nzchar(x$weight), logical(1L))
+    nperm <- setdiff(unique(each_perm[!weighted]), "0")
     if (length(nperm) > 1L ||
           (length(nperm) == 1L && (!grepl("^[0-9]+$", nperm) || is.na(suppressWarnings(as.integer(nperm)))))) {
-      refuse("perm", lines_of, rep("[calls]", length(calls)), "The calls ask for different or unreadable permutation counts.")
+      refuse("perm", lines_of, rep("[calls]", length(calls)),
+             "The calls ask for different, blank or unreadable permutation counts.")
+    } else if (!length(nperm) && any(weighted & each_perm != "0")) {
+      refuse("perm", lines_of[weighted & each_perm != "0"], "[call]",
+             "Only the weighted call asks for permutations, which the template does not draw for a weighted comparison.")
     }
     values$nperm <- if (length(nperm)) nperm[[1L]] else "0"
 
-    for (x in calls) {
-      reason <- "Group and variable lists, as the macro computes them."
-      if (x$macro == "std_dif") {
-        reason <- paste("Group and variable lists. %std_dif printed group 0 minus group 1; the template prints",
-                        "group 1 minus group 0, so the signs flip. Its CONTINUOUS= list is Gaussian, as it computed it.")
+    # A DATA step that keeps some rows of a dataset a call reads, before the
+    # last call, may be the matched cohort, so "no matched comparison" and the
+    # column read from the calls are both unsafe.
+    inputs <- unique(vapply(calls, `[[`, character(1L), "data"))
+    last_call <- max(lines_of)
+    for (j in which(active & !in_macro & grepl("^data ", code) & statements$line < last_call)) {
+      if (j %in% consumed) next
+      written <- dataset(names_in(sub("^data ", "", code[[j]])))
+      if (!any(written %in% inputs)) next
+      rest <- which(active & seq_along(code) > j)
+      stop_at <- rest[grepl("^(data|proc|run|quit)\\b|^%", code[rest])][1L]
+      body <- c(j, if (is.na(stop_at)) rest else rest[rest < stop_at])
+      keeps <- grepl("(^| |\\()where\\b", code[body]) | grepl("^delete$", code[body]) |
+        (grepl("^if ", code[body]) & !grepl(" then\\b", code[body]))
+      if (any(keeps)) {
+        refuse("match", statements$line[body[keeps]], statements$text[body[keeps]],
+               "A DATA step keeps some rows of a dataset a call reads, which may be the matched cohort.")
       }
-      add("translated", x$line, paste0("%", x$macro, ": ", paste(unlist(x$lists[-1L], use.names = FALSE), collapse = ", ")),
-          reason)
     }
   } else {
     for (region in all_regions) if (is.null(fail[[region]])) fail[[region]] <- "No call makes a balance table."
   }
   lists_read <- is.null(fail$group) && is.null(fail$variables)
+  for (x in calls) {
+    if (!lists_read) {
+      add("unresolved", x$line, paste0("%", x$macro, ": [call]"), "A call whose group or lists stay marked.")
+      next
+    }
+    reason <- "Group and variable lists, as the macro computes them."
+    if (x$macro == "std_dif" && x$groupvalue == "0 1") {
+      reason <- paste("Group and variable lists. %std_dif printed group 0 minus group 1; the template prints",
+                      "group 1 minus group 0, so the signs flip. Its CONTINUOUS= list is Gaussian, as it computed it.")
+    } else if (x$macro == "std_dif") {
+      reason <- paste("Group and variable lists. %std_dif printed the first GROUPVALUE= level minus the second;",
+                      "check which level is the template's group 1 and the direction of each difference.",
+                      "Its CONTINUOUS= list is Gaussian, as it computed it.")
+    }
+    add("translated", x$line, paste0("%", x$macro, ": ", paste(unlist(x$lists[-1L], use.names = FALSE), collapse = ", ")),
+        reason)
+  }
   for (def in unique(state$let_used)) {
     if (lists_read) {
       add("translated", statements$line[[def]], statements$text[[def]], "A list the calls read.")
@@ -304,11 +402,7 @@
                        stddiff = , stddiffci = c(out = "est.stddiff"), character())
     vapply(names(defaults), function(n) tolower(trimws(.dc_stddiff_or(args[[n]], defaults[[n]]))), character(1L))
   }), use.names = FALSE)
-  names_in <- function(x) strsplit(trimws(gsub("\\([^)]*\\)", " ", x)), " +")[[1L]]
   global <- "^(options|libname|filename|title[0-9]*|footnote[0-9]*|%let|%put|ods|goptions|%global)\\b"
-  # Only the macro's own file: a fileref of its name, or a path ending in it.
-  macros <- "(std_dif|stddiff|stddiffci|summarytable)"
-  macro_include <- paste0("^%inc(lude)? (", macros, "|['\"][^'\"]*[/!]", macros, "[.]sas['\"])$")
   todo <- setdiff(which(active), c(heads, stray, state$let_used, logic, consumed))
   state$step <- integer()
   close_step <- function() {
@@ -345,6 +439,13 @@
       }
       next
     }
+    if (grepl("^%[a-z_]", code[[i]]) && !grepl(global, code[[i]]) && !grepl(macro_include, code[[i]]) &&
+          statements$line[[i]] > last) {
+      close_step()
+      refuse("outcomes", statements$line[[i]], statements$text[[i]],
+             "A macro call after the balance calls may compare outcomes, which the converter cannot read.")
+      next
+    }
     if (grepl(global, code[[i]]) || grepl(macro_include, code[[i]])) {
       add("ignored", statements$line[[i]], statements$text[[i]],
           "Global statement or the macro's own %include; the template sets its own options and loads the R port.")
@@ -376,7 +477,7 @@
   outputs <- function(i) {
     head <- sub("^data ", "", code[[i]])
     head <- gsub("\\([^)]*\\)", " ", head)
-    strsplit(trimws(head), " +")[[1L]]
+    sub("^work[.]", "", strsplit(trimws(head), " +")[[1L]])
   }
   writes <- between[grepl("^data ", code[between]) & vapply(between, function(i) second$input %in% outputs(i), logical(1L))]
   if (length(writes) != 1L || !identical(outputs(writes), second$input)) return(NULL)
@@ -388,7 +489,7 @@
   rest <- between[between > writes]
   stop_at <- rest[grepl("^(data|proc|run|quit)\\b|^%", code[rest])][1L]
   body <- if (is.na(stop_at)) rest else rest[rest < stop_at]
-  if (length(body) != 2L || code[[body[[1L]]]] != paste("set", first$input)) return(NULL)
+  if (length(body) != 2L || sub("^set work[.]", "set ", code[[body[[1L]]]]) != paste("set", first$input)) return(NULL)
   where <- regmatches(code[[body[[2L]]]], regexec("^where ([a-z_][a-z0-9_]*) ?(=|eq) ?1$", code[[body[[2L]]]]))[[1L]]
   if (!length(where)) return(NULL)
   run <- if (!is.na(stop_at) && grepl("^run$", code[[stop_at]])) stop_at else integer()

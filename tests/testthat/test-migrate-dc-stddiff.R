@@ -118,14 +118,20 @@ test_that("a GROUPVALUE other than 0 1 keeps GROUP_1's marker and still fills GR
 test_that("calls that disagree, a shortcut or a variable given two types refuse the group and the lists", {
   cases <- list(
     disagree = std_dif_sas(second = c("continuous= age,", "binary= female hx_chf,")),
-    other_group = std_dif_sas(second = c("continuous= age bmi,", "binary= female hx_chf,"), group = "treatment"),
+    other_group = c(" %std_dif(libname=work, in=built, group=female, continuous=age bmi, binary=hx_chf);",
+                    " data built; set built; where match=1;",
+                    " %std_dif(libname=work, in=built, group=treatment, continuous=age bmi, binary=hx_chf);"),
     shortcut = std_dif_sas(first = c("continuous= age--bmi,", "binary= female,"), second = character(),
                            between = character()),
+    numbered = std_dif_sas(first = c("continuous= x1-x5,", "binary= female,"), second = character(),
+                           between = character()),
+    prefix = std_dif_sas(first = c("continuous= lab:,", "binary= female,"), second = character(),
+                         between = character()),
+    name_list = std_dif_sas(first = c("continuous= _all_,", "binary= female,"), second = character(),
+                            between = character()),
     two_types = std_dif_sas(first = c("continuous= age bmi,", "binary= female age,"), second = character(),
                             between = character())
   )
-  cases$other_group <- sub("group=treatment,", "group=female,", cases$other_group, fixed = TRUE)
-  cases$other_group[[max(grep("group=", cases$other_group))]] <- "   group=treatment,"
   for (name in names(cases)) {
     result <- stddiff_run(cases[[name]])
     expect_identical(result$regions[["dc-stddiff-group"]], stddiff_region("group"), info = name)
@@ -317,4 +323,106 @@ test_that("a macro called only from a macro the job calls still runs", {
   result <- stddiff_run(lines)
   expect_true(any(result$unresolved$reason == "Runs inside a macro the job calls; review it by hand." &
                     grepl("where female=1", result$unresolved$text, fixed = TRUE)))
+})
+
+test_that("a flag that is not a literal keeps the markers it governs", {
+  ci <- sub("asdci=0,", "asdci=&ci.,", summarytable_sas(calls = "unadj"), fixed = TRUE)
+  expect_identical(stddiff_run(ci)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
+  mode <- sub("asdci=0,", "asdci=0, mwoutcomes=&mode.,", summarytable_sas(calls = "unadj"), fixed = TRUE)
+  result <- stddiff_run(mode)
+  expect_identical(result$regions[["dc-stddiff-outcomes"]], stddiff_region("outcomes"))
+  expect_identical(result$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
+  propenmt <- sub("propenmt=0,", "propenmt=&pm.,", summarytable_sas(calls = "unadj"), fixed = TRUE)
+  expect_identical(stddiff_run(propenmt)$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  asd <- stddiff_run(sub("asd=1,", "asd=&asd.,", summarytable_sas(calls = c("unadj", "match")), fixed = TRUE))
+  for (name in c("group", "variables", "match", "weight", "perm", "outcomes")) {
+    expect_identical(asd$regions[[paste0("dc-stddiff-", name)]], stddiff_region(name), info = name)
+  }
+  expect_false(any(grepl("dc-tables job", asd$unresolved$reason, fixed = TRUE)))
+})
+
+test_that("%std_dif's LIBNAME= is part of the dataset a call reads", {
+  lines <- gsub("libname=work", "libname=library", std_dif_sas(), fixed = TRUE)
+  expect_identical(stddiff_run(lines)$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  # The same cut inside the library is the matched comparison.
+  inside <- c(" %std_dif(libname=library, in=built, group=treatment, continuous=age, binary=female);",
+              " data library.built; set library.built; where match=1;",
+              " %std_dif(libname=library, in=built, group=treatment, continuous=age, binary=female);")
+  expect_identical(stddiff_choices(stddiff_run(inside))$MATCH, "match")
+})
+
+test_that("NPERM follows each macro's signature: %stddiffci has no default, %summarytable 1000", {
+  absent <- " %stddiffci(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);"
+  blank <- " %stddiffci(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, NPERM=);"
+  for (lines in c(absent, blank)) {
+    expect_identical(stddiff_run(lines)$regions[["dc-stddiff-perm"]], stddiff_region("perm"), info = lines)
+  }
+  given_blank <- sub("asdci=1,", "asdci=1, nperm=,", summarytable_sas(calls = "unadj", asdci = "1"), fixed = TRUE)
+  expect_identical(stddiff_run(given_blank)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
+  # Only the weighted call permutes: the template draws no reference for it.
+  weighted <- c(" %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);",
+                " %stddiffci(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, WEIGHT=mt_wt, NPERM=500);")
+  expect_identical(stddiff_run(weighted)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
+})
+
+test_that("a call whose lists stay marked is reported unresolved, not translated", {
+  result <- stddiff_run(std_dif_sas(first = c("continuous= x1-x5,", "binary= female,"), second = character(),
+                                    between = character()))
+  expect_false(any(grepl("^Group and variable lists", result$translated$reason)))
+  expect_true(any(result$unresolved$reason == "A call whose group or lists stay marked."))
+})
+
+test_that("a DATA step that keeps rows of a call's dataset keeps MATCH's marker", {
+  call <- " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);"
+  cases <- list(
+    between = c(call, " data built; set built; where match=1; run;", call),
+    before = c(" data built; set built; where match=1; run;", call),
+    option = c(" data built; set library.built(where=(match=1)); run;", call),
+    subsetting_if = c(" data built; set library.built; if match=1; run;", call)
+  )
+  for (name in names(cases)) {
+    expect_identical(stddiff_run(cases[[name]])$regions[["dc-stddiff-match"]], stddiff_region("match"), info = name)
+  }
+  # A step that keeps every row says nothing about matching.
+  kept <- c(" data built; set library.built; if age > 80 then old = 1; run;", call)
+  expect_null(stddiff_choices(stddiff_run(kept))$MATCH)
+})
+
+test_that("a %summarytable call without ASD=1 still governs what its settings say", {
+  outcome <- summarytable_sas(calls = c("noasd", "unadj"))
+  outcome <- sub("asd=0,", "asd=0, mwoutcomes=1,", outcome, fixed = TRUE)
+  expect_identical(stddiff_run(outcome)$regions[["dc-stddiff-outcomes"]], stddiff_region("outcomes"))
+  matched <- sub("asd=0,", "asd=0, propenmt=1, subset=match,", summarytable_sas(calls = c("noasd", "unadj")), fixed = TRUE)
+  expect_identical(stddiff_run(matched)$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  # A macro call after the last balance call may compare outcomes.
+  after <- c(summarytable_sas(calls = "unadj"), " %mw_var(data=built, class=treatment, var=death);")
+  expect_identical(stddiff_run(after)$regions[["dc-stddiff-outcomes"]], stddiff_region("outcomes"))
+})
+
+test_that("an argument the converter does not read keeps the lists' marker", {
+  extra <- sub("asdci=0,", "asdci=0, cat3=race_grp,", summarytable_sas(calls = "unadj"), fixed = TRUE)
+  result <- stddiff_run(extra)
+  expect_identical(result$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
+  expect_true(any(result$unresolved$text == "cat3=race_grp"))
+  by <- " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, BY=site);"
+  expect_identical(stddiff_run(by)$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
+})
+
+test_that("GROUPVALUE=1 0 reports a direction to check, not a sign flip", {
+  result <- stddiff_run(std_dif_sas(groupvalue = "groupvalue=1 0,"))
+  expect_false(any(grepl("signs flip", result$translated$reason, fixed = TRUE)))
+  expect_true(any(grepl("check which level", result$translated$reason, fixed = TRUE)))
+})
+
+test_that("a %let below its call, or one another %include or CALL SYMPUT may change, keeps the lists' marker", {
+  below <- summarytable_sas(calls = "unadj")
+  below <- c(below[!grepl("%let gaussian", below)], "  %let gaussian=age bmi;")
+  included <- append(summarytable_sas(calls = "unadj"), "  %inc \"../datasets/lists.sas\";", after = 6L)
+  symput <- append(summarytable_sas(calls = "unadj"), "  data _null_; call symput('gaussian', 'age'); run;", after = 6L)
+  for (lines in list(below, included, symput)) {
+    expect_identical(stddiff_run(lines)$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
+  }
+  # The macro's own file does not touch the lists.
+  own <- append(summarytable_sas(calls = "unadj"), "  %inc \"!MACROS/summarytable.sas\";", after = 6L)
+  expect_identical(stddiff_choices(stddiff_run(own))$GAUSSIAN, c("age", "bmi"))
 })

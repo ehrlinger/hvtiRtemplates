@@ -57,7 +57,14 @@ inferred from a job.
   `%stddiff`'s Gaussian formula, so the list becomes `GAUSSIAN` as SAS computed it. A skewed or
   ordinal variable among them is the author's to move to `NONG_ORD`, as it always was.
 - `%std_dif` printed group 0 minus group 1, the first `GROUPVALUE` minus the second. The template
-  prints group 1 minus group 0, so the signs flip. The report says so on the call's line.
+  prints group 1 minus group 0, so with `GROUPVALUE=0 1` the signs flip. The report says so on the
+  call's line; for any other `GROUPVALUE=` it says to check the direction instead.
+- `%std_dif`'s input is `LIBNAME=` and `IN=` together: `in=built` in `library` is not `work.built`.
+- An argument left out takes the macro's signature default; one given blank is blank, as SAS
+  passes it. `%stddiffci` has no `NPERM=` default, so a call without a count stops SAS and refuses
+  `N_PERM`; `%summarytable` defaults it to 1000.
+- A flag the macros test with `%IF &flag.=1` (`ASD=`, `ASDCI=`, `MWOUTCOMES=`, `PROPENMT=`) is read
+  only as a literal 0, 1 or blank.
 - `SUBSET=` is a `where` expression in both macros. A bare column name keeps the rows where it is
   true, which for a 0/1 column is the template's `MATCH`. In `%summarytable` the same `SUBSET=`
   also filters the whole table, so only a call with `PROPENMT=1` reads as the matched comparison.
@@ -72,7 +79,9 @@ the converter cannot fill is written exactly as the template has it, marker and 
 
 An argument is read only when, with its comments removed, it is a list of plain SAS names, or a
 reference `&name` or `&name.` to a `%let` that is defined once in the job, outside any macro,
-above the call, and that is itself a list of plain names. Names are lowercased, as SAS reads them.
+above the call with no other `%include` or `CALL SYMPUT` between them, and that is itself a list
+of plain names. `_ALL_`, `_NUMERIC_` and `_CHARACTER_` are SAS name lists, not names. Names are
+lowercased, as SAS reads them.
 
 Every call must agree on `GROUP` and on the four lists, as sets; the first call's order is kept.
 Calls may then differ only in the comparison they make: unadjusted, matched or weighted.
@@ -91,22 +100,33 @@ text, because the report masks source text but not reasons.
   whatever `DATA=` holds; more than one matched column; a `%std_dif` job with more than
   two calls, or whose second call does not read a `data <in>; set <first call's in>; where
   <column>=1;` step written between the two calls and holding nothing else, or whose first call's
-  data is rewritten between the calls.
+  data is rewritten between the calls. A DATA step above the last call that keeps some rows of a
+  dataset a call reads (a `where` statement or `WHERE=` option, a subsetting `if`, a `delete`),
+  since its rows may be the matched cohort; this also keeps "no matched comparison" unwritten. A
+  non-literal `PROPENMT=`.
 - **`MATCH` and `WEIGHT`.** Calls that read different datasets (`DSN=`, `DATA=`), since which
   comparison each makes is then not in its arguments, and a call that is both matched and weighted.
 - **`WEIGHT`.** More than one weight column, or a weight that is not one column. A refusal of
   `MATCH` alone leaves a readable weight filled.
-- **`N_PERM`.** Calls asking for different permutation counts, or a count that is not a whole number.
-- **`OUTCOMES`.** A `%summarytable` call with `MWOUTCOMES=1`: its lists are outcomes, not baseline
-  variables, so the job refuses the lists too.
+- **`N_PERM`.** Unweighted calls asking for different permutation counts, a count that is blank or
+  not a whole number, a non-literal `ASDCI=`, or a count asked for by the weighted call alone: the
+  template permutes the unweighted comparisons only.
+- **`OUTCOMES`.** A `%summarytable` call with `MWOUTCOMES=1`, or a non-literal one: its lists are
+  outcomes, not baseline variables, so the job refuses the lists too. Any macro call after the last
+  balance call, such as `%mw_var`, since it may compare outcomes.
+- **The lists and `MATCH`.** An argument that is neither one the converter reads nor in the
+  macro's list of presentation arguments, since it may carry variables (`CAT3=`, `ORD2=`) or a
+  filter (`BY=`, `WHERE=`).
 - **Mixed macros.** Calls to more than one of `%std_dif`, `%stddiff` (with `%stddiffci`) and
   `%summarytable` refuse the group, the lists and `MATCH`: their comparisons do not line up.
 - **The whole job.** A supported call inside a `%macro` definition, `%if`/`%do` in open code,
   since what runs is then decided at run time; a call to another standardized-difference macro
   (`%std_dif_wt`, `%std_difma` and the like); or a call that shares a statement with another, for
   want of a semicolon, since where it ends cannot be read. A macro call needs no semicolon, so two
-  calls in a row, or a call after a `run` with none, would otherwise read as one call. A `%summarytable` call without `ASD=1` makes no
-  balance table and is listed as unresolved.
+  calls in a row, or a call after a `run` with none, would otherwise read as one call. A
+  `%summarytable` call with a non-literal `ASD=`. A `%summarytable` call with `ASD=0` makes no
+  balance table and is listed as unresolved; if it sets `MWOUTCOMES=`, `PROPENMT=`, `SUBSET=` or
+  `WEIGHT=`, the region each governs keeps its marker.
 
 ## What stays marked, always
 
@@ -128,8 +148,11 @@ no semicolon and the `%mend` does not start its own statement.
 Global statements (`libname`, `filename`, `options`, `title`, `footnote`, `%let`, `%put`, `ods`),
 the `%include` of the macro itself, and every statement after the last call: the `out=` data
 sets, merges and prints that format the SAS output, which the template's table and figure
-replace. Presentation arguments of each call (`SIG=`, `OUT=`, `RTFFILE=`, `PAGE=`, `LIST=`,
-`SORTBY=` and the like) are named in the call's translated row as not carried.
+replace. Presentation arguments of each call are listed as ignored, one row each. They are an
+explicit list taken from each macro's signature (`SIG=` and `OUT=` for `%std_dif`, `BLACKBOX=` and
+`OUT=` for `%stddiff`, and `%summarytable`'s formatting and output arguments, `LIST=` and
+`SORTBY=` among them); any other argument is a refusal, above. A call is reported as translated
+only when the group and lists were read; otherwise it is unresolved.
 
 ## Template change
 
@@ -143,7 +166,9 @@ afterwards. Thirty-seven had a supported call. The variable lists and `MATCH` fi
 them, `WEIGHT`, `N_PERM` and `OUTCOMES` in 35. Every refusal read was one the rules above intend:
 a matched dataset built before the first call or from another source, calls that disagree, more
 than two `%std_dif` calls, or a variable listed twice. The first run refused 25 jobs as calls
-inside a macro; that was the `%macro skip` header above, now fixed and tested.
+inside a macro; that was the `%macro skip` header above, now fixed and tested. These counts were
+taken before the review fixes of the same day, which only add refusals, so they are an upper bound
+on what the converter fills now.
 
 ## Tests
 
