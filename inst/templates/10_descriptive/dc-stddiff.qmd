@@ -142,6 +142,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: dc-stddiff-group
 # EDIT: the column that splits the cohort into the two groups compared (the
 # SAS macro's GROUP=). Each difference is group 1 minus group 0, so the sign
 # says which group carries more of a variable.
@@ -153,7 +154,9 @@ GROUP <- "tavr"
 # every study that has done this in SAS did: keep one pair with WHERE, for
 # example WHERE <- quote(arm %in% c("A", "B")), and scaffold a job per pair.
 GROUP_1 <- NULL
+# MIGRATE-END: dc-stddiff-group
 
+# MIGRATE-BEGIN: dc-stddiff-variables
 # EDIT: the variables, by type. The type chooses the formula, so it is given
 # rather than guessed: an NYHA class stored as an integer would otherwise be
 # treated as Gaussian. Carry the lists across from the SAS call's GAUSSIAN=,
@@ -163,11 +166,14 @@ GAUSSIAN    <- c("age")
 NONG_ORD    <- character()
 BINARY      <- c("female")
 CATEGORICAL <- character()
+# MIGRATE-END: dc-stddiff-variables
 
+# MIGRATE-BEGIN: dc-stddiff-match
 # EDIT: NULL, or a 0/1 column marking the propensity-matched rows (the SAS
 # job's SUBSET=match). Adds the matched comparison.
 # A cm-match job registers the match as the dataset "match_set": DATASET <- "match_set", MATCH <- "match".
 MATCH <- NULL
+# MIGRATE-END: dc-stddiff-match
 
 # EDIT: NULL, or the column weighting the matched comparison. A 1:1 match needs
 # none. A cm-match job with RATIO above 1 matches several controls to a treated
@@ -176,29 +182,35 @@ MATCH <- NULL
 # matched comparison would describe a sample no matched analysis uses.
 MATCH_WEIGHT <- NULL
 
+# MIGRATE-BEGIN: dc-stddiff-weight
 # EDIT: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
 # A cm-match job's match_set carries its weights as WEIGHT <- "weight", for the
 # ESTIMAND that job chose: ESTIMAND "ATM" there gives the matching weights, the
 # SAS mt_wt.
 WEIGHT <- NULL
+# MIGRATE-END: dc-stddiff-weight
 
 # EDIT: the absolute difference above which a variable is called imbalanced.
 # 0.10 is the convention (Austin 2009); a protocol may name another.
 THRESHOLD <- 0.10
 
+# MIGRATE-BEGIN: dc-stddiff-perm
 # EDIT: 0 skips the permutation reference. A number, such as 1000 (the
 # %stddiffci default), adds it for the unadjusted and matched comparisons;
 # SEED makes the permutations repeat exactly from render to render.
 N_PERM <- 0
 SEED   <- 20261006
+# MIGRATE-END: dc-stddiff-perm
 
+# MIGRATE-BEGIN: dc-stddiff-outcomes
 # EDIT: character() leaves out the Outcomes section. Otherwise the outcomes to
 # compare between the groups (the SAS %summarytable call with MWOUTCOMES=1),
 # each coded 0/1 for an event, such as hospital death, or numeric for a
 # measurement, such as length of stay. They are compared unadjusted, in the
 # matched set and under WEIGHT, whichever of those the job has.
 OUTCOMES <- character()
+# MIGRATE-END: dc-stddiff-outcomes
 
 # EDIT: bootstrap replicates for the p-values of a weighted comparison (%mw_var's
 # RESAMPL=). SEED above makes them repeat exactly.

@@ -97,6 +97,17 @@
 #' `ID_COL` stays `NULL`. A list with an option, statement or term the
 #' template does not reproduce keeps its marker, and a DATA step, `%include`,
 #' `OPTIONS OBS=` or in-place PROC that changes the data marks `DATASET`.
+#' The `dc-stddiff` converter reads the job's `%std_dif`, `%stddiff`,
+#' `%stddiffci` or `%summarytable` (`ASD=1`) calls into `GROUP`, the four
+#' variable lists, `MATCH`, `WEIGHT`, `N_PERM` and `OUTCOMES`, by the rules
+#' each macro uses to reach `%stddiff`'s arguments, including lists passed
+#' through a `%let` defined once above the call. A `%std_dif` job's second
+#' call is the matched comparison only when it reads the first call's data
+#' kept to `where <column>=1`; `%std_dif`'s signs flip, since it printed group
+#' 0 minus group 1. Calls that disagree, a list SAS expands, or a call that
+#' runs at the discretion of `%IF` or a macro keep the template's markers.
+#' `DATASET`, `ANALYSIS_SET` and `WHERE` always stay marked, with the
+#' statements that made the SAS job's data listed for review.
 #' Legacy EDA reports migrate into `dc-eda` with
 #' `SECTIONS <- c("continuous", "percent", "count")`, the pages they
 #' drew. Naming a deprecated template warns and writes the job from its
@@ -467,6 +478,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "dc\rtrends" = ".migrate_dc_trends",
     "dc\reda" = ".migrate_dc_eda",
     "dc\rgeneral" = ".migrate_dc_general",
+    "dc\rstddiff" = ".migrate_dc_stddiff",
     "ac\r" = ".migrate_ac",
     "hz\r" = ".migrate_hz",
     "hm\r" = ".migrate_hm",
