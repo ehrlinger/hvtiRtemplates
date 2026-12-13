@@ -115,7 +115,8 @@ test_that("an event the dataset does not hold as 0/1 keeps the model's markers",
 test_that("a time or candidate the DATA steps made keeps the model's markers", {
   out <- bc_migrate(bc_job("%bootreg(model iv_death*dead(0) = age, in=screen, proc=phreg);"))
   expect_true(bc_model_marked(out))
-  expect_true(any(grepl("not a column of the registered dataset", out$report, fixed = TRUE)))
+  expect_true(any(grepl("The time, the event or a candidate is not a column of the registered dataset", out$report, fixed = TRUE)))
+  expect_true(any(grepl("then set TIME, EVENT and POOL", out$report, fixed = TRUE)))
 })
 
 test_that("the model takes each column as the registered dataset spells it", {

@@ -217,8 +217,10 @@
   } else {
     absent <- setdiff(columns, tolower(names(data)))
     if (length(absent)) {
-      notes <- c(notes, paste0("The outcome or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
-                               "made it; the model was not migrated. Derive it before the screen, then set OUTCOME and POOL."))
+      named <- if (prefix == "bc") c("The time, the event", "TIME, EVENT") else c("The outcome", "OUTCOME")
+      notes <- c(notes, paste0(named[[1L]], " or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
+                               "made it; the model was not migrated. Derive it before the screen, then set ", named[[2L]],
+                               " and POOL."))
     } else if (prefix == "bc" && !binary(data[[match(s$event, tolower(names(data)))]])) {
       # PHREG counts any value but the censoring value 0 as an event; Surv() reads 1, 2, ... as states.
       notes <- c(notes, paste("The event is not coded 0/1 in the registered dataset, so the screen's Surv(time, event) would",
