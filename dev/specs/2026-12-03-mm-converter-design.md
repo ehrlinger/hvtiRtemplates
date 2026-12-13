@@ -93,3 +93,11 @@ than reading SAS's default. A `CLASS` list it cannot read (a macro variable, `_A
 - `ID` is held when `SUBJECT=` is not in `CLASS`, since SAS then reads subjects by row order.
 - Nothing migrates when a statement is only a macro variable, paired fits differ in any other statement (such
   as `WHERE`), or a DATA step or dataset-writing PROC runs between paired fits.
+- `METHOD=`, `EMPIRICAL`, `NOBOUND` and `NOPROFILE` are read from the `PROC MIXED` options alone, not from quoted
+  values or `DATA=` dataset options, and a macro variable among those options holds `METHOD` even beside a
+  stated one.
+- Any `PARMS` statement or `NOPROFILE` holds `STRUCTURE`, since the template estimates every covariance
+  parameter freely from its own start.
+- A macro variable anywhere in a `REPEATED` or `RANDOM` statement holds `STRUCTURE` and `ID`.
+- Paired fits compare `DATA=` and their statements with quoted values in their own case.
+- Report reasons mask quoted SAS values, as the report's source text does.

@@ -321,3 +321,66 @@ test_that("each refusal and hold the design lists is exercised", {
                       "run;", mm_fit("  repeated / type=cs sub=ccfid;", model = "  model mn_grad = in_t t;")))
   expect_true(all(c("TIME", "TIME_TERMS") %in% mm_held(out$job)))
 })
+
+test_that("METHOD reads only the PROC MIXED options, and any macro variable among them holds it", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm(where=(note = 'method=ml'));")))
+  expect_identical(mm_choices(out$job)$METHOD, "REML")
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm method=reml &procopts;")))
+  expect_true("METHOD" %in% mm_held(out$job))
+})
+
+test_that("a macro variable in a SUBJECT= or a RANDOM effect holds ID and STRUCTURE", {
+  out <- mm_migrate(c("* A synthetic mm job;", "%let suffix = u;", mm_data,
+                      mm_fit("  repeated / type=cs subject=ccfid&suffix.;")))
+  expect_true(all(c("ID", "STRUCTURE") %in% mm_held(out$job)))
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  random int &slope / subject=ccfid;")))
+  expect_true("STRUCTURE" %in% mm_held(out$job))
+})
+
+test_that("paired fits whose quoted values differ only in case migrate nothing", {
+  for (pair in list(c("proc mixed data=mm(where=(arm = 'A'));", "proc mixed data=mm(where=(arm = 'a'));"))) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid;", head = pair[[1L]]),
+                        mm_fit("  random int / subject=ccfid;", head = pair[[2L]])))
+    expect_identical(mm_region(out$job), mm_template_region())
+  }
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit(c("  where arm = 'A';", "  repeated / type=cs sub=ccfid;")),
+                      mm_fit(c("  where arm = 'a';", "  random int / subject=ccfid;"))))
+  expect_identical(mm_region(out$job), mm_template_region())
+})
+
+test_that("time transforms count only from the fitted dataset's lineage and before any OUTPUT", {
+  held <- list(
+    scratch = c("data mm; set built;", "  ln_grad = log(mn_grad);", "run;", "data scratch; set built;",
+                "  in_t = 1/(iv_echo + 1);", "  ln_t = log(iv_echo + 1);", "run;"),
+    output_before = c("data mm; set built;", "  ln_grad = log(mn_grad);", "  output;", "  in_t = 1/(iv_echo + 1);",
+                      "  ln_t = log(iv_echo + 1);", "run;")
+  )
+  for (name in names(held)) {
+    out <- mm_migrate(c("* A synthetic mm job;", held[[name]], mm_fit("  repeated / type=cs sub=ccfid;")))
+    expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)), info = name)
+  }
+})
+
+test_that("any PARMS statement or NOPROFILE holds STRUCTURE", {
+  for (fit in list(mm_fit(c("  repeated / type=cs sub=ccfid;", "  parms (0.2) (1) / eqcons=1;")),
+                   mm_fit(c("  repeated / type=cs sub=ccfid;", "  parms (0.2) (1);")),
+                   mm_fit(c("  repeated / type=cs sub=ccfid;", "  parms (0.2) (1) / hold=1;"),
+                          head = "proc mixed data=mm noprofile;"),
+                   mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm noprofile;"))) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, fit))
+    expect_true("STRUCTURE" %in% mm_held(out$job), info = paste(fit, collapse = " "))
+  }
+})
+
+test_that("held-choice and option reasons carry no quoted SAS values", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;",
+                             model = "  model ln_grad = in_t ln_t iv_echo age / outp=work.'patient_123456'n;")))
+  expect_false(any(grepl("patient_123456", out$report, ignore.case = TRUE)))
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", "  class ccfid 'visit99'n;",
+                      "  model ln_grad = in_t ln_t iv_echo age;", "  repeated 'visit99'n / type=ar(1) sub=ccfid;", "run;"))
+  expect_false(any(grepl("visit99", out$report, ignore.case = TRUE)))
+})

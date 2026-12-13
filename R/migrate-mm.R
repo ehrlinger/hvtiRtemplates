@@ -35,21 +35,26 @@
 # One PROC MIXED step as the choices it states. `bad` is a reason nothing in
 # the step can migrate; `covariance` is NA with `covariance_why` when its
 # structure is one the template does not offer.
-.mm_read_step <- function(low) {
+.mm_read_step <- function(low, text) {
+  # The PROC MIXED options alone: quoted values and parenthesized dataset
+  # options, such as DATA=mm(WHERE=(...)), are not options.
+  head <- gsub("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", "''", low[[1L]], perl = TRUE)
+  while (grepl("\\([^()]*\\)", head)) head <- gsub("\\([^()]*\\)", " ", head)
   out <- list(data = "", class_read = TRUE, response = NA_character_, effects = character(), options = "", class_vars = character(),
               subject = NA_character_, method = "reml", covariance = NA_character_, covariance_why = "",
               effect = NA_character_, bad = "", statements = character(),
-              empirical = grepl("\\bempirical\\b", low[[1L]]))
-  method <- .mm_option(low[[1L]], "method")
+              empirical = grepl("\\bempirical\\b", head))
+  method <- .mm_option(head, "method")
   if (!is.na(method)) out$method <- method
   # A METHOD= the converter cannot read, such as a macro variable, is not SAS's default.
-  given <- regmatches(low[[1L]], regexec("\\bmethod\\s*=\\s*([^ ]+)", low[[1L]]))[[1L]]
+  given <- regmatches(head, regexec("\\bmethod\\s*=\\s*([^ ]+)", head))[[1L]]
   if (is.na(method) && length(given)) out$method <- given[[2L]]
-  # A macro variable among the PROC MIXED options may set METHOD=.
-  if (is.na(method) && grepl("&", low[[1L]], fixed = TRUE)) out$method <- "&"
+  # A macro variable among the PROC MIXED options may set METHOD=, even after a stated one.
+  if (grepl("&", head, fixed = TRUE)) out$method <- "&"
   # Fits of one model to different datasets are fits to different cohorts.
-  # Its options, such as WHERE=, go with it.
-  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=.*$", low[[1L]]))
+  # Its options, such as WHERE=, go with it, quoted values in their own case.
+  keyed <- .sas_lower_code(text)
+  out$data <- regmatches(keyed[[1L]], regexpr("\\bdata\\s*=.*$", keyed[[1L]]))
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
     out$bad <- "has no MODEL statement, or more than one"
@@ -66,8 +71,9 @@
     return(out)
   }
   # What else the step states, such as WHERE or PARMS, must agree between paired fits.
-  out$statements <- sort(others[!grepl("^(ods|output|repeated|random|lsmeans|estimate|contrast|title[0-9]*|footnote[0-9]*)\\b",
-                                       others)])
+  keyed_others <- keyed[-c(1L, models)]
+  out$statements <- sort(keyed_others[!grepl("^(ods|output|repeated|random|lsmeans|estimate|contrast|title[0-9]*|footnote[0-9]*)\\b",
+                                             others)])
   if (any(grepl("^by\\b", others))) {
     out$bad <- if (any(grepl("^by\\b.*\\b_imputation_\\b", others))) {
       "pools imputations (BY _IMPUTATION_), which the template does not yet"
@@ -116,15 +122,16 @@
     return(unread("states more than one RANDOM or REPEATED statement, which the template does not offer"))
   }
   statement <- c(repeated, random)
+  # A macro variable may complete a name (SUBJECT=id&sfx.) or add an effect or option.
+  if (grepl("&", statement, fixed = TRUE)) {
+    return(unread("names its effects, subject or options through a macro variable, which the converter cannot read"))
+  }
   parts <- regmatches(statement, regexpr("/", statement), invert = TRUE)[[1L]]
   if (length(parts) < 2L) return(unread("names no subject (SUBJECT=)"))
   effects <- strsplit(trimws(sub("^(repeated|random)\\b", "", parts[[1L]])), "\\s+")[[1L]]
   effects <- effects[nzchar(effects)]
   out$subject <- .mm_option(parts[[2L]], "subject|sub")
   type <- .mm_option(parts[[2L]], "type")
-  if (grepl("&", parts[[2L]], fixed = TRUE)) {
-    return(unread("sets its REPEATED or RANDOM options through a macro variable, which may set TYPE=, GROUP= or LOCAL"))
-  }
   if (is.na(type) && grepl("\\btype\\s*=", parts[[2L]])) {
     return(unread("sets TYPE= in a form the converter cannot read, such as a macro variable"))
   }
@@ -135,8 +142,8 @@
   if (grepl("\\b(group|grp)\\s*=", parts[[2L]])) {
     return(unread("fits a covariance per group (GROUP=), which the template does not offer"))
   }
-  if (any(grepl("^parms\\b.*\\b(hold|noiter)\\b", others)) || grepl("\\bnobound\\b", low[[1L]])) {
-    return(unread("constrains the covariance parameters (PARMS HOLD= or NOITER, or NOBOUND), which the template does not"))
+  if (any(grepl("^parms\\b", others)) || grepl("\\b(nobound|noprofile)\\b", head)) {
+    return(unread("sets or constrains the covariance parameters (PARMS, NOBOUND or NOPROFILE), which the template does not"))
   }
   if (length(repeated)) {
     if (grepl("\\blocal\\b", parts[[2L]])) return(unread("adds a residual variance (LOCAL), which the template does not"))
@@ -215,8 +222,7 @@
     at <- which(vapply(writes, function(w) e %in% w, logical(1L)))
     if (!length(at)) return("plain")
     if (length(at) > 1L) return(NULL)
-    if (.rm_do_depth(low, walk$step[seq_len(before)], at) != 0L || .ac_conditional(walk$joined, walk$st$offset[[at]]) ||
-          !.rm_feeds(walk, at, before, data)) {
+    if (!.sas_plain_write(walk, at, before, data)) {
       return(NULL)
     }
     .mm_time_term(e, low[[at]])
@@ -259,7 +265,10 @@
   walk <- .sas_proc_walk(code, "mixed")
   low <- walk$low
   starts <- walk$starts
-  steps <- lapply(starts[walk$live], function(s) .mm_read_step(low[walk$step == s & !grepl("^(run|quit)$", low)]))
+  steps <- lapply(starts[walk$live], function(s) {
+    at <- walk$step == s & !grepl("^(run|quit)$", low)
+    .mm_read_step(low[at], walk$st$text[at])
+  })
 
   line_kind <- .sas_fit_lines(walk, length(text), "^(model|by|repeated|random)\\b")
   listed <- nzchar(trimws(text)) & !withheld & !comment
@@ -401,7 +410,7 @@
   } else if (!is.character(time) && identical(visits, time$time)) {
     region <- .region_set(region, "VISIT", "NULL", "SAS ranked the levels of the REPEATED effect, TIME, as NULL does.")
   } else {
-    held[["VISIT"]] <- paste0("the SAS REPEATED effect is ", paste(visits, collapse = ", "), ", not TIME's column, and a ",
+    held[["VISIT"]] <- paste0("the SAS REPEATED effect is ", paste(.sas_mask_literals(visits), collapse = ", "), ", not TIME's column, and a ",
                               "named VISIT keeps a schedule's gaps where SAS closed them")
     region <- .region_hold(region, "VISIT", held[["VISIT"]])
   }
@@ -411,7 +420,7 @@
   } else if (length(slopes) == 1L && !is.character(time) && slopes %in% names(time$term_of)) {
     region <- .region_set(region, "SLOPE", q(time$term_of[[slopes]]), paste0("the SAS RANDOM int ", slopes, "."))
   } else {
-    held[["SLOPE"]] <- paste0("the SAS RANDOM slope is on ", paste(slopes, collapse = ", "), ", which is not one time term read")
+    held[["SLOPE"]] <- paste0("the SAS RANDOM slope is on ", paste(.sas_mask_literals(slopes), collapse = ", "), ", which is not one time term read")
     region <- .region_hold(region, "SLOPE", held[["SLOPE"]])
   }
   method <- c(reml = "REML", ml = "ML")[fit$method]
@@ -419,7 +428,7 @@
     held[["METHOD"]] <- if (grepl("&", fit$method, fixed = TRUE)) {
       "the SAS may set METHOD= through a macro variable"
     } else {
-      paste0("the SAS fit METHOD=", toupper(fit$method), ", which the template does not offer")
+      paste0("the SAS fit METHOD=", toupper(.sas_mask_literals(fit$method)), ", which the template does not offer")
     }
     region <- .region_hold(region, "METHOD", held[["METHOD"]])
   } else {
@@ -432,7 +441,7 @@
   if (fit$empirical) options <- c(options, "(PROC MIXED) empirical")
   if (length(options)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "MODEL options", paste0(
-      "The MODEL options ", toupper(paste(options, collapse = " ")), " were not translated; the template's ",
+      "The MODEL options ", toupper(paste(.sas_mask_literals(options), collapse = " ")), " were not translated; the template's ",
       "inference may differ from the SAS output."
     )))
   }
