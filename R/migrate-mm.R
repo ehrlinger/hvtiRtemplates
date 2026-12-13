@@ -269,7 +269,7 @@
     region <- .region_hold(region, "ID", held[["ID"]])
   }
 
-  response <- .rm_response(fit$response, low_before, writes)
+  response <- .rm_response(fit$response, walk, min(starts) - 1L)
   if (is.character(response)) {
     held[["OUTCOME"]] <- response
     region <- .region_hold(region, "OUTCOME", held[["OUTCOME"]])
