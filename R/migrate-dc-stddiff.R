@@ -229,7 +229,9 @@
       nperm <- if (macro == "stddiffci") arg("nperm", "") else "0"
       data <- dataset(arg("dsn", "built"))
       outcomes <- FALSE
-      known <- c("dsn", "group", "gaussian", "nong_ord", "binary", "catg", "subset", "weight", "nperm")
+      # NPERM= is %stddiffci's alone; %stddiff has no such parameter, and SAS stops on it.
+      known <- c("dsn", "group", "gaussian", "nong_ord", "binary", "catg", "subset", "weight",
+                 if (macro == "stddiffci") "nperm")
     }
     for (name in setdiff(names(args), known)) {
       if (name %in% presentation[[macro]]) {
@@ -354,7 +356,7 @@
       rest <- which(active & seq_along(code) > j)
       stop_at <- rest[grepl("^(data|proc|run|quit)\\b|^%", code[rest])][1L]
       body <- c(j, if (is.na(stop_at)) rest else rest[rest < stop_at])
-      keeps <- grepl("(^| |\\()where\\b", code[body]) | grepl("^delete$", code[body]) |
+      keeps <- grepl("(^| |\\()where\\b", code[body]) | grepl("(^| )(delete|output)\\b", code[body]) |
         (grepl("^if ", code[body]) & !grepl(" then\\b", code[body]))
       if (any(keeps)) {
         refuse("match", statements$line[body[keeps]], statements$text[body[keeps]],

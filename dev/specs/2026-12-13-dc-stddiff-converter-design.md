@@ -101,7 +101,8 @@ text, because the report masks source text but not reasons.
   two calls, or whose second call does not read a `data <in>; set <first call's in>; where
   <column>=1;` step written between the two calls and holding nothing else, or whose first call's
   data is rewritten between the calls. A DATA step above the last call that keeps some rows of a
-  dataset a call reads (a `where` statement or `WHERE=` option, a subsetting `if`, a `delete`),
+  dataset a call reads (a `where` statement or `WHERE=` option, a subsetting `if`, a `delete` or
+  an `output`),
   since its rows may be the matched cohort; this also keeps "no matched comparison" unwritten. A
   non-literal `PROPENMT=`.
 - **`MATCH` and `WEIGHT`.** Calls that read different datasets (`DSN=`, `DATA=`), since which

@@ -378,7 +378,9 @@ test_that("a DATA step that keeps rows of a call's dataset keeps MATCH's marker"
     between = c(call, " data built; set built; where match=1; run;", call),
     before = c(" data built; set built; where match=1; run;", call),
     option = c(" data built; set library.built(where=(match=1)); run;", call),
-    subsetting_if = c(" data built; set library.built; if match=1; run;", call)
+    subsetting_if = c(" data built; set library.built; if match=1; run;", call),
+    then_delete = c(" data built; set library.built; if match ne 1 then delete; run;", call),
+    output = c(" data built; set library.built; if match=1 then output; run;", call)
   )
   for (name in names(cases)) {
     expect_identical(stddiff_run(cases[[name]])$regions[["dc-stddiff-match"]], stddiff_region("match"), info = name)
@@ -406,6 +408,9 @@ test_that("an argument the converter does not read keeps the lists' marker", {
   expect_true(any(result$unresolved$text == "cat3=race_grp"))
   by <- " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, BY=site);"
   expect_identical(stddiff_run(by)$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
+  # NPERM= belongs to %stddiffci; on %stddiff it is not a parameter at all.
+  nperm <- " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, NPERM=500);"
+  expect_identical(stddiff_run(nperm)$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
 })
 
 test_that("GROUPVALUE=1 0 reports a direction to check, not a sign flip", {
