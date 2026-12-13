@@ -80,3 +80,16 @@ A `METHOD=` or `TYPE=` the converter cannot read, such as a macro variable, hold
 than reading SAS's default. A `CLASS` list it cannot read (a macro variable, `_ALL_`, `_NUMERIC_`,
 `_CHARACTER_`), or a time transform made inside a DO block, a `%MACRO` definition or a `%IF`, holds `TIME`,
 `TIME_TERMS` and `PREDICTORS`.
+
+## Added after the review of 2026-12-13
+
+- The time column must be the time the fit names: every `REPEATED` effect and `RANDOM` slope is that column or
+  one of its terms. When the fit names none, the column must itself be a `MODEL` effect. Otherwise a covariate's
+  transform, such as `lbsa = log(bsa)`, would read as time, so `TIME`, `TIME_TERMS` and `PREDICTORS` are held.
+- A transform or `log()` response counts only from the DATA step that writes the dataset the fit reads, outside
+  any DO or SELECT block.
+- `STRUCTURE` is held for `GRP=` (the alias of `GROUP=`), a `RANDOM` effect in `CLASS`, `PARMS` with `HOLD=` or
+  `NOITER`, and `NOBOUND`. `EMPIRICAL` gets a report row.
+- `ID` is held when `SUBJECT=` is not in `CLASS`, since SAS then reads subjects by row order.
+- Nothing migrates when a statement is only a macro variable, paired fits differ in any other statement (such
+  as `WHERE`), or a DATA step or dataset-writing PROC runs between paired fits.

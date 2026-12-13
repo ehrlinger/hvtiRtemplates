@@ -38,7 +38,8 @@
 .mm_read_step <- function(low) {
   out <- list(data = "", class_read = TRUE, response = NA_character_, effects = character(), options = "", class_vars = character(),
               subject = NA_character_, method = "reml", covariance = NA_character_, covariance_why = "",
-              effect = NA_character_, bad = "")
+              effect = NA_character_, bad = "", statements = character(),
+              empirical = grepl("\\bempirical\\b", low[[1L]]))
   method <- .mm_option(low[[1L]], "method")
   if (!is.na(method)) out$method <- method
   # A METHOD= the converter cannot read, such as a macro variable, is not SAS's default.
@@ -60,6 +61,13 @@
     return(out)
   }
   others <- low[-c(1L, models)]
+  if (any(startsWith(others, "&"))) {
+    out$bad <- "has a statement made of a macro variable, which may weight, subset or change the fit"
+    return(out)
+  }
+  # What else the step states, such as WHERE or PARMS, must agree between paired fits.
+  out$statements <- sort(others[!grepl("^(ods|output|repeated|random|lsmeans|estimate|contrast|title[0-9]*|footnote[0-9]*)\\b",
+                                       others)])
   if (any(grepl("^by\\b", others))) {
     out$bad <- if (any(grepl("^by\\b.*\\b_imputation_\\b", others))) {
       "pools imputations (BY _IMPUTATION_), which the template does not yet"
@@ -124,8 +132,11 @@
     out$subject <- NA_character_
     return(unread("names no plain subject column (SUBJECT=)"))
   }
-  if (grepl("\\bgroup\\s*=", parts[[2L]])) {
+  if (grepl("\\b(group|grp)\\s*=", parts[[2L]])) {
     return(unread("fits a covariance per group (GROUP=), which the template does not offer"))
+  }
+  if (any(grepl("^parms\\b.*\\b(hold|noiter)\\b", others)) || grepl("\\bnobound\\b", low[[1L]])) {
+    return(unread("constrains the covariance parameters (PARMS HOLD= or NOITER, or NOBOUND), which the template does not"))
   }
   if (length(repeated)) {
     if (grepl("\\blocal\\b", parts[[2L]])) return(unread("adds a residual variance (LOCAL), which the template does not"))
@@ -146,6 +157,9 @@
   }
   if (!length(effects) || !effects[[1L]] %in% c("int", "intercept") || length(effects) > 2L) {
     return(unread("has a RANDOM statement other than an intercept, or an intercept and one slope"))
+  }
+  if (length(effects) == 2L && effects[[2L]] %in% out$class_vars) {
+    return(unread("has a RANDOM effect in a CLASS statement, one random effect per level, not a slope"))
   }
   if (length(effects) == 2L) {
     out$effect <- effects[[2L]]
@@ -190,7 +204,7 @@
 # term_of), or a string saying why they cannot be told apart, from the
 # statements before the fit. An assignment inside a DO block, a %MACRO
 # definition, a %DO block or after %THEN or %ELSE is not a plain one.
-.mm_time <- function(effects, walk, before) {
+.mm_time <- function(effects, walk, before, data) {
   writes <- walk$writes[seq_len(before)]
   low <- walk$low[seq_len(before)]
   derived <- unlist(writes)
@@ -201,7 +215,8 @@
     at <- which(vapply(writes, function(w) e %in% w, logical(1L)))
     if (!length(at)) return("plain")
     if (length(at) > 1L) return(NULL)
-    if (.rm_do_depth(low, walk$step[seq_len(before)], at) > 0L || .ac_conditional(walk$joined, walk$st$offset[[at]])) {
+    if (.rm_do_depth(low, walk$step[seq_len(before)], at) != 0L || .ac_conditional(walk$joined, walk$st$offset[[at]]) ||
+          !.rm_feeds(walk, at, before, data)) {
       return(NULL)
     }
     .mm_time_term(e, low[[at]])
@@ -218,6 +233,15 @@
   term_of <- ifelse(terms, vapply(made, function(m) if (is.list(m)) m$term else "", ""), effects)
   list(time = sources, terms = term_of[is_time], predictors = effects[!is_time],
        term_of = stats::setNames(term_of[is_time], effects[is_time]))
+}
+
+# Whether the column the time transforms read is the fit's time: every effect
+# a REPEATED or RANDOM statement names is that column or one of its terms, and
+# when none is named the column is itself a MODEL effect.
+.mm_time_tied <- function(time, steps, effects) {
+  named <- unique(stats::na.omit(vapply(steps, `[[`, "", "effect")))
+  if (length(named)) return(all(named == time$time | named %in% names(time$term_of)))
+  time$time %in% effects
 }
 
 .migrate_mm <- function(evidence, template) {
@@ -272,11 +296,13 @@
   }
   bad <- vapply(steps, `[[`, "", "bad")
   if (any(nzchar(bad))) return(refuse(paste("A PROC MIXED", bad[nzchar(bad)][[1L]])))
-  shape <- c("data", "response", "effects", "options", "class_vars", "subject", "method")
+  shape <- c("data", "response", "effects", "options", "class_vars", "subject", "method", "statements")
   if (length(unique(lapply(steps, function(s) s[shape]))) > 1L) {
     return(refuse(paste("The job fits PROC MIXED more than once with different mean models or datasets, and which one",
                         "this job replaces is the author's choice")))
   }
+  apart <- .sas_fits_apart(walk)
+  if (nzchar(apart)) return(refuse(apart))
   fit <- steps[[1L]]
   # Each choice held for review gets a marker in the region and a row in the report.
   held <- character()
@@ -288,14 +314,17 @@
   writes <- walk$writes[before]
   derived <- unlist(writes)
 
-  if (!is.na(fit$subject) && !"*" %in% derived && !fit$subject %in% derived) {
+  if (!is.na(fit$subject) && !fit$subject %in% fit$class_vars) {
+    held[["ID"]] <- "the SAS SUBJECT= is not in a CLASS statement, so SAS read a new subject wherever its value changed"
+    region <- .region_hold(region, "ID", held[["ID"]])
+  } else if (!is.na(fit$subject) && !"*" %in% derived && !fit$subject %in% derived) {
     region <- .region_set(region, "ID", q(fit$subject), "from the SAS SUBJECT=.")
   } else {
     held[["ID"]] <- "the SAS SUBJECT= is missing, or a column a DATA step of this job may make"
     region <- .region_hold(region, "ID", held[["ID"]])
   }
 
-  response <- .rm_response(fit$response, walk, min(starts) - 1L)
+  response <- .rm_response(fit$response, walk, min(starts) - 1L, fit$data)
   if (is.character(response)) {
     held[["OUTCOME"]] <- response
     region <- .region_hold(region, "OUTCOME", held[["OUTCOME"]])
@@ -312,13 +341,16 @@
     })
   }
 
-  time <- .mm_time(fit$effects, walk, min(starts) - 1L)
+  time <- .mm_time(fit$effects, walk, min(starts) - 1L, fit$data)
   plain <- grepl("^[a-z][a-z0-9_]*$", fit$effects) & make.names(fit$effects) == fit$effects
   if (!all(plain)) {
     time <- "a MODEL effect is not a plain column name: an interaction, a nested effect or a macro variable"
   } else if (!fit$class_read) {
     time <- paste("a CLASS statement names its variables through a macro variable or a list such as _ALL_, so which",
                   "effects SAS fits as categories is not stated")
+  } else if (!is.character(time) && !.mm_time_tied(time, steps, fit$effects)) {
+    time <- paste("the column the time transforms read is not the time the fit names (the REPEATED effect or the RANDOM",
+                  "slope), nor itself a MODEL effect, so it may be a covariate")
   } else if (!is.character(time) && any(names(time$term_of) %in% fit$class_vars)) {
     time <- "a time effect is in a CLASS statement, which SAS fits as one mean per level and R would fit as a number"
   }
@@ -397,6 +429,7 @@
   region <- .region_set(region, "IMPUTATION", "NULL", "the SAS fit one dataset, with no BY _IMPUTATION_.")
   options <- strsplit(trimws(gsub("\\s*=\\s*", "=", fit$options)), "\\s+")[[1L]]
   options <- options[nzchar(options) & !sub("=.*$", "", options) %in% c("solution", "s", "cl")]
+  if (fit$empirical) options <- c(options, "(PROC MIXED) empirical")
   if (length(options)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "MODEL options", paste0(
       "The MODEL options ", toupper(paste(options, collapse = " ")), " were not translated; the template's ",

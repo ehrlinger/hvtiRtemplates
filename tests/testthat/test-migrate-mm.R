@@ -227,3 +227,97 @@ test_that("a macro variable among the PROC MIXED, REPEATED or RANDOM options hol
                       mm_fit("  random int / subject=ccfid;", head = "proc mixed data=mm(where=(female = 0));")))
   expect_identical(mm_region(out$job), mm_template_region())
 })
+
+test_that("TIME comes from the fit's time, not from any column a transform reads", {
+  # A covariate's transform is not time: the REPEATED effect names iv_echo.
+  bsa <- c("data mm; set built;", "  lbsa = log(bsa);", "  ln_grad = log(mn_grad);", "run;")
+  out <- mm_migrate(c("* A synthetic mm job;", bsa, "proc mixed data=mm;", "  class ccfid iv_echo;",
+                      "  model ln_grad = lbsa age;", "  repeated iv_echo / type=ar(1) sub=ccfid;", "run;"))
+  expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
+  # With no time effect named by the fit, the time column must itself be a MODEL effect.
+  out <- mm_migrate(c("* A synthetic mm job;", bsa, mm_fit("  repeated / type=cs sub=ccfid;",
+                                                           model = "  model ln_grad = lbsa age;")))
+  expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
+})
+
+test_that("GRP=, a RANDOM effect in CLASS, PARMS HOLD= and NOBOUND hold STRUCTURE", {
+  held <- list(
+    grp = mm_fit("  repeated / type=cs sub=ccfid grp=female;"),
+    class_slope = c("proc mixed data=mm;", "  class ccfid iv_echo;", "  model ln_grad = in_t ln_t iv_echo age;",
+                    "  random int iv_echo / subject=ccfid;", "run;"),
+    parms_hold = c("proc mixed data=mm;", "  class ccfid;", "  model ln_grad = in_t ln_t iv_echo age;",
+                   "  repeated / type=cs sub=ccfid;", "  parms (1) (2) / hold=1;", "run;"),
+    nobound = mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm nobound;")
+  )
+  for (name in names(held)) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, held[[name]]))
+    expect_true("STRUCTURE" %in% mm_held(out$job), info = name)
+  }
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm empirical;")))
+  expect_true(any(grepl("EMPIRICAL", mm_reasons(out$report), fixed = TRUE)))
+})
+
+test_that("paired fits that differ by a statement or have a DATA step between them migrate nothing", {
+  refused <- list(
+    where = c(mm_data, "proc mixed data=mm;", "  class ccfid;", "  model ln_grad = in_t ln_t iv_echo age;",
+              "  where female = 1;", "  repeated / type=cs sub=ccfid;", "run;",
+              mm_fit("  random int / subject=ccfid;", model = "  model ln_grad = in_t ln_t iv_echo age;")),
+    data_between = c(mm_data, mm_fit("  repeated / type=cs sub=ccfid;"), "data mm; set mm;", "  if age > 60;", "run;",
+                     mm_fit("  random int / subject=ccfid;")),
+    macro_statement = c(mm_data, mm_fit(c("  repeated / type=cs sub=ccfid;", "  &extra;")))
+  )
+  for (name in names(refused)) {
+    out <- mm_migrate(c("* A synthetic mm job;", refused[[name]]))
+    expect_identical(mm_region(out$job), mm_template_region(), info = name)
+  }
+})
+
+test_that("a SUBJECT= not in CLASS holds ID, since SAS then reads subjects by row order", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", "  model ln_grad = in_t ln_t iv_echo age;",
+                      "  repeated / type=cs sub=ccfid;", "run;"))
+  expect_true("ID" %in% mm_held(out$job))
+})
+
+test_that("each refusal and hold the design lists is exercised", {
+  refused <- list(
+    noint = mm_fit("  repeated / type=cs sub=ccfid;", model = "  model ln_grad = in_t ln_t iv_echo / noint;"),
+    weight = c("proc mixed data=mm;", "  class ccfid;", "  model ln_grad = in_t ln_t iv_echo;", "  weight w;",
+               "  repeated / type=cs sub=ccfid;", "run;"),
+    freq = c("proc mixed data=mm;", "  class ccfid;", "  model ln_grad = in_t ln_t iv_echo;", "  freq f;",
+             "  repeated / type=cs sub=ccfid;", "run;"),
+    by_group = c("proc mixed data=mm;", "  by female;", "  class ccfid;", "  model ln_grad = in_t ln_t iv_echo;",
+                 "  repeated / type=cs sub=ccfid;", "run;"),
+    two_models = c("proc mixed data=mm;", "  class ccfid;", "  model ln_grad = in_t;", "  model ln_grad = ln_t;",
+                   "  repeated / type=cs sub=ccfid;", "run;"),
+    dormant = c("%macro fit;", mm_fit("  repeated / type=cs sub=ccfid;"), "%mend;")
+  )
+  for (name in names(refused)) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, refused[[name]]))
+    expect_identical(mm_region(out$job), mm_template_region(), info = name)
+  }
+  structure_held <- c(local = "  repeated / type=cs sub=ccfid local;",
+                      two = "  repeated / type=cs sub=ccfid;\n  random int / subject=ccfid;",
+                      no_type = "  repeated / sub=ccfid;", random_un = "  random int / subject=ccfid type=un;",
+                      ar1_no_effect = "  repeated / type=ar(1) sub=ccfid;", un_no_effect = "  repeated / type=un sub=ccfid;")
+  for (name in names(structure_held)) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit(strsplit(structure_held[[name]], "\n")[[1L]])))
+    expect_true("STRUCTURE" %in% mm_held(out$job), info = name)
+  }
+  # A covariate in CLASS or derived holds PREDICTORS; a derived subject holds ID; a derived time holds TIME.
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", "  class ccfid female;",
+                      "  model ln_grad = in_t ln_t iv_echo female;", "  repeated / type=cs sub=ccfid;", "run;"))
+  expect_true("PREDICTORS" %in% mm_held(out$job))
+  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
+  out <- mm_migrate(c("* A synthetic mm job;", "data mm; set built;", "  in_t = 1/(iv_echo + 1);",
+                      "  ln_grad = log(mn_grad);", "  old = age > 60;", "run;",
+                      mm_fit("  repeated / type=cs sub=ccfid;", model = "  model ln_grad = in_t iv_echo old;")))
+  expect_true("PREDICTORS" %in% mm_held(out$job))
+  out <- mm_migrate(c("* A synthetic mm job;", "data mm; set built;", "  pid = ccfid;", "  in_t = 1/(iv_echo + 1);",
+                      "run;", "proc mixed data=mm;", "  class pid;", "  model mn_grad = in_t iv_echo;",
+                      "  repeated / type=cs sub=pid;", "run;"))
+  expect_true("ID" %in% mm_held(out$job))
+  out <- mm_migrate(c("* A synthetic mm job;", "data mm; set built;", "  t = iv_echo / 12;", "  in_t = 1/(t + 1);",
+                      "run;", mm_fit("  repeated / type=cs sub=ccfid;", model = "  model mn_grad = in_t t;")))
+  expect_true(all(c("TIME", "TIME_TERMS") %in% mm_held(out$job)))
+})
