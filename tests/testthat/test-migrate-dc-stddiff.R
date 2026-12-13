@@ -424,10 +424,35 @@ test_that("a %let below its call, or one another %include or CALL SYMPUT may cha
   below <- c(below[!grepl("%let gaussian", below)], "  %let gaussian=age bmi;")
   included <- append(summarytable_sas(calls = "unadj"), "  %inc \"../datasets/lists.sas\";", after = 6L)
   symput <- append(summarytable_sas(calls = "unadj"), "  data _null_; call symput('gaussian', 'age'); run;", after = 6L)
-  for (lines in list(below, included, symput)) {
+  into <- append(summarytable_sas(calls = "unadj"), "  proc sql noprint; select name into :gaussian from vars; quit;",
+                 after = 6L)
+  for (lines in list(below, included, symput, into)) {
     expect_identical(stddiff_run(lines)$regions[["dc-stddiff-variables"]], stddiff_region("variables"))
   }
   # The macro's own file does not touch the lists.
   own <- append(summarytable_sas(calls = "unadj"), "  %inc \"!MACROS/summarytable.sas\";", after = 6L)
   expect_identical(stddiff_choices(stddiff_run(own))$GAUSSIAN, c("age", "bmi"))
+})
+
+test_that("the matched cut must run in open code, with nothing between the calls rewriting their data", {
+  cases <- list(
+    unused_macro = c("%macro never_called;", "data built; set built; where match=1; run;", "%mend;"),
+    sort_in_place = c("proc sort data=built nodupkey; by treatment; run;", "data built; set built; where match=1; run;"),
+    sort_last = c("proc sort nodupkey; by treatment; run;", "data built; set built; where match=1; run;"),
+    sort_onto = c("proc sort data=other out=built; by treatment; run;", "data built; set built; where match=1; run;"),
+    sql = c("proc sql; delete from built where age > 90; quit;", "data built; set built; where match=1; run;"),
+    macro_call = c("%dedupe(built);", "data built; set built; where match=1; run;")
+  )
+  for (name in names(cases)) {
+    result <- stddiff_run(std_dif_sas(between = cases[[name]]))
+    expect_identical(result$regions[["dc-stddiff-match"]], stddiff_region("match"), info = name)
+    expect_false(any(result$translated$reason == "The matched comparison's rows: MATCH."), info = name)
+  }
+  # Sorting into another dataset leaves the inputs as they were.
+  apart <- c("proc sort data=built out=sorted; by treatment; run;", "data built; set built; where match=1; run;")
+  expect_identical(stddiff_choices(stddiff_run(std_dif_sas(between = apart)))$MATCH, "match")
+  # In the other macros, a PROC SORT that drops duplicates of a call's data keeps MATCH's marker.
+  call <- " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);"
+  dedupe <- c(" proc sort data=built nodupkey; by id; run;", call)
+  expect_identical(stddiff_run(dedupe)$regions[["dc-stddiff-match"]], stddiff_region("match"))
 })

@@ -79,7 +79,7 @@ the converter cannot fill is written exactly as the template has it, marker and 
 
 An argument is read only when, with its comments removed, it is a list of plain SAS names, or a
 reference `&name` or `&name.` to a `%let` that is defined once in the job, outside any macro,
-above the call with no other `%include` or `CALL SYMPUT` between them, and that is itself a list
+above the call with no other `%include`, `CALL SYMPUT`, `INTO :` or `%SYMDEL` between them, and that is itself a list
 of plain names. `_ALL_`, `_NUMERIC_` and `_CHARACTER_` are SAS name lists, not names. Names are
 lowercased, as SAS reads them.
 
@@ -99,8 +99,11 @@ text, because the report masks source text but not reasons.
   `SUBSET=` without `PROPENMT=1`, or `PROPENMT=1` with no `SUBSET=` column, since its rows are then
   whatever `DATA=` holds; more than one matched column; a `%std_dif` job with more than
   two calls, or whose second call does not read a `data <in>; set <first call's in>; where
-  <column>=1;` step written between the two calls and holding nothing else, or whose first call's
-  data is rewritten between the calls. A DATA step above the last call that keeps some rows of a
+  <column>=1;` step written in open code between the two calls and holding nothing else, or whose
+  first call's data is rewritten between the calls, or with anything else between the calls that
+  may rewrite either input: PROC SQL, DATASETS, APPEND, COPY or IMPORT, a PROC SORT without `OUT=`,
+  a PROC writing `OUT=` to an input, or a macro call or `%include`. In the other macros, a PROC
+  SORT with `NODUP` or `NODUPKEY` on a call's dataset above the last call. A DATA step above the last call that keeps some rows of a
   dataset a call reads (a `where` statement or `WHERE=` option, a subsetting `if`, a `delete` or
   an `output`),
   since its rows may be the matched cohort; this also keeps "no matched comparison" unwritten. A

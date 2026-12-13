@@ -95,9 +95,10 @@
   # Only the macro's own file: a fileref of its name, or a path ending in it.
   macros <- "(std_dif|stddiff|stddiffci|summarytable)"
   macro_include <- paste0("^%inc(lude)? (", macros, "|['\"][^'\"]*[/!]", macros, "[.]sas['\"])$")
-  # Another %include, or CALL SYMPUT, can redefine a macro variable after its %let statement.
+  # Another %include, CALL SYMPUT, PROC SQL's INTO : or %SYMDEL can redefine a
+  # macro variable after its %let statement.
   redefines <- active & ((grepl("^%inc(lude)?\\b", code) & !grepl(macro_include, code)) |
-                           grepl("\\bcall symputx? ?\\(", code))
+                           grepl("\\bcall symputx? ?\\(|\\binto ?:|^%symdel\\b", code))
   read_list <- function(value, line) {
     value <- trimws(gsub("[[:space:]]+", " ", tolower(value %||% "")))
     if (!nzchar(value)) return(character())
@@ -290,7 +291,7 @@
     if (identical(family, "std_dif")) {
       values$match <- character()
       if (length(calls) == 2L) {
-        step <- .dc_stddiff_match_step(code, active, statements$line, calls[[1L]], calls[[2L]])
+        step <- .dc_stddiff_match_step(code, active & !in_macro, statements$line, calls[[1L]], calls[[2L]])
         if (is.null(step)) {
           refuse("match", calls[[2L]]$line, "[call]",
                  "The second %std_dif call does not read the first call's data kept to where <column>=1.")
@@ -361,6 +362,16 @@
       if (any(keeps)) {
         refuse("match", statements$line[body[keeps]], statements$text[body[keeps]],
                "A DATA step keeps some rows of a dataset a call reads, which may be the matched cohort.")
+      }
+    }
+    sorts <- which(active & !in_macro & grepl("^proc sort\\b", code) & grepl("\\bnodup(key)?\\b", code) &
+                     statements$line < last_call)
+    for (j in sorts) {
+      out <- if (grepl(" out ?=", code[[j]])) sub("^.* out ?= ?([^ ;()]+).*$", "\\1", code[[j]]) else
+        if (grepl(" data ?=", code[[j]])) sub("^.* data ?= ?([^ ;()]+).*$", "\\1", code[[j]]) else "_last_"
+      if (dataset(out) %in% c(inputs, "_last_")) {
+        refuse("match", statements$line[[j]], statements$text[[j]],
+               "A PROC SORT drops duplicate rows of a dataset a call reads, which may be the matched cohort.")
       }
     }
   } else {
@@ -473,9 +484,25 @@
 # The step that keeps the first %std_dif call's data to where <column>=1 for
 # the second call: data <in>; set <first in>; where <column>=1; and nothing
 # else, the only step writing <in> between the two calls.
-.dc_stddiff_match_step <- function(code, active, lines, first, second) {
+.dc_stddiff_match_step <- function(code, runs, lines, first, second) {
   if (!nzchar(first$input) || !nzchar(second$input)) return(NULL)
-  between <- which(active & lines > first$end & lines < second$line)
+  # Open code only: a macro body runs only where the macro is called.
+  between <- which(runs & lines > first$end & lines < second$line)
+  # Nothing else between the calls may rewrite either input: a PROC that edits
+  # datasets in place, a PROC SORT without OUT= (NODUPKEY drops rows), a PROC
+  # writing OUT= to an input, or a macro call or %include whose effect is not read.
+  inputs <- c(first$input, second$input)
+  proc_data <- function(x) {
+    if (!grepl(" data ?=", x)) return("_last_")
+    sub("^work[.]", "", sub("^.* data ?= ?([^ ;()]+).*$", "\\1", x))
+  }
+  proc_out <- sub("^work[.]", "", sub("^.* out ?= ?([^ ;()]+).*$", "\\1", code[between]))
+  rewrites <- grepl("^proc (sql|datasets|append|copy|import)\\b", code[between]) |
+    (grepl("^proc ", code[between]) & grepl(" out ?=", code[between]) & proc_out %in% inputs) |
+    (grepl("^proc sort\\b", code[between]) & !grepl(" out ?=", code[between]) &
+       vapply(code[between], proc_data, character(1L)) %in% c(inputs, "_last_")) |
+    (grepl("^%", code[between]) & !grepl("^%(let|put|global)\\b", code[between]))
+  if (any(rewrites)) return(NULL)
   outputs <- function(i) {
     head <- sub("^data ", "", code[[i]])
     head <- gsub("\\([^)]*\\)", " ", head)
