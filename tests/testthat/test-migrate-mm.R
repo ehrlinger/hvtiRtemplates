@@ -384,3 +384,9 @@ test_that("held-choice and option reasons carry no quoted SAS values", {
                       "  model ln_grad = in_t ln_t iv_echo age;", "  repeated 'visit99'n / type=ar(1) sub=ccfid;", "run;"))
   expect_false(any(grepl("visit99", out$report, ignore.case = TRUE)))
 })
+
+test_that("an unread TYPE= reaches the report masked", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=sp(pow)('visit_secret'n) sub=ccfid;")))
+  expect_true("STRUCTURE" %in% mm_held(out$job))
+  expect_false(any(grepl("visit_secret", out$report, ignore.case = TRUE)))
+})
