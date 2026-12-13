@@ -36,11 +36,16 @@
 # the step can migrate; `covariance` is NA with `covariance_why` when its
 # structure is one the template does not offer.
 .mm_read_step <- function(low) {
-  out <- list(response = NA_character_, effects = character(), options = "", class_vars = character(),
+  out <- list(data = "", class_read = TRUE, response = NA_character_, effects = character(), options = "", class_vars = character(),
               subject = NA_character_, method = "reml", covariance = NA_character_, covariance_why = "",
               effect = NA_character_, bad = "")
   method <- .mm_option(low[[1L]], "method")
   if (!is.na(method)) out$method <- method
+  # A METHOD= the converter cannot read, such as a macro variable, is not SAS's default.
+  given <- regmatches(low[[1L]], regexec("\\bmethod\\s*=\\s*([^ ]+)", low[[1L]]))[[1L]]
+  if (is.na(method) && length(given)) out$method <- given[[2L]]
+  # Fits of one model to different datasets are fits to different cohorts.
+  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=\\s*[^ (]+", low[[1L]]))
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
     out$bad <- "has no MODEL statement, or more than one"
@@ -68,6 +73,10 @@
   parts <- regmatches(model[[3L]], regexpr("/", model[[3L]]), invert = TRUE)[[1L]]
   out$effects <- strsplit(trimws(parts[[1L]]), "\\s+")[[1L]]
   out$options <- if (length(parts) > 1L) trimws(parts[[2L]]) else ""
+  if (grepl("&", out$options, fixed = TRUE)) {
+    out$bad <- "sets its MODEL options through a macro variable, which may drop the intercept (NOINT)"
+    return(out)
+  }
   if (grepl("\\bnoint\\b", out$options)) {
     out$bad <- "fits no intercept (NOINT), which the template does not"
     return(out)
@@ -78,6 +87,9 @@
     s <- gsub("\\([^)]*\\)", " ", sub("/.*$", "", s))
     strsplit(trimws(s), "\\s+")[[1L]]
   }))))
+  # _ALL_, _NUMERIC_ and _CHARACTER_ name lists of columns, not a column.
+  out$class_read <- all(grepl("^[a-z_][a-z0-9_]*$", out$class_vars)) &&
+    !any(out$class_vars %in% c("_all_", "_numeric_", "_character_"))
 
   repeated <- grep("^repeated\\b", others, value = TRUE)
   random <- grep("^random\\b", others, value = TRUE)
@@ -99,6 +111,9 @@
   effects <- effects[nzchar(effects)]
   out$subject <- .mm_option(parts[[2L]], "subject|sub")
   type <- .mm_option(parts[[2L]], "type")
+  if (is.na(type) && grepl("\\btype\\s*=", parts[[2L]])) {
+    return(unread("sets TYPE= in a form the converter cannot read, such as a macro variable"))
+  }
   if (is.na(out$subject) || grepl("[(*]", out$subject)) {
     out$subject <- NA_character_
     return(unread("names no plain subject column (SUBJECT=)"))
@@ -166,9 +181,12 @@
 }
 
 # The time and the other effects of the MODEL: list(time, terms, predictors,
-# term_of), or a string saying why they cannot be told apart. `writes` and
-# `low` cover the statements before the fit.
-.mm_time <- function(effects, low, writes) {
+# term_of), or a string saying why they cannot be told apart, from the
+# statements before the fit. An assignment inside a DO block, a %MACRO
+# definition, a %DO block or after %THEN or %ELSE is not a plain one.
+.mm_time <- function(effects, walk, before) {
+  writes <- walk$writes[seq_len(before)]
+  low <- walk$low[seq_len(before)]
   derived <- unlist(writes)
   if ("*" %in% derived) {
     return("a DATA step reads another dataset, renames or writes through an array, so a column may not be the master's")
@@ -177,6 +195,9 @@
     at <- which(vapply(writes, function(w) e %in% w, logical(1L)))
     if (!length(at)) return("plain")
     if (length(at) > 1L) return(NULL)
+    if (.rm_do_depth(low, walk$step[seq_len(before)], at) > 0L || .ac_conditional(walk$joined, walk$st$offset[[at]])) {
+      return(NULL)
+    }
     .mm_time_term(e, low[[at]])
   })
   if (any(vapply(made, is.null, logical(1L)))) {
@@ -245,10 +266,10 @@
   }
   bad <- vapply(steps, `[[`, "", "bad")
   if (any(nzchar(bad))) return(refuse(paste("A PROC MIXED", bad[nzchar(bad)][[1L]])))
-  shape <- c("response", "effects", "options", "class_vars", "subject", "method")
+  shape <- c("data", "response", "effects", "options", "class_vars", "subject", "method")
   if (length(unique(lapply(steps, function(s) s[shape]))) > 1L) {
-    return(refuse(paste("The job fits PROC MIXED more than once with different mean models, and which one this job",
-                        "replaces is the author's choice")))
+    return(refuse(paste("The job fits PROC MIXED more than once with different mean models or datasets, and which one",
+                        "this job replaces is the author's choice")))
   }
   fit <- steps[[1L]]
   # Each choice held for review gets a marker in the region and a row in the report.
@@ -259,7 +280,6 @@
   # Only a step that runs before the first fit can make what the fits model.
   before <- seq_len(min(starts) - 1L)
   writes <- walk$writes[before]
-  low_before <- low[before]
   derived <- unlist(writes)
 
   if (!is.na(fit$subject) && !"*" %in% derived && !fit$subject %in% derived) {
@@ -286,10 +306,13 @@
     })
   }
 
-  time <- .mm_time(fit$effects, low_before, writes)
+  time <- .mm_time(fit$effects, walk, min(starts) - 1L)
   plain <- grepl("^[a-z][a-z0-9_]*$", fit$effects) & make.names(fit$effects) == fit$effects
   if (!all(plain)) {
     time <- "a MODEL effect is not a plain column name: an interaction, a nested effect or a macro variable"
+  } else if (!fit$class_read) {
+    time <- paste("a CLASS statement names its variables through a macro variable or a list such as _ALL_, so which",
+                  "effects SAS fits as categories is not stated")
   } else if (!is.character(time) && any(names(time$term_of) %in% fit$class_vars)) {
     time <- "a time effect is in a CLASS statement, which SAS fits as one mean per level and R would fit as a number"
   }

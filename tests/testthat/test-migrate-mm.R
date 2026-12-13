@@ -168,3 +168,47 @@ test_that("a fit the template does not make, or cannot see, migrates nothing", {
                 info = name)
   }
 })
+
+test_that("a METHOD= or TYPE= given through a macro variable is held, not read as SAS's default", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm method=&meth;")))
+  expect_true("METHOD" %in% mm_held(out$job))
+  for (covariance in c("  random int / subject=ccfid type=&cov;", "  random int iv_echo / subject=ccfid type=&cov;",
+                       "  repeated / type=&cov sub=ccfid;")) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit(covariance)))
+    expect_true("STRUCTURE" %in% mm_held(out$job), info = covariance)
+  }
+})
+
+test_that("a CLASS list the converter cannot read, or a conditioned time transform, holds the time terms", {
+  for (class in c("  class ccfid &cls;", "  class _all_;", "  class ccfid _numeric_;")) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, "proc mixed data=mm;", class,
+                        "  model ln_grad = in_t ln_t iv_echo age;", "  repeated / type=cs sub=ccfid;", "run;"))
+    expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)), info = class)
+  }
+  conditioned <- list(
+    do_block = c("data mm; set built;", "  if iv_echo > 0 then do;", "    in_t = 1/(iv_echo + 1);", "  end;",
+                 "  ln_t = log(iv_echo + 1);", "run;"),
+    uncalled_macro = c("%macro prep;", "data mm; set built;", "  in_t = 1/(iv_echo + 1);", "  ln_t = log(iv_echo + 1);",
+                       "run;", "%mend;")
+  )
+  for (name in names(conditioned)) {
+    out <- mm_migrate(c("* A synthetic mm job;", conditioned[[name]],
+                        mm_fit("  repeated / type=cs sub=ccfid;", model = "  model mn_grad = in_t ln_t iv_echo age;")))
+    expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)), info = name)
+  }
+})
+
+test_that("MODEL options through a macro variable, or paired fits on different datasets, migrate nothing", {
+  refused <- list(
+    macro_options = c(mm_data, mm_fit("  repeated / type=cs sub=ccfid;",
+                                      model = "  model ln_grad = in_t ln_t iv_echo age / &opts;")),
+    two_cohorts = c(mm_data, mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=males;"),
+                    mm_fit("  random int / subject=ccfid;", head = "proc mixed data=females;"))
+  )
+  template <- mm_template_region()
+  for (name in names(refused)) {
+    out <- mm_migrate(c("* A synthetic mm job;", refused[[name]]))
+    expect_identical(mm_region(out$job), template, info = name)
+  }
+})

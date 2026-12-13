@@ -73,3 +73,10 @@ schedule's gaps where SAS closed them, so which to use is the author's choice.
 - a step has no `MODEL` or several, a `MODEL` with `NOINT` or a list of responses, a `BY` statement, or a
   `WEIGHT` or `FREQ` statement;
 - a step has neither `RANDOM` nor `REPEATED`, an ordinary linear model, which is `rm`'s.
+- a step sets its `MODEL` options through a macro variable, which may hold `NOINT`;
+- steps agree on the mean model but fit different `DATA=` datasets, which are different cohorts.
+
+A `METHOD=` or `TYPE=` the converter cannot read, such as a macro variable, holds `METHOD` or `STRUCTURE` rather
+than reading SAS's default. A `CLASS` list it cannot read (a macro variable, `_ALL_`, `_NUMERIC_`,
+`_CHARACTER_`), or a time transform made inside a DO block, a `%MACRO` definition or a `%IF`, holds `TIME`,
+`TIME_TERMS` and `PREDICTORS`.
