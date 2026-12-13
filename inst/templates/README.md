@@ -552,10 +552,12 @@ standards still to be settled.
 
 ## Editing a scaffolded job
 
-`migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`, `dc-general`,
+`migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`,
 `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, `lg`, `bl`, `br` and `bh` from their supported legacy source shapes. `dc-general` reads the
 `/* banner */`-grouped lists of the job's `PROC FREQ`, `PROC UNIVARIATE` and `PROC CORR` into
-`CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, each only when its PROC ran, `ac` reads the job's
+`CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, each only when its PROC ran, `dc-stddiff` reads the
+group, the variable lists and the matched, weighted and permutation choices from the job's
+`%std_dif`, `%stddiff`, `%stddiffci` or `%summarytable` calls and leaves the data choices marked, `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
 TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
 the same translator and points the job at its file and macro, `hp` reads the

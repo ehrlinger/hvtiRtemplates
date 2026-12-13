@@ -163,6 +163,17 @@ fills none. With no PROC CORR run, \code{CORR_VARS} is empty and marked.
 \code{ID_COL} stays \code{NULL}. A list with an option, statement or term the
 template does not reproduce keeps its marker, and a DATA step, \verb{\%include},
 \verb{OPTIONS OBS=} or in-place PROC that changes the data marks \code{DATASET}.
+The \code{dc-stddiff} converter reads the job's \verb{\%std_dif}, \verb{\%stddiff},
+\verb{\%stddiffci} or \verb{\%summarytable} (\code{ASD=1}) calls into \code{GROUP}, the four
+variable lists, \code{MATCH}, \code{WEIGHT}, \code{N_PERM} and \code{OUTCOMES}, by the rules
+each macro uses to reach \verb{\%stddiff}'s arguments, including lists passed
+through a \verb{\%let} defined once above the call. A \verb{\%std_dif} job's second
+call is the matched comparison only when it reads the first call's data
+kept to \verb{where <column>=1}; \verb{\%std_dif}'s signs flip, since it printed group
+0 minus group 1. Calls that disagree, a list SAS expands, or a call that
+runs at the discretion of \verb{\%IF} or a macro keep the template's markers.
+\code{DATASET}, \code{ANALYSIS_SET} and \code{WHERE} always stay marked, with the
+statements that made the SAS job's data listed for review.
 Legacy EDA reports migrate into \code{dc-eda} with
 \code{SECTIONS <- c("continuous", "percent", "count")}, the pages they
 drew. Naming a deprecated template warns and writes the job from its
