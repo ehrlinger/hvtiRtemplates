@@ -30,7 +30,7 @@ differences:
 
 | choice | file | from the SAS | migrated |
 |---|---|---|---|
-| `TIME`, `EVENT` | runner | `<time>*<event>(0)` | yes, as the registered dataset spells them |
+| `TIME`, `EVENT` | runner | `<time>*<event>(0)` | yes, as the registered dataset reads them |
 | `POOL` | runner | the candidates after `=`, in order | yes |
 | `N_REP`, `SLE`, `SLS`, `SEED`, `DATASET` | runner | as in `bl` | yes |
 | `EXPECT_BOOT` | report | `RESAMPL=` | yes |
@@ -47,6 +47,12 @@ differences:
   `EVENT` is 0/1.
 - **Ties.** PROC PHREG's default is Breslow's method; `coxph()` uses Efron's. The report says so on every
   migration: where event times tie, coefficients and the screen can differ slightly.
+- **Entry test.** PHREG's stepwise selection enters a term on its score test; hvtiRbootstrap's `fit_cox()`
+  enters on the likelihood ratio (and removes on Wald, as PHREG does). `fit_logistic()` enters on the score
+  test, so this is `bc`'s alone. SLE= is carried over exactly, but a candidate near it can enter in one and
+  not the other; the report says so on every migration.
+- **An event with no event.** An event column that holds no 1 (all 0, or all missing) is likely one the SAS
+  DATA steps fill in, so the model keeps its markers.
 
 ## Refusals added for bc
 
@@ -69,7 +75,7 @@ carry them. Nothing else moves.
 
 Synthetic SAS only: a plain migration fills both files and the runner parses; spacing in the model; `PROC=`
 other than `PHREG` and the shared refusals; each model refusal above; an event coded 0/2 or as text; a time
-the DATA steps made; columns as the dataset spells them. Mutation checks on the censoring, event and
+the DATA steps made; columns as the dataset reads them. Mutation checks on the censoring, event and
 offered-column rules.
 
 ## Checked against real jobs

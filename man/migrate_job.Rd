@@ -159,8 +159,10 @@ ignores \verb{ORDER=}, as the macro does for any PROC but LOGISTIC.
 The \code{bc} converter is \code{bl}'s for a \code{PROC=PHREG} call. It reads the model
 statement \verb{MODEL <time>*<event>(0) = <candidates>} into the runner's \code{TIME},
 \code{EVENT} and \code{POOL}, and refuses any censoring value but 0 alone. An event
-the registered dataset does not hold as 0/1 leaves the model's markers. The
-report notes that PHREG's Breslow ties differ from \code{coxph()}'s Efron ties.
+the registered dataset does not hold as 0/1, or that holds no event, leaves
+the model's markers. The report notes that PHREG's Breslow ties differ from
+\code{coxph()}'s Efron ties, and that PHREG enters a term on the score test where
+the runner enters it on the likelihood ratio.
 \code{BASE}, the term the report's spread check watches, stays the author's.
 The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call into the runner's
 \code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS} and a positive \code{SEED}, and into the

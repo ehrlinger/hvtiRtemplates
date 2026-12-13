@@ -170,7 +170,10 @@
   notes <- character()
   if (prefix == "bc") {
     notes <- c(notes, paste("PROC PHREG breaks tied event times by Breslow's method; the runner's coxph() uses Efron's,",
-                            "so coefficients and the screen can differ slightly where event times tie."))
+                            "so coefficients and the screen can differ slightly where event times tie."),
+               paste("PROC PHREG's stepwise selection enters a term on its score test; the runner's fit_cox() enters it on",
+                     "the likelihood-ratio test, so a candidate near SLE can enter in one and not the other, and its",
+                     "share of the bag can differ from the SAS screen's."))
   }
   if (s$fraction != 1) {
     notes <- c(notes, paste("FRACTION= is not 1, but the macro always draws the full sample, so the runner's full draw is",
@@ -205,8 +208,9 @@
       paste0("OUTCOME <- ", q(columns[[1L]])), "", pool(columns[-1L]))
   }
   columns <- if (prefix == "bc") c(s$time, s$event, s$pool) else c(s$outcome, s$pool)
-  # The event as the runner fits it: 0 censored, 1 an event, and nothing else.
-  binary <- function(x) (is.numeric(x) || is.logical(x)) && all(x[!is.na(x)] %in% c(0, 1))
+  # The event as the runner fits it: 0 censored, 1 an event, and nothing else. A column with
+  # no event (all 0 or all missing) is likely one the SAS DATA steps fill in.
+  binary <- function(x) (is.numeric(x) || is.logical(x)) && all(x[!is.na(x)] %in% c(0, 1)) && any(x %in% 1)
   if (is.null(dataset)) {
     confirm <- if (prefix == "bc") {
       "# EDIT: confirm each column below is in DATASET and that EVENT is 0/1; the SAS DATA steps may have made some."
@@ -223,8 +227,9 @@
                                " and POOL."))
     } else if (prefix == "bc" && !binary(data[[match(s$event, tolower(names(data)))]])) {
       # PHREG counts any value but the censoring value 0 as an event; Surv() reads 1, 2, ... as states.
-      notes <- c(notes, paste("The event is not coded 0/1 in the registered dataset, so the screen's Surv(time, event) would",
-                              "not read it as PHREG did; the model was not migrated. Recode it to 0/1 before the screen."))
+      notes <- c(notes, paste("The event is not coded 0/1 in the registered dataset, or holds no event, so either the",
+                              "screen's Surv(time, event) would not read it as PHREG did or the SAS DATA steps fill it in;",
+                              "the model was not migrated. Make it a 0/1 event before the screen."))
     } else if (prefix == "br" && !is.numeric(data[[match(s$outcome, tolower(names(data)))]])) {
       # lm() fits a factor or text response without an error and returns coefficients that mean nothing.
       notes <- c(notes, paste("The outcome is not a number in the registered dataset (a factor, text or TRUE/FALSE), which",

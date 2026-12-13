@@ -221,7 +221,8 @@ test_that("a runner already on disk refuses, and nothing is written", {
 
 test_that("a job the converter cannot read still gets its runner, exactly as scaffolded", {
   # Every prefix with a runner has a converter since bc gained one; a job with no
-  # %BOOTREG call refuses, and the runner is the scaffold's.
+  # %BOOTREG call refuses, and the runner is the scaffold's. The path for a runner
+  # whose template has no converter is untested until such a runner ships.
   root <- migration_study_fixture()
   path <- file.path(root, "analyses", "bc.dead.screen.sas")
   writeLines("* a synthetic job;", path)

@@ -93,8 +93,10 @@
 #' The `bc` converter is `bl`'s for a `PROC=PHREG` call. It reads the model
 #' statement `MODEL <time>*<event>(0) = <candidates>` into the runner's `TIME`,
 #' `EVENT` and `POOL`, and refuses any censoring value but 0 alone. An event
-#' the registered dataset does not hold as 0/1 leaves the model's markers. The
-#' report notes that PHREG's Breslow ties differ from `coxph()`'s Efron ties.
+#' the registered dataset does not hold as 0/1, or that holds no event, leaves
+#' the model's markers. The report notes that PHREG's Breslow ties differ from
+#' `coxph()`'s Efron ties, and that PHREG enters a term on the score test where
+#' the runner enters it on the likelihood ratio.
 #' `BASE`, the term the report's spread check watches, stays the author's.
 #' The `bh` converter reads the job's one `%HAZBOOT` call into the runner's
 #' `SLENTRY`, `SLSTAY`, `MAX_STEPS` and a positive `SEED`, and into the

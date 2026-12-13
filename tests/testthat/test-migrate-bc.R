@@ -52,6 +52,7 @@ test_that("a PROC=PHREG %BOOTREG call fills the bc runner's model, data and scre
   expect_silent(parse(text = out$runner))
   expect_true(any(grepl("^Runner: bc[.]dead[.]screen[.]runner[.]R", out$report)))
   expect_true(any(grepl("Breslow", out$report, fixed = TRUE)))
+  expect_true(any(grepl("likelihood-ratio test", out$report, fixed = TRUE)))
 })
 
 test_that("the PHREG model may be written with spaces, and the macro's ORDER= does not reach it", {
@@ -93,7 +94,9 @@ test_that("a PHREG model the runner cannot fit refuses, and every region keeps i
 
 test_that("an event the dataset does not hold as 0/1 keeps the model's markers", {
   sas <- bc_job("%bootreg(model iv_dead*dead(0) = age female, in=screen, proc=phreg);")
-  for (recode in list(function(x) x * 2L, function(x) ifelse(x == 1L, "yes", "no"))) {
+  # Coded 0/2, coded as text, with no event at all, and entirely missing.
+  for (recode in list(function(x) x * 2L, function(x) ifelse(x == 1L, "yes", "no"), function(x) x * 0L,
+                      function(x) rep(NA_integer_, length(x)))) {
     root <- migration_study_fixture(edit_built = function(d) {
       d$dead <- recode(d$dead)
       d
@@ -119,7 +122,8 @@ test_that("a time or candidate the DATA steps made keeps the model's markers", {
   expect_true(any(grepl("then set TIME, EVENT and POOL", out$report, fixed = TRUE)))
 })
 
-test_that("the model takes each column as the registered dataset spells it", {
+test_that("the model takes each column as the registered dataset reads it", {
+  # read_built() lowercases a file's names, and the runner reads through it.
   root <- migration_study_fixture(edit_built = function(d) {
     names(d)[names(d) == "iv_dead"] <- "IV_DEAD"
     d
