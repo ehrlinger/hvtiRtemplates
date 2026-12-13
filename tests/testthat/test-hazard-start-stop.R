@@ -302,3 +302,21 @@ test_that("hz's Methods counts patients, not start/stop segments", {
   expect_match(hvtiRtemplates:::.run_state$methods$text,
                sprintf("%d patients \\(%d follow-up segments\\) with", ids, nrow(data)))
 })
+
+test_that("hz draws its Kaplan-Meier overlay over a segment too short for survival's tie rounding", {
+  skip_start_stop()
+  data <- start_stop_data()
+  # Split one patient's last segment a nanosecond-scale step before its stop. The fit takes the
+  # row as it is; survfit()'s default timefix rounds it to length zero and stops.
+  last <- which(data$iv_start > 0)[1L]
+  tiny <- data[last, ]
+  data$iv_dead[last] <- data$iv_dead[last] - 1e-9
+  data$dead[last] <- 0L
+  tiny$iv_start <- data$iv_dead[last]
+  data <- rbind(data, tiny)
+  data <- data[order(data$ccfid, data$iv_start), ]
+  env <- hz_fit_run("noconserve", data = data, choices = start_stop_choices)
+  expect_no_error(utils::capture.output(suppressWarnings(
+    hazard_run("hz", c("tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit"), env)
+  )))
+})

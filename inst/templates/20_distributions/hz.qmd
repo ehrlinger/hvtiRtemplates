@@ -1744,8 +1744,10 @@ if ("status" %in% names(resp)) {
   .km_w <- wts
   .km_id <- if (is.null(wts)) NULL else d[[ID]]
   .km <- if (!is.null(START)) {
+    # timefix = FALSE: survival's tie rounding gives a segment a few nanoseconds long zero length and
+    # stops; the fit above takes those rows as they are, so the estimate takes them as they are too.
     survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
-                      robust = !is.null(wts), conf.int = 0.68268948)
+                      robust = !is.null(wts), conf.int = 0.68268948, timefix = FALSE)
   } else {
     survival::survfit(survival::Surv(time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
                       robust = !is.null(wts), conf.int = 0.68268948)
