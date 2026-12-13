@@ -55,7 +55,8 @@
   }
   out$response <- model[[2L]]
   # Fits of one model to different datasets are fits to different cohorts.
-  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=\\s*[^ (]+", low[[1L]]))
+  # Its options, such as WHERE=, go with it.
+  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=.*$", low[[1L]]))
   parts <- regmatches(model[[3L]], regexpr("/", model[[3L]]), invert = TRUE)[[1L]]
   effects <- strsplit(trimws(parts[[1L]]), "\\s+")[[1L]]
   options <- if (length(parts) > 1L) parts[[2L]] else ""

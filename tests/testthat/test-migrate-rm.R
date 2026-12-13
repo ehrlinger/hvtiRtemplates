@@ -189,3 +189,9 @@ test_that("PREDICTORS keeps its marker when MODEL options, CLASS or PROC REG sta
                 info = name)
   }
 })
+
+test_that("fits of one model to one dataset under different WHERE= options migrate nothing", {
+  out <- rm_migrate(c("* A synthetic rm job;", "proc reg data=built(where=(female = 1));", "  model los = age;", "run;",
+                      "proc reg data=built(where=(female = 0));", "  model los = age;", "run;"))
+  expect_identical(rm_region(out$job), rm_template_region())
+})
