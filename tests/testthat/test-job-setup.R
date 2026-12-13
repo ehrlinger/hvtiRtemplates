@@ -278,3 +278,17 @@ test_that(".job_setup() returns show_guide(), on in a draft and off in a final r
   withr::with_envvar(c(HVTI_TEMPLATE_STRICT = NA), expect_true(run_setup()$job$show_guide))
   withr::with_envvar(c(HVTI_TEMPLATE_STRICT = "1"), expect_false(run_setup()$job$show_guide))
 })
+
+test_that(".job_setup() reads the study's report_guide, and a bad one stops it before the run record starts", {
+  fx <- setup_fixture()
+  yml <- file.path(fx$root, "_study.yml")
+  base <- readLines(yml, warn = FALSE)
+  writeLines(c(base, "report_guide: never"), yml)
+  expect_false(run_setup()$job$show_guide)
+  writeLines(c(base, "report_guide: always"), yml)
+  withr::with_envvar(c(HVTI_TEMPLATE_STRICT = "1"), expect_true(run_setup()$job$show_guide))
+  writeLines(c(base, "report_guide: sometimes"), yml)
+  # The run record would be begun after this point; reaching it is a failure.
+  local_mocked_bindings(.run_begin = function(...) stop("the run record started"))
+  expect_error(run_setup(), "draft, always or never")
+})

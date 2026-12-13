@@ -202,11 +202,12 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
              col.names = c("Data", ""))
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** This job reads the forest the fit job saved; it grows nothing. The table shows which data it was grown on.
 
-**What to look for.** The same identifier, selection and rows as the fit job's report.
+**What to look for.** The same identifier and selection as the fit job's report. `Rows` counts what the fit job
+read, before its checks repaired or dropped any; compare it with that report's rows read, not with its cohort table.
 
 **Warning signs.** Any difference from the fit job's report: the forest on disk is not the one you think it is.
 Render the fit job again before reading on.
@@ -233,7 +234,7 @@ save_figure(.fig, "rhf-explain-auc-cumulative")
 .fig
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It shows how well the forest ranks the patients who have had the event by a time above those who
 have not, across follow-up.
@@ -265,7 +266,7 @@ save_figure(.fig, "rhf-explain-auc-incident")
 .fig
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It asks the sharper question: among the patients still at risk at time t, does the forest rank the
 one who has the event then above the rest?
@@ -291,7 +292,7 @@ data.frame(measure = c("Cumulative", "Incident"),
            iAUC = round(c(auc_cum$iAUC.uno, auc_inc$iAUC.uno), 3))
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It averages each curve over follow-up into one number, for comparing forests.
 
@@ -303,7 +304,9 @@ study the incident value of one forest moved by up to 0.03 with the seed alone. 
 is found by re-running the fit job, and this job, with two or three fit `SEED` values, before preferring one forest to
 another on this number.
 
-**Method.** Uno's integrated AUC, weighted over follow-up. Not `iAUC.std`, which reads low when an AUC(t) is missing
+**Method.** Uno's integrated AUC. Each time is weighted by its events over the square of the chance of still being
+uncensored then, floored at 0.1, so a late time can weigh up to about 100 times an early one, and a late fall in the
+curve moves this number more than its place on the curve suggests. Not `iAUC.std`, which reads low when an AUC(t) is missing
 (see the chunk's comment).
 :::
 ```
@@ -333,7 +336,7 @@ save_figure(.fig, "rhf-explain-hazard")
 .fig
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It shows what the forest predicts along each sampled patient's path through follow-up, as their
 predictors change.
@@ -355,7 +358,7 @@ save_figure(.fig, "rhf-explain-chf")
 .fig
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** The same patients' paths, summed: the cumulative hazard each has gathered by each time.
 
@@ -408,14 +411,14 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 .fig
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It shows which predictors the forest relies on, and whether that changes over follow-up.
 
 **What to look for.** A small top tier that stays near the top in every window. A predictor that matters early and
 fades, or the reverse, is a finding about timing.
 
-**Warning signs.** Reading the order below the first few predictors; it moves with the seed. Reading a missing value
+**Warning signs.** Reading the order below the first predictor or two; it moves with the seed. Reading a missing value
 as unimportant; see the note on NA below the table.
 
 **Method.** VarPro importance. The forest's splits are turned into rules; for each predictor, the rules that split on
@@ -430,7 +433,7 @@ separately at each point of follow-up.
 as.data.frame(imp)
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** The numbers behind the figure, by predictor and point of follow-up, for a report or for comparing
 renders.
@@ -438,7 +441,8 @@ renders.
 **What to look for.** The same top tier as the figure, holding across seeds.
 
 **Warning signs.** A ranking quoted from one seed. Before a ranking goes into a report, render with two or three
-`SEED` values and keep what holds in all of them.
+`SEED` values and keep what holds in all of them. That varies the rules sampled from this forest, not the forest; to
+vary the forest as well, re-run the fit job with other fit `SEED` values.
 :::
 ```
 
@@ -512,7 +516,7 @@ if (length(PD_VARS)) {
 }
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide) && length(PD_VARS) > 0}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** When `PD_VARS` is set, this table counts the forest's patients at risk, and their deaths, in each
 importance window. That is an upper bound on what the sampled curve rests on: the curve uses only `PD_N` patients, and
@@ -584,7 +588,7 @@ if (length(PD_VARS)) {
 }
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide) && length(PD_VARS) > 0}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** When `PD_VARS` is set, it shows the shape of each named predictor's effect on the predicted hazard,
 at several points of follow-up.

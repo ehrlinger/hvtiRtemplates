@@ -1,10 +1,10 @@
-# A note is a knitr asis chunk whose echo is .job$show_guide. The asis engine
+# A note is a knitr asis chunk whose echo is isTRUE(.job$show_guide). The asis engine
 # writes its body when echo is TRUE and nothing when it is FALSE, so a final
 # report carries no trace of the note. The design is in the spec
 # report-guide-design, under dev/specs.
 
 test_that("an asis note is written when show_guide is TRUE and left out when it is FALSE", {
-  note <- c("```{asis, echo = .job$show_guide}",
+  note <- c("```{asis, echo = isTRUE(.job$show_guide)}",
             "::: {.callout-tip collapse=\"true\" title=\"How to read this\"}",
             "**Why it's here.** a-marker-only-the-note-has", ":::", "```")
   for (shown in c(TRUE, FALSE)) {
@@ -15,10 +15,26 @@ test_that("an asis note is written when show_guide is TRUE and left out when it 
   }
 })
 
+test_that("a note is left out, without an error, when .job has no show_guide or its condition is false", {
+  # A job scaffolded by this version and rendered by an older installed package
+  # has a .job without show_guide; isTRUE() reads that as off.
+  note <- function(header) c(header, "a-marker-only-the-note-has", "```")
+  knit <- function(header, job, pd_vars = NULL) {
+    env <- new.env()
+    env$.job <- job
+    env$PD_VARS <- pd_vars
+    grepl("a-marker-only-the-note-has", knitr::knit(text = note(header), envir = env, quiet = TRUE), fixed = TRUE)
+  }
+  expect_false(knit("```{asis, echo = isTRUE(.job$show_guide)}", list(root = "x")))
+  conditional <- "```{asis, echo = isTRUE(.job$show_guide) && length(PD_VARS) > 0}"
+  expect_false(knit(conditional, list(show_guide = TRUE)))
+  expect_true(knit(conditional, list(show_guide = TRUE), pd_vars = "age"))
+})
+
 test_that("guide_note_gaps() passes a figure followed by a complete note", {
   lines <- c("## A section", "```{r}", "#| label: fig-one", "plot(1)", "```", "",
              "Some prose may sit between them.", "",
-             "```{asis, echo = .job$show_guide}",
+             "```{asis, echo = isTRUE(.job$show_guide)}",
              "::: {.callout-tip collapse=\"true\" title=\"How to read this\"}",
              "**Why it's here.** a", "", "**What to look for.** b", "", "**Warning signs.** c", ":::", "```")
   expect_identical(guide_note_gaps(lines), character())
@@ -28,11 +44,11 @@ test_that("guide_note_gaps() names a table with no note, a note past a heading, 
   no_note <- c("```{r}", "#| label: tbl-one", "1", "```", "```{r}", "#| label: other", "2", "```")
   expect_match(guide_note_gaps(no_note), "tbl-one")
   past_heading <- c("```{r}", "#| label: fig-one", "1", "```", "## Next",
-                    "```{asis, echo = .job$show_guide}", "**Why it's here.** a", "**What to look for.** b",
+                    "```{asis, echo = isTRUE(.job$show_guide)}", "**Why it's here.** a", "**What to look for.** b",
                     "**Warning signs.** c", "```")
   expect_match(guide_note_gaps(past_heading), "fig-one")
   missing_part <- c("```{r}", "#| label: fig-one", "1", "```",
-                    "```{asis, echo = .job$show_guide}", "**Why it's here.** a", "**Warning signs.** c", "```")
+                    "```{asis, echo = isTRUE(.job$show_guide)}", "**Why it's here.** a", "**Warning signs.** c", "```")
   expect_match(guide_note_gaps(missing_part), "What to look for")
   last_chunk <- c("```{r}", "#| label: fig-last", "1", "```")
   expect_match(guide_note_gaps(last_chunk), "fig-last")
@@ -55,7 +71,7 @@ test_that("a Quarto render shows the note in a draft, and leaves it out of a fin
                # deparse() of a forward-slash path: a Windows temp path's backslashes would be escapes in R source.
                "```{r}", paste0(".job <- list(show_guide = hvtiRtemplates::show_guide(",
                                 deparse(normalizePath(root, winslash = "/")), "))"), "```", "",
-               "```{asis, echo = .job$show_guide}",
+               "```{asis, echo = isTRUE(.job$show_guide)}",
                "::: {.callout-tip collapse=\"true\" title=\"How to read this\"}",
                "**Why it's here.** a-marker-only-the-note-has", ":::", "```"), job)
   rendered <- function(guide, strict) {

@@ -52,3 +52,19 @@ test_that("only the report_guide key counts, and a _study.yml that is not key: v
   writeLines("just one word", file.path(root, "_study.yml"))
   expect_error(show_guide(root), "key: value pairs")
 })
+
+test_that("a _study.yml written as a YAML list stops rather than reading as no key", {
+  root <- withr::local_tempdir()
+  writeLines("- report_guide: never", file.path(root, "_study.yml"))
+  expect_error(show_guide(root), "key: value pairs")
+})
+
+test_that("a _study.yml that is not valid YAML stops with a message naming the file", {
+  root <- withr::local_tempdir()
+  writeLines(c("study_name: a: b", "report_guide: never"), file.path(root, "_study.yml"))
+  expect_error(show_guide(root), "is not valid YAML")
+})
+
+test_that("a bare yes or no says that YAML read it as a logical", {
+  expect_error(show_guide(guide_root("report_guide: no")), "as a logical")
+})

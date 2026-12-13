@@ -289,15 +289,15 @@ if (length(.chr)) {
 }
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It records which data this job read and how many rows and patients came through.
 
-**What to look for.** Rows and patients that match the model this forest is compared with. If a HAZARD
-or Cox model on the same dataset reports its rows, the counts here should agree with it, or differ by rows you can
-name.
+**What to look for.** Patients that match the model this forest is compared with. The rows here are counting-process
+intervals, several to a patient, so they will not match a HAZARD or Cox model's one row per patient. That model's patient
+count should agree with this one, or differ by patients you can name.
 
-**Warning signs.** A count that differs from the comparison model with no reason you can give. Find the reason before
+**Warning signs.** A patient count that differs from the comparison model with no reason you can give. Find the reason before
 reading anything further down: every later number rests on these rows.
 :::
 ```
@@ -350,7 +350,7 @@ d <- .cp$data
 knitr::kable(.cp$counts, col.names = c("Rows", ""))
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** A hazard forest needs clean counting-process rows: no overlaps, no interval of zero length, an event
 only on a patient's last interval. This table counts what the checks found and what `REPAIR` changed.
@@ -404,7 +404,7 @@ if (LOOKAHEAD == "reset" && length(.final)) {
 knitr::kable(.lookahead, col.names = c("Final interval", "Checked", "A predictor changes"))
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** A predictor that changes on a patient's final interval may have been measured after the interval
 began. If it was measured because the patient was deteriorating, the forest learns from the future, and the event
@@ -498,7 +498,7 @@ if (!is.null(tuned)) {
 }
 ```
 
-```{asis, echo = .job$show_guide}
+```{asis, echo = isTRUE(.job$show_guide) && !is.null(tuned)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** Tree size, the number of terminal nodes, is the setting a hazard forest is most sensitive to. This
 figure is the evidence for the size the forest was grown at.
@@ -506,12 +506,13 @@ figure is the evidence for the size the forest was grown at.
 **What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
 The chosen size sits at the minimum.
 
-**Warning signs.** A minimum at either end of the range. This template passes no bounds, and the upper end is limited by
-the number of events, so a minimum there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
+**Warning signs.** A minimum at either end of the range. This template passes no bounds, and the default upper end is three
+times the smaller of 30 and a fifth of the patients, so it never passes 90 and a large study often meets it. A minimum
+there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
 and compare. A flat curve: tree size hardly matters here, and the forest may be finding little signal.
 
 **Method.** `tune.treesize.rhf()` runs a golden-section search for the tree size, from a lower bound up to an upper
-bound set by the number of events. It scores each size it tries by out-of-bag risk, the loss on the patients each tree
+bound set by the number of patients. It scores each size it tries by out-of-bag risk, the loss on the patients each tree
 did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this figure is not drawn.
 :::
 ```

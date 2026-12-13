@@ -929,10 +929,11 @@ test_that("a chunk is labeled edit- exactly when it holds an EDIT marker", {
     # The parser below reads only ```{r} and a bare ``` close. Any other fence
     # (indented, four backticks, {R}, a label in the header) would let a marker
     # slip past it silently, so an unrecognized fence fails here instead. A
-    # reading note opens with the one asis header below; it holds prose, never a
-    # marker, and closes with a bare ``` like an R chunk.
+    # reading note opens with the asis header GUIDE_HEADER matches (helper-guide.R)
+    # and closes with a bare ``` like an R chunk. A note is prose and holds no
+    # marker; the loop after the R chunks checks that.
     fences <- grep("^\\s*`{3,}", src)
-    odd <- fences[!src[fences] %in% c("```{r}", "```", "```{asis, echo = .job$show_guide}")]
+    odd <- fences[!(src[fences] %in% c("```{r}", "```") | grepl(GUIDE_HEADER, src[fences]))]
     if (length(odd)) {
       fail(paste0(basename(f), " has a fence this test cannot read at line(s) ", paste(odd, collapse = ", ")))
       next
@@ -948,6 +949,11 @@ test_that("a chunk is labeled edit- exactly when it holds an EDIT marker", {
       } else {
         expect_false(isTRUE(startsWith(label, "edit-")), info = paste(where, "holds none"))
       }
+    }
+    for (at in grep(GUIDE_HEADER, src)) {
+      end <- at + match("```", src[-seq_len(at)])
+      expect_false(any(grepl(tok, src[(at + 1L):(end - 1L)], fixed = TRUE)),
+                   info = paste(basename(f), "line", at, "is a reading note holding a marker"))
     }
   }
 })

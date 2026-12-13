@@ -51,7 +51,7 @@ returns, so a template reads `.job$show_guide` and its setup chunk does not chan
 
 A knitr `asis` chunk directly after the figure or table chunk:
 
-    ```{asis, echo = .job$show_guide}
+    ```{asis, echo = isTRUE(.job$show_guide)}
     ::: {.callout-tip collapse="true" title="How to read this"}
     **Why it's here.** One sentence.
 
@@ -66,6 +66,10 @@ A knitr `asis` chunk directly after the figure or table chunk:
 The `asis` engine writes its body into the document as markdown when `echo` is `TRUE` and writes nothing when it is
 `FALSE`. The text is dropped, not hidden, and stays plain markdown in the source. The callout is collapsed, so a
 shown note costs one line until it is opened.
+
+`isTRUE()` reads a `.job` with no `show_guide`, from an older installed package, as off rather than failing. A note
+for an exhibit that is drawn only some of the time adds the same condition the exhibit's chunk tests, as
+`echo = isTRUE(.job$show_guide) && length(PD_VARS) > 0`, so a draft shows no note for a figure it did not draw.
 
 Why it's here, What to look for and Warning signs are required. Method is for the machine learning figures; a
 Kaplan-Meier or hazard figure seldom needs it.

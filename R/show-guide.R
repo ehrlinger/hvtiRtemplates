@@ -36,15 +36,24 @@ show_guide <- function(root) {
     stop("show_guide(): `root` must be the study root, one path.", call. = FALSE)
   }
   file <- file.path(root, "_study.yml")
-  cfg <- if (file.exists(file)) yaml::read_yaml(file) else NULL
-  if (!is.null(cfg) && !is.list(cfg)) {
+  cfg <- if (file.exists(file)) {
+    tryCatch(yaml::read_yaml(file), error = function(e) {
+      stop("show_guide(): ", file, " is not valid YAML, so report_guide cannot be read: ", conditionMessage(e),
+           "\nA value holding \": \" needs quotes.", call. = FALSE)
+    })
+  }
+  # A YAML list (`- report_guide: never`) reads as an unnamed list, which would
+  # pass is.list() and then find no key at all.
+  if (!is.null(cfg) && (!is.list(cfg) || (length(cfg) && is.null(names(cfg))))) {
     stop("show_guide(): ", file, " must hold key: value pairs.", call. = FALSE)
   }
   mode <- cfg[["report_guide"]]
   if (is.null(mode)) mode <- "draft"
   if (!is.character(mode) || length(mode) != 1L || !mode %in% c("draft", "always", "never")) {
+    # YAML reads a bare yes, no, on or off as TRUE or FALSE.
+    hint <- if (is.logical(mode)) " YAML read a bare yes, no, on or off as a logical." else ""
     stop("show_guide(): report_guide in ", file, " must be draft, always or never, not ",
-         paste(format(mode), collapse = ", "), ".", call. = FALSE)
+         paste(format(mode), collapse = ", "), ".", hint, call. = FALSE)
   }
   switch(mode, draft = !.strict_render(), always = TRUE, never = FALSE)
 }

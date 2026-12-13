@@ -3,11 +3,16 @@
 
 GUIDED_TEMPLATES <- list(c("rhf", "fit"), c("rhf", "explain"))  # nolint: object_name_linter.
 
+# A note's opening fence. isTRUE() keeps a job rendered by an older installed
+# package, whose .job has no show_guide, from failing on a NULL echo.
+GUIDE_HEADER <- "^```\\{asis, echo = isTRUE\\(\\.job\\$show_guide\\)( && [^`{}]+)?\\}\\s*$"  # nolint: object_name_linter.
+
 GUIDE_PARTS <- c("**Why it's here.**", "**What to look for.**", "**Warning signs.**")  # nolint: object_name_linter.
 
 # One entry per figure or table chunk that is not followed, before the next
-# chunk or heading, by an asis note with echo = .job$show_guide holding the three
-# required parts. Empty when every one has its note.
+# chunk or heading, by an asis note holding the three required parts. The note's
+# echo is isTRUE(.job$show_guide), optionally followed by `&& <condition>` for an
+# exhibit that is drawn only some of the time. Empty when every one has its note.
 guide_note_gaps <- function(lines) {
   starts <- grep("^```\\{", lines)
   fences <- grep("^```\\s*$", lines)
@@ -32,7 +37,7 @@ guide_note_gaps <- function(lines) {
       gaps <- c(gaps, paste0(label, ": a heading comes before its note"))
       next
     }
-    if (!grepl("^```\\{asis, echo = \\.job\\$show_guide\\}\\s*$", lines[[starts[[i + 1L]]]])) {
+    if (!grepl(GUIDE_HEADER, lines[[starts[[i + 1L]]]])) {
       gaps <- c(gaps, paste0(label, ": the next chunk is not its note"))
       next
     }
