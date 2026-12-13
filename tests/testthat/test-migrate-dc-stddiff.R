@@ -299,3 +299,22 @@ test_that("a %let read for lists that stay marked is unresolved, not translated"
   expect_false(any(result$translated$reason == "A list the calls read."))
   expect_true(any(result$unresolved$reason == "A list the calls read; the lists stay marked."))
 })
+
+test_that("only the macro's own %include is ignored, and an NPERM beyond an integer keeps its marker", {
+  lines <- std_dif_sas(extra = character())
+  lines <- sub("%inc vars;", "%inc \"../datasets/my_std_dif_prep.sas\";", lines, fixed = TRUE)
+  result <- stddiff_run(lines)
+  expect_true(any(grepl("my_std_dif_prep", result$unresolved$text, fixed = TRUE)))
+  expect_true(any(result$ignored$text == "%inc std_dif;"))
+  huge <- " %stddiffci(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, NPERM=99999999999);"
+  expect_identical(stddiff_run(huge)$regions[["dc-stddiff-perm"]], stddiff_region("perm"))
+})
+
+test_that("a macro called only from a macro the job calls still runs", {
+  lines <- c(std_dif_sas(second = character(), between = character()),
+             "%macro inner;", "  data built; set built; where female=1; run;", "%mend;",
+             "%macro outer;", "  %inner;", "%mend;", "%outer;")
+  result <- stddiff_run(lines)
+  expect_true(any(result$unresolved$reason == "Runs inside a macro the job calls; review it by hand." &
+                    grepl("where female=1", result$unresolved$text, fixed = TRUE)))
+})

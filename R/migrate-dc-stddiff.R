@@ -41,8 +41,15 @@
     if (grepl("(^|[[:space:]])%mend( [a-z_][a-z0-9_]*)?$", code[[i]]) && length(stack)) stack <- stack[-length(stack)]
   }
   in_macro <- nzchar(within)
-  called <- unique(sub("^%([a-z_][a-z0-9_]*).*$", "\\1",
-                       code[active & !in_macro & grepl("^%[a-z_][a-z0-9_]*( ?\\(.*\\))?$", code)]))
+  # Macros that run: called in open code, or from a macro that runs.
+  invokes <- active & grepl("^%[a-z_][a-z0-9_]*( ?\\(.*\\))?$", code)
+  invoked <- sub("^%([a-z_][a-z0-9_]*).*$", "\\1", code)
+  called <- character()
+  repeat {
+    more <- setdiff(invoked[invokes & (!in_macro | within %in% called)], called)
+    if (!length(more)) break
+    called <- c(called, more)
+  }
 
   call_head <- "^%(std_?dif[a-z0-9_]*|stddiff[a-z0-9_]*|summarytable[a-z0-9_]*) ?\\("
   supported <- c("std_dif", "stddiff", "stddiffci", "summarytable")
@@ -258,7 +265,8 @@
       }
     }
     nperm <- setdiff(unique(vapply(calls, `[[`, character(1L), "nperm")), "0")
-    if (length(nperm) > 1L || (length(nperm) == 1L && !grepl("^[0-9]+$", nperm))) {
+    if (length(nperm) > 1L ||
+          (length(nperm) == 1L && (!grepl("^[0-9]+$", nperm) || is.na(suppressWarnings(as.integer(nperm)))))) {
       refuse("perm", lines_of, rep("[calls]", length(calls)), "The calls ask for different or unreadable permutation counts.")
     }
     values$nperm <- if (length(nperm)) nperm[[1L]] else "0"
@@ -298,7 +306,9 @@
   }), use.names = FALSE)
   names_in <- function(x) strsplit(trimws(gsub("\\([^)]*\\)", " ", x)), " +")[[1L]]
   global <- "^(options|libname|filename|title[0-9]*|footnote[0-9]*|%let|%put|ods|goptions|%global)\\b"
-  macro_include <- "^%inc(lude)? .*(std_dif|stddiff|stddiffci|summarytable)(\\.sas)?['\"]?$"
+  # Only the macro's own file: a fileref of its name, or a path ending in it.
+  macros <- "(std_dif|stddiff|stddiffci|summarytable)"
+  macro_include <- paste0("^%inc(lude)? (", macros, "|['\"][^'\"]*[/!]", macros, "[.]sas['\"])$")
   todo <- setdiff(which(active), c(heads, stray, state$let_used, logic, consumed))
   state$step <- integer()
   close_step <- function() {
