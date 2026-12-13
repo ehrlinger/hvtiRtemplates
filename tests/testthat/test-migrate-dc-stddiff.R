@@ -240,3 +240,62 @@ test_that("a %macro skip header of job-control lines with no semicolons does not
   expect_identical(env$MATCH, "match")
   expect_true(any(result$ignored$reason == "Inside a macro the job never calls."))
 })
+
+test_that("a call that shares a statement with another, for want of a semicolon, refuses every region", {
+  chained <- c(" %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female)",
+               " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, SUBSET=match);")
+  after_run <- c("  data built; set library.built; run",
+                 " %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female, SUBSET=match);")
+  for (lines in list(chained, after_run)) {
+    result <- stddiff_run(lines)
+    for (name in c("group", "variables", "match", "weight", "perm", "outcomes")) {
+      expect_identical(result$regions[[paste0("dc-stddiff-", name)]], stddiff_region(name))
+    }
+    expect_true(any(grepl("for want of a semicolon", result$unresolved$reason, fixed = TRUE)))
+  }
+})
+
+test_that("calls on different datasets, or PROPENMT=1 with no SUBSET= column, keep MATCH's marker", {
+  datasets <- c(" %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female);",
+                " %stddiff(DSN=matched, GROUP=treatment, GAUSSIAN=age, BINARY=female);")
+  result <- stddiff_run(datasets)
+  expect_identical(result$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  expect_identical(result$regions[["dc-stddiff-weight"]], stddiff_region("weight"))
+  expect_identical(stddiff_choices(result)$GAUSSIAN, "age")
+
+  propenmt <- sub("propenmt=0,", "propenmt=1,", summarytable_sas(calls = "unadj"), fixed = TRUE)
+  expect_identical(stddiff_run(propenmt)$regions[["dc-stddiff-match"]], stddiff_region("match"))
+})
+
+test_that("a step that changes the first call's data between the calls keeps MATCH's marker", {
+  lines <- std_dif_sas(between = c("data built; set built; where female=0; run;", "data builtm; set built; where match=1;"))
+  second <- max(grep("in=built,", lines, fixed = TRUE))
+  lines[[second]] <- sub("in=built,", "in=builtm,", lines[[second]], fixed = TRUE)
+  result <- stddiff_run(lines)
+  expect_identical(result$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  # The same cut with no change to the first call's data is the matched comparison.
+  clean <- std_dif_sas(between = "data builtm; set built; where match=1;")
+  clean[[second - 1L]] <- sub("in=built,", "in=builtm,", clean[[second - 1L]], fixed = TRUE)
+  expect_identical(stddiff_choices(stddiff_run(clean))$MATCH, "match")
+})
+
+test_that("%stddiff fills WEIGHT=, and a matched-and-weighted call or two weights keep the markers", {
+  call <- function(extra) paste0(" %stddiff(DSN=built, GROUP=treatment, GAUSSIAN=age, BINARY=female", extra, ");")
+  env <- stddiff_choices(stddiff_run(c(call(""), call(", WEIGHT=mt_wt"))))
+  expect_identical(env$WEIGHT, "mt_wt")
+  expect_null(env$MATCH)
+  both <- stddiff_run(c(call(""), call(", SUBSET=match, WEIGHT=mt_wt")))
+  expect_identical(both$regions[["dc-stddiff-match"]], stddiff_region("match"))
+  expect_identical(both$regions[["dc-stddiff-weight"]], stddiff_region("weight"))
+  two <- stddiff_run(c(call(", WEIGHT=wt_a"), call(", WEIGHT=wt_b")))
+  expect_identical(two$regions[["dc-stddiff-weight"]], stddiff_region("weight"))
+  # A whole-table SUBSET= refuses MATCH alone; a readable weight still fills.
+  whole <- stddiff_run(summarytable_sas(calls = c("whole", "weight")))
+  expect_identical(stddiff_choices(whole)$WEIGHT, "mt_wt")
+})
+
+test_that("a %let read for lists that stay marked is unresolved, not translated", {
+  result <- stddiff_run(summarytable_sas(calls = c("unadj", "outcome")))
+  expect_false(any(result$translated$reason == "A list the calls read."))
+  expect_true(any(result$unresolved$reason == "A list the calls read; the lists stay marked."))
+})

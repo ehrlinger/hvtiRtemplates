@@ -82,14 +82,20 @@ Calls may then differ only in the comparison they make: unadjusted, matched or w
 Each leaves the template's text and marker in the regions it touches. The reasons are fixed
 text, because the report masks source text but not reasons.
 
-- **Lists or group.** A list using a variable-list shortcut (`a--b`, `x1-x5`, `_all_`, `:`), a
+- **Lists or group.** A `%let` that a refused list read is reported as unresolved, not translated.
+- **Lists or group, continued.** A list using a variable-list shortcut (`a--b`, `x1-x5`, `_all_`, `:`), a
   `&` reference to a name with no single open-code `%let`, a variable given two types, or calls
   that disagree on the group or the lists. These refuse `GROUP`, `GROUP_1` and the lists together.
 - **`MATCH`.** A `SUBSET=` that is an expression rather than one column; a `%summarytable`
-  `SUBSET=` without `PROPENMT=1`; more than one matched column; a `%std_dif` job with more than
+  `SUBSET=` without `PROPENMT=1`, or `PROPENMT=1` with no `SUBSET=` column, since its rows are then
+  whatever `DATA=` holds; more than one matched column; a `%std_dif` job with more than
   two calls, or whose second call does not read a `data <in>; set <first call's in>; where
-  <column>=1;` step written between the two calls and holding nothing else.
-- **`WEIGHT`.** More than one weight column, or a weight that is not one column.
+  <column>=1;` step written between the two calls and holding nothing else, or whose first call's
+  data is rewritten between the calls.
+- **`MATCH` and `WEIGHT`.** Calls that read different datasets (`DSN=`, `DATA=`), since which
+  comparison each makes is then not in its arguments, and a call that is both matched and weighted.
+- **`WEIGHT`.** More than one weight column, or a weight that is not one column. A refusal of
+  `MATCH` alone leaves a readable weight filled.
 - **`N_PERM`.** Calls asking for different permutation counts, or a count that is not a whole number.
 - **`OUTCOMES`.** A `%summarytable` call with `MWOUTCOMES=1`: its lists are outcomes, not baseline
   variables, so the job refuses the lists too.
@@ -97,8 +103,9 @@ text, because the report masks source text but not reasons.
   `%summarytable` refuse the group, the lists and `MATCH`: their comparisons do not line up.
 - **The whole job.** A supported call inside a `%macro` definition, `%if`/`%do` in open code,
   since what runs is then decided at run time; a call to another standardized-difference macro
-  (`%std_dif_wt`, `%std_difma` and the like); or a call followed by another statement with no
-  semicolon between them, since the call's end cannot be read. A `%summarytable` call without `ASD=1` makes no
+  (`%std_dif_wt`, `%std_difma` and the like); or a call that shares a statement with another, for
+  want of a semicolon, since where it ends cannot be read. A macro call needs no semicolon, so two
+  calls in a row, or a call after a `run` with none, would otherwise read as one call. A `%summarytable` call without `ASD=1` makes no
   balance table and is listed as unresolved.
 
 ## What stays marked, always

@@ -47,7 +47,13 @@
   call_head <- "^%(std_?dif[a-z0-9_]*|stddiff[a-z0-9_]*|summarytable[a-z0-9_]*) ?\\("
   supported <- c("std_dif", "stddiff", "stddiffci", "summarytable")
   heads <- which(active & grepl(call_head, code))
-  if (!length(heads)) {
+  # A macro call needs no semicolon, so a call can share a statement with the
+  # one before or after it. Only a statement that is one whole call is read.
+  token <- "%(std_?dif[a-z0-9_]*|stddiff[a-z0-9_]*|summarytable[a-z0-9_]*) ?\\("
+  unquoted <- gsub("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", " ", code, perl = TRUE)
+  count <- lengths(regmatches(unquoted, gregexpr(token, unquoted, perl = TRUE)))
+  stray <- which(active & count > 0L & !(seq_along(code) %in% heads & count == 1L))
+  if (!length(heads) && !length(stray)) {
     stop("dc-stddiff migration requires a %std_dif, %stddiff, %stddiffci or %summarytable call.", call. = FALSE)
   }
   macro_of <- sub("^%([a-z0-9_]+).*$", "\\1", code[heads])
@@ -59,10 +65,10 @@
     refuse(all_regions, statements$line[heads[in_macro[heads]]], statements$text[heads[in_macro[heads]]],
            "The call sits inside a %macro definition, so whether it runs is decided at run time.")
   }
-  open_ended <- heads[!grepl("\\)$", code[heads])]
+  open_ended <- union(heads[!grepl("\\)$", code[heads])], stray)
   if (length(open_ended)) {
     refuse(all_regions, statements$line[open_ended], statements$text[open_ended],
-           "A statement follows the call without a semicolon, so the call's end cannot be read.")
+           "A call shares a statement with another, for want of a semicolon, so where it ends cannot be read.")
   }
   logic <- which(active & !in_macro & grepl("^%(if|do|goto)\\b", code))
   if (length(logic)) {
@@ -110,7 +116,7 @@
   for (k in seq_along(heads)) {
     i <- heads[[k]]
     macro <- macro_of[[k]]
-    if (!macro %in% supported || in_macro[[i]]) next
+    if (!macro %in% supported || in_macro[[i]] || i %in% open_ended) next
     args <- .sas_arguments(statements$code[[i]])
     names(args) <- tolower(names(args))
     line <- statements$line[[i]]
@@ -126,7 +132,16 @@
                     binary = read_list(get("cat1"), line), catg = read_list(get("cat2"), line))
       propenmt <- trimws(get("propenmt"))
       subset <- one_column(get("subset"))
-      match <- if (identical(propenmt, "1")) subset else if (nzchar(trimws(get("subset")))) NA_character_ else ""
+      # PROPENMT=1 says the call is the matched comparison; without a SUBSET=
+      # column its rows are whatever DATA= holds, which is not read here.
+      match <- if (identical(propenmt, "1")) {
+        if (nzchar(subset)) subset else NA_character_
+      } else if (nzchar(trimws(get("subset")))) {
+        NA_character_
+      } else {
+        ""
+      }
+      data <- tolower(trimws(get("data")))
       nperm <- if (trimws(get("asdci")) == "1") trimws(.dc_stddiff_or(get("nperm"), "1000")) else "0"
       outcomes <- trimws(get("mwoutcomes")) == "1"
       known <- c("data", "class", "con1", "con2", "con3", "cat1", "cat2", "ord1", "subset", "weight",
@@ -137,6 +152,7 @@
       match <- ""
       nperm <- "0"
       outcomes <- FALSE
+      data <- tolower(trimws(get("in")))
       known <- c("libname", "in", "group", "groupvalue", "continuous", "binary")
     } else {
       lists <- list(group = one_column(get("group")), gaussian = read_list(get("gaussian"), line),
@@ -144,6 +160,7 @@
                     catg = read_list(get("catg"), line))
       match <- one_column(get("subset"))
       nperm <- if (macro == "stddiffci") trimws(get("nperm")) else "0"
+      data <- tolower(trimws(.dc_stddiff_or(get("dsn"), "built")))
       outcomes <- FALSE
       known <- c("dsn", "group", "gaussian", "nong_ord", "binary", "catg", "subset", "weight", "nperm")
     }
@@ -155,7 +172,7 @@
       macro = macro, row = i, line = line, end = ends[[i]], lists = lists, match = match,
       weight = if (macro == "std_dif") "" else one_column(get("weight")), nperm = nperm, outcomes = outcomes,
       groupvalue = trimws(gsub("[[:space:]]+", " ", .dc_stddiff_or(get("groupvalue"), "0 1"))),
-      input = trimws(tolower(get("in")))
+      input = trimws(tolower(get("in"))), data = data
     )
   }
 
@@ -217,11 +234,18 @@
     } else {
       matches <- vapply(calls, `[[`, character(1L), "match")
       weights <- vapply(calls, `[[`, character(1L), "weight")
-      if (anyNA(matches) || anyNA(weights)) {
-        refuse(c("match", "weight"), lines_of[is.na(matches) | is.na(weights)], "[call]",
-               "SUBSET= or WEIGHT= is not one column, or %summarytable's SUBSET= filters the whole table.")
-      } else if (any(nzchar(matches) & nzchar(weights))) {
-        refuse(c("match", "weight"), lines_of[nzchar(matches) & nzchar(weights)], "[call]",
+      if (length(unique(vapply(calls, `[[`, character(1L), "data"))) > 1L) {
+        refuse(c("match", "weight"), lines_of, rep("[calls]", length(calls)),
+               "The calls read different datasets, so which comparison each makes cannot be read from its arguments.")
+      }
+      if (anyNA(matches)) {
+        refuse("match", lines_of[is.na(matches)], "[call]",
+               paste("SUBSET= is not one column, %summarytable's SUBSET= filters the whole table, or PROPENMT=1",
+                     "names no SUBSET= column."))
+      }
+      if (anyNA(weights)) refuse("weight", lines_of[is.na(weights)], "[call]", "WEIGHT= is not one column.")
+      if (any(nzchar(matches) & nzchar(weights), na.rm = TRUE)) {
+        refuse(c("match", "weight"), lines_of[which(nzchar(matches) & nzchar(weights))], "[call]",
                "A call is both matched and weighted; the template weights the matched comparison with MATCH_WEIGHT.")
       }
       values$match <- unique(matches[!is.na(matches) & nzchar(matches)])
@@ -251,13 +275,20 @@
   } else {
     for (region in all_regions) if (is.null(fail[[region]])) fail[[region]] <- "No call makes a balance table."
   }
-  for (def in unique(state$let_used)) add("translated", statements$line[[def]], statements$text[[def]], "A list the calls read.")
+  lists_read <- is.null(fail$group) && is.null(fail$variables)
+  for (def in unique(state$let_used)) {
+    if (lists_read) {
+      add("translated", statements$line[[def]], statements$text[[def]], "A list the calls read.")
+    } else {
+      add("unresolved", statements$line[[def]], statements$text[[def]], "A list the calls read; the lists stay marked.")
+    }
+  }
 
   # Every other statement, a step at a time. A step that reads what a call
   # wrote, or what such a step wrote, formats the SAS output. Any other step
   # above the last call made the data the comparison reads, which stays for
   # review: DATASET, ANALYSIS_SET and WHERE are the author's.
-  last <- max(ends[heads])
+  last <- max(ends[union(heads, stray)])
   state$outs <- unlist(lapply(seq_along(heads), function(k) {
     args <- .sas_arguments(statements$code[[heads[[k]]]])
     names(args) <- tolower(names(args))
@@ -268,7 +299,7 @@
   names_in <- function(x) strsplit(trimws(gsub("\\([^)]*\\)", " ", x)), " +")[[1L]]
   global <- "^(options|libname|filename|title[0-9]*|footnote[0-9]*|%let|%put|ods|goptions|%global)\\b"
   macro_include <- "^%inc(lude)? .*(std_dif|stddiff|stddiffci|summarytable)(\\.sas)?['\"]?$"
-  todo <- setdiff(which(active), c(heads, state$let_used, logic, consumed))
+  todo <- setdiff(which(active), c(heads, stray, state$let_used, logic, consumed))
   state$step <- integer()
   close_step <- function() {
     step <- state$step
@@ -339,6 +370,11 @@
   }
   writes <- between[grepl("^data ", code[between]) & vapply(between, function(i) second$input %in% outputs(i), logical(1L))]
   if (length(writes) != 1L || !identical(outputs(writes), second$input)) return(NULL)
+  # The first call's data must be the same rows when the matched set is cut from it.
+  data_steps <- between[grepl("^data ", code[between])]
+  if (first$input != second$input && any(vapply(data_steps, function(i) first$input %in% outputs(i), logical(1L)))) {
+    return(NULL)
+  }
   rest <- between[between > writes]
   stop_at <- rest[grepl("^(data|proc|run|quit)\\b|^%", code[rest])][1L]
   body <- if (is.na(stop_at)) rest else rest[rest < stop_at]
