@@ -126,10 +126,12 @@ keep their \verb{EDIT:} markers, since \verb{event=}, \verb{ref=} and \code{DESC
 name SAS formatted values. An \code{lm} SAS filename names no qualifier, so
 pass one.
 The \code{rm} converter, for \code{rm-linear} and \code{rm-balancing_continuous}, reads one
-\verb{PROC REG} or \verb{PROC GLM} as the \code{lm} converter reads \verb{PROC LOGISTIC}, and
-fills \code{OUTCOME} and \code{RESPONSE_SCALE} from a response the job's DATA step makes
-as \code{log()} of a column in one plain assignment, with \code{RESPONSE_SCALE} \code{"log"}.
-Any other derived response keeps its \verb{EDIT:} marker. Pass the qualifier.
+\verb{PROC REG} or \verb{PROC GLM} as the \code{lm} converter reads \verb{PROC LOGISTIC}: it fills
+\code{OUTCOME} from the \code{MODEL} response, \code{PREDICTORS} when the \code{MODEL} lists plain
+master columns, and \code{IMPUTATION} from \verb{BY _IMPUTATION_}. A response the job's
+DATA step makes as \code{log()} of a column, in one plain assignment in the dataset
+the fit reads, migrates as that column with \code{RESPONSE_SCALE} \code{"log"}. Any other
+derived response keeps its \verb{EDIT:} marker. Pass the qualifier.
 The \code{lg} converter reads the job's \verb{\%LOGIT} and \verb{\%LOGITGR} calls and
 fills \code{EVENT}, \code{LINK} (\verb{COX=}), \code{TIME} (\verb{INTERVAL=}, under \code{COX=1} only)
 and the \code{name}, \code{kind} and \code{groups} of each covariate in \code{VARIABLES},

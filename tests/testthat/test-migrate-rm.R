@@ -195,3 +195,54 @@ test_that("fits of one model to one dataset under different WHERE= options migra
                       "proc reg data=built(where=(female = 0));", "  model los = age;", "run;"))
   expect_identical(rm_region(out$job), rm_template_region())
 })
+
+test_that("PROC REG statements after RUN and before QUIT are part of the step", {
+  refused <- list(
+    delete = c("proc reg data=built;", "  model los = age female ef;", "run;", "  delete ef;", "run;", "quit;"),
+    second_model = c("proc reg data=built;", "  model los = age female;", "run;", "  model los = age;", "run;", "quit;")
+  )
+  for (name in names(refused)) {
+    out <- rm_migrate(c("* A synthetic rm job;", refused[[name]]))
+    expect_identical(rm_region(out$job), rm_template_region(), info = name)
+  }
+})
+
+test_that("a log() response is read only from the dataset the fit reads, and SELECT's END closes nothing else", {
+  held <- list(
+    other_dataset = c("data other; set built;", "  l_los = log(los);", "run;"),
+    select_then_do = c("data built; set built;", "  select (female);", "    when (1) put 'one';", "    otherwise;",
+                       "  end;", "  if age > 60 then do;", "    l_los = log(los);", "  end;", "run;")
+  )
+  for (name in names(held)) {
+    out <- rm_migrate(rm_job(held[[name]], model = "  model l_los = age female;"))
+    region <- rm_region(out$job)
+    expect_identical(region[grep("^(OUTCOME|RESPONSE_SCALE) <- ", region)],
+                     grep("^(OUTCOME|RESPONSE_SCALE) <- ", rm_template_region(), value = TRUE), info = name)
+  }
+  # The dataset the fit reads, with or without WORK., migrates.
+  out <- rm_migrate(c("* A synthetic rm job;", "data work.built; set built;", "  l_los = log(los);", "run;",
+                      "proc reg data=built;", "  model l_los = age female;", "run;"))
+  expect_identical(rm_choices(out$job)$RESPONSE_SCALE, "log")
+})
+
+test_that("a VAR statement, a CLASS variable outside the MODEL or a macro-variable statement holds PREDICTORS", {
+  inexact <- list(
+    var = c("proc reg data=built;", "  var ef;", "  model los = age female;", "run;"),
+    class_outside = c("proc glm data=built;", "  class site;", "  model los = age female;", "run;")
+  )
+  for (name in names(inexact)) {
+    out <- rm_migrate(c("* A synthetic rm job;", inexact[[name]]))
+    expect_true(any(grepl("^PREDICTORS <- c\\(\"age\", \"female\"\\) +# EDIT:", rm_region(out$job))), info = name)
+  }
+  out <- rm_migrate(c("* A synthetic rm job;", "proc reg data=built;", "  model los = age female;", "  &wt;", "run;"))
+  expect_identical(rm_region(out$job), rm_template_region())
+})
+
+test_that("a DATA step between two fits of one model migrates nothing, and SELECTION= NONE is exact", {
+  out <- rm_migrate(c("* A synthetic rm job;", "proc reg data=built;", "  model los = age female;", "run;",
+                      "data built; set built;", "  los = log(los);", "run;",
+                      "proc reg data=built;", "  model los = age female;", "run;"))
+  expect_identical(rm_region(out$job), rm_template_region())
+  out <- rm_migrate(rm_job(model = "  model los = age female / selection= none;"))
+  expect_identical(rm_choices(out$job)$PREDICTORS, c("age", "female"))
+})

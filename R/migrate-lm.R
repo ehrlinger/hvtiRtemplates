@@ -136,7 +136,9 @@
     }
     step[[i]] <- current
     head[[i]] <- current_head
-    if (grepl("^(run|quit)$", low[[i]])) {
+    # PROC REG and PROC GLM are interactive: RUN runs what came before, and the
+    # step reads more statements until QUIT or the next step.
+    if (grepl("^(run|quit)$", low[[i]]) && !(low[[i]] == "run" && grepl("^proc\\s+(reg|glm)\\b", current_head))) {
       current <- 0L
       current_head <- ""
     }

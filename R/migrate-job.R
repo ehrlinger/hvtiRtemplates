@@ -60,10 +60,12 @@
 #' name SAS formatted values. An `lm` SAS filename names no qualifier, so
 #' pass one.
 #' The `rm` converter, for `rm-linear` and `rm-balancing_continuous`, reads one
-#' `PROC REG` or `PROC GLM` as the `lm` converter reads `PROC LOGISTIC`, and
-#' fills `OUTCOME` and `RESPONSE_SCALE` from a response the job's DATA step makes
-#' as `log()` of a column in one plain assignment, with `RESPONSE_SCALE` `"log"`.
-#' Any other derived response keeps its `EDIT:` marker. Pass the qualifier.
+#' `PROC REG` or `PROC GLM` as the `lm` converter reads `PROC LOGISTIC`: it fills
+#' `OUTCOME` from the `MODEL` response, `PREDICTORS` when the `MODEL` lists plain
+#' master columns, and `IMPUTATION` from `BY _IMPUTATION_`. A response the job's
+#' DATA step makes as `log()` of a column, in one plain assignment in the dataset
+#' the fit reads, migrates as that column with `RESPONSE_SCALE` `"log"`. Any other
+#' derived response keeps its `EDIT:` marker. Pass the qualifier.
 #' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
 #' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
 #' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,

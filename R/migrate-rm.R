@@ -48,6 +48,10 @@
     out$bad <- "fits repeated measures, a random or absorbed effect or a restricted model (REPEATED, RANDOM, ABSORB or RESTRICT)"
     return(out)
   }
+  if (any(startsWith(others, "&"))) {
+    out$bad <- "has a statement made of a macro variable, which may weight, subset or change the fit"
+    return(out)
+  }
   # PROC REG's interactive statements change the model after its MODEL statement.
   if (any(grepl("^(add|delete|reweight|refit)\\b", others))) {
     out$bad <- "changes the model after its MODEL statement (ADD, DELETE, REWEIGHT or REFIT)"
@@ -93,6 +97,8 @@
     "the step fits a model the template does not: NOINT, WEIGHT or FREQ"
   } else if (!class_read) {
     "a CLASS statement names its variables through a macro variable or a range, which the converter cannot read"
+  } else if (any(grepl("^var\\b", others)) || length(setdiff(class_vars, effects))) {
+    "a VAR statement or a CLASS variable outside the MODEL drops the rows missing it, so the SAS fit rows the template does not"
   } else if (any(effects %in% class_vars)) {
     "a predictor is in a CLASS statement, which SAS reads as categories and R reads as numbers unless it is a factor"
   } else if ("*" %in% derived || any(effects %in% derived)) {
@@ -109,7 +115,7 @@
 # assigned once, unconditioned, as log() of a master column is that column on
 # the log scale. An assignment inside a DO block, a %MACRO definition, a %DO
 # block or after %THEN or %ELSE may not run for every row, or at all.
-.rm_response <- function(response, walk, before) {
+.rm_response <- function(response, walk, before, data) {
   writes <- walk$writes[seq_len(before)]
   low <- walk$low[seq_len(before)]
   derived <- unlist(writes)
@@ -121,8 +127,9 @@
   if (!length(at)) return(list(outcome = response, scale = "identity"))
   log_of <- regmatches(low[at], regexec(paste0("^", response, "\\s*=\\s*log\\s*\\(\\s*([a-z_][a-z0-9_]*)\\s*\\)$"), low[at]))
   source <- if (length(at) == 1L && length(log_of[[1L]])) log_of[[1L]][[2L]] else NA_character_
-  conditioned <- length(at) == 1L && (.rm_do_depth(low, walk$step[seq_len(before)], at) > 0L ||
-                                        .ac_conditional(walk$joined, walk$st$offset[[at]]))
+  conditioned <- length(at) == 1L && (.rm_do_depth(low, walk$step[seq_len(before)], at) != 0L ||
+                                        .ac_conditional(walk$joined, walk$st$offset[[at]]) ||
+                                        !.rm_feeds(walk, at, before, data))
   if (is.na(source) || source %in% derived || conditioned) {
     return(paste0("the response ", response, " is made by a DATA step of this job, other than as log() of a column ",
                   "of the dataset in one unconditioned assignment, so the master's column and its scale are not stated"))
@@ -135,10 +142,34 @@
 .rm_do_depth <- function(low, step, at) {
   depth <- 0L
   for (i in which(step == step[[at]] & seq_along(low) < at)) {
-    if (grepl("(^|\\b(then|else|otherwise)\\s+|^when\\b.*\\s)do\\b", low[[i]])) depth <- depth + 1L
+    # SELECT opens a block its END closes, as DO does.
+    if (grepl("(^|\\b(then|else|otherwise)\\s+|^when\\b.*\\s)(do|select)\\b", low[[i]])) depth <- depth + 1L
     if (grepl("^end$", low[[i]])) depth <- depth - 1L
   }
   depth
+}
+
+# Whether the DATA step holding statement `at` writes the dataset the fit
+# reads: its DATA= (`data`, the step's "data=..." text, "" when absent), with
+# or without WORK., or with no DATA= the last DATA step before the fit.
+.rm_feeds <- function(walk, at, before, data) {
+  bare <- function(x) sub("^work\\.", "", x)
+  head <- gsub("\\([^)]*\\)", " ", sub("^data\\b", "", walk$head[[at]]))
+  outputs <- bare(strsplit(trimws(head), "\\s+")[[1L]])
+  if (!nzchar(data)) {
+    data_steps <- unique(walk$step[seq_len(before)][startsWith(walk$head[seq_len(before)], "data")])
+    return(identical(walk$step[[at]], max(data_steps)))
+  }
+  bare(trimws(sub("\\(.*$", "", sub("^data\\s*=\\s*", "", data)))) %in% outputs
+}
+
+# A reason the fitting steps cannot be read as one fit because a step between
+# the first and the last may change the rows or columns they read, or "".
+.sas_fits_apart <- function(walk) {
+  if (length(walk$starts) < 2L) return("")
+  between <- seq.int(min(walk$starts), max(walk$starts))
+  changed <- startsWith(walk$head[between], "data") | vapply(walk$writes[between], function(w) "*" %in% w, logical(1L))
+  if (any(changed)) "A DATA step or a dataset-writing PROC between the fits may change what they read" else ""
 }
 
 # What each source line is to a converter that reads one kind of fit: "model"
@@ -256,10 +287,12 @@
     return(refuse(paste("The job fits PROC REG or PROC GLM more than once with different models or datasets, and which",
                         "one this job replaces is the author's choice")))
   }
+  apart <- .sas_fits_apart(walk)
+  if (nzchar(apart)) return(refuse(apart))
   fit <- steps[[1L]]
 
   # Only a step that runs before the fit can make the response it models.
-  response <- .rm_response(fit$response, walk, min(starts) - 1L)
+  response <- .rm_response(fit$response, walk, min(starts) - 1L, fit$data)
   if (is.character(response)) {
     region <- .region_hold(region, "OUTCOME", response)
     unresolved <- rbind(unresolved, row(NA_integer_, "OUTCOME", paste0(

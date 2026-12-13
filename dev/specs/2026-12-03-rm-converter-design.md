@@ -26,7 +26,11 @@ job. Nothing migrates when the step fits a model the templates do not: `REPEATED
 `RESTRICT` (a `REPEATED` or `RANDOM` fit is a migration finding for `mm`), `PROC REG`'s `ADD`, `DELETE`,
 `REWEIGHT` or `REFIT`, a `BY` group other than `_IMPUTATION_`, several responses, a labeled `MODEL`, or fits
 of one model to different `DATA=` datasets. `PREDICTORS` also keeps its marker when the `MODEL` options come
-through a macro variable or a `CLASS` statement names `_ALL_`, `_NUMERIC_` or `_CHARACTER_`.
+through a macro variable or a `CLASS` statement names `_ALL_`, `_NUMERIC_` or `_CHARACTER_`. A `VAR` statement, or a `CLASS`
+variable the `MODEL` does not use, drops the rows missing it, so it holds `PREDICTORS` too. `PROC REG` and
+`PROC GLM` are interactive, so their statements after `RUN` and before `QUIT` belong to the step. Nothing
+migrates when a statement is only a macro variable, or a DATA step or dataset-writing PROC runs between two
+fits.
 
 ## The response and its scale
 
@@ -34,7 +38,8 @@ Decided 2026-12-03: a response the job's DATA step makes **as the natural log of
 migrates as that column with `RESPONSE_SCALE <- "log"`.
 
 - The assignment must be exactly `new = log(old);`, the only statement that writes `new`, unconditioned
-  (no `IF ... THEN`, no DO block, no `%MACRO` definition or `%IF`), with `old` assigned nowhere in the job. SAS's `LOG()` is the natural log, as R's is,
+  (no `IF ... THEN`, no DO or SELECT block, no `%MACRO` definition or `%IF`), in a DATA step that writes the
+  dataset the fit reads, with `old` assigned nowhere in the job. SAS's `LOG()` is the natural log, as R's is,
   and the template takes `log(OUTCOME)` when `RESPONSE_SCALE` is `"log"`.
 - `LOG10()`, `LOG(old + 1)`, `SQRT()`, a conditioned or repeated assignment, or any other derivation keeps
   `OUTCOME` and `RESPONSE_SCALE` at the template's values and `EDIT:` markers, with a report row.
