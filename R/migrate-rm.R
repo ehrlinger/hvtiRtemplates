@@ -30,7 +30,7 @@
 # predictor list ("" when they are). `bad` is a reason nothing in the step can
 # migrate.
 .rm_read_step <- function(text, low, derived) {
-  out <- list(response = NA_character_, effects = character(), imputation = FALSE, inexact = "", bad = "",
+  out <- list(data = "", response = NA_character_, effects = character(), imputation = FALSE, inexact = "", bad = "",
               options = "", class_vars = character(), statements = character())
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
@@ -48,7 +48,14 @@
     out$bad <- "fits repeated measures, a random or absorbed effect or a restricted model (REPEATED, RANDOM, ABSORB or RESTRICT)"
     return(out)
   }
+  # PROC REG's interactive statements change the model after its MODEL statement.
+  if (any(grepl("^(add|delete|reweight|refit)\\b", others))) {
+    out$bad <- "changes the model after its MODEL statement (ADD, DELETE, REWEIGHT or REFIT)"
+    return(out)
+  }
   out$response <- model[[2L]]
+  # Fits of one model to different datasets are fits to different cohorts.
+  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=\\s*[^ (]+", low[[1L]]))
   parts <- regmatches(model[[3L]], regexpr("/", model[[3L]]), invert = TRUE)[[1L]]
   effects <- strsplit(trimws(parts[[1L]]), "\\s+")[[1L]]
   options <- if (length(parts) > 1L) parts[[2L]] else ""
@@ -66,7 +73,8 @@
     s <- gsub("\\([^)]*\\)", " ", sub("/.*$", "", s))
     strsplit(trimws(s), "\\s+")[[1L]]
   }))
-  class_read <- all(grepl("^[a-z_][a-z0-9_]*$", class_vars))
+  # _ALL_, _NUMERIC_ and _CHARACTER_ name lists of columns, not a column.
+  class_read <- all(grepl("^[a-z_][a-z0-9_]*$", class_vars)) && !any(class_vars %in% c("_all_", "_numeric_", "_character_"))
   plain <- grepl("^[a-z][a-z0-9_]*$", effects) & make.names(effects) == effects
   out$effects <- effects
   out$class_vars <- sort(unique(class_vars))
@@ -75,6 +83,8 @@
     "the MODEL lists no effects"
   } else if (!all(plain)) {
     "the MODEL holds an effect that is not a plain column name: an interaction, a nested effect or a macro variable"
+  } else if (grepl("&", options, fixed = TRUE)) {
+    "the MODEL options are set through a macro variable, which may select the effects or drop the intercept"
   } else if (grepl("\\b(include|start|stop|slentry|sle|slstay|sls|groups)\\s*=", options) ||
                grepl("\\bselection\\s*=\\s*(?!none\\b)", options, perl = TRUE)) {
     "the MODEL selects its effects (SELECTION= and the like), so its list is the candidates, not the model"
@@ -94,11 +104,13 @@
 
 # The response the template models, from the SAS one: list(outcome, scale), or
 # a string saying why it does not migrate, from the writes of the statements
-# before the fit. A response no step assigns is the
-# master's column; one assigned once as log() of a master column is that column
-# on the log scale.
-.rm_response <- function(response, low, writes) {
-  low <- low[seq_along(writes)]
+# before the fit. A response no step assigns is the master's column; one
+# assigned once, unconditioned, as log() of a master column is that column on
+# the log scale. An assignment inside a DO block, a %MACRO definition, a %DO
+# block or after %THEN or %ELSE may not run for every row, or at all.
+.rm_response <- function(response, walk, before) {
+  writes <- walk$writes[seq_len(before)]
+  low <- walk$low[seq_len(before)]
   derived <- unlist(writes)
   if ("*" %in% derived) {
     return(paste("a DATA step reads another dataset, renames or writes through an array, so the response may not be",
@@ -108,11 +120,24 @@
   if (!length(at)) return(list(outcome = response, scale = "identity"))
   log_of <- regmatches(low[at], regexec(paste0("^", response, "\\s*=\\s*log\\s*\\(\\s*([a-z_][a-z0-9_]*)\\s*\\)$"), low[at]))
   source <- if (length(at) == 1L && length(log_of[[1L]])) log_of[[1L]][[2L]] else NA_character_
-  if (is.na(source) || source %in% derived) {
+  conditioned <- length(at) == 1L && (.rm_do_depth(low, walk$step[seq_len(before)], at) > 0L ||
+                                        .ac_conditional(walk$joined, walk$st$offset[[at]]))
+  if (is.na(source) || source %in% derived || conditioned) {
     return(paste0("the response ", response, " is made by a DATA step of this job, other than as log() of a column ",
-                  "of the dataset, so the master's column and its scale are not stated"))
+                  "of the dataset in one unconditioned assignment, so the master's column and its scale are not stated"))
   }
   list(outcome = source, scale = "log")
+}
+
+# How many DATA-step DO blocks are open at statement `at`, counted from its
+# step's first statement.
+.rm_do_depth <- function(low, step, at) {
+  depth <- 0L
+  for (i in which(step == step[[at]] & seq_along(low) < at)) {
+    if (grepl("(^|\\b(then|else|otherwise)\\s+|^when\\b.*\\s)do\\b", low[[i]])) depth <- depth + 1L
+    if (grepl("^end$", low[[i]])) depth <- depth - 1L
+  }
+  depth
 }
 
 # What each source line is to a converter that reads one kind of fit: "model"
@@ -225,15 +250,15 @@
   }
   bad <- vapply(steps, `[[`, "", "bad")
   if (any(nzchar(bad))) return(refuse(paste("A PROC REG or PROC GLM", bad[nzchar(bad)][[1L]])))
-  shape <- c("response", "effects", "imputation", "inexact", "options", "class_vars", "statements")
+  shape <- c("data", "response", "effects", "imputation", "inexact", "options", "class_vars", "statements")
   if (length(unique(lapply(steps, function(s) s[shape]))) > 1L) {
-    return(refuse(paste("The job fits PROC REG or PROC GLM more than once with different models, and which one this",
-                        "job replaces is the author's choice")))
+    return(refuse(paste("The job fits PROC REG or PROC GLM more than once with different models or datasets, and which",
+                        "one this job replaces is the author's choice")))
   }
   fit <- steps[[1L]]
 
   # Only a step that runs before the fit can make the response it models.
-  response <- .rm_response(fit$response, low, walk$writes[seq_len(min(starts) - 1L)])
+  response <- .rm_response(fit$response, walk, min(starts) - 1L)
   if (is.character(response)) {
     region <- .region_hold(region, "OUTCOME", response)
     unresolved <- rbind(unresolved, row(NA_integer_, "OUTCOME", paste0(

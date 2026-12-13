@@ -145,3 +145,47 @@ test_that("the balancing template migrates the same way and keeps N_STRATA for r
   expect_identical(env$PREDICTORS, c("age", "female"))
   expect_identical(rm_edits(out$job), grep("^N_STRATA", rm_template_region("balancing_continuous"), value = TRUE))
 })
+
+test_that("a log() response made under a condition keeps OUTCOME and RESPONSE_SCALE for review", {
+  conditioned <- list(
+    do_block = c("data built; set built;", "  if female = 1 then do;", "    l_los = log(los);", "  end;", "run;"),
+    uncalled_macro = c("%macro prep;", "data built; set built;", "  l_los = log(los);", "run;", "%mend;"),
+    macro_if = c("%let go = 1;", "data built; set built;", "  %if &go = 1 %then %do;", "  l_los = log(los);", "  %end;",
+                 "run;")
+  )
+  for (name in names(conditioned)) {
+    out <- rm_migrate(rm_job(conditioned[[name]], model = "  model l_los = age female;"))
+    region <- rm_region(out$job)
+    expect_identical(region[grep("^(OUTCOME|RESPONSE_SCALE) <- ", region)],
+                     grep("^(OUTCOME|RESPONSE_SCALE) <- ", rm_template_region(), value = TRUE), info = name)
+    expect_true(any(grepl("OUTCOME and RESPONSE_SCALE were not migrated", rm_reasons(out$report), fixed = TRUE)),
+                info = name)
+  }
+})
+
+test_that("PREDICTORS keeps its marker when MODEL options, CLASS or PROC REG statements may change the model", {
+  inexact <- list(
+    macro_options = c("proc reg data=built;", "  model los = age female / &opts;", "run;"),
+    class_all = c("proc glm data=built;", "  class _all_;", "  model los = age female;", "run;"),
+    class_numeric = c("proc glm data=built;", "  class _numeric_;", "  model los = age female;", "run;")
+  )
+  for (name in names(inexact)) {
+    out <- rm_migrate(c("* A synthetic rm job;", inexact[[name]]))
+    expect_true(any(grepl("^PREDICTORS <- c\\(\"age\", \"female\"\\) +# EDIT:", rm_region(out$job))), info = name)
+    expect_true(any(grepl("PREDICTORS was not migrated", rm_reasons(out$report), fixed = TRUE)), info = name)
+  }
+  refused <- list(
+    add = c("proc reg data=built;", "  model los = age;", "  add female;", "  print;", "run;"),
+    delete = c("proc reg data=built;", "  model los = age female;", "  delete female;", "run;"),
+    reweight = c("proc reg data=built;", "  model los = age female;", "  reweight obs. = 3;", "run;"),
+    refit = c("proc reg data=built;", "  model los = age female;", "  refit;", "run;"),
+    two_cohorts = c("proc reg data=males;", "  model los = age;", "run;", "proc reg data=females;", "  model los = age;",
+                    "run;")
+  )
+  for (name in names(refused)) {
+    out <- rm_migrate(c("* A synthetic rm job;", refused[[name]]))
+    expect_identical(rm_region(out$job), rm_template_region(), info = name)
+    expect_true(any(grepl("so the model choices keep the template's values", rm_reasons(out$report), fixed = TRUE)),
+                info = name)
+  }
+})
