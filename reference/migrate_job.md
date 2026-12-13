@@ -92,15 +92,15 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
-choices; choices the interpreter does not recognize remain for review.
-The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
-`EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
-`EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
-`REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
-The DATA steps themselves are left for review. The `hz` converter reads
-PROC HAZARD through
+`dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the
+six `lm` model templates, `lg`, `bl`, `br` and `bh`, each interpreting
+its own source choices; choices the interpreter does not recognize
+remain for review. The `ac` converter reads the job's `%KAPLAN` calls
+and fills `TIME` and `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA`
+(`STRATIFY=`), `CLEVEL`, `EVENT_ONLY` (`PEVENT=`), the reporting times
+when the calls report at `REPINTS=`, and `DATASET` from `IN=` or the
+DATA step's one plain `SET`. The DATA steps themselves are left for
+review. The `hz` converter reads PROC HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -171,19 +171,29 @@ its model from `hz.rds` and `hm-selection.rds`, so `%MACRO HMMODEL` is
 listed for review, with the candidates it offered each phase as
 TemporalHazard's translator reads them, for comparison with `hm`'s
 selection runner. Start/stop rows (`_TVC=1`), a fraction of the rows, a
-test run or a study copy of the macro migrates nothing. Legacy EDA
-reports migrate into `dc-eda` with
-`SECTIONS <- c("continuous", "percent", "count")`, the pages they drew.
-Naming a deprecated template warns and writes the job from its
-replacement; the warning carries the catalog's note, which names any
-other template the old one's output moved to. Naming a template by its
-name before a rename, such as `dp-trends`, is an error naming the new
-one, `dc-trends`; a legacy source whose own file name carries the old
-name, such as `dp.trends.sas`, migrates into the renamed template
-without a warning, since that name is not the caller's to change. A
-template with no converter yet still migrates: it is scaffolded with
-every `EDIT:` marker kept, the evidence travels with it, and the report
-says the migration adapter is not yet available.
+test run or a study copy of the macro migrates nothing. The `dc-general`
+converter reads the `/* banner */`-grouped lists of the job's
+`PROC FREQ` `TABLES`, `PROC UNIVARIATE` `VAR` and `PROC CORR` `VAR`
+statements into `CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, one group
+per banner, and `DATASET` from the one `SET library.<member>`. A PROC
+inside `%macro freq`, `cdfs` or `corr` fills its section only when the
+job calls the macro, since the SAS template defines them without calling
+them; a job running `%IF` or `%DO` fills none. With no PROC CORR run,
+`CORR_VARS` is empty and marked. `ID_COL` stays `NULL`. A list with an
+option, statement or term the template does not reproduce keeps its
+marker, and a DATA step, `%include`, `OPTIONS OBS=` or in-place PROC
+that changes the data marks `DATASET`. Legacy EDA reports migrate into
+`dc-eda` with `SECTIONS <- c("continuous", "percent", "count")`, the
+pages they drew. Naming a deprecated template warns and writes the job
+from its replacement; the warning carries the catalog's note, which
+names any other template the old one's output moved to. Naming a
+template by its name before a rename, such as `dp-trends`, is an error
+naming the new one, `dc-trends`; a legacy source whose own file name
+carries the old name, such as `dp.trends.sas`, migrates into the renamed
+template without a warning, since that name is not the caller's to
+change. A template with no converter yet still migrates: it is
+scaffolded with every `EDIT:` marker kept, the evidence travels with it,
+and the report says the migration adapter is not yet available.
 
 Relative `path`, `lst_path`, `log_path` and `reference_path` paths
 resolve against the working directory, as in any R function; `root` only

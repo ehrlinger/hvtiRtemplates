@@ -143,7 +143,7 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
+<code>dc-trends</code>, <code>dc-eda</code>, <code>dc-general</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
 templates, <code>lg</code>, <code>bl</code>, <code>br</code> and <code>bh</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
@@ -222,6 +222,17 @@ so <code>%MACRO HMMODEL</code> is listed for review, with the candidates it offe
 each phase as TemporalHazard's translator reads them, for comparison with
 <code>hm</code>'s selection runner. Start/stop rows (<code>_TVC=1</code>), a fraction of the
 rows, a test run or a study copy of the macro migrates nothing.
+The <code>dc-general</code> converter reads the <code>/* banner */</code>-grouped lists of
+the job's <code>PROC FREQ</code> <code>TABLES</code>, <code>PROC UNIVARIATE</code> <code>VAR</code> and
+<code>PROC CORR</code> <code>VAR</code> statements into <code>CATEGORICAL</code>, <code>CONTINUOUS</code> and
+<code>CORR_VARS</code>, one group per banner, and <code>DATASET</code> from the one
+<code>SET library.&lt;member&gt;</code>. A PROC inside <code>%macro freq</code>, <code>cdfs</code> or <code>corr</code>
+fills its section only when the job calls the macro, since the SAS
+template defines them without calling them; a job running <code>%IF</code> or <code>%DO</code>
+fills none. With no PROC CORR run, <code>CORR_VARS</code> is empty and marked.
+<code>ID_COL</code> stays <code>NULL</code>. A list with an option, statement or term the
+template does not reproduce keeps its marker, and a DATA step, <code>%include</code>,
+<code>OPTIONS OBS=</code> or in-place PROC that changes the data marks <code>DATASET</code>.
 Legacy EDA reports migrate into <code>dc-eda</code> with
 <code>SECTIONS &lt;- c("continuous", "percent", "count")</code>, the pages they
 drew. Naming a deprecated template warns and writes the job from its
