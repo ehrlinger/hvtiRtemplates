@@ -275,3 +275,13 @@ test_that("fits whose DATA= or statements differ only in a quoted value's case m
                       "proc glm data=built;", "  where arm = 'a';", "  model los = age;", "run;"))
   expect_identical(rm_region(out$job), rm_template_region())
 })
+
+test_that("a TITLE between two fits of one model, or a SELECT on another column, still migrates", {
+  out <- rm_migrate(c("* A synthetic rm job;", "proc reg data=built;", "  model los = ef bmi;", "run;", "title 'Second';",
+                      "proc reg data=built;", "  model los = ef bmi;", "run;", "quit;"))
+  expect_identical(rm_choices(out$job)$PREDICTORS, c("ef", "bmi"))
+  out <- rm_migrate(rm_job("data built; set built;", "  select (site);", "    when (1) region = 'n';",
+                           "    otherwise region = 's';", "  end;", "run;", model = "  model los = ef bmi;"))
+  expect_identical(rm_choices(out$job)$PREDICTORS, c("ef", "bmi"))
+  expect_identical(rm_choices(out$job)$OUTCOME, "los")
+})

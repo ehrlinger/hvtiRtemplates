@@ -157,8 +157,14 @@
     if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
     if (grepl("\\brename\\s*=", low[[i]])) return("*")
     if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
-    # SELECT's WHEN and OTHERWISE may assign any column under a condition.
-    if (grepl("^(when|otherwise)\\b", low[[i]])) return("*")
+    # SELECT's WHEN and OTHERWISE assign under a condition: what follows them is
+    # read as a statement of its own, and a WHEN whose condition cannot be
+    # told from it may assign any column.
+    if (grepl("^(when|otherwise)\\b", low[[i]])) {
+      rest <- sub("^otherwise\\s*", "", sub("^when\\s*\\([^()]*\\)\\s*", "", low[[i]]))
+      if (grepl("^when\\b", rest)) return("*")
+      return(if (nzchar(rest)) .bd_writes(rest) else character())
+    }
     .bd_writes(low[[i]])
   })
   list(st = st, low = low, step = step, head = head, joined = joined, fits = fits, starts = starts, live = live,

@@ -86,7 +86,9 @@
   out$class_vars <- sort(unique(class_vars))
   # Quoted values keep their case: SAS compares them by it.
   keyed_others <- keyed[-1L][!low[-1L] %in% low[models]]
-  out$statements <- sort(unique(keyed_others[!grepl("^(ods|output|run|quit|by|plot)\\b", tolower(keyed_others))]))
+  # Titles, footnotes and system options, which RUN and QUIT leave in place, do not change the fit.
+  out$statements <- sort(unique(keyed_others[!grepl("^(ods|output|run|quit|by|plot|title[0-9]*|footnote[0-9]*|options)\\b",
+                                                    tolower(keyed_others))]))
   out$inexact <- if (!length(effects) || !all(nzchar(effects))) {
     "the MODEL lists no effects"
   } else if (!all(plain)) {
