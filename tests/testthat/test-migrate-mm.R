@@ -212,3 +212,18 @@ test_that("MODEL options through a macro variable, or paired fits on different d
     expect_identical(mm_region(out$job), template, info = name)
   }
 })
+
+test_that("a macro variable among the PROC MIXED, REPEATED or RANDOM options holds what it may set", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm &procopts;")))
+  expect_true("METHOD" %in% mm_held(out$job))
+  for (covariance in c("  repeated / type=cs sub=ccfid &covopts;", "  random int / subject=ccfid &covopts;")) {
+    out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit(covariance)))
+    expect_true("STRUCTURE" %in% mm_held(out$job), info = covariance)
+  }
+  # Paired fits of one dataset under different WHERE= options are fits to different cohorts.
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data,
+                      mm_fit("  repeated / type=cs sub=ccfid;", head = "proc mixed data=mm(where=(female = 1));"),
+                      mm_fit("  random int / subject=ccfid;", head = "proc mixed data=mm(where=(female = 0));")))
+  expect_identical(mm_region(out$job), mm_template_region())
+})

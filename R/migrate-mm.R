@@ -44,8 +44,11 @@
   # A METHOD= the converter cannot read, such as a macro variable, is not SAS's default.
   given <- regmatches(low[[1L]], regexec("\\bmethod\\s*=\\s*([^ ]+)", low[[1L]]))[[1L]]
   if (is.na(method) && length(given)) out$method <- given[[2L]]
+  # A macro variable among the PROC MIXED options may set METHOD=.
+  if (is.na(method) && grepl("&", low[[1L]], fixed = TRUE)) out$method <- "&"
   # Fits of one model to different datasets are fits to different cohorts.
-  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=\\s*[^ (]+", low[[1L]]))
+  # Its options, such as WHERE=, go with it.
+  out$data <- regmatches(low[[1L]], regexpr("\\bdata\\s*=.*$", low[[1L]]))
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
     out$bad <- "has no MODEL statement, or more than one"
@@ -111,6 +114,9 @@
   effects <- effects[nzchar(effects)]
   out$subject <- .mm_option(parts[[2L]], "subject|sub")
   type <- .mm_option(parts[[2L]], "type")
+  if (grepl("&", parts[[2L]], fixed = TRUE)) {
+    return(unread("sets its REPEATED or RANDOM options through a macro variable, which may set TYPE=, GROUP= or LOCAL"))
+  }
   if (is.na(type) && grepl("\\btype\\s*=", parts[[2L]])) {
     return(unread("sets TYPE= in a form the converter cannot read, such as a macro variable"))
   }
@@ -378,7 +384,11 @@
   }
   method <- c(reml = "REML", ml = "ML")[fit$method]
   if (is.na(method)) {
-    held[["METHOD"]] <- paste0("the SAS fit METHOD=", toupper(fit$method), ", which the template does not offer")
+    held[["METHOD"]] <- if (grepl("&", fit$method, fixed = TRUE)) {
+      "the SAS may set METHOD= through a macro variable"
+    } else {
+      paste0("the SAS fit METHOD=", toupper(fit$method), ", which the template does not offer")
+    }
     region <- .region_hold(region, "METHOD", held[["METHOD"]])
   } else {
     note <- if (fit$method == "reml") "SAS's METHOD, stated or by default." else "the SAS METHOD=ML."
