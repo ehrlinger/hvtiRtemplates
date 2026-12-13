@@ -219,7 +219,9 @@ test_that("a runner already on disk refuses, and nothing is written", {
   expect_false(file.exists(file.path(root, "analyses", "bl.dead.screen.qmd")))
 })
 
-test_that("a prefix with a runner and no converter still gets its runner", {
+test_that("a job the converter cannot read still gets its runner, exactly as scaffolded", {
+  # Every prefix with a runner has a converter since bc gained one; a job with no
+  # %BOOTREG call refuses, and the runner is the scaffold's.
   root <- migration_study_fixture()
   path <- file.path(root, "analyses", "bc.dead.screen.sas")
   writeLines("* a synthetic job;", path)
