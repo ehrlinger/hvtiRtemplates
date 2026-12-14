@@ -83,7 +83,9 @@ jobs:
             fi
             mkdir -p pkgdown/assets
             tar --warning=no-unknown-keyword -xzf "$archive" -C pkgdown/assets --no-same-owner
-            n=$(find pkgdown/assets/gallery/reports -name '*.html' 2>/dev/null | wc -l)
+            # Regular files only, at the top of reports/, as package.py writes them:
+            # a directory named a.html is not a report.
+            n=$(find pkgdown/assets/gallery/reports -maxdepth 1 -type f -name '*.html' 2>/dev/null | wc -l)
             if [ "$n" -eq 0 ]; then
               echo "::error::gallery.tar.gz unpacked no reports into pkgdown/assets/gallery/reports."
               exit 1

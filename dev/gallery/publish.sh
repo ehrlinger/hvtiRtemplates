@@ -45,7 +45,10 @@ fi
 stage="$(mktemp -d)"
 cp -R "$site" "$stage/gallery"
 archive="$stage/gallery.tar.gz"
-tar -czf "$archive" -C "$stage" gallery
+# macOS tar writes a file's extended attributes as AppleDouble members (._gallery,
+# ._index.html) unless COPYFILE_DISABLE is set; the workflow refuses any member
+# outside gallery/, so it would refuse this archive. Ignored by GNU tar.
+COPYFILE_DISABLE=1 tar -czf "$archive" -C "$stage" gallery
 if ! gh release view gallery >/dev/null 2>&1; then
   gh release create gallery --prerelease --latest=false --title "Template gallery (site asset)" \
     --notes "The rendered template gallery for the pkgdown site. Not a package release: the pkgdown workflow downloads gallery.tar.gz from here. Rebuilt with dev/gallery/gallery.R, package.py and publish.sh."
