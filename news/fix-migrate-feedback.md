@@ -7,3 +7,6 @@
   declared no row, and the template refused the job.
 * `dc-tables` names every column in `GROUPS` that has no values in the dataset in one error, instead of
   stopping on one column per render.
+* The `hz` converter migrates the fit of a job that prints a `%hazpred` nomogram after it. The nomogram's grid
+  and predictions read as a second fit, so the whole model was left at the template's defaults; the template
+  draws that nomogram itself, at `HORIZONS`, and the report lists the `%hazpred` step as ignored.

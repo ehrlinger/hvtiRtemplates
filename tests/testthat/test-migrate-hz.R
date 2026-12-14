@@ -218,6 +218,27 @@ test_that("hz reads a block that opens on the %hazard( line or continues with da
   }
 })
 
+test_that("hz migrates the fit of a job that prints a %hazpred nomogram after it", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # The digital nomogram a SAS hz job prints from its fit. It once stopped the whole model from
+  # migrating, leaving every value at the template's default; the template draws it at HORIZONS.
+  nomogram <- c(
+    "data dig;",
+    "do years=30/365.2425,3/12,6/12,1 to 6 by 1; output; end;",
+    "%hazpred(proc hazpred data=dig inhaz=out.hzdead out=dig; time years;);",
+    "proc print d; var years _surviv _hazard; run;"
+  )
+  out <- hz_migrate(c(three_phase, nomogram))
+  env <- hz_choices(out$job)
+  expect_identical(names(env$phases), c("early", "constant", "late"))
+  expect_equal(env$theta0, c(log(0.05), log(0.25), 1.2, 0, log(0.002), log(1e-4), log(1), 1, 1, 2.5))
+  ignored <- hz_report_section(out$report, "Ignored")
+  expect_true(any(grepl("text=PROC HAZPRED; reason=The nomogram", ignored, fixed = TRUE)))
+  expect_false(any(grepl("not migrated", out$report, fixed = TRUE)))
+  # HORIZONS stays the author's: the SAS grid's times are in its own unit.
+  expect_true(any(grepl("^HORIZONS <- ", out$job)))
+})
+
 test_that("hz refuses a %repeat job and keeps the translator's quoted step out of the report", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(c(

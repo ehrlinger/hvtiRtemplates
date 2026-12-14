@@ -169,6 +169,16 @@
     return(refuse(paste("The job holds more than one PROC HAZARD block, and which one this job replaces is the",
                         "author's choice, so the model was not migrated.")))
   }
+  # A %hazpred step on this fit, the digital nomogram a SAS hz job printed after its fit, translates to a grid and
+  # predict(fit, ...) for survival and hazard. The template draws that nomogram itself, at HORIZONS, so it does not
+  # stop the fit from migrating; HORIZONS keeps its EDIT: marker, since the SAS grid's times are in its own unit.
+  on_fit <- function(x) is.call(x) && identical(x[[1L]], as.name("predict")) && identical(x[[2L]], as.name("fit"))
+  if (setequal(extra, c("grid", "pred", "pred_haz")) && on_fit(job$calls$pred) && on_fit(job$calls$pred_haz)) {
+    ignored <- rbind(ignored, row(NA_integer_, "PROC HAZPRED",
+                                  paste("The nomogram a %hazpred step printed from this fit. The template's nomogram gives",
+                                        "it at HORIZONS; set HORIZONS to the times the SAS grid printed.")))
+    extra <- character()
+  }
   if (length(extra)) {
     return(refuse(paste0("The translator emitted more than one fit's data, status and model (", paste(extra, collapse = ", "),
                          "): a %repeat expansion, a PROC HAZPRED block or a step it will not translate. An hz job is one ",
