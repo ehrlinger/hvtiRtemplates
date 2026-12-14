@@ -87,6 +87,20 @@ test_that("dc-tables drops a heading with no variables after it, as SAS's macro 
   expect_true(any(grepl("[heading] x3: no variables", report, fixed = TRUE)))
   # The report carries no comment text.
   expect_false(any(grepl("Measures|Retired", report)))
+  expect_false(any(grepl("reads as variables", readLines(out))))
+})
+
+test_that("dc-tables flags a heading that reads as variables commented out", {
+  root <- migration_study_fixture("dc-tables")
+  # Size has nothing after it but a commented list, so that list would name the group over bmi.
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* Size */ /* age */ bmi /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  expect_true(any(grepl("# EDIT: 1 GROUPS heading reads as variables commented out", readLines(out), fixed = TRUE)))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  expect_true(any(grepl("[heading] x1: reads as variables", report, fixed = TRUE)))
 })
 
 test_that("dc-tables migrates desc_tab groups and types", {
@@ -356,7 +370,7 @@ test_that("dc-tables names an unclosed group heading instead of misparsing it", 
     expect_error(.dc_tables_groups(varlist), "not closed", fixed = TRUE)
   }
   # A `/*` inside a closed heading is heading text, because SAS comments do not nest.
-  expect_identical(.dc_tables_groups("/* D /* x */ age"), structure(list(`D /* x` = "age"), dropped = 0L))
+  expect_identical(.dc_tables_groups("/* D /* x */ age"), structure(list(`D /* x` = "age"), dropped = 0L, like_names = 0L))
 })
 
 test_that("dc-tables reports an empty RTF reference without failing migration", {

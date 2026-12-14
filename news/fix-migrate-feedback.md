@@ -1,6 +1,7 @@
 * `migrate_job()`'s `dc-tables` converter drops a `/* heading */` with no variables after it, such as a section
   heading over subsections or a list of variables commented out, and counts it in the report. SAS removes
-  comments from a macro argument, so `%desc_tab` printed nothing for it; the converter stopped on it.
+  comments from a macro argument, so `%desc_tab` printed nothing for it; the converter stopped on it. A heading
+  written as lower-case names, which reads as variables commented out, keeps an `EDIT:` marker.
 * When a `dc-tables` job has SAS logic the converter cannot map, it now writes `CONTINUOUS`, `BINARY` and
   `CATEGORICAL` as `NULL`, so the template classifies every row from the data. It wrote empty vectors, which
   declared no row, and the template refused the job.

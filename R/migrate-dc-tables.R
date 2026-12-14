@@ -33,8 +33,10 @@
   translated <- data.frame(line = integer(), text = character(), reason = character())
   unresolved <- translated
   record <- function(line, text, reason) data.frame(line = line, text = text, reason = reason)
+  like_names <- 0L
   for (i in seq_along(calls)) {
     parsed <- .dc_tables_groups(args[[i]]$varlist)
+    like_names <- like_names + attr(parsed, "like_names")
     if (attr(parsed, "dropped") > 0L) {
       translated <- rbind(translated, record(
         calls[[i]]$start, paste0("[heading] x", attr(parsed, "dropped"), ": no variables"),
@@ -298,6 +300,12 @@
     config <- c(config, "# EDIT: resolve registered-data column checks and binary/categorical classification.")
   }
   if (nrow(exterior)) config <- c(config, "# EDIT: resolve source cohort and measurement logic before enabling mappings.")
+  if (like_names > 0L) {
+    config <- c(config, paste0("# EDIT: ", like_names, " GROUPS heading", if (like_names > 1L) "s read" else " reads",
+                               " as variables commented out, not a heading; check the SAS and rename the group."))
+    unresolved <- rbind(unresolved, record(calls[[1L]]$start, paste0("[heading] x", like_names, ": reads as variables"),
+                                           "A heading written as lower-case names reads as variables commented out."))
+  }
   .sas_inline_result(list(
     regions = c("dc-tables-data" = paste(data_lines, collapse = "\n"),
                 "dc-tables-config" = paste(config, collapse = "\n")),
@@ -352,6 +360,7 @@
   starts <- gregexpr("(?s)/\\*.*?\\*/", varlist, perl = TRUE)[[1L]]
   groups <- list()
   dropped <- 0L
+  like_names <- 0L
   for (i in seq_along(starts)) {
     end <- if (i < length(starts)) starts[[i + 1L]] - 1L else nchar(varlist)
     segment <- substr(varlist, starts[[i]], end)
@@ -364,13 +373,16 @@
     }
     parsed <- .sas_grouped_vars(segment)
     group <- names(parsed)[[1L]]
+    # A heading written as lower-case names reads as variables commented out, which would name the group
+    # after them: `/* Size */ /* age */ bmi` drops Size and files bmi under "age". It is kept, and flagged.
+    if (grepl("^[a-z_][a-z0-9_]*([[:space:]]+[a-z_][a-z0-9_]*)*$", group)) like_names <- like_names + 1L
     variables <- tolower(parsed[[1L]])
     if (!length(variables) || any(!grepl("^[a-z_][a-z0-9_]*$", variables))) {
       stop("Each table group needs plain SAS variable names; variable-list expressions require review.", call. = FALSE)
     }
     groups[[group]] <- c(groups[[group]], variables)
   }
-  structure(groups, dropped = dropped)
+  structure(groups, dropped = dropped, like_names = like_names)
 }
 
 .dc_tables_dataset <- function(root, input) {
