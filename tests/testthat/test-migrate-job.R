@@ -69,7 +69,8 @@ test_that("migrate_job scaffolds a template with no converter and says so", {
   src <- file.path(root, "00_datasets", "mi.dead.sas")
   writeLines(c("proc lifetest data=built;", "run;"), src)
 
-  out <- migrate_job(path = src, subject = "dead", type = "eda")
+  expect_message(out <- migrate_job(path = src, subject = "dead", type = "eda"),
+                 "mi has no converter, so the job is the template", fixed = TRUE)
 
   expect_identical(basename(out), "mi.dead.eda.qmd")
   tpl <- readLines(template_path("mi"), warn = FALSE)
@@ -78,6 +79,29 @@ test_that("migrate_job scaffolds a template with no converter and says so", {
   report <- readLines(sub("[.]qmd$", "-migration.md", out))
   expect_true(any(grepl("No converter: every choice is manual", report, fixed = TRUE)))
   expect_identical(readLines(src), c("proc lifetest data=built;", "run;"))
+})
+
+test_that("migrate_job says in one line what it carried, and when it carried nothing", {
+  tok <- paste0("ED", "IT", ":")
+  template <- c("DATASET <- NULL", "# The dataset.")
+  sum_line <- function(lines, job = template) {
+    .migration_summary("hz", list(translated = data.frame(x = seq_len(lines[[1L]])),
+                                  unresolved = data.frame(x = seq_len(lines[[2L]]))), c(job, rep(paste("#", tok), lines[[3L]])),
+                       "hz.dead.hz-migration.md", template)
+  }
+  expect_identical(sum_line(c(7L, 28L, 12L)), paste0("migrate_job(): hz carried 7 SAS lines, with 28 items unresolved ",
+                                                      "and 12 ", tok, " markers left; read hz.dead.hz-migration.md."))
+  expect_identical(sum_line(c(1L, 1L, 1L)), paste0("migrate_job(): hz carried 1 SAS line, with 1 item unresolved ",
+                                                    "and 1 ", tok, " marker left; read hz.dead.hz-migration.md."))
+  # A converter that refused its model writes the job anyway, so the line says nothing was carried.
+  expect_match(sum_line(c(0L, 35L, 18L)), "nothing was carried from the SAS into hz, so every value is the template's",
+               fixed = TRUE)
+  # A value written from the listing or dataset, with no SAS line translated, is still carried, though its
+  # EDIT: marker stays; a comment the converter adds is not a value.
+  filled <- c("DATASET <- \"built\"", "# The dataset.")
+  expect_match(sum_line(c(0L, 2L, 1L), filled), "hz carried no SAS line but wrote 1 line of code from the evidence",
+               fixed = TRUE)
+  expect_match(sum_line(c(0L, 2L, 1L), c(template, "# A note the converter added.")), "nothing was carried", fixed = TRUE)
 })
 
 test_that("optional evidence must exist when supplied", {

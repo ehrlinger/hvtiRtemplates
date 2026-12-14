@@ -463,7 +463,39 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
       stop(conditionMessage(e), call. = FALSE)
     }
   )
+  message(.migration_summary(template$name, result, lines, basename(report_path), template$lines))
   .open_in_editor(template$out)
+}
+
+# One line on what the migration carried, so a job left at the template's values is seen when it is
+# written, not when the author opens the report: a converter that refuses its model writes the job anyway.
+.migration_summary <- function(name, result, lines, report, template_lines) {
+  markers <- sum(grepl("EDIT:", lines, fixed = TRUE))
+  # The job's code lines, not its comments, set against the template's: a converter may keep a value's EDIT:
+  # marker, or add one, while it fills the value, so only the code says whether anything was written.
+  code <- function(x) {
+    x <- trimws(x)
+    x[nzchar(x) & !startsWith(x, "#") & !startsWith(x, "<!--")]
+  }
+  changed <- length(setdiff(code(lines), code(template_lines)))
+  left <- paste0(markers, " EDIT: marker", if (markers == 1L) "" else "s", " left; read ", report, ".")
+  if (isFALSE(result$converter)) {
+    return(paste0("migrate_job(): ", name, " has no converter, so the job is the template, with ", left))
+  }
+  translated <- nrow(result$translated)
+  unresolved <- nrow(result$unresolved)
+  # Some values come from the listing, the log or the dataset, not a SAS line.
+  if (!translated && changed) {
+    return(paste0("migrate_job(): ", name, " carried no SAS line but wrote ", changed, " line", if (changed == 1L) "" else "s",
+                  " of code from the evidence, with ", unresolved, " item", if (unresolved == 1L) "" else "s",
+                  " unresolved and ", left))
+  }
+  if (!translated) {
+    return(paste0("migrate_job(): nothing was carried from the SAS into ", name, ", so every value is the ",
+                  "template's: ", unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved, ", left))
+  }
+  paste0("migrate_job(): ", name, " carried ", translated, " SAS line", if (translated == 1L) "" else "s", ", with ",
+         unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved and ", left)
 }
 
 .migration_path <- function(path, root) {

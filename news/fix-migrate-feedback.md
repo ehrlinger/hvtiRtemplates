@@ -10,3 +10,6 @@
 * The `hz` converter migrates the fit of a job that prints a `%hazpred` nomogram after it. The nomogram's grid
   and predictions read as a second fit, so the whole model was left at the template's defaults; the template
   draws that nomogram itself, at `HORIZONS`, and the report lists the `%hazpred` step as ignored.
+* `migrate_job()` ends with one line on what it carried: how many SAS lines, how many items are unresolved and how
+  many `EDIT:` markers are left, and the report to read. A job where nothing was carried says so, rather than
+  looking like any other migration.
