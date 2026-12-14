@@ -144,7 +144,7 @@ old name with its new one is an error.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
 <code>dc-trends</code>, <code>dc-eda</code>, <code>dc-general</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
-templates, <code>lg</code>, <code>bl</code>, <code>br</code> and <code>bh</code>, each interpreting its own source
+templates, the two <code>rm</code> templates, <code>lg</code>, <code>bl</code>, <code>br</code> and <code>bh</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -195,6 +195,13 @@ selection, <code>CLASS</code> term, weighting or derivation in the job. The leve
 keep their <code>EDIT:</code> markers, since <code>event=</code>, <code>ref=</code> and <code>DESCENDING</code>
 name SAS formatted values. An <code>lm</code> SAS filename names no qualifier, so
 pass one.
+The <code>rm</code> converter, for <code>rm-linear</code> and <code>rm-balancing_continuous</code>, reads one
+<code>PROC REG</code> or <code>PROC GLM</code> as the <code>lm</code> converter reads <code>PROC LOGISTIC</code>: it fills
+<code>OUTCOME</code> from the <code>MODEL</code> response, <code>PREDICTORS</code> when the <code>MODEL</code> lists plain
+master columns, and <code>IMPUTATION</code> from <code>BY _IMPUTATION_</code>. A response the job's
+DATA step makes as <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code> of a column, in one plain assignment in the dataset
+the fit reads, migrates as that column with <code>RESPONSE_SCALE</code> <code>"log"</code>. Any other
+derived response keeps its <code>EDIT:</code> marker. Pass the qualifier.
 The <code>lg</code> converter reads the job's <code>%LOGIT</code> and <code>%LOGITGR</code> calls and
 fills <code>EVENT</code>, <code>LINK</code> (<code>COX=</code>), <code>TIME</code> (<code>INTERVAL=</code>, under <code>COX=1</code> only)
 and the <code>name</code>, <code>kind</code> and <code>groups</code> of each covariate in <code>VARIABLES</code>,
