@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six
-#' `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc` and `bh`, each interpreting its own source
+#' `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc`, `bh` and `mi`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -106,6 +106,15 @@
 #' `coxph()`'s Efron ties, and that PHREG enters a term on the score test where
 #' the runner enters it on the likelihood ratio.
 #' `BASE`, the term the report's spread check watches, stays the author's.
+#' The `mi` converter reads one `PROC MI` step, usually the one a study's
+#' `mult_imput.sas` wraps in `%mult_imput`, into `DATASET` (`DATA=`), `M`
+#' (`NIMPUTE=`), `SEED`, `GROUP_BY` (a single `BY` column) and, for an `FCS`
+#' step, `METHOD = "mice"` and `MAXIT` (`NBITER=`). It splits the `VAR` list by
+#' the registered dataset into `IMPUTE`, the columns with a missing value, and
+#' `PREDICTORS`, the complete ones. A value taken from the macro's own
+#' defaults keeps its marker, since a call can pass another. An MCMC step keeps
+#' `METHOD`'s marker, and `TRANSFORM`, `MINIMUM=`, `MAXIMUM=` and `ROUND=` are
+#' reported, not carried.
 #' The `bh` converter reads the job's one `%HAZBOOT` call into the runner's
 #' `SLENTRY`, `SLSTAY`, `MAX_STEPS` and a positive `SEED`, and into the
 #' report's `EXPECT_BOOT` and `PHASE_OF`. The replicates per chunk stay the
@@ -573,7 +582,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "bl\r" = ".migrate_bl",
     "bh\r" = ".migrate_bh",
     "br\r" = ".migrate_br",
-    "bc\r" = ".migrate_bc"
+    "bc\r" = ".migrate_bc",
+    "mi\r" = ".migrate_mi"
   )
 }
 

@@ -109,7 +109,18 @@ sample (`if valid=0`) or a cross-validation inside the fit. The 14 programs, in 
 Poisson or negative-binomial `PROC GENMOD` all model a count **outcome** on the treatment group (blood products
 by group, for one), which is an outcome regression; `lm-balancing_count` models a count **exposure** on the
 covariates to balance on, and no SAS job does. With no SAS job of either shape worth a converter, phase 2's
-SAS converters end with `bc`. `mi` is the one templated SAS shape not yet counted.
+SAS converters end with `bc`.
+
+**`mi` gets a converter, decided 2026-12-14.** A survey (`/studies/general/_development/mi-survey/scan.sh`, run
+on lri) matched 4,567 SAS programs, of which 934 do multiple imputation; the rest matched only `%vars(...,
+missing=1)`, `vars.sas`'s single imputation. 226 programs run `PROC MI`, in about 140 study folders, and 223 of
+those sit in one house macro, `%mult_imput(in_im=, out_im=, numimput=5)`, defined in a study's
+`datasets/mult_imput.sas` and called from the analysis jobs, 711 of which pool their fits with `PROC
+MIANALYZE`. 91 steps draw by `FCS`, chained equations as `mice` draws, and 80 by `MCMC` with `EM` starting
+values. The converter reads the one `PROC MI` step: `DATA=`, `SEED=`, `NIMPUTE=`, `FCS NBITER=`, a single `BY`
+column, and the `VAR` list, split by the registered dataset into `IMPUTE` and `PREDICTORS`. A value read from
+`%mult_imput`'s own defaults keeps its marker, since a call can pass another; an `MCMC` step keeps `METHOD`'s,
+since `mice` is a different model. Pooling stays with the analysis jobs.
 
 The two-studies rule in `AGENTS.md` governs adding a **template**. A converter adds none,
 so the rule is not engaged; every template in this series already passed it.
