@@ -50,6 +50,10 @@ test_that("a PROC=PHREG %BOOTREG call fills the bc runner's model, data and scre
   expect_true(any(grepl("^FINISHED <- FALSE", out$runner)))
   expect_true(any(grepl("fit_cox", out$runner, fixed = TRUE)))
   expect_silent(parse(text = out$runner))
+  # Build the formula as the runner does, from the values the converter wrote.
+  build <- grep("^model <- ", out$runner, value = TRUE)
+  expect_length(build, 1L)
+  expect_s3_class(eval(parse(text = sub("^model <- ", "", build)), env), "formula")
   expect_true(any(grepl("^Runner: bc[.]dead[.]screen[.]runner[.]R", out$report)))
   expect_true(any(grepl("Breslow", out$report, fixed = TRUE)))
   expect_true(any(grepl("likelihood-ratio test", out$report, fixed = TRUE)))
@@ -131,4 +135,37 @@ test_that("the model takes each column as the registered dataset reads it", {
   env <- bc_values(bc_migrate(bc_job("%bootreg(model iv_dead*DEAD(0) = age, in=screen, proc=phreg);"), root = root))
   expect_identical(env$TIME, "iv_dead")
   expect_identical(env$EVENT, "dead")
+})
+
+test_that("a time the dataset holds negative for some rows keeps the model's markers", {
+  # PROC PHREG leaves out a row with a negative failure time; coxph() keeps a negative censored time.
+  root <- migration_study_fixture(edit_built = function(d) {
+    d$iv_dead[seq_len(3L)] <- -d$iv_dead[seq_len(3L)]
+    d
+  })
+  out <- bc_migrate(bc_job("%bootreg(model iv_dead*dead(0) = age female, in=screen, proc=phreg);"), root = root)
+  expect_true(bc_model_marked(out))
+  expect_true(any(grepl("negative for some rows", out$report, fixed = TRUE)))
+  expect_identical(bc_values(out)$N_REP, 1000)
+  # With no registered dataset, the author is asked to confirm it.
+  out <- bc_migrate(c("%inc '/programs/apps/sas/macro.library/bootstrap.models.sas';", "data screen; set other; run;",
+                      "%bootreg(model iv_dead*dead(0) = age, in=screen, proc=phreg);"))
+  expect_true(any(grepl("that TIME is never negative", bc_region(out$runner, "bc-model"), fixed = TRUE)))
+})
+
+test_that("a column SAS names but R cannot use in the runner's formula keeps the model's markers", {
+  # `_time` is a SAS name, and `repeat` is reserved in R; either breaks the formula the runner builds.
+  for (name in c("_time", "repeat")) {
+    root <- migration_study_fixture(edit_built = function(d) {
+      d[[name]] <- d$iv_dead
+      d
+    })
+    out <- bc_migrate(bc_job(paste0("%bootreg(model ", name, "*dead(0) = age, in=screen, proc=phreg);")), root = root)
+    expect_true(bc_model_marked(out), info = name)
+    expect_true(any(grepl("is not a name R can use", out$report, fixed = TRUE)), info = name)
+    # With no registered dataset, too.
+    out <- bc_migrate(c("%inc '/programs/apps/sas/macro.library/bootstrap.models.sas';", "data screen; set other; run;",
+                        paste0("%bootreg(model iv_dead*dead(0) = age ", name, ", in=screen, proc=phreg);")))
+    expect_true(bc_model_marked(out), info = name)
+  }
 })

@@ -51,6 +51,13 @@ differences:
   enters on the likelihood ratio (and removes on Wald, as PHREG does). `fit_logistic()` enters on the score
   test, so this is `bc`'s alone. SLE= is carried over exactly, but a candidate near it can enter in one and
   not the other; the report says so on every migration.
+- **Negative times.** PHREG leaves out a row whose failure time is negative; `coxph()` keeps a negative
+  censored time, so the two would screen different rows. A time the registered dataset holds negative for
+  some rows, or as anything but a number, keeps the model's markers; with no registered dataset the `EDIT:`
+  line asks the author to confirm it is never negative.
+- **Names R cannot use.** SAS accepts `_time` and `repeat` as column names; the runner's formula cannot
+  hold either, and quoting them would put backticks into the coefficient names the bag matches. A model
+  column that is not a syntactic R name keeps the model's markers, in `bl` and `br` as well.
 - **An event with no event.** An event column that holds no 1 (all 0, or all missing) is likely one the SAS
   DATA steps fill in, so the model keeps its markers.
 

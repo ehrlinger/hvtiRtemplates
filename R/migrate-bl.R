@@ -211,26 +211,45 @@
   # The event as the runner fits it: 0 censored, 1 an event, and nothing else. A column with
   # no event (all 0 or all missing) is likely one the SAS DATA steps fill in.
   binary <- function(x) (is.numeric(x) || is.logical(x)) && all(x[!is.na(x)] %in% c(0, 1)) && any(x %in% 1)
+  # The runner builds its formula from these names, so each must be a name R reads as one: SAS allows
+  # `_time` and `repeat`, which R does not. Quoting them would put backticks into the coefficient names
+  # the bag matches POOL and BASE against.
+  unusable <- columns[make.names(columns) != columns]
+  if (length(unusable)) {
+    notes <- c(notes, paste0("A column of the model (", paste(unusable, collapse = ", "), ") is not a name R can use in the ",
+                             "runner's formula; the model was not migrated. Rename it before the screen, then set the model."))
+  }
+  # PHREG drops a row whose failure time is negative; coxph() keeps a negative censored time.
+  usable_time <- function(x) is.numeric(x) && all(x[!is.na(x)] >= 0)
   if (is.null(dataset)) {
     confirm <- if (prefix == "bc") {
-      "# EDIT: confirm each column below is in DATASET and that EVENT is 0/1; the SAS DATA steps may have made some."
+      paste("# EDIT: confirm each column below is in DATASET, that EVENT is 0/1 and that TIME is never negative;",
+            "the SAS DATA steps may have made some.")
     } else {
       "# EDIT: confirm each column below is in DATASET; the SAS DATA steps may have made some."
     }
-    runner[[region("model")]] <- paste(c(confirm, model(columns)), collapse = "\n")
+    if (!length(unusable)) runner[[region("model")]] <- paste(c(confirm, model(columns)), collapse = "\n")
   } else {
     absent <- setdiff(columns, tolower(names(data)))
-    if (length(absent)) {
+    at <- function(x) data[[match(x, tolower(names(data)))]]
+    if (length(unusable)) {
+      # Noted above.
+    } else if (length(absent)) {
       named <- if (prefix == "bc") c("The time, the event", "TIME, EVENT") else c("The outcome", "OUTCOME")
       notes <- c(notes, paste0(named[[1L]], " or a candidate is not a column of the registered dataset, so the SAS DATA steps ",
                                "made it; the model was not migrated. Derive it before the screen, then set ", named[[2L]],
                                " and POOL."))
-    } else if (prefix == "bc" && !binary(data[[match(s$event, tolower(names(data)))]])) {
+    } else if (prefix == "bc" && !binary(at(s$event))) {
       # PHREG counts any value but the censoring value 0 as an event; Surv() reads 1, 2, ... as states.
       notes <- c(notes, paste("The event is not coded 0/1 in the registered dataset, or holds no event, so either the",
                               "screen's Surv(time, event) would not read it as PHREG did or the SAS DATA steps fill it in;",
                               "the model was not migrated. Make it a 0/1 event before the screen."))
-    } else if (prefix == "br" && !is.numeric(data[[match(s$outcome, tolower(names(data)))]])) {
+    } else if (prefix == "bc" && !usable_time(at(s$time))) {
+      notes <- c(notes, paste("The time in the registered dataset is negative for some rows, or not a number. PROC PHREG",
+                              "leaves out a row with a negative time and the runner's coxph() keeps it, so the two screen",
+                              "different rows; the model was not migrated. Filter those rows (WHERE) or fix the time, then",
+                              "set the model."))
+    } else if (prefix == "br" && !is.numeric(at(s$outcome))) {
       # lm() fits a factor or text response without an error and returns coefficients that mean nothing.
       notes <- c(notes, paste("The outcome is not a number in the registered dataset (a factor, text or TRUE/FALSE), which",
                               "a linear screen cannot fit; the model was not migrated. Recode it before the screen."))

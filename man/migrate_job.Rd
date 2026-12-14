@@ -160,7 +160,10 @@ The \code{bc} converter is \code{bl}'s for a \code{PROC=PHREG} call. It reads th
 statement \verb{MODEL <time>*<event>(0) = <candidates>} into the runner's \code{TIME},
 \code{EVENT} and \code{POOL}, and refuses any censoring value but 0 alone. An event
 the registered dataset does not hold as 0/1, or that holds no event, leaves
-the model's markers. The report notes that PHREG's Breslow ties differ from
+the model's markers, as does a time it holds negative for some rows (PHREG
+leaves those rows out; \code{coxph()} keeps them). In \code{bl}, \code{br} and \code{bc} alike, a
+column SAS names but R cannot use in the runner's formula, such as \verb{_time}
+or \code{repeat}, leaves the model's markers. The report notes that PHREG's Breslow ties differ from
 \code{coxph()}'s Efron ties, and that PHREG enters a term on the score test where
 the runner enters it on the likelihood ratio.
 \code{BASE}, the term the report's spread check watches, stays the author's.
