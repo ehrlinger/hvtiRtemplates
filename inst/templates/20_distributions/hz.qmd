@@ -1181,7 +1181,8 @@ if (!is.null(ALT_PHASES)) {
   # names them: two models with the same count can free different shapes.
   named <- function(f, held) {
     nm <- names(coef(f))[if (held) f$fit$fixed_mask else !f$fit$fixed_mask]
-    if (length(nm)) paste(hvtiRtemplates:::.hz_sas_names(nm), collapse = ", ") else "none"
+    ph <- if (is.null(f$fit$phases)) f$spec$phases else f$fit$phases
+    if (length(nm)) paste(hvtiRtemplates:::.hz_sas_names(nm, ph), collapse = ", ") else "none"
   }
   alt <- data.frame(
     model  = c("reported", "alternative"),
@@ -1611,7 +1612,8 @@ appear.
 # here. A free gamma or alpha stays on R's scale: no listing read so far shows
 # how SAS prints one. A Z unlike the listing's is then a different fit, not a
 # different scale. Only free parameters appear: a held one is not estimated.
-.sas_letter <- c(early = "E", constant = "C", late = "L")
+# Each phase's letter comes from its type, so a second early phase is E too.
+.sas_letter <- hvtiRtemplates:::.hz_sas_letters(phases)
 .sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
                 eta = "4")
 .free <- if (se_available) names(cf)[is.finite(diag(V))] else character(0)

@@ -44,11 +44,36 @@
   .hz_sas_rows[[.hz_phase_kind(phases[[nm]])]]
 }
 
+# Each phase's PROC HAZARD kind and its SAS letter, named by phase, NA for a
+# phase PROC HAZARD has no counterpart for. The templates' Parameter Estimate
+# Summaries take their letters from here, so a second early phase is E as well.
+.hz_phase_kinds <- function(phases) {
+  vapply(phases, function(ph) {
+    k <- if (is.null(ph$type)) NA_character_ else .hz_sas_kind[ph$type]
+    unname(k)
+  }, character(1L))
+}
+
+.hz_sas_letters <- function(phases) {
+  kinds <- .hz_phase_kinds(phases)
+  stats::setNames(unname(.hz_sas_letter[kinds]), names(phases))
+}
+
 .hz_check_phase_names <- function(phases) {
   nms <- names(phases)
   if (!length(phases) || is.null(nms) || any(!nzchar(nms)) || anyDuplicated(nms)) {
     stop("The phases must be a named list, each name used once, such as list(early = ..., late = ...).",
          call. = FALSE)
+  }
+  # A dot would split a theta name (early.2.log_mu) in the wrong place, and the
+  # starting values are matched without case.
+  if (any(grepl(".", nms, fixed = TRUE))) {
+    stop("A phase name cannot contain a dot: ", paste(nms[grepl(".", nms, fixed = TRUE)], collapse = ", "),
+         ". Use early2, say, not early.2.", call. = FALSE)
+  }
+  if (anyDuplicated(toupper(nms))) {
+    stop("Phase names that differ only in case cannot be told apart: ",
+         paste(nms[toupper(nms) %in% toupper(nms)[duplicated(toupper(nms))]], collapse = ", "), ".", call. = FALSE)
   }
   types <- vapply(phases, function(ph) if (is.null(ph$type)) NA_character_ else ph$type, character(1L))
   bad <- is.na(types) | !(types %in% names(.hz_sas_kind))
@@ -61,10 +86,13 @@
 }
 
 # A phase's label in the listing tables: Early, Constant or Late for a phase
-# named as PROC HAZARD's are, and the phase's own name for any other, such as
-# a second early phase.
-.hz_phase_label <- function(phase) {
-  ifelse(is.na(.hz_sas_phase[phase]), phase, .hz_sas_phase[phase])
+# whose name is its kind, and the phase's own name for any other, such as a
+# second early phase or a cdf phase named late. `kind` runs beside `phase`; NULL
+# takes the name as the kind, as tables built before phases were read by type do.
+.hz_phase_label <- function(phase, kind = NULL) {
+  if (is.null(kind)) kind <- phase
+  canonical <- !is.na(kind) & phase == kind & !is.na(.hz_sas_phase[phase])
+  unname(ifelse(canonical, .hz_sas_phase[phase], phase))
 }
 
 #' Starting values for a multiphase hazard fit, by their SAS names
@@ -207,10 +235,17 @@ hz_theta <- function(phases, ...) {
   ifelse(is.na(p), "", ifelse(p < 1e-4, "<.0001", sprintf("%.4f", p)))
 }
 
+# The kind of each row's phase, from a table's "kind" attribute; NULL where the
+# table has none, so the label falls back to the phase's name.
+.hz_kind_of <- function(table, phase) {
+  kind <- attr(table, "kind", exact = TRUE)
+  if (is.null(kind)) NULL else unname(kind[phase])
+}
+
 # The phase label on a block's first row only, as the listing prints it.
-.hz_phase_column <- function(phase) {
+.hz_phase_column <- function(phase, kind = NULL) {
   first <- !duplicated(phase)
-  ifelse(first, paste0(unname(.hz_phase_label(phase)), ":"), "")
+  ifelse(first, paste0(.hz_phase_label(phase, kind), ":"), "")
 }
 
 # Model Specifications: for each parameter, the value specified (theta0 as
@@ -222,7 +257,7 @@ hz_theta <- function(phases, ...) {
 # Numeric columns stay numeric here; .hz_model_spec_display() formats them.
 .hz_model_spec <- function(phases, specified, used, conserved = NULL) {
   .hz_check_phase_names(phases)
-  do.call(rbind, lapply(names(phases), function(nm) {
+  spec <- do.call(rbind, lapply(names(phases), function(nm) {
     rows <- .hz_rows(phases, nm)
     fixed <- phases[[nm]]$fixed
     out <- lapply(seq_len(nrow(rows)), function(i) {
@@ -251,13 +286,17 @@ hz_theta <- function(phases, ...) {
     })
     do.call(rbind, out)
   }))
+  # The display labels a phase by its type; the kinds ride along as an attribute, which a row subset drops,
+  # and the display then falls back to the names.
+  attr(spec, "kind") <- .hz_phase_kinds(phases)
+  spec
 }
 
 .hz_model_spec_display <- function(spec) {
   rho <- spec$parameter == "RHO"
   differs <- !rho & !is.na(spec$specified) & abs(spec$used - spec$specified) > 1e-12 * pmax(1, abs(spec$specified))
   data.frame(
-    Phase = .hz_phase_column(spec$phase),
+    Phase = .hz_phase_column(spec$phase, .hz_kind_of(spec, spec$phase)),
     Parameter = ifelse(rho, "(RHO", spec$parameter),
     Specified = .sas_number(spec$specified),
     Used = paste0(.sas_number(spec$used), ifelse(rho, ")", ifelse(differs, " *", ""))),
@@ -277,7 +316,7 @@ hz_theta <- function(phases, ...) {
   if (is.null(phases)) phases <- fit$spec$phases
   .hz_check_phase_names(phases)
   cf <- stats::coef(fit)
-  do.call(rbind, lapply(names(phases), function(nm) {
+  est <- do.call(rbind, lapply(names(phases), function(nm) {
     rows <- .hz_rows(phases, nm)
     fixed <- phases[[nm]]$fixed
     out <- lapply(seq_len(nrow(rows)), function(i) {
@@ -296,12 +335,14 @@ hz_theta <- function(phases, ...) {
     })
     do.call(rbind, out)
   }))
+  attr(est, "kind") <- .hz_phase_kinds(phases)
+  est
 }
 
 .hz_estimates_display <- function(est) {
   rho <- est$parameter == "RHO"
   data.frame(
-    Phase = .hz_phase_column(est$phase),
+    Phase = .hz_phase_column(est$phase, .hz_kind_of(est, est$phase)),
     Parameter = ifelse(rho, "(RHO", est$parameter),
     `Fixed?` = est$fixed,
     Estimate = paste0(.sas_number(est$estimate), ifelse(rho, ")", "")),
@@ -315,10 +356,19 @@ hz_theta <- function(phases, ...) {
 .hz_summary_display <- function(theta_sas) {
   phase <- sub("\\..*$", "", theta_sas$parameter)
   idx <- substring(theta_sas$sas, 2L)
-  ord <- order(match(phase, names(.hz_sas_phase)), idx == "0", idx)
+  # The kind is read from the SAS letter, so two early phases are both E. Blocks
+  # go in E, C, L order, phases of one kind in the order they came, and within a
+  # phase the shapes first and the rate (0) last.
+  kind <- names(.hz_sas_letter)[match(substring(theta_sas$sas, 1L, 1L), .hz_sas_letter)]
+  by_phase <- vapply(unique(phase), function(p) {
+    k <- kind[phase == p & !is.na(kind)]
+    if (length(k)) k[[1L]] else NA_character_
+  }, character(1L))
+  kind_of_phase <- unname(by_phase[phase])
+  ord <- order(match(kind_of_phase, names(.hz_sas_letter)), match(phase, unique(phase)), idx == "0", idx)
   th <- theta_sas[ord, , drop = FALSE]
   data.frame(
-    Phase = .hz_phase_column(phase[ord]),
+    Phase = .hz_phase_column(phase[ord], kind_of_phase[ord]),
     Parameter = ifelse(th$sas == "", th$parameter, th$sas),
     Estimate = .sas_number(th$estimate),
     `Std error` = .sas_number(th$se),
@@ -351,14 +401,20 @@ hz_theta <- function(phases, ...) {
 
 # SAS names for TemporalHazard theta names, e.g. early.log_t_half -> THALF; a
 # name with no SAS counterpart is kept as it is.
-.hz_sas_names <- function(theta_names) {
+.hz_sas_names <- function(theta_names, phases = NULL) {
   phase <- sub("\\..*$", "", theta_names)
   par <- sub("^[^.]*\\.", "", theta_names)
+  # Given the phases, each is read by its type, and a name two phases share is
+  # written NAME.phase, as hz_theta() takes it. Without them, by the phase's name.
+  kinds <- if (is.null(phases)) NULL else .hz_phase_kinds(phases)
+  shared <- if (is.null(kinds)) character(0) else names(kinds)[kinds %in% kinds[duplicated(kinds)]]
   vapply(seq_along(theta_names), function(i) {
-    rows <- .hz_sas_rows[[phase[[i]]]]
+    kind <- if (is.null(kinds)) phase[[i]] else unname(kinds[phase[[i]]])
+    rows <- if (is.na(kind)) NULL else .hz_sas_rows[[kind]]
     if (is.null(rows)) return(theta_names[[i]])
     at <- match(par[[i]], rows$r)
-    if (is.na(at)) theta_names[[i]] else rows$sas[[at]]
+    if (is.na(at)) return(theta_names[[i]])
+    if (phase[[i]] %in% shared) paste0(rows$sas[[at]], ".", phase[[i]]) else rows$sas[[at]]
   }, character(1L))
 }
 
@@ -366,11 +422,12 @@ hz_theta <- function(phases, ...) {
 # phase's covariates after its shapes and rate, named by their column and
 # carrying the column's label where the data has one, as a %final listing prints
 # them. `theta_sas` is the hm job's table, already in the listing's order. A
-# phase not named early, constant or late keeps its own name.
-.hm_summary_display <- function(theta_sas) {
+# phase not named early, constant or late keeps its own name, and so does one
+# whose `kind` (named by phase, from .hz_phase_kinds()) differs from its name.
+.hm_summary_display <- function(theta_sas, kind = NULL) {
   phase <- theta_sas$phase
   first <- !duplicated(phase)
-  name <- .hz_phase_label(phase)
+  name <- .hz_phase_label(phase, if (is.null(kind)) NULL else unname(kind[phase]))
   out <- data.frame(
     Phase = ifelse(first, paste0(name, ":"), ""),
     Parameter = theta_sas$parameter,
