@@ -175,6 +175,35 @@ test_that("no positive seed, no VAR list, or two PROC MI steps are left to the a
   }
 })
 
+test_that("a WHERE, a dataset option or a statement it does not read is reported, and DATASET keeps its marker", {
+  out <- mi_migrate(c("proc mi data=built seed=1 nimpute=5;", "  where age >= 18;", "  fcs;", "  var age female;", "run;"))
+  expect_true(mi_marked(out, "mi-data", "DATASET"))
+  expect_true(any(grepl("limits the rows PROC MI read", mi_section(out$report, "Unresolved"), fixed = TRUE)))
+  out <- mi_migrate(c("proc mi data=built (where=(age >= 18)) seed=1 nimpute=5;", "  fcs;", "  var age female;", "run;"))
+  expect_true(mi_marked(out, "mi-data", "DATASET"))
+  out <- mi_migrate(c("proc mi data=built seed=1 nimpute=5;", "  id ccfid;", "  fcs;", "  var age female;", "run;"))
+  expect_false(mi_marked(out, "mi-data", "DATASET"))
+  expect_true(any(grepl("A PROC MI statement this job does not carry", mi_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
+test_that("a BY column the dataset lacks, or NIMPUTE=0, keeps the choice's marker", {
+  out <- mi_migrate(fcs_job("    by cohort;"))
+  expect_null(mi_values(out)$GROUP_BY)
+  expect_true(mi_marked(out, "mi-method", "GROUP_BY"))
+  out <- mi_migrate(c("proc mi data=built seed=1 nimpute=0;", "  fcs;", "  var age female;", "run;"))
+  expect_true(mi_marked(out, "mi-method", "M"))
+})
+
+test_that("a %let inside a macro body, or a macro the file calls itself, is not read", {
+  out <- mi_migrate(c("%macro setup; %let n = 7; %mend setup;", "proc mi data=built seed=1 nimpute=&n;", "  fcs;",
+                      "  var age female;", "run;"))
+  expect_true(mi_marked(out, "mi-method", "M"))
+  # The call passes its own NUMIMPUT=, which the default does not stand for.
+  out <- mi_migrate(c(fcs_job(), "%mult_imput(numimput=10);"))
+  expect_true(mi_marked(out, "mi-method", "M"))
+  expect_true(any(grepl("^# EDIT: the number of completed datasets", mi_region(out$job, "mi-method"))))
+})
+
 test_that("a job with no PROC MI step is refused", {
   root <- migration_study_fixture()
   path <- file.path(root, "datasets", "mult_imput.sas")

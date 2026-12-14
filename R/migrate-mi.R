@@ -76,7 +76,18 @@
                   defaults = stats::setNames(trimws(sub("^[^=]*=", "", parts[named])),
                                              trimws(sub("=.*$", "", parts[named]))))
   }
-  lets <- which(active & seq_along(code) < head & grepl("^%let ", code))
+  # Which statements sit inside a %macro definition: a %let there runs only when the macro is called.
+  depth <- 0L
+  in_macro <- logical(length(code))
+  for (j in seq_along(code)) {
+    if (!active[[j]]) next
+    if (grepl("^%macro [a-z_]", code[[j]])) depth <- depth + 1L
+    in_macro[[j]] <- depth > 0L
+    if (grepl("(^|[[:space:]])%mend\\b", code[[j]]) && depth > 0L) depth <- depth - 1L
+  }
+  lets <- which(active & !in_macro & seq_along(code) < head & grepl("^%let ", code))
+  # A call of the enclosing macro in this file passes its own values, which the defaults do not stand for.
+  if (!is.null(macro) && any(active & !in_macro & grepl(paste0("^%", macro$name, "\\b"), code))) macro$defaults <- character()
   # Another %include, CALL SYMPUT, PROC SQL's INTO : or %SYMDEL can redefine a
   # macro variable, so a value is read only when none of them appears.
   redefines <- any(active & grepl("^%inc(lude)?\\b|\\bcall symputx? ?\\(|\\binto ?:|^%symdel\\b", code))
@@ -123,8 +134,10 @@
     add("unresolved", head, paste0("PROC MI option(s) not carried: ", paste(toupper(odd), collapse = ", "), "."))
   }
 
-  # The statements of the step.
+  # The statements of the step. One the converter does not read is reported, never dropped.
   kind <- sub("^([a-z]+).*$", "\\1", code[block])
+  read <- c("class", "fcs", "mcmc", "monotone", "em", "var", "by", "transform", "freq", "mnar", "where")
+  for (j in block[!kind %in% read]) add("unresolved", j, "A PROC MI statement this job does not carry.")
   statement <- function(k) block[kind == k]
   stmt <- function(k) {
     at <- statement(k)
@@ -134,7 +147,13 @@
   # DATASET.
   dataset <- NULL
   data_opt <- if (is.character(opts$data)) resolve(opts$data)
-  if (is.null(data_opt)) {
+  # A WHERE statement or a dataset option filters or renames the rows read, which DATASET alone does not say.
+  filtered <- "where" %in% kind || grepl("\\(", options)
+  if (filtered) {
+    add("unresolved", head, paste("A WHERE statement or a dataset option on DATA= limits the rows PROC MI read; set",
+                                  "WHERE or ANALYSIS_SET to match, so DATASET keeps its marker."))
+    data_opt <- NULL
+  } else if (is.null(data_opt)) {
     add("unresolved", head, "DATA= names no dataset this job can read, or one set by a macro variable it cannot resolve.")
   } else {
     member <- sub("^.*[.]", "", data_opt$value)
@@ -240,10 +259,13 @@
     if (k %in% c("freq", "mnar")) add("unresolved", at, paste0(toupper(k), " is not carried: the mi job has no equivalent."))
     if (k == "by") {
       by <- stmt("by")
-      if (!is.na(by) && grepl(plain, by)) {
+      column <- if (!is.null(dataset) && !is.na(by)) names(dataset$data)[match(by, tolower(names(dataset$data)))]
+      if (!is.na(by) && grepl(plain, by) && length(column) && !is.na(column)) {
         method$GROUP_BY <- c("# PROC MI's BY column: each group is imputed from its own patients.",
-                             paste0("GROUP_BY <- ", encodeString(by, quote = '"')))
+                             paste0("GROUP_BY <- ", encodeString(column, quote = '"')))
         add("translated", at, "BY, carried as GROUP_BY.")
+      } else if (!is.na(by) && grepl(plain, by)) {
+        add("unresolved", at, "The BY column cannot be matched to the registered dataset, so GROUP_BY keeps its marker.")
       } else {
         add("unresolved", at, "BY names more than one column; GROUP_BY takes one.")
       }
@@ -253,7 +275,7 @@
   if (is.null(opts$nimpute)) {
     method$M <- c("# PROC MI's default NIMPUTE=5.", "M <- 5L")
     add("translated", head, "No NIMPUTE=: PROC MI's default, 5, carried as M.")
-  } else if (!is.null(nimpute) && grepl("^[0-9]+$", nimpute$value)) {
+  } else if (!is.null(nimpute) && grepl("^[0-9]+$", nimpute$value) && as.integer(nimpute$value) >= 1L) {
     method$M <- c(paste0("# PROC MI's NIMPUTE=, ", used(nimpute), "."),
                   if (nimpute$from == "default") from_default("NUMIMPUT="), paste0("M <- ", nimpute$value, "L"))
     add("translated", head, paste("NIMPUTE=,", used(nimpute), "and carried as M."))
