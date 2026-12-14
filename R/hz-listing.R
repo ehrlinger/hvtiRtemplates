@@ -38,12 +38,41 @@
   invisible(phases)
 }
 
-# theta0 from named values on the natural scale, as a PARMS statement gives
-# them: MUE, THALF, NU, M, MUC, MUL, TAU, GAMMA, ALPHA, ETA. A shape not given
-# starts at its phase's value, and a rate not given at 1. The result is in the
-# order and on the scale hazard() reads, named by hzr_theta_names(), so no
-# position has to be counted and no log() written by hand.
-.hz_theta <- function(phases, ...) {
+#' Starting values for a multiphase hazard fit, by their SAS names
+#'
+#' Builds the `theta` vector that `TemporalHazard::hazard()` reads for a
+#' multiphase fit from values named as a PROC HAZARD `PARMS` statement names them,
+#' on the natural scale: `MUE`, `THALF`, `NU` and `M` for the early phase, `MUC`
+#' for the constant phase, and `MUL`, `TAU`, `GAMMA`, `ALPHA` and `ETA` for the
+#' late phase. It puts each value in the position `hazard()` reads and takes the
+#' logarithm where `theta` holds one, so no position is counted and no `log()` is
+#' written by hand. Wrapping the wrong element in `log()` produces a fit, not an
+#' error.
+#'
+#' This is how the `hz` template's study choices write `theta0`, and the line the
+#' `hz` report prints to restart a fit from its own estimates.
+#'
+#' @param phases A named list of `TemporalHazard::hzr_phase()` objects. The names
+#'   must be `early`, `constant` and `late`, or a subset of them, as PROC HAZARD's
+#'   three phases are named.
+#' @param ... Starting values, each one finite number named by its SAS parameter;
+#'   the names are not case sensitive. A shape not given starts at its phase's
+#'   value, and a rate not given at 1. A rate or time scale must be above zero.
+#'
+#' @return A named numeric vector in the order and on the scale `hazard()` reads,
+#'   named by `TemporalHazard::hzr_theta_names()`.
+#'
+#' @examples
+#' if (requireNamespace("TemporalHazard", quietly = TRUE)) {
+#'   phases <- list(
+#'     early = TemporalHazard::hzr_phase("cdf", t_half = 0.08, nu = 1, m = 0, fixed = c("nu", "m")),
+#'     late  = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1,
+#'                                       fixed = c("tau", "gamma", "alpha", "eta"))
+#'   )
+#'   hz_theta(phases, MUE = 0.036, THALF = 0.079, MUL = 0.091)
+#' }
+#' @export
+hz_theta <- function(phases, ...) {
   if (!requireNamespace("TemporalHazard", quietly = TRUE)) {
     stop("theta0 needs TemporalHazard, which is not installed.", call. = FALSE)
   }
@@ -92,6 +121,10 @@
   }
   theta[theta_names]
 }
+
+# The name hz jobs scaffolded before hz_theta() was exported call, through `:::`.
+# Kept so those jobs render unchanged.
+.hz_theta <- hz_theta
 
 # RHO, as PROC HAZARD prints it beneath THALF: t_half * ((2^m - 1) / m)^nu,
 # with (2^m - 1) / m read at its limit log(2) when m = 0. Matched to listings at
@@ -244,8 +277,8 @@
 
 # The study choices' theta0 line that restarts the job from a fit's estimates:
 # each rate and each parameter `phases` leaves free, on the natural scale and
-# named as .hz_theta() takes them. A held parameter is left out, since
-# .hz_theta() takes it from its phase.
+# named as hz_theta() takes them. A held parameter is left out, since
+# hz_theta() takes it from its phase.
 .hz_theta_call <- function(fit, phases) {
   .hz_check_phase_names(phases)
   est <- .hz_estimates(fit)
@@ -256,7 +289,7 @@
     !is.na(r) && (r == "log_mu" || !(sub("^log_", "", r) %in% phases[[nm]]$fixed))
   }, logical(1L))
   args <- paste0(est$parameter[keep], " = ", signif(est$estimate[keep], 7))
-  paste0("theta0 <- hvtiRtemplates:::.hz_theta(phases, ", paste(args, collapse = ", "), ")")
+  paste0("theta0 <- hvtiRtemplates::hz_theta(phases, ", paste(args, collapse = ", "), ")")
 }
 
 # SAS names for TemporalHazard theta names, e.g. early.log_t_half -> THALF; a
