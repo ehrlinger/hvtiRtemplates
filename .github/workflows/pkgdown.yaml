@@ -70,13 +70,25 @@ jobs:
               echo "::error::gallery.tar.gz holds an absolute or '..' path; refusing to extract it."
               exit 1
             fi
+            # The site links gallery/index.html, so every member must sit under
+            # gallery/. An archive packed from a folder with another name
+            # (site/, on 2026-12-11) built a site whose gallery link was a 404.
+            if grep -qv '^gallery/' <<< "$names"; then
+              echo "::error::gallery.tar.gz has a top folder other than gallery/; repack it with dev/gallery/publish.sh."
+              exit 1
+            fi
             if grep -qv '^[-d]' <<< "$types"; then
               echo "::error::gallery.tar.gz holds a member that is not a regular file or directory; refusing to extract it."
               exit 1
             fi
             mkdir -p pkgdown/assets
             tar --warning=no-unknown-keyword -xzf "$archive" -C pkgdown/assets --no-same-owner
-            echo "Template gallery: $(ls pkgdown/assets/gallery/reports/*.html | wc -l) reports."
+            n=$(find pkgdown/assets/gallery/reports -name '*.html' 2>/dev/null | wc -l)
+            if [ "$n" -eq 0 ]; then
+              echo "::error::gallery.tar.gz unpacked no reports into pkgdown/assets/gallery/reports."
+              exit 1
+            fi
+            echo "Template gallery: $n reports."
             # A gallery built before the latest release shows templates that
             # release may have changed: the 2026-10-12 build still drew 7 x 5
             # figures after the 6 x 4 standard shipped. Warn, never fail; the
