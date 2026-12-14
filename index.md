@@ -227,15 +227,15 @@ folders. It preserves the evidence files and refuses to overwrite either
 output.
 
 Migration supports the four descriptive jobs `dc-tables`, `dc-gfup`,
-`dc-trends` and `dc-eda`, and `ac`, `bd`, `bh`, `bl`, `br`, `hm`, `hp`,
-`hs-setup`, `hz`, `lg` and the six `lm` outcome and propensity jobs. Any
-other template still migrates as its scaffold, every `EDIT:` marker
-kept, with the evidence beside it for the port by hand. Each adapter
-reads a defined source shape. Only deterministic extraction can remove
-an `EDIT:` marker; uncertain choices remain in the job and report for
-you to resolve before rendering. Logs, listings, and RTF/DOCX references
-help you check the translation but do not supply missing analysis
-choices.
+`dc-trends` and `dc-eda`, and `ac`, `bc`, `bd`, `bh`, `bl`, `br`, `hm`,
+`hp`, `hs-setup`, `hz`, `lg` and the six `lm` outcome and propensity
+jobs. Any other template still migrates as its scaffold, every `EDIT:`
+marker kept, with the evidence beside it for the port by hand. Each
+adapter reads a defined source shape. Only deterministic extraction can
+remove an `EDIT:` marker; uncertain choices remain in the job and report
+for you to resolve before rendering. Logs, listings, and RTF/DOCX
+references help you check the translation but do not supply missing
+analysis choices.
 
 The table job replaces the SAS RTF output with an editable CORR DOCX
 through `hv_tbl_summary()`, `hv_man_table()`, `hv_man_table_save()`, and

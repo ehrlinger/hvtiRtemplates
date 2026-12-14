@@ -92,16 +92,16 @@ The migrated job path, invisibly. The report is written beside it.
 ## Details
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
-`dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the
-six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`
-and `bh`, each interpreting its own source choices; choices the
-interpreter does not recognize remain for review. The `ac` converter
-reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
-(`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
-(`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
-and `DATASET` from `IN=` or the DATA step's one plain `SET`. The DATA
-steps themselves are left for review. The `hz` converter reads PROC
-HAZARD through
+`dc-eda`, `dc-general`, `dc-stddiff`, `ac`, `hz`, `hm`, `hp`,
+`hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates,
+`mm`, `lg`, `bl`, `br`, `bc` and `bh`, each interpreting its own source
+choices; choices the interpreter does not recognize remain for review.
+The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
+`EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
+`EVENT_ONLY` (`PEVENT=`), the reporting times when the calls report at
+`REPINTS=`, and `DATASET` from `IN=` or the DATA step's one plain `SET`.
+The DATA steps themselves are left for review. The `hz` converter reads
+PROC HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -178,7 +178,19 @@ reads the job's one `%BOOTREG` call into the runner's `OUTCOME` and
 does not offer, a test run or a candidate the DATA steps make migrates
 nothing, or leaves the model's markers. The `br` converter is `bl`'s for
 a `PROC=REG` call, which `bl` refuses, and ignores `ORDER=`, as the
-macro does for any PROC but LOGISTIC. The `bh` converter reads the job's
+macro does for any PROC but LOGISTIC. The `bc` converter is `bl`'s for a
+`PROC=PHREG` call. It reads the model statement
+`MODEL <time>*<event>(0) = <candidates>` into the runner's `TIME`,
+`EVENT` and `POOL`, and refuses any censoring value but 0 alone. An
+event the registered dataset does not hold as 0/1, or that holds no
+event, leaves the model's markers, as does a time it holds negative for
+some rows (PHREG leaves those rows out; `coxph()` keeps them). In `bl`,
+`br` and `bc` alike, a column SAS names but R cannot use in the runner's
+formula, such as `_time` or `repeat`, leaves the model's markers. The
+report notes that PHREG's Breslow ties differ from `coxph()`'s Efron
+ties, and that PHREG enters a term on the score test where the runner
+enters it on the likelihood ratio. `BASE`, the term the report's spread
+check watches, stays the author's. The `bh` converter reads the job's
 one `%HAZBOOT` call into the runner's `SLENTRY`, `SLSTAY`, `MAX_STEPS`
 and a positive `SEED`, and into the report's `EXPECT_BOOT` and
 `PHASE_OF`. The replicates per chunk stay the author's. The runner reads

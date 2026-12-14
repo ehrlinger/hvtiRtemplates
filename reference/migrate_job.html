@@ -143,8 +143,8 @@ old name with its new one is an error.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
-<code>dc-trends</code>, <code>dc-eda</code>, <code>dc-general</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six <code>lm</code> model
-templates, the two <code>rm</code> templates, <code>mm</code>, <code>lg</code>, <code>bl</code>, <code>br</code> and <code>bh</code>, each interpreting its own source
+<code>dc-trends</code>, <code>dc-eda</code>, <code>dc-general</code>, <code>dc-stddiff</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six
+<code>lm</code> model templates, the two <code>rm</code> templates, <code>mm</code>, <code>lg</code>, <code>bl</code>, <code>br</code>, <code>bc</code> and <code>bh</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -226,6 +226,17 @@ candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
 The <code>br</code> converter is <code>bl</code>'s for a <code>PROC=REG</code> call, which <code>bl</code> refuses, and
 ignores <code>ORDER=</code>, as the macro does for any PROC but LOGISTIC.
+The <code>bc</code> converter is <code>bl</code>'s for a <code>PROC=PHREG</code> call. It reads the model
+statement <code>MODEL &lt;time&gt;*&lt;event&gt;(0) = &lt;candidates&gt;</code> into the runner's <code>TIME</code>,
+<code>EVENT</code> and <code>POOL</code>, and refuses any censoring value but 0 alone. An event
+the registered dataset does not hold as 0/1, or that holds no event, leaves
+the model's markers, as does a time it holds negative for some rows (PHREG
+leaves those rows out; <code>coxph()</code> keeps them). In <code>bl</code>, <code>br</code> and <code>bc</code> alike, a
+column SAS names but R cannot use in the runner's formula, such as <code>_time</code>
+or <code>repeat</code>, leaves the model's markers. The report notes that PHREG's Breslow ties differ from
+<code>coxph()</code>'s Efron ties, and that PHREG enters a term on the score test where
+the runner enters it on the likelihood ratio.
+<code>BASE</code>, the term the report's spread check watches, stays the author's.
 The <code>bh</code> converter reads the job's one <code>%HAZBOOT</code> call into the runner's
 <code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code> and a positive <code>SEED</code>, and into the
 report's <code>EXPECT_BOOT</code> and <code>PHASE_OF</code>. The replicates per chunk stay the
