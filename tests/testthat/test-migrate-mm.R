@@ -60,8 +60,27 @@ test_that("a REPEATED type=cs job fills the subject, the logged response, the ti
   expect_null(env$SLOPE)
   expect_identical(env$METHOD, "REML")
   expect_null(env$IMPUTATION)
-  # What the SAS does not state stays for the author.
-  expect_setequal(mm_held(out$job), c("KEY", "PREDICT_AT", "PREDICT_TIMES"))
+  # What the SAS does not state stays for the author. TIME is filled, and marked for the author to confirm:
+  # the fit names no REPEATED effect or slope, so only the MODEL effect ties it to the fit.
+  expect_setequal(mm_held(out$job), c("KEY", "PREDICT_AT", "PREDICT_TIMES", "TIME"))
+  expect_true(any(startsWith(mm_region(out$job), "# EDIT: confirm TIME is the time:")))
+  expect_true(any(grepl("TIME was migrated and needs confirming", out$report, fixed = TRUE)))
+})
+
+test_that("a covariate entered raw and transformed is filled as TIME only behind a confirm marker", {
+  # lbsa = log(bsa) reads like a time transform, and bsa is a MODEL effect; the fit names no time.
+  out <- mm_migrate(c("* A synthetic mm job;", "data mm; set built;", "  lbsa = log(bsa);", "  ln_grad = log(mn_grad);", "run;",
+                      mm_fit("  repeated / type=cs sub=ccfid;", model = "  model ln_grad = bsa lbsa iv_echo;")))
+  expect_identical(mm_choices(out$job)$TIME, "bsa")
+  expect_true("TIME" %in% mm_held(out$job))
+  expect_true(any(startsWith(mm_region(out$job), "# EDIT: confirm TIME is the time:")))
+})
+
+test_that("a fit that names its time in REPEATED gets no confirm marker on TIME", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated iv_echo / type=ar(1) sub=ccfid;")))
+  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
+  expect_false("TIME" %in% mm_held(out$job))
+  expect_false(any(grepl("TIME was migrated and needs confirming", out$report, fixed = TRUE)))
 })
 
 test_that("the time terms are formulas the template can fit", {

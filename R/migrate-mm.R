@@ -315,6 +315,7 @@
   fit <- steps[[1L]]
   # Each choice held for review gets a marker in the region and a row in the report.
   held <- character()
+  confirm_time <- NULL
   q <- function(x) encodeString(x, quote = '"')
   vec <- function(x) if (length(x) == 1L) q(x) else paste0("c(", paste(q(x), collapse = ", "), ")")
 
@@ -372,6 +373,14 @@
     region <- .region_hold(region, "PREDICTORS", held[["PREDICTORS"]])
   } else {
     region <- .region_set(region, "TIME", q(time$time), "the column the SAS DATA step made the time terms from.")
+    # With no REPEATED effect and no RANDOM slope, TIME is tied to the fit only as a MODEL effect, which a
+    # covariate entered both raw and transformed also is. The value stays filled, and the author confirms it.
+    if (!length(stats::na.omit(vapply(steps, `[[`, "", "effect")))) {
+      confirm_time <- paste("the fit names no REPEATED effect or RANDOM slope, so TIME was read as the MODEL effect the",
+                            "time transforms come from, which a covariate entered both raw and transformed also is")
+      at <- grep("^TIME <- ", region)[[1L]]
+      region <- append(region, paste0("# EDIT: confirm TIME is the time: ", confirm_time, "."), at - 1L)
+    }
     region <- .region_set(region, "TIME_TERMS", paste0("c(", paste(q(time$terms), collapse = ", "), ")"),
                           "from the SAS DATA step's time transforms.")
     inexact <- if (any(time$predictors %in% fit$class_vars)) {
@@ -449,6 +458,9 @@
   }
   unresolved <- rbind(unresolved, row(rep(NA_integer_, length(held)), names(held),
                                       paste0(names(held), " was not migrated: ", held, ".")))
+  if (!is.null(confirm_time)) {
+    unresolved <- rbind(unresolved, row(NA_integer_, "TIME", paste0("TIME was migrated and needs confirming: ", confirm_time, ".")))
+  }
   tryCatch(parse(text = region), error = function(e) {
     stop("Generated mm-model region is not valid R: ", conditionMessage(e), call. = FALSE)
   })

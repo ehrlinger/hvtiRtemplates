@@ -1,0 +1,6 @@
+* `migrate_job()`'s `mm` converter still fills `TIME` when the fit names no `REPEATED` effect or `RANDOM`
+  slope, but adds an `EDIT:` line asking the author to confirm it, because a covariate entered in the
+  `MODEL` both raw and transformed reads the same way as the time.
+* The `lm` converter now holds `PREDICTORS` when the `MODEL` options come through a macro variable or a
+  `CLASS` statement names `_ALL_`, and migrates nothing from a step with a statement made of a macro
+  variable, as the `rm` and `mm` converters already do.
