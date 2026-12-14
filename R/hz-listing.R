@@ -65,11 +65,13 @@
     stop("The phases must be a named list, each name used once, such as list(early = ..., late = ...).",
          call. = FALSE)
   }
-  # A dot would split a theta name (early.2.log_mu) in the wrong place, and the
-  # starting values are matched without case.
-  if (any(grepl(".", nms, fixed = TRUE))) {
-    stop("A phase name cannot contain a dot: ", paste(nms[grepl(".", nms, fixed = TRUE)], collapse = ", "),
-         ". Use early2, say, not early.2.", call. = FALSE)
+  # A phase name ends up in a theta name (early2.log_mu), where a dot would split
+  # it in the wrong place, and in the refit's theta0 line as an argument
+  # (MUE.early2 = ...), which must parse; the starting values are matched without case.
+  bad_name <- !grepl("^[A-Za-z][A-Za-z0-9_]*$", nms)
+  if (any(bad_name)) {
+    stop("A phase name must be letters, digits and underscores, starting with a letter: ",
+         paste(nms[bad_name], collapse = ", "), ". Use early2, say, not early.2 or early-2.", call. = FALSE)
   }
   if (anyDuplicated(toupper(nms))) {
     stop("Phase names that differ only in case cannot be told apart: ",

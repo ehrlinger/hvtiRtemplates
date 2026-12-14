@@ -284,7 +284,7 @@ test_that("the SAS letters, labels and names follow the phase's type, not its na
   phases <- repeated_phases()
   expect_identical(hvtiRtemplates:::.hz_sas_letters(phases),
                    c(early = "E", early2 = "E", constant = "C", late = "L"))
-  # A cdf phase named late is an early phase: E letters, and labelled by its name.
+  # A cdf phase named late is an early phase: E letters, and labeled by its name.
   odd <- list(late = TemporalHazard::hzr_phase("cdf", t_half = 0.1, nu = 1, m = 1))
   expect_identical(hvtiRtemplates:::.hz_sas_letters(odd), c(late = "E"))
   theta <- hvtiRtemplates::hz_theta(odd, MUE = 0.04)
@@ -313,6 +313,8 @@ test_that("the Parameter Estimate Summary keeps each phase's block together, in 
 test_that("phase names that the theta names or the suffixes could not tell apart are refused", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   cdf <- TemporalHazard::hzr_phase("cdf", t_half = 0.1, nu = 1, m = 1)
-  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, early.2 = cdf)), "cannot contain a dot: early.2")
+  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, early.2 = cdf)), "starting with a letter: early.2")
+  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, `early-2` = cdf)), "starting with a letter: early-2")
+  expect_identical(names(hvtiRtemplates::hz_theta(list(early = cdf, early_2 = cdf)))[[5]], "early_2.log_mu")
   expect_error(hvtiRtemplates::hz_theta(list(early = cdf, EARLY = cdf)), "differ only in case cannot be told apart: early, EARLY")
 })
