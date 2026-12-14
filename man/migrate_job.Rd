@@ -122,8 +122,8 @@ the three \verb{lm-propensity_*} templates, reads one \verb{PROC LOGISTIC} and
 fills the response, \code{IMPUTATION} from \verb{BY _IMPUTATION_}, and
 \code{PREDICTORS} only when the \code{MODEL} lists plain column names with no
 selection, \code{CLASS} term, weighting or derivation in the job, and no macro
-variable in its options or \verb{CLASS _ALL_}. A statement made of a macro
-variable migrates nothing. The levels
+variable in its options, \code{EFFECT} statement or \verb{CLASS _ALL_}. A PROC statement
+or statement made of a macro variable migrates nothing. The levels
 keep their \verb{EDIT:} markers, since \verb{event=}, \verb{ref=} and \code{DESCENDING}
 name SAS formatted values. An \code{lm} SAS filename names no qualifier, so
 pass one.
@@ -139,8 +139,9 @@ The \code{mm} converter reads \verb{PROC MIXED} the same way, and fills \code{ID
 in a few plain forms (\code{1/(t+1)}, \code{log(t+1)}, \code{t**2}), \code{STRUCTURE} from each
 step's \code{REPEATED} or \code{RANDOM} (steps that differ only there list each), and
 \code{VISIT}, \code{SLOPE} and \code{METHOD}; a job that pools imputations migrates nothing.
-When the fit names no \code{REPEATED} effect or \code{RANDOM} slope, \code{TIME} is filled
-with an \verb{EDIT:} line asking the author to confirm it is the time.
+When the fit names no AR(1) or UN \code{REPEATED} effect and no \code{RANDOM} slope,
+\code{TIME}, \code{TIME_TERMS} and \code{PREDICTORS} are filled with an \verb{EDIT:} line each
+asking the author to confirm that \code{TIME} is the time.
 The \code{lg} converter reads the job's \verb{\%LOGIT} and \verb{\%LOGITGR} calls and
 fills \code{EVENT}, \code{LINK} (\verb{COX=}), \code{TIME} (\verb{INTERVAL=}, under \code{COX=1} only)
 and the \code{name}, \code{kind} and \code{groups} of each covariate in \code{VARIABLES},

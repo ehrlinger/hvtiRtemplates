@@ -42,6 +42,10 @@
               nominal = FALSE, descending = FALSE, inexact = "", bad = "", options = "", class_vars = character(),
               statements = character())
   head <- low[[1L]]
+  if (grepl("&", head, fixed = TRUE)) {
+    out$bad <- "sets its PROC LOGISTIC options through a macro variable, which may subset the data or order the levels"
+    return(out)
+  }
   out$descending <- grepl("(^|\\s)desc(ending)?(\\s|$)", head)
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
@@ -108,6 +112,8 @@
     "the MODEL selects its effects (SELECTION= and the like), so its list is the candidates, not the model"
   } else if (grepl("\\bnoint\\b|\\boffset\\s*=", options) || any(grepl("^(weight|freq|strata|exact)\\b", others))) {
     "the step fits a model the template does not: NOINT, OFFSET=, WEIGHT, FREQ, STRATA or EXACT"
+  } else if (any(grepl("^effect\\b", others))) {
+    "an EFFECT statement builds a MODEL effect (a spline or polynomial) that is not a column of the dataset"
   } else if (!class_read) {
     "a CLASS statement names its variables through a macro variable, a range or a list such as _ALL_, which the converter cannot read"
   } else if (any(effects %in% class_vars)) {

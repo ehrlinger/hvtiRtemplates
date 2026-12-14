@@ -12,10 +12,10 @@ bytes_hold <- function(bytes, value) {
   any(vapply(patterns, function(p) length(grepRaw(p, bytes, fixed = TRUE)) > 0L, logical(1L)))
 }
 
-# The MRN scans search a saved file for each MRN's 4-byte integer encoding, which turns up by chance
-# about once in 175 runs of the two scans when the bytes change from run to run. They change
-# with the study's patient-ID key, made at random for each new study, so the scans fix the key: the
-# file then comes out the same on every run, and a scan that passes keeps passing.
+# The MRN scans search a saved file for each MRN as text, among other encodings. The file holds 64-character
+# hex digests made with the study's patient-ID key, which is random for each new study, and an MRN's 8 digits
+# can turn up inside one by chance. The scans fix the key, so the digests are the same on every run and a
+# scan that passes keeps passing. Only the run's timestamps still change, in a few bytes.
 fixed_id_key <- strrep("3c9e", 16L)
 
 rds_bytes <- function(path) {
