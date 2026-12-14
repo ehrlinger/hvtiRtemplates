@@ -84,6 +84,25 @@ and weights from the `lm-propensity_binary` bundle and leaves only `BINWIDTH` an
 The logistic plot is untemplated, so it has no converter either. A first run of the census matched only
 `count = -x` and its kin, found none, and was corrected on review.
 
+**`cm-match` and `cm-cox` have no converter, decided 2026-12-14.** The census's 35 SAS `cm` studies are
+SAS jobs named `cm`, and the taxonomy's name for the prefix, Cox with propensity matching, is not what
+they hold. A corpus survey (`/studies/general/_development/cm-survey/scan.sh`, run on lri) read 107 SAS
+`cm` programs in 37 study folders. 99 run `PROC PHREG`, almost all of them a multivariable Cox model on
+the study's covariates; 18 fit start/stop intervals, and some fit one model per imputation. **None calls a
+matching macro** (`%MATCH`, `%GMATCH`, `%VMATCH`, the greedy `%GREEDMTCH`) or `PROC PSMATCH`, so no SAS
+job feeds `cm-match`. Twelve programs in five studies stratify or weight a fit, and about four, in two
+studies, are `cm-cox`'s shape: a treatment compared on a matched set (`STRATA matchto`) or under matching
+weights. The rest stratify on propensity quintiles or clusters. A converter for four jobs that refused
+the other hundred would not pay for itself, as with `lp-mirror` above, and filling `cm-cox` from a general
+Cox model would put a covariate model into a template built for a matched comparison. **The general
+multivariable Cox model, about a hundred SAS jobs, has no template**; that is a gap in the templates,
+not in this series, and needs the two-studies rule before it gets one.
+
+**`lm-checkpred` and `lm-balancing_count` wait on a per-qualifier count.** The 469 `lm` studies above are
+the prefix's. A survey of the `lm` programs (`/studies/general/_development/lm-qualifier-survey/scan.sh`)
+separates the calibration checks (`%DECILES` and kin) and the count models (`PROC GENMOD` with a Poisson or
+negative-binomial `DIST=`) from the binary, ordinal and nominal fits the `lm` converter reads.
+
 The two-studies rule in `AGENTS.md` governs adding a **template**. A converter adds none,
 so the rule is not engaged; every template in this series already passed it.
 
