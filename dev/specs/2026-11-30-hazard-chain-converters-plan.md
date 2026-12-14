@@ -84,6 +84,33 @@ and weights from the `lm-propensity_binary` bundle and leaves only `BINWIDTH` an
 The logistic plot is untemplated, so it has no converter either. A first run of the census matched only
 `count = -x` and its kin, found none, and was corrected on review.
 
+**`cm-match` and `cm-cox` have no converter, decided 2026-12-14.** The census's 35 SAS `cm` studies are
+SAS jobs named `cm`, and the taxonomy's name for the prefix, Cox with propensity matching, is not what
+they hold. A corpus survey (`/studies/general/_development/cm-survey/scan.sh`, run on lri) read 107 SAS
+`cm` programs in 37 study folders. 99 run `PROC PHREG`, almost all of them a multivariable Cox model on
+the study's covariates; 18 fit start/stop intervals, and some fit one model per imputation. **None calls a
+matching macro** (`%MATCH`, `%GMATCH`, `%VMATCH`, the greedy `%GREEDMTCH`) or `PROC PSMATCH`, so no SAS
+job feeds `cm-match`. Twelve programs in five studies stratify or weight a fit, and about four, in two
+studies, are `cm-cox`'s shape: a treatment compared on a matched set (`STRATA matchto`) or under matching
+weights. The rest stratify on propensity quintiles or clusters. A converter for four jobs that refused
+the other hundred would not pay for itself, as with `lp-mirror` above, and filling `cm-cox` from a general
+Cox model would put a covariate model into a template built for a matched comparison. **The general
+multivariable Cox model, about a hundred SAS jobs, has no template**; that is a gap in the templates,
+not in this series, and needs the two-studies rule before it gets one.
+
+**`lm-checkpred` and `lm-balancing_count` have no converter, decided 2026-12-14.** The 469 `lm` studies above
+are the prefix's. A per-qualifier survey (`/studies/general/_development/lm-qualifier-survey/scan.sh`, run on
+lri) read 1,906 SAS `lm` programs in 499 study folders; 1,853 fit `PROC LOGISTIC`, the shape the `lm`
+converter already reads. `%DECILES` appears in 1,295 programs in 420 studies, and is not `checkpred`: 1,275 of
+those programs fit their own model in the same job, so the deciles table is the fit's in-sample calibration,
+which `lm-binary` reports. `lm-checkpred` applies a **saved** model to a separate validation cohort, and the
+corpus does that in one study (`INEST=` on a validation dataset); the other matches for "valid" are a split
+sample (`if valid=0`) or a cross-validation inside the fit. The 14 programs, in five studies, that fit a
+Poisson or negative-binomial `PROC GENMOD` all model a count **outcome** on the treatment group (blood products
+by group, for one), which is an outcome regression; `lm-balancing_count` models a count **exposure** on the
+covariates to balance on, and no SAS job does. With no SAS job of either shape worth a converter, phase 2's
+SAS converters end with `bc`. `mi` is the one templated SAS shape not yet counted.
+
 The two-studies rule in `AGENTS.md` governs adding a **template**. A converter adds none,
 so the rule is not engaged; every template in this series already passed it.
 
