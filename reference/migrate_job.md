@@ -290,6 +290,7 @@ sas <- file.path(hvtiRutilities::study_dir("descriptive", root), "dc.gfup.sas")
 writeLines(c("data followup;", "  set built;", "run;",
              "proc means data=followup; var iv_dead; by dead; run;"), sas)
 job <- migrate_job(sas, subject = "cohort", type = "eda")
+#> migrate_job(): dc.gfup carried 2 translated items, with 1 item unresolved and 20 EDIT: markers left; read dc.gfup.cohort.eda-migration.md.
 basename(job)
 #> [1] "dc.gfup.cohort.eda.qmd"
 
