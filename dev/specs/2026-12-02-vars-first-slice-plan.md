@@ -1,7 +1,9 @@
 # The first slice of `vars`: one action, end to end, checked against SAS
 
 **Date:** 2026-12-02
-**Status:** plan, not started.
+**Status:** steps 1 to 3 merged 2026-12-08: `transform_ln()` in hvtiRdatabuild 0.3.8 (#133, tagged
+`v0.3.8`), the `VARS` hook in `read_job_data()`, and `add_vars()` with the study `R/vars.R` template.
+Step 4, the pilot comparison against SAS, has no record of being run (checked 2026-12-14).
 **Implements:** `2026-10-14-bd-vars-action-items-design.md` (the design), sub-projects H and K,
 for one action only. Read its sections 4, 5 and 10 first; this plan does not restate them.
 **Reads with:** `vignettes/articles/vars-sas-to-r.qmd`, the guide for `vars.sas` users.
