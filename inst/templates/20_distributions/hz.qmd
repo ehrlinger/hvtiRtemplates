@@ -221,7 +221,9 @@ phases <- list(
 # a PARMS statement gives them: MUE, THALF, NU, M, MUC, MUL, TAU, GAMMA, ALPHA,
 # ETA. A shape not named starts at its phase's value above, and a rate at 1.
 # hz_theta() puts them in the order hazard() reads and takes the logs, so no
-# position is counted and no log() is written by hand.
+# position is counted and no log() is written by hand. With no SAS fit to seed
+# from, theta0 <- NULL lets hazard() choose: each shape at its phase's value
+# above and each rate at 0.1. The multi-start probes then say whether it mattered.
 # EDIT: starting values from the SAS estimates.
 theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
                                    MUL = 1, ETA = 1)
@@ -576,6 +578,10 @@ your hands.
 #   note = "derived from the data; shapes start neutral at 1"))
 # MIGRATE-END: hz-seed-b
 
+# theta0 <- NULL: the start hazard() builds when given none, written out so that
+# every fit below starts from it and Model Specifications reports it.
+if (is.null(theta0)) theta0 <- hvtiRtemplates:::.hm_model_start(phases)[theta_names]
+
 if (length(theta0) != length(theta_names)) {
   stop("theta0 has ", length(theta0), " values but the phase specification ",
        "needs ", length(theta_names), ": ",
@@ -799,7 +805,8 @@ summary(fit_det)
 ### Model Specifications
 
 The model as PROC HAZARD's listing states it, one row per parameter of each
-phase. `Specified` is the starting value `theta0` gives, and `Used` the value
+phase. `Specified` is the starting value `theta0` gives, or the one hazard()
+chooses when `theta0` is `NULL`, and `Used` the value
 Fit 1 started from. A fixed parameter is held at the value its phase declares,
 and Conservation of Events usually scales every rate so that the model predicts
 as many events as the data hold; a fit that restarted from a grid start, which
