@@ -8,7 +8,7 @@
 #' @details
 #' A converter is available for `dc-tables`, `dc-gfup`,
 #' `dc-trends`, `dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model
-#' templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
+#' templates, the two `rm` templates, `lg`, `bl`, `br` and `bh`, each interpreting its own source
 #' choices; choices the interpreter does not recognize remain for review.
 #' The `ac` converter reads the job's `%KAPLAN` calls and fills `TIME` and
 #' `EVENT` (`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`,
@@ -59,6 +59,13 @@
 #' keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING`
 #' name SAS formatted values. An `lm` SAS filename names no qualifier, so
 #' pass one.
+#' The `rm` converter, for `rm-linear` and `rm-balancing_continuous`, reads one
+#' `PROC REG` or `PROC GLM` as the `lm` converter reads `PROC LOGISTIC`: it fills
+#' `OUTCOME` from the `MODEL` response, `PREDICTORS` when the `MODEL` lists plain
+#' master columns, and `IMPUTATION` from `BY _IMPUTATION_`. A response the job's
+#' DATA step makes as `log()` of a column, in one plain assignment in the dataset
+#' the fit reads, migrates as that column with `RESPONSE_SCALE` `"log"`. Any other
+#' derived response keeps its `EDIT:` marker. Pass the qualifier.
 #' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
 #' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
 #' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,
@@ -491,6 +498,8 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     "lm\rpropensity_binary" = ".migrate_lm",
     "lm\rpropensity_ordinal" = ".migrate_lm",
     "lm\rpropensity_nominal" = ".migrate_lm",
+    "rm\rlinear" = ".migrate_rm",
+    "rm\rbalancing_continuous" = ".migrate_rm",
     "lg\r" = ".migrate_lg",
     "bl\r" = ".migrate_bl",
     "bh\r" = ".migrate_bh",

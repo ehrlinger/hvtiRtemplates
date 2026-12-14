@@ -114,6 +114,63 @@
   out
 }
 
+# The statements of a SAS job, each with the DATA or PROC step it belongs to,
+# for a converter that reads one kind of fit (`proc`, a regular expression for
+# the PROC's name). Returns the statements, their lowercase text, each one's step
+# (its first statement's index, 0 outside a step) and that step's head, which
+# statements belong to a fitting step, the fitting steps' starts and whether
+# each can be seen to run, and every column a DATA step or a dataset-writing PROC
+# may assign ("*" for any).
+.sas_proc_walk <- function(code, proc) {
+  st <- .bd_statements(code)
+  low <- tolower(st$text)
+  n <- nrow(st)
+  step <- integer(n)
+  head <- character(n)
+  current <- 0L
+  current_head <- ""
+  for (i in seq_len(n)) {
+    if (grepl("^(data|proc)\\b", low[[i]])) {
+      current <- i
+      current_head <- low[[i]]
+    }
+    step[[i]] <- current
+    head[[i]] <- current_head
+    # PROC REG and PROC GLM are interactive: RUN runs what came before, and the
+    # step reads more statements until QUIT or the next step.
+    if (grepl("^(run|quit)$", low[[i]]) && !(low[[i]] == "run" && grepl("^proc\\s+(reg|glm)\\b", current_head))) {
+      current <- 0L
+      current_head <- ""
+    }
+  }
+  joined <- paste(code, collapse = "\n")
+  fits <- grepl(paste0("^proc\\s+(", proc, ")\\b"), head)
+  starts <- unique(step[fits])
+  live <- !vapply(starts, function(s) .ac_conditional(joined, st$offset[[s]]), logical(1L))
+  # A DATA step's first SET is its source; any other write may change a column.
+  writes <- lapply(seq_len(n), function(i) {
+    # A PROC that writes a dataset (RANK, STANDARD, SQL) may replace a column.
+    if (grepl("^proc\\b", head[[i]]) && !fits[[i]] && !grepl("^proc\\s+mianalyze\\b", head[[i]]) &&
+          (grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+sql\\b", head[[i]]))) {
+      return("*")
+    }
+    if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
+    if (grepl("\\brename\\s*=", low[[i]])) return("*")
+    if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
+    # SELECT's WHEN and OTHERWISE assign under a condition: what follows them is
+    # read as a statement of its own, and a WHEN whose condition cannot be
+    # told from it may assign any column.
+    if (grepl("^(when|otherwise)\\b", low[[i]])) {
+      rest <- sub("^otherwise\\s*", "", sub("^when\\s*\\([^()]*\\)\\s*", "", low[[i]]))
+      if (grepl("^when\\b", rest)) return("*")
+      return(if (nzchar(rest)) .bd_writes(rest) else character())
+    }
+    .bd_writes(low[[i]])
+  })
+  list(st = st, low = low, step = step, head = head, joined = joined, fits = fits, starts = starts, live = live,
+       writes = writes, derived = unlist(writes))
+}
+
 .migrate_lm <- function(evidence, template) {
   row <- function(line, text, reason) data.frame(line = as.integer(line), text = text, reason = rep(reason, length(line)))
   inline <- .sas_inline_data(evidence$source)
@@ -130,42 +187,17 @@
   nominal_template <- length(choice("REFERENCE_LEVEL")) > 0L
   ordinal_template <- !nominal_template && !length(choice("EVENT_LEVEL")) && !length(choice("TREATED_LEVEL"))
 
-  st <- .bd_statements(code)
-  low <- tolower(st$text)
+  walk <- .sas_proc_walk(code, "logistic")
+  st <- walk$st
+  low <- walk$low
   n <- nrow(st)
-  step <- integer(n)
-  head <- character(n)
-  current <- 0L
-  current_head <- ""
-  for (i in seq_len(n)) {
-    if (grepl("^(data|proc)\\b", low[[i]])) {
-      current <- i
-      current_head <- low[[i]]
-    }
-    step[[i]] <- current
-    head[[i]] <- current_head
-    if (grepl("^(run|quit)$", low[[i]])) {
-      current <- 0L
-      current_head <- ""
-    }
-  }
-  joined <- paste(code, collapse = "\n")
-  logistic <- grepl("^proc\\s+logistic\\b", head)
-  starts <- unique(step[logistic])
-  live <- !vapply(starts, function(s) .ac_conditional(joined, st$offset[[s]]), logical(1L))
-  # A DATA step's first SET is its source; any other write may change a column.
-  writes <- lapply(seq_len(n), function(i) {
-    # A PROC that writes a dataset (RANK, STANDARD, SQL) may replace a column.
-    if (grepl("^proc\\b", head[[i]]) && !grepl("^proc\\s+(logistic|mianalyze)\\b", head[[i]]) &&
-          (grepl("\\bout\\s*=", low[[i]]) || grepl("^proc\\s+sql\\b", head[[i]]))) {
-      return("*")
-    }
-    if (!startsWith(head[[i]], "data") || grepl("^(data|run)\\b", low[[i]])) return(character())
-    if (grepl("\\brename\\s*=", low[[i]])) return("*")
-    if (grepl("^set\\b", low[[i]]) && !any(grepl("^set\\b", low[step == step[[i]] & seq_len(n) < i]))) return(character())
-    .bd_writes(low[[i]])
-  })
-  derived <- unlist(writes)
+  step <- walk$step
+  head <- walk$head
+  joined <- walk$joined
+  logistic <- walk$fits
+  starts <- walk$starts
+  live <- walk$live
+  derived <- walk$derived
   steps <- lapply(starts[live], function(s) {
     at <- which(step == s & !grepl("^(run|quit)$", low))
     .lm_read_step(st$text[at], low[at], derived)

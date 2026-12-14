@@ -109,6 +109,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: rm-model
 # EDIT: the continuous outcome, named as the column.
 OUTCOME <- "continuous_outcome"
 # EDIT: the scale the outcome is modeled on. "identity" models it as measured;
@@ -118,6 +119,7 @@ OUTCOME <- "continuous_outcome"
 RESPONSE_SCALE <- "identity"
 PREDICTORS <- c("age", "female")           # EDIT: the declared model; this job does not select variables.
 IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
+# MIGRATE-END: rm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 
