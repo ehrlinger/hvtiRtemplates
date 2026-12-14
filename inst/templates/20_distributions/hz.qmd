@@ -221,7 +221,8 @@ phases <- list(
 # a PARMS statement gives them: MUE, THALF, NU, M, MUC, MUL, TAU, GAMMA, ALPHA,
 # ETA. A shape not named starts at its phase's value above, and a rate at 1.
 # hz_theta() puts them in the order hazard() reads and takes the logs, so no
-# position is counted and no log() is written by hand.
+# position is counted and no log() is written by hand. Two phases of one type
+# (early and early2, say) name each value with its phase: THALF.early2 = 3.
 # EDIT: starting values from the SAS estimates.
 theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
                                    MUL = 1, ETA = 1)

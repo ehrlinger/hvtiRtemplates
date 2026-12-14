@@ -7,13 +7,16 @@
 hz_theta(phases, ...)
 }
 \arguments{
-\item{phases}{A named list of \code{TemporalHazard::hzr_phase()} objects. The names
-must be \code{early}, \code{constant} and \code{late}, or a subset of them, as PROC HAZARD's
-three phases are named.}
+\item{phases}{A named list of \code{TemporalHazard::hzr_phase()} objects of type
+\code{"cdf"}, \code{"constant"} or \code{"g3"}, PROC HAZARD's early, constant and late
+phases. Any names will do; \code{early}, \code{constant} and \code{late} read most like a
+listing.}
 
-\item{...}{Starting values, each one finite number named by its SAS parameter;
-the names are not case sensitive. A shape not given starts at its phase's
-value, and a rate not given at 1. A rate or time scale must be above zero.}
+\item{...}{Starting values, each one finite number named by its SAS parameter,
+or by its SAS parameter and phase (\code{MUE.early2}) where more than one phase
+has it; the names are not case sensitive. A shape not given starts at its
+phase's value, and a rate not given at 1. A rate or time scale must be above
+zero.}
 }
 \value{
 A named numeric vector in the order and on the scale \code{hazard()} reads,
@@ -32,6 +35,12 @@ error.
 \details{
 This is how the \code{hz} template's study choices write \code{theta0}, and the line the
 \code{hz} report prints to restart a fit from its own estimates.
+
+A phase is read by its type: a \code{"cdf"} phase takes the early names, a
+\code{"constant"} phase \code{MUC}, and a \code{"g3"} phase the late names. When two phases
+share a type, as two early phases do in a 3- or 4-phase model, a value is
+named with its phase after a dot, \code{THALF.early2 = 3}, because the bare \code{THALF}
+would not say which. A bare name stays for a value only one phase has.
 }
 \examples{
 if (requireNamespace("TemporalHazard", quietly = TRUE)) {
