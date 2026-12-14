@@ -449,10 +449,11 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   report <- .migration_report(evidence, result, template$name, converter = !isFALSE(result$converter),
                               runner = if (!is.null(template$runner)) basename(template$runner$out))
   report_path <- sub("[.]qmd$", "-migration.md", template$out)
+  runner_lines <- if (!is.null(template$runner)) .replace_regions(template$runner$lines, runner_regions)
   outputs <- if (is.null(template$runner)) {
     .write_migration_pair(lines, report, template$out, report_path)
   } else {
-    .write_migration_files(list(lines, .replace_regions(template$runner$lines, runner_regions), report),
+    .write_migration_files(list(lines, runner_lines, report),
                            c(template$out, template$runner$out, report_path),
                            c("migration job", "migration runner", "migration report"))
   }
@@ -464,7 +465,9 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     }
   )
   if (!isTRUE(getOption("hvti.quiet"))) {
-    message(.migration_summary(template$name, result, lines, basename(report_path), template$lines))
+    # The runner is part of what the migration writes, so its markers and code count with the job's.
+    message(.migration_summary(template$name, result, c(lines, runner_lines), basename(report_path),
+                               c(template$lines, template$runner$lines)))
   }
   .open_in_editor(template$out)
 }
@@ -495,16 +498,19 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   unresolved <- nrow(result$unresolved)
   # Some values come from the listing, the log or the dataset, not a SAS line.
   if (!translated && changed) {
-    return(paste0("migrate_job(): ", name, " carried no SAS line but wrote ", changed, " line", if (changed == 1L) "" else "s",
+    return(paste0("migrate_job(): ", name, " translated no item from the source but wrote ", changed,
+                  " line", if (changed == 1L) "" else "s",
                   " of code from the evidence, with ", unresolved, " item", if (unresolved == 1L) "" else "s",
                   " unresolved and ", left))
   }
   if (!translated) {
-    return(paste0("migrate_job(): nothing was carried from the SAS into ", name, ", so every value is the ",
+    return(paste0("migrate_job(): nothing was carried from the source into ", name, ", so every value is the ",
                   "template's: ", unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved, ", left))
   }
-  paste0("migrate_job(): ", name, " carried ", translated, " SAS line", if (translated == 1L) "" else "s", ", with ",
-         unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved and ", left)
+  # A translated record is one decision the converter took from the source, which may be SAS, R or Quarto,
+  # and several can share a line, so the count is of items, not lines.
+  paste0("migrate_job(): ", name, " carried ", translated, " translated item", if (translated == 1L) "" else "s",
+         ", with ", unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved and ", left)
 }
 
 .migration_path <- function(path, root) {

@@ -348,19 +348,13 @@
   result(regions, row(block, text[block], "Read by TemporalHazard::hzr_translate_sas() into the hazard() model."))
 }
 
-# The times a translated %hazpred grid steps through: the `.v <- ...` the translator writes inside the grid's
-# local() block, deparsed onto one line. NULL when the grid holds no such assignment.
+# The times a translated %hazpred grid predicts at: the grid's final time column, evaluated as the hp
+# converter evaluates it, so a DATA step that loops over months and divides gives years, not the loop's values.
+# The translator's expression is kept when it gives exactly those times, else the times are written out. NULL
+# when the grid cannot be evaluated.
 .hz_grid_times <- function(grid) {
-  find <- function(x) {
-    if (!is.call(x)) return(NULL)
-    if (identical(x[[1L]], as.name("<-")) && identical(x[[2L]], as.name(".v"))) {
-      return(paste(deparse(x[[3L]], width.cutoff = 500L), collapse = " "))
-    }
-    for (part in as.list(x)[-1L]) {
-      hit <- find(part)
-      if (!is.null(hit)) return(hit)
-    }
-    NULL
-  }
-  find(grid)
+  evaluated <- .hp_eval_grid(grid)
+  if (is.null(evaluated)) return(NULL)
+  if (!is.null(evaluated$expression)) return(paste(deparse(evaluated$expression, width.cutoff = 500L), collapse = " "))
+  paste0("c(", paste(.hp_number(evaluated$time), collapse = ", "), ")")
 }

@@ -89,21 +89,21 @@ test_that("migrate_job says in one line what it carried, and when it carried not
                                   unresolved = data.frame(x = seq_len(lines[[2L]]))), c(job, rep(paste("#", tok), lines[[3L]])),
                        "hz.dead.hz-migration.md", template)
   }
-  expect_identical(sum_line(c(7L, 28L, 12L)), paste0("migrate_job(): hz carried 7 SAS lines, with 28 items unresolved ",
+  expect_identical(sum_line(c(7L, 28L, 12L)), paste0("migrate_job(): hz carried 7 translated items, with 28 items unresolved ",
                                                      "and 12 ", tok, " markers left; read hz.dead.hz-migration.md."))
-  expect_identical(sum_line(c(1L, 1L, 1L)), paste0("migrate_job(): hz carried 1 SAS line, with 1 item unresolved ",
+  expect_identical(sum_line(c(1L, 1L, 1L)), paste0("migrate_job(): hz carried 1 translated item, with 1 item unresolved ",
                                                    "and 1 ", tok, " marker left; read hz.dead.hz-migration.md."))
   # A converter that refused its model writes the job anyway, so the line says nothing was carried.
-  expect_match(sum_line(c(0L, 35L, 18L)), "nothing was carried from the SAS into hz, so every value is the template's",
+  expect_match(sum_line(c(0L, 35L, 18L)), "nothing was carried from the source into hz, so every value is the template's",
                fixed = TRUE)
   # A value written from the listing or dataset, with no SAS line translated, is still carried, though its
   # EDIT: marker stays; a comment the converter adds is not a value.
   filled <- c("DATASET <- \"built\"", "# The dataset.")
-  expect_match(sum_line(c(0L, 2L, 1L), filled), "hz carried no SAS line but wrote 1 line of code from the evidence",
+  expect_match(sum_line(c(0L, 2L, 1L), filled), "hz translated no item from the source but wrote 1 line of code from the evidence",
                fixed = TRUE)
   expect_match(sum_line(c(0L, 2L, 1L), c(template, "# A note the converter added.")), "nothing was carried", fixed = TRUE)
   # A code line removed counts too.
-  expect_match(sum_line(c(0L, 2L, 1L), "# The dataset."), "hz carried no SAS line but wrote 1 line", fixed = TRUE)
+  expect_match(sum_line(c(0L, 2L, 1L), "# The dataset."), "hz translated no item from the source but wrote 1 line", fixed = TRUE)
 })
 
 test_that("options(hvti.quiet = TRUE) silences the migration summary", {

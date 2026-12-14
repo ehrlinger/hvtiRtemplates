@@ -242,6 +242,21 @@ test_that("hz migrates the fit of a job that prints a %hazpred nomogram after it
   expect_match(model[[at + 2L]], "30/365.2425, 3/12, 6/12, seq(1, 6, by = 1)", fixed = TRUE)
 })
 
+test_that("hz gives a %hazpred grid's prediction times, not its DATA step's loop values", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # The loop runs over months; the grid predicts at years.
+  nomogram <- c(
+    "data dig;",
+    "do months=1,3,6,12,60; years=months/12; output; end;",
+    "%hazpred(proc hazpred data=dig inhaz=out.hzdead out=dig; time years;);"
+  )
+  model <- hz_region(hz_migrate(c(three_phase, nomogram))$job, "hz-model")
+  at <- grep("%hazpred nomogram printed at the times below", model, fixed = TRUE)
+  expect_length(at, 1L)
+  times <- eval(parse(text = sub("^#[[:space:]]+", "", model[[at + 2L]])))
+  expect_equal(times, c(1, 3, 6, 12, 60) / 12)
+})
+
 test_that("hz refuses a %repeat job and keeps the translator's quoted step out of the report", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(c(
