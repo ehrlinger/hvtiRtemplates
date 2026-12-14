@@ -219,7 +219,10 @@ test_that("a runner already on disk refuses, and nothing is written", {
   expect_false(file.exists(file.path(root, "analyses", "bl.dead.screen.qmd")))
 })
 
-test_that("a prefix with a runner and no converter still gets its runner", {
+test_that("a job the converter cannot read still gets its runner, exactly as scaffolded", {
+  # Every prefix with a runner has a converter since bc gained one; a job with no
+  # %BOOTREG call refuses, and the runner is the scaffold's. The path for a runner
+  # whose template has no converter is untested until such a runner ships.
   root <- migration_study_fixture()
   path <- file.path(root, "analyses", "bc.dead.screen.sas")
   writeLines("* a synthetic job;", path)
@@ -236,4 +239,22 @@ test_that("DATALINES are withheld and marked in the report's region", {
   expect_true(any(grepl("withheld SAS source", bl_region(out$job, "bl-expect"), fixed = TRUE)))
   out <- bl_migrate(bl_job("data extra; input x; datalines;", "1", ";", "%bootreg(model dead = age*bmi, in=screen);"))
   expect_true(any(grepl("withheld SAS source", bl_region(out$job, "bl-expect"), fixed = TRUE)))
+})
+
+test_that("a column SAS names but R cannot use in the runner's formula keeps the model's markers", {
+  # reformulate() cannot read `_x` or `repeat`, which SAS accepts as column names.
+  for (name in c("_x", "repeat")) {
+    root <- migration_study_fixture(edit_built = function(d) {
+      d[[name]] <- d$age
+      d
+    })
+    out <- bl_migrate(bl_job(paste0("%bootreg(model dead = age ", name, ", in=screen);")), root = root)
+    expect_true(any(startsWith(trimws(bl_region(out$runner, "bl-model")), "# EDIT:")), info = name)
+    expect_true(any(grepl("is not a name R can use", out$report, fixed = TRUE)), info = name)
+    expect_identical(bl_values(out)$N_REP, 1000, info = name)
+  }
+  # A model it can use builds the runner's formula.
+  out <- bl_migrate(bl_job("%bootreg(model dead = age female, in=screen);"))
+  build <- grep("^model <- ", out$runner, value = TRUE)
+  expect_s3_class(eval(parse(text = sub("^model <- ", "", build)), bl_values(out)), "formula")
 })

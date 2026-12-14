@@ -65,6 +65,7 @@ if (utils::packageVersion("hvtiRbootstrap") < "0.9.8") {
        "rerun.", call. = FALSE)
 }
 
+# MIGRATE-BEGIN: bc-model
 # EDIT: the follow-up time and the event indicator.
 TIME <- "iv_dead"
 EVENT <- "dead"
@@ -72,22 +73,27 @@ EVENT <- "dead"
 # EDIT: the candidate pool, every form offered, before any is dropped. Screen
 # every form; the report groups them when it reads.
 POOL <- c("age", "female")
+# MIGRATE-END: bc-model
 
 # EDIT: the rows to screen, as in any job. DATASET and ANALYSIS_SET name the
 # data, WHERE keeps rows (for example quote(age >= 18)), ID names the patient
 # identifier and KEY the columns a row is unique on.
+# MIGRATE-BEGIN: bc-data
 DATASET <- "built"
+# MIGRATE-END: bc-data
 ANALYSIS_SET <- NULL
 WHERE <- NULL
 ID <- "ccfid"
 KEY <- ID
 
+# MIGRATE-BEGIN: bc-screen
 # EDIT: from YOUR .sas %bootreg call: resampl=, sle= and sls=. The seed makes
 # the run reproducible; the report prints it.
 N_REP <- 1000
 SLE <- 0.10
 SLS <- 0.05
 SEED <- 20260101
+# MIGRATE-END: bc-screen
 
 # EDIT: the base model. A Cox model has no intercept, so name a term the screen
 # carries; its row leaves the frequency table, and the report's spread check

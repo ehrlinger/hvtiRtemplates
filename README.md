@@ -216,7 +216,7 @@ Use your study's source and evidence filenames. `lst_path`, `log_path`, and
 It preserves the evidence files and refuses to overwrite either output.
 
 Migration supports the four descriptive jobs `dc-tables`, `dc-gfup`, `dc-trends`
-and `dc-eda`, and `ac`, `bd`, `bh`, `bl`, `br`, `hm`, `hp`, `hs-setup`, `hz`,
+and `dc-eda`, and `ac`, `bc`, `bd`, `bh`, `bl`, `br`, `hm`, `hp`, `hs-setup`, `hz`,
 `lg` and the six `lm` outcome and propensity jobs. Any other template still
 migrates as its scaffold, every `EDIT:` marker kept, with the evidence beside it
 for the port by hand.

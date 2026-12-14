@@ -73,8 +73,8 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 }
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
-\code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six \code{lm} model
-templates, the two \code{rm} templates, \code{mm}, \code{lg}, \code{bl}, \code{br} and \code{bh}, each interpreting its own source
+\code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{dc-stddiff}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six
+\code{lm} model templates, the two \code{rm} templates, \code{mm}, \code{lg}, \code{bl}, \code{br}, \code{bc} and \code{bh}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -156,6 +156,17 @@ candidate the DATA steps make migrates nothing, or leaves the model's
 markers.
 The \code{br} converter is \code{bl}'s for a \code{PROC=REG} call, which \code{bl} refuses, and
 ignores \verb{ORDER=}, as the macro does for any PROC but LOGISTIC.
+The \code{bc} converter is \code{bl}'s for a \code{PROC=PHREG} call. It reads the model
+statement \verb{MODEL <time>*<event>(0) = <candidates>} into the runner's \code{TIME},
+\code{EVENT} and \code{POOL}, and refuses any censoring value but 0 alone. An event
+the registered dataset does not hold as 0/1, or that holds no event, leaves
+the model's markers, as does a time it holds negative for some rows (PHREG
+leaves those rows out; \code{coxph()} keeps them). In \code{bl}, \code{br} and \code{bc} alike, a
+column SAS names but R cannot use in the runner's formula, such as \verb{_time}
+or \code{repeat}, leaves the model's markers. The report notes that PHREG's Breslow ties differ from
+\code{coxph()}'s Efron ties, and that PHREG enters a term on the score test where
+the runner enters it on the likelihood ratio.
+\code{BASE}, the term the report's spread check watches, stays the author's.
 The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call into the runner's
 \code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS} and a positive \code{SEED}, and into the
 report's \code{EXPECT_BOOT} and \code{PHASE_OF}. The replicates per chunk stay the
