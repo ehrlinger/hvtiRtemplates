@@ -55,7 +55,9 @@
 #' the three `lm-propensity_*` templates, reads one `PROC LOGISTIC` and
 #' fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
 #' `PREDICTORS` only when the `MODEL` lists plain column names with no
-#' selection, `CLASS` term, weighting or derivation in the job. The levels
+#' selection, `CLASS` term, weighting or derivation in the job, and no macro
+#' variable in its options, `EFFECT` statement or `CLASS _ALL_`. A PROC statement
+#' or statement made of a macro variable migrates nothing. The levels
 #' keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING`
 #' name SAS formatted values. An `lm` SAS filename names no qualifier, so
 #' pass one.
@@ -71,6 +73,9 @@
 #' in a few plain forms (`1/(t+1)`, `log(t+1)`, `t**2`), `STRUCTURE` from each
 #' step's `REPEATED` or `RANDOM` (steps that differ only there list each), and
 #' `VISIT`, `SLOPE` and `METHOD`; a job that pools imputations migrates nothing.
+#' When the fit names no AR(1) or UN `REPEATED` effect and no `RANDOM` slope,
+#' `TIME`, `TIME_TERMS` and `PREDICTORS` are filled with an `EDIT:` line each
+#' asking the author to confirm that `TIME` is the time.
 #' The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
 #' fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
 #' and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,

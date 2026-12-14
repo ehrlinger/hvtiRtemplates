@@ -130,7 +130,13 @@ test_that("PREDICTORS keeps the template's value whenever the MODEL list is not 
     conditional = c("data x; set est.built; if redo then female = 0; run;", "proc logistic data=x;",
                     "  model dead = age female;", "run;"),
     renamed = c("data x; set est.built(rename=(old=age)); run;", "proc logistic data=x;", "  model dead = age;", "run;"),
-    merged = c("data x; set est.built; merge extra; by ccfid; run;", "proc logistic data=x;", "  model dead = age;", "run;")
+    merged = c("data x; set est.built; merge extra; by ccfid; run;", "proc logistic data=x;", "  model dead = age;", "run;"),
+    # Options a macro variable sets may select the effects or drop the intercept.
+    option_macro = c("proc logistic data=x;", "  model dead = age female / &opts;", "run;"),
+    # _ALL_ makes every variable a category, the predictors among them.
+    class_all = c("proc logistic data=x;", "  class _all_;", "  model dead = age female;", "run;"),
+    # An EFFECT statement builds a MODEL effect that is not a column.
+    effect = c("proc logistic data=x;", "  effect spl = spline(age);", "  model dead = spl female;", "run;")
   )
   template <- grep("^PREDICTORS <- ", lm_template_region("binary"), value = TRUE)
   for (k in names(refusals)) {
@@ -157,7 +163,11 @@ test_that("a step nothing can migrate from leaves the whole region at the templa
     two_models = c("proc logistic data=x;", "  model dead = age;", "  model dead = age female;", "run;"),
     disagree = c("proc logistic data=x;", "  model dead = age;", "run;", "proc logistic data=x;",
                  "  model dead = age female;", "run;"),
-    dormant = c("%macro fit;", "proc logistic data=x;", "  model dead = age;", "run;", "%mend;")
+    dormant = c("%macro fit;", "proc logistic data=x;", "  model dead = age;", "run;", "%mend;"),
+    # A statement made of a macro variable may weight, subset or change the fit.
+    macro_statement = c("%let wt = weight w;", "proc logistic data=x;", "  model dead = age;", "  &wt;", "run;"),
+    # PROC LOGISTIC options a macro variable sets may subset the data or order the levels.
+    macro_head = c("proc logistic data=x &popts;", "  model dead = age;", "run;")
   )
   for (k in names(refused)) {
     out <- lm_migrate(refused[[k]])

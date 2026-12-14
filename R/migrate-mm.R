@@ -315,6 +315,7 @@
   fit <- steps[[1L]]
   # Each choice held for review gets a marker in the region and a row in the report.
   held <- character()
+  confirm_time <- NULL
   q <- function(x) encodeString(x, quote = '"')
   vec <- function(x) if (length(x) == 1L) q(x) else paste0("c(", paste(q(x), collapse = ", "), ")")
 
@@ -388,6 +389,20 @@
       predictors <- if (length(time$predictors)) vec(time$predictors) else "character()"
       region <- .region_set(region, "PREDICTORS", predictors, "from the SAS MODEL statement.")
     }
+    # With no AR(1) or UN REPEATED effect and no RANDOM slope, TIME is tied to the fit only as a MODEL effect,
+    # which a covariate entered both raw and transformed also is. TIME_TERMS and the covariates in PREDICTORS
+    # come from the same reading, so each filled one stays filled and the author confirms it. The lines go in
+    # after every .region_set, which strips EDIT: from the comments above the line it sets.
+    if (!length(stats::na.omit(vapply(steps, `[[`, "", "effect")))) {
+      confirm_time <- paste("the fit names no AR(1) or UN REPEATED effect and no RANDOM slope, so TIME was read as the",
+                            "MODEL effect the time transforms come from, which a covariate entered both raw and",
+                            "transformed also is")
+      for (name in setdiff(c("TIME", "TIME_TERMS", "PREDICTORS"), names(held))) {
+        at <- grep(paste0("^", name, " <- "), region)[[1L]]
+        region <- append(region, paste0("# EDIT: confirm ", name, " follows from TIME being the time: ", confirm_time, "."),
+                         at - 1L)
+      }
+    }
   }
 
   covariance <- vapply(steps, `[[`, "", "covariance")
@@ -449,6 +464,11 @@
   }
   unresolved <- rbind(unresolved, row(rep(NA_integer_, length(held)), names(held),
                                       paste0(names(held), " was not migrated: ", held, ".")))
+  if (!is.null(confirm_time)) {
+    confirm <- setdiff(c("TIME", "TIME_TERMS", "PREDICTORS"), names(held))
+    unresolved <- rbind(unresolved, row(rep(NA_integer_, length(confirm)), confirm,
+                                        paste0(confirm, " was migrated and needs confirming: ", confirm_time, ".")))
+  }
   tryCatch(parse(text = region), error = function(e) {
     stop("Generated mm-model region is not valid R: ", conditionMessage(e), call. = FALSE)
   })

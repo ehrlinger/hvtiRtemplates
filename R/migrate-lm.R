@@ -42,6 +42,10 @@
               nominal = FALSE, descending = FALSE, inexact = "", bad = "", options = "", class_vars = character(),
               statements = character())
   head <- low[[1L]]
+  if (grepl("&", head, fixed = TRUE)) {
+    out$bad <- "sets its PROC LOGISTIC options through a macro variable, which may subset the data or order the levels"
+    return(out)
+  }
   out$descending <- grepl("(^|\\s)desc(ending)?(\\s|$)", head)
   models <- which(startsWith(low, "model "))
   if (length(models) != 1L) {
@@ -76,6 +80,10 @@
     return(out)
   }
   others <- setdiff(low[-1L], low[models])
+  if (any(startsWith(others, "&"))) {
+    out$bad <- "has a statement made of a macro variable, which may weight, subset or change the fit"
+    return(out)
+  }
   by <- grep("^by\\b", others, value = TRUE)
   by_vars <- unlist(strsplit(trimws(sub("^by\\b", "", by)), "\\s+"))
   out$imputation <- "_imputation_" %in% by_vars
@@ -89,7 +97,7 @@
     s <- gsub("\\([^)]*\\)", " ", sub("/.*$", "", s))
     strsplit(trimws(s), "\\s+")[[1L]]
   }))
-  class_read <- all(grepl("^[a-z_][a-z0-9_]*$", class_vars))
+  class_read <- all(grepl("^[a-z_][a-z0-9_]*$", class_vars)) && !any(class_vars %in% c("_all_", "_numeric_", "_character_"))
   plain <- grepl("^[a-z][a-z0-9_]*$", effects) & make.names(effects) == effects
   out$effects <- effects
   out$class_vars <- sort(unique(class_vars))
@@ -98,12 +106,16 @@
     "the MODEL lists no effects"
   } else if (!all(plain)) {
     "the MODEL holds an effect that is not a plain column name: an interaction, a nested effect or a macro variable"
+  } else if (grepl("&", options, fixed = TRUE)) {
+    "the MODEL options are set through a macro variable, which may select the effects or drop the intercept"
   } else if (grepl("\\b(selection|include|start|stop|slentry|sle|slstay|sls)\\s*=", options)) {
     "the MODEL selects its effects (SELECTION= and the like), so its list is the candidates, not the model"
   } else if (grepl("\\bnoint\\b|\\boffset\\s*=", options) || any(grepl("^(weight|freq|strata|exact)\\b", others))) {
     "the step fits a model the template does not: NOINT, OFFSET=, WEIGHT, FREQ, STRATA or EXACT"
+  } else if (any(grepl("^effect\\b", others))) {
+    "an EFFECT statement builds a MODEL effect (a spline or polynomial) that is not a column of the dataset"
   } else if (!class_read) {
-    "a CLASS statement names its variables through a macro variable or a range, which the converter cannot read"
+    "a CLASS statement names its variables through a macro variable, a range or a list such as _ALL_, which the converter cannot read"
   } else if (any(effects %in% class_vars)) {
     "a predictor is in a CLASS statement, which SAS reads as categories and R reads as numbers unless it is a factor"
   } else if ("*" %in% derived || any(effects %in% derived)) {
