@@ -449,10 +449,11 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   report <- .migration_report(evidence, result, template$name, converter = !isFALSE(result$converter),
                               runner = if (!is.null(template$runner)) basename(template$runner$out))
   report_path <- sub("[.]qmd$", "-migration.md", template$out)
+  runner_lines <- if (!is.null(template$runner)) .replace_regions(template$runner$lines, runner_regions)
   outputs <- if (is.null(template$runner)) {
     .write_migration_pair(lines, report, template$out, report_path)
   } else {
-    .write_migration_files(list(lines, .replace_regions(template$runner$lines, runner_regions), report),
+    .write_migration_files(list(lines, runner_lines, report),
                            c(template$out, template$runner$out, report_path),
                            c("migration job", "migration runner", "migration report"))
   }
@@ -463,7 +464,53 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
       stop(conditionMessage(e), call. = FALSE)
     }
   )
+  if (!isTRUE(getOption("hvti.quiet"))) {
+    # The runner is part of what the migration writes, so its markers and code count with the job's.
+    message(.migration_summary(template$name, result, c(lines, runner_lines), basename(report_path),
+                               c(template$lines, template$runner$lines)))
+  }
   .open_in_editor(template$out)
+}
+
+# One line on what the migration carried, so a job left at the template's values is seen when it is
+# written, not when the author opens the report: a converter that refuses its model writes the job anyway.
+.migration_summary <- function(name, result, lines, report, template_lines) {
+  markers <- sum(grepl("EDIT:", lines, fixed = TRUE))
+  # The job's code lines, not its comments, set against the template's: a converter may keep a value's EDIT:
+  # marker, or add one, while it fills the value, so only the code says whether anything was written.
+  code <- function(x) {
+    x <- trimws(x)
+    x[nzchar(x) & !startsWith(x, "#") & !startsWith(x, "<!--")]
+  }
+  # Both ways, and as counts, so a line removed or repeated counts as well as one added; a line replaced is
+  # one added and one removed, and counts once.
+  job <- code(lines)
+  tpl <- code(template_lines)
+  tally <- table(factor(c(job, tpl)), factor(rep(c("job", "template"), c(length(job), length(tpl))),
+                                             levels = c("job", "template")))
+  diff <- if (nrow(tally)) tally[, "job"] - tally[, "template"] else 0L
+  changed <- max(sum(pmax(diff, 0L)), sum(pmax(-diff, 0L)))
+  left <- paste0(markers, " EDIT: marker", if (markers == 1L) "" else "s", " left; read ", report, ".")
+  if (isFALSE(result$converter)) {
+    return(paste0("migrate_job(): ", name, " has no converter, so the job is the template, with ", left))
+  }
+  translated <- nrow(result$translated)
+  unresolved <- nrow(result$unresolved)
+  # Some values come from the listing, the log or the dataset, not a SAS line.
+  if (!translated && changed) {
+    return(paste0("migrate_job(): ", name, " translated no item from the source but wrote ", changed,
+                  " line", if (changed == 1L) "" else "s",
+                  " of code from the evidence, with ", unresolved, " item", if (unresolved == 1L) "" else "s",
+                  " unresolved and ", left))
+  }
+  if (!translated) {
+    return(paste0("migrate_job(): nothing was carried from the source into ", name, ", so every value is the ",
+                  "template's: ", unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved, ", left))
+  }
+  # A translated record is one decision the converter took from the source, which may be SAS, R or Quarto,
+  # and several can share a line, so the count is of items, not lines.
+  paste0("migrate_job(): ", name, " carried ", translated, " translated item", if (translated == 1L) "" else "s",
+         ", with ", unresolved, " item", if (unresolved == 1L) "" else "s", " unresolved and ", left)
 }
 
 .migration_path <- function(path, root) {

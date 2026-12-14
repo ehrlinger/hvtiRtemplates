@@ -169,6 +169,22 @@
     return(refuse(paste("The job holds more than one PROC HAZARD block, and which one this job replaces is the",
                         "author's choice, so the model was not migrated.")))
   }
+  # A %hazpred step on this fit, the digital nomogram a SAS hz job printed after its fit, translates to a grid and
+  # predict(fit, ...) for survival and hazard. The template draws that nomogram itself, at HORIZONS, so it does not
+  # stop the fit from migrating. HORIZONS has no EDIT: marker of its own, so the model region gets one, with the
+  # SAS grid's times as the translator read them, since they are in the SAS job's unit and HORIZONS is in TIME's.
+  hazpred <- NULL
+  on_fit <- function(x) is.call(x) && identical(x[[1L]], as.name("predict")) && identical(x[[2L]], as.name("fit"))
+  if (setequal(extra, c("grid", "pred", "pred_haz")) && on_fit(job$calls$pred) && on_fit(job$calls$pred_haz)) {
+    ignored <- rbind(ignored, row(NA_integer_, "PROC HAZPRED",
+                                  paste("The nomogram a %hazpred step printed from this fit. The template's nomogram gives",
+                                        "it at HORIZONS; set HORIZONS to the times the SAS grid printed.")))
+    extra <- character()
+    times <- .hz_grid_times(job$calls$grid)
+    hazpred <- c("# EDIT: the SAS job's %hazpred nomogram printed at the times below, in its own unit. Set HORIZONS,",
+                 "# which takes TIME's unit, to match, or say why the R job differs:",
+                 paste0("#   ", if (is.null(times)) "(the translator's grid gave no times; read them in the SAS job)" else times))
+  }
   if (length(extra)) {
     return(refuse(paste0("The translator emitted more than one fit's data, status and model (", paste(extra, collapse = ", "),
                          "): a %repeat expansion, a PROC HAZPRED block or a step it will not translate. An hz job is one ",
@@ -214,6 +230,7 @@
   model <- c(
     "# Model phases and fixed parameters, migrated from the SAS PARMS statement.",
     if (carried) c("# EDIT: review these SAS constructs, which the translator did not carry, before fitting:", notes),
+    hazpred,
     if (length(conserve)) c(paste0("# EDIT: the SAS job fits with ", conserve, " (NOCONSERVE), and the deterministic"),
                             "# fit below uses conserve = TRUE. Change that fit to match, or say why it differs."),
     "phases <- list(",
@@ -329,4 +346,15 @@
     })
   }
   result(regions, row(block, text[block], "Read by TemporalHazard::hzr_translate_sas() into the hazard() model."))
+}
+
+# The times a translated %hazpred grid predicts at: the grid's final time column, evaluated as the hp
+# converter evaluates it, so a DATA step that loops over months and divides gives years, not the loop's values.
+# The translator's expression is kept when it gives exactly those times, else the times are written out. NULL
+# when the grid cannot be evaluated.
+.hz_grid_times <- function(grid) {
+  evaluated <- .hp_eval_grid(grid)
+  if (is.null(evaluated)) return(NULL)
+  if (!is.null(evaluated$expression)) return(paste(deparse(evaluated$expression, width.cutoff = 500L), collapse = " "))
+  paste0("c(", paste(.hp_number(evaluated$time), collapse = ", "), ")")
 }

@@ -218,6 +218,45 @@ test_that("hz reads a block that opens on the %hazard( line or continues with da
   }
 })
 
+test_that("hz migrates the fit of a job that prints a %hazpred nomogram after it", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # The digital nomogram a SAS hz job prints from its fit. It once stopped the whole model from
+  # migrating, leaving every value at the template's default; the template draws it at HORIZONS.
+  nomogram <- c(
+    "data dig;",
+    "do years=30/365.2425,3/12,6/12,1 to 6 by 1; output; end;",
+    "%hazpred(proc hazpred data=dig inhaz=out.hzdead out=dig; time years;);",
+    "proc print d; var years _surviv _hazard; run;"
+  )
+  out <- hz_migrate(c(three_phase, nomogram))
+  env <- hz_choices(out$job)
+  expect_identical(names(env$phases), c("early", "constant", "late"))
+  expect_equal(env$theta0, c(log(0.05), log(0.25), 1.2, 0, log(0.002), log(1e-4), log(1), 1, 1, 2.5))
+  ignored <- hz_report_section(out$report, "Ignored")
+  expect_true(any(grepl("text=PROC HAZPRED; reason=The nomogram", ignored, fixed = TRUE)))
+  expect_false(any(grepl("not migrated", out$report, fixed = TRUE)))
+  # HORIZONS stays the author's, with an EDIT: line that gives the SAS grid's times in its own unit.
+  model <- hz_region(out$job, "hz-model")
+  at <- grep("%hazpred nomogram printed at the times below", model, fixed = TRUE)
+  expect_length(at, 1L)
+  expect_match(model[[at + 2L]], "30/365.2425, 3/12, 6/12, seq(1, 6, by = 1)", fixed = TRUE)
+})
+
+test_that("hz gives a %hazpred grid's prediction times, not its DATA step's loop values", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # The loop runs over months; the grid predicts at years.
+  nomogram <- c(
+    "data dig;",
+    "do months=1,3,6,12,60; years=months/12; output; end;",
+    "%hazpred(proc hazpred data=dig inhaz=out.hzdead out=dig; time years;);"
+  )
+  model <- hz_region(hz_migrate(c(three_phase, nomogram))$job, "hz-model")
+  at <- grep("%hazpred nomogram printed at the times below", model, fixed = TRUE)
+  expect_length(at, 1L)
+  times <- eval(parse(text = sub("^#[[:space:]]+", "", model[[at + 2L]])))
+  expect_equal(times, c(1, 3, 6, 12, 60) / 12)
+})
+
 test_that("hz refuses a %repeat job and keeps the translator's quoted step out of the report", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(c(

@@ -72,6 +72,25 @@ test_that("a %BOOTREG call fills the runner's model, data and screen and the rep
   expect_true(any(grepl("^Runner: bl[.]dead[.]screen[.]runner[.]R", out$report)))
 })
 
+test_that("the migration summary counts the runner's EDIT: markers with the report's", {
+  root <- migration_study_fixture()
+  path <- file.path(root, "analyses", "bl.dead.screen.sas")
+  writeLines(bl_job("%bootreg(model dead = age female bmi, in=screen, resampl=500, sle=0.2, sls=0.1, seed=17);"), path)
+  said <- character()
+  job <- withCallingHandlers(migrate_job(path, "dead", "screen", prefix = "bl", root = root), message = function(m) {
+    if (startsWith(conditionMessage(m), "migrate_job():")) said <<- conditionMessage(m)
+    invokeRestart("muffleMessage")
+  })
+  markers <- function(file) sum(grepl("EDIT:", readLines(file, warn = FALSE), fixed = TRUE))
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  expect_gt(markers(runner), 0L)
+  expect_match(said, paste0(" ", markers(job) + markers(runner), " EDIT: markers left"), fixed = TRUE)
+  # The report's Translated section is the count the line gives, as items, not SAS lines.
+  report <- readLines(sub("[.]qmd$", "-migration.md", job), warn = FALSE)
+  n <- length(grep("^- line=", bl_section(report, "Translated")))
+  expect_match(said, paste0("bl carried ", n, " translated item", if (n == 1L) "," else "s,"), fixed = TRUE)
+})
+
 test_that("an omitted setting takes the macro's default, and a clock seed keeps the runner's", {
   out <- bl_migrate(bl_job("%bootreg(model dead = age, in=screen);"))
   env <- bl_values(out)
