@@ -90,9 +90,9 @@ test_that("migrate_job says in one line what it carried, and when it carried not
                        "hz.dead.hz-migration.md", template)
   }
   expect_identical(sum_line(c(7L, 28L, 12L)), paste0("migrate_job(): hz carried 7 SAS lines, with 28 items unresolved ",
-                                                      "and 12 ", tok, " markers left; read hz.dead.hz-migration.md."))
+                                                     "and 12 ", tok, " markers left; read hz.dead.hz-migration.md."))
   expect_identical(sum_line(c(1L, 1L, 1L)), paste0("migrate_job(): hz carried 1 SAS line, with 1 item unresolved ",
-                                                    "and 1 ", tok, " marker left; read hz.dead.hz-migration.md."))
+                                                   "and 1 ", tok, " marker left; read hz.dead.hz-migration.md."))
   # A converter that refused its model writes the job anyway, so the line says nothing was carried.
   expect_match(sum_line(c(0L, 35L, 18L)), "nothing was carried from the SAS into hz, so every value is the template's",
                fixed = TRUE)
