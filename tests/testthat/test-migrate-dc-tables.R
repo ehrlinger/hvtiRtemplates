@@ -103,6 +103,17 @@ test_that("dc-tables flags a heading that reads as variables commented out", {
   expect_true(any(grepl("[heading] x1: reads as variables", report, fixed = TRUE)))
 })
 
+test_that("dc-tables keeps a lower-case heading with nothing dropped before it as the author's label", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* demographics */ age bmi /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  expect_false(any(grepl("reads as variables", c(readLines(out), readLines(sub("[.]qmd$", "-migration.md", out))),
+                         fixed = TRUE)))
+})
+
 test_that("dc-tables migrates desc_tab groups and types", {
   root <- migration_study_fixture("dc-tables")
   out <- tables_migrate(root)

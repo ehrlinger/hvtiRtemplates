@@ -235,8 +235,11 @@ test_that("hz migrates the fit of a job that prints a %hazpred nomogram after it
   ignored <- hz_report_section(out$report, "Ignored")
   expect_true(any(grepl("text=PROC HAZPRED; reason=The nomogram", ignored, fixed = TRUE)))
   expect_false(any(grepl("not migrated", out$report, fixed = TRUE)))
-  # HORIZONS stays the author's: the SAS grid's times are in its own unit.
-  expect_true(any(grepl("^HORIZONS <- ", out$job)))
+  # HORIZONS stays the author's, with an EDIT: line that gives the SAS grid's times in its own unit.
+  model <- hz_region(out$job, "hz-model")
+  at <- grep("%hazpred nomogram printed at the times below", model, fixed = TRUE)
+  expect_length(at, 1L)
+  expect_match(model[[at + 2L]], "30/365.2425, 3/12, 6/12, seq(1, 6, by = 1)", fixed = TRUE)
 })
 
 test_that("hz refuses a %repeat job and keeps the translator's quoted step out of the report", {

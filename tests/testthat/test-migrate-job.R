@@ -102,6 +102,18 @@ test_that("migrate_job says in one line what it carried, and when it carried not
   expect_match(sum_line(c(0L, 2L, 1L), filled), "hz carried no SAS line but wrote 1 line of code from the evidence",
                fixed = TRUE)
   expect_match(sum_line(c(0L, 2L, 1L), c(template, "# A note the converter added.")), "nothing was carried", fixed = TRUE)
+  # A code line removed counts too.
+  expect_match(sum_line(c(0L, 2L, 1L), "# The dataset."), "hz carried no SAS line but wrote 1 line", fixed = TRUE)
+})
+
+test_that("options(hvti.quiet = TRUE) silences the migration summary", {
+  root <- tempfile("migrate-quiet-")
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Quiet", study_tracker_id = 1L, renv = FALSE))
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  src <- file.path(root, "00_datasets", "mi.dead.sas")
+  writeLines(c("proc lifetest data=built;", "run;"), src)
+  withr::local_options(hvti.quiet = TRUE)
+  expect_no_message(migrate_job(path = src, subject = "dead", type = "eda"), message = "migrate_job()")
 })
 
 test_that("optional evidence must exist when supplied", {

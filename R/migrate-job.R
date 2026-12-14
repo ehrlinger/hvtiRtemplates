@@ -463,7 +463,9 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
       stop(conditionMessage(e), call. = FALSE)
     }
   )
-  message(.migration_summary(template$name, result, lines, basename(report_path), template$lines))
+  if (!isTRUE(getOption("hvti.quiet"))) {
+    message(.migration_summary(template$name, result, lines, basename(report_path), template$lines))
+  }
   .open_in_editor(template$out)
 }
 
@@ -477,7 +479,14 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
     x <- trimws(x)
     x[nzchar(x) & !startsWith(x, "#") & !startsWith(x, "<!--")]
   }
-  changed <- length(setdiff(code(lines), code(template_lines)))
+  # Both ways, and as counts, so a line removed or repeated counts as well as one added; a line replaced is
+  # one added and one removed, and counts once.
+  job <- code(lines)
+  tpl <- code(template_lines)
+  tally <- table(factor(c(job, tpl)), factor(rep(c("job", "template"), c(length(job), length(tpl))),
+                                             levels = c("job", "template")))
+  diff <- if (nrow(tally)) tally[, "job"] - tally[, "template"] else 0L
+  changed <- max(sum(pmax(diff, 0L)), sum(pmax(-diff, 0L)))
   left <- paste0(markers, " EDIT: marker", if (markers == 1L) "" else "s", " left; read ", report, ".")
   if (isFALSE(result$converter)) {
     return(paste0("migrate_job(): ", name, " has no converter, so the job is the template, with ", left))
