@@ -78,7 +78,8 @@ lm_study <- function(.local_envir = parent.frame(), data = lm_data()) {
 # Scaffold the `qualifier` job in a fresh study, work its EDIT: markers, and
 # render it through Quarto, or, with `render = FALSE`, evaluate its chunks in
 # this session (lm_eval_job).
-lm_render_fixture <- function(qualifier, data = NULL, render = TRUE, choices = character(), .local_envir = parent.frame()) {
+lm_render_fixture <- function(qualifier, data = NULL, render = TRUE, choices = character(), id_key = NULL,
+                              .local_envir = parent.frame()) {
   root <- tempfile("lm-study-")
   withr::defer(unlink(root, recursive = TRUE), envir = .local_envir)
   d <- if (is.null(data)) lm_data() else data
@@ -86,6 +87,11 @@ lm_render_fixture <- function(qualifier, data = NULL, render = TRUE, choices = c
   suppressMessages(hvtiRutilities::study_setup(
     root, study = "Synthetic lm study", study_tracker_id = 42L, renv = FALSE
   ))
+  # A fixed patient-ID key makes the saved file the same on every run (see test-id-digest.R).
+  if (!is.null(id_key)) {
+    dir.create(file.path(root, ".hvti"), showWarnings = FALSE)
+    writeLines(id_key, file.path(root, ".hvti", "id_key"))
+  }
   utils::write.csv(d, file.path(root, "00_datasets", "built.csv"), row.names = FALSE)
   suppressMessages(hvtiRutilities::register_data(
     root = root, file = "built.csv", role = "study", population = "Synthetic cohort"

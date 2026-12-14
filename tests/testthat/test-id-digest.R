@@ -12,6 +12,12 @@ bytes_hold <- function(bytes, value) {
   any(vapply(patterns, function(p) length(grepRaw(p, bytes, fixed = TRUE)) > 0L, logical(1L)))
 }
 
+# The MRN scans search a saved file for each MRN's 4-byte integer encoding, which turns up by chance
+# about once in 175 runs of the two scans when the bytes change from run to run. They change
+# with the study's patient-ID key, made at random for each new study, so the scans fix the key: the
+# file then comes out the same on every run, and a scan that passes keeps passing.
+fixed_id_key <- strrep("3c9e", 16L)
+
 rds_bytes <- function(path) {
   con <- gzfile(path, "rb")
   on.exit(close(con))
@@ -118,7 +124,7 @@ test_that("a rendered lm-binary keyed on MRN saves no MRN anywhere in the file",
   d$MRN <- 73500000L + d$ccfid
   d$ccfid <- NULL
   d$id <- NULL
-  out <- lm_render_fixture("binary", data = d)
+  out <- lm_render_fixture("binary", data = d, id_key = fixed_id_key)
   path <- file.path(hvtiRutilities::study_dir("estimates", out$root), "outcome-analysis", "lm-binary.rds")
   expect_true(file.exists(path))
   saved <- readRDS(path)
@@ -146,7 +152,7 @@ test_that("a rendered rm-linear keyed on MRN saves no MRN anywhere in the file",
   d$MRN <- 73500000L + d$ccfid
   d$ccfid <- NULL
   d$id <- NULL
-  out <- rm_render_fixture("linear", data = d)  # nolint: object_usage_linter.
+  out <- rm_render_fixture("linear", data = d, id_key = fixed_id_key)  # nolint: object_usage_linter.
   path <- file.path(hvtiRutilities::study_dir("estimates", out$root), "outcome-analysis", "rm-linear.rds")
   expect_true(file.exists(path))
   saved <- readRDS(path)
