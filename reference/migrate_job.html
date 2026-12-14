@@ -191,7 +191,9 @@ The <code>lm</code> converter, for <code>lm-binary</code>, <code>lm-ordinal</cod
 the three <code>lm-propensity_*</code> templates, reads one <code>PROC LOGISTIC</code> and
 fills the response, <code>IMPUTATION</code> from <code>BY _IMPUTATION_</code>, and
 <code>PREDICTORS</code> only when the <code>MODEL</code> lists plain column names with no
-selection, <code>CLASS</code> term, weighting or derivation in the job. The levels
+selection, <code>CLASS</code> term, weighting or derivation in the job, and no macro
+variable in its options, <code>EFFECT</code> statement or <code>CLASS _ALL_</code>. A PROC statement
+or statement made of a macro variable migrates nothing. The levels
 keep their <code>EDIT:</code> markers, since <code>event=</code>, <code>ref=</code> and <code>DESCENDING</code>
 name SAS formatted values. An <code>lm</code> SAS filename names no qualifier, so
 pass one.
@@ -207,6 +209,9 @@ The <code>mm</code> converter reads <code>PROC MIXED</code> the same way, and fi
 in a few plain forms (<code>1/(t+1)</code>, <code>log(t+1)</code>, <code>t**2</code>), <code>STRUCTURE</code> from each
 step's <code>REPEATED</code> or <code>RANDOM</code> (steps that differ only there list each), and
 <code>VISIT</code>, <code>SLOPE</code> and <code>METHOD</code>; a job that pools imputations migrates nothing.
+When the fit names no AR(1) or UN <code>REPEATED</code> effect and no <code>RANDOM</code> slope,
+<code>TIME</code>, <code>TIME_TERMS</code> and <code>PREDICTORS</code> are filled with an <code>EDIT:</code> line each
+asking the author to confirm that <code>TIME</code> is the time.
 The <code>lg</code> converter reads the job's <code>%LOGIT</code> and <code>%LOGITGR</code> calls and
 fills <code>EVENT</code>, <code>LINK</code> (<code>COX=</code>), <code>TIME</code> (<code>INTERVAL=</code>, under <code>COX=1</code> only)
 and the <code>name</code>, <code>kind</code> and <code>groups</code> of each covariate in <code>VARIABLES</code>,

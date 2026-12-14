@@ -141,28 +141,33 @@ review. The `lm` converter, for `lm-binary`, `lm-ordinal`, `lm-nominal`
 and the three `lm-propensity_*` templates, reads one `PROC LOGISTIC` and
 fills the response, `IMPUTATION` from `BY _IMPUTATION_`, and
 `PREDICTORS` only when the `MODEL` lists plain column names with no
-selection, `CLASS` term, weighting or derivation in the job. The levels
-keep their `EDIT:` markers, since `event=`, `ref=` and `DESCENDING` name
-SAS formatted values. An `lm` SAS filename names no qualifier, so pass
-one. The `rm` converter, for `rm-linear` and `rm-balancing_continuous`,
-reads one `PROC REG` or `PROC GLM` as the `lm` converter reads
-`PROC LOGISTIC`: it fills `OUTCOME` from the `MODEL` response,
-`PREDICTORS` when the `MODEL` lists plain master columns, and
-`IMPUTATION` from `BY _IMPUTATION_`. A response the job's DATA step
-makes as [`log()`](https://rdrr.io/r/base/Log.html) of a column, in one
-plain assignment in the dataset the fit reads, migrates as that column
-with `RESPONSE_SCALE` `"log"`. Any other derived response keeps its
-`EDIT:` marker. Pass the qualifier. The `mm` converter reads
+selection, `CLASS` term, weighting or derivation in the job, and no
+macro variable in its options, `EFFECT` statement or `CLASS _ALL_`. A
+PROC statement or statement made of a macro variable migrates nothing.
+The levels keep their `EDIT:` markers, since `event=`, `ref=` and
+`DESCENDING` name SAS formatted values. An `lm` SAS filename names no
+qualifier, so pass one. The `rm` converter, for `rm-linear` and
+`rm-balancing_continuous`, reads one `PROC REG` or `PROC GLM` as the
+`lm` converter reads `PROC LOGISTIC`: it fills `OUTCOME` from the
+`MODEL` response, `PREDICTORS` when the `MODEL` lists plain master
+columns, and `IMPUTATION` from `BY _IMPUTATION_`. A response the job's
+DATA step makes as [`log()`](https://rdrr.io/r/base/Log.html) of a
+column, in one plain assignment in the dataset the fit reads, migrates
+as that column with `RESPONSE_SCALE` `"log"`. Any other derived response
+keeps its `EDIT:` marker. Pass the qualifier. The `mm` converter reads
 `PROC MIXED` the same way, and fills `ID` from `SUBJECT=`, `TIME` and
 `TIME_TERMS` from time transforms the DATA step makes in a few plain
 forms (`1/(t+1)`, `log(t+1)`, `t**2`), `STRUCTURE` from each step's
 `REPEATED` or `RANDOM` (steps that differ only there list each), and
 `VISIT`, `SLOPE` and `METHOD`; a job that pools imputations migrates
-nothing. The `lg` converter reads the job's `%LOGIT` and `%LOGITGR`
-calls and fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under
-`COX=1` only) and the `name`, `kind` and `groups` of each covariate in
-`VARIABLES`, taking the macros' defaults for an omitted argument. The
-window, `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
+nothing. When the fit names no AR(1) or UN `REPEATED` effect and no
+`RANDOM` slope, `TIME`, `TIME_TERMS` and `PREDICTORS` are filled with an
+`EDIT:` line each asking the author to confirm that `TIME` is the time.
+The `lg` converter reads the job's `%LOGIT` and `%LOGITGR` calls and
+fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under `COX=1` only)
+and the `name`, `kind` and `groups` of each covariate in `VARIABLES`,
+taking the macros' defaults for an omitted argument. The window,
+`INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
 markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
 covariate the job derives before calibrating migrate nothing. A template
 with a companion runner (`bl`, `bh`, `br`, `bc`, `hm`) gets its runner
