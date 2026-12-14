@@ -93,14 +93,15 @@ The migrated job path, invisibly. The report is written beside it.
 
 A converter is available for `dc-tables`, `dc-gfup`, `dc-trends`,
 `dc-eda`, `dc-general`, `ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the
-six `lm` model templates, the two `rm` templates, `lg`, `bl`, `br` and
-`bh`, each interpreting its own source choices; choices the interpreter
-does not recognize remain for review. The `ac` converter reads the job's
-`%KAPLAN` calls and fills `TIME` and `EVENT` (`INTERVAL=`, `EVENT=`),
-`STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY` (`PEVENT=`), the
-reporting times when the calls report at `REPINTS=`, and `DATASET` from
-`IN=` or the DATA step's one plain `SET`. The DATA steps themselves are
-left for review. The `hz` converter reads PROC HAZARD through
+six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`
+and `bh`, each interpreting its own source choices; choices the
+interpreter does not recognize remain for review. The `ac` converter
+reads the job's `%KAPLAN` calls and fills `TIME` and `EVENT`
+(`INTERVAL=`, `EVENT=`), `STRATA` (`STRATIFY=`), `CLEVEL`, `EVENT_ONLY`
+(`PEVENT=`), the reporting times when the calls report at `REPINTS=`,
+and `DATASET` from `IN=` or the DATA step's one plain `SET`. The DATA
+steps themselves are left for review. The `hz` converter reads PROC
+HAZARD through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the phases, their fixed sets,
 `theta0`, `TIME`, `EVENT` and an `LCENSOR` start. It leaves the response
@@ -151,15 +152,21 @@ reads one `PROC REG` or `PROC GLM` as the `lm` converter reads
 makes as [`log()`](https://rdrr.io/r/base/Log.html) of a column, in one
 plain assignment in the dataset the fit reads, migrates as that column
 with `RESPONSE_SCALE` `"log"`. Any other derived response keeps its
-`EDIT:` marker. Pass the qualifier. The `lg` converter reads the job's
-`%LOGIT` and `%LOGITGR` calls and fills `EVENT`, `LINK` (`COX=`), `TIME`
-(`INTERVAL=`, under `COX=1` only) and the `name`, `kind` and `groups` of
-each covariate in `VARIABLES`, taking the macros' defaults for an
-omitted argument. The window, `INTERVAL`, and each covariate's chosen
-scale keep their `EDIT:` markers. Calls that disagree, a Gompertz link,
-a `BY=` group, or a covariate the job derives before calibrating migrate
-nothing. A template with a companion runner (`bl`, `bh`, `br`, `bc`,
-`hm`) gets its runner too, as from
+`EDIT:` marker. Pass the qualifier. The `mm` converter reads
+`PROC MIXED` the same way, and fills `ID` from `SUBJECT=`, `TIME` and
+`TIME_TERMS` from time transforms the DATA step makes in a few plain
+forms (`1/(t+1)`, `log(t+1)`, `t**2`), `STRUCTURE` from each step's
+`REPEATED` or `RANDOM` (steps that differ only there list each), and
+`VISIT`, `SLOPE` and `METHOD`; a job that pools imputations migrates
+nothing. The `lg` converter reads the job's `%LOGIT` and `%LOGITGR`
+calls and fills `EVENT`, `LINK` (`COX=`), `TIME` (`INTERVAL=`, under
+`COX=1` only) and the `name`, `kind` and `groups` of each covariate in
+`VARIABLES`, taking the macros' defaults for an omitted argument. The
+window, `INTERVAL`, and each covariate's chosen scale keep their `EDIT:`
+markers. Calls that disagree, a Gompertz link, a `BY=` group, or a
+covariate the job derives before calibrating migrate nothing. A template
+with a companion runner (`bl`, `bh`, `br`, `bc`, `hm`) gets its runner
+too, as from
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md),
 written with the job and refused with it if either already exists. The
 `hm` runner is written as the template ships it, with its `EDIT:`
