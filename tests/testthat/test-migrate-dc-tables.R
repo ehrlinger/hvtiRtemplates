@@ -45,7 +45,12 @@ test_that("dc-tables blocks local DATA-step filters and transformed measurements
   env <- new.env()
   eval(parse(text = c(tables_region(out, "dc-tables-data"), tables_region(out, "dc-tables-config"))), env)
   expect_true(is.na(env$DATASET))
-  expect_identical(env$CONTINUOUS, character())
+  # Nothing mapped declares no row, so all three buckets are NULL and the template classifies from the data;
+  # empty vectors would declare none and the template would refuse the GROUPS rows.
+  expect_null(env$CONTINUOUS)
+  expect_null(env$BINARY)
+  expect_null(env$CATEGORICAL)
+  expect_true(all(c("CONTINUOUS", "BINARY", "CATEGORICAL") %in% ls(env)))
   # Nothing mapped, so nothing about the comparison is claimed either.
   expect_identical(env$COMPARE, "none")
   expect_identical(env$CONTINUOUS_STAT, "median")
@@ -60,6 +65,28 @@ test_that("dc-tables blocks local DATA-step filters and transformed measurements
   # after the reset to "compare", so it no longer says the statistic is both.
   expect_true(any(grepl("MANUSCRIPT_LAYOUT: compare", report, fixed = TRUE)))
   expect_false(any(grepl("CONTINUOUS_STAT is both", report, fixed = TRUE)))
+})
+
+test_that("dc-tables drops a heading with no variables after it, as SAS's macro processor did", {
+  root <- migration_study_fixture("dc-tables")
+  # A section heading over subsections, and a subsection whose variables are commented out.
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* Measures */",
+    "                  /* Size */ age bmi",
+    "                  /* Retired */ /* iv_dead */",
+    "                  /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(Size = c("age", "bmi"), `Follow-up` = "iv_dead"))
+  expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  # Three headings had nothing after them: Measures, Retired, and the commented list read as a heading.
+  expect_true(any(grepl("[heading] x3: no variables", report, fixed = TRUE)))
+  # The report carries no comment text.
+  expect_false(any(grepl("Measures|Retired", report)))
 })
 
 test_that("dc-tables migrates desc_tab groups and types", {
@@ -329,7 +356,7 @@ test_that("dc-tables names an unclosed group heading instead of misparsing it", 
     expect_error(.dc_tables_groups(varlist), "not closed", fixed = TRUE)
   }
   # A `/*` inside a closed heading is heading text, because SAS comments do not nest.
-  expect_identical(.dc_tables_groups("/* D /* x */ age"), list(`D /* x` = "age"))
+  expect_identical(.dc_tables_groups("/* D /* x */ age"), structure(list(`D /* x` = "age"), dropped = 0L))
 })
 
 test_that("dc-tables reports an empty RTF reference without failing migration", {

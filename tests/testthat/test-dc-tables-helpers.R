@@ -228,4 +228,10 @@ test_that("GROUPS NULL reports the ODS list's columns the data has, in the data'
   expect_identical(run(d, mine)$groups, mine)
   expect_error(run(d, c("age", "female")), "GROUPS must be NULL")
   expect_error(run(d, list(c("age"))), "GROUPS must be NULL")
+  # Columns a study names by hand with nothing recorded stop the table together, all named, not one per render.
+  d$grp <- NA_integer_
+  expect_error(run(d, list(Mine = c("AGE", "female"), Other = c("grp", "not_listed"))),
+               "GROUPS names 2 columns with no values in this dataset: AGE, grp.", fixed = TRUE)
+  expect_error(run(d, list(Mine = c("AGE", "female"))), "GROUPS names 1 column with no values in this dataset: AGE.",
+               fixed = TRUE)
 })

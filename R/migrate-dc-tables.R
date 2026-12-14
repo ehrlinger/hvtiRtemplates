@@ -35,6 +35,13 @@
   record <- function(line, text, reason) data.frame(line = line, text = text, reason = reason)
   for (i in seq_along(calls)) {
     parsed <- .dc_tables_groups(args[[i]]$varlist)
+    if (attr(parsed, "dropped") > 0L) {
+      translated <- rbind(translated, record(
+        calls[[i]]$start, paste0("[heading] x", attr(parsed, "dropped"), ": no variables"),
+        paste("A /* heading */ with no variable after it, such as a section over subsections or a list commented out.",
+              "SAS removes comments from a macro argument, so %desc_tab printed nothing for it; it is left out of GROUPS.")
+      ))
+    }
     for (group in names(parsed)) {
       variables <- parsed[[group]]
       others <- unlist(groups[setdiff(names(groups), group)], use.names = FALSE)
@@ -254,7 +261,9 @@
     unresolved <- rbind(unresolved, translated)
     translated <- translated[FALSE, ]
     selection$dataset <- NA_character_
-    buckets$continuous <- binary <- categorical <- character()
+    # Nothing is mapped, so no row is declared: NULL buckets let the template classify every row from the
+    # data. Empty vectors would declare no row at all, and the template refuses a GROUPS row no bucket holds.
+    buckets$continuous <- binary <- categorical <- NULL
     by <- ""
     compare <- "none"
     continuous_stat <- "median"
@@ -263,6 +272,7 @@
   }
   quote_r <- function(x) encodeString(x, quote = '"')
   vector_r <- function(x) if (length(x)) paste0("c(", paste(quote_r(x), collapse = ", "), ")") else "character(0)"
+  bucket_r <- function(x) if (is.null(x)) "NULL" else vector_r(x)
   group_lines <- vapply(names(groups), function(name) {
     key <- if (identical(make.names(name), name)) name else encodeString(name, quote = "`")
     paste0("  ", key, " = ", vector_r(groups[[name]]))
@@ -275,8 +285,8 @@
   config <- c(
     paste0("BY <- ", if (nzchar(by)) quote_r(by) else "NULL"),
     "GROUPS <- list(", group_lines, ")",
-    paste0("CONTINUOUS <- ", vector_r(buckets$continuous)),
-    paste0("BINARY <- ", vector_r(binary)), paste0("CATEGORICAL <- ", vector_r(categorical)),
+    paste0("CONTINUOUS <- ", bucket_r(buckets$continuous)),
+    paste0("BINARY <- ", bucket_r(binary)), paste0("CATEGORICAL <- ", bucket_r(categorical)),
     paste0("COMPARE <- ", quote_r(compare)), paste0("CONTINUOUS_STAT <- ", quote_r(continuous_stat)),
     paste0("PERCENTILES <- c(", paste(percentiles, collapse = ", "), ")"),
     "ABBREVIATIONS <- character(0)", 'WORD_FILE <- "dc-tables.docx"',
@@ -341,9 +351,18 @@
   # The helper deliberately rejects duplicate headings within a single input.
   starts <- gregexpr("(?s)/\\*.*?\\*/", varlist, perl = TRUE)[[1L]]
   groups <- list()
+  dropped <- 0L
   for (i in seq_along(starts)) {
     end <- if (i < length(starts)) starts[[i + 1L]] - 1L else nchar(varlist)
-    parsed <- .sas_grouped_vars(substr(varlist, starts[[i]], end))
+    segment <- substr(varlist, starts[[i]], end)
+    # SAS's macro processor strips a comment from a macro argument before %desc_tab reads it, so a heading
+    # with no names after it, such as a section heading over subsections or a list commented out, printed
+    # nothing. It is dropped, as SAS dropped it, and counted for the report.
+    if (!nzchar(trimws(sub("(?s)^/\\*.*?\\*/", "", segment, perl = TRUE)))) {
+      dropped <- dropped + 1L
+      next
+    }
+    parsed <- .sas_grouped_vars(segment)
     group <- names(parsed)[[1L]]
     variables <- tolower(parsed[[1L]])
     if (!length(variables) || any(!grepl("^[a-z_][a-z0-9_]*$", variables))) {
@@ -351,7 +370,7 @@
     }
     groups[[group]] <- c(groups[[group]], variables)
   }
-  groups
+  structure(groups, dropped = dropped)
 }
 
 .dc_tables_dataset <- function(root, input) {
