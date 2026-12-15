@@ -119,10 +119,11 @@ differently:
   `TARGET`.
 - `nb-boostmtree_explain`: `N_VIMP`, the importance runs on each saved
   fit, and `EFFECT_VARIABLES` for the partial effects. Left `NULL`, it
-  draws the six predictors whose main effect or interaction with time
-  cleared its noise band in the most runs, so a predictor whose only
-  signal is its change over time is not left out. Its importance
-  permutes the predictors of the saved fits; it refits nothing.
+  draws the `N_EFFECTS` (six by default) predictors whose main effect or
+  interaction with time cleared its noise band in the most runs, so a
+  predictor whose only signal is its change over time is not left out.
+  Its importance permutes the predictors of the saved fits; it refits
+  nothing.
 
 Each template’s `edit-study-choices` chunk explains its own.
 
