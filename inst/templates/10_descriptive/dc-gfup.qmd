@@ -247,7 +247,8 @@ ECHO_COUNT <- NULL
 # measures the new valve; an echo on the event day is kept.
 ECHO_BY <- NULL
 # EDIT: TRUE draws each patient's percentage of potential follow-up, per panel
-# and for echo, for the patients still alive with no event.
+# and for echo: for patients alive at last follow-up on a death panel, alive with
+# no event on an event panel.
 POTENTIAL <- FALSE
 
 # EDIT: point transparency. 0.5 lets a dense cohort read as a distribution
@@ -765,12 +766,15 @@ if (!isTRUE(LEGEND) && !isFALSE(LEGEND)) stop("LEGEND must be TRUE or FALSE.", c
 }
 # A step too small for the axis would print its labels over one another; those that
 # would overlap are left out instead, and every tick mark is still drawn.
-.axes_and_legend <- c(
-  if (!is.null(X_TICK_BY)) list(scale_x_continuous(breaks = .ticks(X_TICK_BY), guide = guide_axis(check.overlap = TRUE))),
-  if (!is.null(Y_TICK_BY)) list(scale_y_continuous(breaks = .ticks(Y_TICK_BY, from = 0), guide = guide_axis(check.overlap = TRUE))),
-  if (LEGEND) list(theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98),
-                         legend.justification = c(1, 1)))
-)
+.x_axis <- if (!is.null(X_TICK_BY)) list(scale_x_continuous(breaks = .ticks(X_TICK_BY), guide = guide_axis(check.overlap = TRUE)))
+.y_axis <- if (!is.null(Y_TICK_BY)) {
+  list(scale_y_continuous(breaks = .ticks(Y_TICK_BY, from = 0), guide = guide_axis(check.overlap = TRUE)))
+}
+.legend <- if (LEGEND) list(theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98),
+                                  legend.justification = c(1, 1)))
+.axes_and_legend <- c(.x_axis, .y_axis, .legend)
+# The y step is for follow-up years: the echo count and percent-of-potential figures leave it off.
+.x_axis_and_legend <- c(.x_axis, .legend)
 # GROUP: every group's panels drawn on their own, against the cohort's close date and
 # origin so each facet's diagonal is the cohort's. The cohort call above already checked
 # every patient with an operation date against that origin, so a group is not asked to
@@ -874,6 +878,106 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
 if (length(group_refused)) {
   cat("No ", GROUP, " facet was drawn for ", toString(group_refused), ": the panel function refused ",
       if (length(group_refused) == 1L) "that group" else "those groups", ".\n\n", sep = "")
+}
+```
+
+## Echo follow-up
+
+Each patient's last echo is how far echo follow-up reaches. With `ECHO_BY` set, an echo after that event is not
+counted: it measures the new valve.
+
+```{r}
+#| label: echo-summary
+#| results: asis
+# unnumbered: computes the echo summary and frequency; the tables below show them
+echo_summary <- echo_frequency <- NULL
+if (!echo_given) cat("No echo interval is named (`ECHO_TIME`), so there is no echo follow-up to report.\n\n")
+if (echo_given && !figure_drawn) cat("The echo follow-up needs the figure above, which was not drawn.\n\n")
+if (echo_given && figure_drawn) {
+  et <- fp$tables$echo
+  n <- nrow(dc_data)
+  q <- stats::quantile(et$last_echo, c(0.5, 0.15, 0.85), names = FALSE)
+  m <- fp$meta
+  .or_zero <- function(x) format(if (is.null(x)) 0L else x)
+  .items <- c("Patients with an echo", "Last echo, years: median (15th, 85th percentile)",
+              "Echoes dropped after the event", "Echoes after death", "Echoes matching no patient",
+              "Echoes of patients with no operation interval")
+  .values <- c(sprintf("%d of %d (%.0f%%)", nrow(et), n, 100 * nrow(et) / n),
+               sprintf("%.1f (%.1f, %.1f)", q[1], q[2], q[3]),
+               .or_zero(m$n_echo_after_event), .or_zero(m$n_echo_after_death), .or_zero(m$n_echo_unmatched),
+               .or_zero(m$n_echo_opyrs_missing))
+  echo_summary <- data.frame(item = .items, value = .values)
+  if (any(!is.na(et$n_echo))) {
+    # A patient with no echo is not in et; they count in the 0 row, under the
+    # outcome ECHO_BY's entry gives them, by the panels' own rules.
+    count <- integer(n)
+    count[match(et$id, dc_data[[ID]])] <- et$n_echo
+    band <- factor(pmin(count, 3L), levels = 0:3, labels = c("0", "1", "2", "3 or more"))
+    echo_frequency <- data.frame(Echoes = levels(band), All = as.integer(table(band)))
+    if (!is.null(ECHO_BY)) {
+      ev_levels <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
+      outcome <- hvtiPlotR:::.followup_outcome(dc_data, EVENTS[[ECHO_BY]], ev_levels[-c(1L, length(ev_levels))])$outcome
+      for (g in ev_levels) echo_frequency[[g]] <- as.integer(table(band[!is.na(outcome) & outcome == g]))
+    }
+  }
+}
+```
+
+```{r}
+#| label: tbl-echo-summary
+#| tbl-cap: "Echo follow-up"
+#| eval: !expr '!is.null(echo_summary)'
+#| include: !expr '!is.null(echo_summary)'
+knitr::kable(echo_summary, col.names = c("", ""))
+```
+
+```{r}
+#| label: tbl-echo-frequency
+#| tbl-cap: "Patients by number of echoes, for the whole cohort and by outcome"
+#| eval: !expr '!is.null(echo_frequency)'
+#| include: !expr '!is.null(echo_frequency)'
+knitr::kable(echo_frequency)
+```
+
+```{r}
+#| label: echo-figures
+#| results: asis
+# unnumbered: each child chunk below carries its own label and caption
+if (echo_given && figure_drawn) {
+  # The count figures draw whenever the echo table has counts; potential only when POTENTIAL asks.
+  eplots <- plot(fp, alpha = ALPHA, potential = POTENTIAL)
+  .outcome_scale <- if (!is.null(ECHO_BY)) {
+    .ev <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
+    list(status_colors(.ev), scale_shape_manual(values = stats::setNames(c(1, c(2, 0, 5, 6)[seq_len(length(.ev) - 2L)], 4), .ev)))
+  }
+  # The y axis of the count and percent figures is not follow-up years, so Y_TICK_BY stays off them.
+  .draw <- function(name, file, caption, y, axes = .x_axis_and_legend) {
+    p <- eplots[[name]] + .outcome_scale + labs(x = "Year of operation", y = y, color = NULL, shape = NULL) +
+      theme_hv_manuscript(base_size = 12) + axes
+    .link <- figure_link(save_figure(p, file, linked = TRUE))
+    .child(paste("fig", file), caption, "knitr::include_graphics(.link, error = FALSE)")
+  }
+  .draw("echo", "dc-gfup-echo",
+        paste0("Last echo against year of operation", if (!is.null(ECHO_BY)) paste0(", by outcome under ", ECHO_BY),
+               ". The dashed orange diagonal is the longest follow-up possible."),
+        "Last echo (years)", axes = .axes_and_legend)
+  if (!is.null(eplots$echo_count)) {
+    .draw("echo_count", "dc-gfup-echo-count", "Echoes per patient against year of operation.", "Echoes")
+  }
+  if (!is.null(eplots$echo_count_by)) {
+    .draw("echo_count_by", "dc-gfup-echo-count-by", "Echoes per patient against year of operation, by outcome.",
+          "Echoes")
+  }
+  for (nm in grep("^potential_", names(eplots), value = TRUE)) {
+    # Who is censored differs by panel: a death panel counts patients alive at last follow-up, an event
+    # panel those alive with no event, and echo those with no ECHO_BY event (the living with no ECHO_BY).
+    .panel <- sub("^potential_", "", nm)
+    .event_based <- if (.panel == "echo") !is.null(ECHO_BY) else fp$data$type[fp$data$panel == .panel] == "event"
+    .draw(nm, paste0("dc-gfup-", gsub("_", "-", nm)),
+          paste0("Percentage of potential follow-up, ", .panel,
+                 if (.event_based) ", for patients alive with no event." else ", for patients alive at last follow-up."),
+          "Potential follow-up (%)")
+  }
 }
 ```
 

@@ -61,3 +61,39 @@ test_that("the echo-data chunk stops when ECHO_DATA is set with no ECHO_TIME", {
   echoes <- data.frame(ccfid = 1001L, iv_echo = 0.5)
   expect_error(echo_chunk(echoes, ECHO_TIME = NULL), "name its echo interval column in ECHO_TIME")
 })
+
+gfup_chunk <- function(label) {
+  lines <- readLines(template_path("dc", "gfup"), warn = FALSE)
+  start <- match(paste0("#| label: ", label), lines)
+  end <- start + match("```", lines[-seq_len(start)])
+  parse(text = lines[seq.int(start + 1L, end - 1L)])
+}
+
+test_that("the echo summary counts patients with an echo, and Table 3a counts echoes by outcome", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # Patient 1: two echoes. Patient 2: reoperation at 3, so its echo at 5 is
+  # dropped and one remains. Patient 3: died at 2, one echo. Patient 4: none.
+  d <- data.frame(id = 1:4, iv_opyrs = 1:4, dead = c(0, 0, 1, 0), iv_dead = c(9, 8, 2, 7),
+                  reop = c(0, 1, 0, 0), iv_reop = c(9, 3, 2, 7))
+  e <- data.frame(id = c(1, 1, 2, 2, 3), iv_echo = c(1, 4, 2, 5, 1))
+  events <- list(reop = list(event = "reop", time = "iv_reop", death = "dead", death_time = "iv_dead",
+                             label = "Reoperation"))
+  panels <- list(all = list(status = "dead", time = "iv_dead"))
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = panels, events = events,
+                                                       echo = e, echo_time_col = "iv_echo", id_col = "id",
+                                                       echo_by = "reop"))
+  env <- list2env(list(fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = events))
+  eval(gfup_chunk("echo-summary"), env)
+  s <- env$echo_summary
+  expect_identical(s$value[s$item == "Patients with an echo"], "3 of 4 (75%)")
+  expect_identical(s$value[s$item == "Echoes dropped after the event"], "1")
+  expect_identical(s$value[s$item == "Echoes of patients with no operation interval"], "0")
+  freq <- env$echo_frequency
+  expect_identical(names(freq), c("Echoes", "All", "No event", "Reoperation", "Death"))
+  expect_identical(freq$Echoes, c("0", "1", "2", "3 or more"))
+  expect_identical(freq$All, c(1L, 2L, 1L, 0L))
+  expect_identical(freq[["No event"]], c(1L, 0L, 1L, 0L))
+  expect_identical(freq$Reoperation, c(0L, 1L, 0L, 0L))
+  expect_identical(freq$Death, c(0L, 1L, 0L, 0L))
+})
