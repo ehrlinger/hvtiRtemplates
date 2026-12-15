@@ -371,6 +371,17 @@ test_that("hp carries no time axis unless each plotted dataset reaches %PLOT unc
   # A tuple whose dataset no OUT= made before the plot declines too.
   out <- hp_migrate(c(two_grids, plots[-1L]))
   expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # After merging main's .sas_unchanged(): a %KAPLAN call that overwrites the plotted dataset (here S1, one
+  # of its scratch datasets), any other macro call and a PROC that modifies it in place all decline; the
+  # Kaplan-Meier points' own %KAPLAN, which writes none of those, does not.
+  s1 <- c(sub("out=p_plot", "out=s1", two_grids, fixed = TRUE), sub("set=p_plot", "set=s1", plots, fixed = TRUE))
+  out <- hp_migrate(s1)
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  out <- hp_migrate(c(two_grids, "%rescale(p_plot);", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "macro call or reference", fixed = TRUE)
+  out <- hp_migrate(c(two_grids, "proc datasets lib=work; modify p_plot; rename t=years; run; quit;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
   # A step that reads only the dataset and leaves YEARS alone keeps the axis.
   out <- hp_migrate(c(two_grids, "data p_plot; set p_plot; ssurviv=ssurviv*100; run;", plots))
   expect_identical(hp_choices(out$job)$X_MAX, 24)

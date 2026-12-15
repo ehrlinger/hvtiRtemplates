@@ -350,7 +350,8 @@
   }
   scan <- .ac_scan_text(paste(code, collapse = "\n"))
   drawn <- list()
-  for (call in .sas_calls(code, "plot")) {
+  plots <- .sas_calls(code, "plot")
+  for (call in plots) {
     if (.ac_conditional(scan, call$from)) next
     statements <- .sas_plot_statements(call$text)
     ys <- vapply(Filter(function(s) s$name == "tuple", statements), function(s) tolower(s$args$y %||% ""), character(1L))
@@ -391,8 +392,20 @@
   # And each tuple's dataset must reach its %PLOT unchanged from the step whose OUT= made it (PROC HAZPRED's,
   # or %KAPLAN's for the Kaplan-Meier points), as .sas_unchanged() proves; a name check alone missed
   # years = years * 12 on the way.
-  joined <- paste(code, collapse = "\n")
+  # .sas_unchanged() reads lower case with comments masked, offsets kept, and the other %PLOT calls
+  # blanked: they draw and write no data, and their % would read as a macro call.
+  joined <- tolower(paste(.sas_mask_comments(code), collapse = "\n"))
+  for (other in plots) substr(joined, other$from, other$to) <- strrep(" ", other$to - other$from + 1L)
   plain <- function(x) grepl("^[a-z_][a-z0-9_]*$", x)
+  # A %KAPLAN call is the house macro, whose source is known: it writes its OUT= (EVENT by default) and its
+  # scratch datasets, and nothing else. One that writes none of those under a tuple's dataset name is blanked
+  # for that tuple, as the Kaplan-Meier points' %KAPLAN commonly follows PROC HAZPRED. Any other macro declines.
+  kaplans <- .sas_calls(code, "kaplan")
+  kaplan_writes <- function(k) {
+    out <- regmatches(tolower(k$text), regexec("\\bout\\s*=\\s*([a-z_][a-z0-9_]*)", tolower(k$text)))[[1L]]
+    c(if (length(out)) out[[2L]] else "event", "_refine_", "outtest", "s1", "nset", "basic", "basic1", "kaplan",
+      "print", "plot")
+  }
   provenance <- unlist(lapply(drawn, function(d) {
     lapply(Filter(function(s) s$name == "tuple", d$statements), function(t) {
       ds <- tolower(t$args$set %||% "")
@@ -401,7 +414,11 @@
       made <- gregexpr(paste0("\\bout\\s*=\\s*", ds, "\\b"), substr(joined, 1L, d$from - 1L), perl = TRUE)[[1L]]
       if (made[[1L]] == -1L) return(paste("no step before the %PLOT makes", ds, "with OUT="))
       last <- max(made + attr(made, "match.length") - 1L)
-      .sas_unchanged(joined, ds, v, last + 1L, d$from - 1L)
+      text <- joined
+      for (k in kaplans) {
+        if (k$to < d$from && !ds %in% kaplan_writes(k)) substr(text, k$from, k$to) <- strrep(" ", k$to - k$from + 1L)
+      }
+      .sas_unchanged(text, ds, v, last + 1L, d$from - 1L)
     })
   }))
   orders <- unique(vapply(drawn, option, character(1L), name = "axisx", key = "order"))

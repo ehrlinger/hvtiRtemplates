@@ -477,7 +477,36 @@
     function(d) vapply(d$tuples, function(t) tolower(t$args[[key]] %||% NA_character_), character(1L))
   }
   y <- shared("TUPLE Y=", tuple_arg("y"))
+  # The x-axis's unit: TIME's own only when every tuple plots the INTERVAL= variable and no step between a
+  # %PLOT call and the %KAPLAN call just before it rescales it, keeping its name (iv_dead = iv_dead * 12), on
+  # a line of its own or just before %PLOT( on the call's line. A %PLOT with no %KAPLAN before it draws a
+  # dataset the source has not shown being made, so its time is not known either. The axis title and its
+  # limits both follow from it: a title of "Months" over TIME in years is as wrong as limits in months.
+  # On top of the name check, .sas_unchanged() proves the plotted dataset reaches each %PLOT unchanged from
+  # its %KAPLAN: a whitelist, so a RENAME= or a replacement dataset declines as surely as an assignment.
+  x <- shared("TUPLE X=", tuple_arg("x"))
+  assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
+  lower <- tolower(paste(.sas_mask_comments(code), collapse = "\n"))
+  # A %PLOT call draws and writes no data, so the other plot calls are blanked before the span is read.
+  for (other in found) substr(lower, other$from, other$to) <- strrep(" ", other$to - other$from + 1L)
+  why <- if (is.null(time)) NULL else unlist(lapply(drawn, function(d) {
+    before <- kaplan_end[kaplan_end < d$from]
+    if (!length(before)) return("a %PLOT call comes before any %KAPLAN")
+    if (grepl(assigns, substr(lower, max(before) + 1L, d$from - 1L))) return("a step assigns the INTERVAL= variable")
+    .sas_unchanged(lower, outs, tolower(time), max(before) + 1L, d$from - 1L)
+  }))
+  rescaled <- length(why) > 0L
+  units_known <- !rescaled && !is.null(time) && !is.null(x) && identical(x, tolower(time))
   for (axis in c("x", "y")) {
+    if (axis == "x" && !units_known) {
+      if (!is.null(arg("labelx", "l")(drawn[[1L]]))) {
+        note(lines[[1L]], "LABELX L=", paste(
+          "The %PLOT axis's time unit is not TIME's (see AXISX ORDER=), so its title may name another unit and",
+          "X_LABEL was not migrated. Set X_LABEL with TIME_SCALE by hand."
+        ))
+      }
+      next
+    }
     if (axis == "y" && !identical(y, "cum_surv")) {
       if (!is.null(arg("labely", "l")(drawn[[1L]]))) {
         note(lines[[1L]], "LABELY L=", paste(
@@ -496,26 +525,16 @@
     }
   }
 
-  x <- shared("TUPLE X=", tuple_arg("x"))
   order <- shared("AXISX ORDER=", arg("axisx", "order"))
   if (!is.null(order)) {
     pattern <- "^\\(?\\s*([0-9.]+)\\s+to\\s+([0-9.]+)\\s+by\\s+([0-9.]+)\\s*\\)?$"
     plain_order <- tolower(trimws(order))
     parts <- regmatches(plain_order, regexec(pattern, plain_order))[[1L]]
     numbers <- suppressWarnings(as.numeric(parts[-1L]))
-    # A step between a %PLOT call and the %KAPLAN call just before it may rescale the time and keep its name,
-    # e.g. iv_dead = iv_dead * 12, on a line of its own or just before %PLOT( on the call's line. A %PLOT with
-    # no %KAPLAN before it draws a dataset the source has not shown being made, so its time is not known either.
-    assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
-    rescaled <- !is.null(time) && any(vapply(drawn, function(d) {
-      before <- kaplan_end[kaplan_end < d$from]
-      !length(before) || grepl(assigns, tolower(substr(joined, max(before) + 1L, d$from - 1L)))
-    }, logical(1L)))
     if (rescaled) {
-      note(lines[[1L]], "AXISX ORDER=", paste(
-        "A step between a %PLOT call and the %KAPLAN call before it assigns the INTERVAL= variable, or a %PLOT",
-        "call comes before any %KAPLAN, so the axis may not be in TIME's unit and PLOT_MAX and X_BREAKS were not",
-        "migrated. Set them, with TIME_SCALE, by hand."
+      note(lines[[1L]], "AXISX ORDER=", paste0(
+        "Between the %KAPLAN call and a %PLOT call that draws its estimates, ", why[[1L]], ", so the axis may not ",
+        "be in TIME's unit and PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
       ))
     } else if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
       note(lines[[1L]], "AXISX ORDER=", paste(
