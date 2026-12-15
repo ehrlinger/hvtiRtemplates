@@ -55,6 +55,23 @@ test_that("FACTORS fits a numeric code as a category, and names a non-predictor 
                NA)
 })
 
+test_that("FACTORS refuses a date column, naming it", {
+  nb_skip_unless_stack()
+  data <- nb_data()
+  data$dt_op <- as.Date("2020-01-01") + match(data$ccfid, unique(data$ccfid))
+  # Registered from an .rds, not nb_study()'s CSV, so the date stays a Date. (A logical reaches the fit as a
+  # factor or a number, which FACTORS accepts, so it has no case to test.)
+  root <- withr::local_tempdir("nb-study-")
+  suppressMessages(hvtiRutilities::study_setup(root, study = "nb test", study_tracker_id = 9L,
+                                               adopt = TRUE, cleanup = FALSE, renv = FALSE))
+  saveRDS(data, file.path(hvtiRutilities::study_dir("datasets", root), "built.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "built.rds")))
+  root <- normalizePath(root)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "dt_op"))),
+               "FACTORS is for numeric codes; not a number: dt_op", fixed = TRUE)
+})
+
 # Missing predictors are filled once, before the fit, on each patient's first visit.
 
 test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
