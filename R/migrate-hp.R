@@ -309,6 +309,10 @@
     regions[["hp-clevel"]] <- paste(c(marker, original("hp-clevel")), collapse = "\n")
   }
 
+  plot <- .hp_plot_regions(code, original)
+  regions <- c(regions, plot$regions)
+  unresolved <- rbind(unresolved, plot$unresolved)
+
   horizons <- original("hp-horizons")
   if (!is.null(years) || !is.null(t_max) || length(notes)) {
     body <- horizons
@@ -330,4 +334,96 @@
     regions[["hp-grid-note"]] <- paste(note, collapse = "\n")
   }
   finish(regions)
+}
+
+# The figures' axes, read from the job's %PLOT calls: the survival figure is a call with a tuple whose Y=
+# names a survival column, the hazard figure one whose Y= names a hazard column. AXISX ORDER= gives X_MAX
+# and X_BREAKS, read only when every such call agrees and the plotted time is in years, the template's
+# PLOT_UNIT; the hazard call's AXISY ORDER= gives HAZ_Y_MAX, in percent per year as SAS plotted it.
+# Error bars drawn at events a DATA step picked by patient are left to CI_TIMES, with a row in the report.
+.hp_plot_regions <- function(code, original) {
+  none <- data.frame(line = integer(), text = character(), reason = character())
+  found <- new.env(parent = emptyenv())
+  found$unresolved <- none
+  flag <- function(line, construct, reason) {
+    found$unresolved <- rbind(found$unresolved, data.frame(line = as.integer(line), text = construct, reason = reason))
+  }
+  scan <- .ac_scan_text(paste(code, collapse = "\n"))
+  drawn <- list()
+  for (call in .sas_calls(code, "plot")) {
+    if (.ac_conditional(scan, call$from)) next
+    statements <- .sas_plot_statements(call$text)
+    ys <- vapply(Filter(function(s) s$name == "tuple", statements), function(s) tolower(s$args$y %||% ""), character(1L))
+    kind <- if (any(grepl("haz", ys))) "hazard" else if (any(grepl("surv", ys))) "survival" else NA_character_
+    if (!is.na(kind)) drawn[[length(drawn) + 1L]] <- list(line = call$start, kind = kind, statements = statements)
+  }
+  regions <- character()
+  if (!length(drawn)) return(list(regions = regions, unresolved = none))
+  option <- function(d, name, key) {
+    s <- Filter(function(s) s$name == name, d$statements)
+    if (length(s)) tolower(trimws(s[[1L]]$args[[key]] %||% NA_character_)) else NA_character_
+  }
+  axis_range <- function(order) {
+    parts <- regmatches(order, regexec("^\\(?\\s*([0-9.]+)\\s+to\\s+([0-9.]+)\\s+by\\s+([0-9.]+)\\s*\\)?$", order))[[1L]]
+    numbers <- suppressWarnings(as.numeric(parts[-1L]))
+    if (length(numbers) == 3L && !anyNA(numbers) && numbers[[1L]] == 0 && numbers[[3L]] > 0 && numbers[[2L]] > 0) numbers else NULL
+  }
+  first <- drawn[[1L]]$line
+
+  xs <- unique(unlist(lapply(drawn, function(d) {
+    vapply(Filter(function(s) s$name == "tuple", d$statements), function(s) tolower(s$args$x %||% ""), character(1L))
+  })))
+  orders <- unique(vapply(drawn, option, character(1L), name = "axisx", key = "order"))
+  if (length(orders) > 1L || anyNA(orders)) {
+    flag(first, "AXISX ORDER=", paste("The %PLOT calls disagree on the time axis, or some leave it out, so X_MAX and",
+                                      "X_BREAKS were not migrated."))
+  } else if (!any(xs %in% c("years", "year")) || any(xs %in% c("months", "month", "days", "day"))) {
+    flag(first, "AXISX ORDER=", paste(
+      "The %PLOT calls plot a time that is not named for years, so the axis's unit is not known and X_MAX and",
+      "X_BREAKS were not migrated. Set them, with PLOT_UNIT and DATA_UNIT, by hand."
+    ))
+  } else if (is.null(axis_range(orders))) {
+    flag(first, "AXISX ORDER=", "AXISX ORDER= is not \"0 to <last> by <step>\", so X_MAX and X_BREAKS were not migrated.")
+  } else {
+    numbers <- axis_range(orders)
+    breaks <- seq(numbers[[1L]], numbers[[2L]], by = numbers[[3L]])
+    regions[["hp-x-axis"]] <- paste(c(
+      "# The time axis, in PLOT_UNIT, migrated from the SAS %PLOT calls' AXISX ORDER=: where it ends and its ticks.",
+      paste0("X_MAX <- ", format(numbers[[2L]], trim = TRUE)),
+      paste0("X_BREAKS <- c(", paste(format(breaks, trim = TRUE), collapse = ", "), ")")
+    ), collapse = "\n")
+  }
+
+  hazard <- Filter(function(d) d$kind == "hazard", drawn)
+  if (length(hazard)) {
+    tops <- unique(vapply(hazard, option, character(1L), name = "axisy", key = "order"))
+    numbers <- if (length(tops) == 1L && !is.na(tops)) axis_range(tops) else NULL
+    if (is.null(numbers)) {
+      if (!all(is.na(tops))) {
+        flag(hazard[[1L]]$line, "AXISY ORDER=", paste("The hazard figure's AXISY ORDER= is not one \"0 to <top> by <step>\",",
+                                                      "so HAZ_Y_MAX was not migrated."))
+      }
+    } else if (numbers[[2L]] <= 1) {
+      flag(hazard[[1L]]$line, "AXISY ORDER=", paste(
+        "The hazard figure's axis tops out at", format(numbers[[2L]]), "which reads as a fraction, not percent per year",
+        "(SAS jobs plot the hazard times 100), so HAZ_Y_MAX was not migrated."
+      ))
+    } else {
+      regions[["hp-haz-y-max"]] <- paste(c(
+        "# The top of the hazard axis, in percent per PLOT_UNIT, migrated from the SAS hazard figure's AXISY ORDER=.",
+        paste0("HAZ_Y_MAX <- ", format(numbers[[2L]], trim = TRUE))
+      ), collapse = "\n")
+    }
+  }
+
+  ebar <- vapply(drawn, function(d) {
+    any(vapply(Filter(function(s) s$name == "tuple", d$statements), function(s) identical(s$args$ebar, "1"), logical(1L)))
+  }, logical(1L))
+  if (any(ebar)) {
+    flag(drawn[ebar][[1L]]$line, "TUPLE EBAR=1", paste(
+      "The SAS figure drew error bars at the events its DATA step kept limits for, picked by patient. Name those",
+      "times in CI_TIMES; the template cannot read them from the source."
+    ))
+  }
+  list(regions = regions, unresolved = found$unresolved)
 }

@@ -278,3 +278,58 @@ test_that("CLIMITS= marks the confidence level as CLEVEL= does", {
   expect_true(any(startsWith(clevel, "CLEVEL <- 0.68268948")))
   expect_true(any(grepl("HAZPRED's CLIMITS= is not migrated", hp_section(out$report, "Unresolved"), fixed = TRUE)))
 })
+
+# The survival and hazard figures an hp job draws with the house %PLOT macro.
+hp_plots <- function(axisx = "axisx order=(0 to 15 by 5), minor=none, end;", x = "years") {
+  c("%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 100 by 20), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=ssurviv, end;"),
+    "  tuple set=km, x=iv_dead, y=cum_surv, ebar=1, end;", ");",
+    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 10 by 2), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=hazard, end;"), ");")
+}
+
+hp_choices <- function(lines) {
+  env <- new.env(parent = baseenv())
+  for (name in c("hp-x-axis", "hp-haz-y-max")) eval(parse(text = hp_region(lines, name)), env)
+  env
+}
+
+test_that("hp reads the time axis and the hazard axis's top from the %PLOT calls", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, hp_plots()))
+  env <- hp_choices(out$job)
+  expect_identical(env$X_MAX, 15)
+  expect_identical(env$X_BREAKS, c(0, 5, 10, 15))
+  expect_identical(env$HAZ_Y_MAX, 10)
+  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-x-axis"))))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "CI_TIMES", fixed = TRUE)
+})
+
+test_that("hp leaves the time axis alone when it is not in years or the calls disagree", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, hp_plots(x = "months")))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_identical(hp_choices(out$job)$HAZ_Y_MAX, 10)
+  plots <- hp_plots()
+  plots[[8L]] <- "  axisx order=(0 to 10 by 2), end;"
+  out <- hp_migrate(c(two_grids, plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "disagree on the time axis", fixed = TRUE)
+})
+
+test_that("hp writes no figure choice when the job has no %PLOT call", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(two_grids)
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_identical(hp_region(out$job, "hp-haz-y-max"), hp_template_region("hp-haz-y-max"))
+})
+
+test_that("hp does not carry a hazard axis that reads as a fraction rather than percent", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  plots <- sub("0 to 10 by 2", "0 to 0.1 by 0.02", hp_plots(), fixed = TRUE)
+  out <- hp_migrate(c(two_grids, plots))
+  expect_identical(hp_region(out$job, "hp-haz-y-max"), hp_template_region("hp-haz-y-max"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "reads as a fraction", fixed = TRUE)
+})
