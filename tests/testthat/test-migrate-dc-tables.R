@@ -406,7 +406,11 @@ test_that("dc-tables leaves out a third showing of one column in one bucket, and
 
 test_that("a migrated job with a view row draws the column twice in one table", {
   skip_on_cran()
-  root <- migration_study_fixture("dc-tables")
+  # Four BMI levels: the fixture's 40 distinct values would make the categorical view a 2 x 40 exact test.
+  root <- migration_study_fixture("dc-tables", edit_built = function(built) {
+    built$bmi <- 20 + built$ccfid %% 4L
+    built
+  })
   tables_source(root, c(
     "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi);",
     "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age, as levels */ bmi);"
@@ -445,6 +449,8 @@ test_that("a migrated job with a view row draws the column twice in one table", 
   env$BINARY <- character(0)
   env$CATEGORICAL <- "bmi"
   env$MEAN_SD <- "bmi"
+  # This table's heading prints BMI, which the Key must expand.
+  env$ABBREVIATIONS <- c(BMI = "body mass index")
   invisible(eval_table(out, env))
   expect_identical(env$MEAN_SD, "bmi__continuous")
   expect_true(all(c("bmi", "bmi__continuous") %in% env$tbl$table_body$variable))
