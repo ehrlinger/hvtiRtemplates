@@ -571,3 +571,39 @@
   pieces <- pieces[grepl("=", pieces, fixed = TRUE)]
   stats::setNames(as.list(trimws(sub("^[^=]*=", "", pieces))), tolower(trimws(sub("=.*$", "", pieces))))
 }
+
+# Whether `var` of `dataset` reaches a %PLOT unchanged from the step that produced it, judged on `text`
+# (one string, lower case, comments masked) between offsets `from` and `to`. This is a whitelist, not a list
+# of rescale spellings: the one writer of `dataset` it accepts is a DATA step that reads only `set dataset;`,
+# with no dataset options, no RENAME, ARRAY, INPUT, MERGE, UPDATE or MODIFY, no macro call or reference, and
+# no assignment to `var`; any other writer (another OUT=, PROC SQL, a DATA step of another shape) means the
+# unit cannot be proved. Returns NULL when it can, or the reason it cannot.
+.sas_unchanged <- function(text, dataset, var, from, to) {
+  if (!grepl("^[a-z_][a-z0-9_]*$", dataset) || !grepl("^[a-z_][a-z0-9_]*$", var)) {
+    return("the plotted dataset or variable is not a plain name")
+  }
+  if (to < from) return(NULL)
+  span <- substr(text, from, to)
+  if (grepl(paste0("\\bout\\s*=\\s*", dataset, "\\b"), span)) return(paste("another step writes", dataset, "again"))
+  if (grepl(paste0("\\btable\\s+", dataset, "\\b"), span)) return(paste("PROC SQL makes", dataset))
+  statements <- gregexpr("\\bdata\\s+[^;]*;", span, perl = TRUE)[[1L]]
+  if (statements[[1L]] == -1L) return(NULL)
+  ends <- statements + attr(statements, "match.length") - 1L
+  for (i in seq_along(statements)) {
+    head <- substr(span, statements[[i]], ends[[i]])
+    if (!grepl(paste0("(\\s|^)", dataset, "(\\s|\\(|;|$)"), sub("^data", "", head))) next
+    rest <- substr(span, ends[[i]] + 1L, nchar(span))
+    stop_at <- regexpr("\\b(run|quit)\\s*;|\\b(data|proc)\\s", rest, perl = TRUE)
+    body <- if (stop_at > 0L) substr(rest, 1L, stop_at - 1L) else rest
+    plain_head <- grepl(paste0("^data\\s+", dataset, "\\s*;$"), head)
+    reads <- regmatches(body, gregexpr("\\b(set|merge|update|modify)\\b[^;]*;", body, perl = TRUE))[[1L]]
+    reads_itself <- length(reads) == 1L && grepl(paste0("^set\\s+", dataset, "\\s*;$"), reads[[1L]])
+    remade <- grepl("\\b(rename|array|input)\\b|[%&]", body, perl = TRUE)
+    assigned <- grepl(paste0("(^|[^a-z0-9_.])", var, "\\s*="), body, perl = TRUE)
+    if (!plain_head || !reads_itself || remade) {
+      return(paste("a DATA step remakes", dataset, "from another dataset, with options, or with a RENAME, ARRAY or macro"))
+    }
+    if (assigned) return(paste("a DATA step assigns", var, "in", dataset))
+  }
+  NULL
+}

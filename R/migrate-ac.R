@@ -482,12 +482,18 @@
   # a line of its own or just before %PLOT( on the call's line. A %PLOT with no %KAPLAN before it draws a
   # dataset the source has not shown being made, so its time is not known either. The axis title and its
   # limits both follow from it: a title of "Months" over TIME in years is as wrong as limits in months.
+  # On top of the name check, .sas_unchanged() proves the plotted dataset reaches each %PLOT unchanged from
+  # its %KAPLAN: a whitelist, so a RENAME= or a replacement dataset declines as surely as an assignment.
   x <- shared("TUPLE X=", tuple_arg("x"))
   assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
-  rescaled <- !is.null(time) && any(vapply(drawn, function(d) {
+  lower <- tolower(joined)
+  why <- if (is.null(time)) NULL else unlist(lapply(drawn, function(d) {
     before <- kaplan_end[kaplan_end < d$from]
-    !length(before) || grepl(assigns, tolower(substr(joined, max(before) + 1L, d$from - 1L)))
-  }, logical(1L)))
+    if (!length(before)) return("a %PLOT call comes before any %KAPLAN")
+    if (grepl(assigns, substr(lower, max(before) + 1L, d$from - 1L))) return("a step assigns the INTERVAL= variable")
+    .sas_unchanged(lower, outs, tolower(time), max(before) + 1L, d$from - 1L)
+  }))
+  rescaled <- length(why) > 0L
   units_known <- !rescaled && !is.null(time) && !is.null(x) && identical(x, tolower(time))
   for (axis in c("x", "y")) {
     if (axis == "x" && !units_known) {
@@ -524,10 +530,9 @@
     parts <- regmatches(plain_order, regexec(pattern, plain_order))[[1L]]
     numbers <- suppressWarnings(as.numeric(parts[-1L]))
     if (rescaled) {
-      note(lines[[1L]], "AXISX ORDER=", paste(
-        "A step between a %PLOT call and the %KAPLAN call before it assigns the INTERVAL= variable, or a %PLOT",
-        "call comes before any %KAPLAN, so the axis may not be in TIME's unit and PLOT_MAX and X_BREAKS were not",
-        "migrated. Set them, with TIME_SCALE, by hand."
+      note(lines[[1L]], "AXISX ORDER=", paste0(
+        "Between the %KAPLAN call and a %PLOT call that draws its estimates, ", why[[1L]], ", so the axis may not ",
+        "be in TIME's unit and PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
       ))
     } else if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
       note(lines[[1L]], "AXISX ORDER=", paste(

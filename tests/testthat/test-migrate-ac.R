@@ -520,3 +520,21 @@ test_that("ac migrates no x-axis title over a time in another unit", {
   # With TIME's own unit the title still migrates.
   expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-x-label"))
 })
+
+test_that("ac carries no axis or title unless the plotted dataset provably reaches %PLOT unchanged", {
+  p <- ac_plot_job(axis = "axisx order=(0 to 24 by 6), end;")
+  p <- sub("Years, after operation", "Months", p, fixed = TRUE)
+  # Round-4 review of #841: a rename replaces the plotted interval with months.
+  renamed <- c(p[[1L]], "data tmp; set plout; months=12*iv_dead; drop iv_dead; run;",
+               "data plout; set tmp(rename=(months=iv_dead)); run;", p[-(1:2)])
+  out <- ac_migrate(renamed)
+  for (name in c("ac-plot-max", "ac-x-breaks", "ac-x-label")) expect_false(ac_migrated(out$job, name), info = name)
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "remakes plout", fixed = TRUE)
+  # The same fail-closed answer for PROC SQL and for a second OUT= of the dataset.
+  sql <- c(p[[1L]], "proc sql; create table plout as select *, 12*iv_dead as m from plout; quit;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(sql)$job, "ac-plot-max"))
+  sorted <- c(p[[1L]], "proc sort data=other out=plout; by iv_dead; run;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(sorted)$job, "ac-plot-max"))
+  # The house pattern, set plout; if dead; cum_surv=cum_surv*100;, still migrates.
+  expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-plot-max"))
+})
