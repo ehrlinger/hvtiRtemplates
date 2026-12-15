@@ -375,9 +375,16 @@
   })))
   # Every tuple must plot years, as the shared axis is read in years: the prediction grids' YEARS, or a data
   # interval (IV_...) that no step reassigns. A name such as T, made from years by a DATA step, says nothing.
+  # A step "reassigns" an interval by assigning it, renaming another column to it, or naming an SQL column
+  # AS it. Only a plain name reaches the regex; anything else is not in years.
   in_years <- function(x) {
-    assigned <- vapply(x, function(v) any(grepl(paste0("(^|[;[:space:]])", v, "\\s*="), code)), logical(1L))
-    x %in% c("years", "year") | (grepl("^iv_[a-z0-9_]+$", x) & !assigned)
+    made <- function(v) {
+      patterns <- paste0(c("(^|[;[:space:]])", "rename\\s*=\\s*\\([^)]*=\\s*", "\\bas\\s+"), v,
+                         c("\\s*=", "\\b", "\\b"))
+      any(vapply(patterns, function(p) any(grepl(p, code)), logical(1L)))
+    }
+    plain <- grepl("^iv_[a-z0-9_]+$", x)
+    x %in% c("years", "year") | (plain & !vapply(ifelse(plain, x, "iv_"), made, logical(1L)))
   }
   orders <- unique(vapply(drawn, option, character(1L), name = "axisx", key = "order"))
   if (length(orders) > 1L || anyNA(orders)) {

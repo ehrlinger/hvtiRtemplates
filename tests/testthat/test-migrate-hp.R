@@ -345,4 +345,12 @@ test_that("hp carries no time axis when one tuple plots a time rescaled from yea
   # An IV_ interval a step reassigns is not trusted either.
   out <- hp_migrate(c(two_grids, "data km; set km; iv_dead=iv_dead*12; run;", hp_plots()))
   expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # Nor one a RENAME= or an SQL AS makes from another column.
+  out <- hp_migrate(c(two_grids, "data km; set km(rename=(months=iv_dead)); run;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  out <- hp_migrate(c(two_grids, "proc sql; create table km as select months as iv_dead from km0; quit;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # A name that is not a plain identifier is not in years, and does not reach a regex.
+  out <- hp_migrate(c(two_grids, sub("x=iv_dead", "x=iv_dead.x", hp_plots(), fixed = TRUE)))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
 })
