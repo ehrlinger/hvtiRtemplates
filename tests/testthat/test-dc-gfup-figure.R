@@ -59,8 +59,8 @@ refused_chunks <- function(s) {
   env$.root <- s$root
   warned <- character()
   out <- withCallingHandlers(
-    utils::capture.output(for (label in c("set", "edit-study-choices", "tbl-data", "echo-data", "qc", "tbl-qc-followup", "window",
-                                          "figures")) {
+    utils::capture.output(for (label in c("set", "edit-study-choices", "tbl-data", "echo-data", "qc", "tbl-qc-followup",
+                                          "window", "figures")) {
       start <- match(paste0("#| label: ", setup_label(label)), lines)  # nolint: object_usage_linter.
       end <- start + match("```", lines[-seq_len(start)])
       eval(chunk_expression(lines[seq.int(start + 1L, end - 1L)], label), env)  # nolint: object_usage_linter.
@@ -223,7 +223,7 @@ test_that("dc-gfup reports the close date's source by the job's own edit point",
 # Returns the environment and everything the chunks printed. `undated` names, by a
 # function of the data, the patients whose operation date is blanked when OPDATE is set.
 gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_tick_by = NULL, legend = FALSE,
-                       group = NULL, opdate = NULL, undated = function(d) logical(nrow(d))) {
+                       group = NULL, opdate = NULL, undated = function(d) logical(nrow(d)), echo_long = NULL) {
   withr::local_package("ggplot2")
   withr::local_package("hvtiPlotR")
   # Each child chunk is printed as written, so its caption can be read: knitr
@@ -240,6 +240,7 @@ gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_t
   # Every fifth patient has no echo: NA draws no tick and raises nothing.
   d$iv_echo <- ifelse(seq_len(nrow(d)) %% 5L == 0L, NA, d$iv_dead * 0.6)
   d$arm <- rep(c("A", "B"), length.out = nrow(d))
+  d$ccfid <- seq_len(nrow(d))
   if (!is.null(opdate)) {
     d[[opdate]] <- as.Date("1990-01-01") + d$iv_opyrs * 365.2425
     d[[opdate]][undated(d)] <- NA
@@ -250,8 +251,9 @@ gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_t
   if (!is.null(group)) env$group_values <- factor(d[[group]])
   list2env(list(dc_data = d, EVENT = "dead", OPYRS = "iv_opyrs", OPDATE = opdate,
                 ORIGIN_YEAR = if (is.null(opdate)) 1990 else NULL, CLOSE_DATE = NULL,
-                ECHO = echo, EVENTS = events, ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
-                echo_data = NULL, echo_given = FALSE,
+                ECHO = echo, EVENTS = events, ID = "ccfid",
+                ECHO_TIME = if (is.null(echo_long)) NULL else "iv_echo", ECHO_KEY = NULL, ECHO_BY = NULL,
+                ECHO_COUNT = NULL, echo_data = echo_long, echo_given = !is.null(echo_long),
                 PANELS = list(all = list(status = "dead", time = "iv_dead", title = "All deaths")),
                 ALPHA = 0.5, COLORS = colors, GROUP = group, .in = NULL,
                 X_TICK_BY = x_tick_by, Y_TICK_BY = y_tick_by, LEGEND = legend,
@@ -403,4 +405,26 @@ test_that("the group facets keep the overlap check on their angled years", {
   guide <- faceted$guides$guides$x
   expect_true(guide$params$check.overlap)
   expect_identical(guide$params$angle, 45)
+})
+
+test_that("the group facets match each group's own echoes, and warn of none that match no patient", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # Odd ids are group A, even ids group B; echoes belong to A alone, so B draws with none.
+  echoes <- data.frame(ccfid = c(1L, 1L, 3L, 5L, 7L), iv_echo = c(0.5, 1.5, 0.7, 1.1, 0.4))
+  real <- hvtiPlotR::hv_followup_panels
+  seen <- integer()
+  testthat::local_mocked_bindings(hv_followup_panels = function(data, ..., echo = NULL) {
+    seen <<- c(seen, if (is.null(echo)) NA_integer_ else nrow(echo))
+    real(data, ..., echo = echo)
+  }, .package = "hvtiPlotR")
+  expect_no_warning(r <- gfup_drawn(list(), group = "arm", echo_long = echoes), message = "match no patient")
+  expect_true(r$env$figure_drawn)
+  expect_identical(seen, c(5L, 5L, 0L))
+  expect_length(r$env$group_refused, 0L)
+})
+
+test_that("ECHO and ECHO_TIME together stop the window chunk, naming both", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  expect_error(gfup_drawn(list(), echo = "iv_echo", echo_long = data.frame(ccfid = 1L, iv_echo = 0.5)),
+               "ECHO for the gray ticks alone, or ECHO_TIME")
 })

@@ -224,7 +224,7 @@ ECHO <- NULL
 # read on its own, so the cohort above stays one row per patient, and it gives
 # the echo follow-up section every echo rather than the last.
 ECHO_DATA <- NULL
-# EDIT: rows of ECHO_DATA to keep, dplyr::filter() style, such as the
+# EDIT: with ECHO_DATA, rows of it to keep, dplyr::filter() style, such as the
 # transthoracic echoes alone, or NULL for all. An echo type the analysis will
 # not use makes echo follow-up look better than it is.
 ECHO_WHERE <- NULL
@@ -232,10 +232,11 @@ ECHO_WHERE <- NULL
 # when it is set, otherwise of the cohort (each patient's last echo). NULL
 # draws no echo follow-up section.
 ECHO_TIME <- NULL
-# EDIT: the columns that identify one echo in ECHO_DATA. NULL means ID with
-# ECHO_TIME, which holds unless a patient has two echoes on the same day (a
+# EDIT: with ECHO_DATA, the columns that identify one echo in it. NULL means ID
+# with ECHO_TIME, which holds unless a patient has two echoes on the same day (a
 # transthoracic and a transesophageal echo, say); then add the column that
-# tells them apart, such as the echo type or its record number.
+# tells them apart, such as the echo type or its record number. An echo with no
+# interval is dropped before the key is checked, since it cannot be placed.
 ECHO_KEY <- NULL
 # EDIT: with no ECHO_DATA, the cohort column holding each patient's echo count,
 # for the echoes-per-patient figure; NULL draws no count figure. Ignored with
@@ -333,7 +334,11 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 echo_data <- NULL
 if (!is.null(ECHO_DATA)) {
   if (is.null(ECHO_TIME)) stop("ECHO_DATA is set; name its echo interval column in ECHO_TIME.", call. = FALSE)
-  echo_job <- hvtiRtemplates::read_job_data(.cfg, dataset = ECHO_DATA, where = ECHO_WHERE, id_col = ID,
+  # An echo with no interval cannot be placed, and two of them for one patient would repeat the key as NA;
+  # it is dropped first, and the data record counts it among the rows WHERE removed.
+  .echo_where <- c(list(rlang::expr(!is.na(!!rlang::sym(ECHO_TIME)))),
+                   if (is.call(ECHO_WHERE) || is.name(ECHO_WHERE)) list(ECHO_WHERE) else ECHO_WHERE)
+  echo_job <- hvtiRtemplates::read_job_data(.cfg, dataset = ECHO_DATA, where = .echo_where, id_col = ID,
                                             key_cols = if (is.null(ECHO_KEY)) c(ID, ECHO_TIME) else ECHO_KEY)
   echo_data <- echo_job$data
   .provenance_data <- c(.provenance_data, list(echo_job$provenance))
@@ -505,6 +510,8 @@ itself.
 # do not depend on the figure, so the refusal is reported where the figure would
 # be, and the render carries on. It is also raised as a warning, so a console
 # render says so too.
+# A hard stop, unlike the refusals below: two choices that draw the same ticks are a mistake in the
+# choices, not a figure the data refuses, and a draft would carry the ambiguity.
 if (!is.null(ECHO) && !is.null(ECHO_TIME)) {
   stop("Set ECHO for the gray ticks alone, or ECHO_TIME for the echo follow-up section, which draws them too; ",
        "not both.", call. = FALSE)
@@ -774,10 +781,14 @@ group_plots <- list()
 group_refused <- character()
 if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
+    # Only the group's own echoes, or every other group's would count as matching no patient.
+    .group_echo <- if (is.null(echo_data)) NULL else {
+      echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
+    }
     .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
                                                   close_date = close_date,
-                                                  echo = echo_data, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                                  echo = .group_echo, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
                                                   id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
                                                   echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
                     error = function(e) e)
