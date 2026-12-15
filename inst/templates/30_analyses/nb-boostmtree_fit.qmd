@@ -224,6 +224,16 @@ FAMILY   <- "continuous"
 # carries dates or derived outcomes that should not drive the fit.
 PREDICTORS <- NULL
 
+# EDIT: numeric predictors that are codes rather than quantities, to fit as
+# categories, or NULL. A text column is always a category. A number is split as
+# an ordered value, so a disease subtype coded 1, 2, 3 or a race code would be
+# read as though 3 were more than 2; list such columns here. Leave a count or a
+# score whose order means something (a symptom score, a grade) as a number.
+# hvtiRutilities::r_data_types() is not run here, because it turns every numeric
+# column with few distinct values into a category, scores included. A different
+# FACTORS is a different fit, so it is part of the cache key.
+FACTORS <- NULL
+
 # EDIT: the learning rate and the most boosting iterations. NU is the main
 # lever: fix it, and let cross-validation choose how many of the M iterations to
 # use (Best M, reported below). 0.05 is the reference; 0.01 suits small or
@@ -408,6 +418,20 @@ if (length(.chr)) {
   d[.chr] <- lapply(d[.chr], factor)
   cat("Text predictors converted to factors: ", paste(.chr, collapse = ", "), "\n", sep = "")
 }
+if (length(FACTORS)) {
+  .not_predictor <- setdiff(FACTORS, .predictors)
+  if (length(.not_predictor)) {
+    stop("FACTORS names a column that is not a predictor: ", paste(.not_predictor, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  .not_number <- FACTORS[!vapply(d[FACTORS], function(col) is.numeric(col) || is.factor(col), logical(1L))]
+  if (length(.not_number)) {
+    stop("FACTORS is for numeric codes; not a number: ", paste(.not_number, collapse = ", "), ".", call. = FALSE)
+  }
+  .codes <- setdiff(FACTORS, names(d)[vapply(d, is.factor, logical(1L))])
+  d[.codes] <- lapply(d[.codes], factor)
+  cat("Predictors fitted as categories (FACTORS): ", paste(FACTORS, collapse = ", "), "\n", sep = "")
+}
 # Missing predictors are filled once here (see IMPUTATION above). boostmtree
 # reads each patient's first visit, so that row is imputed, one per patient,
 # and each patient's imputed values fill only that patient's missing cells. A
@@ -579,8 +603,10 @@ both, and cross-validation is how the job chooses its best number of iterations.
 #| tbl-cap: "The fit"
 knitr::kable(data.frame(
   quantity = c("Family", "Iterations (M)", "Learning rate (nu)", "Terminal nodes (K)", "Spline knots",
-               "Predictors per split (mtry)", "Shadow copies (K_SHADOW)", "Fits (1 + N_REFITS)", "Patients", "Visits"),
-  value = c(FAMILY, M, NU, K, N_KNOTS, if (is.null(MTRY)) "all" else MTRY, K_SHADOW, 1L + N_REFITS,
+               "Predictors per split (mtry)", "Codes fitted as categories (FACTORS)", "Shadow copies (K_SHADOW)",
+               "Fits (1 + N_REFITS)", "Patients", "Visits"),
+  value = c(FAMILY, M, NU, K, N_KNOTS, if (is.null(MTRY)) "all" else MTRY,
+            if (length(FACTORS)) paste(FACTORS, collapse = ", ") else "none", K_SHADOW, 1L + N_REFITS,
             length(unique(.patient)), nrow(d))
 ), col.names = c("", ""))
 ```
@@ -824,7 +850,8 @@ nb_fit <- hvtiRtemplates:::.attach_handoff_lineage(
   nb_fit,
   data = .provenance_data,
   analysis = list(response = .response, time = .time, family = FAMILY, M = M, nu = NU, k = K, n_knots = N_KNOTS,
-                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS),
+                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS,
+                  factors = if (length(FACTORS)) FACTORS else "none"),
   cohort = list(n_patients = length(unique(.patient)), n_visits = nrow(d)),
   selection = attr(job_data$record, "selection")
 )
@@ -842,7 +869,8 @@ cat(hvtiRtemplates:::.embed_provenance(
   extra = list(
     subject = SUBJECT, type = TYPE,
     analysis = list(response = .response, time = .time, family = FAMILY, M = M, nu = NU, k = K, n_knots = N_KNOTS,
-                    mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS),
+                    mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS,
+                    factors = if (length(FACTORS)) FACTORS else "none"),
     cohort = list(n_patients = length(unique(.patient)), n_visits = nrow(d)),
     versions = as.list(.versions)
   )
