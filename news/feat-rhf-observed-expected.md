@@ -3,7 +3,11 @@
   Kaplan-Meier survival, their deaths observed and expected by the forest added up through follow-up, and the
   predicted against the observed hazard in follow-up bands (`OE_EDGES`, or `OE_BANDS` bands holding about equal
   numbers of deaths), with a table of the numbers. Expected deaths are the hazard times time at risk, so the check
-  needs no future predictor values. Time at risk with no out-of-bag hazard (a patient in the sample of every tree that reached a segment) adds nothing to the expected deaths, so the section reports its share overall and by band rather than letting expected deaths read low unremarked. The calibration paragraph now points to the section.
+  needs no future predictor values. The forest gives no hazard for the
+  stretch of the segment a patient dies or is censored in, so that stretch is scored with the patient's out-of-bag
+  hazard in the segment before, and the section reports how much time was scored that way and how much had no hazard
+  at all. The calibration paragraph points to the section, with its numbers corrected for that stretch: within about
+  10% over the first year, then 1.7 and 2.5 times the deaths observed.
 * `rhf-fit` and `rhf-explain` open with an explanation of the method, shown with the reading notes:
   - **fit:** how a random hazard forest works, covering its data, trees, time grid and tree size;
   - **explain:** what the forest estimates, why a forest on laboratory values gives no predicted survival curve, and

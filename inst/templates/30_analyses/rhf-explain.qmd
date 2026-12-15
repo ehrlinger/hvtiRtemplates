@@ -182,7 +182,9 @@ FIGURES <- NULL
 unit of follow-up time, for a patient with given predictor values at that moment. Each patient's follow-up is split
 into intervals, so a predictor measured again and again, such as a laboratory value, moves the predicted hazard as it
 changes. The forest works on a grid of times. Its hazard is constant within each segment of the grid, and is predicted
-from the predictor values at the segment's right end; the fit job's report says more.
+from the predictor values at the segment's right end; the fit job's report says more. A patient who dies or is censored
+partway through a segment has no values at its right end, so the forest gives that last stretch no hazard; the
+*Observed against expected* section says how it is scored here.
 
 **Out of bag.** Every number and curve below is out of bag. Each tree is grown on a sample of the patients, and a
 patient's prediction comes only from the trees that did not see that patient, so it is an honest estimate rather than a
@@ -384,13 +386,19 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
 .oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], colour = "grey75", linetype = 3)
 ```
 
-Of the `r oe$n_at_risk` patients at risk at the landmark, `r oe$n_ranked` were
-ranked. A patient left out has no out-of-bag hazard there: they were in the
-sample of every tree that reached that point. Of the ranked patients' time at
-risk after the landmark, `r sprintf("%.1f%%", 100 * oe$unscored_share)` has no
-out-of-bag hazard either; it adds nothing to the expected deaths, so where it
-is large, expected deaths read low. Both happen with few trees, and late in
-follow-up, where few patients remain.
+**The stretch each patient leaves in.** Follow-up runs to death or censoring,
+but the forest predicts a segment's hazard from the predictor values at the
+segment's right end, so it gives no hazard for the segment a patient dies or is
+censored in before that end. Every death falls in such a stretch, and scoring it
+as zero risk would make expected deaths read low. This report scores it with
+the patient's out-of-bag hazard in the segment before:
+`r sprintf("%.1f%%", 100 * oe$carried_share)` of the ranked patients' time at
+risk after the landmark is scored that way. A patient who leaves in the first
+segment has no segment before it; that time, and any other the forest left
+without a hazard, is `r sprintf("%.1f%%", 100 * oe$unscored_share)` and adds
+nothing to the expected deaths. Of the `r oe$n_at_risk` patients at risk at the
+landmark, `r oe$n_ranked` were ranked; one left out has no hazard to rank on,
+for the same reason.
 
 ```{r}
 #| label: fig-oe-survival
@@ -459,8 +467,8 @@ of its sickest patients, not of everyone.
 follow-up, few patients remain and a few deaths either way move the solid line a long way. A dashed line that goes
 flat while the solid one keeps climbing may be time the forest could not score, not a forest predicting no deaths: read
 `Time with no hazard` in the table. In one waitlist study the
-lines agreed for about the first year; after it the forest expected more deaths than happened, about twice as many
-late in follow-up.
+lines agreed for about the first year; after it the forest expected more deaths than happened, 1.7 times as many in
+the second year and 2.5 times as many after.
 
 **Method.** Expected deaths are the out-of-bag hazard times time at risk, summed over each grid segment from the
 landmark, over the patients in the group, and added up along follow-up. A patient adds nothing after the event or
@@ -518,9 +526,10 @@ knitr::kable(data.frame(group = as.character(.oe_group(.b$group)),
                         at_risk = .b$at_risk, observed = .b$observed, expected = round(.b$expected, 1),
                         ratio = round(.b$ratio, 2), observed_rate = signif(.b$observed_rate, 3),
                         predicted_rate = signif(.b$predicted_rate, 3),
+                        carried = sprintf("%.0f%%", 100 * .b$carried_time / pmax(.b$person_time, .Machine$double.eps)),
                         unscored = sprintf("%.0f%%", 100 * .b$unscored_time / pmax(.b$person_time, .Machine$double.eps))),
              col.names = c("Risk group", "Band", "At risk at start", "Observed", "Expected", "Expected / observed",
-                           "Observed rate", "Predicted rate", "Time with no hazard"))
+                           "Observed rate", "Predicted rate", "Time carried", "Time with no hazard"))
 ```
 
 ```{asis, echo = isTRUE(.job$show_guide)}
@@ -536,9 +545,15 @@ two expected; read the observed column before the ratio. When the observed count
 is the expected count itself.
 
 **Method.** As in the figures above. `At risk at start` counts the group's patients still in follow-up when the band
-begins. `Time with no hazard` is the share of the band's time at risk where a patient has no out-of-bag hazard: they
-were in the sample of every tree that reached that segment. That time adds nothing to `Expected`, so a band where it is
-large reads low; more trees bring it down.
+begins. `Time carried` is the share of the band's time at risk in the stretch each patient leaves in, scored with
+their hazard in the segment before (see the note under this section's heading). Late bands, with wide segments, carry
+more. `Time with no hazard` is the share with no hazard at all, mostly patients who leave in the first segment; it adds
+nothing to `Expected`, so a band where it is large reads low.
+
+**Why not carry the predictors forward instead.** Scoring the last stretch from the last measured predictor values
+was tried on a real waitlist forest. It needs `predict()`, which uses every tree, including those grown on the
+patient's own death, and the laboratory values drawn as a patient dies are a sign of the dying. That hazard ran a
+median 14 times the out-of-bag one for the patients who died, and put expected deaths at four times those observed.
 :::
 ```
 
@@ -603,12 +618,13 @@ forest puts the risk.
 **These paths are not calibrated probabilities.** A calibration check on a real
 waitlist forest (randomForestRHF 2.1.0, the default time grid of 10 deaths per
 segment, a tuned tree size) compared out-of-bag expected deaths with observed
-deaths. The two agreed closely early in follow-up, but late, where segments are
-wide and deaths sparse, the forest expected about twice the deaths observed. In
-mid follow-up a few patients
+deaths, scoring the stretch each patient leaves in as *Observed against expected*
+does. The two agreed within about 10% over the first year. After it, where
+segments are wide and deaths sparse, the forest expected 1.7 times the deaths
+observed in the second year and 2.5 times after. In mid follow-up a few patients
 with extreme spikes in predicted hazard carried much of the excess. Coarser late
-segments or smaller trees fixed the late years only by under-predicting early
-follow-up or by lowering time-dependent AUC. Ranking held up throughout
+segments or smaller trees, checked before that stretch was scored, fixed the late
+years only by under-predicting early follow-up or by lowering time-dependent AUC. Ranking held up throughout
 (out-of-bag iAUC stayed good), so use the forest for ranking and importance. To
 check this forest, read *Observed against expected* above: it sums hazard times
 time at risk over the patients in fixed follow-up bands and sets each sum beside

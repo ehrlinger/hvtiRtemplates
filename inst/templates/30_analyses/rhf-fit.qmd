@@ -249,7 +249,9 @@ are its out-of-bag patients, and every check of the forest uses them.
 **The time grid.** The hazard is estimated on a grid of follow-up times built from the event times, and is constant
 within each segment of the grid. A patient's predicted hazard in a segment uses the predictor values at the segment's
 right end. Late in follow-up, where events are sparse, segments are wide, so one hazard is applied across a long
-stretch of time. In a test on simulated data the trees' splits read the predictors over the whole path, so a value
+stretch of time. A patient who dies or is censored partway through a segment has no predictor values at its right end,
+so the forest gives that last stretch no out-of-bag hazard; `rhf-explain` says how it handles that when it checks
+calibration. In a test on simulated data the trees' splits read the predictors over the whole path, so a value
 between two grid times can shape the trees without reaching that patient's own predicted hazard.
 
 **Tree size.** The number of leaves in each tree, the setting a hazard forest is most sensitive to. This job chooses
