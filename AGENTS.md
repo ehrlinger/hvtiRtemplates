@@ -380,15 +380,15 @@ about its run”) has the rest. The tests that run chunks by label map
   [`library()`](https://rdrr.io/r/base/library.html) inside chunks,
   which lintr does not see, so every call reports “no visible global
   function”. That is why the exclusion exists; it is not license to
-  disable it in `R/`. `TemporalHazard` has been in `Suggests` since
-  2026-09-17 (#125), first so tests could run template chunks against
-  it;
+  disable it in `R/`. `TemporalHazard` has been in `Imports` since
+  2026-12-15: `hz` and `hm` cannot run without it, and
+  [`hz_theta()`](https://ehrlinger.github.io/hvtiRtemplates/reference/hz_theta.md),
   [`life_table()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md)
   and the `bh`, `hm`, `hp` and `hz` converters of
   [`migrate_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/migrate_job.md)
-  now call it too. Its floor is 1.4.1, for `hzr_conserve_info()` in
-  `hz`. It remains the templates’ dependency at run time, not an import
-  of this package.
+  call it. It was in `Suggests` from 2026-09-17 (#125), first so tests
+  could run template chunks against it. Its floor is 1.4.1, for
+  `hzr_conserve_info()` in `hz`, which also checks it at render time.
 - **`object_name_linter` is excluded for templates on purpose.**
   `CLEVEL`, `TIME`, `STATUS`, `DERIVED` and friends are SCREAMING_CASE
   so a study author sees at a glance what to change, and `CLEVEL`
@@ -792,8 +792,8 @@ it must explain the reasoning, not only the mechanics.
 ## Release ordering
 
 This package is **tier 4, released last** in the hvtiR release order. It
-imports `hvtiRutilities` and suggests `hvtiPlotR`, `hvtiRtables`,
-`hvtiRdatabuild`, `hvtiRbootstrap`, `hvtiRlifetables` and
+imports `hvtiRutilities` and `TemporalHazard` and suggests `hvtiPlotR`,
+`hvtiRtables`, `hvtiRdatabuild`, `hvtiRbootstrap`, `hvtiRlifetables` and
 `hvtiRpropensity`. Nothing in the family depends on it; its
 feature-branch clones rebase after it bumps.
 
