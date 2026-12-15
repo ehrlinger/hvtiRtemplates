@@ -1,15 +1,16 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy that names them.
-Thirty-two exports across 97 source files (counted at 1.7.4 prep), in five groups:
+Thirty-four exports across 104 source files (counted at 1.7.6 prep), in six groups:
 - the taxonomy and catalog: `hvti_taxonomy()`, `hvti_non_prefixes()`, `template_list()`, `template_path()`
   and `template_catalog()`;
 - scaffolding and upgrading jobs: `add_job()`, `open_job()`, `migrate_job()`, `upgrade_job()`,
   `read_job_data()`, `add_vars()`, `build_cohort()`, `import_job()` and `stop_here()`;
 - running jobs: `render_job()`, `submit_job()`, `job_status()`, `wait_job()`, `cancel_job()`, `run_job()`, `install_hvti()`,
-  `install_provenance_hooks()`, `guard_long_fit()` and `guard_memory()`;
+  `install_provenance_hooks()`, `guard_long_fit()`, `guard_memory()` and `show_guide()`;
 - the `ar` analysis report's items: `ar_item()`, `ar_value()`, `ar_paste_methods()` and `ar_review()`;
-- the `ac` template's life tables: `life_table()`, `life_table_at()`, `life_table_keep()` and `life_table_tests()`.
+- the `ac` template's life tables: `life_table()`, `life_table_at()`, `life_table_keep()` and `life_table_tests()`;
+- the `hz` template's starting values: `hz_theta()`.
 
 The package is small; the **templates are the product**. `inst/templates/README.md` promises
 that files there are supported and runnable, and that promise is the reason most of the rules

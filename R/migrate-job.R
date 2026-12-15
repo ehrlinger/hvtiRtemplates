@@ -25,6 +25,9 @@
 #' not carry can quote the source, so they are written into the job, not
 #' the report. `PARMS` holds PROC HAZARD's starting values, so
 #' `theta0` keeps an `EDIT:` marker to be checked against the listing.
+#' A `%hazpred` nomogram printed from the fit is listed as ignored, since the
+#' template draws its own at `HORIZONS`, and its times are written beside an
+#' `EDIT:` marker for `HORIZONS`.
 #' The `hm` converter finds the one PROC HAZARD `SELECTION` screen through the
 #' same translator, passing over a `maxsteps=0` refit and a macro the file
 #' never calls, and fills `SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry
@@ -225,7 +228,10 @@
 #'   `root`. They work, with a warning, for one more release; giving an
 #'   old name with its new one is an error.
 #'
-#' @return The migrated job path, invisibly. The report is written beside it.
+#' @return The migrated job path, invisibly. The report is written beside it,
+#'   and one line says what was carried: the items translated and unresolved,
+#'   the `EDIT:` markers left in the job and its runner, and the report to read.
+#'   `options(hvti.quiet = TRUE)` silences that line.
 #' @seealso [add_job()], [template_list()]
 #' @examples
 #' \donttest{

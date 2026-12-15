@@ -64,7 +64,10 @@ Defaults to the directory of \code{path}.}
 old name with its new one is an error.}
 }
 \value{
-The migrated job path, invisibly. The report is written beside it.
+The migrated job path, invisibly. The report is written beside it,
+and one line says what was carried: the items translated and unresolved,
+the \verb{EDIT:} markers left in the job and its runner, and the report to read.
+\code{options(hvti.quiet = TRUE)} silences that line.
 }
 \description{
 Reads a legacy source job and copies its deterministic choices into a
@@ -91,6 +94,9 @@ PROC HAZARD block, for review, and flags a \code{NOCONSERVE} fit and an
 not carry can quote the source, so they are written into the job, not
 the report. \code{PARMS} holds PROC HAZARD's starting values, so
 \code{theta0} keeps an \verb{EDIT:} marker to be checked against the listing.
+A \verb{\%hazpred} nomogram printed from the fit is listed as ignored, since the
+template draws its own at \code{HORIZONS}, and its times are written beside an
+\verb{EDIT:} marker for \code{HORIZONS}.
 The \code{hm} converter finds the one PROC HAZARD \code{SELECTION} screen through the
 same translator, passing over a \code{maxsteps=0} refit and a macro the file
 never calls, and fills \code{SAS_JOB}, \code{SAS_MACRO}, \code{SHAPE_PARAMS}, the entry
