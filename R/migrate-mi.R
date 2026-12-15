@@ -85,9 +85,14 @@
     in_macro[[j]] <- depth > 0L
     if (grepl("(^|[[:space:]])%mend\\b", code[[j]]) && depth > 0L) depth <- depth - 1L
   }
-  lets <- which(active & !in_macro & seq_along(code) < head & grepl("^%let ", code))
+  lets <- which(active & grepl("^%let ", code))
+  let_name <- sub("^%let ([a-z_][a-z0-9_]*) ?=.*$", "\\1", code[lets])
+  # A macro's references resolve when it runs, not where it is written, so a
+  # step inside one reads a %let as it stands at each call in this file.
+  calls <- if (!is.null(macro)) which(active & !in_macro & grepl(paste0("^%", macro$name, "\\b"), code)) else integer()
   # A call of the enclosing macro in this file passes its own values, which the defaults do not stand for.
-  if (!is.null(macro) && any(active & !in_macro & grepl(paste0("^%", macro$name, "\\b"), code))) macro$defaults <- character()
+  params <- if (!is.null(macro)) names(macro$defaults) else character()
+  if (length(calls)) macro$defaults <- character()
   # Another %include, CALL SYMPUT, PROC SQL's INTO : or %SYMDEL can redefine a
   # macro variable, so a value is read only when none of them appears.
   redefines <- any(active & grepl("^%inc(lude)?\\b|\\bcall symputx? ?\\(|\\binto ?:|^%symdel\\b", code))
@@ -102,8 +107,13 @@
       out <- macro$defaults[[name]]
       return(if (nzchar(out) && !grepl("&", out, fixed = TRUE)) list(value = out, from = "default"))
     }
-    def <- lets[sub("^%let ([a-z_][a-z0-9_]*) ?=.*$", "\\1", code[lets]) == name]
-    if (length(def) != 1L) return(NULL)
+    # A parameter shadows any %let of its name; its value is the call's.
+    if (name %in% params) return(NULL)
+    # One %let of the name in the whole file, in open code, ahead of the step
+    # or, in a macro, of every call of it here; any other leaves it unresolved.
+    def <- lets[let_name == name]
+    if (length(def) != 1L || in_macro[[def]]) return(NULL)
+    if (if (is.null(macro)) def > head else any(def > calls)) return(NULL)
     out <- trimws(sub("^%let [a-z_][a-z0-9_]* ?= ?", "", code[[def]]))
     if (!nzchar(out) || grepl("&", out, fixed = TRUE)) NULL else list(value = out, from = "let")
   }
@@ -149,9 +159,29 @@
   data_opt <- if (is.character(opts$data)) resolve(opts$data)
   # A WHERE statement or a dataset option filters or renames the rows read, which DATASET alone does not say.
   filtered <- "where" %in% kind || grepl("\\(", options)
+  # A DATA step, an OUT= or a CREATE TABLE anywhere in the file that writes the
+  # member PROC MI reads means its input is not the registered file as it stands.
+  member_of <- function(x) sub("^.*[.]", "", x)
+  read_member <- if (!is.null(data_opt)) member_of(data_opt$value) else NA_character_
+  written <- unlist(lapply(which(active & seq_along(code) != head), function(j) {
+    x <- code[[j]]
+    out <- character()
+    if (grepl("^data [a-z_&]", x)) {
+      out <- strsplit(trimws(gsub("\\([^()]*(\\([^()]*\\)[^()]*)*\\)", " ", sub("^data ", "", x))), " +")[[1L]]
+    }
+    out <- c(out, sub("^.*\\bout ?= ?", "", regmatches(x, gregexpr("\\bout ?= ?[a-z_&][a-z0-9_.&]*", x))[[1L]]))
+    out <- c(out, sub("^.*create table ", "", regmatches(x, gregexpr("create table [a-z_&][a-z0-9_.&]*", x))[[1L]]))
+    member_of(out)
+  }))
+  prepared <- !is.na(read_member) && read_member %in% written
   if (filtered) {
     add("unresolved", head, paste("A WHERE statement or a dataset option on DATA= limits the rows PROC MI read; set",
                                   "WHERE or ANALYSIS_SET to match, so DATASET keeps its marker."))
+    data_opt <- NULL
+  } else if (prepared) {
+    add("unresolved", head, paste("The job writes the dataset PROC MI reads in a DATA step, an OUT= or a CREATE TABLE,",
+                                  "so its rows or columns may differ from the registered file; DATASET and the VAR",
+                                  "split keep their markers until the R job prepares the same cohort."))
     data_opt <- NULL
   } else if (is.null(data_opt)) {
     add("unresolved", head, "DATA= names no dataset this job can read, or one set by a macro variable it cannot resolve.")
@@ -273,9 +303,12 @@
   }
   nimpute <- if (!is.null(opts$nimpute) && !isTRUE(opts$nimpute)) resolve(opts$nimpute)
   if (is.null(opts$nimpute)) {
-    method$M <- c("# PROC MI's default NIMPUTE=5.", "M <- 5L")
-    add("translated", head, "No NIMPUTE=: PROC MI's default, 5, carried as M.")
-  } else if (!is.null(nimpute) && grepl("^[0-9]+$", nimpute$value) && as.integer(nimpute$value) >= 1L) {
+    add("unresolved", head, paste("No NIMPUTE=: PROC MI's default was 5 before SAS/STAT 14.1 and 25 since, and the job",
+                                  "does not say which release ran it; read M from the SAS listing."))
+  } else if (!is.null(nimpute) && grepl("^[0-9]+$", nimpute$value) && as.integer(nimpute$value) == 1L) {
+    add("unresolved", head, paste("NIMPUTE=1 makes one completed dataset, which is single imputation; the mi job",
+                                  "takes M of at least 2, so M keeps its marker."))
+  } else if (!is.null(nimpute) && grepl("^[0-9]+$", nimpute$value) && as.integer(nimpute$value) >= 2L) {
     method$M <- c(paste0("# PROC MI's NIMPUTE=, ", used(nimpute), "."),
                   if (nimpute$from == "default") from_default("NUMIMPUT="), paste0("M <- ", nimpute$value, "L"))
     add("translated", head, paste("NIMPUTE=,", used(nimpute), "and carried as M."))
