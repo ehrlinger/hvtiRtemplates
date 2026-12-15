@@ -183,14 +183,17 @@
                    survival = km_sum$surv, lower = km_sum$lower, upper = km_sum$upper, at_risk = km_sum$n.risk)
   km <- rbind(data.frame(group = seq_len(groups), time = landmark, survival = 1, lower = 1, upper = 1,
                          at_risk = as.numeric(tabulate(grp[ranked], groups))), km)
-  # Each curve runs on, level, to its group's last follow-up within the grid, not
-  # only to its last death.
+  # Each curve runs on, level, past its last death to the last grid time its group
+  # reaches. It stops at a grid time, never at one patient's exit, and only while at
+  # least min_group patients remain, so the tail names no individual.
   tail_rows <- lapply(seq_len(groups), function(k) {
     kk <- km[km$group == k, ]
-    end <- min(max(p$exit[ranked][grp[ranked] == k]), last)
-    if (end <= max(kk$time)) return(NULL)
+    ek <- p$exit[ranked][grp[ranked] == k]
+    end <- suppressWarnings(max(g[g <= max(ek)]))
+    n_end <- sum(ek >= end)
+    if (!is.finite(end) || end <= max(kk$time) || n_end < min_group) return(NULL)
     data.frame(group = k, time = end, survival = utils::tail(kk$survival, 1), lower = utils::tail(kk$lower, 1),
-               upper = utils::tail(kk$upper, 1), at_risk = sum(p$exit[ranked][grp[ranked] == k] >= end))
+               upper = utils::tail(kk$upper, 1), at_risk = n_end)
   })
   km <- do.call(rbind, c(list(km), tail_rows))
 
