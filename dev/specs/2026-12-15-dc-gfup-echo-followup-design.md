@@ -1,6 +1,6 @@
 # dc-gfup: echo follow-up panels
 
-Date: 2026-12-15. Status: design approved, plan not yet written.
+Date: 2026-12-15. Status: design approved; plan in `dev/plans/2026-12-15-dc-gfup-echo-followup-plan.md`.
 
 ## Why
 
