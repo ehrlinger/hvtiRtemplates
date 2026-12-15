@@ -268,7 +268,7 @@ chunks by label map `set` to `setup` in `tests/testthat/helper-setup.R`.
 - **`object_usage_linter` can never pass inside `inst/templates/`.** The templates call
   study-side packages attached with `library()` inside chunks, which lintr does not see, so
   every call reports "no visible global function". That is why the exclusion exists; it is not
-  license to disable it in `R/`. `TemporalHazard` is in `Imports` since 2026-12-15: `hz` and `hm` cannot run
+  license to disable it in `R/`. `TemporalHazard` has been in `Imports` since 2026-12-15: `hz` and `hm` cannot run
   without it, and `hz_theta()`, `life_table()` and the `bh`, `hm`, `hp` and `hz` converters of `migrate_job()` call it.
   It was in `Suggests` from 2026-09-17 (#125), first so tests could run template chunks against it. Its floor is 1.4.1,
   for `hzr_conserve_info()` in `hz`, which also checks it at render time.
