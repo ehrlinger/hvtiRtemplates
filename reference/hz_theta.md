@@ -24,15 +24,19 @@ hz_theta(phases, ...)
 
   A named list of
   [`TemporalHazard::hzr_phase()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_phase.html)
-  objects. The names must be `early`, `constant` and `late`, or a subset
-  of them, as PROC HAZARD's three phases are named.
+  objects of type `"cdf"`, `"constant"` or `"g3"`, PROC HAZARD's early,
+  constant and late phases. A name is letters, digits and underscores,
+  starting with a letter (`early2` or `early_2`, not `early.2` or
+  `early-2`), and no two names may differ only in case. `early`,
+  `constant` and `late` read most like a listing.
 
 - ...:
 
-  Starting values, each one finite number named by its SAS parameter;
-  the names are not case sensitive. A shape not given starts at its
-  phase's value, and a rate not given at 1. A rate or time scale must be
-  above zero.
+  Starting values, each one finite number named by its SAS parameter, or
+  by its SAS parameter and phase (`MUE.early2`) where more than one
+  phase has it; the names are not case sensitive. A shape not given
+  starts at its phase's value, and a rate not given at 1. A rate or time
+  scale must be above zero.
 
 ## Value
 
@@ -44,6 +48,13 @@ named by
 
 This is how the `hz` template's study choices write `theta0`, and the
 line the `hz` report prints to restart a fit from its own estimates.
+
+A phase is read by its type: a `"cdf"` phase takes the early names, a
+`"constant"` phase `MUC`, and a `"g3"` phase the late names. When two
+phases share a type, as two early phases do in a 3- or 4-phase model, a
+value is named with its phase after a dot, `THALF.early2 = 3`, because
+the bare `THALF` would not say which. A bare name stays for a value only
+one phase has.
 
 ## Examples
 

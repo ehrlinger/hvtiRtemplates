@@ -76,15 +76,19 @@ error.</p>
 
 
 <dl><dt id="arg-phases">phases<a class="anchor" aria-label="anchor" href="#arg-phases"></a></dt>
-<dd><p>A named list of <code><a href="https://ehrlinger.github.io/TemporalHazard/reference/hzr_phase.html" class="external-link">TemporalHazard::hzr_phase()</a></code> objects. The names
-must be <code>early</code>, <code>constant</code> and <code>late</code>, or a subset of them, as PROC HAZARD's
-three phases are named.</p></dd>
+<dd><p>A named list of <code><a href="https://ehrlinger.github.io/TemporalHazard/reference/hzr_phase.html" class="external-link">TemporalHazard::hzr_phase()</a></code> objects of type
+<code>"cdf"</code>, <code>"constant"</code> or <code>"g3"</code>, PROC HAZARD's early, constant and late
+phases. A name is letters, digits and underscores, starting with a letter
+(<code>early2</code> or <code>early_2</code>, not <code>early.2</code> or <code>early-2</code>), and no two names may
+differ only in case. <code>early</code>, <code>constant</code> and <code>late</code> read most like a listing.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Starting values, each one finite number named by its SAS parameter;
-the names are not case sensitive. A shape not given starts at its phase's
-value, and a rate not given at 1. A rate or time scale must be above zero.</p></dd>
+<dd><p>Starting values, each one finite number named by its SAS parameter,
+or by its SAS parameter and phase (<code>MUE.early2</code>) where more than one phase
+has it; the names are not case sensitive. A shape not given starts at its
+phase's value, and a rate not given at 1. A rate or time scale must be above
+zero.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -96,6 +100,11 @@ named by <code><a href="https://ehrlinger.github.io/TemporalHazard/reference/hzr
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>This is how the <code>hz</code> template's study choices write <code>theta0</code>, and the line the
 <code>hz</code> report prints to restart a fit from its own estimates.</p>
+<p>A phase is read by its type: a <code>"cdf"</code> phase takes the early names, a
+<code>"constant"</code> phase <code>MUC</code>, and a <code>"g3"</code> phase the late names. When two phases
+share a type, as two early phases do in a 3- or 4-phase model, a value is
+named with its phase after a dot, <code>THALF.early2 = 3</code>, because the bare <code>THALF</code>
+would not say which. A bare name stays for a value only one phase has.</p>
     </div>
 
     <div class="section level2">
