@@ -422,3 +422,28 @@ test_that("ac does not migrate a figure choice two %PLOT calls disagree on", {
   expect_true(ac_migrated(out$job, "ac-x-label"))
   expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "disagree on AXISX ORDER=", fixed = TRUE)
 })
+
+test_that("ac leaves the axis alone when a step between %KAPLAN and %PLOT rescales the time", {
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
+})
+
+test_that("ac keeps the port-by-hand row for code beside a %PLOT call on its line", {
+  job <- ac_plot_job()
+  job[[3L]] <- paste("data x; set plout; if iv_dead < 1; run;", job[[3L]])
+  out <- ac_migrate(job)
+  unresolved <- ac_section(out$report, "Unresolved")
+  expect_match(paste(grep("^- line=3;", unresolved, value = TRUE), collapse = "\n"), "ported by hand", fixed = TRUE)
+})
+
+test_that("ac reads no figure choice from a %PLOT call inside a %MACRO opened on the same line", {
+  job <- ac_plot_job()
+  job[[3L]] <- paste("%macro plots;", job[[3L]])
+  job <- c(job, "%mend;")
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+})

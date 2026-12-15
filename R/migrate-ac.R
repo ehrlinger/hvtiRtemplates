@@ -380,7 +380,8 @@
   }
 
   before <- seq_len(nrow(state$unresolved))
-  plot <- .ac_plot_regions(code, scan, calls, time, note, original)
+  kaplan_end <- max(vapply(calls, function(call) line_at(call$end), integer(1L)))
+  plot <- .ac_plot_regions(code, scan, calls, time, note, original, kaplan_end)
   regions <- c(regions, plot$regions)
   state$translated <- rbind(state$translated, plot$translated)
   at <- seq_len(nrow(state$unresolved)) %in% before & state$unresolved$line %in% plot$lines
@@ -403,7 +404,7 @@
 # drawn as lines (the TUPLE's LINECL=). Each is migrated only when every such call agrees on it and its
 # value is plain; otherwise the report says why and the template's value stays. The axis is read only
 # when the TUPLE's X= is the INTERVAL= variable, so its times are TIME's own and TIME_SCALE stays 1.
-.ac_plot_regions <- function(code, scan, calls, time, note, original) {
+.ac_plot_regions <- function(code, scan, calls, time, note, original, kaplan_end) {
   empty <- list(regions = list(), translated = data.frame(line = integer(), text = character(), reason = character()))
   outs <- unique(tolower(stats::na.omit(vapply(calls, function(call) unname(call$args["out"]), character(1L)))))
   if (length(outs) != 1L) return(empty)
@@ -411,7 +412,9 @@
   found <- .sas_calls(code, "plot")
   drawn <- list()
   for (call in found) {
-    if (.ac_conditional(scan, line_offset[[call$start]] + 1L)) next
+    # The call's own offset, not its line's: a %MACRO opened earlier on the same line still governs it.
+    at <- regexpr("%plot\\s*\\(", tolower(code[[call$start]]))
+    if (.ac_conditional(scan, line_offset[[call$start]] + max(at, 1L))) next
     statements <- .sas_plot_statements(call$text)
     tuples <- Filter(function(s) s$name == "tuple" && identical(tolower(s$args$set %||% ""), outs), statements)
     if (length(tuples)) drawn[[length(drawn) + 1L]] <- list(line = call$start, statements = statements, tuple = tuples[[1L]])
@@ -484,7 +487,15 @@
     plain_order <- tolower(trimws(order))
     parts <- regmatches(plain_order, regexec(pattern, plain_order))[[1L]]
     numbers <- suppressWarnings(as.numeric(parts[-1L]))
-    if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
+    # A DATA step between %KAPLAN and %PLOT may rescale the time, keeping its name, e.g. iv_dead = iv_dead * 12.
+    between <- if (kaplan_end < lines[[1L]] - 1L) code[seq.int(kaplan_end + 1L, lines[[1L]] - 1L)] else character()
+    rescaled <- !is.null(time) && any(grepl(paste0("(^|[;[:space:]])", tolower(time), "\\s*="), tolower(between)))
+    if (rescaled) {
+      note(lines[[1L]], "AXISX ORDER=", paste(
+        "A step between the %KAPLAN call and the %PLOT call assigns the INTERVAL= variable, so the axis may not be",
+        "in TIME's unit and PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
+      ))
+    } else if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
       note(lines[[1L]], "AXISX ORDER=", paste(
         "The %PLOT call's TUPLE X= is not the %KAPLAN INTERVAL= variable, so the axis's unit is not known and",
         "PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
@@ -522,8 +533,14 @@
       "times in CI_TIMES; the template cannot read them from the source."
     ))
   }
+  # A read call's lines, less a first line with code before %PLOT( or a last with code after its );, which
+  # keep the report's "port by hand" row.
   read_lines <- unlist(lapply(found, function(call) {
-    if (call$start %in% lines) seq.int(call$start, call$end)
+    if (!call$start %in% lines) return(integer())
+    span <- seq.int(call$start, call$end)
+    before <- sub("%plot\\s*\\(.*$", "", code[[call$start]], ignore.case = TRUE)
+    after <- sub("^.*\\)\\s*;", "", code[[call$end]])
+    span[!(span == call$start & nzchar(trimws(before))) & !(span == call$end & nzchar(trimws(after)))]
   }))
   list(regions = regions, translated = found_rows$translated, lines = read_lines)
 }
