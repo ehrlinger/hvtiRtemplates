@@ -1,0 +1,145 @@
+# Observed against expected events for a random hazard forest, for rhf-explain.
+#
+# A forest's out-of-bag hazard is a step function on its time grid: constant on
+# each segment (t[j-1], t[j]]. A patient's expected events over a stretch of
+# follow-up are the hazard times the time they were at risk in it, summed over
+# segments. Summed over a group of patients and set beside the events they had,
+# that is a calibration check that needs no future covariates, which a forest on
+# internal time-varying predictors (laboratory values, say) cannot supply.
+#
+# Patients still at risk at `landmark` are ranked by their out-of-bag hazard in
+# the segment holding it and cut into `groups` groups of equal size. Counting
+# starts at the landmark. Everything returned is aggregate: counts, sums and
+# rates by group, band and grid time, never a patient's row.
+
+# The rows of hazard.oob follow the sorted ensemble.id, not the order patients
+# first appear in the data; forest$id is per row and carries the id as given,
+# so it is matched on as.integer(), as gg_rhf() does.
+.rhf_patients <- function(forest) {
+  haz <- forest$hazard.oob
+  if (is.null(haz)) stop("The forest holds no out-of-bag hazard (hazard.oob).", call. = FALSE)
+  ids <- forest$ensemble.id
+  if (length(ids) != nrow(haz)) {
+    stop("hazard.oob has ", nrow(haz), " rows for ", length(ids), " patients.", call. = FALSE)
+  }
+  rid <- as.integer(as.character(forest$id))
+  key <- as.character(ids)
+  exit <- as.numeric(tapply(forest$yvar$stop, rid, max)[key])
+  event <- as.numeric(tapply(forest$yvar$event, rid, max)[key])
+  if (anyNA(exit) || anyNA(event)) stop("A patient in hazard.oob has no rows in the forest's data.", call. = FALSE)
+  list(haz = haz, exit = exit, event = event)
+}
+
+# Expected events, and the time at risk with no out-of-bag hazard, summed over
+# the patients in `haz`, from time `lo` to time `hi`, on grid `g`. A patient
+# in the bag of every tree that reaches a segment has no out-of-bag hazard there;
+# that time adds nothing to the expected events, so it is counted, not hidden.
+.rhf_expected <- function(haz, exit, g, lo, hi) {
+  a <- c(0, g)[seq_along(g)]
+  expected <- 0
+  unscored <- 0
+  for (j in seq_along(g)) {
+    risk <- pmax(0, pmin(exit, g[[j]], hi) - pmax(a[[j]], lo))
+    h <- haz[, j]
+    expected <- expected + sum(ifelse(is.na(h) | risk == 0, 0, h * risk))
+    unscored <- unscored + sum(risk[is.na(h)])
+  }
+  c(expected = expected, unscored = unscored)
+}
+
+.rhf_observed_expected <- function(forest, landmark = 0, groups = 4L, edges = NULL, bands = 5L) {
+  p <- .rhf_patients(forest)
+  g <- forest$time.interest
+  if (!is.numeric(landmark) || length(landmark) != 1L || landmark < 0 || landmark >= max(g)) {
+    stop("OE_LANDMARK must be one number from 0 up to, not including, the last grid time ",
+         format(max(g), digits = 4), ".", call. = FALSE)
+  }
+  groups <- as.integer(groups)
+  if (length(groups) != 1L || is.na(groups) || groups < 2L) stop("OE_GROUPS must be a whole number of 2 or more.", call. = FALSE)
+
+  # Rank the patients at risk at the landmark by their hazard in the segment holding it.
+  j_l <- min(which(g > landmark))
+  score <- p$haz[, j_l]
+  ranked <- p$exit > landmark & !is.na(score)
+  if (sum(ranked) < groups) stop("Fewer patients are at risk at OE_LANDMARK than OE_GROUPS.", call. = FALSE)
+  # Ranks, not quantiles of the hazard, so ties do not merge groups.
+  grp <- rep(NA_integer_, length(score))
+  grp[ranked] <- as.integer(cut(rank(score[ranked], ties.method = "first"),
+                                breaks = groups, labels = FALSE))
+  cuts <- vapply(split(score[ranked], grp[ranked]), function(s) c(min(s), max(s)), numeric(2L))
+
+  # Bands: given edges, or `bands` bands holding about equal numbers of the ranked patients' events.
+  last <- max(g)
+  if (is.null(edges)) {
+    dt <- p$exit[ranked & p$event == 1]
+    # The interior quantiles only: the landmark and the last grid time close the bands.
+    probs <- seq(0, 1, length.out = bands + 1L)[-c(1L, bands + 1L)]
+    edges <- if (length(dt) >= bands) stats::quantile(dt, probs, names = FALSE) else numeric()
+  }
+  edges <- sort(unique(c(landmark, edges[edges > landmark & edges < last], last)))
+
+  band_rows <- list()
+  cum_rows <- list()
+  step_rows <- list()
+  t_grid <- c(landmark, g[g > landmark])
+  for (k in seq_len(groups)) {
+    pk <- which(grp == k)
+    haz <- p$haz[pk, , drop = FALSE]
+    exit <- p$exit[pk]
+    died <- p$event[pk] == 1
+    for (b in seq_len(length(edges) - 1L)) {
+      lo <- edges[[b]]
+      hi <- edges[[b + 1L]]
+      e <- .rhf_expected(haz, exit, g, lo, hi)
+      band_rows[[length(band_rows) + 1L]] <- data.frame(
+        group = k, lo = lo, hi = hi, at_risk = sum(exit > lo),
+        person_time = sum(pmax(0, pmin(exit, hi) - lo)), unscored_time = e[["unscored"]],
+        expected = e[["expected"]], observed = sum(died & exit > lo & exit <= hi)
+      )
+    }
+    # Each grid segment's expected events from the landmark on, summed over the
+    # group, then run along the grid: the value at a grid time is the total to it.
+    a <- c(0, g)[seq_along(g)]
+    per_seg <- vapply(seq_along(g), function(j) {
+      risk <- pmax(0, pmin(exit, g[[j]]) - pmax(a[[j]], landmark))
+      sum(ifelse(is.na(haz[, j]) | risk == 0, 0, haz[, j] * risk))
+    }, numeric(1L))
+    cum_rows[[k]] <- data.frame(
+      group = k, time = t_grid,
+      expected = c(0, cumsum(per_seg)[g > landmark]),
+      observed = vapply(t_grid, function(t) sum(died & exit > landmark & exit <= t), numeric(1L)),
+      at_risk = vapply(t_grid, function(t) sum(exit > t), numeric(1L))
+    )
+    # Observed deaths step at the times they happened, not at grid times: a wide
+    # late segment would otherwise stack its deaths at its right end.
+    dt <- sort(exit[died & exit > landmark])
+    step_rows[[k]] <- data.frame(group = k, time = c(landmark, dt, max(g)),
+                                 observed = c(0, seq_along(dt), length(dt)))
+  }
+  bands_df <- do.call(rbind, band_rows)
+  bands_df$ratio <- bands_df$expected / pmax(1, bands_df$observed)
+  # The forest's mean hazard over the time it scored; NA where it scored none.
+  scored <- bands_df$person_time - bands_df$unscored_time
+  bands_df$predicted_rate <- ifelse(scored > 0, bands_df$expected / pmax(scored, .Machine$double.eps), NA_real_)
+  bands_df$observed_rate <- bands_df$observed / bands_df$person_time
+  # Exact Poisson 95% interval for the observed rate.
+  bands_df$observed_lower <- ifelse(bands_df$observed == 0, 0,
+                                    stats::qchisq(0.025, 2 * bands_df$observed) / 2) / bands_df$person_time
+  bands_df$observed_upper <- stats::qchisq(0.975, 2 * (bands_df$observed + 1)) / 2 / bands_df$person_time
+
+  # Kaplan-Meier by group from the landmark: the data alone, as aggregate steps.
+  rlang::check_installed("survival", "to draw observed survival by risk group")
+  km_fit <- survival::survfit(survival::Surv(rep(landmark, sum(ranked)), p$exit[ranked], p$event[ranked]) ~
+                                factor(grp[ranked]))
+  km_sum <- summary(km_fit, censored = FALSE)
+  km <- data.frame(group = as.integer(sub(".*=", "", as.character(km_sum$strata))), time = km_sum$time,
+                   survival = km_sum$surv, lower = km_sum$lower, upper = km_sum$upper, at_risk = km_sum$n.risk)
+  km <- rbind(data.frame(group = seq_len(groups), time = landmark, survival = 1, lower = 1, upper = 1,
+                         at_risk = as.numeric(tabulate(grp[ranked], groups))), km)
+
+  list(landmark = landmark, groups = groups, edges = edges,
+       n_at_risk = sum(p$exit > landmark), n_ranked = sum(ranked),
+       hazard_range = data.frame(group = seq_len(groups), lowest = cuts[1L, ], highest = cuts[2L, ]),
+       unscored_share = sum(bands_df$unscored_time) / max(sum(bands_df$person_time), .Machine$double.eps),
+       bands = bands_df, cumulative = do.call(rbind, cum_rows), observed_steps = do.call(rbind, step_rows), km = km)
+}

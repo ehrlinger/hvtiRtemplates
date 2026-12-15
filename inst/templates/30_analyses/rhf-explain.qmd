@@ -115,6 +115,21 @@ TAU <- NULL
 # study identifier, and the plots carry no legend that could print one.
 N_CURVES <- 20
 
+# EDIT: observed against expected. Patients still at risk at OE_LANDMARK, in the
+# units of follow-up, are ranked by their out-of-bag hazard there and cut into
+# OE_GROUPS groups of equal size, and counting starts at the landmark. 0 ranks
+# every patient at the start of follow-up. A later landmark ranks on predictors
+# measured after the start, but leaves out the patients who had the event or were
+# censored before it. Four groups leave a few dozen deaths in each at study size;
+# with fewer deaths, use three.
+OE_LANDMARK <- 0
+OE_GROUPS <- 4
+# EDIT: the edges of the follow-up bands the hazard is compared in, in the units
+# of follow-up. NULL cuts OE_BANDS bands holding about equal numbers of deaths, so
+# no band's observed rate rests on a handful of them.
+OE_EDGES <- NULL
+OE_BANDS <- 5
+
 # EDIT: the VarPro cache behind importance, at randomForestRHF's defaults. It is
 # the slow step at full scale, and smaller values are faster and coarser in a way
 # that shows: a predictor no rule tested gets NA. On the first real study, 2,386
@@ -158,6 +173,39 @@ REFIT <- FALSE
 # start with one of its entries, e.g. FIGURES <- c("rhf-explain-importance").
 SAVE_FIGURES <- TRUE
 FIGURES <- NULL
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+## How this analysis works
+
+**What the forest estimates.** A random hazard forest estimates the hazard: the rate at which the event happens, per
+unit of follow-up time, for a patient with given predictor values at that moment. Each patient's follow-up is split
+into intervals, so a predictor measured again and again, such as a laboratory value, moves the predicted hazard as it
+changes. The forest works on a grid of times. Its hazard is constant within each segment of the grid, and is predicted
+from the predictor values at the segment's right end; the fit job's report says more.
+
+**Out of bag.** Every number and curve below is out of bag. Each tree is grown on a sample of the patients, and a
+patient's prediction comes only from the trees that did not see that patient, so it is an honest estimate rather than a
+recall of the training data.
+
+**What it is for.** Ranking: which patients are at higher hazard than others, when in follow-up, and which predictors
+drive that. Not absolute risk. The levels of a forest's hazard can be off in parts of follow-up while its ranking holds,
+and this report checks both.
+
+**Why there is no predicted survival curve.** Laboratory values are internal predictors: they exist only while the
+patient is alive to have blood drawn. For such predictors, the exponential of a patient's minus cumulative hazard is
+not the probability that the patient survives, because carrying the predictors forward assumes the patient is still
+there to be measured, and a prediction ahead of today would need values not yet drawn. This holds however well the
+forest is calibrated. Survival appears below only as observed data, for groups the forest ranked.
+
+**How the report is ordered.**
+
+1. *Discrimination over follow-up* asks whether the forest ranks: does a patient who has the event get a higher
+   predicted risk than one who does not?
+2. *Observed against expected* asks whether the levels are right: within each risk group, does the forest expect the
+   number of deaths that happened, and where in follow-up does it not?
+3. *Hazard curves* show the predicted path of a few patients.
+4. *Importance* and *partial dependence* show which predictors the ranking rests on, and the shape of their effect.
 ```
 
 ## The forest
@@ -311,6 +359,189 @@ curve moves this number more than its place on the curve suggests. Not `iAUC.std
 :::
 ```
 
+## Observed against expected
+
+Discrimination says whether the forest ranks patients well. This section says
+whether the hazard it predicts is the right size, and where in follow-up it is
+not. The forest's expected deaths for a patient are its out-of-bag hazard times
+the time the patient was at risk, summed over the grid. Summed over a group of
+patients, that is set beside the deaths the group had. The comparison uses only
+follow-up that happened, so it needs no predictor values from the future.
+
+```{r}
+#| label: observed-expected
+# Aggregates only: counts, sums and rates by group, band and time, never a
+# patient's row. See R/rhf-observed-expected.R for how each number is formed.
+oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, groups = OE_GROUPS,
+                                              edges = OE_EDGES, bands = OE_BANDS)
+.oe_group <- function(g) {
+  lab <- paste("Group", seq_len(oe$groups))
+  lab[[1L]] <- paste(lab[[1L]], "(lowest)")
+  lab[[oe$groups]] <- paste(lab[[oe$groups]], "(highest)")
+  factor(lab[g], levels = lab)
+}
+.oe_colours <- ggplot2::scale_colour_viridis_d(end = 0.85, direction = -1)
+.oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], colour = "grey75", linetype = 3)
+```
+
+Of the `r oe$n_at_risk` patients at risk at the landmark, `r oe$n_ranked` were
+ranked. A patient left out has no out-of-bag hazard there: they were in the
+sample of every tree that reached that point. Of the ranked patients' time at
+risk after the landmark, `r sprintf("%.1f%%", 100 * oe$unscored_share)` has no
+out-of-bag hazard either; it adds nothing to the expected deaths, so where it
+is large, expected deaths read low. Both happen with few trees, and late in
+follow-up, where few patients remain.
+
+```{r}
+#| label: fig-oe-survival
+#| fig-cap: "Observed survival (Kaplan-Meier) from the landmark for the risk groups the forest ranked there. Data
+#|   only: no curve here comes from the forest."
+.d <- transform(oe$km, group = .oe_group(group))
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, survival, colour = group)) +
+  .oe_edges + ggplot2::geom_step(linewidth = 0.8) + .oe_colours +
+  ggplot2::coord_cartesian(ylim = c(0, 1)) +
+  ggplot2::labs(x = "Follow-up", y = "Survival", colour = "Risk group") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
+save_figure(.fig, "rhf-explain-oe-survival")
+.fig
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows the forest's ranking in the form clinicians know best. The forest ranks the patients at
+risk at the landmark by their predicted hazard there and splits them into groups of equal size, and each curve is the
+survival those patients went on to have.
+
+**What to look for.** Curves in the order of their groups, the highest-risk group lowest, apart early and staying
+apart. Where they come together, the ranking made at the landmark no longer separates the patients.
+
+**Warning signs.** Curves that cross, or the highest-risk group above another for long: the ranking at the landmark
+does not hold. A landmark at 0 ranks on predictors at the start of follow-up only; a forest with time-varying
+predictors may rank much better later than this figure suggests. The incident AUC above follows the ranking through
+follow-up.
+
+**Method.** Kaplan-Meier estimates from the landmark, one per group, computed on the patients' own follow-up. The
+forest only assigns the groups. Its own survival is not drawn, for the reason under *How this analysis works*.
+:::
+```
+
+```{r}
+#| label: fig-oe-cumulative
+#| fig-cap: "Deaths observed (solid) and expected by the forest (dashed), added up from the landmark through
+#|   follow-up, one panel per risk group. Each panel has its own scale."
+# Observed deaths step at the times they happened; expected deaths are summed to each grid time.
+.d <- rbind(data.frame(oe$observed_steps[c("group", "time")], deaths = oe$observed_steps$observed, line = "Observed"),
+            data.frame(oe$cumulative[c("group", "time")], deaths = oe$cumulative$expected, line = "Expected"))
+.d$group <- .oe_group(.d$group)
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, deaths, linetype = line, colour = line)) +
+  .oe_edges + ggplot2::geom_step(data = .d[.d$line == "Observed", ], linewidth = 0.7) +
+  ggplot2::geom_line(data = .d[.d$line == "Expected", ], linewidth = 0.7) +
+  ggplot2::facet_wrap(~group, scales = "free_y") +
+  ggplot2::scale_linetype_manual(values = c(Observed = 1, Expected = 2)) +
+  ggplot2::scale_colour_manual(values = c(Observed = "black", Expected = "firebrick")) +
+  ggplot2::labs(x = "Follow-up", y = "Deaths, added up from the landmark", linetype = NULL, colour = NULL) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "bottom")
+save_figure(.fig, "rhf-explain-oe-cumulative", width = 8, height = 6)
+.fig
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It is the calibration check, drawn. If the forest's hazard is the right size, the dashed line of
+expected deaths follows the solid line of deaths that happened, in every group.
+
+**What to look for.** Lines that track each other early, and the time at which they part, if they do. A dashed line
+that climbs away from the solid one means the forest predicts more deaths than happened from there on; one that falls
+below means fewer. Compare the panels: a gap confined to the highest-risk group says the forest overstates the hazard
+of its sickest patients, not of everyone.
+
+**Warning signs.** A gap that opens while many patients are still at risk; the table below gives the numbers. Late in
+follow-up, few patients remain and a few deaths either way move the solid line a long way. A dashed line that goes
+flat while the solid one keeps climbing may be time the forest could not score, not a forest predicting no deaths: read
+`Time with no hazard` in the table. In one waitlist study the
+lines agreed for about the first year; after it the forest expected more deaths than happened, about twice as many
+late in follow-up.
+
+**Method.** Expected deaths are the out-of-bag hazard times time at risk, summed over each grid segment from the
+landmark, over the patients in the group, and added up along follow-up. A patient adds nothing after the event or
+censoring. The dotted lines mark the band edges used in the figure and table that follow.
+:::
+```
+
+```{r}
+#| label: fig-oe-hazard
+#| fig-cap: "The forest's mean predicted hazard in each follow-up band (dashed) against the observed death rate there
+#|   (points, with exact 95% intervals), by risk group. Log scale."
+.b <- transform(oe$bands, group = .oe_group(group), mid = (lo + hi) / 2)
+.dodge <- ggplot2::position_dodge(width = 0.04 * diff(range(oe$edges)))
+.fig <- ggplot2::ggplot(.b, ggplot2::aes(colour = group)) +
+  .oe_edges +
+  ggplot2::geom_segment(data = .b[!is.na(.b$predicted_rate), ],
+                        ggplot2::aes(x = lo, xend = hi, y = predicted_rate, yend = predicted_rate),
+                        linetype = 2, linewidth = 0.8) +
+  ggplot2::geom_pointrange(data = .b[.b$observed > 0, ],
+                           ggplot2::aes(x = mid, y = observed_rate, ymin = observed_lower, ymax = observed_upper),
+                           position = .dodge, size = 0.3) +
+  ggplot2::scale_y_log10() + .oe_colours +
+  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up", colour = "Risk group") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
+save_figure(.fig, "rhf-explain-oe-hazard", width = 8, height = 5)
+.fig
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It makes the same comparison on the hazard scale, which is the scale the forest estimates. It
+shows, band by band, whether the forest's hazard is the right height and whether the groups stay in order.
+
+**What to look for.** Each group's points near its own dashed line. The groups' dashed lines in order in every band,
+the highest-risk group on top. A hazard that changes over follow-up, such as an early high phase, should show in the
+points and the lines alike.
+
+**Warning signs.** A dashed line above the whole interval of its points: the forest overstates that group's hazard in
+that band. Wide intervals mean few deaths in the band; set `OE_EDGES` or a smaller `OE_BANDS` to widen the bands
+before reading anything into one. A band with no deaths in a group draws no point.
+
+**Method.** The predicted rate is the group's expected deaths in the band divided by its time at risk there, the
+forest's hazard averaged over the patients and weighted by their time at risk. The observed rate is the deaths in the
+band over the same time at risk, with an exact Poisson interval. Both start counting at the landmark. The predicted rate
+is taken over the time the forest scored only; a band it scored none of draws no dashed line.
+:::
+```
+
+```{r}
+#| label: tbl-oe
+#| tbl-cap: "Observed and expected deaths by risk group and follow-up band"
+.b <- oe$bands
+knitr::kable(data.frame(group = as.character(.oe_group(.b$group)),
+                        band = sprintf("%.3g to %.3g", .b$lo, .b$hi),
+                        at_risk = .b$at_risk, observed = .b$observed, expected = round(.b$expected, 1),
+                        ratio = round(.b$ratio, 2), observed_rate = signif(.b$observed_rate, 3),
+                        predicted_rate = signif(.b$predicted_rate, 3),
+                        unscored = sprintf("%.0f%%", 100 * .b$unscored_time / pmax(.b$person_time, .Machine$double.eps))),
+             col.names = c("Risk group", "Band", "At risk at start", "Observed", "Expected", "Expected / observed",
+                           "Observed rate", "Predicted rate", "Time with no hazard"))
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** The numbers behind the three figures, for the text of a report and for comparing forests.
+
+**What to look for.** An expected-over-observed ratio near 1 in the bands with many patients at risk. A ratio above 1
+is a forest predicting too many deaths there; below 1, too few. The ratio for the whole group can hide bands that err
+in opposite directions, so read it band by band.
+
+**Warning signs.** A ratio far from 1 in a band with plenty of deaths. With few, a ratio of 2 can be one death against
+two expected; read the observed column before the ratio. When the observed count is 0, the ratio divides by 1, so it
+is the expected count itself.
+
+**Method.** As in the figures above. `At risk at start` counts the group's patients still in follow-up when the band
+begins. `Time with no hazard` is the share of the band's time at risk where a patient has no out-of-bag hazard: they
+were in the sample of every tree that reached that segment. That time adds nothing to `Expected`, so a band where it is
+large reads low; more trees bring it down.
+:::
+```
+
 ## Hazard curves
 
 ```{r}
@@ -379,8 +610,9 @@ with extreme spikes in predicted hazard carried much of the excess. Coarser late
 segments or smaller trees fixed the late years only by under-predicting early
 follow-up or by lowering time-dependent AUC. Ranking held up throughout
 (out-of-bag iAUC stayed good), so use the forest for ranking and importance. To
-check a forest yourself, sum hazard times time at risk over the patients in
-fixed follow-up bands and compare each band's sum with its observed deaths. Read
+check this forest, read *Observed against expected* above: it sums hazard times
+time at risk over the patients in fixed follow-up bands and sets each sum beside
+the deaths observed. Read
 a path as relative risk along follow-up, higher or lower than another patient's
 and when, and do not quote a survival probability from it.
 

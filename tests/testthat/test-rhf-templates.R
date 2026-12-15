@@ -149,7 +149,8 @@ test_that("rhf-fit counts predictor changes on final intervals, and LOOKAHEAD = 
 })
 
 rhf_explain_labels <- c("setup", "edit-study-choices", "forest", "tbl-data", "fig-auc-cumulative", "fig-auc-incident",
-                        "tbl-auc", "curves", "fig-hazard", "fig-chf", "fig-importance", "tbl-importance")
+                        "tbl-auc", "observed-expected", "fig-oe-survival", "fig-oe-cumulative", "fig-oe-hazard", "tbl-oe",
+                        "curves", "fig-hazard", "fig-chf", "fig-importance", "tbl-importance")
 rhf_explain_choices <- list(N_CURVES = 5, MAX_RULES_TREE = 10, MAX_TREE = 10, N_TIMES = 3, SEED = 1)
 
 test_that("rhf-explain explains the saved forest without refitting", {
@@ -166,6 +167,14 @@ test_that("rhf-explain explains the saved forest without refitting", {
   }
   expect_length(env$.curve_ids, 5L)
   expect_true(all(is.finite(c(env$auc_cum$iAUC.uno, env$auc_inc$iAUC.uno))))
+  # Observed against expected: patients at risk are ranked into four groups, and the bands add up to
+  # the running totals. With 20 trees a few patients are in the bag of every tree, have no out-of-bag
+  # hazard and are not ranked; the report says how many.
+  expect_identical(env$oe$groups, 4L)
+  expect_true(env$oe$n_ranked > 0 && env$oe$n_ranked <= env$oe$n_at_risk)
+  expect_equal(sum(env$oe$bands$observed), sum(tapply(env$oe$cumulative$observed, env$oe$cumulative$group, max)))
+  expect_equal(sum(env$oe$bands$expected), sum(tapply(env$oe$cumulative$expected, env$oe$cumulative$group, max)))
+  expect_true(all(is.finite(env$oe$bands$expected)) && sum(env$oe$bands$expected) > 0)
   for (p in list(ggRandomForests::gg_auct(env$forest, auct_fit = env$auc_cum), env$haz,
                  ggRandomForests::gg_rhf_importance(env$forest, importance_fit = env$imp))) {
     expect_s3_class(ggplot2::ggplot_build(plot(p)), "ggplot_built")
