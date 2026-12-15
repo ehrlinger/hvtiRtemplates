@@ -33,10 +33,12 @@
 # so it is matched on as.integer(), as gg_rhf() does. Two ids that read as the
 # same integer would pair one patient's outcome with another's hazard, so the
 # match must be one to one.
-# A patient's counting-process rows are taken to be contiguous, with no gap inside
-# their follow-up, so exposure runs from the first row's start to the last row's
-# stop. The rhf templates' data meet this; a forest grown on data with gaps would
-# have its time at risk overstated by them.
+# A patient's counting-process rows must be contiguous, with no gap inside their
+# follow-up, as carry-forward builds them, so exposure runs from the first row's
+# start to the last row's stop. Data with gaps would overstate the time at risk and
+# put patients in risk sets while out of follow-up, so a gap stops the helper rather
+# than skewing the counts; such data need the full start-stop intervals for exposure
+# and risk sets. Overlapping rows add no time to that span and are not checked.
 .rhf_patients <- function(forest) {
   haz <- forest$hazard.oob
   if (is.null(haz)) stop("The forest holds no out-of-bag hazard (hazard.oob).", call. = FALSE)
@@ -49,6 +51,21 @@
   if (anyNA(rid) || length(unique(rid)) != length(given) || !setequal(unique(rid), ids)) {
     stop("The forest's ids do not match its ensemble.id one to one as integers, so its hazard cannot be paired ",
          "with its patients' follow-up.", call. = FALSE)
+  }
+  y <- forest$yvar
+  o <- order(rid, y$start)
+  n <- length(o)
+  if (n > 1L) {
+    same <- rid[o][-1L] == rid[o][-n]
+    prev_stop <- y$stop[o][-n]
+    gap <- same & y$start[o][-1L] - prev_stop > 1e-9 * pmax(1, abs(prev_stop))
+    if (any(gap)) {
+      gapped <- unique(rid[o][-1L][gap])
+      stop(length(gapped), " patient", if (length(gapped) > 1L) "s have" else " has",
+           " a gap between consecutive rows (for example, forest id ", gapped[[1L]], "). This check assumes ",
+           "contiguous, carry-forward counting-process rows, exposure running from the first start to the last ",
+           "stop; data with gaps need the full start-stop intervals for exposure and risk sets.", call. = FALSE)
+    }
   }
   key <- as.character(ids)
   # A patient may enter follow-up after time 0 (delayed entry): the first row's start.

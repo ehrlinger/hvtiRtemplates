@@ -180,3 +180,16 @@ test_that("no figure step stands for a death with fewer than min_group at risk",
   expect_true(1.5 %in% oe$observed_steps$time)
   expect_equal(sum(oe$bands$observed[oe$bands$group == 1]), 3)
 })
+
+test_that("a gap inside a patient's follow-up stops the check, naming the count and one id", {
+  f <- oe_forest()
+  # Patient 1 (id "001") is followed 0 to 1, then 1.5 to 3: out of follow-up from 1 to 1.5.
+  i <- which(f$id == "001")
+  f$yvar$start[i] <- 1.5
+  f$yvar <- rbind(f$yvar, data.frame(start = 0, stop = 1, event = 0))
+  f$id <- factor(c(as.character(f$id), "001"))
+  expect_error(oe_run(f), "1 patient has a gap .*forest id 1\\).*contiguous, carry-forward")
+  # Contiguous rows for the same patient are accepted.
+  f$yvar$start[i] <- 1
+  expect_no_error(oe_run(f, groups = 2L, edges = c(1, 2)))
+})
