@@ -181,6 +181,19 @@
     g[at] <- paste0(view_source(g[at]), ifelse(view_source(g[at]) %in% c(binary, binary_views), ":binary", ":categorical"))
     g
   })
+  # A view is written "<column>:<bucket>", and the template reads a row that exactly names a column as that
+  # column. A registered dataset that carries such a name as a real column would take the view's row, so the
+  # view is left out of GROUPS and reported rather than written as a row that means another variable.
+  if (!is.null(d)) {
+    clash <- intersect(grep(":", unlist(groups, use.names = FALSE), fixed = TRUE, value = TRUE), names(d))
+    if (length(clash)) {
+      groups <- Filter(length, lapply(groups, function(g) setdiff(g, clash)))
+      unresolved <- rbind(unresolved, record(calls[[1L]]$start, paste(clash, collapse = ", "), paste(
+        "The registered data has a column with this view's name, so the view cannot be written in GROUPS and is",
+        "left out. Rename that column, or add the view by hand."
+      )))
+    }
+  }
   if (length(binary) || length(categorical)) {
     translated <- rbind(translated, record(
       calls[[1L]]$start,

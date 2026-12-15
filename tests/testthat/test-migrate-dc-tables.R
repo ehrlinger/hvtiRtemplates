@@ -950,3 +950,23 @@ test_that("the Word table prints the study's table labels and levels, says what 
   invisible(eval_table(template, env))
   expect_identical(env$GROUP_1, "Medical")
 })
+
+test_that("a view whose name the registered data carries as a real column is left out and reported", {
+  # Round-4 review of #838: with a literal `age:categorical` column registered, the generated view row named
+  # that unrelated column and the template rejected the job's classification.
+  root <- migration_study_fixture("dc-tables", edit_built = function(built) {
+    built[["age:categorical"]] <- seq_len(nrow(built)) %% 3L
+    built
+  })
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi);",
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age bands */ age);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_false("age:categorical" %in% unlist(env$GROUPS, use.names = FALSE))
+  expect_identical(env$GROUPS, list(Demography = c("age", "bmi", "female")))
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  expect_match(report, "has a column with this view's name", fixed = TRUE)
+})
