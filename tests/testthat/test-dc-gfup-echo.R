@@ -69,7 +69,7 @@ gfup_chunk <- function(label) {
   parse(text = lines[seq.int(start + 1L, end - 1L)])
 }
 
-test_that("the echo summary counts patients with an echo, and Table 3a counts echoes by outcome", {
+test_that("the echo summary counts patients with an echo, and the frequency table counts echoes by outcome", {
   skip_if_not_installed("hvtiPlotR", "2.8.29")
   # Patient 1: two echoes. Patient 2: reoperation at 3, so its echo at 5 is
   # dropped and one remains. Patient 3: died at 2, one echo. Patient 4: none.
@@ -96,4 +96,120 @@ test_that("the echo summary counts patients with an echo, and Table 3a counts ec
   expect_identical(freq[["No event"]], c(1L, 0L, 1L, 0L))
   expect_identical(freq$Reoperation, c(0L, 1L, 0L, 0L))
   expect_identical(freq$Death, c(0L, 1L, 0L, 0L))
+})
+
+test_that("a patient whose outcome cannot be decided counts in All but in no outcome column", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # Patient 4 has no reoperation time, so the panels cannot place them: they are in All, in no outcome column.
+  d <- data.frame(id = 1:4, iv_opyrs = 1:4, dead = c(0, 0, 1, 0), iv_dead = c(9, 8, 2, 7),
+                  reop = c(0, 1, 0, 0), iv_reop = c(9, 3, 2, NA))
+  e <- data.frame(id = c(1, 2, 3, 4), iv_echo = c(1, 2, 1, 1))
+  events <- list(reop = list(event = "reop", time = "iv_reop", death = "dead", death_time = "iv_dead",
+                             label = "Reoperation"))
+  panels <- list(all = list(status = "dead", time = "iv_dead"))
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = panels, events = events,
+                                                       echo = e, echo_time_col = "iv_echo", id_col = "id",
+                                                       echo_by = "reop"))
+  env <- list2env(list(fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = events))
+  eval(gfup_chunk("echo-summary"), env)
+  freq <- env$echo_frequency
+  expect_identical(sum(freq$All), 4L)
+  expect_lt(sum(freq[, c("No event", "Reoperation", "Death")]), sum(freq$All))
+})
+
+echo_panels <- function(fx, echo_by) {
+  suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
+                                                 echo = fx$e, echo_time_col = "iv_echo", id_col = "id",
+                                                 echo_by = echo_by))
+}
+
+# Patients 1-5 each have one of five competing events first, 6-10 die, the rest are event free;
+# every patient has echoes before any event so each outcome has counted echoes.
+echo_fixture <- function(n_events = 1L) {
+  n <- 40L
+  d <- data.frame(id = seq_len(n), iv_opyrs = rep(1:4, length.out = n), dead = 0, iv_dead = 20)
+  d$dead[6:10] <- 1
+  d$iv_dead[6:10] <- 3
+  labels <- c("Reoperation", "Stroke", "Bleed", "Infection", "Block")[seq_len(n_events)]
+  cols <- paste0("ev", seq_len(n_events))
+  times <- paste0("iv_ev", seq_len(n_events))
+  for (k in seq_len(n_events)) {
+    d[[cols[k]]] <- 0
+    d[[times[k]]] <- 20
+    d[[cols[k]]][k] <- 1
+    d[[times[k]]][k] <- 4
+  }
+  events <- list(reop = list(event = cols, time = times, death = "dead", death_time = "iv_dead", label = labels))
+  e <- data.frame(id = rep(seq_len(n), each = 2), iv_echo = rep(c(0.5, 1.5), n))
+  panels <- list(all = list(status = "dead", time = "iv_dead"))
+  list(d = d, e = e, events = events, panels = panels)
+}
+
+test_that("with no way to split by outcome, the echo table says so and drops those columns", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- echo_fixture()
+  fp <- echo_panels(fx, "reop")
+  testthat::local_mocked_bindings(.followup_outcome = function(...) stop("renamed"), .package = "hvtiPlotR")
+  env <- list2env(list(fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = fx$events))
+  out <- utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  expect_match(paste(out, collapse = " "), "not available with the installed hvtiPlotR", fixed = TRUE)
+  expect_identical(names(env$echo_frequency), c("Echoes", "All"))
+})
+
+# The echo-follow-up figures chunk over a built panel object, with save_figure(), figure_link() and .child()
+# standing in: each saved figure is built, so a scale that warns on it fails the test.
+echo_figures <- function(echo_by = "reop", potential = FALSE, n_events = 1L) {
+  withr::local_package("ggplot2")
+  withr::local_package("hvtiPlotR")
+  fx <- echo_fixture(n_events)
+  fp <- echo_panels(fx, echo_by)
+  saved <- list()
+  captions <- character()
+  env <- list2env(list(
+    fp = fp, figure_drawn = TRUE, echo_given = TRUE, ECHO_BY = echo_by, POTENTIAL = potential, ALPHA = 0.5,
+    .x_axis_and_legend = list(), .axes_and_legend = list(),
+    status_colors = function(levels, labels = stats::setNames(levels, levels)) {
+      hvtiPlotR::scale_color_hv(event = c("Dead", "Death"), censored = c("Alive", "No event"), labels = labels)
+    },
+    figure_link = function(file) file,
+    save_figure = function(plot, name, ...) {
+      saved[[name]] <<- plot
+      name
+    },
+    .child = function(label, caption, code) captions[[label]] <<- caption
+  ))
+  testthat::expect_no_warning(eval(gfup_chunk("echo-figures"), env))
+  for (nm in names(saved)) testthat::expect_no_warning(ggplot2::ggplot_build(saved[[nm]]))
+  list(saved = saved, captions = captions)
+}
+
+test_that("the echo figures build without a warning when ECHO_BY is set and a count figure is drawn", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  r <- echo_figures()
+  expect_setequal(names(r$saved), c("dc-gfup-echo", "dc-gfup-echo-count", "dc-gfup-echo-count-by"))
+})
+
+test_that("the echo figures build when there are too many outcomes for shape, and color alone is drawn", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  r <- echo_figures(n_events = 5L)
+  expect_true("dc-gfup-echo" %in% names(r$saved))
+})
+
+test_that("the echo figures build without ECHO_BY, and draw no by-outcome count", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  r <- echo_figures(echo_by = NULL)
+  expect_setequal(names(r$saved), c("dc-gfup-echo", "dc-gfup-echo-count"))
+})
+
+test_that("the potential captions say who is censored: death panel, event panel, and echo with and without ECHO_BY", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  by <- echo_figures(potential = TRUE)
+  cap <- function(r, nm) r$captions[[paste0("fig dc-gfup-potential-", nm)]]
+  expect_match(cap(by, "all"), "for patients alive at last follow-up.", fixed = TRUE)
+  expect_match(cap(by, "reop"), "for patients alive with no event.", fixed = TRUE)
+  expect_match(cap(by, "echo"), "for patients alive with no event.", fixed = TRUE)
+  none <- echo_figures(echo_by = NULL, potential = TRUE)
+  expect_match(cap(none, "echo"), "for patients alive at last follow-up.", fixed = TRUE)
 })

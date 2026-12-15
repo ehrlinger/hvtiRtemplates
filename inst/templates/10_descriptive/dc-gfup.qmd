@@ -917,8 +917,18 @@ if (echo_given && figure_drawn) {
     echo_frequency <- data.frame(Echoes = levels(band), All = as.integer(table(band)))
     if (!is.null(ECHO_BY)) {
       ev_levels <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
-      outcome <- hvtiPlotR:::.followup_outcome(dc_data, EVENTS[[ECHO_BY]], ev_levels[-c(1L, length(ev_levels))])$outcome
-      for (g in ev_levels) echo_frequency[[g]] <- as.integer(table(band[!is.na(outcome) & outcome == g]))
+      # hvtiPlotR's own outcome rule for a patient, internal to it: the template calls it so the 0-echo row
+      # is split exactly as the panels split their patients. A later hvtiPlotR may rename it; the table then
+      # drops the by-outcome columns and says so, rather than stopping the render.
+      outcome <- tryCatch(
+        hvtiPlotR:::.followup_outcome(dc_data, EVENTS[[ECHO_BY]], ev_levels[-c(1L, length(ev_levels))])$outcome,
+        error = function(e) NULL
+      )
+      if (is.null(outcome)) {
+        cat("The split of echoes by outcome is not available with the installed hvtiPlotR.\n\n")
+      } else {
+        for (g in ev_levels) echo_frequency[[g]] <- as.integer(table(band[!is.na(outcome) & outcome == g]))
+      }
     }
   }
 }
@@ -931,6 +941,9 @@ if (echo_given && figure_drawn) {
 #| include: !expr '!is.null(echo_summary)'
 knitr::kable(echo_summary, col.names = c("", ""))
 ```
+
+A patient whose outcome cannot be decided, for a missing event or time, counts in All but in no outcome column,
+so the outcome columns can sum to less than All.
 
 ```{r}
 #| label: tbl-echo-frequency
@@ -947,13 +960,24 @@ knitr::kable(echo_frequency)
 if (echo_given && figure_drawn) {
   # The count figures draw whenever the echo table has counts; potential only when POTENTIAL asks.
   eplots <- plot(fp, alpha = ALPHA, potential = POTENTIAL)
-  .outcome_scale <- if (!is.null(ECHO_BY)) {
+  # A manual scale on an aesthetic the plot does not map warns when the plot is built, so each scale is
+  # added only where the plot maps that aesthetic. hvtiPlotR decides which that is, and the plot says so.
+  .maps <- function(p, aes) {
+    any(vapply(c(list(p$mapping), lapply(p$layers, `[[`, "mapping")), function(m) aes %in% names(m), logical(1L)))
+  }
+  .outcome_scales <- function(p) {
+    if (is.null(ECHO_BY)) return(NULL)
     .ev <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
-    list(status_colors(.ev), scale_shape_manual(values = stats::setNames(c(1, c(2, 0, 5, 6)[seq_len(length(.ev) - 2L)], 4), .ev)))
+    .k <- length(.ev) - 2L
+    # One shape per level: open circle, five event shapes, cross. More events than shapes draws color alone.
+    .shapes <- c(1, c(2, 0, 5, 6, 3)[seq_len(min(.k, 5L))], 4)
+    c(if (.maps(p, "color")) list(status_colors(.ev)),
+      if (.maps(p, "shape") && .k <= 5L) list(scale_shape_manual(values = stats::setNames(.shapes, .ev))))
   }
   # The y axis of the count and percent figures is not follow-up years, so Y_TICK_BY stays off them.
   .draw <- function(name, file, caption, y, axes = .x_axis_and_legend) {
-    p <- eplots[[name]] + .outcome_scale + labs(x = "Year of operation", y = y, color = NULL, shape = NULL) +
+    p <- eplots[[name]]
+    p <- p + .outcome_scales(p) + labs(x = "Year of operation", y = y, color = NULL, shape = NULL) +
       theme_hv_manuscript(base_size = 12) + axes
     .link <- figure_link(save_figure(p, file, linked = TRUE))
     .child(paste("fig", file), caption, "knitr::include_graphics(.link, error = FALSE)")
