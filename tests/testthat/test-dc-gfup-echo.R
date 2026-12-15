@@ -383,6 +383,8 @@ test_that("dc-gfup renders the echo section from a long echo dataset", {
   quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
   html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
   expect_match(html, "Patients by number of echoes", fixed = TRUE)
+  expect_match(html, 'id="echo-follow-up"', fixed = TRUE)
+  expect_match(html, 'id="percent-of-potential-follow-up"', fixed = TRUE)
   pngs <- file.path(s$root, "graphs", "cohort-eda",
                     c("dc-gfup-echo.png", "dc-gfup-echo-count.png", "dc-gfup-echo-count-by.png",
                       "dc-gfup-potential-all.png", "dc-gfup-potential-echo.png"))
