@@ -55,15 +55,20 @@ test_that("unit weights change nothing, and integer weights equal repeated rows"
   repeated <- d[rep(seq_len(nrow(d)), d$w), ]
   expect_equal(life_table(d, "t", "dead", weight_col = "w", strata_col = "g"),
                life_table(repeated, "t", "dead", strata_col = "g"), ignore_attr = TRUE)
-  expect_equal(life_table_at(d, "t", "dead", times = c(1, 3), weight_col = "w"),
-               life_table_at(repeated, "t", "dead", times = c(1, 3)), ignore_attr = TRUE)
+  # Estimates and limits equal; the number at risk counts the patients, not their copies.
+  at <- c("survival", "cl_lower", "cl_upper")
+  expect_equal(life_table_at(d, "t", "dead", times = c(1, 3), weight_col = "w")[at],
+               life_table_at(repeated, "t", "dead", times = c(1, 3))[at])
 })
 
-test_that("life_table_at() reports the weighted number at risk", {
+test_that("life_table_at() counts patients at risk, weighted or not", {
   skip_if_not_installed("TemporalHazard")
   d <- lt_weighted_cohort()
   at <- life_table_at(d, "t", "dead", times = c(0, 2), weight_col = "w")
-  expect_equal(at$n_risk, c(sum(d$w), sum(d$w[d$t > 2])))
+  # A number at risk is read as patients, and the small-count check reads it so; the life table's own n_risk
+  # is the weighted risk set, as %KAPLAN printed NUMBER.
+  expect_identical(at$n_risk, c(10L, sum(d$t > 2)))
+  expect_equal(life_table(d, "t", "dead", weight_col = "w")$n_risk[[1L]], sum(d$w))
 })
 
 test_that("weights refuse the strata tests, a bad weight and an absent column", {

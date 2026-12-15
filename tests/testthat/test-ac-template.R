@@ -972,6 +972,11 @@ test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives
   # The strata tests count patients, so a weighted job does not run them.
   expect_false(exists(".tests", envir = env, inherits = FALSE))
   expect_match(hvtiRtemplates:::.run_state$methods$text, "each patient weighted by w", fixed = TRUE)
+  # The hand-off records the weight, so hp does not draw this life table over an unweighted model.
+  expect_identical(attr(readRDS(hazard_set_path(env$.root, "ac.rds")), "hvti_provenance")$selection$case_weight, "w")
+  # A number at risk counts patients, weighted or not: the small-count check and the figure read it so.
+  expect_identical(life_table_at(env$ac_data, env$TIME, env$EVENT, times = 1, weight_col = "w")$n_risk,
+                   sum(env$ac_data[[env$TIME]] > 1, na.rm = TRUE))
   # The band is the tables' own, %KAPLAN's limits on the weighted counts, not hv_survival()'s robust ones.
   band <- env$km_figure()[[1]]$data
   lt <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL, event_only = FALSE)

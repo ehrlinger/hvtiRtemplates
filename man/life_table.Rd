@@ -146,8 +146,10 @@ reproduces the SAS numbers; that formula reads the weights as patients and
 is not a robust variance. A weight of zero counts for nothing, where
 \verb{\%KAPLAN} counted a row with \code{EVENT=0} and \code{RCENSOR=0} as one censored
 patient. A missing, negative or infinite weight on an analyzed row stops.
-The \code{"counts"} attribute still counts patients, and \code{life_table_at()}'s
-\code{n_risk} is the weighted number at risk, as the table's. \code{life_table_tests()}
+The \code{"counts"} attribute still counts patients, and so does
+\code{life_table_at()}'s \code{n_risk}: a number at risk is read as patients, and
+the small-count check reads it so. The life table's own \code{n_risk} column is
+the weighted risk set, as \verb{\%KAPLAN} printed \code{NUMBER}. \code{life_table_tests()}
 refuses weights: its tests count patients, and \verb{\%KAPLAN}'s
 \verb{PROC LIFETEST ... FREQ} truncated a fractional weight to an integer.
 

@@ -40,8 +40,10 @@
 #' is not a robust variance. A weight of zero counts for nothing, where
 #' `%KAPLAN` counted a row with `EVENT=0` and `RCENSOR=0` as one censored
 #' patient. A missing, negative or infinite weight on an analyzed row stops.
-#' The `"counts"` attribute still counts patients, and `life_table_at()`'s
-#' `n_risk` is the weighted number at risk, as the table's. `life_table_tests()`
+#' The `"counts"` attribute still counts patients, and so does
+#' `life_table_at()`'s `n_risk`: a number at risk is read as patients, and
+#' the small-count check reads it so. The life table's own `n_risk` column is
+#' the weighted risk set, as `%KAPLAN` printed `NUMBER`. `life_table_tests()`
 #' refuses weights: its tests count patients, and `%KAPLAN`'s
 #' `PROC LIFETEST ... FREQ` truncated a fractional weight to an integer.
 #'
@@ -165,9 +167,7 @@ life_table_at <- function(data, time_col, event_col, times, labels = NULL, strat
         # Survival of zero is absorbing, so it stays known past the last observation.
         if (beyond && est[1] > 0) est <- c(NA_real_, NA_real_, NA_real_)
       }
-      # The weighted number at risk is the table's own, a sum of weights; unweighted it stays a count.
-      at_risk <- if (is.null(weight_col)) sum(p$time > g) else sum(p$weight[p$time > g])
-      data.frame(time = g, n_risk = at_risk, survival = est[1], cl_lower = est[2], cl_upper = est[3])
+      data.frame(time = g, n_risk = sum(p$time > g), survival = est[1], cl_lower = est[2], cl_upper = est[3])
     }))
     rows <- cbind(horizon = labels, rows)
     if (is.null(strata)) rows else cbind(stratum = s, rows)

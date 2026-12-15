@@ -671,7 +671,9 @@ ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
   ),
   cohort = cc,
   # hp checks that ac and hz read the same rows with the same TIME and EVENT.
-  selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT))
+  # A weighted life table records its weight, so hp does not draw it over an unweighted model.
+  selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT),
+                if (!is.null(CASE_WEIGHT)) list(case_weight = CASE_WEIGHT))
 )
 saveRDS(ac_art, set_path("estimates", "ac.rds"))
 # The saved life table is always the event rows, the table hp draws over.
@@ -996,7 +998,7 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   if (!is.null(CASE_WEIGHT)) {
     .lt <- hvtiRtemplates::life_table(dd, TIME, EVENT, strata_col = strata, weight_col = CASE_WEIGHT,
                                       conf_level = CLEVEL, event_only = FALSE)
-    .key <- function(s, t) paste(if (is.null(strata)) "All" else as.character(s), format(t, digits = 15))
+    .key <- function(s, t) paste(if (is.null(strata)) "All" else as.character(s), sprintf("%.15g", t))
     .m <- match(.key(hv$data$strata, hv$data$time), .key(.lt$stratum, .lt$time))
     if (anyNA(.m[hv$data$time > 0])) stop("km_figure(): the weighted band does not line up with the life table.", call. = FALSE)
     .has <- !is.na(.m)
