@@ -119,8 +119,9 @@
 #'
 #' @param phases A named list of `TemporalHazard::hzr_phase()` objects of type
 #'   `"cdf"`, `"constant"` or `"g3"`, PROC HAZARD's early, constant and late
-#'   phases. Any names will do; `early`, `constant` and `late` read most like a
-#'   listing.
+#'   phases. A name is letters, digits and underscores, starting with a letter
+#'   (`early2` or `early_2`, not `early.2` or `early-2`), and no two names may
+#'   differ only in case. `early`, `constant` and `late` read most like a listing.
 #' @param ... Starting values, each one finite number named by its SAS parameter,
 #'   or by its SAS parameter and phase (`MUE.early2`) where more than one phase
 #'   has it; the names are not case sensitive. A shape not given starts at its

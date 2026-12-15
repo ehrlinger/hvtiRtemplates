@@ -9,8 +9,9 @@ hz_theta(phases, ...)
 \arguments{
 \item{phases}{A named list of \code{TemporalHazard::hzr_phase()} objects of type
 \code{"cdf"}, \code{"constant"} or \code{"g3"}, PROC HAZARD's early, constant and late
-phases. Any names will do; \code{early}, \code{constant} and \code{late} read most like a
-listing.}
+phases. A name is letters, digits and underscores, starting with a letter
+(\code{early2} or \code{early_2}, not \code{early.2} or \code{early-2}), and no two names may
+differ only in case. \code{early}, \code{constant} and \code{late} read most like a listing.}
 
 \item{...}{Starting values, each one finite number named by its SAS parameter,
 or by its SAS parameter and phase (\code{MUE.early2}) where more than one phase
