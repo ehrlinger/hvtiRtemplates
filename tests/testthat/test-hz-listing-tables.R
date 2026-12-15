@@ -27,7 +27,64 @@ test_that("hz_theta() builds theta0 from SAS names on the natural scale", {
   expect_error(hvtiRtemplates::hz_theta(phases, 0.2), "must be named")
   expect_error(hvtiRtemplates::hz_theta(phases, NU = 1, nu = 2), "given twice: NU")
   expect_error(hvtiRtemplates::hz_theta(phases, NU = NA_real_), "one finite number: NU")
-  expect_error(hvtiRtemplates::hz_theta(list(first = phases$early)), "named early, constant and late")
+  expect_error(hvtiRtemplates::hz_theta(unname(phases)), "must be a named list")
+})
+
+# Two phases of one type (two early phases, as a 3- or 4-phase model has) are
+# read by their type, not their name; a value in more than one is named with its
+# phase, NAME.phase, and the bare name stays for a value only one phase has.
+repeated_phases <- function() {
+  list(
+    early  = TemporalHazard::hzr_phase("cdf", t_half = 0.1, nu = 1, m = 1),
+    early2 = TemporalHazard::hzr_phase("cdf", t_half = 3, nu = 2, m = 0, fixed = "m"),
+    constant = TemporalHazard::hzr_phase("constant"),
+    late   = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1,
+                                       fixed = c("tau", "gamma", "alpha"))
+  )
+}
+
+test_that("hz_theta() reads two phases of one type, each value named with its phase", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- repeated_phases()
+  th <- hvtiRtemplates::hz_theta(phases, MUE.early = 0.04, THALF.early = 0.08, MUE.early2 = 0.002,
+                                 thalf.EARLY2 = 4, MUC = 0.01, MUL = 0.003)
+  expect_identical(names(th), TemporalHazard::hzr_theta_names(phases))
+  expect_equal(unname(th[c("early.log_mu", "early.log_t_half", "early.nu", "early.m")]),
+               c(log(0.04), log(0.08), 1, 1))
+  expect_equal(unname(th[c("early2.log_mu", "early2.log_t_half", "early2.nu", "early2.m")]),
+               c(log(0.002), log(4), 2, 0))
+  expect_equal(unname(th[c("constant.log_mu", "late.log_mu")]), log(c(0.01, 0.003)))
+
+  # A bare name two phases share says which names to use instead.
+  expect_error(hvtiRtemplates::hz_theta(phases, THALF = 0.08), "THALF.early or THALF.early2")
+  # A value named with its phase where only one phase has it is still fine, and
+  # the same value named both ways is given twice.
+  expect_equal(hvtiRtemplates::hz_theta(phases, MUL.late = 0.003)[["late.log_mu"]], log(0.003))
+  expect_error(hvtiRtemplates::hz_theta(phases, MUL = 0.003, MUL.late = 0.004), "given twice: MUL")
+  expect_error(hvtiRtemplates::hz_theta(phases, MUC.early = 1), "No parameter of these phases is named MUC.EARLY")
+})
+
+test_that("the listing tables and the refit's theta0 line read two phases of one type", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- repeated_phases()
+  theta <- hvtiRtemplates::hz_theta(phases, MUE.early = 0.04, MUE.early2 = 0.002, MUC = 0.01, MUL = 0.003)
+  spec <- hvtiRtemplates:::.hz_model_spec(phases, theta, theta)
+  expect_identical(unique(spec$phase), names(phases))
+  expect_equal(spec$used[spec$phase == "early2" & spec$parameter == "THALF"], 3)
+  shown <- hvtiRtemplates:::.hz_model_spec_display(spec)
+  expect_true(all(c("Early:", "early2:", "Constant:", "Late:") %in% shown$Phase))
+
+  fit <- structure(list(coefficients = theta, fit = list(phases = phases)), class = "fake_fit")
+  line <- hvtiRtemplates:::.hz_theta_call(fit, phases)
+  expect_match(line, "THALF.early = 0.1, NU.early = 1, M.early = 1, MUE.early = 0.04, THALF.early2 = 3", fixed = TRUE)
+  expect_match(line, "MUC = 0.01, ETA = 1, MUL = 0.003)", fixed = TRUE)
+  env <- new.env()
+  env$phases <- phases
+  eval(parse(text = line), envir = env)
+  expect_equal(env$theta0, theta, tolerance = 1e-6)
+
+  start <- hvtiRtemplates:::.hm_model_start(phases)
+  expect_setequal(names(start), TemporalHazard::hzr_theta_names(phases))
 })
 
 test_that("hz_theta() is exported, and .hz_theta, which older hz jobs call through :::, is the same function", {
@@ -220,4 +277,44 @@ test_that(".hm_model_start assembles the start hazard() builds when given no the
   expect_equal(start[["late.log_tau"]], 0)
   expect_equal(start[["late.gamma"]], 2)
   expect_equal(hvtiRtemplates:::.hm_model_start(phases, mu_start = 0.03)[["late.log_mu"]], log(0.03))
+})
+
+test_that("the SAS letters, labels and names follow the phase's type, not its name", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  phases <- repeated_phases()
+  expect_identical(hvtiRtemplates:::.hz_sas_letters(phases),
+                   c(early = "E", early2 = "E", constant = "C", late = "L"))
+  # A cdf phase named late is an early phase: E letters, and labeled by its name.
+  odd <- list(late = TemporalHazard::hzr_phase("cdf", t_half = 0.1, nu = 1, m = 1))
+  expect_identical(hvtiRtemplates:::.hz_sas_letters(odd), c(late = "E"))
+  theta <- hvtiRtemplates::hz_theta(odd, MUE = 0.04)
+  shown <- hvtiRtemplates:::.hz_model_spec_display(hvtiRtemplates:::.hz_model_spec(odd, theta, theta))
+  expect_identical(shown$Phase[[1]], "late:")
+  # Names for the alternative-model check, suffixed where two phases share them.
+  expect_identical(hvtiRtemplates:::.hz_sas_names(c("early.log_t_half", "early2.log_t_half", "late.eta"), phases),
+                   c("THALF.early", "THALF.early2", "ETA"))
+})
+
+test_that("the Parameter Estimate Summary keeps each phase's block together, in E, C, L order", {
+  th <- data.frame(parameter = c("early.log_mu", "early.log_t_half", "late.log_mu", "early2.log_mu",
+                                 "early2.log_t_half", "constant.log_mu"),
+                   sas = c("E0", "E2", "L0", "E0", "E2", "C0"),
+                   estimate = 1:6, se = 1, z = 1, p = 0.5)
+  shown <- hvtiRtemplates:::.hz_summary_display(th)
+  expect_identical(shown$Phase, c("Early:", "", "early2:", "", "Constant:", "Late:"))
+  expect_identical(shown$Estimate, c("2", "1", "5", "4", "6", "3"))
+  # hm's summary labels by type when given the phases' kinds.
+  hm <- data.frame(phase = c("late", "late"), parameter = c("E2", "E0"), label = "", estimate = 1, se = 1,
+                   z = 1, p = 0.5)
+  expect_identical(hvtiRtemplates:::.hm_summary_display(hm, kind = c(late = "early"))$Phase, c("late:", ""))
+  expect_identical(hvtiRtemplates:::.hm_summary_display(hm)$Phase, c("Late:", ""))
+})
+
+test_that("phase names that the theta names or the suffixes could not tell apart are refused", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  cdf <- TemporalHazard::hzr_phase("cdf", t_half = 0.1, nu = 1, m = 1)
+  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, early.2 = cdf)), "starting with a letter: early.2")
+  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, `early-2` = cdf)), "starting with a letter: early-2")
+  expect_identical(names(hvtiRtemplates::hz_theta(list(early = cdf, early_2 = cdf)))[[5]], "early_2.log_mu")
+  expect_error(hvtiRtemplates::hz_theta(list(early = cdf, EARLY = cdf)), "differ only in case cannot be told apart: early, EARLY")
 })

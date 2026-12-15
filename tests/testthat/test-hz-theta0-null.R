@@ -38,3 +38,18 @@ test_that("hz renders with theta0 <- NULL, starting every fit from hazard()'s ow
                hvtiRtemplates:::.hm_model_start(env$phases)[env$theta_names])
   expect_true(all(is.finite(stats::coef(env$fit_det))))
 })
+
+test_that("theta0 <- NULL starts two phases of one type, each from its own declared shapes", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  phases <- list(
+    early  = TemporalHazard::hzr_phase("cdf", t_half = 0.5, nu = 1, m = 1),
+    early2 = TemporalHazard::hzr_phase("cdf", t_half = 3, nu = 2, m = 0, fixed = "m"),
+    late   = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1,
+                                       fixed = c("tau", "gamma", "alpha"))
+  )
+  start <- hvtiRtemplates:::.hm_model_start(phases)[TemporalHazard::hzr_theta_names(phases)]
+  own <- unlist(lapply(phases, TemporalHazard:::.hzr_phase_start), use.names = FALSE)
+  expect_false(anyNA(start))
+  expect_equal(unname(start), own)
+})
