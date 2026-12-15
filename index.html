@@ -266,6 +266,10 @@
 <td><code>guard_memory(need_gib, why, ...)</code></td>
 <td>the session’s memory limit in GiB, invisibly, when the fit fits; an error otherwise</td>
 </tr>
+<tr>
+<td><code>show_guide(root)</code></td>
+<td>inside a job: <code>TRUE</code> when the study’s <code>report_guide</code> key shows the “How to read this” notes in this render</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -327,6 +331,24 @@
 <td>the log-rank, Wilcoxon and likelihood-ratio tests comparing strata</td>
 </tr>
 </tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="starting-values-for-the-hz-job">Starting values, for the <code>hz</code> job<a class="anchor" aria-label="anchor" href="#starting-values-for-the-hz-job"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr>
+<th>Function</th>
+<th>Returns</th>
+</tr></thead>
+<tbody><tr>
+<td><code>hz_theta(phases, ...)</code></td>
+<td>a multiphase fit’s <code>theta0</code>, from natural-scale starting values named as SAS <code>PARMS</code> names them</td>
+</tr></tbody>
 </table>
 <p><code><a href="reference/add_job.html">add_job()</a></code> also installs idempotent Quarto pre-render and post-render hooks in the study without replacing existing project settings or user hooks. Every managed render captures the registered data actually read, embeds its runtime payload in the completed HTML, and publishes a same-stem <code>.provenance.json</code> beside Quarto’s actual output. A failed render leaves the prior completed HTML and sidecar together when the output stays untouched. If publication fails after an output changes, the hooks expose a prior sidecar only when its recorded output hash still matches. Otherwise they withhold the sidecar and retain its recovery backup with a warning.</p>
 <p>Templates are <code>&lt;prefix&gt;[-&lt;qualifier&gt;].qmd</code> in a numbered directory (<code>20_distributions/ac.qmd</code>); a job is <code>&lt;prefix&gt;[.&lt;qualifier&gt;].&lt;subject&gt;.&lt;type&gt;.qmd</code> in the study’s matching taxonomy folder, so a study’s jobs sort by template. Jobs scaffolded before 2026-10 keep their <code>&lt;subject&gt;-&lt;type&gt;-&lt;prefix&gt;[-&lt;qualifier&gt;].qmd</code> names and keep rendering. New studies use numbered folders and existing bare-folder studies keep their layout. The ordinal that once prefixed filenames was dropped in 1.1.0.</p>

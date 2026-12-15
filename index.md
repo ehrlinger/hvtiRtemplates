@@ -141,6 +141,7 @@ nothing to pin.
 | `install_provenance_hooks(root = NULL)` | the study’s `_quarto.yml` or `_quarto.yaml` path, invisibly; adds the hooks a job that records its provenance needs, for a study whose jobs came from elsewhere |
 | `guard_long_fit(name, dir, why, refit = FALSE)` | `FALSE`, invisibly, when a long fit may start; an error outside a background run |
 | `guard_memory(need_gib, why, ...)` | the session’s memory limit in GiB, invisibly, when the fit fits; an error otherwise |
+| `show_guide(root)` | inside a job: `TRUE` when the study’s `report_guide` key shows the “How to read this” notes in this render |
 
 ### The `ar` analysis report
 
@@ -157,6 +158,12 @@ nothing to pin.
 | `life_table_at(data, time_col, event_col, times, ...)` | survival and its limits at stated horizons, by stratum |
 | `life_table_keep(data, time_col, event_col, strata_col = NULL)` | a logical vector, `TRUE` for each row the life table analyzes |
 | `life_table_tests(data, time_col, event_col, strata_col)` | the log-rank, Wilcoxon and likelihood-ratio tests comparing strata |
+
+### Starting values, for the `hz` job
+
+| Function | Returns |
+|----|----|
+| `hz_theta(phases, ...)` | a multiphase fit’s `theta0`, from natural-scale starting values named as SAS `PARMS` names them |
 
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
 also installs idempotent Quarto pre-render and post-render hooks in the

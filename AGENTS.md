@@ -1,8 +1,8 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy
-that names them. Thirty-two exports across 97 source files (counted at
-1.7.4 prep), in five groups: - the taxonomy and catalog:
+that names them. Thirty-four exports across 104 source files (counted at
+1.7.6 prep), in six groups: - the taxonomy and catalog:
 [`hvti_taxonomy()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_taxonomy.html),
 [`hvti_non_prefixes()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_non_prefixes.html),
 [`template_list()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_list.md),
@@ -29,9 +29,10 @@ running jobs:
 [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md),
 [`install_hvti()`](https://ehrlinger.github.io/hvtiRtemplates/reference/install_hvti.md),
 [`install_provenance_hooks()`](https://ehrlinger.github.io/hvtiRtemplates/reference/install_provenance_hooks.md),
-[`guard_long_fit()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_long_fit.md)
+[`guard_long_fit()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_long_fit.md),
+[`guard_memory()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_memory.md)
 and
-[`guard_memory()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_memory.md); -
+[`show_guide()`](https://ehrlinger.github.io/hvtiRtemplates/reference/show_guide.md); -
 the `ar` analysis report’s items:
 [`ar_item()`](https://ehrlinger.github.io/hvtiRtemplates/reference/ar_item.md),
 [`ar_value()`](https://ehrlinger.github.io/hvtiRtemplates/reference/ar_value.md),
@@ -43,7 +44,9 @@ the `ac` template’s life tables:
 [`life_table_at()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md),
 [`life_table_keep()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md)
 and
-[`life_table_tests()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md).
+[`life_table_tests()`](https://ehrlinger.github.io/hvtiRtemplates/reference/life_table.md); -
+the `hz` template’s starting values:
+[`hz_theta()`](https://ehrlinger.github.io/hvtiRtemplates/reference/hz_theta.md).
 
 The package is small; the **templates are the product**.
 `inst/templates/README.md` promises that files there are supported and

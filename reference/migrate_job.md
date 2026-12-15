@@ -87,7 +87,10 @@ migrate_job(
 
 ## Value
 
-The migrated job path, invisibly. The report is written beside it.
+The migrated job path, invisibly. The report is written beside it, and
+one line says what was carried: the items translated and unresolved, the
+`EDIT:` markers left in the job and its runner, and the report to read.
+`options(hvti.quiet = TRUE)` silences that line.
 
 ## Details
 
@@ -111,14 +114,17 @@ and flags a `NOCONSERVE` fit and an `EVENT` count above 1 in the data.
 The translator's reasons for what it could not carry can quote the
 source, so they are written into the job, not the report. `PARMS` holds
 PROC HAZARD's starting values, so `theta0` keeps an `EDIT:` marker to be
-checked against the listing. The `hm` converter finds the one PROC
-HAZARD `SELECTION` screen through the same translator, passing over a
-`maxsteps=0` refit and a macro the file never calls, and fills
-`SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry and stay levels, the
-step limit and `DECILE_TIME` from `%deciles`. The template reads the
-candidate lists from the SAS itself, so the covariates' marker goes only
-when the screen offers them in `early` and `late` blocks. The `hp`
-converter reads PROC HAZPRED's prediction grids through
+checked against the listing. A `%hazpred` nomogram printed from the fit
+is listed as ignored, since the template draws its own at `HORIZONS`,
+and its times are written beside an `EDIT:` marker for `HORIZONS`. The
+`hm` converter finds the one PROC HAZARD `SELECTION` screen through the
+same translator, passing over a `maxsteps=0` refit and a macro the file
+never calls, and fills `SAS_JOB`, `SAS_MACRO`, `SHAPE_PARAMS`, the entry
+and stay levels, the step limit and `DECILE_TIME` from `%deciles`. The
+template reads the candidate lists from the SAS itself, so the
+covariates' marker goes only when the screen offers them in `early` and
+`late` blocks. The `hp` converter reads PROC HAZPRED's prediction grids
+through
 [`TemporalHazard::hzr_translate_sas()`](https://ehrlinger.github.io/TemporalHazard/reference/hzr_translate_sas.html)
 (TemporalHazard 1.3.1 or later) and fills the reporting grid `years` and
 the plotting horizon `t_max`, in the fit's time units. It leaves

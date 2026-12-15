@@ -138,7 +138,10 @@ old name with its new one is an error.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>The migrated job path, invisibly. The report is written beside it.</p>
+    <p>The migrated job path, invisibly. The report is written beside it,
+and one line says what was carried: the items translated and unresolved,
+the <code>EDIT:</code> markers left in the job and its runner, and the report to read.
+<code>options(hvti.quiet = TRUE)</code> silences that line.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -161,6 +164,9 @@ PROC HAZARD block, for review, and flags a <code>NOCONSERVE</code> fit and an
 not carry can quote the source, so they are written into the job, not
 the report. <code>PARMS</code> holds PROC HAZARD's starting values, so
 <code>theta0</code> keeps an <code>EDIT:</code> marker to be checked against the listing.
+A <code>%hazpred</code> nomogram printed from the fit is listed as ignored, since the
+template draws its own at <code>HORIZONS</code>, and its times are written beside an
+<code>EDIT:</code> marker for <code>HORIZONS</code>.
 The <code>hm</code> converter finds the one PROC HAZARD <code>SELECTION</code> screen through the
 same translator, passing over a <code>maxsteps=0</code> refit and a macro the file
 never calls, and fills <code>SAS_JOB</code>, <code>SAS_MACRO</code>, <code>SHAPE_PARAMS</code>, the entry
