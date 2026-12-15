@@ -553,13 +553,15 @@ standards still to be settled.
 ## Editing a scaffolded job
 
 `migrate_job()` can prefill `dc-tables`, `dc-gfup`, `dc-trends`, `dc-eda`, `dc-general`, `dc-stddiff`,
-`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc` and `bh` from their supported legacy source shapes. `bc` reads a `PROC=PHREG` `%BOOTREG` call's `MODEL <time>*<event>(0) = ...` into the runner's `TIME`, `EVENT` and `POOL`, as `bl` and `br` read theirs, and leaves `BASE` marked. `dc-general` reads the
+`ac`, `hz`, `hm`, `hp`, `hs-setup`, `bd`, the six `lm` model templates, the two `rm` templates, `mm`, `lg`, `bl`, `br`, `bc`,
+`bh` and `mi` from their supported legacy source shapes. `bc` reads a `PROC=PHREG` `%BOOTREG` call's `MODEL <time>*<event>(0) = ...` into the runner's `TIME`, `EVENT` and `POOL`, as `bl` and `br` read theirs, and leaves `BASE` marked. `dc-general` reads the
 `/* banner */`-grouped lists of the job's `PROC FREQ`, `PROC UNIVARIATE` and `PROC CORR` into
 `CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, each only when its PROC ran, `dc-stddiff` reads the
 group, the variable lists and the matched, weighted and permutation choices from the job's
 `%std_dif`, `%stddiff`, `%stddiffci` or `%summarytable` calls and leaves the data choices marked, `ac` reads the job's
 `%KAPLAN` calls, `hz` reads a single covariate-free PROC HAZARD block through
-TemporalHazard's `hzr_translate_sas()`, `hm` finds the one `SELECTION` screen through
+TemporalHazard's `hzr_translate_sas()` and lists a `%hazpred` nomogram after it as ignored, with its times for
+`HORIZONS`, `hm` finds the one `SELECTION` screen through
 the same translator and points the job at its file and macro, `hp` reads the
 prediction grids of a PROC HAZPRED job through the same translator, and `hs-setup` reads
 the population matching from the job's `%USMATCHD` call, `bd` reads the
@@ -569,10 +571,13 @@ one `PROC LOGISTIC` for the response, `IMPUTATION` and, when exact, `PREDICTORS`
 same from `PROC MIXED` with its time terms, structure, visit, slope and method, and `lg`
 reads the covariates, event and link from the job's `%LOGIT` and `%LOGITGR` calls, and `bl` reads the
 model and screen settings of the job's `%BOOTREG` call into its runner (`br` the same for `PROC=REG`), and `bh` reads its `%HAZBOOT` call
-the same way and lists `%HMMODEL`'s candidates for review, since its runner reads the model from `hz` and `hm`. A template with a runner gets the
-runner too, as from `add_job()`. It writes a report
+the same way and lists `%HMMODEL`'s candidates for review, since its runner reads the model from `hz` and `hm`, and
+`mi` reads one `PROC MI` step, usually `%mult_imput`'s, into `DATASET`, `M`, `SEED`, `GROUP_BY` and, for `FCS`,
+`METHOD` and `MAXIT`, splitting its `VAR` list into `IMPUTE` and `PREDICTORS` by the registered dataset. A template
+with a runner gets the runner too, as from `add_job()`. It writes a report
 beside the job with evidence checksums, source lines, translated values, and
-unresolved choices. The existing source and evidence files remain in place.
+unresolved choices, and prints one line on what it carried: the items translated and unresolved, the `EDIT:`
+markers left and the report to read. The existing source and evidence files remain in place.
 Only deterministic extraction can remove a marker. Review inferred values,
 unsupported cleaning, and presentation choices against the source and study
 protocol before removing their `EDIT:` markers.
