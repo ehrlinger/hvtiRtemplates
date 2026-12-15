@@ -382,8 +382,8 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
   lab[[oe$groups]] <- paste(lab[[oe$groups]], "(highest)")
   factor(lab[g], levels = lab)
 }
-.oe_colours <- ggplot2::scale_colour_viridis_d(end = 0.85, direction = -1)
-.oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], colour = "grey75", linetype = 3)
+.oe_colors <- ggplot2::scale_color_viridis_d(end = 0.85, direction = -1)
+.oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], color = "gray75", linetype = 3)
 ```
 
 **The stretch each patient leaves in.** Follow-up runs to death or censoring,
@@ -405,10 +405,10 @@ for the same reason.
 #| fig-cap: "Observed survival (Kaplan-Meier) from the landmark for the risk groups the forest ranked there. Data
 #|   only: no curve here comes from the forest."
 .d <- transform(oe$km, group = .oe_group(group))
-.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, survival, colour = group)) +
-  .oe_edges + ggplot2::geom_step(linewidth = 0.8) + .oe_colours +
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, survival, color = group)) +
+  .oe_edges + ggplot2::geom_step(linewidth = 0.8) + .oe_colors +
   ggplot2::coord_cartesian(ylim = c(0, 1)) +
-  ggplot2::labs(x = "Follow-up", y = "Survival", colour = "Risk group") +
+  ggplot2::labs(x = "Follow-up", y = "Survival", color = "Risk group") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
 save_figure(.fig, "rhf-explain-oe-survival")
 .fig
@@ -429,7 +429,9 @@ predictors may rank much better later than this figure suggests. The incident AU
 follow-up.
 
 **Method.** Kaplan-Meier estimates from the landmark, one per group, computed on the patients' own follow-up. The
-forest only assigns the groups. Its own survival is not drawn, for the reason under *How this analysis works*.
+forest only assigns the groups. Its own survival is not drawn, for the reason under *How this analysis works*. A
+curve stops once fewer than 10 of its group remain at risk, and shows no death with fewer at risk, so no step stands
+for one patient.
 :::
 ```
 
@@ -441,13 +443,13 @@ forest only assigns the groups. Its own survival is not drawn, for the reason un
 .d <- rbind(data.frame(oe$observed_steps[c("group", "time")], deaths = oe$observed_steps$observed, line = "Observed"),
             data.frame(oe$cumulative[c("group", "time")], deaths = oe$cumulative$expected, line = "Expected"))
 .d$group <- .oe_group(.d$group)
-.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, deaths, linetype = line, colour = line)) +
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, deaths, linetype = line, color = line)) +
   .oe_edges + ggplot2::geom_step(data = .d[.d$line == "Observed", ], linewidth = 0.7) +
   ggplot2::geom_line(data = .d[.d$line == "Expected", ], linewidth = 0.7) +
   ggplot2::facet_wrap(~group, scales = "free_y") +
   ggplot2::scale_linetype_manual(values = c(Observed = 1, Expected = 2)) +
-  ggplot2::scale_colour_manual(values = c(Observed = "black", Expected = "firebrick")) +
-  ggplot2::labs(x = "Follow-up", y = "Deaths, added up from the landmark", linetype = NULL, colour = NULL) +
+  ggplot2::scale_color_manual(values = c(Observed = "black", Expected = "firebrick")) +
+  ggplot2::labs(x = "Follow-up", y = "Deaths, added up from the landmark", linetype = NULL, color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "bottom")
 save_figure(.fig, "rhf-explain-oe-cumulative", width = 6.5, height = 5.5)
 .fig
@@ -472,7 +474,9 @@ the second year and 2.5 times as many after.
 
 **Method.** Expected deaths are the out-of-bag hazard times time at risk, summed over each grid segment from the
 landmark, over the patients in the group, and added up along follow-up. A patient adds nothing after the event or
-censoring. The dotted lines mark the band edges used in the figure and table that follow.
+censoring. The dotted lines mark the band edges used in the figure and table that follow. As in the survival figure,
+both lines stop once fewer than 10 of the group remain at risk, and a death with fewer at risk is added at the next
+step shown rather than drawn at its own time. The table counts every death.
 :::
 ```
 
@@ -482,7 +486,7 @@ censoring. The dotted lines mark the band edges used in the figure and table tha
 #|   (points, with exact 95% intervals), by risk group. Log scale."
 .b <- transform(oe$bands, group = .oe_group(group), mid = (lo + hi) / 2)
 .dodge <- ggplot2::position_dodge(width = 0.04 * diff(range(oe$edges)))
-.fig <- ggplot2::ggplot(.b, ggplot2::aes(colour = group)) +
+.fig <- ggplot2::ggplot(.b, ggplot2::aes(color = group)) +
   .oe_edges +
   ggplot2::geom_segment(data = .b[!is.na(.b$predicted_rate), ],
                         ggplot2::aes(x = lo, xend = hi, y = predicted_rate, yend = predicted_rate),
@@ -490,8 +494,8 @@ censoring. The dotted lines mark the band edges used in the figure and table tha
   ggplot2::geom_pointrange(data = .b[.b$observed > 0, ],
                            ggplot2::aes(x = mid, y = observed_rate, ymin = observed_lower, ymax = observed_upper),
                            position = .dodge, size = 0.3) +
-  ggplot2::scale_y_log10() + .oe_colours +
-  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up", colour = "Risk group") +
+  ggplot2::scale_y_log10() + .oe_colors +
+  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up", color = "Risk group") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
 save_figure(.fig, "rhf-explain-oe-hazard", width = 6.5, height = 4.5)
 .fig
