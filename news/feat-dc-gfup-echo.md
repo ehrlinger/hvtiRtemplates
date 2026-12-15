@@ -1,0 +1,10 @@
+* `dc-gfup` reports echo follow-up. Seven study choices: `ECHO_DATA` reads a registered echo dataset, one row per
+  echo, in its own read so the cohort stays one row per patient; `ECHO_WHERE` filters it; `ECHO_TIME` names the
+  echo interval; `ECHO_KEY` names the columns that identify one echo, ID with `ECHO_TIME` by default, and echo rows
+  with a missing interval are left out before the read; `ECHO_COUNT` gives a per-patient count when there is no
+  echo dataset; `ECHO_BY` names an `EVENTS` entry whose outcome colors the echo figures and whose event ends echo
+  follow-up; `POTENTIAL` draws each patient's percentage of potential follow-up. That percentage counts living
+  patients: alive with no event for an event panel and for echo under `ECHO_BY`, and alive at last follow-up
+  otherwise. A new "Echo follow-up" section gives the patients with an echo, the last echo's median and 15th and
+  85th percentiles, patients by number of echoes overall and by outcome, and the echo triangle, echo count and
+  potential follow-up figures. A job that sets none of them renders as before. Needs hvtiPlotR 2.8.29.
