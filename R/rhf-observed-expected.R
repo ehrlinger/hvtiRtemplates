@@ -33,6 +33,10 @@
 # so it is matched on as.integer(), as gg_rhf() does. Two ids that read as the
 # same integer would pair one patient's outcome with another's hazard, so the
 # match must be one to one.
+# A patient's counting-process rows are taken to be contiguous, with no gap inside
+# their follow-up, so exposure runs from the first row's start to the last row's
+# stop. The rhf templates' data meet this; a forest grown on data with gaps would
+# have its time at risk overstated by them.
 .rhf_patients <- function(forest) {
   haz <- forest$hazard.oob
   if (is.null(haz)) stop("The forest holds no out-of-bag hazard (hazard.oob).", call. = FALSE)
