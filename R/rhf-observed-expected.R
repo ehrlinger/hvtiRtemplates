@@ -33,12 +33,12 @@
 # so it is matched on as.integer(), as gg_rhf() does. Two ids that read as the
 # same integer would pair one patient's outcome with another's hazard, so the
 # match must be one to one.
-# A patient's counting-process rows must be contiguous, with no gap inside their
-# follow-up, as carry-forward builds them, so exposure runs from the first row's
-# start to the last row's stop. Data with gaps would overstate the time at risk and
-# put patients in risk sets while out of follow-up, so a gap stops the helper rather
-# than skewing the counts; such data need the full start-stop intervals for exposure
-# and risk sets. Overlapping rows add no time to that span and are not checked.
+# The helper assumes each patient's start-stop rows are contiguous, which the
+# carry-forward construction of the RHF data guarantees, so exposure runs from the
+# first row's start to the last row's stop. If later data have gaps, built some other
+# way than carry-forward, exposure and the risk sets must use the full start-stop
+# intervals instead; until they do, a gap stops the helper rather than overstating
+# time at risk. Overlapping rows add no time to that span and are not checked.
 .rhf_patients <- function(forest) {
   haz <- forest$hazard.oob
   if (is.null(haz)) stop("The forest holds no out-of-bag hazard (hazard.oob).", call. = FALSE)
