@@ -672,9 +672,11 @@ if (!is.null(START)) {
 # Build the bounds in the dataset, not here. hvtiRdatabuild::interval_censor(),
 # called in the study's derive_vars() callback, makes them from the dates: its
 # icensor, event, lower and upper columns are <flag>, <event>, <lower> and
-# <upper> below. Set TIME to its upper column and EVENT to its found column in
-# the study choices: event is 0 on an interval-censored row, as PROC HAZARD
-# reads it, so the cohort counts would see no events found.
+# <upper> below. Its times are in years, so keep ONE_DAY at 1 / 365.2425. Set
+# TIME to its upper column and EVENT to its found column in the study choices.
+# Its event column is 0 on every row, as PROC HAZARD reads an interval-censored
+# one, and it makes no exact event, so the <event> branch below never fires; with
+# EVENT set to event, the cohort counts would find no events.
 #
 # ⚠️ Do NOT pass the bounds through time_lower/time_upper. time_lower is an
 # ENTRY time for left truncation, not an interval bound, and using it that way
