@@ -167,13 +167,14 @@ test_that("rhf-explain explains the saved forest without refitting", {
   }
   expect_length(env$.curve_ids, 5L)
   expect_true(all(is.finite(c(env$auc_cum$iAUC.uno, env$auc_inc$iAUC.uno))))
-  # Observed against expected: patients at risk are ranked into four groups, and the bands add up to
-  # the running totals. With 20 trees a few patients are in the bag of every tree, have no out-of-bag
-  # hazard and are not ranked; the report says how many.
+  # Observed against expected: patients at risk are ranked into four groups. The bands count all
+  # follow-up; the running totals stop where fewer than 10 of a group remain at risk, so they reach no
+  # more than the bands. A patient who leaves in the first segment has no hazard and is not ranked.
   expect_identical(env$oe$groups, 4L)
   expect_true(env$oe$n_ranked > 0 && env$oe$n_ranked <= env$oe$n_at_risk)
-  expect_equal(sum(env$oe$bands$observed), sum(tapply(env$oe$cumulative$observed, env$oe$cumulative$group, max)))
-  expect_equal(sum(env$oe$bands$expected), sum(tapply(env$oe$cumulative$expected, env$oe$cumulative$group, max)))
+  expect_lte(sum(tapply(env$oe$cumulative$observed, env$oe$cumulative$group, max)), sum(env$oe$bands$observed))
+  expect_lte(sum(tapply(env$oe$cumulative$expected, env$oe$cumulative$group, max)), sum(env$oe$bands$expected) + 1e-8)
+  expect_true(all(env$oe$km$at_risk >= 10))
   expect_true(all(is.finite(env$oe$bands$expected)) && sum(env$oe$bands$expected) > 0)
   for (p in list(ggRandomForests::gg_auct(env$forest, auct_fit = env$auc_cum), env$haz,
                  ggRandomForests::gg_rhf_importance(env$forest, importance_fit = env$imp))) {

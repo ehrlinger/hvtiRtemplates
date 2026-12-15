@@ -47,6 +47,8 @@
          "with its patients' follow-up.", call. = FALSE)
   }
   key <- as.character(ids)
+  # A patient may enter follow-up after time 0 (delayed entry): the first row's start.
+  entry <- as.numeric(tapply(forest$yvar$start, rid, min)[key])
   exit <- as.numeric(tapply(forest$yvar$stop, rid, max)[key])
   event <- as.numeric(tapply(forest$yvar$event, rid, max)[key])
   if (anyNA(exit) || anyNA(event)) stop("A patient in hazard.oob has no rows in the forest's data.", call. = FALSE)
@@ -60,7 +62,7 @@
   filled <- matrix(FALSE, nrow(haz), ncol(haz))
   haz[cbind(fill, j[fill])] <- haz[cbind(fill, j[fill] - 1L)]
   filled[cbind(fill, j[fill])] <- !is.na(haz[cbind(fill, j[fill])])
-  list(haz = haz, filled = filled, exit = exit, event = event)
+  list(haz = haz, filled = filled, entry = entry, exit = exit, event = event)
 }
 
 # Expected events, and the time at risk with no out-of-bag hazard, summed over
@@ -100,9 +102,13 @@
   }
 
   # Rank the patients at risk at the landmark by their hazard in the segment holding it.
+  # At risk means already in follow-up: entered at or before the landmark and not yet
+  # out. Every count below starts at the landmark or later, so for a ranked patient it
+  # never includes time before they entered.
   j_l <- min(which(g > landmark))
   score <- p$haz[, j_l]
-  ranked <- p$exit > landmark & !is.na(score)
+  in_follow_up <- p$entry <= landmark & p$exit > landmark
+  ranked <- in_follow_up & !is.na(score)
   if (sum(ranked) < groups * min_group) {
     stop(sum(ranked), " patients can be ranked at OE_LANDMARK, too few for ", groups, " groups of at least ",
          min_group, ". Lower OE_GROUPS or move OE_LANDMARK earlier.", call. = FALSE)
@@ -127,12 +133,23 @@
   cum_rows <- list()
   step_rows <- list()
   t_grid <- c(landmark, g[g > landmark])
+  # Disclosure: a group's curves run only to the last grid time or death at which at
+  # least min_group of its patients are still in follow-up, and show no death with
+  # fewer at risk, so no step in a figure stands for one identifiable patient. At risk
+  # only falls with time, so that last time is where the curves stop. The bands and
+  # the table are sums over whole bands and are not cut.
+  cutoff <- vapply(seq_len(groups), function(k) {
+    ek <- p$exit[grp %in% k]
+    tk <- c(t_grid, ek[p$event[grp %in% k] == 1 & ek > landmark & ek <= last])
+    max(tk[vapply(tk, function(t) sum(ek >= t), numeric(1L)) >= min_group])
+  }, numeric(1L))
   for (k in seq_len(groups)) {
     pk <- which(grp == k)
     haz <- p$haz[pk, , drop = FALSE]
     filled <- p$filled[pk, , drop = FALSE]
     exit <- p$exit[pk]
     died <- p$event[pk] == 1
+    ck <- cutoff[[k]]
     for (b in seq_len(length(edges) - 1L)) {
       lo <- edges[[b]]
       hi <- edges[[b + 1L]]
@@ -151,17 +168,22 @@
       risk <- pmax(0, pmin(exit, g[[j]]) - pmax(a[[j]], landmark))
       sum(ifelse(is.na(haz[, j]) | risk == 0, 0, haz[, j] * risk))
     }, numeric(1L))
+    keep <- t_grid <= ck
     cum_rows[[k]] <- data.frame(
-      group = k, time = t_grid,
-      expected = c(0, cumsum(per_seg)[g > landmark]),
-      observed = vapply(t_grid, function(t) sum(died & exit > landmark & exit <= t), numeric(1L)),
-      at_risk = vapply(t_grid, function(t) sum(exit > t), numeric(1L))
+      group = k, time = t_grid[keep],
+      expected = c(0, cumsum(per_seg)[g > landmark])[keep],
+      observed = vapply(t_grid[keep], function(t) sum(died & exit > landmark & exit <= t), numeric(1L)),
+      at_risk = vapply(t_grid[keep], function(t) sum(exit > t), numeric(1L))
     )
     # Observed deaths step at the times they happened, not at grid times: a wide
-    # late segment would otherwise stack its deaths at its right end.
-    dt <- sort(exit[died & exit > landmark & exit <= last])
-    step_rows[[k]] <- data.frame(group = k, time = c(landmark, dt, max(g)),
-                                 observed = c(0, seq_along(dt), length(dt)))
+    # late segment would otherwise stack its deaths at its right end. Deaths with
+    # fewer than min_group at risk are counted at the next shown time instead of drawn
+    # at their own; past the cutoff the line stops.
+    dt <- sort(exit[died & exit > landmark & exit <= ck])
+    shown <- dt[vapply(dt, function(t) sum(exit >= t), numeric(1L)) >= min_group]
+    n_by <- vapply(shown, function(t) sum(dt <= t), numeric(1L))
+    step_rows[[k]] <- data.frame(group = k, time = c(landmark, shown, ck),
+                                 observed = c(0, n_by, length(dt)))
   }
   bands_df <- do.call(rbind, band_rows)
   bands_df$ratio <- bands_df$expected / pmax(1, bands_df$observed)
@@ -183,22 +205,21 @@
                    survival = km_sum$surv, lower = km_sum$lower, upper = km_sum$upper, at_risk = km_sum$n.risk)
   km <- rbind(data.frame(group = seq_len(groups), time = landmark, survival = 1, lower = 1, upper = 1,
                          at_risk = as.numeric(tabulate(grp[ranked], groups))), km)
-  # Each curve runs on, level, past its last death to the last grid time its group
-  # reaches. It stops at a grid time, never at one patient's exit, and only while at
-  # least min_group patients remain, so the tail names no individual.
+  # The same disclosure rule as the cumulative figure: no step with fewer than
+  # min_group at risk, nothing past the group's cutoff, and each curve run on, level,
+  # to the cutoff, a grid time, never one patient's exit.
+  km <- km[km$at_risk >= min_group & km$time <= cutoff[km$group], ]
   tail_rows <- lapply(seq_len(groups), function(k) {
     kk <- km[km$group == k, ]
-    ek <- p$exit[ranked][grp[ranked] == k]
-    end <- suppressWarnings(max(g[g <= max(ek)]))
-    n_end <- sum(ek >= end)
-    if (!is.finite(end) || end <= max(kk$time) || n_end < min_group) return(NULL)
-    data.frame(group = k, time = end, survival = utils::tail(kk$survival, 1), lower = utils::tail(kk$lower, 1),
-               upper = utils::tail(kk$upper, 1), at_risk = n_end)
+    if (cutoff[[k]] <= max(kk$time)) return(NULL)
+    data.frame(group = k, time = cutoff[[k]], survival = utils::tail(kk$survival, 1),
+               lower = utils::tail(kk$lower, 1), upper = utils::tail(kk$upper, 1),
+               at_risk = sum(p$exit[grp %in% k] >= cutoff[[k]]))
   })
   km <- do.call(rbind, c(list(km), tail_rows))
 
   list(landmark = landmark, groups = groups, edges = edges,
-       n_at_risk = sum(p$exit > landmark), n_ranked = sum(ranked),
+       n_at_risk = sum(in_follow_up), n_ranked = sum(ranked), cutoff = cutoff,
        hazard_range = data.frame(group = seq_len(groups), lowest = cuts[1L, ], highest = cuts[2L, ]),
        unscored_share = sum(bands_df$unscored_time) / max(sum(bands_df$person_time), .Machine$double.eps),
        carried_share = sum(bands_df$carried_time) / max(sum(bands_df$person_time), .Machine$double.eps),

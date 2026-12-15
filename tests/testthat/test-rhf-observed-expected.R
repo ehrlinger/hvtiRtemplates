@@ -13,7 +13,7 @@ oe_forest <- function() {
   haz[outer(exit, g, "<")] <- NA
   structure(list(time.interest = g, hazard.oob = haz, ensemble.id = 1:4,
                  id = factor(sprintf("%03d", 4:1)),
-                 yvar = data.frame(stop = rev(exit), event = rev(c(1, 0, 0, 1)))),
+                 yvar = data.frame(start = 0, stop = rev(exit), event = rev(c(1, 0, 0, 1)))),
             class = "rhf")
 }
 
@@ -138,4 +138,45 @@ test_that("observed steps stop at the last grid time", {
   st <- oe_run(f, groups = 2L, edges = c(1, 2))$observed_steps
   expect_true(all(st$time <= 3))
   expect_false(is.unsorted(st$time[st$group == 2]))
+})
+
+# A forest of n patients with one row each, given entries, exits, deaths and a
+# constant hazard per patient, NA where the right end is not reached.
+oe_cohort <- function(entry, exit, event, h, g = 1:4) {
+  haz <- outer(h, g, function(x, t) x)
+  haz[outer(exit, g, "<")] <- NA
+  n <- length(exit)
+  structure(list(time.interest = g, hazard.oob = haz, ensemble.id = seq_len(n), id = factor(seq_len(n)),
+                 yvar = data.frame(start = entry, stop = exit, event = event)),
+            class = "rhf")
+}
+
+test_that("a patient not yet in follow-up at the landmark is not ranked, and adds no time", {
+  # 20 patients from 0, and 20 who enter at 1.5; all followed to 4, no deaths.
+  f <- oe_cohort(entry = rep(c(0, 1.5), each = 20), exit = rep(4, 40), event = rep(0, 40),
+                 h = rep(seq(0.1, 0.2, length.out = 20), 2))
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, landmark = 1, groups = 2L, edges = c(2, 3))
+  expect_identical(oe$n_at_risk, 20L)
+  expect_identical(oe$n_ranked, 20L)
+  # Ten patients a group, each in follow-up for the whole year from 1 to 2.
+  expect_equal(oe$bands$person_time[oe$bands$lo == 1], c(10, 10))
+  late <- oe_cohort(entry = rep(1.5, 20), exit = rep(4, 20), event = rep(0, 20), h = seq(0.1, 0.2, length.out = 20))
+  expect_error(hvtiRtemplates:::.rhf_observed_expected(late, landmark = 1, groups = 2L), "0 patients can be ranked")
+})
+
+test_that("no figure step stands for a death with fewer than min_group at risk", {
+  # 20 patients in two groups of 10; deaths at 1.5 (10 at risk), 3.2 and 3.6 (1 or 2 at risk).
+  exit <- c(1.5, 3.2, 3.6, rep(4, 7), 1.5, 3.2, 3.6, rep(2.5, 7))
+  event <- c(1, 1, 1, rep(0, 7), 1, 1, 1, rep(0, 7))
+  h <- c(seq(0.1, 0.19, by = 0.01), seq(0.3, 0.39, by = 0.01))
+  oe <- hvtiRtemplates:::.rhf_observed_expected(oe_cohort(rep(0, 20), exit, event, h), groups = 2L, edges = 2)
+  # Each group keeps 10 at risk only to its death at 1.5 (9 remain after it): no later step.
+  expect_true(all(oe$km$at_risk >= 10))
+  expect_false(any(c(3.2, 3.6) %in% oe$km$time))
+  expect_false(any(c(3.2, 3.6) %in% oe$observed_steps$time))
+  expect_true(all(oe$cumulative$time <= oe$cutoff[oe$cumulative$group]))
+  expect_equal(oe$cutoff, c(1.5, 1.5))
+  # The death at 1.5, with all 10 at risk, is drawn; the band table still counts all three.
+  expect_true(1.5 %in% oe$observed_steps$time)
+  expect_equal(sum(oe$bands$observed[oe$bands$group == 1]), 3)
 })
