@@ -144,7 +144,7 @@ old name with its new one is an error.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A converter is available for <code>dc-tables</code>, <code>dc-gfup</code>,
 <code>dc-trends</code>, <code>dc-eda</code>, <code>dc-general</code>, <code>dc-stddiff</code>, <code>ac</code>, <code>hz</code>, <code>hm</code>, <code>hp</code>, <code>hs-setup</code>, <code>bd</code>, the six
-<code>lm</code> model templates, the two <code>rm</code> templates, <code>mm</code>, <code>lg</code>, <code>bl</code>, <code>br</code>, <code>bc</code> and <code>bh</code>, each interpreting its own source
+<code>lm</code> model templates, the two <code>rm</code> templates, <code>mm</code>, <code>lg</code>, <code>bl</code>, <code>br</code>, <code>bc</code>, <code>bh</code> and <code>mi</code>, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The <code>ac</code> converter reads the job's <code>%KAPLAN</code> calls and fills <code>TIME</code> and
 <code>EVENT</code> (<code>INTERVAL=</code>, <code>EVENT=</code>), <code>STRATA</code> (<code>STRATIFY=</code>), <code>CLEVEL</code>,
@@ -242,6 +242,15 @@ or <code>repeat</code>, leaves the model's markers. The report notes that PHREG'
 <code>coxph()</code>'s Efron ties, and that PHREG enters a term on the score test where
 the runner enters it on the likelihood ratio.
 <code>BASE</code>, the term the report's spread check watches, stays the author's.
+The <code>mi</code> converter reads one <code>PROC MI</code> step, usually the one a study's
+<code>mult_imput.sas</code> wraps in <code>%mult_imput</code>, into <code>DATASET</code> (<code>DATA=</code>), <code>M</code>
+(<code>NIMPUTE=</code>), <code>SEED</code>, <code>GROUP_BY</code> (a single <code>BY</code> column) and, for an <code>FCS</code>
+step, <code>METHOD = "mice"</code> and <code>MAXIT</code> (<code>NBITER=</code>). It splits the <code>VAR</code> list by
+the registered dataset into <code>IMPUTE</code>, the columns with a missing value, and
+<code>PREDICTORS</code>, the complete ones. A value taken from the macro's own
+defaults keeps its marker, since a call can pass another. An MCMC step keeps
+<code>METHOD</code>'s marker, and <code>TRANSFORM</code>, <code>MINIMUM=</code>, <code>MAXIMUM=</code> and <code>ROUND=</code> are
+reported, not carried.
 The <code>bh</code> converter reads the job's one <code>%HAZBOOT</code> call into the runner's
 <code>SLENTRY</code>, <code>SLSTAY</code>, <code>MAX_STEPS</code> and a positive <code>SEED</code>, and into the
 report's <code>EXPECT_BOOT</code> and <code>PHASE_OF</code>. The replicates per chunk stay the
