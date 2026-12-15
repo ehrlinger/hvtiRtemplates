@@ -1004,7 +1004,9 @@ the `hz` estimate is not estimated and does not appear.
 # how SAS prints one. Rows follow the listing: each phase's shapes, its 0 (mu)
 # last among them, then its covariates. Only free parameters appear; a shape
 # held at its hz value is not estimated, and the listing leaves it out too.
-.sas_letter <- c(early = "E", constant = "C", late = "L")
+# Each phase's letter comes from its type, so a second early phase is E too.
+.ph_theta <- if (is.null(reported$fit$phases)) reported$spec$phases else reported$fit$phases
+.sas_letter <- hvtiRtemplates:::.hz_sas_letters(.ph_theta)
 .sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
                 eta = "4")
 # A shape is a parameter SHAPE_PARAMS names, as tbl-estimates above reads it,
@@ -1044,7 +1046,8 @@ theta_sas <- data.frame(
 )
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
-knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas), row.names = FALSE)
+knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas, hvtiRtemplates:::.hz_phase_kinds(.ph_theta)),
+             row.names = FALSE)
 ```
 
 ### Estimates for Model Parameters
