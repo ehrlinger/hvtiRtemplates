@@ -65,20 +65,20 @@ test_that("migrate_job scaffolds a template with no converter and says so", {
   root <- tempfile("migrate-noconv-")
   suppressMessages(hvtiRutilities::study_setup(root, study = "No converter", study_tracker_id = 1L, renv = FALSE))
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  # mi has no converter; bc had none until it gained one.
-  src <- file.path(root, "00_datasets", "mi.dead.sas")
-  writeLines(c("proc lifetest data=built;", "run;"), src)
+  # cm-cox has no converter (the plan records why); mi had none until it gained one.
+  src <- file.path(root, "30_analyses", "cm.cox.dead.sas")
+  writeLines(c("proc phreg data=built;", "run;"), src)
 
   expect_message(out <- migrate_job(path = src, subject = "dead", type = "eda"),
-                 "mi has no converter, so the job is the template", fixed = TRUE)
+                 "cm.cox has no converter, so the job is the template", fixed = TRUE)
 
-  expect_identical(basename(out), "mi.dead.eda.qmd")
-  tpl <- readLines(template_path("mi"), warn = FALSE)
+  expect_identical(basename(out), "cm.cox.dead.eda.qmd")
+  tpl <- readLines(template_path("cm", qualifier = "cox"), warn = FALSE)
   tok <- paste0("ED", "IT", ":")
   expect_identical(sum(grepl(tok, readLines(out), fixed = TRUE)), sum(grepl(tok, tpl, fixed = TRUE)))
   report <- readLines(sub("[.]qmd$", "-migration.md", out))
   expect_true(any(grepl("No converter: every choice is manual", report, fixed = TRUE)))
-  expect_identical(readLines(src), c("proc lifetest data=built;", "run;"))
+  expect_identical(readLines(src), c("proc phreg data=built;", "run;"))
 })
 
 test_that("migrate_job says in one line what it carried, and when it carried nothing", {
@@ -110,8 +110,8 @@ test_that("options(hvti.quiet = TRUE) silences the migration summary", {
   root <- tempfile("migrate-quiet-")
   suppressMessages(hvtiRutilities::study_setup(root, study = "Quiet", study_tracker_id = 1L, renv = FALSE))
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  src <- file.path(root, "00_datasets", "mi.dead.sas")
-  writeLines(c("proc lifetest data=built;", "run;"), src)
+  src <- file.path(root, "30_analyses", "cm.cox.dead.sas")
+  writeLines(c("proc phreg data=built;", "run;"), src)
   withr::local_options(hvti.quiet = TRUE)
   expect_no_message(migrate_job(path = src, subject = "dead", type = "eda"), message = "migrate_job()")
 })

@@ -86,10 +86,12 @@ set_path <- .job$set_path
 
 ```{r}
 #| label: edit-study-choices
+# MIGRATE-BEGIN: mi-data
 # EDIT: the dataset this job reads, by the name _study.yml registers it under.
 # "built" is the study dataset, which is what this job is for: it imputes the
 # whole cohort once, and every analysis reads the result.
 DATASET <- "built"
+# MIGRATE-END: mi-data
 
 # EDIT: NULL, to impute the whole dataset, or a named analysis set, such as the CABG
 # patients alone, saved by hvtiRdatabuild::write_analysis_set(). The draws use only
@@ -128,10 +130,12 @@ JOIN_KEY <- NULL
 # which bends the relationships the model will estimate. NULL runs none.
 VARS <- NULL
 
+# MIGRATE-BEGIN: mi-impute
 # EDIT: the columns to fill, transformed columns by their own names, such as "age_ln".
 # Never the outcome. A column with more than MAX_MISSING of its values missing is
 # left out and keeps its missing values; the report lists it.
 IMPUTE <- c("age", "lvef")
+# MIGRATE-END: mi-impute
 
 # EDIT: the largest share of a column that may be missing for it to be imputed.
 # The group leaves out a variable missing in more than about 30% of patients: past
@@ -149,9 +153,11 @@ KEEP_SPARSE <- character()
 TIME  <- "iv_dead"
 EVENT <- "dead"
 
+# MIGRATE-BEGIN: mi-predictors
 # EDIT: fully observed columns that inform the draws without being filled, beside the
 # outcome: a second outcome, or the treatment, say. character() adds none.
 PREDICTORS <- character()
+# MIGRATE-END: mi-predictors
 
 # EDIT: the set ("<subject>-<type>") of the bl screen whose carried-forward list
 # this report prints beside IMPUTE, such as "treatment-propensity". NULL looks in
@@ -161,6 +167,7 @@ PREDICTORS <- character()
 # imputation for the model, and only the second reads bl's list.
 BL_SET <- NULL
 
+# MIGRATE-BEGIN: mi-method
 # EDIT: "mean", "mice" or "rf"; see the top of this report.
 METHOD <- "mice"
 
@@ -180,6 +187,7 @@ SEED <- 20261208
 # so a relationship that differs between the groups is kept. Each group must be
 # large enough to fit the imputation models on its own.
 GROUP_BY <- NULL
+# MIGRATE-END: mi-method
 
 # FALSE writes the completed data and registers nothing. Render with FALSE first and
 # read the report, then set TRUE and render again: TRUE registers the file only if

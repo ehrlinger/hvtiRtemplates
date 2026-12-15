@@ -74,7 +74,7 @@ it. Review the remaining \verb{EDIT:} markers before rendering the job.
 \details{
 A converter is available for \code{dc-tables}, \code{dc-gfup},
 \code{dc-trends}, \code{dc-eda}, \code{dc-general}, \code{dc-stddiff}, \code{ac}, \code{hz}, \code{hm}, \code{hp}, \code{hs-setup}, \code{bd}, the six
-\code{lm} model templates, the two \code{rm} templates, \code{mm}, \code{lg}, \code{bl}, \code{br}, \code{bc} and \code{bh}, each interpreting its own source
+\code{lm} model templates, the two \code{rm} templates, \code{mm}, \code{lg}, \code{bl}, \code{br}, \code{bc}, \code{bh} and \code{mi}, each interpreting its own source
 choices; choices the interpreter does not recognize remain for review.
 The \code{ac} converter reads the job's \verb{\%KAPLAN} calls and fills \code{TIME} and
 \code{EVENT} (\verb{INTERVAL=}, \verb{EVENT=}), \code{STRATA} (\verb{STRATIFY=}), \code{CLEVEL},
@@ -172,6 +172,15 @@ or \code{repeat}, leaves the model's markers. The report notes that PHREG's Bres
 \code{coxph()}'s Efron ties, and that PHREG enters a term on the score test where
 the runner enters it on the likelihood ratio.
 \code{BASE}, the term the report's spread check watches, stays the author's.
+The \code{mi} converter reads one \verb{PROC MI} step, usually the one a study's
+\code{mult_imput.sas} wraps in \verb{\%mult_imput}, into \code{DATASET} (\verb{DATA=}), \code{M}
+(\verb{NIMPUTE=}), \code{SEED}, \code{GROUP_BY} (a single \code{BY} column) and, for an \code{FCS}
+step, \code{METHOD = "mice"} and \code{MAXIT} (\verb{NBITER=}). It splits the \code{VAR} list by
+the registered dataset into \code{IMPUTE}, the columns with a missing value, and
+\code{PREDICTORS}, the complete ones. A value taken from the macro's own
+defaults keeps its marker, since a call can pass another. An MCMC step keeps
+\code{METHOD}'s marker, and \code{TRANSFORM}, \verb{MINIMUM=}, \verb{MAXIMUM=} and \verb{ROUND=} are
+reported, not carried.
 The \code{bh} converter reads the job's one \verb{\%HAZBOOT} call into the runner's
 \code{SLENTRY}, \code{SLSTAY}, \code{MAX_STEPS} and a positive \code{SEED}, and into the
 report's \code{EXPECT_BOOT} and \code{PHASE_OF}. The replicates per chunk stay the
