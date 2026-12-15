@@ -1,0 +1,13 @@
+* The `ac` job takes a case weight, `CASE_WEIGHT`, such as a matching weight from a `cm-match` set. Every
+  patient then counts as its weight, censored or not, as the SAS `%KAPLAN` jobs that set
+  `EVENT=dead*w` and `RCENSOR=(1-dead)*w` counted them. The life tables, the horizons, the numbers at risk
+  and the figures are weighted, and the confidence limits and the figure's band keep `%KAPLAN`'s arithmetic,
+  Greenwood's formula on the weighted counts, so a migrated job reproduces the SAS numbers. The strata are
+  not tested in a weighted job: those tests count patients, and `%KAPLAN`'s `PROC LIFETEST ... FREQ`
+  truncated each weight to an integer. The Methods paragraph names the weight.
+* `life_table()`, `life_table_at()` and `life_table_tests()` take `weight_col`. `life_table_tests()` refuses
+  it with the reason, and a fractional event is now pointed at `weight_col` rather than only refused.
+* `migrate_job()`'s note on an `ac` job's `RCENSOR=` names `CASE_WEIGHT` for the matching-weight shape. It
+  does not guess the weight column, which the SAS source makes in a DATA step.
+* `survival` moves from Suggests to Imports, as `life_table()` now calls it for a weighted table.
+  `TemporalHazard` already imported it, so nothing new is installed.

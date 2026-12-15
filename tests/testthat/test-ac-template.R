@@ -958,3 +958,25 @@ test_that("ac's Exploration chunks run and save nothing", {
     expect_identical(src[at + 1L], "#| eval: false", info = lab)
   }
 })
+
+test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives the band the tables' limits", {
+  skip_ac()
+  local_child_chunks()
+  d <- ac_cohort()
+  d$w <- rep(c(0.5, 1.5, 1, 2), length.out = nrow(d))
+  env <- ac_run(d, list(STRATA = "grp", CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
+  expect_identical(env$.warnings, character(0))
+  weighted <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL)
+  expect_equal(env$km, weighted)
+  expect_false(isTRUE(all.equal(env$km$survival, life_table(env$ac_data, env$TIME, env$EVENT)$survival)))
+  # The strata tests count patients, so a weighted job does not run them.
+  expect_false(exists(".tests", envir = env, inherits = FALSE))
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "each patient weighted by w", fixed = TRUE)
+  # The band is the tables' own, %KAPLAN's limits on the weighted counts, not hv_survival()'s robust ones.
+  band <- env$km_figure()[[1]]$data
+  lt <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL, event_only = FALSE)
+  at <- match(signif(band$time, 12), signif(lt$time, 12))
+  expect_gt(sum(!is.na(at)), 100L)
+  expect_equal(band$lower[!is.na(at)], lt$cl_lower[at[!is.na(at)]])
+  expect_equal(band$upper[!is.na(at)], lt$cl_upper[at[!is.na(at)]])
+})

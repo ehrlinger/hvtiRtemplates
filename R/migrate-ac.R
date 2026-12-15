@@ -250,8 +250,9 @@
     note(first_line[[1L]], "RCENSOR", "RCENSOR= uses a macro variable, whose value is not in the source; set it by hand.")
   } else if (any(rcensor != "0")) {
     note(first_line[rcensor != "0"][[1L]], "RCENSOR", paste(
-      "RCENSOR= counts censored cases on a row, which the template has no place for, so the time and event",
-      "were not migrated."
+      "RCENSOR= counts censored cases on a row, so the time and event were not migrated. When EVENT= and RCENSOR=",
+      "carry a case weight, EVENT=dead*w and RCENSOR=(1-dead)*w as the matching-weight jobs make them, set EVENT",
+      "to the 0/1 indicator and CASE_WEIGHT to the weight w. Any other count has no place in the template."
     ))
   } else if (!is.null(time) && !is.null(event)) {
     if (grepl(plain, time) && grepl(plain, event)) {

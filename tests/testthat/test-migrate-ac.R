@@ -122,6 +122,9 @@ test_that("ac refuses macro variables, STRATIFY expressions and RCENSOR", {
   expect_true(any(grepl("macro variable", unresolved)))
   expect_true(any(grepl("plain variable name", unresolved)))
   expect_true(any(grepl("RCENSOR", unresolved)))
+  # A case weight carried in EVENT= and RCENSOR= is pointed at CASE_WEIGHT, not guessed at.
+  expect_true(any(grepl("set EVENT to the 0/1 indicator and CASE_WEIGHT to the weight", unresolved, fixed = TRUE)))
+  expect_false(any(grepl("^CASE_WEIGHT <- \"", out$job)))
 })
 
 test_that("ac ignores a commented-out call and does not read a %KAPLAN variant", {
