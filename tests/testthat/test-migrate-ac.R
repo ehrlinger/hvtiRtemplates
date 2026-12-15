@@ -17,7 +17,8 @@ ac_region <- function(lines, name) {
 
 ac_choices <- function(lines) {
   env <- new.env(parent = baseenv())
-  for (name in c("ac-data", "ac-response", "ac-strata", "ac-grid", "ac-event-only", "ac-clevel")) {
+  for (name in c("ac-data", "ac-response", "ac-strata", "ac-grid", "ac-event-only", "ac-clevel",
+                 "ac-plot-max", "ac-risk-times", "ac-x-breaks", "ac-ci-band", "ac-y-label", "ac-x-label")) {
     eval(parse(text = ac_region(lines, name)), env)
   }
   env
@@ -349,4 +350,157 @@ test_that("an %INCLUDE after the last %KAPLAN call cannot change it, and is only
   out <- ac_migrate(c("%kaplan(in=ac, interval=iv_dead, event=dead, stratify=female);", "%inc '/study/plots.sas';"))
   expect_identical(ac_choices(out$job)$STRATA, "female")
   expect_true(any(grepl("^- line=2;", ac_section(out$report, "Unresolved"))))
+})
+
+# The figure a SAS ac job draws with the house %PLOT macro, as the library's plot example does.
+ac_plot_job <- function(axis = "axisx order=(0 to 15 by 5), minor=(number=4), end;", x = "iv_dead", linecl = "0") {
+  c("%kaplan(in=built, interval=iv_dead, event=dead, pevent=1, out=plout, plots=0);",
+    "data plout; set plout; if dead; cum_surv=cum_surv*100; run;",
+    "%plot(goptions ftext=swiss, end;",
+    "  labelx l=\"Years, after operation\", end;",
+    paste0("  ", axis),
+    "  labely l='Survival (%)', end;",
+    "  axisy order=(0 to 100 by 10), minor=none, end;",
+    paste0("  tuple set=plout, symbol=circle, ebar=1, linepe=0, linecl=", linecl, ","),
+    paste0("    x=", x, ", y=cum_surv, cll=cl_lower, clu=cl_upper, end;"),
+    "  tuple set=predict, x=years, y=ssurviv, end;",
+    ");")
+}
+
+test_that("ac reads the figure's axis, titles and CI lines from the %PLOT call that draws the estimates", {
+  out <- ac_migrate(ac_plot_job())
+  env <- ac_choices(out$job)
+  expect_identical(env$PLOT_MAX, 15)
+  expect_identical(env$X_BREAKS, c(0, 5, 10, 15))
+  expect_identical(env$RISK_TIMES, c(0, 5, 10, 15))
+  expect_identical(env$X_LABEL, "Years, after operation")
+  expect_identical(env$Y_LABEL, "Survival (%)")
+  expect_false(env$CI_BAND)
+  for (name in c("ac-plot-max", "ac-x-breaks", "ac-ci-band", "ac-x-label", "ac-y-label")) {
+    expect_true(ac_migrated(out$job, name), info = name)
+  }
+  unresolved <- paste(ac_section(out$report, "Unresolved"), collapse = "\n")
+  expect_match(unresolved, "TUPLE EBAR=1", fixed = TRUE)
+  expect_match(unresolved, "CI_TIMES", fixed = TRUE)
+  expect_match(unresolved, "A %PLOT call that draws the %KAPLAN estimates", fixed = TRUE)
+})
+
+test_that("ac migrates no y-axis title when the %PLOT tuple draws something other than survival", {
+  job <- sub("y=cum_surv", "y=cum_mort", ac_plot_job(), fixed = TRUE)
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-y-label"))
+  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "COMPLEMENT", fixed = TRUE)
+})
+
+test_that("ac leaves the axis alone when the plotted time is not the INTERVAL= variable or the order is not a range", {
+  out <- ac_migrate(ac_plot_job(x = "months"))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_identical(ac_choices(out$job)$PLOT_MAX, NULL)
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "TIME_SCALE, by hand", fixed = TRUE)
+  out <- ac_migrate(ac_plot_job(axis = "axisx order=(0 5 10 15), end;"))
+  expect_false(ac_migrated(out$job, "ac-x-breaks"))
+  # The titles and CI lines are still read.
+  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_true(ac_migrated(out$job, "ac-ci-band"))
+})
+
+test_that("ac reads no figure choice from a %PLOT call that does not draw the %KAPLAN estimates", {
+  job <- ac_plot_job()
+  job <- sub("tuple set=plout", "tuple set=other", job, fixed = TRUE)
+  out <- ac_migrate(job)
+  for (name in c("ac-plot-max", "ac-x-breaks", "ac-ci-band", "ac-x-label", "ac-y-label")) {
+    expect_false(ac_migrated(out$job, name), info = name)
+  }
+})
+
+test_that("ac does not migrate a figure choice two %PLOT calls disagree on", {
+  job <- ac_plot_job()
+  second <- sub("0 to 15 by 5", "0 to 10 by 2", ac_plot_job()[-(1:2)], fixed = TRUE)
+  out <- ac_migrate(c(job, second))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "disagree on AXISX ORDER=", fixed = TRUE)
+})
+
+test_that("ac leaves the axis alone when a step between %KAPLAN and %PLOT rescales the time", {
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
+})
+
+test_that("ac keeps the port-by-hand row for code beside a %PLOT call on its line", {
+  job <- ac_plot_job()
+  job[[3L]] <- paste("data x; set plout; if iv_dead < 1; run;", job[[3L]])
+  out <- ac_migrate(job)
+  unresolved <- ac_section(out$report, "Unresolved")
+  expect_match(paste(grep("^- line=3;", unresolved, value = TRUE), collapse = "\n"), "ported by hand", fixed = TRUE)
+})
+
+test_that("ac reads no figure choice from a %PLOT call inside a %MACRO opened on the same line", {
+  job <- ac_plot_job()
+  job[[3L]] <- paste("%macro plots;", job[[3L]])
+  job <- c(job, "%mend;")
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+})
+
+# Reproductions from the adversarial review of #831.
+test_that("ac reads every tuple that draws the estimates, and migrates nothing they disagree on", {
+  job <- ac_plot_job()
+  job <- append(job, "  tuple set=plout, linecl=1, x=iv_dead, y=cum_surv, end;", after = 9L)
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-ci-band"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "disagree on TUPLE LINECL=", fixed = TRUE)
+})
+
+test_that("ac leaves the axis alone when the time is rescaled before a later %PLOT call, or on its line", {
+  later <- c(ac_plot_job(), "data plout; set plout; iv_dead=iv_dead*12; run;", ac_plot_job()[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(later)$job, "ac-plot-max"))
+  inline <- ac_plot_job()
+  inline[[3L]] <- paste("data plout; set plout; iv_dead=iv_dead*12; run;", inline[[3L]])
+  expect_false(ac_migrated(ac_migrate(inline)$job, "ac-plot-max"))
+})
+
+test_that("ac reads no choice from a %PLOT call inside a %MACRO opened after another call on its line", {
+  job <- ac_plot_job()
+  body <- paste(job[3:11], collapse = " ")
+  other <- sub("tuple set=plout", "tuple set=other", body, fixed = TRUE)
+  job <- c(job[1:2], paste(other, "%macro unused;", body, "%mend;"))
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+})
+
+test_that("ac keeps the port-by-hand row for a DATA step between two %PLOT calls on one line", {
+  job <- ac_plot_job()
+  body <- paste(job[3:11], collapse = " ")
+  job <- c(job[1:2], paste(body, "data x; set plout; if iv_dead < 1; run;", body))
+  unresolved <- ac_section(ac_migrate(job)$report, "Unresolved")
+  expect_match(paste(grep("^- line=3;", unresolved, value = TRUE), collapse = "\n"), "ported by hand", fixed = TRUE)
+})
+
+test_that("ac migrates no figure choice when the %KAPLAN OUT= is a macro variable", {
+  job <- ac_plot_job()
+  job[[1L]] <- sub("out=plout", "out=&est", job[[1L]], fixed = TRUE)
+  job <- c("%let est=plout;", job[1:2], "%let est=other;", sub("set=plout", "set=&est", job[-(1:2)], fixed = TRUE))
+  out <- ac_migrate(job)
+  for (name in c("ac-plot-max", "ac-x-label", "ac-ci-band")) expect_false(ac_migrated(out$job, name), info = name)
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "OUT= is a macro variable", fixed = TRUE)
+})
+
+test_that("ac measures each %PLOT call from the %KAPLAN call before it, when the calls interleave", {
+  p <- ac_plot_job()
+  # The review's reproduction: KAPLAN, a rescale, PLOT, then another KAPLAN/PLOT pair.
+  out <- ac_migrate(c(p[1:2], "data plout; set plout; iv_dead=iv_dead*12; run;", p[-(1:2)], p))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
+  # A %PLOT before any %KAPLAN draws a dataset made elsewhere.
+  out <- ac_migrate(c(p[-(1:2)], p))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  # Interleaved pairs with no rescale still migrate.
+  expect_true(ac_migrated(ac_migrate(c(p, p))$job, "ac-plot-max"))
 })

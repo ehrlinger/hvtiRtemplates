@@ -246,7 +246,9 @@
       calls[[length(calls) + 1L]] <- list(
         start = findInterval(starts[[i]], line_starts),
         end = findInterval(close, line_starts),
-        text = substr(source, starts[[i]], close)
+        text = substr(source, starts[[i]], close),
+        from = starts[[i]],
+        to = close
       )
     }
   }
@@ -528,4 +530,44 @@
     (grepl(paste0("^filename\\s+(", alternation(c(refs, dirs)), ")\\b"), statements, perl = TRUE) & !brings)
   study <- study & first <= last_line
   list(include = include, study = vapply(seq_along(raw), function(l) any(study & first <= l & last >= l), logical(1L)))
+}
+
+# The statements of one %PLOT call, the house PostScript plot macro the ac and hp jobs draw their figures
+# with. Its argument is a run of statements, each a name and its options and each closed by `end;`:
+#   %plot(labelx l="Years", end; axisx order=(0 to 15 by 5), end; tuple set=plout, x=iv_dead, end;)
+# Returns a list of list(name, args), in source order, `args` as .sas_arguments() reads them. An `end`
+# inside a quoted label or a parenthesized value does not close a statement.
+.sas_plot_statements <- function(call) {
+  source <- paste(call, collapse = "\n")
+  open <- regexpr("(", source, fixed = TRUE)[[1L]]
+  body <- substr(source, open + 1L, nchar(source) - 1L)
+  scan <- .sas_mask_strings(body)
+  chars <- strsplit(scan, "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  ends <- gregexpr("(?i)(?<![a-z0-9_])end\\s*;", scan, perl = TRUE)[[1L]]
+  ends <- if (ends[[1L]] < 0L) integer() else ends[depth[ends] == 0L]
+  from <- c(1L, ends + attr(regexpr("(?i)end\\s*;", substring(scan, ends), perl = TRUE), "match.length"))
+  to <- c(ends - 1L, nchar(body))
+  out <- list()
+  for (k in seq_along(from)) {
+    statement <- trimws(substr(body, from[[k]], to[[k]]))
+    statement <- sub(",\\s*$", "", statement)
+    if (!nzchar(statement)) next
+    name <- tolower(sub("^([A-Za-z_][A-Za-z0-9_]*).*$", "\\1", statement))
+    rest <- trimws(substr(statement, nchar(name) + 1L, nchar(statement)))
+    out[[length(out) + 1L]] <- list(name = name, args = .sas_plot_options(rest))
+  }
+  out
+}
+
+# A %PLOT statement's options, `key=value` split at commas outside quotes and parentheses, so a title such
+# as l="Years, after repair" stays whole. Keys are lower case, as SAS reads them either way.
+.sas_plot_options <- function(text) {
+  if (!nzchar(text)) return(list())
+  chars <- strsplit(.sas_mask_strings(text), "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  cuts <- which(chars == "," & depth == 0L)
+  pieces <- trimws(substring(text, c(1L, cuts + 1L), c(cuts - 1L, nchar(text))))
+  pieces <- pieces[grepl("=", pieces, fixed = TRUE)]
+  stats::setNames(as.list(trimws(sub("^[^=]*=", "", pieces))), tolower(trimws(sub("=.*$", "", pieces))))
 }
