@@ -7,4 +7,9 @@
   patients: alive with no event for an event panel and for echo under `ECHO_BY`, and alive at last follow-up
   otherwise. A new "Echo follow-up" section gives the patients with an echo, the last echo's median and 15th and
   85th percentiles, patients by number of echoes overall and by outcome, and the echo triangle, echo count and
-  potential follow-up figures. A job that sets none of them renders as before. Needs hvtiPlotR 2.8.29.
+  potential follow-up figures. A job that sets none of them gains no echo section.
+  A job that already sets `ECHO` changes under hvtiPlotR 2.8.29,
+  which this template now needs: the per-patient route builds the echo table (and can warn of echoes after death or
+  negative intervals), and with no `CLOSE_DATE` the latest echo extends the estimated close date, which moves the diagonal
+  and the window and potential tables. `POTENTIAL` draws the per-panel percentage of potential follow-up with or without
+  echo input, under its own heading.
