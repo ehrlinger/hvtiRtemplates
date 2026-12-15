@@ -132,7 +132,7 @@ KEY <- NULL
 # costs about 0.17 of a fit at K_SHADOW = 5 (measured at 100 patients). Each is
 # cached on its own, so raising N_VIMP pays only for the new runs. With no shadows
 # in the fit there is no band to judge runs against, and importance runs once.
-# With EFFECT_VARIABLES <- NULL, raising N_VIMP can change which six variables lead,
+# With EFFECT_VARIABLES <- NULL, raising N_VIMP can change which N_EFFECTS variables lead,
 # and the partial-effects cache then stops the render until REFIT <- TRUE, which
 # recomputes them and so needs run_job(); the importance runs themselves are reused.
 N_VIMP <- 10
@@ -147,12 +147,15 @@ CORES <- if (.Platform$OS.type == "windows") 1 else 4
 # trajectory plot draws. Part of every cache key.
 SEED <- 2026
 
-# EDIT: the variables to draw partial effects for, or NULL for the six whose main
-# effect or interaction with time cleared its noise band in the most runs, ties
+# EDIT: the variables to draw partial effects for, or NULL for the N_EFFECTS whose
+# main effect or interaction with time cleared its noise band in the most runs, ties
 # broken by median importance. Name them yourself once the importance table shows
-# which predictors carry signal. N_TRACES patients are sampled for the trajectory
-# plot; Inf draws every one.
+# which predictors carry signal; N_EFFECTS is ignored then. The partial effects are
+# the slowest step after the fit, a prediction over every patient at each grid value
+# of each variable, so their time grows with N_EFFECTS. The figures page two by two.
+# N_TRACES patients are sampled for the trajectory plot; Inf draws every one.
 EFFECT_VARIABLES <- NULL
+N_EFFECTS <- 6
 N_TRACES <- 100
 
 # Set TRUE after changing a choice above. A cache whose inputs changed stops the
@@ -366,7 +369,7 @@ if (is.null(.pool)) {
 #| label: effects
 #| results: asis
 # unnumbered: each child chunk below carries its own label and caption
-# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or six chosen
+# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or N_EFFECTS chosen
 # from the pooled importance: those whose main effect or interaction with time
 # cleared its noise band in the largest share of runs, then by median importance
 # (the first run's largest importance when the fit has no shadows). Ranking on the
@@ -374,7 +377,7 @@ if (is.null(.pool)) {
 # time. An ordinal or nominal fit reports importance once per response component,
 # so a variable is ranked by its best component.
 .effect_vars <- if (is.null(EFFECT_VARIABLES)) {
-  hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool)
+  hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool, n = N_EFFECTS)
 } else {
   EFFECT_VARIABLES
 }

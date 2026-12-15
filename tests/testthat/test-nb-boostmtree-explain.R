@@ -413,6 +413,15 @@ test_that("the default effect variables are ranked on the pool, main effect and 
   expect_identical(env$.effect_vars, hvtiRtemplates:::.boost_effect_order(env$.pool))
 })
 
+test_that("N_EFFECTS sets how many default effect variables are drawn", {
+  nb_skip_unless_stack()
+  local_child_chunks()
+  root <- nb_fit_copy()
+  env <- nb_explain_in(root, labels = nb_effect_labels, fit = FALSE, choices = nb_explain_choices(N_EFFECTS = 2))
+  expect_identical(env$.effect_vars, hvtiRtemplates:::.boost_effect_order(env$.pool, n = 2L))
+  expect_length(env$.effect_vars, 2L)
+})
+
 # Importance pooled over 10 runs as gg_boost_vimp() returns it, shaped on the
 # 2026-12 tv_regn review: no main effect clears its band, and blrbn's interaction
 # with time clears it in every run, ptinr's in three.

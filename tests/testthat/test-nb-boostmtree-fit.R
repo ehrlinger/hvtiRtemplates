@@ -38,6 +38,20 @@ test_that("the data chunk keeps the model's columns and drops rows with no respo
   expect_true(any(grepl("Text predictors converted to factors: grp", out, fixed = TRUE)))
 })
 
+test_that("FACTORS fits a numeric code as a category, and names a non-predictor it is given", {
+  nb_skip_unless_stack()
+  root <- nb_study()
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "female")))
+  expect_true(is.factor(env$d$female))
+  expect_true(is.numeric(env$d$age))
+  expect_true(any(grepl("Predictors fitted as categories (FACTORS): female", out, fixed = TRUE)))
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                                nb_choices(FACTORS = c("female", "lvef")))),
+               "FACTORS names a column that is not a predictor: lvef", fixed = TRUE)
+})
+
 # Missing predictors are filled once, before the fit, on each patient's first visit.
 
 test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
