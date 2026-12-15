@@ -428,7 +428,7 @@ test_that("ac leaves the axis alone when a step between %KAPLAN and %PLOT rescal
   job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
   out <- ac_migrate(job)
   expect_false(ac_migrated(out$job, "ac-plot-max"))
-  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
   expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
 })
 
@@ -503,4 +503,51 @@ test_that("ac measures each %PLOT call from the %KAPLAN call before it, when the
   expect_false(ac_migrated(out$job, "ac-plot-max"))
   # Interleaved pairs with no rescale still migrate.
   expect_true(ac_migrated(ac_migrate(c(p, p))$job, "ac-plot-max"))
+})
+
+test_that("ac migrates no x-axis title over a time in another unit", {
+  # Round-3 review of #831: years converted to months before %PLOT kept X_LABEL "Months" with TIME_SCALE 1.
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
+  job <- sub("Years, after operation", "Months", job, fixed = TRUE)
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "X_LABEL was not migrated", fixed = TRUE)
+  # A tuple plotting another variable than INTERVAL= leaves the title too.
+  out <- ac_migrate(ac_plot_job(x = "months"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  # With TIME's own unit the title still migrates.
+  expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-x-label"))
+})
+
+test_that("ac carries no axis or title unless the plotted dataset provably reaches %PLOT unchanged", {
+  p <- ac_plot_job(axis = "axisx order=(0 to 24 by 6), end;")
+  p <- sub("Years, after operation", "Months", p, fixed = TRUE)
+  # Round-4 review of #841: a rename replaces the plotted interval with months.
+  renamed <- c(p[[1L]], "data tmp; set plout; months=12*iv_dead; drop iv_dead; run;",
+               "data plout; set tmp(rename=(months=iv_dead)); run;", p[-(1:2)])
+  out <- ac_migrate(renamed)
+  for (name in c("ac-plot-max", "ac-x-breaks", "ac-x-label")) expect_false(ac_migrated(out$job, name), info = name)
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "remakes plout", fixed = TRUE)
+  # The same fail-closed answer for PROC SQL and for a second OUT= of the dataset.
+  sql <- c(p[[1L]], "proc sql; create table plout as select *, 12*iv_dead as m from plout; quit;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(sql)$job, "ac-plot-max"))
+  sorted <- c(p[[1L]], "proc sort data=other out=plout; by iv_dead; run;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(sorted)$job, "ac-plot-max"))
+  # Round-4 coordinator review of 0549969: a PROC that modifies the dataset in place, and a macro call
+  # outside any DATA step, decline too.
+  modified <- c(p[[1L]], "proc datasets lib=work; modify plout; rename months=iv_dead; run; quit;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(modified)$job, "ac-plot-max"))
+  appended <- c(p[[1L]], "proc append base=plout data=extra; run;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(appended)$job, "ac-plot-max"))
+  macro <- c(p[[1L]], "%rescale(plout);", p[-(1:2)])
+  out <- ac_migrate(macro)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "macro call or reference", fixed = TRUE)
+  # PROC SORT DATA= reorders the dataset and leaves its unit alone, and a % in a comment is not a macro.
+  sorted_in_place <- c(p[[1L]], "proc sort data=plout; by iv_dead; run; /* 100% */", p[-(1:2)])
+  expect_true(ac_migrated(ac_migrate(sorted_in_place)$job, "ac-plot-max"))
+  # The house pattern, set plout; if dead; cum_surv=cum_surv*100;, still migrates.
+  expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-plot-max"))
 })
