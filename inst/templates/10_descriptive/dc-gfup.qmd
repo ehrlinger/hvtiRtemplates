@@ -232,6 +232,11 @@ ECHO_WHERE <- NULL
 # when it is set, otherwise of the cohort (each patient's last echo). NULL
 # draws no echo follow-up section.
 ECHO_TIME <- NULL
+# EDIT: the columns that identify one echo in ECHO_DATA. NULL means ID with
+# ECHO_TIME, which holds unless a patient has two echoes on the same day (a
+# transthoracic and a transesophageal echo, say); then add the column that
+# tells them apart, such as the echo type or its record number.
+ECHO_KEY <- NULL
 # EDIT: with no ECHO_DATA, the cohort column holding each patient's echo count,
 # for the echoes-per-patient figure; NULL draws no count figure. Ignored with
 # ECHO_DATA, where the count is derived.
@@ -329,7 +334,7 @@ echo_data <- NULL
 if (!is.null(ECHO_DATA)) {
   if (is.null(ECHO_TIME)) stop("ECHO_DATA is set; name its echo interval column in ECHO_TIME.", call. = FALSE)
   echo_job <- hvtiRtemplates::read_job_data(.cfg, dataset = ECHO_DATA, where = ECHO_WHERE, id_col = ID,
-                                            key_cols = NULL)
+                                            key_cols = if (is.null(ECHO_KEY)) c(ID, ECHO_TIME) else ECHO_KEY)
   echo_data <- echo_job$data
   .provenance_data <- c(.provenance_data, list(echo_job$provenance))
 }

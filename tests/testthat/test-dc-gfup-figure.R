@@ -171,7 +171,8 @@ test_dc_gfup_window <- function(close_date) {
   end <- start + match("```", lines[-seq_len(start)])
   env <- list2env(list(dc_data = hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3), OPYRS = "iv_opyrs",
                        OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = close_date, EVENTS = list(), ECHO = NULL,
-                       ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE,
+                       ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
+                       echo_data = NULL, echo_given = FALSE,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env$close_source
@@ -188,7 +189,8 @@ gfup_origin_window <- function(origin_year) {
   d$dt_surg <- as.Date("1990-01-01") + d$iv_opyrs * 365.2425
   env <- list2env(list(dc_data = d, OPYRS = "iv_opyrs", OPDATE = "dt_surg", ORIGIN_YEAR = origin_year,
                        CLOSE_DATE = NULL, EVENTS = list(), ECHO = NULL,
-                       ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE,
+                       ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
+                       echo_data = NULL, echo_given = FALSE,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env
@@ -248,7 +250,7 @@ gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_t
   if (!is.null(group)) env$group_values <- factor(d[[group]])
   list2env(list(dc_data = d, EVENT = "dead", OPYRS = "iv_opyrs", OPDATE = opdate,
                 ORIGIN_YEAR = if (is.null(opdate)) 1990 else NULL, CLOSE_DATE = NULL,
-                ECHO = echo, EVENTS = events, ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
+                ECHO = echo, EVENTS = events, ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
                 echo_data = NULL, echo_given = FALSE,
                 PANELS = list(all = list(status = "dead", time = "iv_dead", title = "All deaths")),
                 ALPHA = 0.5, COLORS = colors, GROUP = group, .in = NULL,
