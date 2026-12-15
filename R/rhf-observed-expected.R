@@ -60,9 +60,12 @@
     prev_stop <- y$stop[o][-n]
     gap <- same & y$start[o][-1L] - prev_stop > 1e-9 * pmax(1, abs(prev_stop))
     if (any(gap)) {
+      # Named by position in the forest, never by id: a forest grown on a study's own
+      # ids keeps them, and this message can reach a render log.
       gapped <- unique(rid[o][-1L][gap])
       stop(length(gapped), " patient", if (length(gapped) > 1L) "s have" else " has",
-           " a gap between consecutive rows (for example, forest id ", gapped[[1L]], "). This check assumes ",
+           " a gap between consecutive rows (for example, the patient in row ", match(gapped[[1L]], ids),
+           " of hazard.oob). This check assumes ",
            "contiguous, carry-forward counting-process rows, exposure running from the first start to the last ",
            "stop; data with gaps need the full start-stop intervals for exposure and risk sets.", call. = FALSE)
     }

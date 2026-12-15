@@ -188,7 +188,8 @@ test_that("a gap inside a patient's follow-up stops the check, naming the count 
   f$yvar$start[i] <- 1.5
   f$yvar <- rbind(f$yvar, data.frame(start = 0, stop = 1, event = 0))
   f$id <- factor(c(as.character(f$id), "001"))
-  expect_error(oe_run(f), "1 patient has a gap .*forest id 1\\).*contiguous, carry-forward")
+  expect_error(oe_run(f), "1 patient has a gap .*row 1 of hazard.oob\\).*contiguous, carry-forward")
+  expect_error(oe_run(f), "^(?!.*001).*$", perl = TRUE)
   # Contiguous rows for the same patient are accepted.
   f$yvar$start[i] <- 1
   expect_no_error(oe_run(f, groups = 2L, edges = c(1, 2)))
