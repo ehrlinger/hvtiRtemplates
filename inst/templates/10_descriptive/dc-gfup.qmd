@@ -786,8 +786,9 @@ group_refused <- character()
 if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
     # Only the group's own echoes, or every other group's would count as matching no patient.
-    .group_echo <- if (is.null(echo_data)) NULL else {
-      echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
+    .group_echo <- NULL
+    if (!is.null(echo_data)) {
+      .group_echo <- echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
     }
     .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,

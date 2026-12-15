@@ -16,7 +16,7 @@ test_that("dc-gfup ships the echo choices, each marked EDIT and drawing nothing 
 
 # The echo-data chunk over a synthetic study whose echo dataset is registered with no key.
 echo_chunk <- function(echoes, ..., .local_envir = parent.frame()) {
-  root <- migration_study_fixture(.local_envir = .local_envir)
+  root <- migration_study_fixture(.local_envir = .local_envir)  # nolint: object_usage_linter.
   utils::write.csv(echoes, file.path(root, "datasets", "echoes.csv"), row.names = FALSE)
   suppressWarnings(suppressMessages(
     hvtiRutilities::register_data(root = root, file = "echoes.csv", dataset = "echoes", role = "named")
