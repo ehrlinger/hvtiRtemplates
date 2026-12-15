@@ -428,7 +428,7 @@ test_that("ac leaves the axis alone when a step between %KAPLAN and %PLOT rescal
   job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
   out <- ac_migrate(job)
   expect_false(ac_migrated(out$job, "ac-plot-max"))
-  expect_true(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
   expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
 })
 
@@ -503,4 +503,20 @@ test_that("ac measures each %PLOT call from the %KAPLAN call before it, when the
   expect_false(ac_migrated(out$job, "ac-plot-max"))
   # Interleaved pairs with no rescale still migrate.
   expect_true(ac_migrated(ac_migrate(c(p, p))$job, "ac-plot-max"))
+})
+
+test_that("ac migrates no x-axis title over a time in another unit", {
+  # Round-3 review of #831: years converted to months before %PLOT kept X_LABEL "Months" with TIME_SCALE 1.
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; iv_dead=iv_dead*12; run;"
+  job <- sub("Years, after operation", "Months", job, fixed = TRUE)
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "X_LABEL was not migrated", fixed = TRUE)
+  # A tuple plotting another variable than INTERVAL= leaves the title too.
+  out <- ac_migrate(ac_plot_job(x = "months"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  # With TIME's own unit the title still migrates.
+  expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-x-label"))
 })
