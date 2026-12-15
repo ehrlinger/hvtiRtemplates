@@ -232,3 +232,31 @@ test_that("hz stops when Shape B leaves an event at time zero with an upper boun
                                                          "edit-response")),
                "Shape B replaced the response with an upper bound of zero")
 })
+
+# hp draws its empirical curve from TIME and EVENT, which under Shape B are each
+# interval's upper bound and whether an event was found there. ac.rds is a stand-in
+# on the same rows; hp reads it before the guard and never draws it here.
+hp_after_hz <- function(src) {
+  labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+              "fit-deterministic", "noconserve", "tbl-conservation-binding", "save")
+  run <- shape_b_run(src, labels, .local_envir = parent.frame())
+  # Its lineage counts the two zero times again, and says so; hz already has.
+  ac <- suppressWarnings(hazard_lineage(run$root))  # nolint: object_usage_linter.
+  hazard_save(list(overall = data.frame(time = 1)), ac, hazard_set_path(run$root, "ac.rds"))  # nolint: object_usage_linter.
+  suppressWarnings(utils::capture.output(env <- hazard_downstream("hp", run$root)))  # nolint: object_usage_linter.
+  env
+}
+
+test_that("hp refuses an hz fitted under Shape B, and reads one fitted on TIME and EVENT", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  expect_error(hp_after_hz(shape_b_src()), "hz used Shape B, which this template does not carry forward")
+  # Shape A with the same two events at time zero: hz fits them on (0, one day], and hp reads it.
+  env <- hp_after_hz(readLines(hazard_template("hz"), warn = FALSE))  # nolint: object_usage_linter.
+  expect_identical(env$.n_interval, 2L)
+  expect_identical(env$.n_zero, 2L)
+})

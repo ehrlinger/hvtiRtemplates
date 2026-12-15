@@ -279,6 +279,18 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
 hvtiRtemplates:::.check_upstream_cohort(d, .hz_read$lineage, event = EVENT, time = TIME, source = "hz.rds")
+# This job draws the empirical curve from TIME and EVENT, and hz can have fitted an
+# interval only for an event at time zero, unless its ZERO_EVENT_TIME moved them.
+# An hz fit with any other interval-censored row used Shape B: TIME is then each
+# interval's upper bound, and the curve would draw every event as exact at the
+# date it was found, later than it happened, without saying so. hm refuses it too.
+.n_interval <- sum(hz_art$deterministic$data$status == 2, na.rm = TRUE)
+.n_zero <- if (is.null(hz_art$censoring$zero_event_time)) sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)) else 0L
+if (.n_interval != .n_zero) {
+  stop("hz fitted ", .n_interval, " interval-censored row(s), and this job can rebuild ", .n_zero, " from ", TIME,
+       " and ", EVENT, ", the events at a time of zero. hz used Shape B, which this template does not carry ",
+       "forward: it would draw each event as exact at its ", TIME, ", the upper bound of its interval.", call. = FALSE)
+}
 # ac read the data hz's was made from: both reads must be the data each job
 # recorded, and ac's rows, rebuilt, must be hz's.
 if (identical(.ac_hz_data, "derived")) {
