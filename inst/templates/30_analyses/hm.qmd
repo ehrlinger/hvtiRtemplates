@@ -339,10 +339,12 @@ if (.n_moved > 0) {
 # This job rebuilds its response from TIME and EVENT, and can rebuild an interval
 # only for an event at time zero. An hz fit with any other interval-censored row
 # used Shape B, whose bounds are not in TIME and EVENT: a fit here would be on a
-# different response, and would converge without saying so.
+# different response, and would converge without saying so. Fewer interval rows
+# than events at zero means hz fitted some of them another way, by moving them in
+# its own data or before it recorded how it fits them: a fit here would differ too.
 .hz_status <- hz_art$deterministic$data$status
 .n_interval <- sum(.hz_status == 2, na.rm = TRUE)
-if (.n_interval != .n_zero) {
+if (.n_interval > .n_zero) {
   stop("hz fitted ", .n_interval, " interval-censored row(s), and this job can rebuild ", .n_zero, " from ", TIME,
        " and ", EVENT, ", the events at a time of zero. hz used Shape B, which this template does not carry ",
        "forward: it fits Surv(", TIME, ", ", EVENT, ") and would fit a different response.", call. = FALSE)
@@ -351,6 +353,11 @@ if (.n_zero > 0) {
   if (is.null(.censoring)) {
     stop("The data have events at a ", TIME, " of zero, and hz.rds does not record how hz fitted them. ",
          "Render the hz job again with this version of hvtiRtemplates, then this one.", call. = FALSE)
+  }
+  if (.n_interval < .n_zero) {
+    stop("The data have ", .n_zero, " event(s) at a ", TIME, " of zero, and hz fitted ", .n_zero - .n_interval,
+         " of them as something other than an interval on (0, one day]: it moved them in its own data. Set hz's ",
+         "ZERO_EVENT_TIME rather than editing the data, render the hz job again, then this one.", call. = FALSE)
   }
   hvtiRtemplates:::.zero_time_warning(.n_zero, TIME, .censoring$one_day)
 }
