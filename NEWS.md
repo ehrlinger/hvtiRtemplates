@@ -75,8 +75,6 @@
 * The `lm` converter now holds `PREDICTORS` when the `MODEL` options come through a macro variable, a `CLASS`
   statement names `_ALL_`, or an `EFFECT` statement builds a model effect, and migrates nothing from a step
   whose `PROC LOGISTIC` statement or another statement is made of a macro variable.
-* The saved-model MRN scans in `test-id-digest.R` fix the study's patient-ID key. With a random key, an
-  MRN's digits could turn up by chance inside one of the file's hex digests and fail the scan.
 
 * The template gallery link on the package site works again. The 2026-12-11 gallery was published from a folder named
   `site`, so it was served at `site/` and `gallery/index.html` was a 404. `dev/gallery/publish.sh` now always packs the
