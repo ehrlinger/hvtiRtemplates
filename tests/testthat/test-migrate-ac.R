@@ -535,6 +535,19 @@ test_that("ac carries no axis or title unless the plotted dataset provably reach
   expect_false(ac_migrated(ac_migrate(sql)$job, "ac-plot-max"))
   sorted <- c(p[[1L]], "proc sort data=other out=plout; by iv_dead; run;", p[-(1:2)])
   expect_false(ac_migrated(ac_migrate(sorted)$job, "ac-plot-max"))
+  # Round-4 coordinator review of 0549969: a PROC that modifies the dataset in place, and a macro call
+  # outside any DATA step, decline too.
+  modified <- c(p[[1L]], "proc datasets lib=work; modify plout; rename months=iv_dead; run; quit;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(modified)$job, "ac-plot-max"))
+  appended <- c(p[[1L]], "proc append base=plout data=extra; run;", p[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(appended)$job, "ac-plot-max"))
+  macro <- c(p[[1L]], "%rescale(plout);", p[-(1:2)])
+  out <- ac_migrate(macro)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "macro call or reference", fixed = TRUE)
+  # PROC SORT DATA= reorders the dataset and leaves its unit alone, and a % in a comment is not a macro.
+  sorted_in_place <- c(p[[1L]], "proc sort data=plout; by iv_dead; run; /* 100% */", p[-(1:2)])
+  expect_true(ac_migrated(ac_migrate(sorted_in_place)$job, "ac-plot-max"))
   # The house pattern, set plout; if dead; cum_surv=cum_surv*100;, still migrates.
   expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-plot-max"))
 })

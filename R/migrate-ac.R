@@ -486,7 +486,9 @@
   # its %KAPLAN: a whitelist, so a RENAME= or a replacement dataset declines as surely as an assignment.
   x <- shared("TUPLE X=", tuple_arg("x"))
   assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
-  lower <- tolower(joined)
+  lower <- tolower(paste(.sas_mask_comments(code), collapse = "\n"))
+  # A %PLOT call draws and writes no data, so the other plot calls are blanked before the span is read.
+  for (other in found) substr(lower, other$from, other$to) <- strrep(" ", other$to - other$from + 1L)
   why <- if (is.null(time)) NULL else unlist(lapply(drawn, function(d) {
     before <- kaplan_end[kaplan_end < d$from]
     if (!length(before)) return("a %PLOT call comes before any %KAPLAN")

@@ -574,36 +574,48 @@
 
 # Whether `var` of `dataset` reaches a %PLOT unchanged from the step that produced it, judged on `text`
 # (one string, lower case, comments masked) between offsets `from` and `to`. This is a whitelist, not a list
-# of rescale spellings: the one writer of `dataset` it accepts is a DATA step that reads only `set dataset;`,
-# with no dataset options, no RENAME, ARRAY, INPUT, MERGE, UPDATE or MODIFY, no macro call or reference, and
-# no assignment to `var`; any other writer (another OUT=, PROC SQL, a DATA step of another shape) means the
-# unit cannot be proved. Returns NULL when it can, or the reason it cannot.
+# of rescale spellings. Between the producer and the %PLOT the span may hold only:
+#   * DATA steps that do not write `dataset`, or write it reading only `set dataset;`, with no dataset
+#     options, no RENAME, ARRAY or INPUT, and no assignment to `var`;
+#   * PROC steps whose every mention of `dataset` is `data=dataset`, with no OUT=, BASE=, MODIFY, RENAME or
+#     APPEND (PROC SORT DATA= reorders it and is fine; PROC DATASETS MODIFY or PROC APPEND BASE= is not);
+#   * global statements such as TITLE or OPTIONS, which write no data.
+# Any macro call or reference (% or &) declines: a macro can remake anything. Returns NULL when the unit is
+# proved, or the reason it is not.
 .sas_unchanged <- function(text, dataset, var, from, to) {
   if (!grepl("^[a-z_][a-z0-9_]*$", dataset) || !grepl("^[a-z_][a-z0-9_]*$", var)) {
     return("the plotted dataset or variable is not a plain name")
   }
   if (to < from) return(NULL)
   span <- substr(text, from, to)
+  if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
   if (grepl(paste0("\\bout\\s*=\\s*", dataset, "\\b"), span)) return(paste("another step writes", dataset, "again"))
   if (grepl(paste0("\\btable\\s+", dataset, "\\b"), span)) return(paste("PROC SQL makes", dataset))
-  statements <- gregexpr("\\bdata\\s+[^;]*;", span, perl = TRUE)[[1L]]
-  if (statements[[1L]] == -1L) return(NULL)
-  ends <- statements + attr(statements, "match.length") - 1L
-  for (i in seq_along(statements)) {
-    head <- substr(span, statements[[i]], ends[[i]])
+  starts <- gregexpr("\\b(data|proc)\\s+[a-z_]", span, perl = TRUE)[[1L]]
+  if (starts[[1L]] == -1L) return(NULL)
+  bounds <- c(starts, nchar(span) + 1L)
+  mention <- paste0("(^|[^a-z0-9_])", dataset, "($|[^a-z0-9_])")
+  for (i in seq_along(starts)) {
+    step <- substr(span, bounds[[i]], bounds[[i + 1L]] - 1L)
+    if (startsWith(step, "proc")) {
+      if (!grepl(mention, step, perl = TRUE)) next
+      as_input <- gsub(paste0("\\bdata\\s*=\\s*", dataset, "\\b"), " ", step, perl = TRUE)
+      if (grepl(mention, as_input, perl = TRUE) || grepl("\\b(out|base)\\s*=|\\b(modify|rename|append)\\b", step, perl = TRUE)) {
+        return(paste("a PROC step may modify", dataset, "in place"))
+      }
+      next
+    }
+    head_end <- regexpr(";", step, fixed = TRUE)
+    head <- if (head_end > 0L) substr(step, 1L, head_end) else step
     if (!grepl(paste0("(\\s|^)", dataset, "(\\s|\\(|;|$)"), sub("^data", "", head))) next
-    rest <- substr(span, ends[[i]] + 1L, nchar(span))
-    stop_at <- regexpr("\\b(run|quit)\\s*;|\\b(data|proc)\\s", rest, perl = TRUE)
-    body <- if (stop_at > 0L) substr(rest, 1L, stop_at - 1L) else rest
+    body <- if (head_end > 0L) substr(step, head_end + 1L, nchar(step)) else ""
     plain_head <- grepl(paste0("^data\\s+", dataset, "\\s*;$"), head)
     reads <- regmatches(body, gregexpr("\\b(set|merge|update|modify)\\b[^;]*;", body, perl = TRUE))[[1L]]
     reads_itself <- length(reads) == 1L && grepl(paste0("^set\\s+", dataset, "\\s*;$"), reads[[1L]])
-    remade <- grepl("\\b(rename|array|input)\\b|[%&]", body, perl = TRUE)
-    assigned <- grepl(paste0("(^|[^a-z0-9_.])", var, "\\s*="), body, perl = TRUE)
-    if (!plain_head || !reads_itself || remade) {
-      return(paste("a DATA step remakes", dataset, "from another dataset, with options, or with a RENAME, ARRAY or macro"))
+    if (!plain_head || !reads_itself || grepl("\\b(rename|array|input)\\b", body, perl = TRUE)) {
+      return(paste("a DATA step remakes", dataset, "from another dataset, with options, or with a RENAME, ARRAY or INPUT"))
     }
-    if (assigned) return(paste("a DATA step assigns", var, "in", dataset))
+    if (grepl(paste0("(^|[^a-z0-9_.])", var, "\\s*="), body, perl = TRUE)) return(paste("a DATA step assigns", var, "in", dataset))
   }
   NULL
 }
