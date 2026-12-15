@@ -128,7 +128,8 @@ test_that("a patient who leaves in the first segment has nothing to carry, and i
   f <- oe_forest()
   f$yvar$stop[f$id == "004"] <- 0.5    # patient 1 now leaves at 0.5, in the first segment
   f$hazard.oob[1, ] <- NA
-  oe <- oe_run(f, groups = 2L, edges = c(1, 2), landmark = 0)
+  # Its edges lie past the sparse fake's cutoffs, which warns; the warning has its own test.
+  oe <- suppressWarnings(oe_run(f, groups = 2L, edges = c(1, 2), landmark = 0))
   expect_identical(oe$n_ranked, 3L)
   expect_identical(oe$n_at_risk, 4L)
 })
@@ -170,7 +171,9 @@ test_that("no figure step stands for a death with fewer than min_group at risk",
   exit <- c(1.5, 3.2, 3.6, rep(4, 7), 1.5, 3.2, 3.6, rep(2.5, 7))
   event <- c(1, 1, 1, rep(0, 7), 1, 1, 1, rep(0, 7))
   h <- c(seq(0.1, 0.19, by = 0.01), seq(0.3, 0.39, by = 0.01))
-  oe <- hvtiRtemplates:::.rhf_observed_expected(oe_cohort(rep(0, 20), exit, event, h), groups = 2L, edges = 2)
+  # Edge 2 lies past the 1.5 cutoff, which warns; the warning has its own test.
+  oe <- suppressWarnings(hvtiRtemplates:::.rhf_observed_expected(oe_cohort(rep(0, 20), exit, event, h),
+                                                                 groups = 2L, edges = 2))
   # Each group keeps 10 at risk only to its death at 1.5 (9 remain after it): no later step.
   expect_true(all(oe$km$at_risk >= 10))
   expect_false(any(c(3.2, 3.6) %in% oe$km$time))
@@ -212,4 +215,17 @@ test_that("no automatic band edge is a death time with fewer than min_group at r
   }
   # Every interior edge is a grid time.
   expect_true(all(interior %in% 1:9))
+})
+
+test_that("an OE_EDGES edge where a group has fewer than min_group at risk warns", {
+  exit <- c(2.2, 3.3, 7.8371234, rep(5, 7), 2.5, 4.1, 8.6, rep(9, 7))
+  event <- rep(c(1, 1, 1, rep(0, 7)), 2)
+  h <- c(seq(0.1, 0.19, by = 0.01), seq(0.3, 0.39, by = 0.01))
+  f <- oe_cohort(rep(0, 20), exit, event, h, g = 1:9)
+  expect_warning(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = c(2, 7.8371234)),
+                 "1 OE_EDGES edge falls where fewer than 10")
+  # The edge is kept: the analyst's numbers are used as given.
+  oe <- suppressWarnings(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = c(2, 7.8371234)))
+  expect_true(7.8371234 %in% oe$edges)
+  expect_no_warning(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2))
 })

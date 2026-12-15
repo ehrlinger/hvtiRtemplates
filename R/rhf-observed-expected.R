@@ -169,6 +169,15 @@
     edges <- if (length(safe)) unique(vapply(q, function(x) safe[which.min(abs(safe - x))], numeric(1L))) else numeric()
   }
   edges <- sort(unique(c(landmark, edges[edges > landmark & edges < last], last)))
+  # Edges from OE_EDGES are the analyst's numbers, not the data's, and are kept. One
+  # past a group's cutoff is drawn where fewer than min_group of that group are at
+  # risk, so if it was copied from an event time it can point to one patient: warn.
+  late <- edges[-c(1L, length(edges))] > min(cutoff)
+  if (any(late)) {
+    warning(sum(late), " OE_EDGES edge", if (sum(late) > 1L) "s fall" else " falls",
+            " where fewer than ", min_group, " patients of a risk group remain at risk. ",
+            "Use round times, not event times, there.", call. = FALSE)
+  }
 
   band_rows <- list()
   cum_rows <- list()

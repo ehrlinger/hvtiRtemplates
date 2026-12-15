@@ -487,7 +487,7 @@ step shown rather than drawn at its own time. The table counts every death.
 #| fig-cap: "The forest's mean predicted hazard in each follow-up band (dashed) against the observed death rate there
 #|   (points, with exact 95% intervals), by risk group. Log scale."
 .b <- transform(oe$bands, group = .oe_group(group), mid = (lo + hi) / 2)
-.dodge <- ggplot2::position_dodge(width = 0.04 * diff(range(oe$edges)))
+.dodge <- ggplot2::position_dodge(width = min(0.04 * diff(range(oe$edges)), 0.5 * min(diff(oe$edges))))
 .fig <- ggplot2::ggplot(.b, ggplot2::aes(color = group)) +
   .oe_edges +
   ggplot2::geom_segment(data = .b[!is.na(.b$predicted_rate), ],
