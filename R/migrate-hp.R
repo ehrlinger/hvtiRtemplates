@@ -355,7 +355,9 @@
     statements <- .sas_plot_statements(call$text)
     ys <- vapply(Filter(function(s) s$name == "tuple", statements), function(s) tolower(s$args$y %||% ""), character(1L))
     kind <- if (any(grepl("haz", ys))) "hazard" else if (any(grepl("surv", ys))) "survival" else NA_character_
-    if (!is.na(kind)) drawn[[length(drawn) + 1L]] <- list(line = call$start, kind = kind, statements = statements)
+    if (!is.na(kind)) {
+      drawn[[length(drawn) + 1L]] <- list(line = call$start, from = call$from, kind = kind, statements = statements)
+    }
   }
   regions <- character()
   if (!length(drawn)) return(list(regions = regions, unresolved = none))
@@ -386,6 +388,22 @@
     plain <- grepl("^iv_[a-z0-9_]+$", x)
     x %in% c("years", "year") | (plain & !vapply(ifelse(plain, x, "iv_"), made, logical(1L)))
   }
+  # And each tuple's dataset must reach its %PLOT unchanged from the step whose OUT= made it (PROC HAZPRED's,
+  # or %KAPLAN's for the Kaplan-Meier points), as .sas_unchanged() proves; a name check alone missed
+  # years = years * 12 on the way.
+  joined <- paste(code, collapse = "\n")
+  plain <- function(x) grepl("^[a-z_][a-z0-9_]*$", x)
+  provenance <- unlist(lapply(drawn, function(d) {
+    lapply(Filter(function(s) s$name == "tuple", d$statements), function(t) {
+      ds <- tolower(t$args$set %||% "")
+      v <- tolower(t$args$x %||% "")
+      if (!plain(ds) || !plain(v)) return("a tuple's SET= or X= is not a plain name")
+      made <- gregexpr(paste0("\\bout\\s*=\\s*", ds, "\\b"), substr(joined, 1L, d$from - 1L), perl = TRUE)[[1L]]
+      if (made[[1L]] == -1L) return(paste("no step before the %PLOT makes", ds, "with OUT="))
+      last <- max(made + attr(made, "match.length") - 1L)
+      .sas_unchanged(joined, ds, v, last + 1L, d$from - 1L)
+    })
+  }))
   orders <- unique(vapply(drawn, option, character(1L), name = "axisx", key = "order"))
   if (length(orders) > 1L || anyNA(orders)) {
     flag(first, "AXISX ORDER=", paste("The %PLOT calls disagree on the time axis, or some leave it out, so X_MAX and",
@@ -395,6 +413,11 @@
       "A %PLOT tuple plots a time that is not known to be in years (X= is not YEARS, or an IV_ interval no step",
       "reassigns), so the axis's unit is not known and X_MAX and X_BREAKS were not migrated. Set them, with",
       "PLOT_UNIT and DATA_UNIT, by hand."
+    ))
+  } else if (length(provenance)) {
+    flag(first, "AXISX ORDER=", paste0(
+      "Between the step that made a plotted dataset and its %PLOT, ", provenance[[1L]], ", so the axis's unit is ",
+      "not known and X_MAX and X_BREAKS were not migrated. Set them, with PLOT_UNIT and DATA_UNIT, by hand."
     ))
   } else if (is.null(axis_range(orders))) {
     flag(first, "AXISX ORDER=", "AXISX ORDER= is not \"0 to <last> by <step>\", so X_MAX and X_BREAKS were not migrated.")
