@@ -111,8 +111,10 @@ gfup_chunk <- function(label) {
 
 test_that("ECHO_BY with the per-patient ECHO and no ECHO_TIME stops, naming ECHO_TIME", {
   text <- function(e) paste(deparse(e), collapse = " ")
-  guards <- Filter(function(e) is.call(e) && identical(e[[1L]], as.name("if")) && grepl("ECHO_TIME", text(e)) &&
-                     grepl("stop(", text(e), fixed = TRUE), as.list(gfup_chunk("window")))
+  is_guard <- function(e) {
+    is.call(e) && identical(e[[1L]], as.name("if")) && grepl("ECHO_TIME", text(e)) && grepl("stop(", text(e), fixed = TRUE)
+  }
+  guards <- Filter(is_guard, as.list(gfup_chunk("window")))
   run <- function(...) {
     env <- list2env(list(...))
     for (g in guards) eval(g, env)
