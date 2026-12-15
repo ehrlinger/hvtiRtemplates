@@ -424,6 +424,10 @@ if (length(FACTORS)) {
     stop("FACTORS names a column that is not a predictor: ", paste(.not_predictor, collapse = ", "), ".",
          call. = FALSE)
   }
+  .not_number <- FACTORS[!vapply(d[FACTORS], function(col) is.numeric(col) || is.factor(col), logical(1L))]
+  if (length(.not_number)) {
+    stop("FACTORS is for numeric codes; not a number: ", paste(.not_number, collapse = ", "), ".", call. = FALSE)
+  }
   .codes <- setdiff(FACTORS, names(d)[vapply(d, is.factor, logical(1L))])
   d[.codes] <- lapply(d[.codes], factor)
   cat("Predictors fitted as categories (FACTORS): ", paste(FACTORS, collapse = ", "), "\n", sep = "")
@@ -846,7 +850,8 @@ nb_fit <- hvtiRtemplates:::.attach_handoff_lineage(
   nb_fit,
   data = .provenance_data,
   analysis = list(response = .response, time = .time, family = FAMILY, M = M, nu = NU, k = K, n_knots = N_KNOTS,
-                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS),
+                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS,
+                  factors = if (length(FACTORS)) FACTORS else "none"),
   cohort = list(n_patients = length(unique(.patient)), n_visits = nrow(d)),
   selection = attr(job_data$record, "selection")
 )
@@ -864,7 +869,8 @@ cat(hvtiRtemplates:::.embed_provenance(
   extra = list(
     subject = SUBJECT, type = TYPE,
     analysis = list(response = .response, time = .time, family = FAMILY, M = M, nu = NU, k = K, n_knots = N_KNOTS,
-                    mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS),
+                    mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS,
+                    factors = if (length(FACTORS)) FACTORS else "none"),
     cohort = list(n_patients = length(unique(.patient)), n_visits = nrow(d)),
     versions = as.list(.versions)
   )

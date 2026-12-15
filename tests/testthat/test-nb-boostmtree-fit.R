@@ -50,6 +50,9 @@ test_that("FACTORS fits a numeric code as a category, and names a non-predictor 
   expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
                                                 nb_choices(FACTORS = c("female", "lvef")))),
                "FACTORS names a column that is not a predictor: lvef", fixed = TRUE)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "grp"))),
+               NA)
 })
 
 # Missing predictors are filled once, before the fit, on each patient's first visit.

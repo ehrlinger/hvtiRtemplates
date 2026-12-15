@@ -376,6 +376,11 @@ if (is.null(.pool)) {
 # main effect alone missed a predictor whose only signal was its interaction with
 # time. An ordinal or nominal fit reports importance once per response component,
 # so a variable is ranked by its best component.
+.bad_n <- !is.numeric(N_EFFECTS) || length(N_EFFECTS) != 1L || is.na(N_EFFECTS) || N_EFFECTS < 1 ||
+  N_EFFECTS != round(N_EFFECTS)
+if (is.null(EFFECT_VARIABLES) && .bad_n) {
+  stop("N_EFFECTS must be a whole number of at least 1, the predictors the partial effects draw.", call. = FALSE)
+}
 .effect_vars <- if (is.null(EFFECT_VARIABLES)) {
   hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool, n = N_EFFECTS)
 } else {

@@ -420,6 +420,10 @@ test_that("N_EFFECTS sets how many default effect variables are drawn", {
   env <- nb_explain_in(root, labels = nb_effect_labels, fit = FALSE, choices = nb_explain_choices(N_EFFECTS = 2))
   expect_identical(env$.effect_vars, hvtiRtemplates:::.boost_effect_order(env$.pool, n = 2L))
   expect_length(env$.effect_vars, 2L)
+  for (bad in list(0, -1, 2.5, NA)) {
+    expect_error(nb_explain_in(root, labels = nb_effect_labels, fit = FALSE, choices = nb_explain_choices(N_EFFECTS = bad)),
+                 "N_EFFECTS must be a whole number of at least 1", fixed = TRUE)
+  }
 })
 
 # Importance pooled over 10 runs as gg_boost_vimp() returns it, shaped on the
