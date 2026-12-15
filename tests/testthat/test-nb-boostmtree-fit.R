@@ -351,6 +351,17 @@ test_that("the saved fit's lineage records MTRY, as \"all\" for NULL and as give
   expect_identical(saved_analysis(nb_choices(MTRY = 2L))$mtry, 2L)
 })
 
+test_that("the saved fit's lineage records FACTORS, as \"none\" for NULL and as given otherwise", {
+  nb_skip_unless_stack()
+  saved_factors <- function(choices) {
+    root <- nb_study()
+    nb_fit_in(root, choices = choices)
+    attr(readRDS(nb_bundle_path(root)), "hvti_provenance")$analysis$factors
+  }
+  expect_identical(saved_factors(nb_choices()), "none")
+  expect_identical(saved_factors(nb_choices(FACTORS = "female")), "female")
+})
+
 test_that("the cache is reused unchanged, and a changed setting stops until REFIT", {
   nb_skip_unless_stack()
   root <- nb_study()
@@ -537,12 +548,20 @@ test_that("the nb-boostmtree_fit fit chunk guards memory before cache_fit()", {
 
 test_that("the saved lineage and the report provenance record the same tuning choices", {
   tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
-  # Each analysis = list(...) block, joined with its continuation line.
+  # Each analysis = list(...) block, whole: its lines up to the one that closes its parentheses.
   at <- grep("analysis = list(response = .response", tpl, fixed = TRUE)
   expect_length(at, 2L)
-  blocks <- vapply(at, function(i) paste(trimws(tpl[i:(i + 1L)]), collapse = " "), "")
+  count <- function(x, ch) lengths(regmatches(x, gregexpr(ch, x, fixed = TRUE)))
+  depth <- function(x) count(x, "(") - count(x, ")")
+  block <- function(i) {
+    j <- i
+    while (sum(depth(sub("^.*analysis = ", "", tpl[i:j]))) > 0L) j <- j + 1L
+    paste(trimws(tpl[i:j]), collapse = " ")
+  }
+  blocks <- vapply(at, block, "")
   expect_identical(blocks[[1L]], blocks[[2L]])
   expect_match(blocks[[1L]], 'mtry = if (is.null(MTRY)) "all" else MTRY', fixed = TRUE)
+  expect_match(blocks[[1L]], 'factors = if (length(FACTORS)) FACTORS else "none")', fixed = TRUE)
 })
 
 test_that("K and N_KNOTS reach boostmtree() as k and n.knots", {
