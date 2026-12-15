@@ -121,7 +121,7 @@
 # value_labels.yml declares. The result's `levels` holds, for each column given
 # level text, that text named by the code it replaced.
 .table_labels <- function(data, vars, root, rules = TRUE, protect = character(0), keep_codes = character(0),
-                          labels_file = file.path(root, "table_labels.yml"),
+                          views = character(0), labels_file = file.path(root, "table_labels.yml"),
                           value_labels_file = file.path(root, "value_labels.yml")) {
   vars <- intersect(unique(as.character(vars)), names(data))
   if (isTRUE(rules)) {
@@ -140,7 +140,15 @@
   # The study's file declares every coded variable in the study, and this
   # table shows a few, so only those are passed on: apply_value_labels() warns
   # about a declared variable the data lack, which here would be all the rest.
-  declared <- .read_label_yaml(value_labels_file, "codes and their text")
+  # A GROUPS view's copy, nyha_pr__categorical, takes its column's entries in both files: the files name the
+  # study's columns, and a copy is the same column shown another way. `views` names each copy's column.
+  inherit <- function(entries) {
+    for (copy in names(views)) {
+      if (!copy %in% names(entries) && views[[copy]] %in% names(entries)) entries[[copy]] <- entries[[views[[copy]]]]
+    }
+    entries
+  }
+  declared <- inherit(.read_label_yaml(value_labels_file, "codes and their text"))
   carried <- vars[vapply(data[vars], function(x) length(attr(x, "labels", exact = TRUE)) > 0L, logical(1))]
   carried <- setdiff(carried, keep_codes)
   mine <- declared[setdiff(intersect(names(declared), vars), c(carried, keep_codes))]
@@ -161,7 +169,7 @@
                                     paste("levels", paste(levels(data[[v]]), collapse = ", ")), origin)))
   }
 
-  overrides <- .read_label_yaml(labels_file, "table label")
+  overrides <- inherit(.read_label_yaml(labels_file, "table label"))
   for (v in vars) {
     from <- attr(data[[v]], "label", exact = TRUE)
     from <- if (length(from) == 1L && !is.na(from)) as.character(from) else ""

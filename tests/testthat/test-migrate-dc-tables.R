@@ -339,7 +339,7 @@ test_that("dc-tables leaves an unresolved split when registered data cannot prov
   }
 })
 
-test_that("dc-tables merges repeated headings and rejects conflicting groups or calls", {
+test_that("dc-tables merges repeated headings and rejects malformed groups or calls", {
   root <- migration_study_fixture("dc-tables")
   tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age /* P */ bmi /* D */ iv_dead);")
   out <- tables_migrate(root, evidence = FALSE)
@@ -348,7 +348,6 @@ test_that("dc-tables merges repeated headings and rejects conflicting groups or 
   expect_identical(env$GROUPS, list(D = c("age", "iv_dead"), P = "bmi"))
   expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
   for (source in c(
-    "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age /* P */ age);",
     "%desc_tab(vartype=continuous,input=built,varlist=age /* D */ bmi);",
     "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age--bmi);",
     "%desc_tab(vartype=other,input=built,varlist=/* D */ age);",
@@ -360,7 +359,6 @@ test_that("dc-tables merges repeated headings and rejects conflicting groups or 
     expect_false(file.exists(file.path(root, "descriptive", "dc.tables.cohort.eda.qmd")))
   }
   for (second in c(
-    "%desc_tab(vartype=category,input=built,varlist=/* D */ age);",
     "%desc_tab(vartype=continuous,input=complete_cases,varlist=/* D */ bmi);"
     # An overall call beside a by-group one is the ODS template's own shape and
     # migrates; see "the overall and by-group calls of tp.dc.tables.ods.sas".
@@ -369,6 +367,87 @@ test_that("dc-tables merges repeated headings and rejects conflicting groups or 
     tables_source(root, c("%desc_tab(vartype=continuous,input=built,varlist=/* D */ age);", second))
     expect_error(tables_migrate(root, evidence = FALSE), "conflict|same")
   }
+})
+
+test_that("dc-tables writes a variable shown a second way as a view row, not a refusal", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi /* Again */ bmi);",
+    "%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age bmi /* Again */ bmi);",
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age bands */ age female);",
+    "%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female /* Age bands */ age female);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  # The overall call repeats the by-group call's headings, which is one table and adds no row.
+  expect_identical(env$GROUPS, list(Demography = c("age", "bmi", "female"),
+                                    Again = "bmi:continuous", `Age bands` = c("age:categorical", "female:binary")))
+  # The buckets hold each column's first row; a view names its own bucket.
+  expect_identical(env$CONTINUOUS, c("age", "bmi"))
+  expect_identical(env$BINARY, "female")
+  expect_identical(env$CATEGORICAL, character(0))
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  expect_match(report, "age:category (view)", fixed = TRUE)
+  expect_false(grepl("third view", report, fixed = TRUE))
+})
+
+test_that("dc-tables leaves out a third showing of one column in one bucket, and says so", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* A */ age /* B */ age /* C */ age);")
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(A = "age", B = "age:continuous"))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  unresolved <- report[seq.int(match("## Unresolved", report), length(report))]
+  expect_true(any(grepl("age (third view)", unresolved, fixed = TRUE)))
+})
+
+test_that("a migrated job with a view row draws the column twice in one table", {
+  skip_on_cran()
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi);",
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age, as levels */ bmi);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  env$.root <- root
+  env$SUBJECT <- "cohort"
+  env$TYPE <- "eda"
+  env$OVERRIDES <- list()
+  env$MEAN_SD <- "bmi"
+  env$ORDINAL <- character(0)
+  env$STDDIFF <- FALSE
+  env$GROUP_1 <- NULL
+  env$SHOW_VARIABLE <- TRUE
+  env$PROP_CI <- "none"
+  env$PROP_CI_LEVEL <- 0.95
+  env$WORD_STYLE <- "manuscript"
+  env$MANUSCRIPT_CAPTION <- "Table 1. Patient characteristics"
+  env$MANUSCRIPT_FILL <- "#CAEDFB"
+  env$TABLE_ORIENTATION <- "auto"
+  env$DROP_CONSTANT <- TRUE
+  env$study_dir <- hvtiRutilities::study_dir
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_true("bmi:categorical" %in% unlist(env$GROUPS))
+  eval(tables_chunk(out, "helpers"), env)
+  invisible(eval_table(out, env))
+  expect_true(all(c("bmi", "bmi__categorical") %in% env$tbl$table_body$variable))
+  expect_true("bmi__categorical" %in% env$CATEGORICAL)
+  expect_false("bmi__categorical" %in% env$MEAN_SD)
+  # MEAN_SD naming a column for its continuous view spares the column's own categorical row.
+  env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
+  env$GROUPS <- list(Demography = c("age", "bmi"), `BMI, as a number` = "bmi:continuous")
+  env$CONTINUOUS <- "age"
+  env$BINARY <- character(0)
+  env$CATEGORICAL <- "bmi"
+  env$MEAN_SD <- "bmi"
+  invisible(eval_table(out, env))
+  expect_identical(env$MEAN_SD, "bmi__continuous")
+  expect_true(all(c("bmi", "bmi__continuous") %in% env$tbl$table_body$variable))
 })
 
 test_that("dc-tables names an unclosed group heading instead of misparsing it", {

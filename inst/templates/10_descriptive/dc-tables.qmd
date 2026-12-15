@@ -166,6 +166,10 @@ JOIN_KEY <- NULL
 # names are CORR database columns, not one study's. Uncomment it in place of the
 # GROUPS below, then delete the groups and rows your data does not have, since a
 # name missing from the data stops the table. Race is race_grp; some studies spell it race_gp.
+# A column may appear twice when the second row says how to show it: "nyha_pr:categorical" counts NYHA
+# by class while a plain "nyha_pr" row elsewhere reports its mean or median. The bucket after the colon,
+# continuous, binary or categorical, is the row's; it need not be listed in CONTINUOUS, BINARY or
+# CATEGORICAL. Its row is named nyha_pr__categorical in the Variable column.
 # GROUPS-EXAMPLE-BEGIN
 # GROUPS <- list(
 #   Demography = c("female", "age", "bsa", "bmi", "wt", "ht", "wtht", "race_bl", "race_wh", "race_ot", "race_grp"),
@@ -549,6 +553,29 @@ if (is.null(GROUPS)) {
 } else if (!is.list(GROUPS) || !length(GROUPS) || is.null(names(GROUPS)) || any(!nzchar(names(GROUPS)))) {
   stop("GROUPS must be NULL, for the house ODS list, or a named list of column names.", call. = FALSE)
 }
+# A row written "nyha_pr:categorical" shows a column a second way, here NYHA class counted by class beside
+# its mean elsewhere in the table. The table needs one column per row, so the view becomes a copy,
+# nyha_pr__categorical, with the column's values and label, and goes into the bucket it names. MEAN_SD
+# and ORDINAL naming the column cover a copy of the matching kind. Each column is still refused, by its
+# own name, if it identifies patients.
+.views <- hvtiRtemplates:::.table_views(dc_data, GROUPS, BY)
+if (length(.views$views)) {
+  dc_data <- .views$data
+  GROUPS <- .views$groups
+  .strip <- function(x) if (is.null(x)) NULL else x[!grepl(":", x, fixed = TRUE)]
+  if (is.null(CONTINUOUS) && is.null(BINARY) && is.null(CATEGORICAL)) {
+    for (.k in names(.views$added)) {
+      if (length(.views$added[[.k]])) OVERRIDES[[.k]] <- c(OVERRIDES[[.k]], .views$added[[.k]])
+    }
+  } else {
+    CONTINUOUS <- c(.strip(CONTINUOUS), .views$added$continuous)
+    BINARY <- c(.strip(BINARY), .views$added$binary)
+    CATEGORICAL <- c(.strip(CATEGORICAL), .views$added$categorical)
+  }
+  .copy_of <- function(vars, kind) names(.views$views)[.views$views %in% vars & names(.views$views) %in% .views$added[[kind]]]
+  MEAN_SD <- c(MEAN_SD, .copy_of(MEAN_SD, "continuous"))
+  ORDINAL <- c(ORDINAL, .copy_of(ORDINAL, "categorical"))
+}
 # A row with no values stops the table, so every such column GROUPS names is named here at once,
 # rather than one per render. The house ODS list above has already left its empty columns out.
 .no_data <- names(dc_data)[vapply(dc_data, function(x) all(is.na(x)), logical(1))]
@@ -563,7 +590,7 @@ if (length(.no_data)) {
   is.logical(x) || is.numeric(x) && all(x[!is.na(x)] %in% c(0, 1))
 }, logical(1))]
 .labeled <- hvtiRtemplates:::.table_labels(
-  dc_data, c(unlist(GROUPS, use.names = FALSE), BY), .root, rules = TABLE_LABEL_RULES,
+  dc_data, c(unlist(GROUPS, use.names = FALSE), BY), .root, rules = TABLE_LABEL_RULES, views = .views$views,
   protect = c(unname(hvtiRutilities::study_abbreviations(.cfg)), names(ABBREVIATIONS)),
   keep_codes = c(CONTINUOUS, BINARY, OVERRIDES$continuous, OVERRIDES$binary,
                  setdiff(.binary_by_data, c(CATEGORICAL, OVERRIDES$categorical)))
@@ -605,7 +632,7 @@ if (!is.logical(DROP_CONSTANT) || length(DROP_CONSTANT) != 1L || is.na(DROP_CONS
 }
 .selection <- attr(job_data$record, "selection")
 .no_values <- hvtiRtemplates:::.no_values(d_table, .selection$id, .selection$key)
-hvtiRtemplates:::.refuse_display(c(GROUPS, BY), .no_values, "GROUPS or BY")
+hvtiRtemplates:::.refuse_display(c(GROUPS, BY, unname(.views$views)), .no_values, "GROUPS or BY")
 explicit <- list(continuous = CONTINUOUS, binary = BINARY, categorical = CATEGORICAL)
 if (all(vapply(explicit, is.null, logical(1)))) {
   b <- classify_buckets(d_table, unlist(GROUPS, use.names = FALSE), OVERRIDES)
@@ -622,6 +649,13 @@ if (all(vapply(explicit, is.null, logical(1)))) {
     stop("Every grouped row must appear in exactly one explicit bucket.", call. = FALSE)
   }
   invisible(classify_buckets(d_table, rows, explicit))
+}
+# MEAN_SD or ORDINAL may name a column for its view's sake, mean +/- SD for nyha_pr:continuous while the
+# nyha_pr row counts by class. The copy carries that choice, so the column's own row is spared it.
+if (length(.views$views)) {
+  .taken <- function(choice) unname(.views$views[names(.views$views) %in% choice])
+  MEAN_SD <- setdiff(MEAN_SD, setdiff(.taken(MEAN_SD), CONTINUOUS))
+  ORDINAL <- setdiff(ORDINAL, setdiff(.taken(ORDINAL), CATEGORICAL))
 }
 # A missing value is not a second value: a row is constant when every
 # recorded value is the same. A row with nothing recorded is not constant and
