@@ -1,0 +1,1 @@
+* `TemporalHazard` moves from `Suggests` to `Imports`, at 1.4.1 or later. The `hz` and `hm` templates cannot run without it, and `hz_theta()`, `life_table()` and the `hz`, `hm`, `hp` and `bh` converters of `migrate_job()` call it, so installing hvtiRtemplates now installs it.

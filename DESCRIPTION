@@ -32,6 +32,7 @@ Imports:
     quarto,
     rlang,
     stats,
+    TemporalHazard (>= 1.4.1),
     yaml
 Remotes:
     ehrlinger/hvtiRutilities,
@@ -81,7 +82,6 @@ Suggests:
     ranger,
     randomForestSRC (>= 3.7.0),
     survival,
-    TemporalHazard (>= 1.4.1),
     testthat (>= 3.3.0),
     varPro (>= 3.3.0),
     withr,
