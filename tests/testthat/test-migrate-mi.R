@@ -70,7 +70,7 @@ test_that("an FCS step in %mult_imput fills the data, the columns and the method
   expect_true(mi_marked(out, "mi-method", "MAXIT"))
   expect_false(mi_marked(out, "mi-method", "METHOD"))
   expect_false(mi_marked(out, "mi-method", "SEED"))
-  expect_false(mi_marked(out, "mi-predictors", "PREDICTORS"))
+  expect_true(mi_marked(out, "mi-predictors", "PREDICTORS"))
   expect_true(any(grepl("confirm no outcome column", mi_region(out$job, "mi-impute"), fixed = TRUE)))
   # The whole job still parses where the regions sit.
   expect_silent(parse(text = c(mi_region(out$job, "mi-data"), mi_region(out$job, "mi-method"))))
@@ -86,7 +86,8 @@ test_that("literal values in open code carry without the macro-default marker", 
   expect_identical(env$DATASET, "built")
   expect_identical(env$M, 10L)
   expect_identical(env$SEED, 17)
-  expect_false(mi_marked(out, "mi-data", "DATASET"))
+  # The libref keeps a marker to confirm the library; M, read as written, does not.
+  expect_true(mi_marked(out, "mi-data", "DATASET"))
   expect_false(mi_marked(out, "mi-method", "M"))
   # FCS without NBITER= leaves MAXIT to the author.
   expect_identical(env$MAXIT, 10L)
@@ -113,11 +114,25 @@ test_that("a job that rewrites the dataset PROC MI reads keeps DATASET's and the
   out <- mi_migrate(prep)
   expect_true(mi_marked(out, "mi-data", "DATASET"))
   expect_true(mi_marked(out, "mi-impute", "IMPUTE"))
-  expect_true(any(grepl("writes the dataset PROC MI reads", mi_section(out$report, "Unresolved"), fixed = TRUE)))
+  expect_true(any(grepl("writes or narrows the dataset PROC MI reads", mi_section(out$report, "Unresolved"), fixed = TRUE)))
   # An OUT= or a CREATE TABLE writes it too, under a libref or not.
   out <- mi_migrate(c("proc sort data=raw out=work.built; by age; run;", prep[-1L]))
   expect_true(mi_marked(out, "mi-data", "DATASET"))
   out <- mi_migrate(c("proc sql; create table built as select * from raw; quit;", prep[-1L]))
+  expect_true(mi_marked(out, "mi-data", "DATASET"))
+  # In-place SORT, APPEND, SQL views and deletes, OBS= and an %include all change or may change it.
+  for (before in c("proc sort data=built nodupkey; by female; run;", "proc append base=built data=extra; run;",
+                   "proc sql; create view built as select * from raw where age > 50; quit;",
+                   "proc sql; delete from built where age < 50; quit;", "options obs=10;", "%include 'prep.sas';")) {
+    out <- mi_migrate(c(before, prep[-1L]))
+    expect_true(mi_marked(out, "mi-data", "DATASET"), label = before)
+  }
+  # A sort to another dataset does not.
+  out <- mi_migrate(c("proc sort data=built out=sorted; by age; run;", prep[-1L]))
+  expect_false(mi_marked(out, "mi-data", "DATASET"))
+  # A libref is filled with a marker to confirm the library.
+  out <- mi_migrate(c("proc mi data=old.built seed=17 nimpute=5;", "  fcs;", "  var age female;", "run;"))
+  expect_identical(mi_values(out)$DATASET, "built")
   expect_true(mi_marked(out, "mi-data", "DATASET"))
   # A DATA step writing another dataset leaves the mapping alone.
   out <- mi_migrate(c("data other; set built; run;", prep[-1L]))
@@ -135,6 +150,15 @@ test_that("a macro reads a %let as it stands at its call, not where the step is 
   expect_identical(mi_values(out)$M, 20L)
   # Assigned after the call: unset when it runs.
   out <- mi_migrate(c(body, "%runmi;", "%let num=20;"))
+  expect_true(mi_marked(out, "mi-method", "M"))
+  # A macro this file never calls: a %let after the step is not read.
+  out <- mi_migrate(c(body, "%let num=20;"))
+  expect_true(mi_marked(out, "mi-method", "M"))
+  # Nor one ahead of it: the job that calls it can set the name again first.
+  out <- mi_migrate(c("%let num=20;", body))
+  expect_true(mi_marked(out, "mi-method", "M"))
+  # A positional parameter shadows a %let of its name too.
+  out <- mi_migrate(c("%let num=20;", sub("%macro runmi;", "%macro runmi(num);", body, fixed = TRUE), "%runmi(5);"))
   expect_true(mi_marked(out, "mi-method", "M"))
   # A parameter called with its own value is not read from a %let of its name.
   out <- mi_migrate(c("%let numimput = 9;", fcs_job(), "%mult_imput(numimput=10);"))
@@ -244,6 +268,25 @@ test_that("a %let inside a macro body, or a macro the file calls itself, is not 
   out <- mi_migrate(c(fcs_job(), "%mult_imput(numimput=10);"))
   expect_true(mi_marked(out, "mi-method", "M"))
   expect_true(any(grepl("^# EDIT: the number of completed datasets", mi_region(out$job, "mi-method"))))
+})
+
+test_that("a seed from a macro default, a %IF in the step, or an absent VAR column keeps a marker", {
+  out <- mi_migrate(c("%macro m(fcs=0, s=6211);", "proc mi data=built seed=&s nimpute=5;", "fcs nbiter=50;",
+                      "var age female;", "run;", "%mend m;"))
+  expect_identical(mi_values(out)$SEED, 6211)
+  expect_true(mi_marked(out, "mi-method", "SEED"))
+  # FCS under a %IF: SAS runs MCMC when the condition is false.
+  out <- mi_migrate(c("%macro m(fcs=0);", "proc mi data=built seed=1 nimpute=5;", "%if &fcs %then %do; fcs nbiter=50; %end;",
+                      "var age female;", "run;", "%mend m;"))
+  expect_true(mi_marked(out, "mi-method", "METHOD"))
+  expect_true(any(grepl("A %IF or %DO in or around", mi_section(out$report, "Unresolved"), fixed = TRUE)))
+  # The whole step under a %DO.
+  out <- mi_migrate(c("%macro m(go=1);", "%if &go %then %do;", "proc mi data=built seed=1 nimpute=5;", "fcs;",
+                      "var age female;", "run;", "%end;", "%mend m;"))
+  expect_true(mi_marked(out, "mi-data", "DATASET"))
+  # A VAR column the dataset lacks is named beside PREDICTORS too.
+  out <- mi_migrate(mult_imput("    fcs;", "    var age female lvef_x;"))
+  expect_true(any(grepl("lvef_x", mi_region(out$job, "mi-predictors"), fixed = TRUE)))
 })
 
 test_that("a job with no PROC MI step is refused", {

@@ -73,6 +73,7 @@
     parts <- trimws(strsplit(params, ",", fixed = TRUE)[[1L]])
     named <- grepl("=", parts, fixed = TRUE)
     macro <- list(name = sub("^%macro ([a-z_][a-z0-9_]*).*$", "\\1", def),
+                  params = trimws(sub("=.*$", "", parts[nzchar(parts)])),
                   defaults = stats::setNames(trimws(sub("^[^=]*=", "", parts[named])),
                                              trimws(sub("=.*$", "", parts[named]))))
   }
@@ -85,13 +86,23 @@
     in_macro[[j]] <- depth > 0L
     if (grepl("(^|[[:space:]])%mend\\b", code[[j]]) && depth > 0L) depth <- depth - 1L
   }
+  # A %IF or %DO in the step, or one open around it, decides at run time which
+  # statements SAS sees, so no choice is read from it.
+  macro_open <- if (!is.null(macro)) opened[[length(opened)]] else 0L
+  around <- which(active & seq_along(code) > macro_open & seq_along(code) < head)
+  open_do <- sum(grepl("%do\\b", code[around])) - sum(grepl("^%end\\b", code[around]))
+  if (open_do > 0L || any(grepl("^%(if|else|do|end)\\b", code[block]))) {
+    add("unresolved", head, paste("A %IF or %DO in or around the PROC MI step decides at run time which statements SAS",
+                                  "ran, so every choice keeps its marker."))
+    return(finish())
+  }
   lets <- which(active & grepl("^%let ", code))
   let_name <- sub("^%let ([a-z_][a-z0-9_]*) ?=.*$", "\\1", code[lets])
   # A macro's references resolve when it runs, not where it is written, so a
   # step inside one reads a %let as it stands at each call in this file.
   calls <- if (!is.null(macro)) which(active & !in_macro & grepl(paste0("^%", macro$name, "\\b"), code)) else integer()
   # A call of the enclosing macro in this file passes its own values, which the defaults do not stand for.
-  params <- if (!is.null(macro)) names(macro$defaults) else character()
+  params <- if (!is.null(macro)) macro$params else character()
   if (length(calls)) macro$defaults <- character()
   # Another %include, CALL SYMPUT, PROC SQL's INTO : or %SYMDEL can redefine a
   # macro variable, so a value is read only when none of them appears.
@@ -113,6 +124,8 @@
     # or, in a macro, of every call of it here; any other leaves it unresolved.
     def <- lets[let_name == name]
     if (length(def) != 1L || in_macro[[def]]) return(NULL)
+    # A macro this file never calls runs from a job that can set the name again first, so no %let is read.
+    if (!is.null(macro) && !length(calls)) return(NULL)
     if (if (is.null(macro)) def > head else any(def > calls)) return(NULL)
     out <- trimws(sub("^%let [a-z_][a-z0-9_]* ?= ?", "", code[[def]]))
     if (!nzchar(out) || grepl("&", out, fixed = TRUE)) NULL else list(value = out, from = "let")
@@ -170,18 +183,27 @@
       out <- strsplit(trimws(gsub("\\([^()]*(\\([^()]*\\)[^()]*)*\\)", " ", sub("^data ", "", x))), " +")[[1L]]
     }
     out <- c(out, sub("^.*\\bout ?= ?", "", regmatches(x, gregexpr("\\bout ?= ?[a-z_&][a-z0-9_.&]*", x))[[1L]]))
-    out <- c(out, sub("^.*create table ", "", regmatches(x, gregexpr("create table [a-z_&][a-z0-9_.&]*", x))[[1L]]))
+    sql <- "(create (table|view)|delete from|insert into|update) [a-z_&][a-z0-9_.&]*|\\bbase ?= ?[a-z_&][a-z0-9_.&]*"
+    out <- c(out, sub("^.*(create (table|view)|delete from|insert into|update|base ?=) ?", "",
+                      regmatches(x, gregexpr(sql, x))[[1L]]))
+    # PROC SORT with no OUT= sorts, and with NODUPKEY dedups, its DATA= in place.
+    if (grepl("^proc sort\\b", x) && !grepl("\\bout ?=", x)) {
+      out <- c(out, sub("^.*\\bdata ?= ?", "", regmatches(x, gregexpr("\\bdata ?= ?[a-z_&][a-z0-9_.&]*", x))[[1L]]))
+    }
     member_of(out)
   }))
-  prepared <- !is.na(read_member) && read_member %in% written
+  # An %include can do any of that unseen, and OBS= or FIRSTOBS= caps the rows every step reads.
+  narrowed <- any(active & grepl("^%inc(lude)?\\b|^options\\b.*\\b(obs|firstobs) ?=", code))
+  prepared <- !is.na(read_member) && (read_member %in% written || narrowed)
   if (filtered) {
     add("unresolved", head, paste("A WHERE statement or a dataset option on DATA= limits the rows PROC MI read; set",
                                   "WHERE or ANALYSIS_SET to match, so DATASET keeps its marker."))
     data_opt <- NULL
   } else if (prepared) {
-    add("unresolved", head, paste("The job writes the dataset PROC MI reads in a DATA step, an OUT= or a CREATE TABLE,",
-                                  "so its rows or columns may differ from the registered file; DATASET and the VAR",
-                                  "split keep their markers until the R job prepares the same cohort."))
+    add("unresolved", head, paste("The job writes or narrows the dataset PROC MI reads (a DATA step, OUT=, PROC SQL,",
+                                  "PROC APPEND, an in-place PROC SORT, OBS= or an %include), so its rows or columns may",
+                                  "differ from the registered file; DATASET and the VAR split keep their markers until",
+                                  "the R job prepares the same cohort."))
     data_opt <- NULL
   } else if (is.null(data_opt)) {
     add("unresolved", head, "DATA= names no dataset this job can read, or one set by a macro variable it cannot resolve.")
@@ -195,6 +217,10 @@
       regions[["mi-data"]] <- paste(c(
         "# The registered dataset named by the SAS job's PROC MI DATA= option.",
         if (data_opt$from == "default") from_default("IN_IM="),
+        if (grepl(".", data_opt$value, fixed = TRUE)) {
+          paste0("# EDIT: DATA= names the library ", sub("[.].*$", "", data_opt$value), "; confirm it holds the registered ",
+                 "file and not an older copy of the same name.")
+        },
         paste0("DATASET <- ", encodeString(selection$dataset, quote = '"'))
       ), collapse = "\n")
       add("translated", head, paste("DATA=,", used(data_opt), "and matched to the registered dataset", selection$dataset))
@@ -238,6 +264,9 @@
         ), collapse = "\n")
         regions[["mi-predictors"]] <- paste(c(
           "# The SAS job's VAR columns with no missing value: they inform the draws and are not filled.",
+          "# EDIT: confirm TIME and EVENT are not here: the job adds them to the draws itself and refuses them twice.",
+          if (length(absent)) wrap(paste0("EDIT: a complete column vars.sas made may belong here too; the SAS VAR list ",
+                                          "named these, which the dataset lacks: ", paste(absent, collapse = " "), ".")),
           paste0("PREDICTORS <- ", quote_r(complete))
         ), collapse = "\n")
         add("translated", at, paste0("VAR, split by the registered dataset: ", length(missing), " to impute, ",
@@ -318,7 +347,7 @@
   seed <- if (is.character(opts$seed)) resolve(opts$seed)
   if (!is.null(seed) && grepl("^[0-9]+$", seed$value) && as.numeric(seed$value) > 0) {
     method$SEED <- c("# PROC MI's SEED=. R draws differently from SAS, so the completed data differ either way.",
-                     paste0("SEED <- ", seed$value))
+                     if (seed$from == "default") from_default("SEED="), paste0("SEED <- ", seed$value))
     add("translated", head, paste("SEED=,", used(seed), "and carried as SEED."))
   } else {
     add("unresolved", head, "No positive SEED= this job can read: SAS then seeds from the clock.")
