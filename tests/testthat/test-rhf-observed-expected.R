@@ -64,7 +64,8 @@ test_that("the observed rate carries an exact Poisson interval", {
 
 test_that("default bands hold about equal numbers of deaths", {
   oe <- oe_run(oe_forest(), groups = 2L, bands = 2L)
-  expect_identical(oe$edges, c(0, 2.25, 3))
+  # The median death time, 2.25, moves to the nearest grid time, 2.
+  expect_identical(oe$edges, c(0, 2, 3))
 })
 
 test_that("it refuses a landmark, a group count or a forest it cannot use", {
@@ -193,4 +194,22 @@ test_that("a gap inside a patient's follow-up stops the check, naming the count 
   # Contiguous rows for the same patient are accepted.
   f$yvar$start[i] <- 1
   expect_no_error(oe_run(f, groups = 2L, edges = c(1, 2)))
+})
+
+test_that("no automatic band edge is a death time with fewer than min_group at risk", {
+  # Two groups of 10, six deaths, five bands. The 0.8 quantile of the death times is
+  # the low group's death at 7.8371234, with one patient of that group still at risk.
+  exit <- c(2.2, 3.3, 7.8371234, rep(5, 7), 2.5, 4.1, 8.6, rep(9, 7))
+  event <- rep(c(1, 1, 1, rep(0, 7)), 2)
+  h <- c(seq(0.1, 0.19, by = 0.01), seq(0.3, 0.39, by = 0.01))
+  oe <- hvtiRtemplates:::.rhf_observed_expected(oe_cohort(rep(0, 20), exit, event, h, g = 1:9), groups = 2L,
+                                                bands = 5L)
+  interior <- oe$edges[-c(1L, length(oe$edges))]
+  expect_false(7.8371234 %in% oe$edges)
+  grp <- rep(1:2, each = 10)
+  for (e in interior) {
+    expect_true(all(tapply(exit >= e, grp, sum) >= 10), info = format(e))
+  }
+  # Every interior edge is a grid time.
+  expect_true(all(interior %in% 1:9))
 })

@@ -143,19 +143,7 @@
                                 breaks = groups, labels = FALSE))
   cuts <- vapply(split(score[ranked], grp[ranked]), function(s) c(min(s), max(s)), numeric(2L))
 
-  # Bands: given edges, or `bands` bands holding about equal numbers of the ranked patients' events.
   last <- max(g)
-  if (is.null(edges)) {
-    dt <- p$exit[ranked & p$event == 1]
-    # The interior quantiles only: the landmark and the last grid time close the bands.
-    probs <- seq(0, 1, length.out = bands + 1L)[-c(1L, bands + 1L)]
-    edges <- if (length(dt) >= bands) stats::quantile(dt, probs, names = FALSE) else numeric()
-  }
-  edges <- sort(unique(c(landmark, edges[edges > landmark & edges < last], last)))
-
-  band_rows <- list()
-  cum_rows <- list()
-  step_rows <- list()
   t_grid <- c(landmark, g[g > landmark])
   # Disclosure: a group's curves run only to the last grid time or death at which at
   # least min_group of its patients are still in follow-up, and show no death with
@@ -167,6 +155,24 @@
     tk <- c(t_grid, ek[p$event[grp %in% k] == 1 & ek > landmark & ek <= last])
     max(tk[vapply(tk, function(t) sum(ek >= t), numeric(1L)) >= min_group])
   }, numeric(1L))
+
+  # Bands: given edges, or `bands` bands holding about equal numbers of the ranked patients' events.
+  # An automatic edge is drawn in the figures, so it is never a death time itself: each
+  # quantile moves to the nearest grid time at or before every group's cutoff, where
+  # every group still has min_group at risk. Edges given in OE_EDGES are used as given.
+  if (is.null(edges)) {
+    dt <- p$exit[ranked & p$event == 1]
+    # The interior quantiles only: the landmark and the last grid time close the bands.
+    probs <- seq(0, 1, length.out = bands + 1L)[-c(1L, bands + 1L)]
+    q <- if (length(dt) >= bands) stats::quantile(dt, probs, names = FALSE) else numeric()
+    safe <- t_grid[t_grid > landmark & t_grid < last & t_grid <= min(cutoff)]
+    edges <- if (length(safe)) unique(vapply(q, function(x) safe[which.min(abs(safe - x))], numeric(1L))) else numeric()
+  }
+  edges <- sort(unique(c(landmark, edges[edges > landmark & edges < last], last)))
+
+  band_rows <- list()
+  cum_rows <- list()
+  step_rows <- list()
   for (k in seq_len(groups)) {
     pk <- which(grp == k)
     haz <- p$haz[pk, , drop = FALSE]

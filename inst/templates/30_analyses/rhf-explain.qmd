@@ -126,7 +126,9 @@ OE_LANDMARK <- 0
 OE_GROUPS <- 4
 # EDIT: the edges of the follow-up bands the hazard is compared in, in the units
 # of follow-up. NULL cuts OE_BANDS bands holding about equal numbers of deaths, so
-# no band's observed rate rests on a handful of them.
+# no band's observed rate rests on a handful of them; each edge then moves to the
+# nearest grid time with at least 10 of every group at risk, so none is a death
+# time that could point to one patient. Edges set here are used as given.
 OE_EDGES <- NULL
 OE_BANDS <- 5
 
