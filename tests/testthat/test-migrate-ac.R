@@ -447,3 +447,47 @@ test_that("ac reads no figure choice from a %PLOT call inside a %MACRO opened on
   out <- ac_migrate(job)
   expect_false(ac_migrated(out$job, "ac-x-label"))
 })
+
+# Reproductions from the adversarial review of #831.
+test_that("ac reads every tuple that draws the estimates, and migrates nothing they disagree on", {
+  job <- ac_plot_job()
+  job <- append(job, "  tuple set=plout, linecl=1, x=iv_dead, y=cum_surv, end;", after = 9L)
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-ci-band"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "disagree on TUPLE LINECL=", fixed = TRUE)
+})
+
+test_that("ac leaves the axis alone when the time is rescaled before a later %PLOT call, or on its line", {
+  later <- c(ac_plot_job(), "data plout; set plout; iv_dead=iv_dead*12; run;", ac_plot_job()[-(1:2)])
+  expect_false(ac_migrated(ac_migrate(later)$job, "ac-plot-max"))
+  inline <- ac_plot_job()
+  inline[[3L]] <- paste("data plout; set plout; iv_dead=iv_dead*12; run;", inline[[3L]])
+  expect_false(ac_migrated(ac_migrate(inline)$job, "ac-plot-max"))
+})
+
+test_that("ac reads no choice from a %PLOT call inside a %MACRO opened after another call on its line", {
+  job <- ac_plot_job()
+  body <- paste(job[3:11], collapse = " ")
+  other <- sub("tuple set=plout", "tuple set=other", body, fixed = TRUE)
+  job <- c(job[1:2], paste(other, "%macro unused;", body, "%mend;"))
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+})
+
+test_that("ac keeps the port-by-hand row for a DATA step between two %PLOT calls on one line", {
+  job <- ac_plot_job()
+  body <- paste(job[3:11], collapse = " ")
+  job <- c(job[1:2], paste(body, "data x; set plout; if iv_dead < 1; run;", body))
+  unresolved <- ac_section(ac_migrate(job)$report, "Unresolved")
+  expect_match(paste(grep("^- line=3;", unresolved, value = TRUE), collapse = "\n"), "ported by hand", fixed = TRUE)
+})
+
+test_that("ac migrates no figure choice when the %KAPLAN OUT= is a macro variable", {
+  job <- ac_plot_job()
+  job[[1L]] <- sub("out=plout", "out=&est", job[[1L]], fixed = TRUE)
+  job <- c("%let est=plout;", job[1:2], "%let est=other;", sub("set=plout", "set=&est", job[-(1:2)], fixed = TRUE))
+  out <- ac_migrate(job)
+  for (name in c("ac-plot-max", "ac-x-label", "ac-ci-band")) expect_false(ac_migrated(out$job, name), info = name)
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "OUT= is a macro variable", fixed = TRUE)
+})

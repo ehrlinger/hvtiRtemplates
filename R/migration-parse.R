@@ -246,7 +246,9 @@
       calls[[length(calls) + 1L]] <- list(
         start = findInterval(starts[[i]], line_starts),
         end = findInterval(close, line_starts),
-        text = substr(source, starts[[i]], close)
+        text = substr(source, starts[[i]], close),
+        from = starts[[i]],
+        to = close
       )
     }
   }
