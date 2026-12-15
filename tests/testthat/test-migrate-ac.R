@@ -491,3 +491,16 @@ test_that("ac migrates no figure choice when the %KAPLAN OUT= is a macro variabl
   for (name in c("ac-plot-max", "ac-x-label", "ac-ci-band")) expect_false(ac_migrated(out$job, name), info = name)
   expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "OUT= is a macro variable", fixed = TRUE)
 })
+
+test_that("ac measures each %PLOT call from the %KAPLAN call before it, when the calls interleave", {
+  p <- ac_plot_job()
+  # The review's reproduction: KAPLAN, a rescale, PLOT, then another KAPLAN/PLOT pair.
+  out <- ac_migrate(c(p[1:2], "data plout; set plout; iv_dead=iv_dead*12; run;", p[-(1:2)], p))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_match(paste(ac_section(out$report, "Unresolved"), collapse = "\n"), "assigns the INTERVAL= variable", fixed = TRUE)
+  # A %PLOT before any %KAPLAN draws a dataset made elsewhere.
+  out <- ac_migrate(c(p[-(1:2)], p))
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  # Interleaved pairs with no rescale still migrate.
+  expect_true(ac_migrated(ac_migrate(c(p, p))$job, "ac-plot-max"))
+})

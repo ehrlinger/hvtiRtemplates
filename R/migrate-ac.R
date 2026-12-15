@@ -380,7 +380,7 @@
   }
 
   before <- seq_len(nrow(state$unresolved))
-  kaplan_end <- max(vapply(calls, function(call) as.numeric(call$end), numeric(1L)))
+  kaplan_end <- vapply(calls, function(call) as.numeric(call$end), numeric(1L))
   plot <- .ac_plot_regions(code, scan, calls, time, note, original, kaplan_end)
   regions <- c(regions, plot$regions)
   state$translated <- rbind(state$translated, plot$translated)
@@ -503,16 +503,19 @@
     plain_order <- tolower(trimws(order))
     parts <- regmatches(plain_order, regexec(pattern, plain_order))[[1L]]
     numbers <- suppressWarnings(as.numeric(parts[-1L]))
-    # A step between %KAPLAN and any %PLOT that draws its estimates may rescale the time and keep its name,
-    # e.g. iv_dead = iv_dead * 12, on a line of its own or just before %PLOT( on the call's line.
+    # A step between a %PLOT call and the %KAPLAN call just before it may rescale the time and keep its name,
+    # e.g. iv_dead = iv_dead * 12, on a line of its own or just before %PLOT( on the call's line. A %PLOT with
+    # no %KAPLAN before it draws a dataset the source has not shown being made, so its time is not known either.
     assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
     rescaled <- !is.null(time) && any(vapply(drawn, function(d) {
-      grepl(assigns, tolower(substr(joined, kaplan_end + 1L, d$from - 1L)))
+      before <- kaplan_end[kaplan_end < d$from]
+      !length(before) || grepl(assigns, tolower(substr(joined, max(before) + 1L, d$from - 1L)))
     }, logical(1L)))
     if (rescaled) {
       note(lines[[1L]], "AXISX ORDER=", paste(
-        "A step between the %KAPLAN call and the %PLOT call assigns the INTERVAL= variable, so the axis may not be",
-        "in TIME's unit and PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
+        "A step between a %PLOT call and the %KAPLAN call before it assigns the INTERVAL= variable, or a %PLOT",
+        "call comes before any %KAPLAN, so the axis may not be in TIME's unit and PLOT_MAX and X_BREAKS were not",
+        "migrated. Set them, with TIME_SCALE, by hand."
       ))
     } else if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
       note(lines[[1L]], "AXISX ORDER=", paste(
