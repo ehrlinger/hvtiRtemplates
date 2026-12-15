@@ -562,7 +562,7 @@ if (is.null(GROUPS)) {
 if (length(.views$views)) {
   dc_data <- .views$data
   GROUPS <- .views$groups
-  .strip <- function(x) if (is.null(x)) NULL else x[!grepl(":", x, fixed = TRUE)]
+  .strip <- function(x) if (is.null(x)) NULL else x[!grepl(":", x, fixed = TRUE) | x %in% names(dc_data)]
   if (is.null(CONTINUOUS) && is.null(BINARY) && is.null(CATEGORICAL)) {
     for (.k in names(.views$added)) {
       if (length(.views$added[[.k]])) OVERRIDES[[.k]] <- c(OVERRIDES[[.k]], .views$added[[.k]])

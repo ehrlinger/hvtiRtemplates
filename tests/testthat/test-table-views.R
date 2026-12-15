@@ -42,3 +42,19 @@ test_that("a view's copy takes its column's value_labels.yml and table_labels.ym
   expect_identical(attr(out$data$nyha__categorical, "label"), "NYHA class")
   expect_identical(attr(out$data$nyha, "label"), "NYHA class")
 })
+
+test_that(".table_views keeps a column whose exact name has a colon, rather than reading it as a view", {
+  # Round-3 review of #838: with real columns `age:continuous` and `age`, the row "age:continuous" became a
+  # copy of `age`, and its median moved from 26 to 76.
+  d <- data.frame(`age:continuous` = c(25, 26, 27), age = c(75, 76, 77), nyha = c(1, 2, 3), check.names = FALSE)
+  groups <- list(A = c("age", "age:continuous"))
+  out <- .table_views(d, groups)
+  expect_identical(out$groups, groups)
+  expect_identical(out$data, d)
+  expect_length(out$views, 0L)
+  # A real view beside it is still a view, and the literal column is left alone.
+  out <- .table_views(d, list(A = c("age", "age:continuous"), B = "nyha:categorical"))
+  expect_identical(out$groups$A, c("age", "age:continuous"))
+  expect_identical(out$views, c(nyha__categorical = "nyha"))
+  expect_identical(stats::median(out$data[["age:continuous"]]), 26)
+})

@@ -1,5 +1,6 @@
 # A variable shown two ways in one dc-tables table, such as NYHA class as a mean and as counts by class.
-# A GROUPS row written "<column>:<bucket>" is a view: a copy of the column, summarized in that bucket.
+# A GROUPS row written "<column>:<bucket>" is a view: a copy of the column, summarized in that bucket. A row
+# that exactly names a column of the data is that column, even if the name holds ":".
 # The table needs one column per row, so each view becomes a column of its own, "<column>__<bucket>",
 # carrying the column's values and label. The copy is named in its bucket here, so a study author writes
 # the view once, in GROUPS. A plain row keeps working as before.
@@ -17,7 +18,9 @@
     stop("GROUPS names ", toString(dup), " more than once. To show a column a second way, write that row as ",
          "\"", dup[[1L]], ":categorical\" (or :continuous, :binary).", call. = FALSE)
   }
-  is_view <- grepl(":", rows, fixed = TRUE)
+  # A row that is a column's exact name is that column, ":" or not: a dataset may carry "age:continuous" as a
+  # real column, and a view must never silently stand in for it.
+  is_view <- grepl(":", rows, fixed = TRUE) & !rows %in% names(data)
   if (!any(is_view)) return(none)
   parts <- strsplit(rows[is_view], ":", fixed = TRUE)
   source <- vapply(parts, `[[`, character(1L), 1L)
