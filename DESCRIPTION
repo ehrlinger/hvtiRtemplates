@@ -1,8 +1,8 @@
 Package: hvtiRtemplates
 Type: Package
 Title: Analysis Job Templates for the HVTI CORR Group
-Version: 1.7.5
-Date: 2026-12-11
+Version: 1.7.6
+Date: 2026-12-15
 Authors@R: c(
     person(
       "John", "Ehrlinger",
