@@ -25,6 +25,10 @@ test_that("dc-gfup renders a death panel and an event panel", {
   s <- scaffold_gfup(edits)
   quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
   expect_true(file.exists(sub("[.]qmd$", ".html", s$job)))
+  # a job with no echo choice has no echo section, heading or prose
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  expect_false(grepl("Echo follow-up", html, fixed = TRUE))
+  expect_false(grepl("outcome cannot be decided", html, fixed = TRUE))
   pngs <- file.path(s$root, "graphs", "cohort-eda", c("dc-gfup-all.png", "dc-gfup-repair.png"))
   expect_true(all(file.exists(pngs)))
   expect_true(all(file.info(pngs)$size > 1000))
