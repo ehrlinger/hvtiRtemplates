@@ -669,6 +669,13 @@ if (!is.null(START)) {
 # Expressed as Surv(type = "interval2"): an exact event is (t, t), a
 # right-censored row is (t, NA), an interval-censored row is (lo, hi).
 #
+# Build the bounds in the dataset, not here. hvtiRdatabuild::interval_censor(),
+# called in the study's derive_vars() callback, makes them from the dates: its
+# icensor, event, lower and upper columns are <flag>, <event>, <lower> and
+# <upper> below. Set TIME to its upper column and EVENT to its found column in
+# the study choices: event is 0 on an interval-censored row, as PROC HAZARD
+# reads it, so the cohort counts would see no events found.
+#
 # ⚠️ Do NOT pass the bounds through time_lower/time_upper. time_lower is an
 # ENTRY time for left truncation, not an interval bound, and using it that way
 # fits a different model without complaining.
