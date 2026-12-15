@@ -232,3 +232,85 @@ test_that("hz stops when Shape B leaves an event at time zero with an upper boun
                                                          "edit-response")),
                "Shape B replaced the response with an upper bound of zero")
 })
+
+# hp draws its empirical curve from TIME and EVENT, which under Shape B are each
+# interval's upper bound and whether an event was found there. ac.rds is a stand-in
+# on the same rows; hp reads it before the guard and never draws it here.
+hz_save_labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+                    "fit-deterministic", "noconserve", "tbl-conservation-binding", "save")
+
+hp_on_root <- function(root) {
+  # Its lineage counts the two zero times again, and says so; hz already has.
+  ac <- suppressWarnings(hazard_lineage(root))  # nolint: object_usage_linter.
+  hazard_save(list(overall = data.frame(time = 1)), ac, hazard_set_path(root, "ac.rds"))  # nolint: object_usage_linter.
+  suppressWarnings(utils::capture.output(env <- hazard_downstream("hp", root)))  # nolint: object_usage_linter.
+  env
+}
+
+hp_after_hz <- function(src) {
+  hp_on_root(shape_b_run(src, hz_save_labels, .local_envir = parent.frame())$root)
+}
+
+# An hz template edited as the distal study's was: its data chunk moves the events
+# at time zero to a small positive time itself, so hz fits them as exact events and
+# records no ZERO_EVENT_TIME, while hp and hm reread the data with them at zero.
+moved_src <- function() {
+  src <- readLines(hazard_template("hz"), warn = FALSE)  # nolint: object_usage_linter.
+  at <- which(src == "d <- job_data$data")
+  c(src[seq_len(at)], "d$iv_dead[d$iv_dead <= 0] <- 1e-4", src[-seq_len(at)])
+}
+
+test_that("hp refuses an hz fitted under Shape B, and reads one fitted on TIME and EVENT", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  expect_error(hp_after_hz(shape_b_src()), "hz used Shape B, which this template does not carry forward")
+  # Shape A with the same two events at time zero: hz fits them on (0, one day], and hp reads it.
+  env <- hp_after_hz(readLines(hazard_template("hz"), warn = FALSE))  # nolint: object_usage_linter.
+  expect_identical(env$.n_interval, 2L)
+  expect_identical(env$.n_zero, 2L)
+  # Shape A with ZERO_EVENT_TIME: hz moved the two events and fitted them as exact, so
+  # none is interval-censored, and hp must not count them at zero in its own data.
+  src <- readLines(hazard_template("hz"), warn = FALSE)  # nolint: object_usage_linter.
+  src <- sub("^ZERO_EVENT_TIME <- NULL", "ZERO_EVENT_TIME <- 0.5 / 365.2425", src)
+  env <- hp_after_hz(src)
+  expect_identical(env$hz_art$censoring$zero_event_time, 0.5 / 365.2425)
+  expect_identical(env$.n_interval, 0L)
+  expect_identical(env$.n_zero, 0L)
+})
+
+test_that("hp and hm stop when hz moved its events at time zero in its own data, and do not call it Shape B", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  run <- shape_b_run(moved_src(), hz_save_labels)
+  expect_identical(sum(run$env$fit_det$data$status == 2), 0L)
+  expect_null(run$env$ZERO_EVENT_TIME)
+  msg <- "fitted 2 of them as something other than an interval on \\(0, one day\\]"
+  err <- expect_error(hp_on_root(run$root), msg)
+  expect_no_match(conditionMessage(err), "Shape B")
+  hm_env <- hazard_env(run$root)  # nolint: object_usage_linter.
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env)  # nolint: object_usage_linter.
+  err <- expect_error(
+    suppressWarnings(utils::capture.output(hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort"), hm_env))),
+    msg
+  )
+  expect_no_match(conditionMessage(err), "Shape B")
+  # An hz.rds from before hz recorded how it fits them is still sent back to hz, ahead of the stop above.
+  path <- hazard_set_path(run$root, "hz.rds")  # nolint: object_usage_linter.
+  hz_art <- readRDS(path)
+  hz_art$censoring <- NULL
+  saveRDS(hz_art, path)
+  hm_env <- hazard_env(run$root)  # nolint: object_usage_linter.
+  hazard_run("hm", c("set", "edit-study-choices"), hm_env)  # nolint: object_usage_linter.
+  expect_error(
+    suppressWarnings(utils::capture.output(hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort"), hm_env))),
+    "hz.rds does not record how hz fitted them"
+  )
+})
