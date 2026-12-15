@@ -369,13 +369,20 @@ forest puts the risk.
 :::
 ```
 
-**These paths are not calibrated probabilities.** No check has yet compared the
-survival implied by a forest's predicted hazard with what happened to the
-patients. On the first real study it looked badly off: patients who did not die
-had path survival near 0.1, because the predicted hazard spiked to 3 to 10 per
-year along their paths. Until a calibration check is done, read a path as
-relative risk along follow-up, higher or lower than another patient's and when,
-and do not quote a survival probability from it.
+**These paths are not calibrated probabilities.** A calibration check on a real
+waitlist forest (randomForestRHF 2.1.0, the default time grid of 10 deaths per
+segment, a tuned tree size) compared out-of-bag expected deaths with observed
+deaths. The two agreed closely early in follow-up, but late, where segments are
+wide and deaths sparse, the forest expected about twice the deaths observed. In
+mid follow-up a few patients
+with extreme spikes in predicted hazard carried much of the excess. Coarser late
+segments or smaller trees fixed the late years only by under-predicting early
+follow-up or by lowering time-dependent AUC. Ranking held up throughout
+(out-of-bag iAUC stayed good), so use the forest for ranking and importance. To
+check a forest yourself, sum hazard times time at risk over the patients in
+fixed follow-up bands and compare each band's sum with its observed deaths. Read
+a path as relative risk along follow-up, higher or lower than another patient's
+and when, and do not quote a survival probability from it.
 
 ## Importance
 
