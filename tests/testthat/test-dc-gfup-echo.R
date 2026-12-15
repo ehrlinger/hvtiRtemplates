@@ -213,3 +213,57 @@ test_that("the potential captions say who is censored: death panel, event panel,
   none <- echo_figures(echo_by = NULL, potential = TRUE)
   expect_match(cap(none, "echo"), "for patients alive at last follow-up.", fixed = TRUE)
 })
+
+# base_edits is file-local in test-dc-gfup-figure.R, so it is repeated here.
+base_edits <- list(
+  "^ANALYSIS_SET <- " = "ANALYSIS_SET <- NULL",
+  "^ORIGIN_YEAR <- " = "ORIGIN_YEAR <- 1980",
+  "^OPDATE <- " = "OPDATE <- NULL"
+)
+echo_edits <- c(base_edits, list(
+  "^EVENTS <- list\\(\\)$" = paste0("EVENTS <- list(repair = list(event = \"repair\", time = \"iv_fup\", ",
+                                    "death = \"dead\", death_time = \"iv_dead\", label = \"Repair\"))"),
+  "^ECHO_BY <- NULL$" = "ECHO_BY <- \"repair\"",
+  "^POTENTIAL <- FALSE$" = "POTENTIAL <- TRUE"
+))
+
+# The scaffolded study, with a long echo dataset registered beside it when `long`.
+gfup_echo_study <- function(edits, long = TRUE, .local_envir = parent.frame()) {
+  s <- scaffold_gfup(edits, .local_envir = .local_envir)  # nolint: object_usage_linter.
+  if (long) {
+    i <- rep(1001:1030, each = 2)
+    echo <- data.frame(ccfid = i, iv_echo = rep(c(0.05, 0.08), 30) * (i - 1000))
+    utils::write.csv(echo, file.path(s$root, "datasets", "echo.csv"), row.names = FALSE)
+    suppressMessages(hvtiRutilities::register_data(root = s$root, file = "echo.csv", dataset = "echo",
+                                                   role = "named", population = "Synthetic echoes"))
+  }
+  s
+}
+
+test_that("dc-gfup renders the echo section from a long echo dataset", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  s <- gfup_echo_study(c(echo_edits, list("^ECHO_DATA <- NULL$" = "ECHO_DATA <- \"echo\"",
+                                          "^ECHO_TIME <- NULL$" = "ECHO_TIME <- \"iv_echo\"")))
+  quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  expect_match(html, "Patients by number of echoes", fixed = TRUE)
+  pngs <- file.path(s$root, "graphs", "cohort-eda",
+                    c("dc-gfup-echo.png", "dc-gfup-echo-count.png", "dc-gfup-echo-count-by.png",
+                      "dc-gfup-potential-all.png", "dc-gfup-potential-echo.png"))
+  expect_true(all(file.exists(pngs)))
+})
+
+test_that("dc-gfup renders the echo section from per-patient columns", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # The fixture has no echo column; iv_dead stands in, since the test is about the route.
+  s <- gfup_echo_study(c(echo_edits, list("^ECHO_TIME <- NULL$" = "ECHO_TIME <- \"iv_dead\"")), long = FALSE)
+  quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
+  expect_true(file.exists(file.path(s$root, "graphs", "cohort-eda", "dc-gfup-echo.png")))
+  expect_false(file.exists(file.path(s$root, "graphs", "cohort-eda", "dc-gfup-echo-count.png")))
+})
