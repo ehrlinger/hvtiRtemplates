@@ -333,3 +333,16 @@ test_that("hp does not carry a hazard axis that reads as a fraction rather than 
   expect_identical(hp_region(out$job, "hp-haz-y-max"), hp_template_region("hp-haz-y-max"))
   expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "reads as a fraction", fixed = TRUE)
 })
+
+test_that("hp carries no time axis when one tuple plots a time rescaled from years", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Round-3 review: the survival plot in years, the hazard plot in months made by a DATA step, one ORDER=.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  plots <- sub("tuple set=p_plot, x=years, y=hazard", "tuple set=p_month, x=t, y=hazard", plots, fixed = TRUE)
+  out <- hp_migrate(c(two_grids, "data p_month; set p_plot; t=years*12; run;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "not known to be in years", fixed = TRUE)
+  # An IV_ interval a step reassigns is not trusted either.
+  out <- hp_migrate(c(two_grids, "data km; set km; iv_dead=iv_dead*12; run;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+})

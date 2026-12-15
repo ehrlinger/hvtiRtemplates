@@ -373,14 +373,21 @@
   xs <- unique(unlist(lapply(drawn, function(d) {
     vapply(Filter(function(s) s$name == "tuple", d$statements), function(s) tolower(s$args$x %||% ""), character(1L))
   })))
+  # Every tuple must plot years, as the shared axis is read in years: the prediction grids' YEARS, or a data
+  # interval (IV_...) that no step reassigns. A name such as T, made from years by a DATA step, says nothing.
+  in_years <- function(x) {
+    assigned <- vapply(x, function(v) any(grepl(paste0("(^|[;[:space:]])", v, "\\s*="), code)), logical(1L))
+    x %in% c("years", "year") | (grepl("^iv_[a-z0-9_]+$", x) & !assigned)
+  }
   orders <- unique(vapply(drawn, option, character(1L), name = "axisx", key = "order"))
   if (length(orders) > 1L || anyNA(orders)) {
     flag(first, "AXISX ORDER=", paste("The %PLOT calls disagree on the time axis, or some leave it out, so X_MAX and",
                                       "X_BREAKS were not migrated."))
-  } else if (!any(xs %in% c("years", "year")) || any(xs %in% c("months", "month", "days", "day"))) {
+  } else if (!all(in_years(xs))) {
     flag(first, "AXISX ORDER=", paste(
-      "The %PLOT calls plot a time that is not named for years, so the axis's unit is not known and X_MAX and",
-      "X_BREAKS were not migrated. Set them, with PLOT_UNIT and DATA_UNIT, by hand."
+      "A %PLOT tuple plots a time that is not known to be in years (X= is not YEARS, or an IV_ interval no step",
+      "reassigns), so the axis's unit is not known and X_MAX and X_BREAKS were not migrated. Set them, with",
+      "PLOT_UNIT and DATA_UNIT, by hand."
     ))
   } else if (is.null(axis_range(orders))) {
     flag(first, "AXISX ORDER=", "AXISX ORDER= is not \"0 to <last> by <step>\", so X_MAX and X_BREAKS were not migrated.")
