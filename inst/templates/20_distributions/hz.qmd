@@ -223,12 +223,16 @@ phases <- list(
 # hz_theta() puts them in the order hazard() reads and takes the logs, so no
 # position is counted and no log() is written by hand. Two phases of one type
 # (early and early2, say) name each value with its phase: THALF.early2 = 3.
-# With no SAS fit to seed from, theta0 <- NULL lets hazard() choose: each shape
-# at its phase's value above and each rate at 0.1, not the 1 hz_theta() gives a
-# rate not named. The multi-start probes then say whether the start mattered.
-# EDIT: starting values from the SAS estimates.
-theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
-                                   MUL = 1, ETA = 1)
+# With no SAS fit to seed from, theta0 <- "curve" reads the rates off the
+# cumulative hazard, as the PROC HAZARD "Systematic Method" reads them with a
+# straight edge: MUE where the line through the later points meets the axis,
+# THALF where the curve reaches MUE / 2, and the later rate from that line's
+# slope. Shapes start at their phases' values above. The Starting values section
+# draws the line it read and prints the hz_theta() line to paste here and adjust.
+# theta0 <- NULL instead lets hazard() choose: each shape at its phase's value
+# and each rate at 0.1. Either way the multi-start probes say whether it mattered.
+# EDIT: "curve", or the SAS job's estimates written with hz_theta().
+theta0 <- "curve"
 # MIGRATE-END: hz-model
 
 # MIGRATE-BEGIN: hz-response
@@ -545,7 +549,7 @@ your hands.
 
 <!--
 # MIGRATE-BEGIN: hz-seed-note
-     EDIT: this chunk, choosing ONE of the two shapes below.
+     EDIT: this chunk, choosing ONE of the three shapes below.
 # MIGRATE-END: hz-seed-note
 
      The distinction is whether this job replaces an existing SAS job, and it
@@ -558,7 +562,13 @@ your hands.
      Shape B, no SAS predecessor. Shapes start neutral at 1 and only the TIME
      SCALE is taken from the data. A rough neighborhood, not an estimate; its
      one job is to be the right order of magnitude. Whether the choice mattered
-     is checked by the multi-start probes below, not assumed. -->
+     is checked by the multi-start probes below, not assumed.
+
+     Shape C, no SAS predecessor, and the default: theta0 <- "curve" in the
+     study choices. The rates are read off the cumulative hazard as the PROC
+     HAZARD notes read them with a straight edge, and the figure below shows the
+     line it drew. Better than Shape B wherever the curve has the notes' shape;
+     check the figure before trusting it. -->
 
 ```{r}
 #| label: edit-start
@@ -579,6 +589,33 @@ your hands.
 #   n_events_used = length(ev_times), t_half_start = t_half_0,
 #   note = "derived from the data; shapes start neutral at 1"))
 # MIGRATE-END: hz-seed-b
+
+# ---- Shape C: read off the cumulative hazard --------------------------------
+# No edit here: theta0 <- "curve" in the study choices turns it on. The rule
+# needs the plain response, one row per patient and every event exact, because
+# a Nelson-Aalen curve is not the cumulative hazard of a start/stop, weighted
+# or interval-censored response. Where it cannot read the curve, the fits start
+# from the neutral start theta0 <- NULL gives, and a warning in the report says
+# why: a default never stops a job. The response check below does the same if
+# Shape B of the response turns out interval-censored.
+start_reading <- NULL
+if (identical(theta0, "curve")) {
+  theta0 <- NULL
+  .neutral <- " The fits start from the neutral start theta0 <- NULL gives instead; write theta0 with hz_theta() to choose one."
+  if (!is.null(START) || !is.null(WEIGHT) || !is.null(CASE_WEIGHT)) {
+    warning("theta0 <- \"curve\" reads an unweighted Nelson-Aalen curve, one row per patient, which a job with START, ",
+            "WEIGHT or CASE_WEIGHT set does not have.", .neutral, call. = FALSE)
+  } else {
+    start_reading <- tryCatch(hvtiRtemplates:::.hz_cumhaz_starts(d[[TIME]], d[[EVENT]]), error = function(e) {
+      warning(conditionMessage(e), .neutral, call. = FALSE)
+      NULL
+    })
+  }
+  if (!is.null(start_reading)) {
+    theta0 <- do.call(hvtiRtemplates::hz_theta,
+                      c(list(phases), hvtiRtemplates:::.hz_curve_theta(start_reading, phases)))
+  }
+}
 
 # theta0 <- NULL: the start hazard() builds when given none, written out so that
 # every fit below starts from it and Model Specifications reports it.
@@ -629,6 +666,59 @@ fill_fixed <- function(theta, phases) {
 .filled <- fill_fixed(theta0, phases)
 theta0 <- .filled$theta
 held_values <- .filled$held
+```
+
+```{r}
+#| label: fig-start-curve
+#| fig-cap: "The cumulative hazard the start was read from (steps), the straight edge through its later points (solid),
+#|   MUE where that edge meets the axis and MUE / 2, whose time is THALF (dashed)."
+# Only with theta0 <- "curve". The steps are Nelson-Aalen, the tail with under
+# 10% of the cohort at risk left out. A straight edge that misses the later
+# steps, or an MUE line far from where the steep early rise levels off, is a
+# start to write by hand from the hz_theta() line below rather than one to keep.
+if (!is.null(start_reading)) {
+  .v <- start_reading$values
+  .line <- if (start_reading$shape == "rising") "three" else "two"
+  .fig <- ggplot2::ggplot(start_reading$grid, ggplot2::aes(x = .data$time)) +
+    ggplot2::geom_step(data = start_reading$curve, ggplot2::aes(y = .data$cumhaz)) +
+    ggplot2::geom_line(ggplot2::aes(y = .data[[.line]]))
+  if (!is.na(.v[["MUE"]])) {
+    .fig <- .fig +
+      ggplot2::geom_hline(yintercept = .v[["MUE"]] * c(1, 0.5), linetype = "dashed") +
+      ggplot2::geom_vline(xintercept = .v[["THALF"]], linetype = "dotted")
+  }
+  print(.fig + ggplot2::labs(x = .time_lab, y = "Cumulative hazard") + hvtiPlotR::theme_hv_manuscript(base_size = 12))
+}
+```
+
+```{r}
+#| label: tbl-start-reading
+#| tbl-cap: "What the straight edge read off the cumulative hazard: the shape it found and the values the start takes."
+if (!is.null(start_reading)) {
+  .v <- start_reading$values
+  .shape_note <- c(two = "an early phase and one later phase",
+                   rising = "an early phase, a constant phase and a rising late phase (ETA = 2 fixed)",
+                   no_early = "no early phase: the line through the later points meets the axis at or below zero")
+  knitr::kable(data.frame(reading = c("shape", "MUE", "THALF", "later rate", "rising late rate"),
+                          value = c(.shape_note[[start_reading$shape]], signif(.v, 4))))
+}
+```
+
+```{r}
+#| label: start-curve-line
+#| results: asis
+# The line to paste over theta0 in the study choices, to keep this start and
+# adjust it by hand. A reading of no early phase is a model question, not a start.
+if (!is.null(start_reading)) {
+  .args <- suppressWarnings(hvtiRtemplates:::.hz_curve_theta(start_reading, phases))  # warned in edit-start
+  cat("Paste over `theta0` in the study choices to keep this start and adjust it:\n\n",
+      "```r\ntheta0 <- hvtiRtemplates::hz_theta(phases, ",
+      paste0(names(.args), " = ", signif(unlist(.args), 4), collapse = ", "), ")\n```\n\n", sep = "")
+  if (start_reading$shape == "no_early") {
+    cat("The curve shows **no early phase**. The notes' advice is to fit the late Weibull phase alone, every",
+        "shape free, to see the hazard's shape before choosing phases.\n\n")
+  }
+}
 ```
 
 ## Response
@@ -751,6 +841,20 @@ wts <- if (is.null(CASE_WEIGHT)) {
 # compare. A WARNING, not a stop: the cohort gate is defined on its own
 # variables, and a study where those legitimately differ from the fitted pair
 # should say so here rather than be blocked.
+# theta0 <- "curve" read its start off a Nelson-Aalen curve, which an
+# interval-censored response (Shape B) does not have: its rows have no event time.
+# The fits then start from the neutral start theta0 <- NULL gives, as when the
+# curve cannot be read, filled the way the Starting values section fills it.
+if (!is.null(start_reading) && !"status" %in% names(resp)) {
+  warning("theta0 <- \"curve\" read the start off the Nelson-Aalen cumulative hazard, which is not the cumulative ",
+          "hazard of an interval-censored response. The fits start from the neutral start theta0 <- NULL gives ",
+          "instead; write theta0 with hz_theta() to choose one.", call. = FALSE)
+  start_reading <- NULL
+  theta0_specified <- hvtiRtemplates:::.hm_model_start(phases)[theta_names]
+  .filled <- fill_fixed(theta0_specified, phases)
+  theta0 <- .filled$theta
+  held_values <- .filled$held
+}
 n_fitted <- if ("status" %in% names(resp)) {
   sum(resp$status == 1, na.rm = TRUE)
 } else {

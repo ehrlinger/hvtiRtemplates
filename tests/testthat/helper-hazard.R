@@ -229,7 +229,8 @@ hz_probe_env <- function(.local_envir = parent.frame()) {
   env <- new.env(parent = globalenv())
   # Its setup chunk finds a study from env$.root, so there is one, with no data read.
   env$.root <- hazard_study(.local_envir = .local_envir)
-  hazard_run("hz", c("set", "edit-study-choices"), env)
+  # theta0 <- NULL: with no data read there is no curve for the default "curve" to read (#832).
+  hazard_run("hz", c("set", "edit-study-choices"), env, list(theta0 = NULL))
   utils::capture.output(hazard_run("hz", c("tbl-phases", "edit-start", "edit-multistart"), env))
   env
 }
