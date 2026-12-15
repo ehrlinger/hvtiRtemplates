@@ -57,9 +57,10 @@ if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
   stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
-       "and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 for hv_followup_panels()'s echo follow-up (id_col, echo_by), ",
+       "its competing events, and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"),
+       " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
@@ -216,8 +217,32 @@ EVENTS <- list()
 # EDIT: NULL draws no echoes. Name the column holding each patient's echo
 # interval in years, such as "iv_echo" from a JOIN reduced to one echo per
 # patient, to mark it on every panel with a gray tick. A patient with no echo
-# (NA) gets no tick.
+# (NA) gets no tick. ECHO_TIME below draws the ticks too; set one, not both.
 ECHO <- NULL
+
+# EDIT: NULL, or the echo dataset _study.yml registers, one row per echo. It is
+# read on its own, so the cohort above stays one row per patient, and it gives
+# the echo follow-up section every echo rather than the last.
+ECHO_DATA <- NULL
+# EDIT: rows of ECHO_DATA to keep, dplyr::filter() style, such as the
+# transthoracic echoes alone, or NULL for all. An echo type the analysis will
+# not use makes echo follow-up look better than it is.
+ECHO_WHERE <- NULL
+# EDIT: the echo interval in years from the operation: a column of ECHO_DATA
+# when it is set, otherwise of the cohort (each patient's last echo). NULL
+# draws no echo follow-up section.
+ECHO_TIME <- NULL
+# EDIT: with no ECHO_DATA, the cohort column holding each patient's echo count,
+# for the echoes-per-patient figure; NULL draws no count figure. Ignored with
+# ECHO_DATA, where the count is derived.
+ECHO_COUNT <- NULL
+# EDIT: NULL, or the name of one EVENTS entry, such as "reop". Its outcome
+# colors the echo figures, and an echo after that event is dropped, because it
+# measures the new valve; an echo on the event day is kept.
+ECHO_BY <- NULL
+# EDIT: TRUE draws each patient's percentage of potential follow-up, per panel
+# and for echo, for the patients still alive with no event.
+POTENTIAL <- FALSE
 
 # EDIT: point transparency. 0.5 lets a dense cohort read as a distribution
 # rather than a blob; raise it for a small one.
@@ -292,6 +317,23 @@ dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
+```
+
+```{r}
+#| label: echo-data
+# unnumbered: reads the echo dataset; the echo follow-up section reports it
+# Read on its own and long, one row per echo; hv_followup_panels() matches each
+# echo to its patient through ID. ECHO_TIME then names a column of the echo
+# dataset; without ECHO_DATA it names a cohort column, the per-patient route.
+echo_data <- NULL
+if (!is.null(ECHO_DATA)) {
+  if (is.null(ECHO_TIME)) stop("ECHO_DATA is set; name its echo interval column in ECHO_TIME.", call. = FALSE)
+  echo_job <- hvtiRtemplates::read_job_data(.cfg, dataset = ECHO_DATA, where = ECHO_WHERE, id_col = ID,
+                                            key_cols = NULL)
+  echo_data <- echo_job$data
+  .provenance_data <- c(.provenance_data, list(echo_job$provenance))
+}
+echo_given <- !is.null(ECHO_TIME)
 ```
 
 ```{r}
@@ -458,11 +500,17 @@ itself.
 # do not depend on the figure, so the refusal is reported where the figure would
 # be, and the render carries on. It is also raised as a warning, so a console
 # render says so too.
+if (!is.null(ECHO) && !is.null(ECHO_TIME)) {
+  stop("Set ECHO for the gray ticks alone, or ECHO_TIME for the echo follow-up section, which draws them too; ",
+       "not both.", call. = FALSE)
+}
 panel_counts <- list()
 fp <- tryCatch(
   hvtiPlotR::hv_followup_panels(dc_data, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
                                 panels = PANELS, events = EVENTS, close_date = CLOSE_DATE,
-                                echo_time_col = ECHO),
+                                echo = echo_data, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
+                                echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
   error = function(e) e
 )
 figure_drawn <- !inherits(fp, "error")
@@ -723,7 +771,10 @@ if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
     .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
-                                                  close_date = close_date, echo_time_col = ECHO),
+                                                  close_date = close_date,
+                                                  echo = echo_data, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                                  id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
+                                                  echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
                     error = function(e) e)
     if (inherits(.gp, "error")) group_refused <- c(group_refused, .lv) else group_plots[[.lv]] <- plot(.gp, alpha = ALPHA)
   }
@@ -754,7 +805,7 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
   panel_counts[[nm]] <- list(drawn = row$n_drawn, excluded = row$n_excluded)
   cat("\n### ", row$title, "\n\n", row$n_drawn, " patients drawn; ", row$n_excluded,
       " missing a column this panel needs.", sep = "")
-  if (!is.null(ECHO)) cat(" ", fp$tables$panels[[nm]]$meta$n_echo, " with an echo marked.", sep = "")
+  if (!is.null(ECHO) || echo_given) cat(" ", fp$tables$panels[[nm]]$meta$n_echo, " with an echo marked.", sep = "")
   cat("\n\n")
   # The caption key names the house colors that COLORS <- NULL draws and the
   # shapes set here, so a study that sets COLORS renames them in .key below.
@@ -785,7 +836,7 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
                          .with, collapse = ", "),
                    ", and red crosses patients who died")
   }
-  if (!is.null(ECHO)) .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo,")
+  if (!is.null(ECHO) || echo_given) .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo,")
   p <- p + labs(x = "Year of operation", y = "Follow-up (years)", color = NULL, shape = NULL) +
     theme_hv_manuscript(base_size = 12) + .axes_and_legend
   file <- save_figure(p, paste0("dc-gfup-", nm), linked = TRUE)

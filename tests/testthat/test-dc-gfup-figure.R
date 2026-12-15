@@ -59,7 +59,7 @@ refused_chunks <- function(s) {
   env$.root <- s$root
   warned <- character()
   out <- withCallingHandlers(
-    utils::capture.output(for (label in c("set", "edit-study-choices", "tbl-data", "qc", "tbl-qc-followup", "window",
+    utils::capture.output(for (label in c("set", "edit-study-choices", "tbl-data", "echo-data", "qc", "tbl-qc-followup", "window",
                                           "figures")) {
       start <- match(paste0("#| label: ", setup_label(label)), lines)  # nolint: object_usage_linter.
       end <- start + match("```", lines[-seq_len(start)])
@@ -141,7 +141,8 @@ window_table <- function(n_negative) {
   meta$n_opyrs_negative <- n_negative
   testthat::local_mocked_bindings(hv_followup_panels = function(...) list(meta = meta), .package = "hvtiPlotR")
   env <- list2env(list(dc_data = data.frame(), OPYRS = "iv_opyrs", OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = NULL,
-                       PANELS = list(), EVENTS = list()))
+                       PANELS = list(), EVENTS = list(), ID = "ccfid", ECHO = NULL, ECHO_TIME = NULL,
+                       ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE))
   eval(parse(text = chunk("window")), env)
   paste(utils::capture.output(eval(parse(text = chunk("tbl-window")), env)), collapse = "\n")
 }
@@ -170,6 +171,7 @@ test_dc_gfup_window <- function(close_date) {
   end <- start + match("```", lines[-seq_len(start)])
   env <- list2env(list(dc_data = hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3), OPYRS = "iv_opyrs",
                        OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = close_date, EVENTS = list(), ECHO = NULL,
+                       ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env$close_source
@@ -186,6 +188,7 @@ gfup_origin_window <- function(origin_year) {
   d$dt_surg <- as.Date("1990-01-01") + d$iv_opyrs * 365.2425
   env <- list2env(list(dc_data = d, OPYRS = "iv_opyrs", OPDATE = "dt_surg", ORIGIN_YEAR = origin_year,
                        CLOSE_DATE = NULL, EVENTS = list(), ECHO = NULL,
+                       ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env
@@ -245,7 +248,8 @@ gfup_drawn <- function(events, echo = NULL, colors = NULL, x_tick_by = NULL, y_t
   if (!is.null(group)) env$group_values <- factor(d[[group]])
   list2env(list(dc_data = d, EVENT = "dead", OPYRS = "iv_opyrs", OPDATE = opdate,
                 ORIGIN_YEAR = if (is.null(opdate)) 1990 else NULL, CLOSE_DATE = NULL,
-                ECHO = echo, EVENTS = events,
+                ECHO = echo, EVENTS = events, ID = "ccfid", ECHO_TIME = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
+                echo_data = NULL, echo_given = FALSE,
                 PANELS = list(all = list(status = "dead", time = "iv_dead", title = "All deaths")),
                 ALPHA = 0.5, COLORS = colors, GROUP = group, .in = NULL,
                 X_TICK_BY = x_tick_by, Y_TICK_BY = y_tick_by, LEGEND = legend,
