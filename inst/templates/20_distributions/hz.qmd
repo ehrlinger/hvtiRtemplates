@@ -223,7 +223,8 @@ phases <- list(
 # hz_theta() puts them in the order hazard() reads and takes the logs, so no
 # position is counted and no log() is written by hand. With no SAS fit to seed
 # from, theta0 <- NULL lets hazard() choose: each shape at its phase's value
-# above and each rate at 0.1. The multi-start probes then say whether it mattered.
+# above and each rate at 0.1, not the 1 hz_theta() gives a rate not named. The
+# multi-start probes then say whether the start mattered.
 # EDIT: starting values from the SAS estimates.
 theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
                                    MUL = 1, ETA = 1)

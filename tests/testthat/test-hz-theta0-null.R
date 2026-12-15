@@ -13,6 +13,11 @@ test_that("the start hz writes for theta0 <- NULL is the one hazard() builds giv
                                       fixed = c("tau", "gamma", "alpha"))
   )
   start <- hvtiRtemplates:::.hm_model_start(phases)[TemporalHazard::hzr_theta_names(phases)]
+  # The start itself, as hazard() assembles it given no theta. Two starts in one
+  # basin converge to the same estimates, so the fits below alone would not see a
+  # change to TemporalHazard's default rate.
+  own <- unlist(lapply(phases, TemporalHazard:::.hzr_phase_start), use.names = FALSE)
+  expect_equal(unname(start), own)
   fit <- function(theta) {
     suppressWarnings(TemporalHazard::hazard(survival::Surv(iv_dead, dead) ~ 1, data = d, dist = "multiphase",
                                             phases = phases, theta = theta, fit = TRUE,
