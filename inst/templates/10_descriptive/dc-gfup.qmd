@@ -353,7 +353,7 @@ if (!is.null(ECHO_DATA)) {
   # The record names the rows read and, step by step, those each condition removed: the first condition is the
   # interval filter above, the rest are ECHO_WHERE's. The echo section reports them, so none leaves unseen.
   .rec <- echo_job$record
-  .removed <- as.integer(gsub("[^0-9]", "", .rec$value[grepl("^removed ", .rec$value)]))
+  .removed <- as.integer(sub("^removed ([0-9]+).*$", "\\1", .rec$value[grepl("^removed ", .rec$value)]))
   if (length(.removed) != length(.echo_where)) stop("The echo data record does not list every ECHO_WHERE step.", call. = FALSE)
   echo_data <- echo_job$data
   # Echoes of patients outside the cohort (WHERE or ANALYSIS_SET removed them) match no patient here and are
@@ -540,6 +540,10 @@ itself.
 if (!is.null(ECHO) && !is.null(ECHO_TIME)) {
   stop("Set ECHO for the gray ticks alone, or ECHO_TIME for the echo follow-up section, which draws them too; ",
        "not both.", call. = FALSE)
+}
+if (!is.null(ECHO_BY) && is.null(ECHO_TIME)) {
+  stop("ECHO_BY needs ECHO_TIME: it splits the echo follow-up section, which ECHO alone does not draw. ",
+       "Name the echo interval in ECHO_TIME (and leave ECHO NULL).", call. = FALSE)
 }
 panel_counts <- list()
 fp <- tryCatch(
@@ -881,7 +885,10 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
                          .with, collapse = ", "),
                    ", and red crosses patients who died")
   }
-  if (!is.null(ECHO) || echo_given) .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo,")
+  if (!is.null(ECHO) || echo_given) {
+    .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo",
+                   if (!is.null(ECHO_BY)) " before any `ECHO_BY` event", ",")
+  }
   p <- p + labs(x = "Year of operation", y = "Follow-up (years)", color = NULL, shape = NULL) +
     theme_hv_manuscript(base_size = 12) + .axes_and_legend
   file <- save_figure(p, paste0("dc-gfup-", nm), linked = TRUE)
@@ -957,7 +964,9 @@ eplots <- if (figure_drawn && (echo_given || POTENTIAL)) plot(fp, alpha = ALPHA,
 .potential_panels <- setdiff(grep("^potential_", names(eplots), value = TRUE), "potential_echo")
 if (figure_drawn && POTENTIAL && length(.potential_panels)) {
   cat("\n## Percent of potential follow-up\n\nEach point is one patient: the percentage of the follow-up the close date allows ",
-      "that the patient has recorded, against year of operation.\n\n", sep = "")
+      "that the patient has recorded, against year of operation. Only censored patients are plotted, those alive (or alive ",
+      "with no event, on an event panel): unlike the Potential follow-up table above, which counts a patient who died or ",
+      "had the event as fully followed.\n\n", sep = "")
   for (nm in .potential_panels) .draw_potential(nm)
 }
 ```

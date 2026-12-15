@@ -66,6 +66,17 @@ test_that("ECHO_WHERE takes a list of conditions, as WHERE does", {
   expect_equal(env$echo_counts$where, 2L)
 })
 
+test_that("the echo counts read a step that reports missing values, so 5 removed with 2 missing counts 5", {
+  echoes <- data.frame(ccfid = c(1001L, 1001L, 1002L, 1002L, 1003L, 1003L, 1003L),
+                       iv_echo = c(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5),
+                       type = c("TEE", NA, "TEE", NA, "TEE", "TEE", "TTE"))
+  env <- echo_chunk(echoes, ECHO_WHERE = quote(type == "TTE"))
+  # type == "TTE" removes six echoes, two of them because the type is missing: "removed 6 (2 missing)"
+  expect_equal(env$echo_counts$where, 6L)
+  expect_equal(env$echo_counts$read, 7L)
+  expect_equal(nrow(env$echo_data), 1L)
+})
+
 test_that("echoes of patients outside the cohort are left out and counted, not reported as matching no patient", {
   echoes <- data.frame(ccfid = c(1001L, 1001L, 2001L, 2002L), iv_echo = c(0.5, 1.5, 0.7, 0.9))
   env <- echo_chunk(echoes, dc_data = data.frame(ccfid = 1001:1003))
@@ -97,6 +108,19 @@ gfup_chunk <- function(label) {
   end <- start + match("```", lines[-seq_len(start)])
   parse(text = lines[seq.int(start + 1L, end - 1L)])
 }
+
+test_that("ECHO_BY with the per-patient ECHO and no ECHO_TIME stops, naming ECHO_TIME", {
+  text <- function(e) paste(deparse(e), collapse = " ")
+  guards <- Filter(function(e) is.call(e) && identical(e[[1L]], as.name("if")) && grepl("ECHO_TIME", text(e)) &&
+                     grepl("stop(", text(e), fixed = TRUE), as.list(gfup_chunk("window")))
+  run <- function(...) {
+    env <- list2env(list(...))
+    for (g in guards) eval(g, env)
+  }
+  expect_error(run(ECHO = "iv_echo", ECHO_TIME = NULL, ECHO_BY = "reop"), "ECHO_BY needs ECHO_TIME")
+  expect_silent(run(ECHO = "iv_echo", ECHO_TIME = NULL, ECHO_BY = NULL))
+  expect_silent(run(ECHO = NULL, ECHO_TIME = "iv_echo", ECHO_BY = "reop"))
+})
 
 test_that("the echo summary counts patients with an echo, and the frequency table counts echoes by outcome", {
   skip_if_not_installed("hvtiPlotR", "2.8.29")
