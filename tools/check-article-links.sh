@@ -8,6 +8,8 @@
 # Usage: tools/check-article-links.sh   (from the repository root)
 
 set -u
+# Links are read from files and split into words below; a * or ? in one must not expand to file names.
+set -f
 
 SITE='ehrlinger\.github\.io/hvtiRtemplates/articles/'
 status=0
