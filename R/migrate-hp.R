@@ -403,8 +403,7 @@
   kaplans <- .sas_calls(code, "kaplan")
   kaplan_writes <- function(k) {
     out <- regmatches(tolower(k$text), regexec("\\bout\\s*=\\s*([a-z_][a-z0-9_]*)", tolower(k$text)))[[1L]]
-    c(if (length(out)) out[[2L]] else "event", "_refine_", "outtest", "s1", "nset", "basic", "basic1", "kaplan",
-      "print", "plot")
+    .sas_kaplan_writes(if (length(out)) out[[2L]] else NA_character_)
   }
   provenance <- unlist(lapply(drawn, function(d) {
     lapply(Filter(function(s) s$name == "tuple", d$statements), function(t) {

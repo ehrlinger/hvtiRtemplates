@@ -486,11 +486,17 @@
   # its %KAPLAN: a whitelist, so a RENAME= or a replacement dataset declines as surely as an assignment.
   x <- shared("TUPLE X=", tuple_arg("x"))
   assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
-  lower <- tolower(paste(.sas_mask_comments(code), collapse = "\n"))
+  # Read with comments and string literals masked, offsets kept: a quoted "data ..." would otherwise split a
+  # step, and a title's "(%)" read as a macro.
+  lower <- tolower(.sas_mask_strings(paste(.sas_mask_comments(code), collapse = "\n")))
   # A %PLOT call draws and writes no data, so the other plot calls are blanked before the span is read.
   for (other in found) substr(lower, other$from, other$to) <- strrep(" ", other$to - other$from + 1L)
+  # Only a %KAPLAN call whose OUT= is the plotted dataset made it, so only one starts the span; a later call
+  # writing elsewhere (OUT= left at EVENT, say) is blanked rather than taken for a fresh start.
+  writes_outs <- vapply(calls, function(call) outs %in% .sas_kaplan_writes(unname(call$args["out"])), logical(1L))
+  for (k in calls[!writes_outs]) substr(lower, k$start, k$end) <- strrep(" ", k$end - k$start + 1L)
   why <- if (is.null(time)) NULL else unlist(lapply(drawn, function(d) {
-    before <- kaplan_end[kaplan_end < d$from]
+    before <- kaplan_end[writes_outs & kaplan_end < d$from]
     if (!length(before)) return("a %PLOT call comes before any %KAPLAN")
     if (grepl(assigns, substr(lower, max(before) + 1L, d$from - 1L))) return("a step assigns the INTERVAL= variable")
     .sas_unchanged(lower, outs, tolower(time), max(before) + 1L, d$from - 1L)

@@ -551,3 +551,33 @@ test_that("ac carries no axis or title unless the plotted dataset provably reach
   # The house pattern, set plout; if dead; cum_surv=cum_surv*100;, still migrates.
   expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-plot-max"))
 })
+
+test_that("ac's units check sees a libref, looks past quoted text, and starts at the %KAPLAN that made the data", {
+  # Adversarial review of 011490c8. Each `between` sits after the %KAPLAN call and before the %PLOT.
+  migrates <- function(between) {
+    job <- ac_plot_job()
+    job[[2L]] <- between
+    out <- ac_migrate(job)
+    c(axis = ac_migrated(out$job, "ac-plot-max"), title = ac_migrated(out$job, "ac-x-label"))
+  }
+  declined <- c(axis = FALSE, title = FALSE)
+  # P1: a libref-qualified DATA step was never examined.
+  expect_identical(migrates("data work.plout; set work.plout; iv_dead=iv_dead*12; run;"), declined)
+  expect_identical(migrates("data work.plout; set work.plout; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  expect_identical(migrates("data work.plout; set other; run;"), declined)
+  # P1: "data ..." or "proc ..." inside a string split the step, hiding the rescale after it.
+  expect_identical(migrates("data plout; set plout; src=\"data from km\"; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  expect_identical(migrates("data plout; set plout; src='proc lifetest'; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  # P2: a later %KAPLAN without OUT= (it writes EVENT) restarted the span past the rescale.
+  expect_identical(migrates(paste("data plout; set plout; iv_dead=iv_dead*12; run;",
+                                  "%kaplan(in=built, interval=iv_dead, event=dead, plots=0);")), declined)
+  # P2: a % in a title is text, not a macro, and the steps that leave the time alone still migrate.
+  kept <- c(axis = TRUE, title = TRUE)
+  expect_identical(migrates("title 'Survival (%)';"), kept)
+  expect_identical(migrates("title \"Freedom from death (%)\";"), kept)
+  expect_identical(migrates("data work.plout; set work.plout; if dead; run;"), kept)
+  expect_identical(migrates("data plout; set plout; if dead; run;"), kept)
+})

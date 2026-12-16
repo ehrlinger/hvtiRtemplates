@@ -386,3 +386,22 @@ test_that("hp carries no time axis unless each plotted dataset reaches %PLOT unc
   out <- hp_migrate(c(two_grids, "data p_plot; set p_plot; ssurviv=ssurviv*100; run;", plots))
   expect_identical(hp_choices(out$job)$X_MAX, 24)
 })
+
+test_that("hp's units check sees a libref on the plotted dataset", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Adversarial review of 011490c8: a libref-qualified DATA step was never examined.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data work.p_plot; set work.p_plot; years=years*12; run;"))
+  expect_true(declines("data work.p_plot; set other; run;"))
+  expect_true(declines("data work.p_plot; set work.p_plot(obs=10); years=years*12; run;"))
+  expect_true(declines("proc sql; create table work.p_plot as select years*12 as years from p_plot; quit;"))
+  # Quoted text is masked, so neither a step nor an OUT= hides in a string.
+  expect_true(declines("data p_plot; set p_plot; src=\"data from model\"; years=years*12; run;"))
+  expect_true(declines("data p_plot; set p_plot; years=years*12; run; title 'see out=p_plot';"))
+  # WORK. is the dataset itself, so a step that leaves YEARS alone keeps the axis, as does a title's (%).
+  expect_false(declines("data work.p_plot; set work.p_plot; ssurviv=ssurviv*100; run;"))
+  expect_false(declines("title 'Survival (%)';"))
+})

@@ -580,8 +580,9 @@
 #   * PROC steps whose every mention of `dataset` is `data=dataset`, with no OUT=, BASE=, MODIFY, RENAME or
 #     APPEND (PROC SORT DATA= reorders it and is fine; PROC DATASETS MODIFY or PROC APPEND BASE= is not);
 #   * global statements such as TITLE or OPTIONS, which write no data.
-# Any macro call or reference (% or &) declines: a macro can remake anything. Returns NULL when the unit is
-# proved, or the reason it is not.
+# Any macro call or reference (% or &) declines: a macro can remake anything. The caller masks comments
+# and string literals first, keeping offsets, so a quoted "data ..." or '(%)' is neither a step nor a macro.
+# Returns NULL when the unit is proved, or the reason it is not.
 .sas_unchanged <- function(text, dataset, var, from, to) {
   if (!grepl("^[a-z_][a-z0-9_]*$", dataset) || !grepl("^[a-z_][a-z0-9_]*$", var)) {
     return("the plotted dataset or variable is not a plain name")
@@ -589,8 +590,14 @@
   if (to < from) return(NULL)
   span <- substr(text, from, to)
   if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
-  if (grepl(paste0("\\bout\\s*=\\s*", dataset, "\\b"), span)) return(paste("another step writes", dataset, "again"))
-  if (grepl(paste0("\\btable\\s+", dataset, "\\b"), span)) return(paste("PROC SQL makes", dataset))
+  # The dataset as a step may name it: bare, or after any libref (work.p_plot is p_plot), so a writer cannot
+  # hide behind a libref. Only bare or WORK. is the dataset itself where a step must read or write just it.
+  any_lib <- paste0("(?:[a-z_][a-z0-9_]*\\.)?", dataset)
+  own <- paste0("(?:work\\.)?", dataset)
+  if (grepl(paste0("\\bout\\s*=\\s*", any_lib, "\\b"), span, perl = TRUE)) {
+    return(paste("another step writes", dataset, "again"))
+  }
+  if (grepl(paste0("\\b(table|into)\\s+", any_lib, "\\b"), span, perl = TRUE)) return(paste("PROC SQL makes", dataset))
   starts <- gregexpr("\\b(data|proc)\\s+[a-z_]", span, perl = TRUE)[[1L]]
   if (starts[[1L]] == -1L) return(NULL)
   bounds <- c(starts, nchar(span) + 1L)
@@ -599,7 +606,7 @@
     step <- substr(span, bounds[[i]], bounds[[i + 1L]] - 1L)
     if (startsWith(step, "proc")) {
       if (!grepl(mention, step, perl = TRUE)) next
-      as_input <- gsub(paste0("\\bdata\\s*=\\s*", dataset, "\\b"), " ", step, perl = TRUE)
+      as_input <- gsub(paste0("\\bdata\\s*=\\s*", any_lib, "\\b"), " ", step, perl = TRUE)
       if (grepl(mention, as_input, perl = TRUE) || grepl("\\b(out|base)\\s*=|\\b(modify|rename|append)\\b", step, perl = TRUE)) {
         return(paste("a PROC step may modify", dataset, "in place"))
       }
@@ -607,15 +614,25 @@
     }
     head_end <- regexpr(";", step, fixed = TRUE)
     head <- if (head_end > 0L) substr(step, 1L, head_end) else step
-    if (!grepl(paste0("(\\s|^)", dataset, "(\\s|\\(|;|$)"), sub("^data", "", head))) next
+    # A DATA step that names the dataset anywhere in its head, with or without a libref, is examined.
+    if (!grepl(mention, sub("^data", "", head), perl = TRUE)) next
     body <- if (head_end > 0L) substr(step, head_end + 1L, nchar(step)) else ""
-    plain_head <- grepl(paste0("^data\\s+", dataset, "\\s*;$"), head)
+    plain_head <- grepl(paste0("^data\\s+", own, "\\s*;$"), head, perl = TRUE)
     reads <- regmatches(body, gregexpr("\\b(set|merge|update|modify)\\b[^;]*;", body, perl = TRUE))[[1L]]
-    reads_itself <- length(reads) == 1L && grepl(paste0("^set\\s+", dataset, "\\s*;$"), reads[[1L]])
+    reads_itself <- length(reads) == 1L && grepl(paste0("^set\\s+", own, "\\s*;$"), reads[[1L]], perl = TRUE)
     if (!plain_head || !reads_itself || grepl("\\b(rename|array|input)\\b", body, perl = TRUE)) {
       return(paste("a DATA step remakes", dataset, "from another dataset, with options, or with a RENAME, ARRAY or INPUT"))
     }
     if (grepl(paste0("(^|[^a-z0-9_.])", var, "\\s*="), body, perl = TRUE)) return(paste("a DATA step assigns", var, "in", dataset))
   }
   NULL
+}
+
+# The datasets a %KAPLAN call writes, from the macro's source: its OUT= (`out`, NA for none, which is the
+# macro's default EVENT) and its scratch datasets. A caller blanks a %KAPLAN call that writes none of these
+# under the plotted dataset's name, so .sas_unchanged() does not read it as an unknown macro.
+.sas_kaplan_writes <- function(out) {
+  out <- tolower(trimws(out))
+  c(if (is.na(out) || !nzchar(out)) "event" else out, "_refine_", "outtest", "s1", "nset", "basic", "basic1",
+    "kaplan", "print", "plot")
 }
