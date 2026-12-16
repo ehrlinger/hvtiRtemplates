@@ -415,14 +415,18 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 
 # A job's install line as list(line, spec, repo, sha), spec "unknown" and repo and
 # sha NA when the install recorded no commit; NULL for a job with none, as for
-# every job scaffolded before 1.7.7.
+# every job scaffolded before 1.7.7. Only the line directly under the stamp is
+# read, so a copy elsewhere in the job, in prose or a chunk, is not taken for it.
 .read_install <- function(lines) {
-  pattern <- "^<!-- hvtiRtemplates-install: (unknown|([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{7,40})) -->$"
-  at <- grep(pattern, lines)
-  if (!length(at)) return(NULL)
-  f <- regmatches(lines[[at[[1L]]]], regexec(pattern, lines[[at[[1L]]]]))[[1L]]
+  stamp <- .read_stamp(lines)
+  if (is.null(stamp) || stamp$line >= length(lines)) return(NULL)
+  name <- "[A-Za-z0-9_][A-Za-z0-9_.-]*"
+  pattern <- paste0("^<!-- hvtiRtemplates-install: (unknown|(", name, "/", name, ")@([0-9a-f]{7,40})) -->$")
+  at <- stamp$line + 1L
+  if (!grepl(pattern, lines[[at]])) return(NULL)
+  f <- regmatches(lines[[at]], regexec(pattern, lines[[at]]))[[1L]]
   known <- f[[2L]] != "unknown"
-  list(line = at[[1L]], spec = f[[2L]], repo = if (known) f[[3L]] else NA_character_,
+  list(line = at, spec = f[[2L]], repo = if (known) f[[3L]] else NA_character_,
        sha = if (known) f[[4L]] else NA_character_)
 }
 

@@ -242,14 +242,14 @@
                  " with a text, sha256 ", substr(stamp$sha256, 1L, 12L), "..., that the archive of template texts ",
                  "does not hold.")
   if (is.na(install$sha)) {
-    return(c(paste(said, "Its install recorded no commit, as an install from a local source or a tarball does, so",
+    return(c(paste(said, "Its install line records no commit, as an install from a local source or a tarball does, so",
                    "that text can be recovered only from the copy the job was made from."), ""))
   }
   rows <- template_list()
   file <- rows$file[rows$name %in% c(stamp$template, template)][1L]
   path <- if (is.na(file)) paste0("inst/templates/<folder>/", stamp$template, ".qmd") else
     sub("^.*/templates/", "inst/templates/", file)
-  c(paste0(said, " It was scaffolded from ", install$spec, ". When that commit is not on main, as for an install ",
+  c(paste0(said, " Its install line records ", install$spec, ". When that commit is not on main, as for an install ",
            "from a branch or a pull request, its text was never archived; git still has it:"), "",
     paste0("    git show ", install$sha, ":", path), "")
 }

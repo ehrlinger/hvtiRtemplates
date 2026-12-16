@@ -1010,10 +1010,15 @@ test_that("add_job() records the commit hvtiRtemplates was installed from on a l
 test_that("an install that recorded no commit is stamped unknown, and an old job has no install line", {
   line <- hvtiRtemplates:::.install_stamp(NA_character_)
   expect_identical(line, "<!-- hvtiRtemplates-install: unknown -->")
-  expect_identical(hvtiRtemplates:::.read_install(c("x", line))[c("line", "spec", "repo", "sha")],
-                   list(line = 2L, spec = "unknown", repo = NA_character_, sha = NA_character_))
   old <- c("---", "title: x", "---", "", paste0("<!-- hvtiRtemplates: nb.boostmtree 1.5.0 sha256:", strrep("a1", 32L), " -->"))
+  expect_identical(hvtiRtemplates:::.read_install(c(old, line))[c("line", "spec", "repo", "sha")],
+                   list(line = 6L, spec = "unknown", repo = NA_character_, sha = NA_character_))
   expect_null(hvtiRtemplates:::.read_install(old))
+  # Only the line under the stamp is read: a copy further down, or a name that is not a repository's, is not.
+  known <- paste0("<!-- hvtiRtemplates-install: ehrlinger/hvtiRtemplates@", strrep("ab", 20L), " -->")
+  expect_null(hvtiRtemplates:::.read_install(c(old, "", known)))
+  expect_null(hvtiRtemplates:::.read_install(c(old, sub("ehrlinger/", "../", known, fixed = TRUE))))
+  expect_null(hvtiRtemplates:::.read_install(c(old, sub("ehrlinger/", "-x/", known, fixed = TRUE))))
   expect_identical(hvtiRtemplates:::.read_stamp(c(old, line)), hvtiRtemplates:::.read_stamp(old))
 })
 
@@ -1031,7 +1036,7 @@ test_that("a job whose template text the archive lacks names its install commit 
   writeLines(append(lines, "d_extra <- 1", after = i), job)
   report <- readLines(upgrade_report(upgrade_job(job, open = FALSE)))
   expect_true(any(grepl("is not known", report)))
-  expect_true(any(grepl(paste0("It was scaffolded from ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
+  expect_true(any(grepl(paste0("Its install line records ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
   expect_true(any(grepl(paste0("^    git show ", sha, ":inst/templates/.*\\.qmd$"), report)))
   # Without the install line, as for a job scaffolded before 1.7.7, the report is as it was.
   job2 <- add_job("dc", "cohort2", "eda", root = root, qualifier = "general")
@@ -1042,5 +1047,5 @@ test_that("a job whose template text the archive lacks names its install commit 
   writeLines(append(lines, "d_extra <- 1", after = i), job2)
   report <- readLines(upgrade_report(upgrade_job(job2, open = FALSE)))
   expect_true(any(grepl("is not known", report)))
-  expect_false(any(grepl("git show|scaffolded from|archive of template texts", report)))
+  expect_false(any(grepl("git show|install line|archive of template texts", report)))
 })
