@@ -598,7 +598,9 @@
     return(paste("another step writes", dataset, "again"))
   }
   if (grepl(paste0("\\b(table|into)\\s+", any_lib, "\\b"), span, perl = TRUE)) return(paste("PROC SQL makes", dataset))
-  starts <- gregexpr("\\b(data|proc)\\s+[a-z_]", span, perl = TRUE)[[1L]]
+  # A step starts only where a statement does: a variable named PROC or DATA (if proc then ...; keep data ...)
+  # is not a step, and splitting there would leave the rest of the step unread.
+  starts <- gregexpr("(?:^|;)\\s*\\K(data|proc)\\s+[a-z_]", span, perl = TRUE)[[1L]]
   if (starts[[1L]] == -1L) return(NULL)
   bounds <- c(starts, nchar(span) + 1L)
   mention <- paste0("(^|[^a-z0-9_])", dataset, "($|[^a-z0-9_])")
@@ -614,8 +616,8 @@
     }
     head_end <- regexpr(";", step, fixed = TRUE)
     head <- if (head_end > 0L) substr(step, 1L, head_end) else step
-    # A DATA step that names the dataset anywhere in its head, with or without a libref, is examined.
-    if (!grepl(mention, sub("^data", "", head), perl = TRUE)) next
+    # A DATA step that names the dataset in its head, bare or as WORK., is examined; perm.p_plot is another dataset.
+    if (!grepl(paste0("(^|[^a-z0-9_.])", own, "($|[^a-z0-9_])"), sub("^data", "", head), perl = TRUE)) next
     body <- if (head_end > 0L) substr(step, head_end + 1L, nchar(step)) else ""
     plain_head <- grepl(paste0("^data\\s+", own, "\\s*;$"), head, perl = TRUE)
     reads <- regmatches(body, gregexpr("\\b(set|merge|update|modify)\\b[^;]*;", body, perl = TRUE))[[1L]]

@@ -581,3 +581,16 @@ test_that("ac's units check sees a libref, looks past quoted text, and starts at
   expect_identical(migrates("data work.plout; set work.plout; if dead; run;"), kept)
   expect_identical(migrates("data plout; set plout; if dead; run;"), kept)
 })
+
+test_that("ac's units check splits steps only at statement starts", {
+  # Review of #845 at b100668b: a variable named PROC split the step, so the rescale after it went unread.
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; if proc then delete; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  # A step writing perm.plout leaves the WORK dataset the %PLOT reads alone.
+  job[[2L]] <- "data perm.plout; set plout; run;"
+  out <- ac_migrate(job)
+  expect_true(ac_migrated(out$job, "ac-plot-max"))
+})

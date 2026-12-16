@@ -405,3 +405,15 @@ test_that("hp's units check sees a libref on the plotted dataset", {
   expect_false(declines("data work.p_plot; set work.p_plot; ssurviv=ssurviv*100; run;"))
   expect_false(declines("title 'Survival (%)';"))
 })
+
+test_that("hp's units check splits steps only at statement starts", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at b100668b: a variable named PROC or DATA split the step, so the rescale after it went unread.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data p_plot; set p_plot; if proc then delete; years=years*12; run;"))
+  expect_true(declines("data p_plot; set p_plot; keep data years ssurviv hazard; years=years*12; run;"))
+  expect_false(declines("data perm.p_plot; set p_plot; run;"))
+})
