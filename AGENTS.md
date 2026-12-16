@@ -170,7 +170,7 @@ by counting assertions: revert the code and confirm the new tests go red.
   only a runner's upper-case choices. The rest of the family follows this rule for any file it
   copies into a study for the analyst to edit. Code called at render time needs no stamp:
   `renv.lock` keeps the installed commit (or the CRAN version), and the run record keeps the
-  package versions and the lockfile's hash.
+  version of each package the job's setup chunk names, and a short hash of the lockfile.
 
 ## Template naming
 
