@@ -1038,6 +1038,7 @@ test_that("a job whose template text the archive lacks names its install commit 
   expect_true(any(grepl("is not known", report)))
   expect_true(any(grepl(paste0("Its install line records ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
   expect_true(any(grepl(paste0("^    git show ", sha, ":inst/templates/.*\\.qmd$"), report)))
+  expect_true(any(grepl(paste0("^    git ls-tree -r --name-only ", sha, " \\| grep [^/]+\\.qmd$"), report)))
   # Without the install line, as for a job scaffolded before 1.7.7, the report is as it was.
   job2 <- add_job("dc", "cohort2", "eda", root = root, qualifier = "general")
   lines <- readLines(job2)

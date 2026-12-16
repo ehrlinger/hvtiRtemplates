@@ -251,7 +251,9 @@
     sub("^.*/templates/", "inst/templates/", file)
   c(paste0(said, " Its install line records ", install$spec, ". When that commit is not on main, as for an install ",
            "from a branch or a pull request, its text was never archived; git still has it:"), "",
-    paste0("    git show ", install$sha, ":", path), "")
+    paste0("    git show ", install$sha, ":", path), "",
+    "That is the template's folder in this install. If the template has moved since, find its path at that commit with:",
+    "", paste0("    git ls-tree -r --name-only ", install$sha, " | grep ", basename(path)), "")
 }
 
 # The report's lines on the merged chunks.
