@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # nb-boostmtree_explain is run here chunk by chunk, after nb-boostmtree_fit has saved its bundle.
 
 nb_effect_labels <- c("setup", "edit-study-choices", "fit", "tbl-data", "fig-importance", "importance-runs", "effects")

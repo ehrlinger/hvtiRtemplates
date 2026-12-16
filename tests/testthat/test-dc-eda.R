@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # dc-eda is rendered, not only read: its sections call hv_followup_panels(),
 # followup_check() and hv_eda_pages() at render time, and a static test would
 # pass a template whose section chunk fails. scaffold_job() is in

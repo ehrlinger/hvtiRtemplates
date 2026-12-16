@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # Run sheets: the generated "before you run" page each template gets in the
 # gallery. Design: dev/specs/2026-10-26-run-sheets-design.md.
 

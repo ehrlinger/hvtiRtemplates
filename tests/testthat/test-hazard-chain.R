@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # The hazard chain reads its data through read_job_data(). hz and ac choose the
 # rows; hm, hp and hs rebuild hz's rows from the selection its hand-off records
 # and stop when their own settings differ. dev/specs/2026-09-29-template-data-contract-design.md.

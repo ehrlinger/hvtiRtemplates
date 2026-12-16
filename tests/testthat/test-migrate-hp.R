@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # The hp converter reads a PROC HAZPRED job's prediction grids through
 # TemporalHazard's own SAS translator. Every SAS job here is synthetic and
 # written by the test.

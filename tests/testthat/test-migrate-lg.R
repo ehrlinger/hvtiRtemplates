@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # The lg converter reads a calibration job's %LOGIT and %LOGITGR calls into the
 # study choices. Every SAS job here is synthetic and written by the test.
 

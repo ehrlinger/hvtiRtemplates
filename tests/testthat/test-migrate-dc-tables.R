@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 tables_migrate <- function(root, evidence = TRUE) {
   migrate_job(
     file.path(root, "descriptive", "dc.tables.sas"), "cohort", "eda", "dc", "tables",

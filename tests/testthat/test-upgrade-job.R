@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # The one file in the job folder's _archive/ that matches, by the job's stem;
 # upgrade_job() names both files <stem>.<stamp>.
 archived <- function(job, suffix) {

@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # lp-mirror: the mirrored propensity histogram, read from a saved
 # lm-propensity_binary bundle. The design is
 # dev/specs/2026-10-11-lp-mirror-template-design.md; its section 7 lists what

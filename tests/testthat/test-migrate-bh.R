@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # The bh converter reads a %HAZBOOT call into the bh report and its runner's
 # screen settings. The runner takes its model from hz.rds and hm-selection.rds,
 # so the study's %HMMODEL is listed for review with the candidates it offered.

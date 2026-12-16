@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # One fitted study at the default choices, grown on first use and removed when the file ends: the tests that only
 # read a fit take a copy of the whole study, key and caches included, instead of growing it again, and a test that
 # rewrites the bundle or the caches leaves the shared one as it was fitted.

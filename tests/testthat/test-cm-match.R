@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("cm-match is an analyses template that add_job() scaffolds with a qualifier or by its full name", {
   expect_true(file.exists(template_path("cm", "match")))
   root <- tempfile("cm-")

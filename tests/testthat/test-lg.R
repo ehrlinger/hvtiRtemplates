@@ -1,3 +1,7 @@
+# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
+# to keep R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 # lg: the logit calibration job. The design is
 # dev/specs/2026-10-11-lg-template-design.md; its section 5 lists what these
 # tests cover. The numerical core has its own tests in test-logit-calibration.R.
