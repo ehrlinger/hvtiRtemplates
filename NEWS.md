@@ -155,6 +155,58 @@
 * `nb-boostmtree_explain` has an `N_EFFECTS` choice, 6 by default, for how many predictors the default partial-effects
   figures draw when `EFFECT_VARIABLES` is `NULL`.
 
+* `migrate_job()` carries an `ac` job's figure, not only its `%KAPLAN` variables. From the `%PLOT` call that
+  draws the `%KAPLAN` OUT= dataset it reads the axis titles (`X_LABEL`, `Y_LABEL`), where the x-axis ends
+  and its ticks (`PLOT_MAX`, `X_BREAKS`, with `RISK_TIMES` counted under the same ticks), and whether the
+  limits were drawn as lines (`CI_BAND`). A choice is read only when every such call agrees on it, and the
+  axis only when the plotted time is the `INTERVAL=` variable. Bars the SAS DATA step kept at chosen
+  events are listed in the report for `CI_TIMES`, since the source names them by patient, not by time.
+
+* `migrate_job()` carries an `ac` job's x-axis limits, ticks and title (`PLOT_MAX`, `X_BREAKS`, `X_LABEL`)
+  only when it can prove the plotted time is still `INTERVAL=` in its own unit: the `%KAPLAN` OUT= dataset
+  may pass through DATA steps that read only it and leave the time alone, and anything else (a `RENAME=`, a
+  replacement dataset, PROC SQL, another `OUT=`, a macro) leaves them for hand with a row in the report. A
+  migrated job no longer labels years "Months".
+
+* `dc-tables` shows one column more than one way in the same table. A `GROUPS` row written
+  `"nyha_pr:categorical"` (or `:continuous`, `:binary`) counts NYHA by class while a plain `"nyha_pr"`
+  row elsewhere reports its mean or median. The view is summarized from a copy, `nyha_pr__categorical`,
+  that keeps the column's values and label, and goes into the bucket it names without being listed in
+  `CONTINUOUS`, `BINARY` or `CATEGORICAL`. The copy takes the column's `value_labels.yml` and
+  `table_labels.yml` entries, so NYHA counted by class prints I to IV. `MEAN_SD` and `ORDINAL` naming the
+  column cover a copy of the matching kind, and a column that identifies patients is still refused by its
+  own name.
+* `migrate_job()` no longer refuses a `dc.tables` SAS job that prints a variable twice, under another
+  heading or as the other `vartype`, which is the usual shape of these jobs. The first appearance is a
+  plain row and each later one a view row; a third showing in one bucket is left out and listed in the
+  migration report.
+
+* `rhf-explain` has a new section, *Observed against expected*. Patients at risk at a landmark (`OE_LANDMARK`, 0 by
+  default) are ranked by the forest's out-of-bag hazard into `OE_GROUPS` groups (4). The section draws their observed
+  Kaplan-Meier survival, their deaths observed and expected by the forest added up through follow-up, and the
+  predicted against the observed hazard in follow-up bands (`OE_EDGES`, or `OE_BANDS` bands holding about equal
+  numbers of deaths, each edge moved to the nearest grid time with at least 10 of every group at risk), with a table
+  of the numbers. Expected deaths are the hazard times time at risk, so the check needs no future predictor values.
+  The forest gives no hazard for the stretch of the segment a patient dies or is censored in, so that stretch is
+  scored with the patient's out-of-bag hazard in the segment before, and the section reports how much time was scored
+  that way and how much had no hazard at all. Only patients already in follow-up at the landmark are ranked, so
+  delayed entry adds no time before it. Each figure's curves stop once fewer than 10 of a group remain at risk, and
+  show no death with fewer at risk; the table counts every death. The calibration paragraph points to the section,
+  with its numbers corrected for that stretch: within about 10% over the first year, then 1.7 and 2.5 times the deaths
+  observed.
+* `rhf-fit` and `rhf-explain` open with an explanation of the method, shown with the reading notes:
+  - **fit:** how a random hazard forest works, covering its data, trees, time grid and tree size;
+  - **explain:** what the forest estimates, why a forest on laboratory values gives no predicted survival curve, and
+    the order of the report.
+
+  `rhf-fit`'s *Does the forest work?* now says that out-of-bag risk does not check ranking or calibration, and points
+  to `rhf-explain`.
+
+* `migrate_job()` carries an `hp` job's figure axes from its `%PLOT` calls, not only its prediction grids: the
+  time axis's end and ticks (`X_MAX`, `X_BREAKS`) when every call agrees and plots time in years, and the
+  top of the hazard axis (`HAZ_Y_MAX`) from the hazard figure. Error bars the SAS DATA step placed at
+  chosen events are listed in the report for `CI_TIMES`.
+
 # hvtiRtemplates 1.7.5
 
 * A render that stops on an error in a chunk, such as a `guard_long_fit()` refusal, no longer ends in
