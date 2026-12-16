@@ -54,6 +54,10 @@ start/stop model: a patient has a covariate row per segment, and SAS has no
 horizon prediction for a time-varying model to follow. This job stops on a
 model that is not start/stop, for which `hs-setup` is the job.
 
+**More.** The package site's article on the hazard templates says what each
+section of the `hs` reports shows and how the two scores differ:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the

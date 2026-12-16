@@ -49,6 +49,7 @@ articles:
       - articles/method-rhf
       - articles/method-rf
       - articles/method-vp
+      - articles/method-hazard
       - articles/method-nb
   - title: Reference
     contents:

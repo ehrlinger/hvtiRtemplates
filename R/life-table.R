@@ -38,8 +38,9 @@
 #' arithmetic, Greenwood's formula on the weighted counts, so a migrated job
 #' reproduces the SAS numbers; that formula reads the weights as patients and
 #' is not a robust variance. The limits therefore depend on the weights'
-#' scale: weights summing to fewer than the patients, as an ATM matching
-#' weight of at most 1 does, widen them, and more narrow them. Fractional
+#' scale: scaling every weight up narrows them and scaling every weight down
+#' widens them, but the weights' sum alone does not say which way they move
+#' against the unweighted limits, since where the weight falls matters too. Fractional
 #' weights warn once a session to say so. A weight of zero counts for
 #' nothing: its rows are dropped before the fit, where `%KAPLAN` counted a
 #' row with `EVENT=0` and `RCENSOR=0` as one censored patient. A stratum, or
@@ -307,8 +308,9 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
     if (any(wt != round(wt))) {
       rlang::warn(paste0(
         "`", weight, "` holds fractional case weights, summing to ", format(signif(sum(wt), 4)), " over ", length(wt),
-        " patients. The confidence limits read each weight as that many patients, as %KAPLAN did: weights summing to ",
-        "fewer than the patients widen them, and more narrow them. The estimates do not depend on the scale."
+        " patients. The confidence limits read each weight as that many patients, as %KAPLAN did, so they depend on ",
+        "the weights' scale: scaling every weight up narrows them and scaling every weight down widens them, but the ",
+        "weights' sum alone does not say which way they move. The estimates do not depend on the scale."
       ), .frequency = "once", .frequency_id = paste0("hvtiRtemplates_fractional_weights_", weight))
     }
   }

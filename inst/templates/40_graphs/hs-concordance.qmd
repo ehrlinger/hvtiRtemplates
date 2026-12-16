@@ -56,6 +56,11 @@ log-rank test. That is the p-value no pair of curves gives. With a single model
 it is the whole job: a cohort scored through a model fitted on another cohort,
 `GROUP` left `NULL`, and the decision section deleted.
 
+**More.** The package site's article on the hazard templates says what each
+section of the `hs` reports shows, and when the observed against expected test
+can be read:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 The design, with the three studies it was drawn from and the failures each
 guard below exists for, is in
 `hvtiRtemplates:dev/specs/2026-09-30-hs-concordance-design.md`; the test and
