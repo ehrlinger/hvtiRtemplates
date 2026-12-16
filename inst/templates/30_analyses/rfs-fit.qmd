@@ -648,7 +648,8 @@ exactly, but they do not share a floor.
 
 - **Jaccard**: the same top variables, in any order, from 0 to 1.
   `r hvtiRtemplates:::.jaccard_steps(.learning_k)`
-- **Kendall tau**: the same order, from -1 through 0, no better than chance, to 1.
+- **Kendall tau**: the same order, over every variable in either top set, from -1 to 1; at or below 0 the order
+  is no better than chance.
 
 ```{r}
 #| label: tbl-learning
@@ -692,12 +693,12 @@ save_figure(.fig, "rfs-fit-learning-error")
 .fig
 ```
 
-**Reading the curve.** Read the agreement at the whole cohort, and whether the line is still rising there: a
-cohort whose error has flattened can still give a ranking that a second cohort of the same size would not
-reproduce. The 0.8 is a reference point, not a threshold this job enforces. Agreement above one half, and at the
-whole-cohort bootstrap, is optimistic, because those refits share most of their patients. The bootstrap's events
-are the cohort's, the number expected in each draw. `r .learning_note` With `r LEARNING_TOP_K` or fewer predictors
-the job compares the top one fewer than there are.
+**Reading the curve.** Read the agreement at the whole cohort, and whether the line is still rising there: a cohort
+whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. An
+agreement of 0.8 is a reference point for a stable ranking, not a threshold this job enforces. Agreement above one
+half, and at the whole-cohort bootstrap, is optimistic, because those refits share most of their patients. The
+bootstrap's events are the cohort's, the number expected in each draw. `r .learning_note` With `r LEARNING_TOP_K`
+or fewer predictors the job compares the top one fewer than there are.
 
 ```{r}
 #| label: learning-verdict
