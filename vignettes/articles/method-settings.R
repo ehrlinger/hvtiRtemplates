@@ -25,7 +25,11 @@ method_settings <- function(prefix, qualifier) {
       last <- pd$line2[pd$id == id]
       next
     }
-    note <- comments$text[comments$line1 > last & comments$line1 < first]
+    # The comment that describes a setting is the block directly above it: one separated by a blank line belongs to
+    # what comes before, such as a commented-out alternative setting.
+    blank <- which(!nzchar(trimws(body[seq_len(first - 1L)])))
+    top <- max(c(last, blank[blank > last]))
+    note <- comments$text[comments$line1 > top & comments$line1 < first]
     if (length(note)) {
       # A line indented past "# " is a code example, such as "#   WHERE <- quote(age >= 18)": it is left out, and
       # the colon that introduced it ends the sentence.
@@ -43,7 +47,7 @@ method_settings <- function(prefix, qualifier) {
       if (grepl("^[a-z]+\\b", about) && !grepl("^[a-z]+[A-Z]", about)) {
         substr(about, 1L, 1L) <- toupper(substr(about, 1L, 1L))
       }
-    } else if (any(!nzchar(trimws(body[seq_len(first - 1L)][-seq_len(last)])))) {
+    } else if (top > last) {
       # A comment covers the settings directly under it, such as START, STOP and EVENT; a blank line ends it.
       stop(prefix, "-", qualifier, ": ", name, " has no comment above it to describe it.")
     }
