@@ -996,6 +996,26 @@ test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives
   expect_equal(band$upper[!is.na(at)], lt$cl_upper[at[!is.na(at)]])
 })
 
+test_that("a weighted band starts at [1, 1] when an event falls at time zero, and holds its curve", {
+  # Post-merge review of #844: the curve's time-0 start row matched the life table's time-0 row, whose limits are
+  # after the time-0 event, so the band before that event did not contain its own curve.
+  skip_ac()
+  local_child_chunks()
+  withr::local_options(rlib_warning_verbosity = "quiet")
+  d <- ac_cohort()
+  d$w <- 1
+  env <- ac_run(d, list(CASE_WEIGHT = "w"))
+  d[[1L, env$TIME]] <- 0
+  d[[1L, env$EVENT]] <- 1
+  env <- ac_run(d, list(CASE_WEIGHT = "w"))
+  band <- env$km_figure()[[1]]$data
+  start <- band$time == 0 & band$surv == 1
+  expect_true(any(band$time == 0 & band$surv < 1))
+  expect_identical(sum(start), 1L)
+  expect_identical(c(band$lower[start], band$upper[start]), c(1, 1))
+  expect_true(all(band$lower <= band$surv + 1e-12 & band$surv <= band$upper + 1e-12))
+})
+
 test_that("a weighted job says the patients of weight 0 are left out of the analysis counts", {
   skip_ac()
   local_child_chunks()

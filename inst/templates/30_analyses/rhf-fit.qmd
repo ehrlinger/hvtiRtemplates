@@ -237,25 +237,15 @@ FIGURES <- NULL
 ```{asis, echo = isTRUE(.job$show_guide)}
 ## How a random hazard forest works
 
-**The data.** One row for each interval of a patient's follow-up, with its start, stop and event. A predictor may take
-a new value in each interval, so a laboratory value measured through follow-up enters as it changes. A patient with an
-event has it on their last interval.
+**The rows.** One row for each interval of a patient's follow-up, so a predictor such as a laboratory value enters as
+it changes. Every check of the forest uses its out-of-bag patients, those a tree was not grown on.
 
-**The trees.** Each tree is grown on a sample of the patients. It splits intervals on predictor values, so a patient
-can move from one leaf to another as a predictor changes. Each leaf estimates a hazard over follow-up from the events
-and the time at risk of the intervals in it, and the forest averages its trees. The patients a tree was not grown on
-are its out-of-bag patients, and every check of the forest uses them.
+**The right-end rule.** The hazard is constant within each segment of a time grid built from the event times, and a
+segment's hazard uses the predictors at its right end. Late segments are wide, so one hazard covers a long stretch.
+A value between two grid times can shape the trees without reaching that patient's own predicted hazard.
 
-**The time grid.** The hazard is estimated on a grid of follow-up times built from the event times, and is constant
-within each segment of the grid. A patient's predicted hazard in a segment uses the predictor values at the segment's
-right end. Late in follow-up, where events are sparse, segments are wide, so one hazard is applied across a long
-stretch of time. A patient who dies or is censored partway through a segment has no predictor values at its right end,
-so the forest gives that last stretch no out-of-bag hazard; `rhf-explain` says how it handles that when it checks
-calibration. In a test on simulated data the trees' splits read the predictors over the whole path, so a value
-between two grid times can shape the trees without reaching that patient's own predicted hazard.
-
-**Tree size.** The number of leaves in each tree, the setting a hazard forest is most sensitive to. This job chooses
-it by out-of-bag risk unless `TREESIZE` gives a number.
+**Tree size.** The setting a hazard forest is most sensitive to. This job chooses it by out-of-bag risk unless
+`TREESIZE` gives a number.
 
 **What this job does not tell you.** Whether the forest ranks patients well, whether its hazard is the right size,
 and which predictors it relies on. Those are the `rhf-explain` job in this set. That report also says why a forest on
@@ -543,9 +533,8 @@ times the smaller of 30 and a fifth of the patients, so it never passes 90 and a
 there may mean a larger forest would do better. Set `TREESIZE` to a number by hand
 and compare. A flat curve: tree size hardly matters here, and the forest may be finding little signal.
 
-**Method.** `tune.treesize.rhf()` runs a golden-section search for the tree size, from a lower bound up to an upper
-bound set by the number of patients. It scores each size it tries by out-of-bag risk, the loss on the patients each tree
-did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this figure is not drawn.
+**Method.** `tune.treesize.rhf()` scores each size it tries by out-of-bag risk; lower is better. When `TREESIZE` is a
+number the search is skipped and this figure is not drawn.
 :::
 ```
 

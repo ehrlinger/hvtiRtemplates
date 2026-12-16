@@ -111,7 +111,7 @@ those first. It deliberately does not say whether the forest is any good; that i
 | Section | What it answers | What to look at |
 |---|---|---|
 | Study choices | Which rows, patient identifier, predictors and forest size. | Every `EDIT:` line. An unedited job refuses to render rather than fit the placeholder columns. |
-| How a random hazard forest works | Intervals, out-of-bag trees, the time grid, tree size. | The right-end rule: a segment's hazard uses the predictors at its right end. |
+| How a random hazard forest works | The rows, the out-of-bag patients, the time grid, tree size, in brief; this article has the detail. | The right-end rule: a segment's hazard uses the predictors at its right end. |
 | Cohort | What was read, from which checksummed file, with which selection. | Row and patient counts. Identifier and text columns are refused or converted here. |
 | Cleanup before the fit | Caps on implausible tails; overlap, empty-interval and missing-predictor checks. | A repair marks the report a draft, and a final render refuses it. Fix the dataset build instead. |
 | Cleanup: look-ahead screen | Do final intervals change predictors far more often among events than among censored patients? | A large excess suggests values recorded at the event were moved back onto a short last interval. Check when each value became available before calling it leakage. |

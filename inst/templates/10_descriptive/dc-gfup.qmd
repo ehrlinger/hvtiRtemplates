@@ -1260,6 +1260,25 @@ if (figure_drawn && (echo_given || POTENTIAL)) {
   }
   .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(.drawn, "echo and potential follow-up figures",
                                                                     check = "drawn")))
+  # Each of these figures places its patients at their decimal operation year, as the panels do, and draws fewer
+  # of them, so a year crowded on the panels can hold one patient here. hvtiPlotR draws the echo triangle from the
+  # echo table, the count figures from its rows with a count, and each potential figure from its panel's rows, each
+  # at the origin plus that patient's operation interval; the calendar years are counted over those same rows.
+  .years_of <- function(opyrs, figure) {
+    .op <- as.Date(paste0(fp$meta$origin_year, "-01-01")) + opyrs * 365.2425
+    .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(fp$meta$opyrs_col, ", ", figure))
+    hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
+  }
+  .et <- fp$tables$echo
+  if (!is.null(eplots$echo) && !is.null(.et)) .found <- c(.found, list(.years_of(.et$opyrs, "echo triangle")))
+  if (!is.null(eplots$echo_count) && !is.null(.et)) {
+    .found <- c(.found, list(.years_of(.et$opyrs[!is.na(.et$n_echo)], "echo count")))
+  }
+  for (.nm in grep("^potential_", names(eplots), value = TRUE)) {
+    .panel <- sub("^potential_", "", .nm)
+    .pt <- fp$tables$potential
+    .found <- c(.found, list(.years_of(.pt$opyrs[.pt$panel == .panel], paste0("potential, ", .panel))))
+  }
   cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, .found)))
 }
 ```
