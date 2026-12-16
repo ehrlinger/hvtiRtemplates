@@ -625,9 +625,10 @@ if (!is.null(MAX_UNTESTED) && length(.not_examined) > MIN_UNTESTED &&
 
 ## The dependence matrix
 
-Each row of the matrix is a variable VarPro released, and each entry is how
-strongly the column's variable helps separate the patients that row's rules
-pick out from their near-miss set, averaged over the rules.
+Each row of the matrix is a variable VarPro released: each of its rules picks
+out a group of patients and a near-miss set, and a lasso per rule asks which
+other variables separate the two. Each entry is how strongly the column's
+variable does, averaged over the rules.
 
 ```{r}
 #| label: matrix
