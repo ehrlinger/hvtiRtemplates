@@ -11,6 +11,9 @@ until that decision is made.
 That note asked which choices a template would have to make; this one makes them, names the study
 choices, and fixes the handoff.
 
+**Updated 2026-12-16** with exemplar 1b, the same study's boostmtree twin job (see "Exemplar 1b").
+It is the first exemplar of the method, not a second study, so the gate is unchanged.
+
 ## Why now
 
 `vt-eligibility`, `vt-survival_fit` and `vt-survival_explain` ship in 1.7.1 and cover a time-to-event
@@ -60,6 +63,54 @@ Three of these choices teach the design something, and the template does them di
 - **The grid runs to five years for every patient**, and so predicts past an arm's last visits wherever
   follow-up is shorter. The template stops at a horizon both arms cover, as `vt-survival_fit` does
   for RMST, and shows visit density along the grid.
+
+## Exemplar 1b, the boostmtree twin job (2026-12-16)
+
+The study then wrote the boostmtree version, which exemplar 1 was not. It is **the same study**, so it
+does not count toward the gate. It is the first job anywhere that fits boostmtree per arm and predicts
+each arm's patients under the other, so it is the first evidence for the method, where exemplar 1 was
+evidence for the shape only.
+
+It is built from three jobs, not one:
+
+- **Two `nb-boostmtree_fit` jobs**, one per arm, each selecting its arm with `WHERE`, with the same
+  predictors and settings (`M = 1000`, `NU = 0.05`, `K = 5`, `N_KNOTS = 10`, `MTRY = NULL`,
+  `K_SHADOW = 5`). Each has its own `nb-boostmtree_explain` job.
+- **One twin job**, written by the study, which reads the two saved fits and does the rest.
+
+What the twin job does, and where it departs from this design:
+
+| | exemplar 1b | this design |
+|---|---|---|
+| Full fits | made by the two `nb-boostmtree_fit` jobs and read from their saved `.rds` | made by this job |
+| Training cohort | each arm's `WHERE` cohort, every patient | the arm's eligible patients only |
+| Eligibility | limits only who is sent through the other arm's model, from a CSV of IDs | read from a `vt-eligibility` set, and limits the fits too |
+| Own-arm values | first out of bag (`predict(use.cv.flag = TRUE)`); cross-fitted since 2026-12-16 | cross-fitted |
+| Cross-fits | `FOLDS = 5` refits per arm, grown from the training rows the saved fit keeps, shadows included, each cached on its own | `FOLDS` fits per arm from the data |
+| Missing predictors | left to `na.impute`, re-imputed at each `predict()` under a fixed seed | imputed once upstream (answered 2026-12-10, gate question 8) |
+| Shadows | carried in from the fits; a patient sent through the other model brings their own arm's shuffled shadow values | none (`K_SHADOW` dropped) |
+| Horizon | default: the smaller of the two arms' 90th percentiles of visit time | inside both arms' visit times; no default |
+| Grid | 201 points over `[0, HORIZON]` | `GRID_STEP` |
+| Effect | per patient, the area between own-arm and twin curves over `[0, HORIZON]`, and that area over `HORIZON`; per visit, observed minus twin and own-arm minus twin, each modeled with a linear mixed model (natural spline in time, random intercept and slope by patient), reported time-averaged and at named times | area and mean difference per patient |
+
+Three things it teaches the design:
+
+- **Composing from `nb-boostmtree_fit` is a real alternative to fitting inside the twin job.** It
+  reuses the fit, its checks and its explain job unchanged, and leaves the twin job only the cross-fits
+  and the comparison. Its cost is that the fit cohort is the `WHERE` cohort rather than the eligible
+  one, and that the settings the refits need must agree with the full fits. The saved boostmtree
+  object keeps `M`, `nu` and `k` but not `n.knots` or `mtry` (boostmtree 2.0.15); the study's job
+  restates those two by hand. A template should read all five from the `nb-boostmtree_fit` lineage,
+  which records them (`analysis$M`, `nu`, `k`, `n_knots`, `mtry`).
+- **Out of bag reached a study before cross-fitting did,** as the 2026-12-03 note warned it would. The
+  job used `predict(use.cv.flag = TRUE)` for its own-arm values and flagged the in-bag problem itself;
+  the cross-fits were added to the study's job on 2026-12-16.
+- **Observed minus twin at each visit** is an effect this design does not offer: it compares the twin
+  with the data rather than with a second model, so no own-arm model's error is in it. It answers part
+  of gate question 2, below.
+
+The cross-fitted run had not finished when this was written; its fold-fit cost and its stopping
+iterations belong in gate question 5 once read.
 
 ## The shape of the job
 
@@ -293,7 +344,8 @@ is written.
 
 ## The gate
 
-**One exemplar is known, and it is an exemplar of the shape, not of the method.** `AGENTS.md` adds a
+**One study is known, with two exemplars: exemplar 1 of the shape and exemplar 1b of the method.**
+Both are the same study, so the gate is where it was. `AGENTS.md` adds a
 template only once two studies have exercised the shape. The template is held until a second study runs
 a per-arm twin analysis on a repeated-measures outcome, and, for this row, preferably with boostmtree.
 The `vt-boostmtree_fit` row stays `queued` in the ledger.
@@ -307,13 +359,18 @@ What the second exemplar should settle:
 2. **The effect.** Mean difference over the window, area, the difference at named times, or a slope?
    Exemplar 1 used the area. The handoff saves area and mean; a second study asking for differences at
    named times would add a column, not change the contract.
+   *Exemplar 1b (2026-12-16):* the area and its mean over the window, and also observed minus twin at
+   each visit, modeled over time. The second is the one to watch for in a second study.
 3. **The family.** Exemplar 1 is binary. A continuous or ordinal second exemplar tests `TARGET` and the
    log-scale caveat, which nothing exercises yet.
 4. **The grid and the horizon.** Is a common grid to a horizon both arms cover what the second study
    needs, or does it want each patient predicted only within their own follow-up?
 5. **The cross-fitting cost.** At the second study's size, does `FOLDS = 5` fit the session sizes the
    servers offer, or does the study need three, and does it record a leakage experiment?
+   *Exemplar 1b (2026-12-16):* runs `FOLDS = 5`. Its full-fit jobs took about 11 and 17 minutes per arm, by their file times; the
+   fold-fit times are to be read from its run.
 6. **Per-arm settings.** Does either study need `M`, `NU` or `K` to differ between arms?
+   *Exemplar 1b (2026-12-16):* no; both arms share every setting.
 7. **A minimum arm size.** The floor for the draft mark, set from two studies rather than one.
 8. **Predictors with missing values.** Imputed upstream, as exemplar 1 did, or left to the fit, which
    depends on what boostmtree supports.
@@ -322,6 +379,14 @@ What the second exemplar should settle:
    `nb-boostmtree_fit`: fill missing baseline predictors once with `randomForestSRC::impute()`,
    seeded, with `mi.qmd` through `IMPUTATION` and `IMPUTATION_USE` as the opt-in. Do not leave them
    to the fit.
+   *Exemplar 1b (2026-12-16)* leaves them to `na.impute` with a fixed seed per `predict()` call, the
+   practice the answer above advises against.
+9. **One model or two.** Exemplar 1b fits one model per arm, as this design assumes. The study plans
+   to compare it with one pooled `nb-boostmtree_fit` with the arm as a predictor, each patient predicted
+   with the arm flipped. Agreement would say the per-patient differences do not depend on the choice;
+   disagreement, with the pooled model's differences smaller, would point to its shrinking the arm
+   effect. The pooled version needs cross-fitting too, since both of a patient's predictions would come
+   from a model that saw them.
 
 ## Out of scope
 
