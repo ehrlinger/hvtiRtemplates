@@ -150,7 +150,7 @@ test_that("rhf-fit counts predictor changes on final intervals, and LOOKAHEAD = 
 
 rhf_explain_labels <- c("setup", "edit-study-choices", "forest", "tbl-data", "fig-auc-cumulative", "fig-auc-incident",
                         "tbl-auc", "observed-expected", "fig-oe-survival", "fig-oe-cumulative", "fig-oe-hazard", "tbl-oe",
-                        "curves", "fig-hazard", "fig-chf", "fig-importance", "tbl-importance")
+                        "identifiability-oe", "curves", "fig-hazard", "fig-chf", "fig-importance", "tbl-importance")
 rhf_explain_choices <- list(N_CURVES = 5, MAX_RULES_TREE = 10, MAX_TREE = 10, N_TIMES = 3, SEED = 1)
 
 test_that("rhf-explain explains the saved forest without refitting", {
@@ -175,6 +175,12 @@ test_that("rhf-explain explains the saved forest without refitting", {
   expect_lte(sum(tapply(env$oe$cumulative$observed, env$oe$cumulative$group, max)), sum(env$oe$bands$observed))
   expect_lte(sum(tapply(env$oe$cumulative$expected, env$oe$cumulative$group, max)), sum(env$oe$bands$expected) + 1e-8)
   expect_true(all(env$oe$km$at_risk >= 10))
+  # Each group's point in the hazard figure lies inside its own band, so never past the time the
+  # group keeps 10 at risk.
+  expect_gt(NROW(env$.oe_hz), 0L)
+  expect_true(all(env$.oe_hz$x >= env$.oe_hz$lo & env$.oe_hz$x <= env$.oe_hz$hi))
+  # Counting starts at the first grid time, not inside the first segment.
+  expect_gte(env$oe$landmark, env$forest$time.interest[[1L]])
   expect_true(all(is.finite(env$oe$bands$expected)) && sum(env$oe$bands$expected) > 0)
   for (p in list(ggRandomForests::gg_auct(env$forest, auct_fit = env$auc_cum), env$haz,
                  ggRandomForests::gg_rhf_importance(env$forest, importance_fit = env$imp))) {
