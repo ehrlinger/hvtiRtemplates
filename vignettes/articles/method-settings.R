@@ -27,8 +27,15 @@ method_settings <- function(prefix, qualifier) {
     }
     note <- comments$text[comments$line1 > last & comments$line1 < first]
     if (length(note)) {
-      text <- sub("^EDIT:\\s*", "", paste(sub("^#\\s*", "", note), collapse = " "))
-      sentences <- strsplit(text, "(?<=\\.)\\s+", perl = TRUE)[[1L]]
+      # A line indented past "# " is a code example, such as "#   WHERE <- quote(age >= 18)": it is left out, and
+      # the colon that introduced it ends the sentence.
+      code <- grepl("^#\\s{2,}\\S", note)
+      note <- sub("^#\\s*", "", note)
+      intro <- which(c(code[-1L], FALSE) & !code)
+      note[intro] <- sub(":\\s*$", ".", note[intro])
+      text <- sub("^EDIT:\\s*", "", paste(note[!code], collapse = " "))
+      # A sentence ends at a full stop and a space, but not inside "e.g." or "i.e.".
+      sentences <- strsplit(text, "(?<!e\\.g\\.)(?<!i\\.e\\.)(?<=\\.)\\s+", perl = TRUE)[[1L]]
       # A short first sentence, such as "Observed against expected.", says little alone, so the next one joins it.
       about <- if (nchar(sentences[[1L]]) < 50L && length(sentences) > 1L) paste(sentences[1:2], collapse = " ") else
         sentences[[1L]]
