@@ -49,6 +49,8 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # The Quarto lri renders with; move it when lri upgrades.
+          quarto-version: "1.10.19"
           extra-packages: |
             any::lintr
             local::.
@@ -87,6 +89,8 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # The Quarto lri renders with; move it when lri upgrades.
+          quarto-version: "1.10.19"
           # roxygen2 is pinned because it stamps its own version into
           # DESCRIPTION (Config/roxygen2/version), so an unpinned upgrade
           # fails this check on a version bump rather than a doc change.

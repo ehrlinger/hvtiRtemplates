@@ -51,6 +51,8 @@ jobs:
       # the templates draw with.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # The Quarto lri renders with; move it when lri upgrades.
+          quarto-version: "1.10.19"
           extra-packages: |
             local::.
 
