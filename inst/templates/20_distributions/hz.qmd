@@ -966,11 +966,12 @@ summary(fit_det)
 The model as PROC HAZARD's listing states it, one row per parameter of each
 phase. `Specified` is the start `theta0` gives, or hazard()'s own when `theta0`
 is `NULL`; `Used` is the value Fit 1 started from, after the fixed values are
-filled and conservation scales the rates, or the grid start a restarted fit
-reports. A `*` marks a value used that differs from the one specified.
-`Yes #` in `Estimated?` marks the rate conservation solves from the others at
-every iteration. PROC HAZARD prints `#` only under `CONSERVE`; without it, its
-listing shows `Yes` on every rate. `Theta` names the parameter as the listing
+filled and Conservation of Events scales every rate so that the model predicts
+as many events as the data hold, or the grid start a restarted fit reports. A
+`*` marks a value used that differs from the one specified. `Yes #` in
+`Estimated?` marks the rate conservation solves from the others at every
+iteration. PROC HAZARD prints `#` only under `CONSERVE`. Without it, PROC HAZARD
+conserves once, at the start, and its listing shows `Yes` on every rate. `Theta` names the parameter as the listing
 does (E early, C constant, L late) and, for an estimated one, the scale it is
 fitted on. `RHO`, under `THALF`, is the time scale SAS derives from `THALF`,
 `NU` and `M`. `DELTA` is always 0: TemporalHazard fits PROC HAZARD's model at
@@ -1088,8 +1089,9 @@ callout(if (.rise > 1e-3) "important" else "tip",
 
 ### Fit 2 — did the starting point matter?
 
-This check refits the model from three starting points and compares each
-log-likelihood with the reported fit's. Probe 1 starts from `theta0`, as the
+The multiphase likelihood can have more than one optimum, and an optimizer
+stops at the one nearest where it starts. This check refits the model from three
+starting points and compares each log-likelihood with the reported fit's. Probe 1 starts from `theta0`, as the
 reported fit did; probes 2 and 3 move every free parameter up and down by 0.5 on
 its fitted scale. Fixed parameters never move, because a probe that moved one
 would fit a different model.
@@ -1430,8 +1432,9 @@ only a conservation reference if it changes conservation *and nothing else*,
 and in practice these fits often add a covariate at the same time, which
 confounds the two changes.
 
-This section refits the same model without conservation of events, to show
-how much the constraint is doing. The method article explains conservation.
+Conservation of events makes the fitted model expect exactly as many events as
+were observed. This section refits the same model without that constraint, to
+show how much the constraint is doing. The method article explains conservation.
 
 The table's `expected_minus_observed` column is what its name says: the events the fit expects, less those observed.
 For the conserved fit it is close to zero by design. For the unconserved fit it
@@ -2014,11 +2017,14 @@ hvtiRtemplates:::.record_exhibit(set_path("graphs", "hz-cumhaz-phases.png"), "fi
 #|   (points), both axes logarithmic and drawn to the same scale. The dashed line has slope 1: a stretch of constant
 #|   hazard runs parallel to it, a falling hazard is flatter and a rising one steeper. With WEIGHT, the estimate carries
 #|   the fit's weights."
-# %hazplot's log-log plot, the one to read when choosing phases. The curve should
+# %hazplot's log-log plot, the one to read when choosing phases. A Weibull phase
+# is a straight line here, its slope the shape, so the bends in the points say
+# how many phases the data carry and where each takes over. The curve should
 # follow the points from the first event to the last; on linear axes the early
 # months are a few pixels wide.
 # A decade of time and a decade of hazard are drawn the same length, so a slope
-# reads as itself. The dashed line's height is arbitrary; only its angle is read.
+# reads as itself: the dashed line is slope 1, a constant hazard, laid through
+# the middle of the fit. Its height is arbitrary; only its angle is read.
 # A log axis cannot draw zero, so the grid runs from the first positive time.
 .tt <- unlist(resp[intersect(c("time", "lo", "hi"), names(resp))], use.names = FALSE)
 .tt <- .tt[is.finite(.tt) & .tt > 0]
@@ -2203,8 +2209,11 @@ the total. A phase that accounts for almost none has left the model.
 ```{r}
 #| label: tbl-expected-events
 #| tbl-cap: "Observed events against the events the reported fit expects, in total and by phase"
-# The table %hazplot printed (PROC MEANS SUM, PLOTG=1): the rows' cumulative
-# hazards summed over the time each was at risk.
+# The table %hazplot printed (PROC MEANS SUM, PLOTG=1): each row's cumulative
+# hazard over the time it was at risk, summed over the rows, is the number of
+# events the model expects. Conservation pins the total to the observed count,
+# so the total row checks the fit and the phase rows say how many events each
+# phase accounts for. A phase expecting almost none has left the model.
 # With START each row is at risk from its start, so it adds H(stop) - H(start).
 # An interval-censored response (Shape B) has no observed event times to count,
 # as %hazplot ran for no weighted or repeated-event fit; the table says so.
@@ -2267,9 +2276,12 @@ dashed line.
 #| fig-cap: "Expected minus observed events, accumulated to each event time. The dashed line is perfect agreement. Above
 #|   it the model expects more events than were observed (it overestimates); below it, fewer (it underestimates)."
 # The goodness-of-fit plot %hazplot drew from Conservation of Events: by time
-# tau, sum_i H(min(t_i, tau)) expected events against the observed count to tau.
-# The total uses the fit's cumulative hazard alone, so the curve reads the same
-# whatever the phases are called.
+# tau, the rows have accrued sum_i H(min(t_i, tau)) expected events against the
+# observed count to tau. Conservation makes the two agree at the end of
+# follow-up; between, a run above zero is a stretch where the model expects too
+# many events, a run below one where it expects too few, and either names the
+# phase to revisit. The total uses the fit's cumulative hazard alone, so
+# the curve reads the same whatever the phases are called.
 # Needs observed event times, so none for an interval-censored response (Shape B).
 if ("status" %in% names(resp)) {
   .start_t <- if (is.null(START)) rep(0, nrow(resp)) else resp$start

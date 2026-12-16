@@ -479,7 +479,7 @@ knitr::kable(nomogram_pct)
 Under the `hz` fit's **near-singular Hessian** (its `rcond` in the `hz`
 report), the shape standard errors differed from SAS by 1.25× to 5.1× in parity
 work, while the confidence limits here agreed to within 0.2%–5% at every grid
-point. The method article explains why.
+point. The method article states this caution.
 
 **So the survival band is the trustworthy output of this pipeline, and the
 per-parameter standard errors in the `hz` report are not.** State that wherever

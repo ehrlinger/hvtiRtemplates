@@ -530,7 +530,10 @@ if (nrow(collinear)) {
 An exact `complement` is a coding duplicate: drop one of the pair as a
 candidate. For a high correlation between different measurements, decide here,
 not after reading a coefficient. The `tier` says how close a pair is; at 0.99 or
-more the two are one variable as far as the model can tell.
+more the two are one variable as far as the model can tell. Below that the
+model can fit both, but the data say little about how to divide the effect
+between them, and a selection that keeps few covariates is where that matters
+most.
 
 ## Phases
 
@@ -979,9 +982,10 @@ One row per estimated parameter, each phase's shapes and rate first, then its
 covariates. A shape or rate is named by its theta, as in the Model Specifications
 above (`E0` is the log of `MUE`, `L4` of `ETA`); a covariate by its column and
 label. `Estimate` and `Std error` are on the fitted scale, and `Prob>|Z|` is the
-two-sided Wald P value. **For a shape on a log scale it tests the shape's size
-against 1**, so read it for whether the data determine the shape. A shape held
-at the `hz` estimate does not appear.
+two-sided Wald P value. For a covariate that tests its coefficient against
+zero. **For a shape on a log scale it tests the shape's size against 1**, so
+read it for whether the data determine the shape. A shape held at the `hz`
+estimate does not appear.
 
 ```{r}
 #| label: tbl-estimates-theta
