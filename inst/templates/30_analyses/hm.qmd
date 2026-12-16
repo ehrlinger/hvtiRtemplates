@@ -623,7 +623,8 @@ with_covariates <- function(phases) {
   phases
 }
 
-# EDIT: conserve = FALSE if the SAS final model carries `noconserve`.
+# EDIT: conserve = FALSE fits without conservation of events, as a SAS final model
+# with `noconserve` does. Set it TRUE in both if the SAS final model conserves events.
 ctl1 <- list(n_starts = 5, maxit = 2000, conserve = FALSE)
 ctl2 <- list(n_starts = 1, maxit = 5000, conserve = FALSE)
 ph1 <- with_covariates(make_phases(TRUE))
