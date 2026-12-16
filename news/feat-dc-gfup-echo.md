@@ -20,6 +20,16 @@
   potential figure drawn from fewer than 5 patients. With no `CLOSE_DATE`, an outlying echo interval is flagged beside
   the follow-up one, and the window table says the latest echo can set the close date. A patient with an echo and no
   `ECHO_COUNT` value is counted in a note under the patients-by-echoes table. Nothing is suppressed; the notice flags.
+  The echo summary gains a row for echoes with a negative interval, and the window table one for follow-up past the
+  close date, two counts hvtiPlotR only warned of; both reach the notice. A quantile row or figure drawn from few
+  patients gets its own sentence there, not a table cell's.
+
+* `dc-gfup`'s echo read is stricter and says more. An infinite echo interval is dropped with the missing ones and
+  counted with them. A same-day duplicate echo stops naming `ECHO_KEY`, the choice to edit, not `KEY`. Echoes left
+  outside the cohort because the ID is text in one dataset and a number in the other say so. With no echo counted,
+  the summary prints a sentence in place of a quantile row of `NA`. On the per-patient route a cohort with two rows
+  for one ID stops. The panel headings say "echoes marked" when an echo dataset gives several to a patient. The
+  "Echoes matching no patient" row is gone: echoes outside the cohort are left out first, so it was always 0.
 
 * The floor on hvtiPlotR rises to 2.8.29, so every template that checks hvtiPlotR now asks for 2.8.29 and stops before
   rendering on an older one: `ac`, `cm-cox`, `dc-eda`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hp`, `hs-concordance`,

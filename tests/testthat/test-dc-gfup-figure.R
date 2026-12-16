@@ -301,6 +301,15 @@ test_that("dc-gfup draws competing events in one panel, each in its own house co
   expect_setequal(unique(points$shape), c(1, 2, 0, 4))
 })
 
+test_that("dc-gfup counts echoes, not patients, when the ticks come from an echo dataset", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # Two echoes for each of the first 20 patients: 40 echoes on 20 patients.
+  long <- data.frame(ccfid = rep(1:20, each = 2L), iv_echo = rep(c(0.2, 0.4), 20L))
+  r <- suppressWarnings(gfup_drawn(two_events, echo_long = long))
+  expect_match(r$out, "40 echoes marked.", fixed = TRUE)
+  expect_false(grepl("with an echo marked", r$out, fixed = TRUE))
+})
+
 test_that("dc-gfup marks each patient's echo with a gray tick, and an NA echo with none", {
   skip_if_not_installed("hvtiPlotR", "2.8.17")
   expect_no_warning(r <- gfup_drawn(two_events, echo = "iv_echo"))
