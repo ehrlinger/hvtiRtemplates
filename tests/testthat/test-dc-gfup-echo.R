@@ -577,6 +577,16 @@ test_that("the echo checks flag an outlying last echo and every small echo count
   expect_identical(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env2)), character())
 })
 
+# TRUE when any of `values` appears as a whole number in the page's visible text: scripts, styles and embedded
+# images left out, and a match bounded by anything but a digit or a point. The run record's JSON sits in a
+# script and carries the render's duration and every package version, so a bare substring search for "7.8"
+# found "duration_seconds":7.8 or 17.8 on a slow runner, and fails at random.
+shows_number <- function(html, values) {
+  text <- gsub("<[^>]+>", " ", gsub("(?is)<(script|style)\\b.*?</\\1>", " ", gsub("data:[^\"')]+", "", html), perl = TRUE))
+  pattern <- paste0("(?<![0-9.])(", paste(gsub(".", "\\.", values, fixed = TRUE), collapse = "|"), ")(?![0-9])")
+  grepl(pattern, text, perl = TRUE)
+}
+
 test_that("an echo with a negative interval and follow-up past the close date reach their tables and the notice", {
   skip_on_cran()
   skip_if_not_installed("quarto")
@@ -619,8 +629,17 @@ test_that("an echo with a negative interval and follow-up past the close date re
   expect_false(grepl("[0-9]+ with an echo marked", html))
   # No patient ID and no echo time anywhere in the page, the embedded images aside.
   page <- gsub("data:[^\"')]+", "", html)
-  # 7.777 years is planted too, for its rounded forms: neither "7.78" nor "7.8" is on this page without it.
-  for (bad in c("Z9Q7", "3.14159", "3.1416", "7.777", "7.78", "7.8")) expect_false(grepl(bad, page, fixed = TRUE), info = bad)
+  for (bad in c("Z9Q7", "3.14159", "3.1416", "7.777")) expect_false(grepl(bad, page, fixed = TRUE), info = bad)
+  # 7.777 years is planted too, for its rounded forms, which are looked for as whole numbers in what the reader sees.
+  expect_false(shows_number(html, c("7.78", "7.8")))
+})
+
+test_that("the rounded-value guard finds a number the reader sees, and not one inside another or in the run record", {
+  expect_true(shows_number("<p>Last echo 7.8 years</p>", c("7.78", "7.8")))
+  expect_true(shows_number("<td>7.78</td>", c("7.78", "7.8")))
+  expect_false(shows_number("<td>17.8</td><td>27.85</td><td>7.85</td><td>1.7.8</td>", c("7.78", "7.8")))
+  expect_false(shows_number("<script type=\"application/json\">{\"duration_seconds\":7.8}</script>", "7.8"))
+  expect_false(shows_number("<style>.a{width:7.8px}</style><p>none</p>", "7.8"))
 })
 
 test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped ones cannot hide an outlier", {
