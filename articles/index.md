@@ -28,10 +28,13 @@
 
 - [Random hazard forests: what rhf-fit and rhf-explain
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.md):
-- [Random forests: what rfs and rfr fit and explain
+- [Random forests: what rfs, rfc and rfr fit and explain
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.md):
 - [VarPro: what the vp templates
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.md):
+- [Boosted multivariate trees: what nb-boostmtree_fit and
+  nb-boostmtree_explain
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.md):
 
 ### Reference
 

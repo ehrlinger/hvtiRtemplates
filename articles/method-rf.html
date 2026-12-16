@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Random forests: what rfs and rfr fit and explain do • hvtiRtemplates</title>
+<title>Random forests: what rfs, rfc and rfr fit and explain do • hvtiRtemplates</title>
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Outfit-0.5.0/font.css" rel="stylesheet">
@@ -14,7 +14,7 @@
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="method-rf_files/libs/quarto-html/popper.min.js"></script><script src="method-rf_files/libs/quarto-html/tippy.umd.min.js"></script><link href="method-rf_files/libs/quarto-html/tippy.css" rel="stylesheet">
 <link href="method-rf_files/libs/quarto-html/light-border.css" rel="stylesheet">
 <!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Random forests: what rfs and rfr fit and explain do">
+<meta property="og:title" content="Random forests: what rfs, rfc and rfr fit and explain do">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -60,7 +60,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Random forests: what rfs and rfr fit and explain do</h1>
+      <h1>Random forests: what rfs, rfc and rfr fit and explain do</h1>
 
       <p class="author">John Ehrlinger</p>
 
@@ -74,10 +74,10 @@
 
 
 
-    <p>Two pairs of templates grow a random forest with randomForestSRC and explain it. <code>rfs-fit</code> and <code>rfs-explain</code> take a survival outcome, a follow-up time and a 0/1 event; <code>rfr-fit</code> and <code>rfr-explain</code> take a continuous outcome, such as a length of stay. The fit job grows the forest, checks that it learned something and saves it. The explain job reads that saved forest and asks which predictors matter and how the prediction moves with each. The explain job never grows a forest on the full cohort, so every importance and dependence plot describes the forest the fit job checked. <a href="pipeline-fit-explain.html">The fit and explain pipeline</a> covers what every pair shares: the order to run them, the handoff file and the provenance. A survival outcome whose predictors change during follow-up is a <a href="method-rhf.html">random hazard forest</a>, not this.</p>
+    <p>Three pairs of templates grow a random forest with randomForestSRC and explain it. <code>rfs-fit</code> and <code>rfs-explain</code> take a survival outcome, a follow-up time and a 0/1 event; <code>rfc-fit</code> and <code>rfc-explain</code> take an outcome with two or more classes; <code>rfr-fit</code> and <code>rfr-explain</code> take a continuous outcome, such as a length of stay. The fit job grows the forest, checks that it learned something and saves it. The explain job reads that saved forest and asks which predictors matter and how the prediction moves with each. The explain job never grows a forest on the full cohort, so every importance and dependence plot describes the forest the fit job checked. <a href="pipeline-fit-explain.html">The fit and explain pipeline</a> covers what every pair shares: the order to run them, the handoff file and the provenance. A survival outcome whose predictors change during follow-up is a <a href="method-rhf.html">random hazard forest</a>, not this. The classification pair’s reports differ enough from the other two that <a href="#the-classification-forest-rfc-fit-and-rfc-explain">they have a section of their own</a>.</p>
 <section class="level2"><h2 id="the-mechanism-in-four-steps">The mechanism in four steps<a class="anchor" aria-label="anchor" href="#the-mechanism-in-four-steps"></a>
 </h2>
-<p>Everything both fit reports check rests on one idea: a patient is scored only by trees that never saw them. Step through it on six patients and four trees, with a continuous outcome and made-up numbers. A survival forest works the same way; its prediction is a survival curve rather than a number.</p>
+<p>Everything the fit reports check rests on one idea: a patient is scored only by trees that never saw them. Step through it on six patients and four trees, with a continuous outcome and made-up numbers. A survival forest works the same way; its prediction is a survival curve rather than a number. So does a classification forest, whose prediction is a probability for each class.</p>
 <style>
 .rfx{--hi:#c2410c;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
   align-items:start;margin:1rem 0 2rem}
@@ -152,7 +152,7 @@ draw();
 </script><p>The toy forest’s error is 7 / 6 = 1.17 against an outcome variance of 8.67, so it explains 1 - 1.17 / 8.67 = 87% of the variance. That is the last row of <code>rfr-fit</code>’s variance-explained table.</p>
 </section><section class="level2"><h2 id="the-fit-jobs-did-the-forest-learn-something">The fit jobs: did the forest learn something?<a class="anchor" aria-label="anchor" href="#the-fit-jobs-did-the-forest-learn-something"></a>
 </h2>
-<p>Both fit jobs grow the forest with importance switched off, because importance is the explain job’s work and is cached there, and with <code>block.size = 1</code>, so the out-of-bag error is recorded after every tree rather than only after the last.</p>
+<p>All three fit jobs grow the forest with importance switched off, because importance is the explain job’s work and is cached there, and with <code>block.size = 1</code>, so the out-of-bag error is recorded after every tree rather than only after the last.</p>
 <table class="table caption-top">
 <colgroup>
 <col style="width: 25%">
@@ -218,7 +218,7 @@ draw();
 <li>
 <strong>Whether the top 5 predictors agree between refits.</strong> Jaccard counts the same five in any order, from 0 to 1. Kendall’s tau asks for the same order, from -1 to 1; a tau of 0.6 means about 80% of pairs of predictors fall in the same order, and 0 or below is no better than chance.</li>
 </ul>
-<p>Read the agreement at the rightmost point and whether it is still rising there. A cohort whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. The 0.8 in the recommendation printed under the curve (<code>LEARNING_AGREEMENT</code>) is a reference point; the job never stops on it. The shipped fractions stop at one half; one above it, added to <code>LEARNING_FRACTIONS</code>, is marked optimistic, because those refits share most of their patients. The whole-cohort point is a bootstrap, drawn as a square, because refits of the whole cohort without resampling would all be the same; two bootstrap draws share about 63% of their patients, so it is optimistic too. Open markers have fewer than 50 events (<code>rfs</code>) or patients (<code>rfr</code>).</p>
+<p>Read the agreement at the rightmost point and whether it is still rising there. A cohort whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. The 0.8 in the recommendation printed under the curve (<code>LEARNING_AGREEMENT</code>) is a reference point; the job never stops on it. The shipped fractions stop at one half; one above it, added to <code>LEARNING_FRACTIONS</code>, is marked optimistic, because those refits share most of their patients. The whole-cohort point is a bootstrap, drawn as a square, because refits of the whole cohort without resampling would all be the same; two bootstrap draws share about 63% of their patients, so it is optimistic too. Open markers have fewer than 50 events (<code>rfs</code>), patients (<code>rfr</code>) or cases in the smallest class (<code>rfc</code>).</p>
 <p>The refits use permutation importance, not anti-split. With <code>NA_ACTION &lt;- "na.impute"</code> they reuse the main forest’s imputed values, which were made with every patient’s outcome, so every fraction may be optimistic and the table says so.</p>
 </section></section><section class="level2"><h2 id="the-explain-jobs-which-predictors-and-how">The explain jobs: which predictors, and how<a class="anchor" aria-label="anchor" href="#the-explain-jobs-which-predictors-and-how"></a>
 </h2>
@@ -266,17 +266,94 @@ draw();
 <p><strong>A VIMP of 0 or below is the expected reading for noise</strong>, especially with few events, not a defect. Read it as no evidence of an effect, and set <code>BANDS_B</code> before ranking the predictors near the bottom.</p>
 <p><strong>Marginal and partial plots answer different questions.</strong> The marginal plot shows predictions against the predictor as the data have them, so anything correlated with the predictor rides along. The partial plot averages the forest’s prediction over the cohort with the predictor set to each value in turn. When the two disagree, the difference is the other predictors. In <code>rfs</code> the prediction is survival at each horizon in <code>TIMES</code>, in the units of the fit’s time variable; in <code>rfr</code> it is the outcome on the scale it was given, so a logged length of stay stays logged.</p>
 <p><strong>The bands come from subsample forests</strong>, each on a fraction of the patients (<code>SUBRATIO</code>; 37% by default up to 1,000 patients, less above), grown <code>BANDS_B</code> times. Each interval is the full forest’s value plus or minus 1.96 delete-d jackknife standard errors, and it is pointwise: it bounds the curve at one value, not the whole curve. Use 25 to 50 for a first look and 100 for a report. Keep <code>SUBRATIO</code> at or below 0.5: near 1 each subsample is nearly the full forest, and the bands shrink to tree-to-tree noise.</p>
+</section><section class="level2"><h2 id="the-classification-forest-rfc-fit-and-rfc-explain">The classification forest: rfc-fit and rfc-explain<a class="anchor" aria-label="anchor" href="#the-classification-forest-rfc-fit-and-rfc-explain"></a>
+</h2>
+<p><code>rfc-fit</code> classifies an outcome with two or more classes, in any coding: 0/1, “yes”/“no” or a label. The read step makes it a factor, because a numeric 0/1 outcome would grow a regression forest whose “probabilities” can fall outside 0 and 1, and nothing would warn. <code>ROC_CLASS</code> names the class the ROC curve and C statistic are for. It ships unset, and the job stops until it names an observed class.</p>
+<table class="table caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead><tr class="header">
+<th>Section</th>
+<th>What it shows</th>
+<th>What to look for</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Cohort</td>
+<td>The data read, the analysis set’s exclusions, the missing values</td>
+<td>The cohort you meant; how many <code>na.omit</code> dropped</td>
+</tr>
+<tr class="even">
+<td>Forest</td>
+<td>The forest’s call and summary, and a note when the classes are imbalanced</td>
+<td>Whether this is a standard forest or the quantile classifier</td>
+</tr>
+<tr class="odd">
+<td>Does the forest work?</td>
+<td>Out-of-bag error by number of trees, overall and per class; the ROC curve for <code>ROC_CLASS</code> against the rest, with its AUC; a table of patients scored, Brier scores, Brier skill and C</td>
+<td>Flat at its right edge; every patient scored; skill above 0</td>
+</tr>
+<tr class="even">
+<td>Is the cohort large enough?</td>
+<td>The learning curve, against the cases in the smallest class</td>
+<td>Importance agreement level at the whole cohort</td>
+</tr>
+</tbody>
+</table>
+<p><strong>An imbalanced outcome grows a different forest.</strong> A forest scored by misclassification rewards predicting the larger class every time: its error looks low, and its importance ranks predictors by how well they predict that class. So when the larger of two classes outnumbers the smaller by <code>IMBALANCE_RATIO</code> or more, 3 by default, the job grows randomForestSRC’s quantile classifier (RFQ) and scores it by the normalized Brier score. That score is four times the usual binary Brier score, so the error curve is not a misclassification rate. RFQ takes two classes only, so with more the forest is a standard one and the report says so. The 3 is a starting point with no evidence behind it.</p>
+<p><strong>The Brier table sums over the classes.</strong> The forest’s out-of-bag Brier score adds the squared error of each class’s probability, so with two classes it is twice the familiar single-column score. For an RFQ forest the error curve is the normalized score, four times the single-column one, so the table’s Brier score is half the curve’s last point. The baseline gives every patient each class’s share of the cohort, and Brier skill is the share of the baseline’s error the forest removes: 1 perfect, 0 no better than the class shares, below 0 worse. A rare outcome makes the baseline small and leaves the forest little room to improve on it. C is the AUC for <code>ROC_CLASS</code> against the rest, Harrell’s C when there are two classes. As in <code>rfs</code>, a forest can rank patients well and still give poor probabilities, so read skill and C together.</p>
+<p><strong>The learning curve counts the smallest class.</strong> Each subsample keeps the cohort’s share of each class, so the count of the smallest class at each fraction is exact; the bootstrap’s is the number expected in each draw. Read the curve as described <a href="#the-learning-curve">above</a>.</p>
+<table class="table caption-top">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead><tr class="header">
+<th>Section</th>
+<th>What it answers</th>
+<th>What to look for</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>The forest</td>
+<td>Which saved forest, and which rows it was grown on</td>
+<td>A <code>WHERE</code>, <code>ID</code> or <code>KEY</code> that differs from the fit’s stops the job</td>
+</tr>
+<tr class="even">
+<td>Importance</td>
+<td>VIMP of each predictor, overall and for each class, then a table of the overall VIMP with minimal depth beside it</td>
+<td>The same predictors near the top by both measures</td>
+</tr>
+<tr class="odd">
+<td>Dependence</td>
+<td>Marginal: each patient’s predicted class probability against each predictor, as observed. Partial: the forest’s prediction as one predictor moves</td>
+<td>The shape the forest attributes to each predictor, once you know which class each plot shows</td>
+</tr>
+<tr class="even">
+<td>Confidence bands, with <code>BANDS_B</code> above 0</td>
+<td>Subsample intervals on the overall VIMP and bands on the partial plots</td>
+<td>Bars whose interval clears 0; bands narrower than the effect</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The ranking uses the overall VIMP.</strong> The per-class panels are there to read, but each predictor is ranked once, by its overall importance. For an RFQ forest the importance, like the error, is on the normalized Brier score, and with two classes each class’s panel and error line is exactly half the overall one, so they add nothing.</p>
+<p><strong>The marginal and partial plots show opposite classes.</strong> The partial plot is the probability of the outcome’s first level: ggRandomForests 4.0.1 names no class when it asks randomForestSRC 3.10.0 for the partial, and randomForestSRC then uses the first class. With two classes the marginal plot drops the first class and shows the second; with more it shows one panel per class. For a 0/1 outcome, then, the partial plot shows class 0 and the marginal plot class 1, so a predictor that raises the risk of the event slopes down in one and up in the other. That is not a disagreement between the two plots, and the captions say which class each shows. <code>ROC_CLASS</code> changes neither.</p>
+<p><strong>The subsamples are drawn within class.</strong> The job warns when a subsample would hold fewer than 100 of the smallest class, and stops when it would hold none. Raise <code>SUBRATIO</code> then, and keep it at or below 0.5.</p>
 </section><section class="level2"><h2 id="reading-a-new-forest">Reading a new forest<a class="anchor" aria-label="anchor" href="#reading-a-new-forest"></a>
 </h2>
 <ol type="1">
 <li>Check the cohort table and the missing values: is this the cohort you meant, and how many did <code>na.omit</code> drop?</li>
-<li>In <code>rfs-fit</code>, note the events per predictor and the leaf size in events.</li>
+<li>In <code>rfs-fit</code>, note the events per predictor and the leaf size in events. In <code>rfc-fit</code>, note whether the classes were imbalanced enough to grow RFQ, and that <code>ROC_CLASS</code> is the class you meant.</li>
 <li>The error curve is flat at its right edge.</li>
 <li>Every patient has an out-of-bag prediction.</li>
-<li>Brier skill or variance explained is above 0. In <code>rfs</code>, read C beside it.</li>
+<li>Brier skill or variance explained is above 0. In <code>rfs</code> and <code>rfc</code>, read C beside it.</li>
 <li>Read the learning curve’s importance agreement at the whole cohort. If it is low or still rising, the ranking in the explain job will not reproduce, whatever the error says.</li>
 <li>In the explain job, compare VIMP with minimal depth.</li>
-<li>Read the partial plots, not the marginal ones, for what the forest attributes to each predictor.</li>
+<li>Read the partial plots, not the marginal ones, for what the forest attributes to each predictor. In <code>rfc</code>, check which class each kind of plot shows: for a 0/1 outcome they show opposite classes.</li>
 <li>Before ranking the bottom of the list or reporting a shape, render with <code>BANDS_B</code> at 100.</li>
 </ol></section><section class="level2"><h2 id="the-settings">The settings<a class="anchor" aria-label="anchor" href="#the-settings"></a>
 </h2>
@@ -490,6 +567,204 @@ draw();
 <td style="text-align: left;">Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old result; TRUE recomputes only the caches that are out of date.</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">
+<code>SAVE_FIGURES</code>, <code>FIGURES</code>
+</td>
+<td style="text-align: left;">
+<code>TRUE</code>, <code>NULL</code>
+</td>
+<td style="text-align: left;">Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher); options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section><section class="level3"><h3 id="rfc-fit">rfc-fit<a class="anchor" aria-label="anchor" href="#rfc-fit"></a>
+</h3>
+<div class="cell">
+<div class="cell-output-display">
+<table class="table caption-top">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 7%">
+<col style="width: 80%">
+</colgroup>
+<thead><tr class="header">
+<th style="text-align: left;">Setting</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">About</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>DATASET</code></td>
+<td style="text-align: left;"><code>"built"</code></td>
+<td style="text-align: left;">The dataset this job reads, by the name _study.yml registers it under.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>ANALYSIS_SET</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">A named subset of the study dataset, such as the CABG patients alone, saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>WHERE</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">Rows to keep, dplyr::filter() style, or NULL to keep every row.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>ID</code></td>
+<td style="text-align: left;"><code>"ccfid"</code></td>
+<td style="text-align: left;">The identifier of the unit this job counts, one column.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>KEY</code></td>
+<td style="text-align: left;"><code>ID</code></td>
+<td style="text-align: left;">The column or columns that make each row unique, checked as the data are read.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">
+<code>JOIN</code>, <code>JOIN_VARS</code>, <code>REDUCE</code>, <code>JOIN_KEY</code>
+</td>
+<td style="text-align: left;">
+<code>NULL</code>, <code>NULL</code>, <code>NULL</code>, <code>NULL</code>
+</td>
+<td style="text-align: left;">Optional, and needs no edit: NULL reads the cohort alone.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>RESPONSE</code></td>
+<td style="text-align: left;"><code>"dead"</code></td>
+<td style="text-align: left;">The outcome to classify. Any coding works: 0/1, “yes”/“no” or a label.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>ROC_CLASS</code></td>
+<td style="text-align: left;"><code>NA_character_</code></td>
+<td style="text-align: left;">The class whose one-versus-rest ROC curve and AUC this report should show.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>IMBALANCE_RATIO</code></td>
+<td style="text-align: left;"><code>3</code></td>
+<td style="text-align: left;">Class imbalance. When the larger of two classes outnumbers the smaller by IMBALANCE_RATIO or more, the forest is grown as randomForestSRC’s quantile classifier (RFQ) and scored by normalized Brier rather than misclassification: a forest that always predicts the larger class looks accurate by error rate, and its importance ranks variables by how well they predict that class.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>PREDICTORS</code></td>
+<td style="text-align: left;"><code>c("age", "female", "hx_chf")</code></td>
+<td style="text-align: left;">The candidate predictors. Name them rather than taking every column: a built dataset carries identifiers, dates and derived outcomes, and a forest will split on a date that quietly encodes follow-up.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">
+<code>NTREE</code>, <code>SEED</code>
+</td>
+<td style="text-align: left;">
+<code>1000</code>, <code>2026</code>
+</td>
+<td style="text-align: left;">Forest size and seed. The report’s error-by-trees plot says whether NTREE was enough: a curve still falling at its right edge was not.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">
+<code>LEARNING_FRACTIONS</code>, <code>LEARNING_B</code>, <code>LEARNING_TOP_K</code>, <code>LEARNING_NTREE</code>
+</td>
+<td style="text-align: left;">
+<code>c(0.125, 0.25, 0.5)</code>, <code>20</code>, <code>5</code>, <code>250</code>
+</td>
+<td style="text-align: left;">The learning curve: is the cohort large enough? It refits the forest on subsamples of LEARNING_FRACTIONS of the patients, LEARNING_B times each, plus a bootstrap of the whole cohort, and tracks two things against the number of patients in the smallest class of RESPONSE: the out-of-bag error, and whether the top LEARNING_TOP_K variables by importance agree from one refit to the next (the top one fewer than there are predictors, when that is smaller).</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">
+<code>LEARNING_AGREEMENT</code>, <code>MIN_PREDICTORS</code>
+</td>
+<td style="text-align: left;">
+<code>0.8</code>, <code>10</code>
+</td>
+<td style="text-align: left;">The recommendation printed under the learning curve.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>NA_ACTION</code></td>
+<td style="text-align: left;"><code>"na.omit"</code></td>
+<td style="text-align: left;">“na.omit” drops a patient missing any predictor; “na.impute” keeps them and imputes inside the forest.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>REFIT</code></td>
+<td style="text-align: left;"><code>FALSE</code></td>
+<td style="text-align: left;">Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old forest; TRUE recomputes only the caches that are out of date, so it is safe to leave on while iterating.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">
+<code>SAVE_FIGURES</code>, <code>FIGURES</code>
+</td>
+<td style="text-align: left;">
+<code>TRUE</code>, <code>NULL</code>
+</td>
+<td style="text-align: left;">Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher); options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section><section class="level3"><h3 id="rfc-explain">rfc-explain<a class="anchor" aria-label="anchor" href="#rfc-explain"></a>
+</h3>
+<div class="cell">
+<div class="cell-output-display">
+<table class="table caption-top">
+<colgroup>
+<col style="width: 10%">
+<col style="width: 9%">
+<col style="width: 79%">
+</colgroup>
+<thead><tr class="header">
+<th style="text-align: left;">Setting</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">About</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">
+<code>WHERE</code>, <code>ID</code>, <code>KEY</code>
+</td>
+<td style="text-align: left;">
+<code>NULL</code>, <code>NULL</code>, <code>NULL</code>
+</td>
+<td style="text-align: left;">The fit’s selection is used; set any of these only to confirm it.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>TOP_K</code></td>
+<td style="text-align: left;"><code>8</code></td>
+<td style="text-align: left;">How many variables get dependence plots, ranked by VIMP.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>PARTIAL_VARS</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">The variables to draw, named in place of the TOP_K ranking.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>SEED</code></td>
+<td style="text-align: left;"><code>2026</code></td>
+<td style="text-align: left;">Seed for VIMP and the partials. It is part of every cache key.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>BANDS_B</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: left;">Subsample forests for the confidence intervals on importance and the bands on the partial plots.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>SUBRATIO</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">Fraction of patients in each subsample. NULL takes randomForestSRC’s default, exp(-1) (0.37) up to 1000 patients and exp(-1) * sqrt(1000 / n) above, so a larger cohort gets a smaller fraction.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>BAND_STYLE</code></td>
+<td style="text-align: left;"><code>"ribbon"</code></td>
+<td style="text-align: left;">How the partial plots draw their bands. “ribbon” shades a band around each continuous curve; “bars” draws an error bar at each grid point instead, which reads better in black and white.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>BAND_AT</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">With BAND_STYLE &lt;- “bars”, where to draw the bars, as a named list of values per continuous predictor, e.g. list(age = c(50, 60, 70, 80), lvef = c(30, 50)).</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>REFIT</code></td>
+<td style="text-align: left;"><code>FALSE</code></td>
+<td style="text-align: left;">Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old result; TRUE recomputes only the caches that are out of date.</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">
 <code>SAVE_FIGURES</code>, <code>FIGURES</code>
 </td>

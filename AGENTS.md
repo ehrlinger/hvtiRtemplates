@@ -229,6 +229,24 @@ confirm the new tests go red.
 - **This repo holds templates only.** The SAS macro corpus was removed
   on 2026-08-14 and lives in `~/Documents/macro.library`. Do not
   reintroduce it here.
+- **Every job `.qmd` that
+  [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+  scaffolds carries a stamp:**
+  `<!-- hvtiRtemplates: <template> <version> sha256:<hash> -->`, the
+  hash of the template text it was copied from.
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  finds a job’s base by that hash in
+  `inst/extdata/template-history.rds`, so never write a job without the
+  stamp, and rebuild the archive at every bump. The job’s runner
+  (`<job>.runner.R`) and
+  [`add_vars()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_vars.md)’
+  `R/vars.R` are copied for editing too but carry no stamp yet (planned
+  for 1.7.7); until then an upgrade carries only a runner’s upper-case
+  choices. The rest of the family follows this rule for any file it
+  copies into a study for the analyst to edit. Code called at render
+  time needs no stamp: `renv.lock` keeps the installed commit (or the
+  CRAN version), and the run record keeps the version of each package
+  the job’s setup chunk names, and a short hash of the lockfile.
 
 ## Template naming
 

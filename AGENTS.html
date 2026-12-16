@@ -117,6 +117,8 @@
 <strong><code>testthat</code> edition 3.</strong> There are snapshot tests under <code>tests/testthat/_snaps</code>; review a snapshot diff rather than accepting it reflexively.</li>
 <li>
 <strong>This repo holds templates only.</strong> The SAS macro corpus was removed on 2026-08-14 and lives in <code>~/Documents/macro.library</code>. Do not reintroduce it here.</li>
+<li>
+<strong>Every job <code>.qmd</code> that <code><a href="reference/add_job.html">add_job()</a></code> scaffolds carries a stamp:</strong> <code>&lt;!-- hvtiRtemplates: &lt;template&gt; &lt;version&gt; sha256:&lt;hash&gt; --&gt;</code>, the hash of the template text it was copied from. <code><a href="reference/upgrade_job.html">upgrade_job()</a></code> finds a job’s base by that hash in <code>inst/extdata/template-history.rds</code>, so never write a job without the stamp, and rebuild the archive at every bump. The job’s runner (<code>&lt;job&gt;.runner.R</code>) and <code><a href="reference/add_vars.html">add_vars()</a></code>’ <code>R/vars.R</code> are copied for editing too but carry no stamp yet (planned for 1.7.7); until then an upgrade carries only a runner’s upper-case choices. The rest of the family follows this rule for any file it copies into a study for the analyst to edit. Code called at render time needs no stamp: <code>renv.lock</code> keeps the installed commit (or the CRAN version), and the run record keeps the version of each package the job’s setup chunk names, and a short hash of the lockfile.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="template-naming">Template naming<a class="anchor" aria-label="anchor" href="#template-naming"></a></h2>
