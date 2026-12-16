@@ -178,15 +178,15 @@ MALE_LEVEL <- 1
 OTHER_COL <- "other"
 OTHER_LEVELS <- 1
 
-# EDIT: the US life table vintage. There is no default: us_lifetable_vintages()
+# The US life table vintage. There is no default: us_lifetable_vintages()
 # lists the valid values, and the tbl-expected chunk explains the choice.
 VINTAGE   <- NULL
 
-# EDIT: the strata the life table is built from: "sexrace", or "sex" when race
+# The strata the life table is built from: "sexrace", or "sex" when race
 # is not usable, or "overall" when neither is.
 TABLE     <- "sexrace"
 
-# EDIT: the units of TIME and HORIZONS. Nothing can check this, so a mismatch
+# The units of TIME and HORIZONS. Nothing can check this, so a mismatch
 # gives wrong expected survival with no error.
 SCALE     <- "years"
 # MIGRATE-END: hs-setup-lifetable

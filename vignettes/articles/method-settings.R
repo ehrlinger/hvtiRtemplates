@@ -33,6 +33,11 @@ method_settings <- function(prefix, qualifier) {
     blank <- which(!nzchar(trimws(body[seq_len(first - 1L)])))
     top <- max(c(last, blank[blank > last]))
     note <- comments$text[comments$line1 > top & comments$line1 < first]
+    # migrate_job()'s region markers are for the converter, not the reader.
+    note <- note[!grepl("^#\\s*MIGRATE-(BEGIN|END)\\b", note)]
+    # A heading comment above the EDIT: line, such as "# Calibration horizon.", only restates it.
+    edit <- grep("^#\\s*EDIT:", note)
+    if (length(edit) && edit[[1L]] > 1L) note <- note[edit[[1L]]:length(note)]
     if (length(note)) {
       # A line indented past "# " is a code example, such as "#   WHERE <- quote(age >= 18)": it is left out, and
       # the colon that introduced it ends the sentence.
