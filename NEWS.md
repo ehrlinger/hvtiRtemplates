@@ -207,6 +207,39 @@
   top of the hazard axis (`HAZ_Y_MAX`) from the hazard figure. Error bars the SAS DATA step placed at
   chosen events are listed in the report for `CI_TIMES`.
 
+* `migrate_job()`'s check that an `ac` or `hp` job's plotted time keeps its unit no longer misses a step that
+  names the dataset with a libref: `data work.p_plot; set work.p_plot; years=years*12; run;` carried the axis,
+  its ticks and its title. In `ac` it also reads past quoted text: a string holding "data ..." or "proc ..."
+  split the step and hid a rescale after it, and a title's `(%)` read as a macro and declined a sound job. A
+  `%KAPLAN` call that does not write the plotted dataset, such as one leaving OUT= at EVENT, no longer
+  restarts the check past a rescale made before it.
+* The same check now splits a SAS program into steps only where a statement begins. A variable named `proc`
+  or `data`, as in `if proc then delete;` or `keep data years;`, had ended the step there, so a rescale later
+  in it went unread. A step writing `perm.p_plot` no longer counts as changing the WORK dataset the plot reads.
+* In `hp`, only PROC HAZPRED's or a `%KAPLAN` call's `OUT=` counts as making the plotted data. A later
+  `proc sort data=q out=p_plot;` reading a rescaled copy had become the start of the check, so the rescale went
+  unread. The check also declines a writer hidden in a string: a name literal (`'p_plot'n`), `CALL EXECUTE`,
+  `DOSUBL`, or a hash object's `output()`.
+* `proc sort data=p_plot out=p_plot nodupkey;` no longer stops an `hp` axis from migrating: a sort into the same
+  dataset only reorders or drops duplicate rows. A dataset option on either side, a `DUPOUT=` of the same name,
+  or another PROC writing `OUT=p_plot` still declines. `DOSUB` now declines, as `DOSUBL` does.
+
+* `rhf-explain`'s *Observed against expected* shows no time, step or band with fewer than 10 of a risk group at risk.
+  The last follow-up band still counts all follow-up, but is drawn only to where 10 of a group remain at risk and
+  reads "and after" in the table. A band from `OE_EDGES` that a group cannot fill with 10 at risk merges into that
+  group's last band, with the warning as before. An `OE_LANDMARK` past the grid, or missing, gets a message that
+  prints no time.
+* A landmark before the forest's first grid time, including the default `OE_LANDMARK` of 0, now counts from that grid
+  time. The forest gives a first-segment hazard only to patients who reach its end, so the patients ranked there had
+  all survived to it, and counting their expected deaths before it made the first band read high. The report says
+  so and how many deaths fall at or before it, and says how many patients at risk had no hazard to rank on when any
+  do. Tables and figures start at `OE_LANDMARK`, so the first grid time, a death time, is not printed. By default,
+  then, early deaths up to the forest's first grid time are excluded from the check, and the report counts them;
+  set `OE_LANDMARK` to a later time to move the window.
+* Each group's point in the hazard figure sits inside its own band, and the report flags small counts in the table
+  and the deaths it leaves out, as the other templates do, without changing them.
+* The check for gaps in a patient's follow-up no longer mistakes a short row nested inside a longer one for a gap.
+
 # hvtiRtemplates 1.7.5
 
 * A render that stops on an error in a chunk, such as a `guard_long_fit()` refusal, no longer ends in
