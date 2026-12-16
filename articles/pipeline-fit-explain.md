@@ -32,7 +32,9 @@ model file and the record attached to it.
 | `nb-boostmtree_fit` | `nb-boostmtree_fit.rds`, boosted trees for a repeated response | `nb-boostmtree_explain` | importance against shadow covariates, partial effects, trajectories |
 
 Every file is saved in the set’s own `estimates` folder, and the explain
-job looks for it there.
+job looks for it there. For what a pair’s reports show and how to read
+them, see the method articles, starting with [Random hazard
+forests](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.md).
 
 Two jobs in the same family stand outside the pattern. `vp-dependence`
 needs no outcome and no fit job: it grows its own unsupervised forest

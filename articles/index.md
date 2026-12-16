@@ -24,6 +24,11 @@
 - [The fit and explain pipeline: grow once, explain what was
   checked](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-fit-explain.md):
 
+### Methods
+
+- [Random hazard forests: what rhf-fit and rhf-explain
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.md):
+
 ### Reference
 
 - [The template
