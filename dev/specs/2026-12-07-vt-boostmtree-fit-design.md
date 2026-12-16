@@ -101,7 +101,8 @@ Three things it teaches the design:
   one, and that the settings the refits need must agree with the full fits. The saved boostmtree
   object keeps `M`, `nu` and `k` but not `n.knots` or `mtry` (boostmtree 2.0.15); the study's job
   restates those two by hand. A template should read all five from the `nb-boostmtree_fit` lineage,
-  which records them (`analysis$M`, `nu`, `k`, `n_knots`, `mtry`).
+  which records them (`analysis$M`, `nu`, `k`, `n_knots`, `mtry`),
+  mapping a recorded `mtry` of `"all"` back to `NULL` before passing it to `boostmtree()`.
 - **Out of bag reached a study before cross-fitting did,** as the 2026-12-03 note warned it would. The
   job used `predict(use.cv.flag = TRUE)` for its own-arm values and flagged the in-bag problem itself;
   the cross-fits were added to the study's job on 2026-12-16.
@@ -367,8 +368,8 @@ What the second exemplar should settle:
    needs, or does it want each patient predicted only within their own follow-up?
 5. **The cross-fitting cost.** At the second study's size, does `FOLDS = 5` fit the session sizes the
    servers offer, or does the study need three, and does it record a leakage experiment?
-   *Exemplar 1b (2026-12-16):* runs `FOLDS = 5`. Its full-fit jobs took about 11 and 17 minutes per arm, by their file times; the
-   fold-fit times are to be read from its run.
+   *Exemplar 1b (2026-12-16):* runs `FOLDS = 5`. Its full-fit jobs took about 11 and 17 minutes
+   per arm, by their file times; the fold-fit times are to be read from its run.
 6. **Per-arm settings.** Does either study need `M`, `NU` or `K` to differ between arms?
    *Exemplar 1b (2026-12-16):* no; both arms share every setting.
 7. **A minimum arm size.** The floor for the draft mark, set from two studies rather than one.
