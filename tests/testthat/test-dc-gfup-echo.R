@@ -1,5 +1,5 @@
 # dc-gfup's echo follow-up: the choices, the echo read and the section, on a
-# synthetic study. Design: dev/specs/2026-12-15-dc-gfup-echo-followup-design.md.
+# synthetic study. The section follows the durability report's echo follow-up figures.
 
 test_that("dc-gfup ships the echo choices, each marked EDIT and drawing nothing new by default", {
   lines <- readLines(template_path("dc", "gfup"), warn = FALSE)
