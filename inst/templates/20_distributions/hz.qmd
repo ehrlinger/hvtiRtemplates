@@ -794,9 +794,10 @@ if (!identical(as.integer(n_fitted), as.integer(cc$n_events))) {
 # Only with theta0 <- "curve". The curve is read off the response hazard() will
 # fit, so it is read only when that response is one row per patient with every
 # event exact: not start/stop rows, not weighted, not interval-censored, which
-# includes an event at a time of zero fitted on (0, ONE_DAY]. Reading the curve,
-# mapping it to the phases and building theta0 are one step: if any part fails,
-# the fits keep the neutral start, and the warning says why.
+# includes an event at a time of zero fitted on (0, ONE_DAY]. Reading the curve
+# and mapping it to the phases are one step: if the curve cannot be read for
+# these phases, the fits keep the neutral start, and the warning says why. Any
+# other error, a malformed `phases` say, is a mistake to fix and still stops.
 if (start_from_curve) {
   .neutral <- " The fits start from the neutral start theta0 <- NULL gives instead; write theta0 with hz_theta() to choose one."
   .why <- if (!is.null(START) || !is.null(WEIGHT) || !is.null(CASE_WEIGHT)) {
@@ -811,15 +812,15 @@ if (start_from_curve) {
   } else {
     .curve <- tryCatch({
       .r <- hvtiRtemplates:::.hz_cumhaz_starts(resp$time, resp$status)
-      .th <- do.call(hvtiRtemplates::hz_theta, c(list(phases), hvtiRtemplates:::.hz_curve_theta(.r, phases)))
-      if (!identical(names(.th), theta_names)) stop("The start read off the curve does not match the phases.", call. = FALSE)
-      list(reading = .r, theta = .th)
-    }, error = function(e) {
+      list(reading = .r, args = hvtiRtemplates:::.hz_curve_theta(.r, phases))
+    }, hz_curve_unreadable = function(e) {
       warning(conditionMessage(e), .neutral, call. = FALSE)
       NULL
     })
     if (!is.null(.curve)) {
+      .curve$theta <- do.call(hvtiRtemplates::hz_theta, c(list(phases), .curve$args))
       start_reading <- .curve$reading
+      start_args <- .curve$args
       theta0_specified <- .curve$theta
       .filled <- fill_fixed(theta0_specified, phases)
       theta0 <- .filled$theta
@@ -854,14 +855,20 @@ if (!is.null(start_reading)) {
 
 ```{r}
 #| label: tbl-start-reading
-#| tbl-cap: "What the straight edge read off the cumulative hazard: the shape it found and the values the start takes."
+#| tbl-cap: "What the straight edge read off the cumulative hazard, and the starting values the fits take from it."
+# The values are the start itself, as hz_theta() takes them: what the fits use,
+# not the raw reading. A rate marked neutral had nothing to read and starts at
+# 0.1, the rate hazard() itself starts from. Shapes not listed start at their
+# phases' values.
 if (!is.null(start_reading)) {
-  .v <- start_reading$values
   .shape_note <- c(two = "an early phase and one later phase",
-                   rising = "an early phase, a constant phase and a rising late phase (ETA = 2 fixed)",
-                   no_early = "no early phase: the line through the later points meets the axis at or below zero")
-  knitr::kable(data.frame(reading = c("shape", "MUE", "THALF", "later rate", "rising late rate"),
-                          value = c(.shape_note[[start_reading$shape]], signif(.v, 4))))
+                   rising = "an early phase, a later phase and a late rise at the end of follow-up",
+                   no_early = "no early phase: the curve barely bends, or its straight edge meets the axis at or below zero")
+  knitr::kable(data.frame(
+    value = c("shape read", names(start_args)),
+    start = c(.shape_note[[start_reading$shape]], signif(unlist(start_args), 4)),
+    from = c("", ifelse(names(start_args) %in% attr(start_args, "neutral"), "neutral, nothing to read", "the curve"))
+  ))
 }
 ```
 
@@ -871,10 +878,9 @@ if (!is.null(start_reading)) {
 # The line to paste over theta0 in the study choices, to keep this start and
 # adjust it by hand. A reading of no early phase is a model question, not a start.
 if (!is.null(start_reading)) {
-  .args <- suppressWarnings(hvtiRtemplates:::.hz_curve_theta(start_reading, phases))  # warned in start-curve-read
   cat("Paste over `theta0` in the study choices to keep this start and adjust it:\n\n",
       "```r\ntheta0 <- hvtiRtemplates::hz_theta(phases, ",
-      paste0(names(.args), " = ", signif(unlist(.args), 4), collapse = ", "), ")\n```\n\n", sep = "")
+      paste0(names(start_args), " = ", signif(unlist(start_args), 4), collapse = ", "), ")\n```\n\n", sep = "")
   if (start_reading$shape == "no_early") {
     cat("The curve shows **no early phase**. The notes' advice is to fit the late Weibull phase alone, every",
         "shape free, to see the hazard's shape before choosing phases.\n\n")

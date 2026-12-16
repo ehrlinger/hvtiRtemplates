@@ -19,16 +19,24 @@
 #   - the line goes through the origin, so the first segment is the early phase.
 # Promotion to TemporalHazard is ehrlinger/TemporalHazard#830.
 
+# A curve this reading cannot serve stops with this class, which the template
+# turns into the neutral start. Any other error, a malformed `phases` say, is a
+# real mistake and is not caught, so it is not hidden behind a fallback.
+.hz_curve_stop <- function(...) {
+  stop(structure(class = c("hz_curve_unreadable", "error", "condition"),
+                 list(message = paste0(...), call = NULL)))
+}
+
 # The Nelson-Aalen curve to read: one row per event time, the tail trimmed,
 # with the end of the window read as attribute `t_end`.
 .hz_cumhaz_curve <- function(time, event, min_risk) {
   if (anyNA(time) || anyNA(event)) {
-    stop("The curve cannot be read with a missing time or event: ", sum(is.na(time) | is.na(event)),
-         " rows have one.", call. = FALSE)
+    .hz_curve_stop("The curve cannot be read with a missing time or event: ", sum(is.na(time) | is.na(event)),
+                   " rows have one.")
   }
   if (!all(event %in% c(0, 1))) {
-    stop("The event must be 0 or 1 to read the curve; an interval-censored response needs a Turnbull ",
-         "estimate, which hz does not compute. Give theta0 by hand.", call. = FALSE)
+    .hz_curve_stop("The event must be 0 or 1 to read the curve; an interval-censored response needs a Turnbull ",
+                   "estimate, which hz does not compute. Give theta0 by hand.")
   }
   na <- as.data.frame(unclass(TemporalHazard::hzr_nelson(as.numeric(time), as.numeric(event))))
   na <- na[na$n_risk >= min_risk * length(time), c("time", "n_risk", "cumhaz")]
@@ -38,8 +46,8 @@
   attr(na, "t_end") <- sort(as.numeric(time), decreasing = TRUE)[max(1L, ceiling(min_risk * length(time)))]
   # Ten event times at least, so a knot has points on both sides of it.
   if (nrow(na) < 10L) {
-    stop("There are too few event times (", nrow(na), ") with at least ", format(100 * min_risk),
-         "% of the cohort at risk to read the cumulative hazard. Give theta0 by hand.", call. = FALSE)
+    .hz_curve_stop("There are too few event times (", nrow(na), ") with at least ", format(100 * min_risk),
+                   "% of the cohort at risk to read the cumulative hazard. Give theta0 by hand.")
   }
   na
 }
@@ -71,16 +79,16 @@
 }
 
 # Which shape the curve has, from its two-segment and three-segment fits:
-#   "no_early" - no early phase: the straight edge's break is not early, or it
-#                meets the axis at or below 0 (the notes' late-only case);
+#   "no_early" - no early phase: the curve barely bends at the straight edge's
+#                break, or the edge meets the axis at or below 0 (the notes'
+#                late-only case);
 #   "rising"   - a third, rising phase: the last segment climbs clearly faster
 #                than the middle one, and the extra knot buys a real fit;
 #   "two"      - an early phase and one later phase, the usual case.
 # `two` and `three` are .hz_curve_fit() results with 1 and 2 knots: `knots`,
 # `slopes` (one per segment), `sse` and `intercept` (MUE off the line after the
-# first knot). `t_max` is the end of the grid read, so a knot can be judged as
-# a share of the follow-up read.
-.hz_curve_shape <- function(two, three, t_max) {
+# first knot).
+.hz_curve_shape <- function(two, three) {
   # The rule, measured 2026-12-15 on ten draws of 800
   # per simulated case, censored on (0, 120):
   #                    2-seg knot / t_max   3-seg SSE / 2-seg SSE   3-seg late / mid slope
@@ -90,19 +98,33 @@
   #   avc              0.01                 0.45                    0.05     -> "two"
   #   cabgkul          0.01                 0.07                    1.88     -> "rising"
   # The 2-seg intercept alone does not find "no early phase": on constant-only
-  # data it was positive in 9 of 10 draws (up to 0.47). The knot position does.
+  # data it was positive in 9 of 10 draws (up to 0.47).
+  # The knot's position, tried first (no early phase when it sat past a tenth
+  # of the window), read a slow early phase as none: THALF 0.5 on a window of
+  # about 8 put the knot at 0.12 to 0.16 of it on 10 of 10 draws (the review
+  # of PR 843). The bend at the knot separates them instead: the slope of the
+  # first segment over that of the second, ten draws of 800 per case, 2026-12-15:
+  #   constant only, windows of 120 and of 10    0.44 to 2.11
+  #   early + const                              25.9 to 49.1
+  #   slow early (THALF 0.5 of 8, 2 of 50)       9.4 to 15.5
+  #   avc                                        330
+  # so there is an early phase when the first segment climbs 4 times as fast.
   # Rising must be decided before no_early: on 5 of 10 rising draws the 2-seg
   # fit put its knot on the late rise and read a negative MUE.
   # Two early + const draws (SSE ratio 0.11 and 0.15, slope ratio 2.2 and 2.4)
   # look rising; reading them as rising costs a small late phase, not a wrong MUE.
   # With the window run to the last time 10% are at risk (not the last event),
-  # this rule read the same draws as: constant 10/10 no_early; early + const
-  # 8/10 two, 2/10 rising; rising 9/10 rising, 1/10 no_early. avc reads two
-  # (MUE 0.218, slope 0.00064), cabgkul rising.
+  # and the bend test below in place of the knot's position, this rule read
+  # ten draws of 800 (seeds 830 to 839) as: constant, window 120, 9/10
+  # no_early and 1/10 two; constant, window 10, 10/10 no_early; early + const
+  # 8/10 two, 2/10 rising; slow early 10/10 two; rising 9/10 rising, 1/10
+  # no_early. avc reads two (MUE 0.218, slope 0.00064), cabgkul rising. The
+  # constant draw read as two costs an early phase the fit can shrink; the
+  # knot rule's miss on a slow early phase started MUC 3.6 times too high.
   # Written as a product, not a ratio: a flat middle segment would make the ratio 0 / 0.
   mid <- three$slopes[[2L]]
   if (three$sse < 0.2 * two$sse && mid > 0 && three$slopes[[3L]] > 1.5 * mid && three$intercept > 0) return("rising")
-  if (two$knots[[1L]] > 0.1 * t_max || two$intercept <= 0) return("no_early")
+  if (two$slopes[[1L]] < 4 * two$slopes[[2L]] || two$intercept <= 0) return("no_early")
   "two"
 }
 
@@ -113,9 +135,10 @@
 #'   point to be read. The tail below it is left out.
 #' @param n_grid The number of points in time the curve is read at.
 #' @return A list: `shape` ("two", "rising" or "no_early"); `values`, a named
-#'   numeric vector of `MUE`, `THALF`, `slope` (the later phase's rate) and
-#'   `MUL_rising` (a rising late phase's rate, as `hz_theta()` takes `MUL` for
-#'   a g3 phase with `gamma * eta = 2`, NA unless rising), with `MUE` and
+#'   numeric vector of `MUE`, `THALF`, `slope` (the later phase's rate),
+#'   `late_excess` (the cumulative hazard a rising late phase carries at the end
+#'   of the window, above the straight edge, NA unless rising) and `t_end` (the
+#'   end of the window read), with `MUE` and
 #'   `THALF` NA when there is no early phase; `curve`, the Nelson-Aalen points
 #'   read; `grid`, the grid with both fitted lines, for the figure; and
 #'   `two` and `three`, the fits themselves.
@@ -126,7 +149,7 @@
   h <- c(0, curve$cumhaz)[findInterval(g, curve$time) + 1L]
   two <- .hz_curve_fit(g, h, 1L)
   three <- .hz_curve_fit(g, h, 2L)
-  shape <- .hz_curve_shape(two, three, max(g))
+  shape <- .hz_curve_shape(two, three)
   pick <- if (shape == "rising") three else two
   mue <- if (shape == "no_early") NA_real_ else pick$intercept
   # With no early phase the later rate is the slope of the whole curve through the origin.
@@ -134,38 +157,37 @@
   thalf <- if (is.na(mue)) NA_real_ else curve$time[which(curve$cumhaz >= mue / 2)[1L]]
   # A flat or falling later line is no rate to start from, and an MUE / 2 the
   # curve never reaches has no THALF: say so here, not as hz_theta()'s refusal.
-  if (!is.finite(slope) || slope <= 0 || (!is.na(mue) && is.na(thalf))) {
-    stop("The cumulative hazard has no rising later portion to read a rate from (slope ", signif(slope, 3),
-         ") within the follow-up where at least ", format(100 * min_risk), "% of the cohort is at risk. ",
-         "Write theta0 with hz_theta().", call. = FALSE)
+  if (!is.finite(slope) || slope <= 0 || (!is.na(mue) && !isTRUE(thalf > 0))) {
+    .hz_curve_stop("The cumulative hazard has no rising later portion to read a rate from (slope ", signif(slope, 3),
+                   "), or no time after zero by which it reaches MUE / 2, within the follow-up where at least ",
+                   format(100 * min_risk), "% of the cohort is at risk. Write theta0 with hz_theta().")
   }
-  # A rising phase MUL * t^2 (gamma * eta = 2, tau = 1) carries what the curve
-  # gains at its end over the middle line.
-  mul_rising <- if (shape == "rising") {
-    t_end <- max(g)
-    max(h[[length(h)]] - (pick$intercept + slope * t_end), 0) / t_end^2
-  } else {
-    NA_real_
-  }
+  # What a rising late phase carries: the curve's gain at the end of the window
+  # over the straight edge. .hz_curve_theta() turns it into MUL for the late
+  # phase's own shape, whatever its gamma and eta.
+  t_end <- max(g)
+  late_excess <- if (shape == "rising") max(h[[length(h)]] - (pick$intercept + slope * t_end), 0) else NA_real_
   list(shape = shape,
-       values = c(MUE = mue, THALF = thalf, slope = slope, MUL_rising = mul_rising),
+       values = c(MUE = mue, THALF = thalf, slope = slope, late_excess = late_excess, t_end = t_end),
        curve = curve,
        grid = data.frame(time = g, cumhaz = h, two = two$fitted, three = three$fitted),
        two = two, three = three)
 }
 
 # The reading as hz_theta() arguments for the model's phases: MUE and THALF for
-# the early phase, the later slope as MUC for a constant phase or, with none, as
-# MUL for a late one (linear at eta = 1), and a rising reading's MUL for a late
-# phase when there is also a constant one. A shape the reading has no value for
-# is left out, so it starts at its phase's value. Two phases of one kind take
-# values named by phase (MUE.early2), which the reading cannot choose between.
+# the early phase, the later slope as MUC for a constant phase, and MUL for a
+# late phase, scaled to that phase's own shape: MUL * G3(t_end) is what the
+# late phase carries by the end of the window (the whole later line with no
+# constant phase, the rising excess with one). A rate the reading has no value
+# for starts at 0.1, the neutral rate hazard() uses, not hz_theta()'s 1; a shape
+# starts at its phase's value. Two phases of one kind take values named by
+# phase (MUE.early2), which the reading cannot choose between.
 .hz_curve_theta <- function(reading, phases) {
   kinds <- .hz_phase_kinds(phases)
   if (anyDuplicated(kinds[!is.na(kinds)])) {
-    stop("The phases have more than one ", paste(unique(kinds[duplicated(kinds)]), collapse = " and "),
-         " phase, so each value needs naming by phase (MUE.early2 = ...). Read the curve's figure and ",
-         "write theta0 by hand.", call. = FALSE)
+    .hz_curve_stop("The phases have more than one ", paste(unique(kinds[duplicated(kinds)]), collapse = " and "),
+                   " phase, so each value needs naming by phase (MUE.early2 = ...). Read the curve's figure and ",
+                   "write theta0 by hand.")
   }
   v <- reading$values
   # No early phase in the curve, but one in the model: MUE has no value to
@@ -180,14 +202,20 @@
             "free to see the hazard's shape.", call. = FALSE)
   }
   out <- list()
+  neutral <- character(0)
   if ("early" %in% kinds) {
     out <- if (is.na(v[["MUE"]])) list(MUE = 0.1) else list(MUE = v[["MUE"]], THALF = v[["THALF"]])
+    if (is.na(v[["MUE"]])) neutral <- "MUE"
   }
-  if ("constant" %in% kinds) {
-    out$MUC <- v[["slope"]]
-    if ("late" %in% kinds && !is.na(v[["MUL_rising"]])) out$MUL <- v[["MUL_rising"]]
-  } else if ("late" %in% kinds) {
-    out$MUL <- v[["slope"]]
+  if ("constant" %in% kinds) out$MUC <- v[["slope"]]
+  if ("late" %in% kinds) {
+    carries <- if ("constant" %in% kinds) v[["late_excess"]] else v[["slope"]] * v[["t_end"]]
+    p <- phases[[which(kinds == "late")]]
+    g3 <- TemporalHazard::hzr_decompos_g3(v[["t_end"]], tau = p$tau, gamma = p$gamma, alpha = p$alpha, eta = p$eta)$G3
+    out$MUL <- if (isTRUE(carries > 0) && isTRUE(g3 > 0)) carries / g3 else 0.1
+    if (!(isTRUE(carries > 0) && isTRUE(g3 > 0))) neutral <- c(neutral, "MUL")
   }
+  # The values that are hazard()'s neutral 0.1 rather than read off the curve.
+  attr(out, "neutral") <- neutral
   out
 }

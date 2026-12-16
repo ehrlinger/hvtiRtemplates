@@ -3,12 +3,12 @@
 # Proceedure" reads them by eye with a straight edge.
 
 # Event times drawn from a cumulative hazard `cum_haz` by inversion, censored uniformly
-# on (0, 120). A fixed seed, so each case is the same draw every run.
-sim_cumhaz <- function(n, cum_haz, seed) {
+# on (0, cmax). A fixed seed, so each case is the same draw every run.
+sim_cumhaz <- function(n, cum_haz, seed, cmax = 120) {
   withr::local_seed(seed)
   u <- stats::runif(n)
   t <- vapply(u, function(x) stats::uniroot(function(t) cum_haz(t) + log(x), c(0, 1e6))$root, numeric(1L))
-  cens <- stats::runif(n, 0, 120)
+  cens <- stats::runif(n, 0, cmax)
   list(time = pmin(t, cens), event = as.integer(t <= cens))
 }
 
@@ -56,7 +56,7 @@ test_that("a rising third phase is flagged and read from the three-segment fit",
   # itself and reads a negative MUE; the three-segment reading is the one reported.
   # Over ten draws the three-segment MUE read 0.069 to 0.111.
   expect_equal(r$values[["MUE"]], 0.10, tolerance = 0.35)
-  expect_gt(r$values[["MUL_rising"]], 0)
+  expect_gt(r$values[["late_excess"]], 0)
 })
 
 test_that("cabgkul, the three-phase CABG example, reads as rising", {
@@ -86,7 +86,7 @@ test_that("a curve with no rise after the early phase is refused with its own me
 
 test_that("a flat middle and late segment do not stop the shape rule on 0 / 0", {
   fit <- function(slopes, sse) list(slopes = slopes, sse = sse, intercept = 0.1, knots = c(1, 5))
-  expect_identical(hvtiRtemplates:::.hz_curve_shape(fit(c(0.1, 0), 1), fit(c(0.1, 0, 0), 0.01), 60), "two")
+  expect_identical(hvtiRtemplates:::.hz_curve_shape(fit(c(0.1, 0), 1), fit(c(0.1, 0, 0), 0.01)), "two")
 })
 
 test_that("too few events, or a missing time, is refused rather than read", {
@@ -98,31 +98,92 @@ test_that("too few events, or a missing time, is refused rather than read", {
 
 test_that("the reading becomes hz_theta() arguments named for the model's phases", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
-  r <- list(shape = "two", values = c(MUE = 0.2, THALF = 0.1, slope = 0.0005, MUL_rising = NA))
+  args_of <- function(reading, phases) hvtiRtemplates:::.hz_curve_theta(reading, phases)
+  bare <- function(x) {
+    attr(x, "neutral") <- NULL
+    x
+  }
+  reading <- function(shape, mue, thalf, slope, excess = NA, t_end = 100) {
+    list(shape = shape, values = c(MUE = mue, THALF = thalf, slope = slope, late_excess = excess, t_end = t_end))
+  }
+  r <- reading("two", 0.2, 0.1, 0.0005)
   early <- TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1)
   const <- list(early = early, constant = TemporalHazard::hzr_phase("constant"))
   g3 <- TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1, fixed = c("tau", "gamma", "alpha"))
   late <- list(early = early, late = g3)
-  expect_identical(hvtiRtemplates:::.hz_curve_theta(r, const), list(MUE = 0.2, THALF = 0.1, MUC = 0.0005))
-  # With no constant phase, the slope seeds the late phase, linear at eta = 1.
-  expect_identical(hvtiRtemplates:::.hz_curve_theta(r, late), list(MUE = 0.2, THALF = 0.1, MUL = 0.0005))
-  # A rising reading seeds a late phase from its own estimate, and the constant phase from the slope.
-  rr <- list(shape = "rising", values = c(MUE = 0.1, THALF = 0.2, slope = 0.002, MUL_rising = 1e-6))
-  three <- c(const, list(late = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 2, fixed = "shapes")))
-  expect_identical(hvtiRtemplates:::.hz_curve_theta(rr, three), list(MUE = 0.1, THALF = 0.2, MUC = 0.002, MUL = 1e-6))
-  # No early phase in the curve: refused while the model has one, read as the later rate when it has not.
-  ne <- list(shape = "no_early", values = c(MUE = NA, THALF = NA, slope = 0.01, MUL_rising = NA))
-  # With an early phase in the model it warns and seeds that phase at hazard()'s neutral rate, not hz_theta()'s 1.
-  expect_warning(args <- hvtiRtemplates:::.hz_curve_theta(ne, const), "no early phase")
-  expect_identical(args, list(MUE = 0.1, MUC = 0.01))
-  expect_identical(hvtiRtemplates:::.hz_curve_theta(ne, const["constant"]), list(MUC = 0.01))
-  # Two phases of one kind need their values named by phase, which the reading cannot choose.
-  two_early <- c(const, list(early2 = early))
-  expect_error(hvtiRtemplates:::.hz_curve_theta(r, two_early), "more than one")
+  expect_identical(bare(args_of(r, const)), list(MUE = 0.2, THALF = 0.1, MUC = 0.0005))
+  expect_identical(attr(args_of(r, const), "neutral"), character(0))
+  # With no constant phase, the late phase carries the whole later line: at eta = 1 its MUL is the slope.
+  expect_equal(bare(args_of(r, late)), list(MUE = 0.2, THALF = 0.1, MUL = 0.0005))
+  # No early phase in the curve: it warns while the model has one and seeds it at hazard()'s neutral 0.1.
+  ne <- reading("no_early", NA, NA, 0.01)
+  expect_warning(args <- args_of(ne, const), "no early phase")
+  expect_identical(bare(args), list(MUE = 0.1, MUC = 0.01))
+  expect_identical(attr(args, "neutral"), "MUE")
+  expect_identical(bare(args_of(ne, const["constant"])), list(MUC = 0.01))
   # It goes through hz_theta() as written.
-  th <- do.call(hvtiRtemplates::hz_theta, c(list(const), hvtiRtemplates:::.hz_curve_theta(r, const)))
+  th <- do.call(hvtiRtemplates::hz_theta, c(list(const), args_of(r, const)))
   expect_equal(exp(th[["early.log_mu"]]), 0.2)
   expect_equal(exp(th[["constant.log_mu"]]), 0.0005)
+})
+
+test_that("a late phase's MUL carries the late rise for that phase's own shape (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  early <- TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1)
+  const <- list(early = early, constant = TemporalHazard::hzr_phase("constant"))
+  rr <- list(shape = "rising", values = c(MUE = 0.1, THALF = 0.2, slope = 0.002, late_excess = 0.05, t_end = 100))
+  for (shape in list(c(gamma = 1, eta = 1), c(gamma = 1, eta = 2), c(gamma = 3, eta = 1))) {
+    late <- TemporalHazard::hzr_phase("g3", tau = 1, gamma = shape[["gamma"]], alpha = 1, eta = shape[["eta"]],
+                                      fixed = c("tau", "gamma", "alpha"))
+    mul <- hvtiRtemplates:::.hz_curve_theta(rr, c(const, list(late = late)))$MUL
+    # MUL * G3(t_end) is the excess, whatever gamma * eta is; it was MUL = excess / t_end^2 for every shape.
+    g3 <- TemporalHazard::hzr_decompos_g3(100, tau = 1, gamma = shape[["gamma"]], alpha = 1, eta = shape[["eta"]])$G3
+    expect_equal(mul * g3, 0.05)
+  }
+})
+
+test_that("a late phase with nothing to read starts at hazard()'s 0.1, not hz_theta()'s 1 (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  early <- TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1)
+  three <- list(early = early, constant = TemporalHazard::hzr_phase("constant"),
+                late = TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1,
+                                                 fixed = c("tau", "gamma", "alpha")))
+  # A two-phase reading: no late rise to give the late phase.
+  r <- list(shape = "two", values = c(MUE = 0.2, THALF = 0.1, slope = 0.0005, late_excess = NA, t_end = 100))
+  args <- hvtiRtemplates:::.hz_curve_theta(r, three)
+  expect_identical(args$MUL, 0.1)
+  expect_identical(attr(args, "neutral"), "MUL")
+  th <- do.call(hvtiRtemplates::hz_theta, c(list(three), args))
+  expect_equal(exp(th[["late.log_mu"]]), 0.1)
+})
+
+test_that("only a curve the reading cannot serve is a fallback; any other error is not (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  unreadable <- function(expr) inherits(tryCatch(expr, error = identity), "hz_curve_unreadable")
+  expect_true(unreadable(hvtiRtemplates:::.hz_cumhaz_starts(c(1, NA, 3), c(1, 0, 1))))
+  expect_true(unreadable(hvtiRtemplates:::.hz_cumhaz_starts(c(1, 2, 3), c(1, 2, 0))))
+  expect_true(unreadable(hvtiRtemplates:::.hz_cumhaz_starts(1:5, rep(1, 5))))
+  early <- TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1)
+  r <- list(shape = "two", values = c(MUE = 0.2, THALF = 0.1, slope = 0.0005, late_excess = NA, t_end = 100))
+  # Two phases of one kind: the reading cannot choose, so it is a fallback.
+  expect_true(unreadable(hvtiRtemplates:::.hz_curve_theta(r, list(early = early, early2 = early))))
+  # A malformed phases object is a mistake, and must not be hidden behind the neutral start.
+  expect_error(hvtiRtemplates:::.hz_curve_theta(r, list(early = "cdf")))
+  expect_false(unreadable(hvtiRtemplates:::.hz_curve_theta(r, list(early = "cdf"))))
+})
+
+test_that("a slow early phase still reads as an early phase (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  # The review's case: THALF 0.5 on follow-up censored on (0, 10). The knot sat
+  # past a tenth of the window, and the old rule read no early phase, with a
+  # later rate of 0.072 against the true 0.02, on 3 of 3 seeds.
+  for (seed in 1:3) {
+    s <- sim_cumhaz(800, function(t) 0.3 * stats::pexp(t, log(2) / 0.5) + 0.02 * t, seed = seed, cmax = 10)
+    r <- hvtiRtemplates:::.hz_cumhaz_starts(s$time, s$event)
+    expect_identical(r$shape, "two")
+    expect_equal(r$values[["slope"]], 0.02, tolerance = 0.5)
+    expect_equal(r$values[["MUE"]], 0.3, tolerance = 0.5)
+  }
 })
 
 test_that("hz's default theta0 <- \"curve\" seeds the fit from the reading and reports it", {
@@ -194,4 +255,27 @@ test_that("theta0 <- \"curve\" reads no curve when events at a time of zero make
   data$iv_dead[which(data$dead == 1)[1]] <- 0
   expect_warning(env <- hz_fit_run("start-curve-read", data = data), "zero value")
   expect_null(env$start_reading)
+})
+
+test_that("the reading's table shows the start the fits use, neutral values marked (#843)", {
+  skip_on_cran()
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  # A constant hazard: the curve shows no early phase, and hz's default phases declare one.
+  data <- hazard_data()
+  s <- sim_cumhaz(nrow(data), function(t) 0.1 * t, seed = 843, cmax = 10)
+  data$iv_dead <- s$time
+  data$dead <- s$event
+  env <- hz_fit_run("start-curve-read", data = data)
+  expect_identical(env$start_reading$shape, "no_early")
+  expect_true(any(grepl("no early phase", env$.warnings)))
+  withr::local_pdf(NULL)
+  # The chunk's value is the table; evaluated here, as knitr would print it.
+  code <- lm_chunk(readLines(hazard_template("hz"), warn = FALSE), "tbl-start-reading")
+  out <- paste(utils::capture.output(print(eval(parse(text = code), envir = env))), collapse = "\n")
+  # The early rate the fits start from is 0.1, shown as such, not as the reading's NA.
+  expect_match(out, "MUE +\\| *0\\.1 +\\| *neutral")
+  expect_no_match(out, "NA")
+  expect_no_match(out, "ETA = 2")
+  expect_equal(exp(env$theta0_specified[["early.log_mu"]]), 0.1)
 })
