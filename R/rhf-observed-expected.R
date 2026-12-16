@@ -138,7 +138,9 @@
   if (landmark >= max(g)) {
     stop("The forest's time grid has a single time, so there is no follow-up after it to check.", call. = FALSE)
   }
-  deaths_before <- sum(p$event == 1 & p$entry <= requested & p$exit > requested & p$exit <= landmark)
+  # Deaths after the requested landmark and at or before the first grid time, including
+  # those of patients who entered after the requested landmark.
+  deaths_before <- sum(p$event == 1 & p$entry < landmark & p$exit > requested & p$exit <= landmark)
 
   # Rank the patients at risk at the landmark by their hazard in the segment holding it.
   # At risk means already in follow-up: entered at or before the landmark and not yet
@@ -210,7 +212,7 @@
       hi <- edges[[b + 1L]]
       e <- .rhf_expected(haz, exit, g, lo, hi, filled)
       band_rows[[length(band_rows) + 1L]] <- data.frame(
-        group = k, lo = lo, hi = hi, at_risk = sum(exit > lo),
+        group = k, lo = lo, hi = hi, at_risk = sum(exit >= lo),
         person_time = sum(pmax(0, pmin(exit, hi) - lo)), unscored_time = e[["unscored"]],
         carried_time = e[["carried"]],
         expected = e[["expected"]], observed = sum(died & exit > lo & exit <= hi)
@@ -286,6 +288,19 @@
   unranked <- in_follow_up & !ranked
   # The edges as shown: the last is no later than the latest group cutoff, not the last death.
   shown_edges <- c(edges[-length(edges)], max(c(cutoff, edges[length(edges) - 1L])))
+  cum_df <- do.call(rbind, cum_rows)
+  steps_df <- do.call(rbind, step_rows)
+  # Shown from the requested landmark. When counting moved to the first grid time, that
+  # time is a death time, at the default the cohort's first, and printing it beside the
+  # count of deaths before it would place a patient's death. Nothing is counted between
+  # the two, so the ranked patients' curves are level there and start at the requested time.
+  if (landmark > requested) {
+    shown_edges[[1L]] <- requested
+    bands_df$lo[bands_df$lo == landmark] <- requested
+    cum_df$time[cum_df$time == landmark] <- requested
+    steps_df$time[steps_df$time == landmark] <- requested
+    km$time[km$time == landmark] <- requested
+  }
   list(landmark = landmark, landmark_requested = requested, deaths_before_landmark = deaths_before,
        groups = groups, edges = shown_edges,
        n_at_risk = sum(in_follow_up), n_ranked = sum(ranked), cutoff = cutoff,
@@ -293,5 +308,5 @@
        hazard_range = data.frame(group = seq_len(groups), lowest = cuts[1L, ], highest = cuts[2L, ]),
        unscored_share = sum(bands_df$unscored_time) / max(sum(bands_df$person_time), .Machine$double.eps),
        carried_share = sum(bands_df$carried_time) / max(sum(bands_df$person_time), .Machine$double.eps),
-       bands = bands_df, cumulative = do.call(rbind, cum_rows), observed_steps = do.call(rbind, step_rows), km = km)
+       bands = bands_df, cumulative = cum_df, observed_steps = steps_df, km = km)
 }

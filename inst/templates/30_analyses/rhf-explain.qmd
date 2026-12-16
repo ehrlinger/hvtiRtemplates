@@ -393,8 +393,9 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
   paste0("Counting starts at the forest's first grid time, not at `OE_LANDMARK`. The forest gives a patient a hazard ",
          "for the first segment only if they reach its end, so every patient ranked there has survived to it, and ",
          "counting their expected deaths before it would add time in which none of them could die. ",
-         oe$deaths_before_landmark, if (oe$deaths_before_landmark == 1L) " death before the first grid time is" else
-           " deaths before the first grid time are", " left out of the check.")
+         oe$deaths_before_landmark, if (oe$deaths_before_landmark == 1L) " death at or before the first grid time is" else
+           " deaths at or before the first grid time are", " left out of the check. The tables and figures start at ",
+         "`OE_LANDMARK`; nothing is counted between it and the first grid time.")
 } else {
   ""
 }
@@ -591,8 +592,10 @@ median 14 times the out-of-bag one for the patients who died, and put expected d
 # Flags counts small enough to point to one patient: deaths by band, the deaths and patients the check leaves
 # out, and the numbers at risk. It changes no number.
 cat(hvtiRtemplates:::.identifiability_notice(rbind(
-  hvtiRtemplates:::.identifiability_counts(c(oe$bands$observed, oe$deaths_before_landmark, oe$deaths_unranked,
-                                             oe$n_unranked - oe$deaths_unranked), "Observed"),
+  hvtiRtemplates:::.identifiability_counts(oe$bands$observed, "Observed"),
+  hvtiRtemplates:::.identifiability_counts(oe$deaths_before_landmark, "deaths at or before the first grid time"),
+  hvtiRtemplates:::.identifiability_counts(c(oe$deaths_unranked, oe$n_unranked - oe$deaths_unranked),
+                                           "patients at risk but not ranked"),
   hvtiRtemplates:::.identifiability_counts(oe$bands$at_risk, "At risk at start", check = "at_risk")
 )))
 ```

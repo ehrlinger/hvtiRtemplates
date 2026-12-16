@@ -21,8 +21,9 @@ oe_run <- function(...) hvtiRtemplates:::.rhf_observed_expected(..., min_group =
 
 test_that("expected events are hazard times time at risk, by group and band", {
   # A landmark of 0 counts from the first grid time, 1: every patient ranked has survived to it.
+  # The edges are shown from 0, the landmark asked for, so the first grid time is not printed.
   oe <- oe_run(oe_forest(), landmark = 0, groups = 2L, edges = c(1, 2))
-  expect_identical(oe$edges, c(1, 2, 3))
+  expect_identical(oe$edges, c(0, 2, 3))
   expect_identical(c(oe$landmark, oe$landmark_requested, oe$deaths_before_landmark), c(1, 0, 0))
   expect_identical(c(oe$n_at_risk, oe$n_ranked), c(4L, 4L))
   b <- oe$bands
@@ -67,7 +68,7 @@ test_that("the observed rate carries an exact Poisson interval", {
 test_that("default bands hold about equal numbers of deaths", {
   oe <- oe_run(oe_forest(), groups = 2L, bands = 2L)
   # The median death time, 2.25, moves to the nearest grid time, 2.
-  expect_identical(oe$edges, c(1, 2, 3))
+  expect_identical(oe$edges, c(0, 2, 3))
 })
 
 test_that("it refuses a landmark, a group count or a forest it cannot use", {
@@ -107,7 +108,7 @@ test_that("time at risk with no out-of-bag hazard is counted, not hidden", {
 
 test_that("observed deaths step at the times they happened", {
   st <- oe_run(oe_forest(), groups = 2L, edges = c(1, 2))$observed_steps
-  expect_equal(st$time[st$group == 1], c(1, 1.5, 3))
+  expect_equal(st$time[st$group == 1], c(0, 1.5, 3))
   expect_equal(st$observed[st$group == 1], c(0, 1, 1))
 })
 
@@ -285,4 +286,27 @@ test_that("ranked patients add no expected deaths before the first grid time, wh
   ratio <- sum(b1$expected) / sum(b1$observed)
   expect_gt(ratio, 0.85)
   expect_lt(ratio, 1.15)
+})
+
+test_that("a death before the first grid time is counted even when the patient entered after the landmark", {
+  # 20 followed 0 to 4 with 3 deaths; 3 enter at 0.2 and die at 0.5; 20 enter at 0.3 and run to 4.
+  entry <- c(rep(0, 20), rep(0.2, 3), rep(0.3, 20))
+  exit <- c(rep(4, 17), 2.5, 3, 3.5, rep(0.5, 3), rep(4, 20))
+  event <- c(rep(0, 17), 1, 1, 1, rep(1, 3), rep(0, 20))
+  f <- oe_cohort(entry, exit, event, h = c(seq(0.1, 0.29, by = 0.01), rep(0.5, 3), seq(0.3, 0.49, by = 0.01)),
+                 g = 1:4)
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2)
+  expect_identical(oe$deaths_before_landmark, 3L)
+})
+
+test_that("with counting moved to the first grid time, that time (the first death) is never shown", {
+  # The first grid time, 1, is the cohort's first death; one patient dies there.
+  exit <- c(1, rep(4, 20), 2.5, 3)
+  event <- c(1, rep(0, 20), 1, 1)
+  f <- oe_cohort(rep(0, 23), exit, event, h = c(0.5, seq(0.1, 0.32, length.out = 22)), g = c(1, 2.5, 3, 4))
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = numeric())
+  expect_identical(oe$deaths_before_landmark, 1L)
+  shown <- c(oe$edges, oe$bands$lo, oe$bands$hi, oe$cumulative$time, oe$observed_steps$time, oe$km$time)
+  expect_false(any(shown == 1))
+  expect_identical(min(shown), 0)
 })
