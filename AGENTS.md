@@ -622,9 +622,14 @@ substituting a guess.
 
 ## Prose
 
-Documentation prose — README, roxygen `@description` and `@details`, template narration —
-follows the house voice. Template prose has a second audience: a study author reading it while
-adapting the file, so it must explain the reasoning, not only the mechanics.
+Documentation prose (README, roxygen `@description` and `@details`, template narration)
+follows the house voice. Template narration, the prose a rendered report shows, keeps to reading
+guidance and cautions: what a figure or table shows, how to read it, and when it misleads. Where a
+family has a method article (`vignettes/articles/method-*.qmd`), the reasoning behind the method
+lives there, and each of the family's templates links it near its top. A narration sentence that points to the article must
+name something the article covers, and one that leans on a number or term must introduce it in
+the narration itself. The study author adapting the file is the second audience: the reason for
+each choice stays in its EDIT and `#` comments, beside the code it explains.
 
 ## Release ordering
 
