@@ -71,10 +71,10 @@ const welch=(a,b)=>Math.abs(mean(a)-mean(b))/Math.sqrt(vr(a)/a.length+vr(b)/b.le
 const yR=P.filter(inR).map(p=>p[2]),y1=P.filter(in1).map(p=>p[2]),y2=P.filter(in2).map(p=>p[2]);
 const t1=welch(yR,y1),t2=welch(yR,y2),f=v=>v.toFixed(2);
 const S=[
-['A rule','<b>Each branch of a tree is a rule:</b> here x1 &le; 0.5 and x2 &gt; 0.4. Its patients form the rule region. VarPro compares only patients that tree was not grown on, so the comparison is out of bag.','Filled box: the rule region. Darker points have a higher outcome.','Seventeen patients by x1 and x2; the rule region x1 at most 0.5 and x2 above 0.4 holds five of them.'],
+['A rule','<b>Each branch of a tree is a rule:</b> here x1 &le; 0.5 and x2 &gt; 0.4. Its patients form the rule region, and they are ones that tree was not grown on, so the rule\'s side of each comparison is out of bag.','Filled box: the rule region. Darker points have a higher outcome.','Seventeen patients by x1 and x2; the rule region x1 at most 0.5 and x2 above 0.4 holds five of them.'],
 ['Release x1','<b>Releasing x1 drops its condition and keeps the rest.</b> The patients newly let in, x1 &gt; 0.5 with x2 &gt; 0.4, are the near-miss set. Their mean outcome is '+f(mean(y1))+' against '+f(mean(yR))+' in the rule: a Welch statistic of '+f(t1)+'. Dropping x1 changes the outcome, so the rule says x1 matters here.','Hatched: the near-miss set when x1 is released.','Releasing x1: rule mean '+f(mean(yR))+', near-miss mean '+f(mean(y1))+', Welch statistic '+f(t1)+'.'],
 ['Release x2','<b>Releasing x2 instead</b> lets in x1 &le; 0.5 with x2 &le; 0.4. Their mean is '+f(mean(y2))+', against '+f(mean(yR))+': a Welch statistic of '+f(t2)+'. The outcome does not care about x2, so the comparison finds nothing.','Hatched: the near-miss set when x2 is released.','Releasing x2: rule mean '+f(mean(yR))+', near-miss mean '+f(mean(y2))+', Welch statistic '+f(t2)+'.'],
-['Across trees','<b>A tree\'s score for a variable averages its rules\' statistics</b>, and a tree with no rule releasing the variable scores 0. VarPro limits the extreme tree scores to their 10% quantiles and averages the rest into <i>z</i>. So a variable scored in fewer than about one tree in ten gets <i>z</i> = 0: untested, not unimportant. <code>vp-fit</code> adds permuted noise copies of real candidates; the best <i>z</i> a tested noise column of the same kind reaches is the bar a real candidate must beat.','Made-up z for illustration. Dashed: the bar from the best tested noise column.','Illustrative z: x1 4.2, x2 0.4, noise 1 0.6, noise 2 0.3; the bar is 0.6, so only x1 is selected.']
+['Across trees','<b>A tree\'s score for a variable averages its rules\' statistics</b>, and a tree with no rule releasing the variable scores 0. VarPro caps the extreme tree scores at their 10th and 90th percentiles, then averages all of them into <i>z</i>. So a variable scored in fewer than about one tree in ten gets <i>z</i> = 0: untested, not unimportant. <code>vp-fit</code> adds permuted noise copies of real candidates; the best <i>z</i> a tested noise column of the same kind reaches is the bar a real candidate must beat.','Made-up z for illustration. Dashed: the bar from the best tested noise column.','Illustrative z: x1 4.2, x2 0.4, noise 1 0.6, noise 2 0.3; the bar is 0.6, so only x1 is selected.']
 ];
 let k=0;
 bar.innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
@@ -128,34 +128,39 @@ VarPro's own importance plot cannot say three things, and the report is built ar
 | Section | What it shows | What to look for |
 |---|---|---|
 | Cohort | The data read, any analysis set's exclusions, and missing values: supplied, imputed, used | How many patients `NA_ACTION` kept; a predictor over `MAX_MISSING` stops the job |
-| Noise | The permuted copies added, by kind | Enough noise of each kind to set a bar |
-| Fit | The call to `varpro()` and the rule each kind is judged by | The setting you meant: exploration or parsimonious |
+| Noise | Code only: the permuted copies added. The Coverage funnel counts them | Enough noise columns tested to set a bar |
+| Fit | Code only: the call to `varpro()` and the bar each kind is judged by | The setting you meant: exploration or parsimonious |
 | Coverage | A table of each candidate's coverage, z, bar and verdict; the funnel from candidates to selected; z against coverage; VarPro's importance plot with and without noise | Few untested candidates (over `MAX_UNTESTED` stops the render); selected variables clear of their bar |
 | Stability | How often each candidate was tested, and selected when tested, across the refits | Selected in most refits that tested it; one selected now and then is the screen's own noise |
 | Reading the result | The cautions below, in the report | |
 
-Read the stability table before the coverage table. When refits are run, the set handed on is what at least
-`SELECT_SHARE` of the refits that tested a variable selected; otherwise it is the full fit's selection. `vp.rds`
-records which.
+Read the stability table before the coverage table. A refit votes on a variable only if it tested it, and a variable
+tested in fewer than `MIN_TESTED_SHARE` of the refits is not examined: it is neither handed on nor rejected. When
+refits are run and `SELECT_SHARE` is set, the set handed on is every examined variable that at least `SELECT_SHARE` of
+the refits testing it selected. With `REPEATS <- 0` or `SELECT_SHARE <- NA` the full fit's selection is handed on, and
+the refits, if any, are a note on its stability. `vp.rds` records which.
 
-**Tested is not detectable.** In the simulation behind the template, a binary predictor present in 10% of 1,900
-patients with 60 events and a hazard ratio of 2.7 was tested in 8% to 25% of trees and never scored z above 0.3.
+**Tested is not detectable.** In the simulation behind the template, a cohort of 1,900 patients had 60 events, and a
+binary predictor present in 10% of them carried a hazard ratio of 2.7. With 6 candidates tried per split it was tested
+in 12% to 25% of trees and never scored z above 0.3.
 Count the events among the patients who have a rare predictor before reading its z.
 
 **A stand-in scores like the real thing.** A noise variable correlated 0.7 with a real one scored z above 0 in 15 of
 16 fits, and above the real one in 2. Permuted noise cannot catch this, so check the correlations within the selected
 set.
 
-**The exploration setting is the default.** varPro's own defaults first weight the candidates by a preliminary screen and
-then grow rules mostly on the ones it favors, which in the template's simulation left about 11 of 30 candidates tested. The
+**The exploration setting is the default.** varPro's own defaults first weight the candidates by a preliminary screen, keep
+only the ones it favors and build no rules for the rest, which in the template's simulation left about 11 of 30 candidates tested. The
 template turns that weighting off (`SPLIT_WEIGHT <- FALSE`) and tries `ceiling(sqrt(p))` candidates at each split, so
 a binary predictor, with one cut point against a continuous one's hundreds, still gets split: about 28 of 30 were
 tested. The parsimonious screen is in the study choices, commented out, and may trip `MAX_UNTESTED`.
 
 ## vp-explain and vp-individual: the selected set, two ways
 
-Both read `vp.rds` and never fit VarPro, so they describe exactly the screen `vp-fit` judged. A variable the full fit
-did not test is listed and not drawn: its picture would rest on almost no rules.
+Both read `vp.rds` and never fit VarPro, so they describe exactly the screen `vp-fit` judged. Each decides what to draw
+its own way. `vp-explain` lists and does not draw a selected variable the full fit did not test, since its curve would
+rest on almost no rules. `vp-individual` draws any selected variable that has a gradient for at least one patient, so a
+variable the refits handed on can appear there and not in `vp-explain`.
 
 **`vp-explain`** draws VarPro's partial dependence: a solid line for the nonparametric partial effect and a dashed one
 for the parametric fit, or box plots by level for a categorical predictor. For a survival screen the partials are at
@@ -176,16 +181,20 @@ changes with a predictor near that patient.
 ## vp-dependence: how the variables depend on each other
 
 `vp-dependence` grows an unsupervised forest (`uvarpro()`) on the variables and permuted noise copies, with no
-outcome. Each variable's release rules pick out groups of patients, and `get.beta.entropy()` fits a lasso per
-released variable asking which other variables separate that group from the rest. An edge is drawn where that
+outcome. Each rule that releases a variable picks out a group of patients and its near-miss set. For each such
+rule `get.beta.entropy()` fits a logistic lasso asking which other variables separate the rule's patients from its
+near-miss set, and the matrix entry averages those coefficients over the rules. An edge is drawn where that
 strength beats the largest any noise column reached, and refits on subsamples show which edges hold.
 
 | Section | What it shows | What to look for |
 |---|---|---|
-| Data, Noise | The rows read, missing values, and the noise added in proportion to the variables | |
+| Data | The rows read and missing values | |
+| Noise | Code only: the noise added in proportion to the variables | |
+| Fit | Code only: the call to `uvarpro()` | |
 | Coverage | Whether the forest examined each variable | The render stops when more are unexamined than both `MAX_UNTESTED` and `MIN_UNTESTED` allow |
 | The dependence matrix | The noise bar; a graph of the edges that clear it; a clustered heatmap of every pair at any strength | Edges far above the bar; the heatmap for pairs below it |
 | Stability | How often each edge cleared its refit's bar, and how often each variable was in the signal set | Edges that hold in most refits that examined their tail |
+| Reading the result | The cautions below, in the report | |
 
 - **An edge is dependence in the data, not a cause.** The arrow reads: the variable at the head helps separate the
   contrast of the variable at the tail.
