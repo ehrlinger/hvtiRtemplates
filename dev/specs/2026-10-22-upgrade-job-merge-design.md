@@ -103,6 +103,14 @@ commit from `d3b741e` (the first commit that stamps) onward, records every (temp
 triple it sees, and stores each text once, by hash. The texts are deduplicated; the version index is
 not.
 
+**Amended 2026-12-16 (#851): main's own commits on a bump branch that merged main.** A bump branch
+that merges `main` in, as `release/1.7.6` did three times, leaves `main`'s commits off `HEAD`'s
+first-parent path: the walk saw them only through the merge commit, under the new version, and 8 texts
+in 7 templates that `main` served at 1.7.5 were indexed only as 1.7.6. The build now also reads `main`'s
+first-parent commits up to `merge-base(HEAD, ref)` for each of `origin/main` and a local `main` that
+exists, in git's topological order (`.history_walk()`). Without either ref it reads `HEAD`'s first-parent
+path alone, with a message.
+
 - **Size, measured:** 164 distinct texts, 3.5 MB raw, **133 KB** compressed with `xz`. One file in
   the tarball, because `xz` compresses the near-duplicates against one another and per-file `gzip`
   cannot.
