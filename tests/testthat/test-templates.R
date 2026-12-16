@@ -1145,3 +1145,20 @@ test_that(".needs_study_dataset asks for the study dataset only when the job rea
   expect_false(hvtiRtemplates:::.needs_study_dataset("echo"))
   expect_false(hvtiRtemplates:::.needs_study_dataset("echo.csv"))
 })
+
+test_that("template_list() is built once and rebuilt when a template or the catalog changes", {
+  ns <- asNamespace("hvtiRtemplates")
+  cache <- ns$.template_list_cache
+  withr::defer({
+    rm(list = ls(cache), envir = cache)
+  })
+  first <- template_list()
+  files <- first$file
+  expect_identical(first, ns$.build_template_list(files))
+  # A key that no longer matches the files, as after a template is edited, rebuilds the list rather than
+  # returning what was kept.
+  cache$key <- "stale"
+  cache$list <- first[0L, ]
+  expect_identical(template_list(), first)
+  expect_false(identical(cache$key, "stale"))
+})
