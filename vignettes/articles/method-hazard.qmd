@@ -27,7 +27,9 @@ source("method-settings.R")
 
 A multiphase model writes the cumulative hazard as a sum: each phase is a rate times a shape over time, and the phases
 add (TemporalHazard's `hzr_phase()` help page). Step through it on 12 made-up patients with 7 deaths. The two shapes are
-illustrative, chosen to be easy to read. They are not TemporalHazard's parameterization.
+illustrative, chosen to be easy to read. They are not TemporalHazard's parameterization. A real report warns before a
+number that could point to one patient goes in a manuscript: `ac`, `hz` and `hp` flag counts of 1 to 4, fewer than 5
+at risk and extreme follow-up times; `hm` and the `hs` jobs do not, so check their counts yourself.
 
 ```{=html}
 <style>
@@ -70,7 +72,7 @@ const eE=muE*sE,muL=(D-eE)/sL,eL=muL*sL,HE=t=>muE*fE(t),HL=t=>muL*fL(t);
 let NA=[[0,0]],h=0,n=P.length;P.forEach(p=>{if(p[1]){h+=1/n;NA.push([p[0],h])}n--});
 const f=v=>v.toFixed(2),X=t=>80+t*80,Y=v=>400-v*220;
 const S=[
-['The data','<b>The data come first.</b> 12 patients, 7 deaths: four in the first months, three after 4 years. The Nelson-Aalen estimate steps up at each death by one over the number still at risk, and reaches '+f(h)+' by 7 years. Its shape, steep early, flat, then steep again, is what <code>ac</code>\'s cumulative-hazard views show and what <code>hz</code> fits.','Steps: the Nelson-Aalen cumulative hazard. Filled dots: deaths; open: censored.','Nelson-Aalen steps for 12 made-up patients, rising to '+f(h)+' by 7 years.'],
+['The data','<b>The data come first.</b> 12 patients, 7 deaths: four in the first months, three from 4 years on. The Nelson-Aalen estimate steps up at each death by one over the number still at risk, and reaches '+f(h)+' by 7 years. Its shape, steep early, flat, then steep again, is what <code>ac</code>\'s cumulative-hazard views show and what <code>hz</code> fits.','Steps: the Nelson-Aalen cumulative hazard. Filled dots: deaths; open: censored.','Nelson-Aalen steps for 12 made-up patients, rising to '+f(h)+' by 7 years.'],
 ['Early phase','<b>An early phase rises fast and levels off.</b> Here it is '+f(muE)+' &times; (1 &minus; e<sup>&minus;t/0.15</sup>): a bounded shape times a rate. Its cumulative hazard stops rising, so the hazard it adds fades. It follows the early steps and misses everything after 4 years.','Orange: the early phase alone.','Early phase rising to '+f(muE)+' and then flat; it misses the late deaths.'],
 ['Late phase','<b>A late phase is added to it.</b> Here it is '+f(muL)+' &times; (t/7)<sup>3</sup>, which is near zero early and rises without bound. The model is the sum, '+f(HE(7)+HL(7))+' at 7 years against the steps\' '+f(h)+'. Where a curve leaves the steps, the phase that carries the hazard there is the one to question.','Orange: early phase. Blue: late phase. Solid: their sum, the model.','Early and late phases and their sum, which follows the steps to '+f(HE(7)+HL(7))+' at 7 years.'],
 ['Conservation','<b>Conservation of events: expected equals observed.</b> A patient\'s expected deaths are the model\'s cumulative hazard at the end of their own follow-up; the cohort\'s are the sum. The early phase expects '+f(eE)+', the late '+f(eL)+', '+f(eE+eL)+' in all, the '+D+' observed. The late rate, '+f(muL)+', was not chosen: it was solved from that equation, as a conserved fit solves one rate from the others. The early rate was set by hand for this toy.','Bars: expected deaths by phase against the deaths observed.','Expected deaths: early '+f(eE)+', late '+f(eL)+', total '+f(eE+eL)+', against '+D+' observed.']
@@ -107,7 +109,9 @@ draw();
 In TemporalHazard an early phase is type `"cdf"`, a bounded shape whose hazard peaks early and decays; a constant phase
 adds a flat rate; a late phase is type `"g3"`, the original HAZARD late phase, whose cumulative hazard is unbounded.
 Each phase's rate carries its covariates in `hm`. `hz` asks for conservation of events (`conserve = TRUE`) and
-reports which rate it solved; `hm` fits without it.
+reports which rate it solved; `hm` fits without it. `WEIGHT` is the SAS job's event weight, as PROC HAZARD applies it:
+an event row weighs its `WEIGHT` and a censored row weighs 1, so it is not a case weight, and `hp` stops on a fit
+weighted by `WEIGHT` or `CASE_WEIGHT`, because the life table it draws over counts each event once.
 
 ## ac: the data before any model
 
@@ -140,7 +144,7 @@ the best one the model allows, and that the model has the phases the data need.
 |---|---|---|
 | Cohort | The rows fitted and the event counts | The counts typed in `EXPECTED`, matched |
 | Model | The phases, and the position and name of each parameter in `theta` | Which shapes are free and which held |
-| Starting values, Response | Code only: `theta0`, from the SAS estimates or neutral; the time and event | One of the two shapes of each chunk, chosen |
+| Starting values, Response | `theta0`, by default `"curve"`: read off the cumulative hazard, with a figure of the curve and the straight edge it was read from and a table of what was read. Or the SAS job's estimates, or neutral starts. The response as one row per patient, or start/stop rows with `START`, and its events checked against the cohort's | The figure: check it before trusting the starts. The events in the response matching the cohort's |
 | Fit 1, Model Specifications | The reported fit from `theta0`, and PROC HAZARD's table of each parameter's start | `Yes #`: the rate conservation solves |
 | Fit 1 again | The same model refitted from its own estimates | The same log-likelihood in a few evaluations; higher means Fit 1 stopped short |
 | Fit 2 | Three probes: from `theta0`, every free parameter up 0.5, and down 0.5 | `vs_reported` zero; positive means re-seed from that probe |
@@ -148,7 +152,7 @@ the best one the model allows, and that the model has the phases the data need.
 | Would another phase help, or one fewer? | Off until `ALT_PHASES` names an alternative; then both fits, their log-likelihoods and AIC | A likelihood ratio when the models differ by one constant phase, AIC otherwise |
 | Fit 3 | The fit without conservation, and each fit started from the other's estimates | `expected_minus_observed` a fraction of an event; whether a gap is the constraint or a second optimum |
 | Estimates | The Parameter Estimate Summary, the Estimates for Model Parameters, and the covariance and correlation | Shapes the data determine; `rcond` |
-| Fit against the data | Parametric survival over the Kaplan-Meier estimate and its 68% band; the cumulative hazard with the fit's 68% band over Nelson-Aalen; then log scales, phase by phase, and observed against expected events | Steps near the fit and inside the fit's band; a phase that accounts for almost no events |
+| Fit against the data | Parametric survival over the Kaplan-Meier estimate and its 68% band; the cumulative hazard with the fit's 68% band over Nelson-Aalen; the hazard itself; then log scales, phase by phase, and observed against expected events | Steps near the fit and inside the fit's band; a phase that accounts for almost no events |
 | Nomogram | Survival and hazard at each horizon with 68% limits | Horizons past follow-up are left out, not extrapolated |
 
 **`theta` is positional, and the scales are not uniform.** The late phase logs `mu` and `tau` but carries `gamma`,
@@ -208,16 +212,16 @@ category of its own.
 | Section | What it shows | What to look for |
 |---|---|---|
 | Upstream | The two artifacts, their lineage checked against each other and the datasets against the manifest | Both from the same rows, time and event |
-| Prediction grids | Code only: the sparse reporting grid and the dense, log-spaced plotting grid | A linear plotting grid under-resolves the early phase |
+| Prediction grids | The sparse reporting grid and the dense, log-spaced plotting grid, then a table of the end of follow-up against each grid's longest horizon, with the patients still at risk | A grid flagged as extrapolating: past the end of follow-up the curve is the model's, not the data's. A linear plotting grid under-resolves the early phase |
 | Predictions | The two settings that must be right, and do not error when wrong | `CLEVEL` and the logit limits, below |
 | Nomogram | Survival and hazard with limits at each horizon, then survival in percent | The coverage, labeled |
 | What these confidence limits are worth | Why the band holds when the shapes' standard errors do not | |
 | Figures | Parametric survival over the Kaplan-Meier estimate, and the hazard, each with 68% limits dashed | Steps along the curve; the early peak and the late rise |
 | Phase decomposition | Each phase's cumulative hazard and the total | The phase that carries each stretch of follow-up |
 
-**Two settings are wrong silently.** `CLEVEL` is 0.68268948, one standard error, as the SAS `HAZPRED` source uses, and a
-95% band on the same fit is 1.97 times as wide. Survival limits are formed on the logit scale, which `predict()` must be
-told: its default is log-log. Label the coverage wherever the numbers go.
+**Two settings are wrong silently.** `CLEVEL` is 0.68268948, one standard error, as the SAS `HAZPRED` source uses, and
+a 95% band on the same fit, measured on the template's grid, is 1.97 times as wide. Survival limits are formed on the
+logit scale, which `predict()` must be told: its default is log-log. Label the coverage wherever the numbers go.
 
 **Decomposition is of the cumulative hazard only.** Per-phase survival does not add, and the SAS figure's per-phase
 instantaneous hazards have no equivalent here.
@@ -229,7 +233,7 @@ None refits the model; each reads `hm.rds`.
 | Job and section | What it shows | What to look for |
 |---|---|---|
 | `hs-setup`, Cohort and model | The rows `hz` read, and the model | It stops on a start/stop model: that is `hs-score` |
-| `hs-setup`, Predictions | Predicted survival by horizon across the cohort; each patient's, with 68% limits, is saved for the plotting jobs | Horizons in `TIME`'s units: 30 days in years is 30/365.25 |
+| `hs-setup`, Predictions | Predicted survival by horizon across the cohort; each patient's, with 68% limits, is saved for the plotting jobs | Horizons in `TIME`'s units: 30 days in years is 30/365.2425 |
 | `hs-setup`, Expected population survival | Each patient matched by age, sex and race to a US life table; the cohort's average against the population's | A ratio below 1: worse than the matched population. A comparison, not a test |
 | `hs-concordance`, Models, Horizon and support | Each treatment group's model, and patients outside each model's fitted range | `HORIZON` and `TAU` within every model's follow-up |
 | `hs-concordance`, Predictions | Every patient through every group's model at `HORIZON` | How far each comparison reaches past its data |
@@ -261,7 +265,9 @@ and a large p-value from a small group is no detected departure, not agreement.
 
 ## The settings
 
-Read from the templates when this site was built, so the defaults here are the ones that ship.
+Read from the templates when this site was built, so the defaults here are the ones that ship. The tables list the
+upper-case settings. Each job's lower-case choices are described in the job itself: `ac`'s `grid` and `labs`, `hz`'s
+`phases` and `theta0`, and `hp`'s `years` and `t_max`.
 
 ### ac
 
