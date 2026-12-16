@@ -290,13 +290,11 @@ grad <- as.data.frame(ivp)
 )
 ```
 
-Every predictor the screen was given, and whether it has a gradient. A
-predictor is **removed before gradients** when the fit cut it before building
-any rule for it, by the split weights or `NVAR`; it has **none for any
-patient** when no rule released it. Neither is evidence of no effect. A
-predictor is removed before gradients chiefly under `vp-fit`'s parsimonious
-screen (`SPLIT_WEIGHT <- TRUE`); rerun `vp-fit` with its default exploration
-setting to give every candidate rules. The `state` column says what the screen
+Every predictor the screen was given, and whether it has a gradient.
+**Removed before gradients**: the fit built no rule for it, chiefly under
+`vp-fit`'s parsimonious screen (`SPLIT_WEIGHT <- TRUE`); rerun `vp-fit` with its
+default exploration setting to give every candidate rules. **None for any
+patient**: no rule released it. Neither is evidence of no effect. The `state` column says what the screen
 found for each predictor: "selected", "examined, not selected" or "not
 examined", the last no verdict either way. When `vp-fit`'s refits made the
 selection, a predictor too few of them tested is not examined, even where the
@@ -440,17 +438,13 @@ for (.i in seq_along(.pages)) {
 
 ## Reading the result
 
-**A gradient is the slope of the prediction, not of the outcome.** It says how
-quickly the screen's prediction changes with a predictor among the patients
-like this one. For a survival screen the prediction is varPro's ensemble
-mortality, a relative risk score in units of expected events, not a
-probability, so a gradient is in expected events per unit of the predictor
-(or per spread of it, under `SCALE`).
+**A gradient is the slope of the prediction, not of the outcome.** For a
+survival screen the prediction is the ensemble mortality, in expected events
+and not a probability, so a gradient is in expected events per unit of the
+predictor (or per spread of it, under `SCALE`).
 
-**Its sign is a direction near that patient.** A positive gradient means the
-prediction rises with the predictor there; a negative one, that it falls. A
-predictor whose gradients change sign across patients does not act the same
-way on all of them.
+**Its sign is a direction near that patient.** A predictor whose gradients
+change sign across patients does not act the same way on all of them.
 
 **No gradient is no estimate, not no effect.** A patient without a point for a
 predictor had no rule that released it near them. A predictor without

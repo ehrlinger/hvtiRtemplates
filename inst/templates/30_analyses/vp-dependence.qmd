@@ -38,13 +38,10 @@ the variables alone, and each variable's release rules ask which other
 variables separate the patients a rule picks out. No other job in the set has
 to run first.
 
-The job takes three steps. **The forest:** `uvarpro()` on the variables and on
-permuted noise copies of them. **The matrix:** for each rule that releases a
-variable, `get.beta.entropy()` fits a logistic lasso asking which other
-variables separate the rule's patients from its near-miss set, and averages
-those coefficients over the rules. **The graph:** an edge is
-drawn only where that strength beats the largest any noise column reached,
-and the whole thing is refitted on subsamples to show which edges hold.
+The job grows the forest on the variables and permuted noise copies of them,
+builds a dependence matrix from its rules, and draws an edge only where a
+strength beats the largest any noise column reached; refits on subsamples show
+which edges hold. The method article explains how the matrix is built.
 
 **More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
 example, and explains what this report's matrix and edges show:
@@ -395,10 +392,9 @@ knitr::kable(.missing_values)
 
 ## Noise
 
-Each noise column is a permuted copy of a real variable. It keeps that
-variable's values and loses every link to the other columns, not only to an
-outcome, so whatever dependence it shows is what chance alone shows. The
-largest weight any noise column reaches is the bar a real edge must clear.
+Each noise column is a permuted copy of a real variable, so whatever
+dependence it shows is chance. The largest weight any noise column reaches is
+the bar a real edge must clear.
 
 ```{r}
 #| label: noise
@@ -597,10 +593,8 @@ beta_raw <- cache_fit("vp-dependence-beta", get.beta.entropy(fit, pre.filter = F
 ## Coverage
 
 A variable is **examined** when the forest built at least one release rule
-for it. One that was not examined has no contrast of its own in the matrix
-below, so no edge leaves it, and that is because it was not looked at, not
-because it is independent. It is still a predictor in every other variable's
-lasso, so edges into it can still appear.
+for it. No edge leaves a variable that was not examined, because it was not
+looked at, not because it is independent; edges into it can still appear.
 
 ```{r}
 #| label: tbl-coverage
@@ -631,10 +625,9 @@ if (!is.null(MAX_UNTESTED) && length(.not_examined) > MIN_UNTESTED &&
 
 ## The dependence matrix
 
-Each row of the matrix is a variable VarPro released: each of its rules picks
-out a group of patients and a near-miss set, and a lasso per rule asks which
-other variables separate the two. Each entry is how strongly the column's
-variable does, averaged over the rules.
+Each row of the matrix is a variable VarPro released, and each entry is how
+strongly the column's variable helps separate the patients that row's rules
+pick out, averaged over the rules.
 
 ```{r}
 #| label: matrix
@@ -717,15 +710,12 @@ save_figure(.fig, "vp-dependence-heatmap", width = 6.5, height = 6)
 
 ## Stability
 
-The graph refitted `REPEATS` times, each on a subsample of the patients drawn
-without replacement and with a fresh noise draw, and each judged against its
-own noise bar. An edge's share is over the refits that examined the variable
-the edge leaves, the count beside it: a refit that examined it and drew no edge
-counts against the edge, and one that built no rule for it never looked, so it
-does not count. The share is NA when no refit examined that variable. A
-variable's share in the signal set is counted the same way, over the refits
-that examined it. An edge drawn in most refits holds up; one drawn once in a
-while is the forest's own noise.
+The graph refitted `REPEATS` times on subsamples of the patients, each with
+fresh noise and judged against its own bar. An edge's share is over the refits
+that examined the variable the edge leaves, the count beside it, and is NA when
+none did; a variable's share in the signal set is counted the same way. An edge
+drawn in most refits holds up; one drawn once in a while is the forest's own
+noise.
 
 ```{r}
 #| label: tbl-stability
@@ -811,38 +801,32 @@ if (!is.null(.vpd_stab)) {
 
 ## Reading the result
 
-**Missing values.** With `NA_ACTION <- "na.impute"`, missing values in the variables
-were imputed once by random forest (`randomForestSRC::impute()`, 250 trees)
-from the other variables, never from `OUTCOME`, before the noise columns
-were added and before the stability refits drew their patients. A variable
-missing in more than `MAX_MISSING` of the patients is refused, not filled.
-Patients missing `OUTCOME`, when it is set, were excluded. With `"na.omit"`, every patient
-missing a variable was excluded instead. The table of missing values above
-gives the counts either way.
+**Missing values.** With `NA_ACTION <- "na.impute"`, missing values in the
+variables were imputed once from the other variables, never from `OUTCOME`; a
+variable missing in more than `MAX_MISSING` of the patients is refused. With
+`"na.omit"`, every patient missing a variable was excluded. Patients missing
+`OUTCOME`, when it is set, were excluded either way, and the table of missing
+values above gives the counts.
 
-**An edge is dependence in the data, not a cause.** It says that one variable
-helps tell apart the patients another variable's rules pick out. Its arrow
-reads "the variable at the head helps separate the contrast of the variable at
-the tail", which is a statement about how the data are arranged, not about
-which variable acts on which.
+**An edge is dependence in the data, not a cause.** Its arrow reads "the
+variable at the head helps separate the contrast of the variable at the tail":
+a statement about how the data are arranged, not about which variable acts on
+which.
 
 **A variable the forest did not examine is not an independent one.** It has
-no rule of its own, so no edge leaves it in the graph: an edge it lacks is
-missing because it was not looked at, not because the variable is independent.
-Edges into it can still appear, because it is a predictor in every other
-variable's lasso. The coverage table says which variables those are, and the
-render stops when their share passes `MAX_UNTESTED` and their count passes
-`MIN_UNTESTED`, unless `MAX_UNTESTED` is `NULL`.
+no rule of its own, so no edge leaves it, though edges into it can still appear.
+The coverage table says which variables
+those are, and the render stops when their share passes `MAX_UNTESTED` and
+their count passes `MIN_UNTESTED`, unless `MAX_UNTESTED` is `NULL`.
 
 **A variable with no edge is not an independent one.** A variable with no edge at
 the bar has no link strong enough to beat the noise in this forest. It may
 still depend on others more weakly, and the heatmap shows every pair at any
 strength.
 
-**The bar is chance, measured in this fit.** It is the largest weight a
-permuted copy reached, so it moves with the data and the settings in a way
-varPro's fixed 0.25 does not. Read the stability tables before the graph: an
-edge drawn in the full fit but rarely in the refits is a weak one.
+**The bar is chance, measured in this fit.** It moves with the data and the
+settings, as varPro's fixed 0.25 does not. Read the stability tables before the
+graph: an edge drawn in the full fit but rarely in the refits is a weak one.
 
 **An outcome among the variables is shared structure.** When `OUTCOME` is set,
 an edge to an outcome column says that variable and the outcome vary together
