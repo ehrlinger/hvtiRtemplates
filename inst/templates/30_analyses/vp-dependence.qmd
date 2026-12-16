@@ -815,9 +815,9 @@ which.
 
 **A variable the forest did not examine is not an independent one.** It has
 no rule of its own, so no edge leaves it, though edges into it can still appear.
-The coverage table says which variables
-those are, and the render stops when their share passes `MAX_UNTESTED` and
-their count passes `MIN_UNTESTED`, unless `MAX_UNTESTED` is `NULL`.
+The coverage table says which variables those are, and the render stops when
+their share passes `MAX_UNTESTED` and their count passes `MIN_UNTESTED`, unless
+`MAX_UNTESTED` is `NULL`.
 
 **A variable with no edge is not an independent one.** A variable with no edge at
 the bar has no link strong enough to beat the noise in this forest. It may
