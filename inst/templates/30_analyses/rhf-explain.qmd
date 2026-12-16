@@ -191,8 +191,8 @@ partway through a segment has no values at its right end, so the forest gives th
 
 **Out of bag.** The AUC curves, the hazard curves and observed against expected are out of bag. Each tree is grown on
 a sample of the patients, and a patient's prediction comes only from the trees that did not see that patient, so it is
-an honest estimate rather than a recall of the training data. Importance comes from rules released from the whole
-forest, and partial dependence from `predict()`, which every tree contributes to.
+an honest estimate rather than a recall of the training data. Importance comes from VarPro rules on a sample of
+`MAX_TREE` trees, compared on out-of-bag patients; partial dependence uses `predict()` on every tree.
 
 **What it is for.** Ranking: which patients are at higher hazard than others, when in follow-up, and which predictors
 drive that. Not absolute risk. The levels of a forest's hazard can be off in parts of follow-up while its ranking holds,
@@ -279,9 +279,9 @@ Render the fit job again before reading on.
 #| fig-cap: "Cumulative AUC(t): how well the predicted cumulative hazard separates patients who have had the event by
 #|   time t from those still at risk. 0.5 is chance."
 #| message: true
-# The marker here is a cumulative hazard the trees aggregate on the full time
-# grid, not the out-of-bag path chf.oob drawn under Hazard curves, so the AUC and
-# those curves are not the same estimate.
+# The marker here is the out-of-bag cumulative hazard, chf.oob, which auct.rhf()
+# reads from the forest, so the AUC rests on the same out-of-bag estimate the
+# hazard curves draw.
 auc_cum <- hvtiRtemplates:::.owner_only(.cache_file("rhf-auc-cumulative"), cache_fit(
   "rhf-auc-cumulative",
   auct.rhf(forest, marker = "cumhaz", method = "cumulative", tau = TAU, verbose = FALSE),

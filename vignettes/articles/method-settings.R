@@ -5,10 +5,13 @@
 method_settings <- function(prefix, qualifier) {
   # The source tree's template when the site is built from a checkout, so the table describes the code being
   # documented rather than whatever version is installed.
-  source_file <- file.path("..", "..", "inst", "templates", "30_analyses", paste0(prefix, "-", qualifier, ".qmd"))
-  lines <- readLines(if (file.exists(source_file)) source_file else hvtiRtemplates::template_path(prefix, qualifier))
+  # Templates sit in the numbered folder their taxonomy names, so look in every one.
+  template <- if (is.null(qualifier)) prefix else paste0(prefix, "-", qualifier)
+  source_file <- Sys.glob(file.path("..", "..", "inst", "templates", "*", paste0(template, ".qmd")))
+  if (length(source_file) > 1L) stop(template, " is in more than one template folder.")
+  lines <- readLines(if (length(source_file)) source_file else hvtiRtemplates::template_path(prefix, qualifier))
   start <- grep("#| label: edit-study-choices", lines, fixed = TRUE)
-  if (length(start) != 1L) stop(prefix, "-", qualifier, " has no single edit-study-choices chunk.")
+  if (length(start) != 1L) stop(template, " has no single edit-study-choices chunk.")
   end <- start + grep("^```", lines[-seq_len(start)])[1L] - 1L
   body <- lines[(start + 1L):end]
   pd <- utils::getParseData(parse(text = body, keep.source = TRUE))
@@ -49,7 +52,7 @@ method_settings <- function(prefix, qualifier) {
       }
     } else if (top > last) {
       # A comment covers the settings directly under it, such as START, STOP and EVENT; a blank line ends it.
-      stop(prefix, "-", qualifier, ": ", name, " has no comment above it to describe it.")
+      stop(template, ": ", name, " has no comment above it to describe it.")
     }
     out[[length(out) + 1L]] <- data.frame(Setting = name, Default = utils::getParseText(pd, kids$id[[3L]]), About = about)
     last <- pd$line2[pd$id == id]

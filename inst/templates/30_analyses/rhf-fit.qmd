@@ -179,7 +179,7 @@ NTREE <- 500
 SEED  <- 2026
 
 # EDIT: the number of terminal nodes in each tree. NULL chooses it by
-# out-of-bag risk with tune.treesize.rhf(), and the figure below shows the
+# out-of-bag risk with tune.treesize.rhf(), and the report plots the
 # search. Tree size is the setting a hazard forest is most sensitive to, which
 # is why this template tunes it by default, where `rfs-fit` tunes its leaf size
 # only on request; a number skips the search, which is slow on a large study.
