@@ -572,9 +572,11 @@ environment(model) <- globalenv()
 #| label: judge
 # The selection rule. A real variable is selected when it is tested and its z
 # beats every TESTED noise column of its kind. A categorical bar of 0, or one
-# with no categorical noise tested, is replaced by the stricter continuous bar.
-# A continuous bar is never borrowed: when no continuous noise sets a bar above
-# 0, no continuous variable is selected. The method article says why.
+# with no categorical noise tested, is replaced by the continuous bar, the
+# stricter one since continuous noise picks up split-point bias, so the rule
+# errs toward missing a real categorical effect rather than admitting a false
+# one. A continuous bar is never borrowed: when no continuous noise sets a bar
+# above 0, no continuous variable is selected, because nothing calibrates it.
 # The table names the bar each variable was judged against.
 vp_judge <- function(cov) {
   # varpro_coverage() brings its own noise_cut and selected; this rule replaces both, so one bar remains.
@@ -672,7 +674,8 @@ fit <- cache_fit(
 ## Coverage
 
 Every candidate, its VarPro importance z, and whether VarPro could test it. **Eligible**: VarPro built
-release rules for it. **Tested**: scored in at least `TRIM` of the trees, a
+release rules for it; one that is not was cut by the split weights or `NVAR`
+before any rule was built. **Tested**: scored in at least `TRIM` of the trees, a
 factor by its best single level; below that its z is 0, which is no evidence of
 no effect. **Selected**: tested, and its z beats the bar named in the last
 columns.
@@ -862,7 +865,9 @@ if (REPEATS > 0) {
 ## Reading the result
 
 **Missing values.** With `NA_ACTION <- "na.impute"`, missing predictor values
-were imputed once from the other predictors, never from the outcome; a
+were imputed once by random forest (`randomForestSRC::impute()`, 250 trees)
+from the other predictors, never from the outcome, before the noise columns
+were added and before the stability refits drew their patients. A
 predictor missing in more than `MAX_MISSING` of the patients is refused. With
 `"na.omit"`, every patient missing a predictor was excluded. Patients missing
 the outcome were excluded either way, and the table of missing values above
@@ -888,7 +893,9 @@ makes the rule strict for categorical variables.
 
 **This is a screen, not a selection.** It keeps everything it could not rule
 out, and its settings matter: the default is the exploration setting, and the
-parsimonious one examines fewer variables. Read the stability table before the
+parsimonious one examines fewer variables. A selection would also need the two
+settings, the stability above, and ideally cross-validation to agree. Read the
+stability table before the
 coverage table: a variable selected in the full fit but rarely in the refits is
 a weak candidate, and by default it is not handed on. A variable the refits did
 not examine is no evidence either way, not a rejection. The refits each see

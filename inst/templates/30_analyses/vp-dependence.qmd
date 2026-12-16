@@ -627,7 +627,7 @@ if (!is.null(MAX_UNTESTED) && length(.not_examined) > MIN_UNTESTED &&
 
 Each row of the matrix is a variable VarPro released, and each entry is how
 strongly the column's variable helps separate the patients that row's rules
-pick out, averaged over the rules.
+pick out from their near-miss set, averaged over the rules.
 
 ```{r}
 #| label: matrix
@@ -802,8 +802,10 @@ if (!is.null(.vpd_stab)) {
 ## Reading the result
 
 **Missing values.** With `NA_ACTION <- "na.impute"`, missing values in the
-variables were imputed once from the other variables, never from `OUTCOME`; a
-variable missing in more than `MAX_MISSING` of the patients is refused. With
+variables were imputed once by random forest (`randomForestSRC::impute()`, 250
+trees) from the other variables, never from `OUTCOME`, before the noise columns
+were added and before the stability refits drew their patients. A variable
+missing in more than `MAX_MISSING` of the patients is refused. With
 `"na.omit"`, every patient missing a variable was excluded. Patients missing
 `OUTCOME`, when it is set, were excluded either way, and the table of missing
 values above gives the counts.
