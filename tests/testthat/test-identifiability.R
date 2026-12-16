@@ -396,3 +396,12 @@ test_that("a quantile row and a figure drawn from few patients each get a senten
   expect_match(hvtiRtemplates:::.identifiability_sentence("drawn", "echo figures", 3L, 5L), "3 of the `echo figures` are drawn",
                fixed = TRUE)
 })
+
+test_that("a count that is not of patients gets a unit-neutral sentence", {
+  one <- hvtiRtemplates:::.identifiability_sentence("count", "Echoes read", 1L, 5L)
+  expect_match(one, "1 of the counts in `Echoes read` is under 5", fixed = TRUE)
+  expect_false(grepl("patients", one, fixed = TRUE))
+  expect_false(grepl("cell", one, fixed = TRUE))
+  expect_match(hvtiRtemplates:::.identifiability_sentence("count", "x", 3L, 5L), "3 of the counts in `x` are under 5",
+               fixed = TRUE)
+})

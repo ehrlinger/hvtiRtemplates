@@ -111,6 +111,11 @@
          drawn = paste0(count, " of the ", col, if (count == 1L) " is" else " are", " drawn from fewer than ", small,
                         " patients, and each point is one patient. A reader who knows one of them can find the rest. ",
                         "Leave it out of the manuscript, or decide that it can be shown."),
+         # Some counts are not of patients: echoes, or patient-panels. The cell sentence would misname them, and
+         # a small count of either still narrows a reader's search to the few behind it.
+         count = paste0(count, " of the counts in ", col, if (count == 1L) " is" else " are", " under ", small,
+                        ". A count that small narrows a reader who knows one patient's details to the few records ",
+                        "behind it. Group or round it, or decide that it can be shown."),
          extreme = paste0("This report shows the smallest or largest value of ", col, ", and ", .n_of(count, "patient"),
                           if (count == 1L) " lies" else " lie", " far beyond the rest (more than 3 interquartile ranges ",
                           "past the quartiles), so the value shown is likely one patient's own. Round it, or report it as ",
