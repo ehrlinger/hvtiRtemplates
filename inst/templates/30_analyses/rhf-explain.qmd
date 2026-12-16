@@ -574,7 +574,8 @@ two expected; read the observed column before the ratio. When the observed count
 is the expected count itself.
 
 **Method.** As in the figures above. `At risk at start` counts the group's patients still in follow-up when the band
-begins. `Time carried` is the share of the band's time at risk in the stretch each patient leaves in, scored with
+begins; where fewer than 10 of a group would be, that group's later bands are shown as one.
+`Time carried` is the share of the band's time at risk in the stretch each patient leaves in, scored with
 their hazard in the segment before (see the note under this section's heading). Late bands, with wide segments, carry
 more. `Time with no hazard` is the share the forest left with no out-of-bag hazard at all; it adds nothing to
 `Expected`, so a band where it is large reads low.

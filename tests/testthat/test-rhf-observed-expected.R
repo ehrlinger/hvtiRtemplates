@@ -310,3 +310,43 @@ test_that("with counting moved to the first grid time, that time (the first deat
   expect_false(any(shown == 1))
   expect_identical(min(shown), 0)
 })
+
+test_that("a group whose cutoff is the first grid time shows nothing at it", {
+  # The first grid time, 1, is the first death. A low-risk patient censored at 1.5 leaves
+  # group 1 with 9 at risk past 1, so its cutoff is 1 itself.
+  exit <- c(1, 1.5, rep(5, 9), 2, 3, rep(5, 8))
+  event <- c(1, 0, rep(0, 9), 1, 1, rep(0, 8))
+  h <- c(0.9, seq(0.1, 0.19, 0.01), seq(0.3, 0.39, 0.01))
+  f <- oe_cohort(rep(0, 21), exit, event, h, g = c(1, 2, 3, 5))
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L)
+  expect_identical(oe$deaths_before_landmark, 1L)
+  shown <- c(oe$edges, oe$bands$lo, oe$bands$hi, oe$cumulative$time, oe$observed_steps$time, oe$km$time)
+  expect_false(any(shown == 1))
+})
+
+test_that("an OE_EDGES band a group cannot fill with 10 at risk merges into that group's open band", {
+  exit <- c(2.2, 3.3, 7.8, rep(5, 7), 2.5, 4.1, 8.6, rep(9, 7))
+  event <- rep(c(1, 1, 1, rep(0, 7)), 2)
+  f <- oe_cohort(rep(0, 20), exit, event, c(seq(0.1, 0.19, 0.01), seq(0.3, 0.39, 0.01)), g = 1:9)
+  oe <- suppressWarnings(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = c(3, 6, 8)))
+  expect_true(all(oe$bands$at_risk >= 10))
+  # Nothing is lost: each group's bands still sum to all of its deaths after the landmark.
+  expect_equal(sum(oe$bands$observed), sum(event))
+  expect_warning(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = c(3, 6, 8)), "merged into one")
+})
+
+test_that("at risk at a band's start leaves out the patients who died at it", {
+  # Two of group 1 die at 2, the band edge: their deaths are in the band before, and they
+  # are not at risk in the band after.
+  exit <- c(2, 2, rep(4, 38))
+  event <- c(1, 1, rep(0, 38))
+  f <- oe_cohort(rep(0, 40), exit, event, c(seq(0.1, 0.29, 0.01), seq(0.3, 0.49, 0.01)), g = 1:4)
+  b <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2)$bands
+  expect_equal(b$at_risk[b$group == 1], c(20, 18))
+  expect_equal(b$observed[b$group == 1], c(2, 0))
+})
+
+test_that("a missing OE_LANDMARK is refused with the usual message", {
+  expect_error(oe_run(oe_forest(), landmark = NA_real_), "OE_LANDMARK must be one number")
+  expect_error(oe_run(oe_forest(), landmark = NaN), "OE_LANDMARK must be one number")
+})
