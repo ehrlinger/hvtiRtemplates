@@ -50,10 +50,10 @@ and falls when it is 0. `x2` is noise. Six patients train the model; two are hel
 </div>
 <figure>
 <svg id="nbx-plot" viewBox="0 0 720 460" role="img"
-  aria-label="Six patients' measurements at four yearly visits, with the cohort's mean trajectory."></svg>
+  aria-label="Six patients' measurements at four yearly visits, with the training patients' mean trajectory."></svg>
 <figcaption id="nbx-cap"></figcaption>
 </figure>
-<noscript><p>The stepped diagram needs JavaScript. Its four steps are the first fit, the cohort mean at each visit (50,
+<noscript><p>The stepped diagram needs JavaScript. Its four steps are the first fit, the training patients' mean at each visit (50,
 51, 51.17 and 51.83); the residuals; one tree split on x1 and a step of half its node means, which takes the training
 error from 14.65 to 4.77; and 20 boosting steps, after which the training error is 0.42 while the held-out error,
 lowest at 0.43 after step 8, has risen to 0.80.</p></noscript>
@@ -93,8 +93,8 @@ let bm=0;hist.forEach((h,m)=>{if(h[1]<hist[bm][1])bm=m});
 let lastx1=0;trees.forEach((t,m)=>{if(t.v===0)lastx1=m+1});
 const r3=tr[3][2][3]-f0[3];
 const S=[
-['First fit','<b>Boosting starts from a simple first fit.</b> In the toy it is the cohort\'s mean at each visit: '+f0.map(f).join(', ')+'. It ignores the predictors, so it is too low for the patients with x1 = 1 and too high for the others, more so at each visit.','Thin lines: six patients, solid x1 = 1, dashed x1 = 0. Thick: the mean at each visit.','Six patients at four visits; the mean trajectory '+f0.map(f).join(', ')+'.'],
-['Residuals','<b>The residual is what the fit so far misses</b>: each measurement minus the fitted value. The patient whose last value is 59 sits '+f(r3)+' above the mean there. The residuals of the x1 = 1 patients are positive and grow over follow-up; the training error, the mean squared residual, is '+f(hist[0][0])+'.','Vertical segments: each measurement\'s residual from the mean trajectory.','Residuals from the mean trajectory; training mean squared error '+f(hist[0][0])+'.'],
+['First fit','<b>Boosting starts from a simple first fit.</b> In the toy it is the training patients\' mean at each visit: '+f0.map(f).join(', ')+'. It ignores the predictors, so after the first visit it is too low for the patients with x1 = 1 and too high for the others, more so at each visit.','Thin lines: six patients, solid x1 = 1, dashed x1 = 0. Thick: the mean at each visit.','Six patients at four visits; the mean trajectory '+f0.map(f).join(', ')+'.'],
+['Residuals','<b>The residual is what the fit so far misses</b>: each measurement minus the fitted value. The patient whose last value is 59 sits '+f(r3)+' above the mean there. After the first visit the residuals of the x1 = 1 patients are positive and grow over follow-up; the training error, the mean squared residual, is '+f(hist[0][0])+'.','Vertical segments: each measurement\'s residual from the mean trajectory.','Residuals from the mean trajectory; training mean squared error '+f(hist[0][0])+'.'],
 ['One small tree','<b>A small tree is fitted to the residuals.</b> Its best single split is on x1. Each terminal node gets a whole time profile, here its patients\' mean residual at each visit, so the tree learns a trajectory shape, not one number. Only nu = '+nu+' of it is added, large so that one step shows; the template\'s default is 0.05. The x1 = 1 fit becomes '+up.map(f).join(', ')+'. The training error falls from '+f(hist[0][0])+' to '+f(hist[1][0])+'.','Thick: the fit after one step, solid for x1 = 1 and dashed for x1 = 0. Faint: the first fit.','After one step split on x1: x1 = 1 fit '+up.map(f).join(', ')+'; x1 = 0 fit '+dn.map(f).join(', ')+'.'],
 ['When to stop','<b>Repeat, and stop where held-out error is lowest.</b> Every step lowers the training error, to '+f(hist[MAXM][0])+' after '+MAXM+'. The last split on x1 is at step '+lastx1+'; after it the trees split on x2, which is noise. The error on the two held-out patients, never used to grow a tree, is lowest, '+f(hist[bm][1])+', after step '+bm+', and is '+f(hist[MAXM][1])+' by step '+MAXM+'. That lowest point is Best M. Around it the held-out curve is flat and bumpy, a plateau, so another draw of patients could move Best M along it.','Mean squared error by boosting step: solid on the training patients, dashed on the held-out ones. Dotted: Best M.','Error by step: training falls to '+f(hist[MAXM][0])+' at step '+MAXM+'; held-out error is lowest, '+f(hist[bm][1])+', at step '+bm+'.']
 ];
@@ -211,7 +211,7 @@ shadow importance is that run's band, and a predictor is judged against its own 
 Importance has no fixed scale, so the band is the only reference it has.
 
 **A share of runs is stability, not significance.** Each run permutes at random, so a predictor near the band can land
-on either side of it. In a simulation in ggBoostedTrees 0.10.4's help (100 patients, 5 shadow copies, 50 seeds),
+on either side of it. In a simulation in ggBoostedTrees' help for `boost_shadow()` (100 patients, 5 shadow copies, 50 seeds),
 strong effects cleared the band in 98% to 100% of runs, true nulls in 0% to 6%, and borderline effects in 14% to 46%.
 Report the share. With `K_SHADOW <- 0` there is no band, importance runs once, and a predictor's place in that one run
 is not a verdict.

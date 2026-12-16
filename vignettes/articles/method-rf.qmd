@@ -220,7 +220,9 @@ the usual binary Brier score, so the error curve is not a misclassification rate
 the forest is a standard one and the report says so. The 3 is a starting point with no evidence behind it.
 
 **The Brier table sums over the classes.** The forest's out-of-bag Brier score adds the squared error of each class's
-probability, so with two classes it is twice the familiar single-column score. The baseline gives every patient each
+probability, so with two classes it is twice the familiar single-column score. For an RFQ forest the error curve
+is the normalized score, four times the single-column one, so the table's Brier score is half the curve's last
+point. The baseline gives every patient each
 class's share of the cohort, and Brier skill is the share of the baseline's error the forest removes: 1 perfect, 0 no
 better than the class shares, below 0 worse. A rare outcome makes the baseline small and leaves the forest little room
 to improve on it. C is the AUC for `ROC_CLASS` against the rest, Harrell's C when there are two classes. As in
@@ -234,16 +236,19 @@ as described [above](#the-learning-curve).
 |---|---|---|
 | The forest | Which saved forest, and which rows it was grown on | A `WHERE`, `ID` or `KEY` that differs from the fit's stops the job |
 | Importance | VIMP of each predictor, overall and for each class, then a table of the overall VIMP with minimal depth beside it | The same predictors near the top by both measures |
-| Dependence | Marginal: each patient's predicted class probability against each predictor, as observed. Partial: the forest's prediction as one predictor moves | The shape the forest attributes to each predictor |
+| Dependence | Marginal: each patient's predicted class probability against each predictor, as observed. Partial: the forest's prediction as one predictor moves | The shape the forest attributes to each predictor, once you know which class each plot shows |
 | Confidence bands, with `BANDS_B` above 0 | Subsample intervals on the overall VIMP and bands on the partial plots | Bars whose interval clears 0; bands narrower than the effect |
 
 **The ranking uses the overall VIMP.** The per-class panels are there to read, but each predictor is ranked once, by
-its overall importance. For an RFQ forest the importance, like the error, is on the normalized Brier score.
+its overall importance. For an RFQ forest the importance, like the error, is on the normalized Brier score, and with
+two classes each class's panel and error line is exactly half the overall one, so they add nothing.
 
-**The partial plot is the probability of the outcome's first level.** ggRandomForests 4.0.1 names no class when it
-asks randomForestSRC 3.10.0 for the partial, and randomForestSRC then uses the first class; both partial captions say so.
-For a 0/1 outcome the first level is 0, so a predictor that raises the risk of the event slopes down. `ROC_CLASS` does
-not change this.
+**The marginal and partial plots show opposite classes.** The partial plot is the probability of the outcome's first
+level: ggRandomForests 4.0.1 names no class when it asks randomForestSRC 3.10.0 for the partial, and randomForestSRC
+then uses the first class. With two classes the marginal plot drops the first class and shows the second; with more it
+shows one panel per class. For a 0/1 outcome, then, the partial plot shows class 0 and the marginal plot class 1, so a
+predictor that raises the risk of the event slopes down in one and up in the other. That is not a disagreement between
+the two plots, and the captions say which class each shows. `ROC_CLASS` changes neither.
 
 **The subsamples are drawn within class.** The job warns when a subsample would hold fewer than 100 of the smallest
 class, and stops when it would hold none. Raise `SUBRATIO` then, and keep it at or below 0.5.
@@ -260,7 +265,7 @@ class, and stops when it would hold none. Raise `SUBRATIO` then, and keep it at 
    the explain job will not reproduce, whatever the error says.
 7. In the explain job, compare VIMP with minimal depth.
 8. Read the partial plots, not the marginal ones, for what the forest attributes to each predictor. In `rfc`, check
-   which class's probability they show.
+   which class each kind of plot shows: for a 0/1 outcome they show opposite classes.
 9. Before ranking the bottom of the list or reporting a shape, render with `BANDS_B` at 100.
 
 ## The settings

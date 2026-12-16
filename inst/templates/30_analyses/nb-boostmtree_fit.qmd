@@ -183,7 +183,8 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# Missing predictors. By default this job fills them once, before the fit, with
+# How missing predictors are filled. With IMPUTATION NULL, the default, this job
+# fills them once, before the fit, with
 # randomForestSRC::impute() on one row per patient (the row boostmtree uses),
 # seeded by SEED, and reports how many it filled. Left to the fit instead, each
 # tree would impute them at random and every prediction, partial effect and
