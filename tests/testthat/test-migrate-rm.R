@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The rm converter reads one PROC REG or PROC GLM into the model choices of the
 # two rm templates. Every SAS job here is synthetic and written by the test.
 
@@ -37,6 +33,20 @@ rm_job <- function(..., model = "  model los = age female;") {
   c("* A synthetic rm job;", ..., "proc reg data=built;", model, "run;")
 }
 
+test_that("a response made as log() of a column migrates as that column on the log scale", {
+  out <- rm_migrate(rm_job("data built; set built;", "  l_los = log(los);", "run;", model = "  model l_los = age female;"))
+  env <- rm_choices(out$job)
+  expect_identical(env$OUTCOME, "los")
+  expect_identical(env$RESPONSE_SCALE, "log")
+  expect_identical(env$PREDICTORS, c("age", "female"))
+  expect_length(rm_edits(out$job), 0L)
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("rm migrates the response, plain predictors and BY _IMPUTATION_ from a PROC REG", {
   out <- rm_migrate(c(
     "* A synthetic rm job;",
@@ -57,15 +67,6 @@ test_that("rm migrates the response, plain predictors and BY _IMPUTATION_ from a
   # Every marker the four choices carried is met, the one above OUTCOME and RESPONSE_SCALE included.
   expect_length(rm_edits(out$job), 0L)
   expect_true("# The continuous outcome, named as the column." %in% rm_region(out$job))
-})
-
-test_that("a response made as log() of a column migrates as that column on the log scale", {
-  out <- rm_migrate(rm_job("data built; set built;", "  l_los = log(los);", "run;", model = "  model l_los = age female;"))
-  env <- rm_choices(out$job)
-  expect_identical(env$OUTCOME, "los")
-  expect_identical(env$RESPONSE_SCALE, "log")
-  expect_identical(env$PREDICTORS, c("age", "female"))
-  expect_length(rm_edits(out$job), 0L)
 })
 
 test_that("any other derived response keeps OUTCOME and RESPONSE_SCALE for review", {

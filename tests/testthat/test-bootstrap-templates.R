@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The bootstrap reports read a bag their runner saved, not data. The data
 # contract reaches them through the bag's lineage: the runner reads its rows
 # with read_job_data() and saves the selection, and the report prints it.
@@ -76,6 +72,166 @@ test_that("every study choice in a runner is marked EDIT", {
   }
 })
 
+test_that("the bh runner refuses a TemporalHazard below 1.3.2 before it reads anything", {
+  boot_skip_unless_stack("bh")
+  root <- rf_study(rf_mrn_data(id = "ccfid"))
+  env <- new.env(parent = globalenv())
+  testthat::with_mocked_bindings(
+    expect_error(boot_run_runner("bh", root, env, list(FINISHED = TRUE)),
+                 "^This runner needs TemporalHazard >= 1[.]3[.]2; 1[.]3[.]1 is installed"),
+    packageVersion = function(pkg, ...) package_version("1.3.1"), .package = "utils"
+  )
+  expect_false(exists("cfg", envir = env, inherits = FALSE))
+})
+
+# ---- #203: no bag or report carries a patient identifier ------------------------
+
+test_that(".check_bag_identifiers() passes a bag of replicates and settings", {
+  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
+  bag <- boot_hazard_chunk(1L, job, selection = list(id = "id", key = "id"))
+  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "id"))
+  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "ccfid"))
+  # A formula written in the global environment is saved by reference only.
+  bag$scope <- list(early = stats::as.formula("~ age", env = globalenv()))
+  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "ccfid"))
+})
+
+test_that(".check_bag_identifiers() searches the carried lineage, and skips unforced promises", {
+  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
+  bag <- boot_hazard_chunk(1L, job)
+  rows <- data.frame(MRN = 7350000001 + 0:2)
+  # The bag's own lineage is searched: rows put under any field are found,
+  # while the selection's field names, `id` among them, are not matched.
+  lined <- bag
+  attr(lined, "hvti_provenance")$analysis <- list(rows = rows)
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(lined, "ccfid"),
+               "bag, attribute hvti_provenance\\$analysis\\$rows\\$MRN")
+  attr(lined, "hvti_provenance")$analysis <- NULL
+  attr(lined, "hvti_provenance")$selection$extra <- rows
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(lined, "ccfid"),
+               "bag, attribute hvti_provenance\\$selection\\$extra\\$MRN")
+  # Only the bag's own lineage is skipped; one attached deeper is searched.
+  nested <- structure(list(1), hvti_provenance = list(rows = rows))
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(inner = nested)), "ccfid"),
+               "bag\\$inner, attribute hvti_provenance\\$rows\\$MRN")
+  # Reading a promise would evaluate it, so an unforced one is left alone: this
+  # one would stop, and the stop would be reported as an unreadable binding.
+  env <- new.env(parent = globalenv())
+  delayedAssign("d", stop("forced"), assign.env = env)
+  lazy <- stats::as.formula("~ age", env = env)
+  expect_true(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = lazy)), "ccfid"))
+  # An active binding is reported and never evaluated.
+  active <- new.env(parent = globalenv())
+  makeActiveBinding("d", function() stop("evaluated"), active)
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = stats::as.formula("~ age", env = active))), "ccfid"),
+               "bag\\$scope, attribute [.]Environment: d \\(an active binding, not read\\)")
+  # A binding that cannot be read is reported, never taken for a pass.
+  broken <- new.env(parent = globalenv())
+  broken$x <- quote(expr = )
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = stats::as.formula("~ age", env = broken))), "ccfid"),
+               "bag\\$scope, attribute [.]Environment: x \\(unreadable: ")
+})
+
+test_that(".check_bag_identifiers() stops on rows saved in a bag, wherever they sit", {
+  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
+  bag <- boot_hazard_chunk(1L, job)
+  rows <- data.frame(MRN = 7350000001 + 0:2, age = 1:3)
+  holds <- "^The bootstrap bag holds patient-level data: "
+  # A field, under the job's ID or under MRN and eMRN whatever the ID.
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(rows = rows)), "ccfid"), paste0(holds, "bag\\$rows\\$MRN"))
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(rows = data.frame(randid = 1:3))), "randid"),
+               "bag\\$rows\\$randid")
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(ids = list(emrn = 1:3))), "ccfid"), "bag\\$ids\\$emrn")
+  # A formula or a function whose environment holds the runner's data, as a
+  # hazard result's `scope` does when a runner written as a function saves it.
+  scoped <- local({
+    d <- rows
+    ~ age
+  })
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = list(early = scoped))), "ccfid"),
+               "bag\\$scope\\$early, attribute [.]Environment: d\\$MRN")
+  fun <- local({
+    d <- rows
+    function() d
+  })
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(f = fun)), "ccfid"),
+               "bag\\$f, a function's environment: d\\$MRN")
+  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(m = as.matrix(rows))), "ccfid"), "bag\\$m\\$MRN")
+})
+
+test_that("each report stops on a bag that holds the runner's rows", {
+  skip_on_cran()
+  data <- rf_mrn_data()
+  for (prefix in boot_thin) {
+    boot_skip_unless_stack(prefix)
+    root <- rf_study(data)
+    dir <- boot_run_runner(prefix, root, new.env(parent = globalenv()))
+    bag <- readRDS(file.path(dir, paste0(prefix, ".rds")))
+    bag$rows <- data
+    saveRDS(bag, file.path(dir, paste0(prefix, ".rds")))
+    expect_error(boot_report(prefix, boot_env(root), c("set", "edit-study-choices", "load", "tbl-data")),
+                 paste0("^The bootstrap bag ", prefix, "[.]rds holds patient-level data: bag\\$rows\\$MRN"), info = prefix)
+  }
+  # bh searches every chunk, not only the first, whose fields the pooled bag keeps.
+  boot_skip_unless_stack("bh")
+  root <- rf_study(data)
+  job <- hvtiRtemplates::read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")
+  scope <- local({
+    d <- job$data
+    ~ age
+  })
+  boot_save_chunks(root, list(boot_hazard_chunk(1L, job), boot_hazard_chunk(2L, job, extra = list(scope = scope))))
+  expect_error(boot_report("bh", boot_env(root), c("set", "edit-study-choices", "load", "tbl-data"),
+                           list(EXPECT_BOOT = 4L, EXPECT_CHUNKS = 2L)),
+               "^The bootstrap bag bh[.]chunk02[.]rds holds patient-level data: bag\\$scope, attribute [.]Environment: d\\$mrn")
+})
+
+test_that("bc's narration states what the BASE workaround does and costs, not that a term can be forced", {
+  # Neither boot_select() nor fit_cox() can force a term; the runner names a
+  # screened candidate as the base instead, which removes it from the frequency
+  # tables (#186).
+  text <- paste(readLines(template_path("bc"), warn = FALSE), collapse = " ")
+  text <- gsub("\\s+", " ", text)
+  expect_false(grepl("Force at least one term", text, fixed = TRUE))
+  expect_match(text, "can force a term into a Cox model", fixed = TRUE)
+  expect_match(text, "take that variable out of every frequency table", fixed = TRUE)
+  expect_match(text, "The cost is the missing frequency", fixed = TRUE)
+})
+
+test_that("bh's default CLUSTERS names nothing, and an empty list reports no clusters instead of stopping", {
+  # The old default named early.age and early.ln_age, terms a small pool may
+  # never carry; boot_clusters() refuses a name no replicate has, so a fresh job
+  # stopped at the cluster table (#188).
+  boot_skip_unless_stack("bh")
+  src <- readLines(template_path("bh"), warn = FALSE)
+  choices <- parse(text = rf_chunk(src, "edit-study-choices"), keep.source = FALSE)
+  assigns <- vapply(choices, function(e) {
+    if (is.call(e) && identical(e[[1L]], quote(`<-`)) && is.name(e[[2L]])) as.character(e[[2L]]) else ""
+  }, character(1L))
+  expect_identical(sum(assigns == "CLUSTERS"), 1L)
+  default <- eval(choices[[which(assigns == "CLUSTERS")]][[3L]], new.env())
+  expect_length(default, 0L)
+  # A commented example is left for the author.
+  expect_true(any(grepl("^#\\s*CLUSTERS <- list\\(", src)))
+
+  env <- new.env(parent = globalenv())
+  env$boot_clusters <- hvtiRbootstrap::boot_clusters
+  env$CLUSTERS <- default
+  env$coefs <- matrix(c(1, NA, 2, 3), 2L, dimnames = list(NULL, c("early.age", "const.age")))
+  out <- utils::capture.output(eval(parse(text = rf_chunk(src, "edit-clusters")), envir = env))
+  expect_identical(nrow(env$clusters), 0L)
+  expect_true(any(grepl("No clusters", out)))
+  # A declared cluster is reported as before.
+  env$CLUSTERS <- list(Age = c("early.age", "const.age"))
+  utils::capture.output(eval(parse(text = rf_chunk(src, "edit-clusters")), envir = env))
+  expect_identical(env$clusters$n_any, 2L)
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("every runner stops until FINISHED is set, before it reads or writes anything", {
   for (prefix in boot_all) {
     root <- rf_study(rf_mrn_data(id = "ccfid"))
@@ -102,18 +258,6 @@ test_that("each boot_select() runner refuses an hvtiRbootstrap below 0.9.8 befor
     )
     expect_false(exists("job", envir = env, inherits = FALSE), info = prefix)
   }
-})
-
-test_that("the bh runner refuses a TemporalHazard below 1.3.2 before it reads anything", {
-  boot_skip_unless_stack("bh")
-  root <- rf_study(rf_mrn_data(id = "ccfid"))
-  env <- new.env(parent = globalenv())
-  testthat::with_mocked_bindings(
-    expect_error(boot_run_runner("bh", root, env, list(FINISHED = TRUE)),
-                 "^This runner needs TemporalHazard >= 1[.]3[.]2; 1[.]3[.]1 is installed"),
-    packageVersion = function(pkg, ...) package_version("1.3.1"), .package = "utils"
-  )
-  expect_false(exists("cfg", envir = env, inherits = FALSE))
 })
 
 test_that("each boot_select() runner saves a bag the report reads, with the selection it prints", {
@@ -254,108 +398,6 @@ test_that("bh reads its chunks' shared selection, and stops when a chunk has non
   expect_error(run(), pooled)
 })
 
-# ---- #203: no bag or report carries a patient identifier ------------------------
-
-test_that(".check_bag_identifiers() passes a bag of replicates and settings", {
-  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
-  bag <- boot_hazard_chunk(1L, job, selection = list(id = "id", key = "id"))
-  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "id"))
-  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "ccfid"))
-  # A formula written in the global environment is saved by reference only.
-  bag$scope <- list(early = stats::as.formula("~ age", env = globalenv()))
-  expect_true(hvtiRtemplates:::.check_bag_identifiers(bag, "ccfid"))
-})
-
-test_that(".check_bag_identifiers() searches the carried lineage, and skips unforced promises", {
-  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
-  bag <- boot_hazard_chunk(1L, job)
-  rows <- data.frame(MRN = 7350000001 + 0:2)
-  # The bag's own lineage is searched: rows put under any field are found,
-  # while the selection's field names, `id` among them, are not matched.
-  lined <- bag
-  attr(lined, "hvti_provenance")$analysis <- list(rows = rows)
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(lined, "ccfid"),
-               "bag, attribute hvti_provenance\\$analysis\\$rows\\$MRN")
-  attr(lined, "hvti_provenance")$analysis <- NULL
-  attr(lined, "hvti_provenance")$selection$extra <- rows
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(lined, "ccfid"),
-               "bag, attribute hvti_provenance\\$selection\\$extra\\$MRN")
-  # Only the bag's own lineage is skipped; one attached deeper is searched.
-  nested <- structure(list(1), hvti_provenance = list(rows = rows))
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(inner = nested)), "ccfid"),
-               "bag\\$inner, attribute hvti_provenance\\$rows\\$MRN")
-  # Reading a promise would evaluate it, so an unforced one is left alone: this
-  # one would stop, and the stop would be reported as an unreadable binding.
-  env <- new.env(parent = globalenv())
-  delayedAssign("d", stop("forced"), assign.env = env)
-  lazy <- stats::as.formula("~ age", env = env)
-  expect_true(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = lazy)), "ccfid"))
-  # An active binding is reported and never evaluated.
-  active <- new.env(parent = globalenv())
-  makeActiveBinding("d", function() stop("evaluated"), active)
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = stats::as.formula("~ age", env = active))), "ccfid"),
-               "bag\\$scope, attribute [.]Environment: d \\(an active binding, not read\\)")
-  # A binding that cannot be read is reported, never taken for a pass.
-  broken <- new.env(parent = globalenv())
-  broken$x <- quote(expr = )
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = stats::as.formula("~ age", env = broken))), "ccfid"),
-               "bag\\$scope, attribute [.]Environment: x \\(unreadable: ")
-})
-
-test_that(".check_bag_identifiers() stops on rows saved in a bag, wherever they sit", {
-  job <- list(provenance = list(sha256 = "abc"), data = data.frame(age = 1:3))
-  bag <- boot_hazard_chunk(1L, job)
-  rows <- data.frame(MRN = 7350000001 + 0:2, age = 1:3)
-  holds <- "^The bootstrap bag holds patient-level data: "
-  # A field, under the job's ID or under MRN and eMRN whatever the ID.
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(rows = rows)), "ccfid"), paste0(holds, "bag\\$rows\\$MRN"))
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(rows = data.frame(randid = 1:3))), "randid"),
-               "bag\\$rows\\$randid")
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(ids = list(emrn = 1:3))), "ccfid"), "bag\\$ids\\$emrn")
-  # A formula or a function whose environment holds the runner's data, as a
-  # hazard result's `scope` does when a runner written as a function saves it.
-  scoped <- local({
-    d <- rows
-    ~ age
-  })
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(scope = list(early = scoped))), "ccfid"),
-               "bag\\$scope\\$early, attribute [.]Environment: d\\$MRN")
-  fun <- local({
-    d <- rows
-    function() d
-  })
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(f = fun)), "ccfid"),
-               "bag\\$f, a function's environment: d\\$MRN")
-  expect_error(hvtiRtemplates:::.check_bag_identifiers(c(bag, list(m = as.matrix(rows))), "ccfid"), "bag\\$m\\$MRN")
-})
-
-test_that("each report stops on a bag that holds the runner's rows", {
-  skip_on_cran()
-  data <- rf_mrn_data()
-  for (prefix in boot_thin) {
-    boot_skip_unless_stack(prefix)
-    root <- rf_study(data)
-    dir <- boot_run_runner(prefix, root, new.env(parent = globalenv()))
-    bag <- readRDS(file.path(dir, paste0(prefix, ".rds")))
-    bag$rows <- data
-    saveRDS(bag, file.path(dir, paste0(prefix, ".rds")))
-    expect_error(boot_report(prefix, boot_env(root), c("set", "edit-study-choices", "load", "tbl-data")),
-                 paste0("^The bootstrap bag ", prefix, "[.]rds holds patient-level data: bag\\$rows\\$MRN"), info = prefix)
-  }
-  # bh searches every chunk, not only the first, whose fields the pooled bag keeps.
-  boot_skip_unless_stack("bh")
-  root <- rf_study(data)
-  job <- hvtiRtemplates::read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")
-  scope <- local({
-    d <- job$data
-    ~ age
-  })
-  boot_save_chunks(root, list(boot_hazard_chunk(1L, job), boot_hazard_chunk(2L, job, extra = list(scope = scope))))
-  expect_error(boot_report("bh", boot_env(root), c("set", "edit-study-choices", "load", "tbl-data"),
-                           list(EXPECT_BOOT = 4L, EXPECT_CHUNKS = 2L)),
-               "^The bootstrap bag bh[.]chunk02[.]rds holds patient-level data: bag\\$scope, attribute [.]Environment: d\\$mrn")
-})
-
 test_that("a runner and report keyed on MRN save no MRN in any file", {
   for (prefix in boot_thin) {
     boot_skip_unless_stack(prefix)
@@ -381,47 +423,6 @@ test_that("a runner and report keyed on MRN save no MRN when run outside the glo
     expect_true("mrn" %in% names(run$env$d), info = prefix)
     expect_identical(rf_files_holding(run$dir, run$data$MRN), character(), info = prefix)
   }
-})
-
-test_that("bc's narration states what the BASE workaround does and costs, not that a term can be forced", {
-  # Neither boot_select() nor fit_cox() can force a term; the runner names a
-  # screened candidate as the base instead, which removes it from the frequency
-  # tables (#186).
-  text <- paste(readLines(template_path("bc"), warn = FALSE), collapse = " ")
-  text <- gsub("\\s+", " ", text)
-  expect_false(grepl("Force at least one term", text, fixed = TRUE))
-  expect_match(text, "can force a term into a Cox model", fixed = TRUE)
-  expect_match(text, "take that variable out of every frequency table", fixed = TRUE)
-  expect_match(text, "The cost is the missing frequency", fixed = TRUE)
-})
-
-test_that("bh's default CLUSTERS names nothing, and an empty list reports no clusters instead of stopping", {
-  # The old default named early.age and early.ln_age, terms a small pool may
-  # never carry; boot_clusters() refuses a name no replicate has, so a fresh job
-  # stopped at the cluster table (#188).
-  boot_skip_unless_stack("bh")
-  src <- readLines(template_path("bh"), warn = FALSE)
-  choices <- parse(text = rf_chunk(src, "edit-study-choices"), keep.source = FALSE)
-  assigns <- vapply(choices, function(e) {
-    if (is.call(e) && identical(e[[1L]], quote(`<-`)) && is.name(e[[2L]])) as.character(e[[2L]]) else ""
-  }, character(1L))
-  expect_identical(sum(assigns == "CLUSTERS"), 1L)
-  default <- eval(choices[[which(assigns == "CLUSTERS")]][[3L]], new.env())
-  expect_length(default, 0L)
-  # A commented example is left for the author.
-  expect_true(any(grepl("^#\\s*CLUSTERS <- list\\(", src)))
-
-  env <- new.env(parent = globalenv())
-  env$boot_clusters <- hvtiRbootstrap::boot_clusters
-  env$CLUSTERS <- default
-  env$coefs <- matrix(c(1, NA, 2, 3), 2L, dimnames = list(NULL, c("early.age", "const.age")))
-  out <- utils::capture.output(eval(parse(text = rf_chunk(src, "edit-clusters")), envir = env))
-  expect_identical(nrow(env$clusters), 0L)
-  expect_true(any(grepl("No clusters", out)))
-  # A declared cluster is reported as before.
-  env$CLUSTERS <- list(Age = c("early.age", "const.age"))
-  utils::capture.output(eval(parse(text = rf_chunk(src, "edit-clusters")), envir = env))
-  expect_identical(env$clusters$n_any, 2L)
 })
 
 test_that("bh's frequency figure orders the variables within each phase", {

@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The ac converter reads %KAPLAN calls. Every SAS job here is synthetic and
 # written by the test.
 
@@ -48,6 +44,17 @@ three_calls <- c(
   "%kaplan(in=ac, interval=iv_dead, event=dead, clevel=0.95, pevent=0, stratify=female);",
   "%kaplan(in=ac, interval=iv_dead, event=dead, clevel=0.95, pevent=0, stratify=old, plots=0);"
 )
+
+test_that("ac falls back to the scaffold when the job calls no %KAPLAN", {
+  out <- ac_migrate(c("proc lifetest data=built; time iv_dead*dead(0); run;"))
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
+  expect_true(any(grepl("No %KAPLAN call", ac_section(out$report, "Unresolved"))))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 
 test_that("ac migrates time, event, strata, CLEVEL and PEVENT from %KAPLAN", {
   out <- ac_migrate(three_calls)
@@ -148,12 +155,6 @@ test_that("ac ignores a commented-out call and does not read a %KAPLAN variant",
                       "%kaplan_tvc(in=built, interval=iv_dead, event=dead);"))
   expect_identical(ac_choices(out$job)$TIME, "iv_dead")
   expect_true(any(startsWith(ac_section(out$report, "Unresolved"), "- line=3;")))
-})
-
-test_that("ac falls back to the scaffold when the job calls no %KAPLAN", {
-  out <- ac_migrate(c("proc lifetest data=built; time iv_dead*dead(0); run;"))
-  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
-  expect_true(any(grepl("No %KAPLAN call", ac_section(out$report, "Unresolved"))))
 })
 
 test_that("ac reports carry no planted value", {

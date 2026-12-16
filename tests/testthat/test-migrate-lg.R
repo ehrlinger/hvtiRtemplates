@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The lg converter reads a calibration job's %LOGIT and %LOGITGR calls into the
 # study choices. Every SAS job here is synthetic and written by the test.
 
@@ -65,6 +61,16 @@ test_that("the lg template carries the lg-choices region around the calibration 
   expect_identical(region[[length(region)]], ")")
 })
 
+test_that("calls that repeat one covariate the same way give one row", {
+  out <- lg_migrate(lg_job("%logit(var=age, event=dead);", "%logit(var=AGE, event=dead, groups=10);"))
+  expect_identical(lg_choices(out$job)$VARIABLES$name, "age")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("%LOGIT and %LOGITGR calls fill the event, link, follow-up and covariates", {
   out <- lg_migrate(lg_job(
     "%logit(var=EF, event=DEAD, groups=8, in=a, cox=1, interval=IV_DEAD);",
@@ -114,11 +120,6 @@ test_that("an omitted argument takes the macro's default, and COX=0 leaves TIME 
   template <- lg_template()
   expect_identical(region[time], template[grep("^TIME <- ", template)])
   expect_match(region[[time - 3L]], "^# EDIT: the follow-up column")
-})
-
-test_that("calls that repeat one covariate the same way give one row", {
-  out <- lg_migrate(lg_job("%logit(var=age, event=dead);", "%logit(var=AGE, event=dead, groups=10);"))
-  expect_identical(lg_choices(out$job)$VARIABLES$name, "age")
 })
 
 test_that("a call that does not read exactly migrates nothing", {

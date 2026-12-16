@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The hs-setup converter reads the population matching from an hs job's
 # %USMATCHD call. Every SAS job here is synthetic and written by the test.
 
@@ -51,6 +47,19 @@ hs_job <- c(
   "            other=nonwhite, table='SEX', scale='MONTHS');",
   "  proc print data=matched;"
 )
+
+test_that("an unmigrated hs-setup template still carries its EDIT markers in place", {
+  lines <- readLines(template_path("hs", qualifier = "setup"))
+  region <- hs_region(lines, "hs-setup-lifetable")
+  expect_true(any(grepl("EDIT: population survival matching", region)))
+  expect_true(any(grepl("^VINTAGE", region)))
+  expect_true(any(grepl("EDIT: the columns naming", hs_region(lines, "hs-setup-expected-note"))))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 
 test_that("hs-setup migrates the population matching from %USMATCHD", {
   out <- hs_migrate(hs_job)
@@ -170,14 +179,6 @@ test_that("DATALINES records are withheld and marked in the job", {
   expect_identical(hs_choices(out$job)$AGE_COL, "age_op")
   expect_true(any(grepl("EDIT: review withheld SAS source", hs_region(out$job, "hs-setup-lifetable"))))
   expect_false(any(grepl("1 61|2 70", out$report)))
-})
-
-test_that("an unmigrated hs-setup template still carries its EDIT markers in place", {
-  lines <- readLines(template_path("hs", qualifier = "setup"))
-  region <- hs_region(lines, "hs-setup-lifetable")
-  expect_true(any(grepl("EDIT: population survival matching", region)))
-  expect_true(any(grepl("^VINTAGE", region)))
-  expect_true(any(grepl("EDIT: the columns naming", hs_region(lines, "hs-setup-expected-note"))))
 })
 
 test_that("an %INC of another macro is unresolved, not taken for the %USMATCHD include", {

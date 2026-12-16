@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # Survival data for rfs: randomForestSRC's own veteran set, status 0/1.
 rfs_data <- function() {
   e <- new.env()
@@ -31,96 +27,6 @@ expect_learning_presentation <- function(env, filled, boot) {
   testthat::expect_identical(grepl("Missing values were filled in once", env$.learning_rec$text, fixed = TRUE), filled)
 }
 
-test_that("rfs-fit grows a survival forest and saves the handoff", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  env <- rf_env(rfs_data())
-  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "fig-diagnostics-error", "fig-diagnostics-survival",
-                         "fig-diagnostics-brier", "tbl-brier-skill", "save"), env, rfs_choices)
-  # The baseline is randomForestSRC's own Kaplan-Meier null, reached through its public function.
-  null <- randomForestSRC:::.get.survival.performance(env$forest, metrics = "brier", brier.null = TRUE)$brier$null
-  expect_equal(env$.brier_ref$crps.std, null$crps.std, tolerance = 1e-6)
-  expect_true(env$.brier$crps.std < env$.brier_ref$crps.std)
-  # Harrell's C agrees with survival's own, which breaks ties its own way, to within 0.005.
-  y <- env$forest$yvar
-  ref <- survival::concordance(survival::Surv(y[, 1], y[, 2]) ~ env$forest$predicted.oob, reverse = TRUE)$concordance
-  expect_equal(env$.cindex, ref, tolerance = 0.005)
-
-  expect_s3_class(env$forest, "rfsrc")
-  expect_identical(env$forest$family, "surv")
-  handoff <- file.path(env$CACHE_DIR, "rfs.rds")
-  expect_true(file.exists(handoff))
-  expect_true(file.exists(file.path(env$CACHE_DIR, "rfs-forest.rds")))
-  # The handoff is the bare forest, not cache_fit()'s keyed record.
-  expect_s3_class(readRDS(handoff), "rfsrc")
-  for (p in list(env$err, env$surv, env$brier)) {
-    expect_s3_class(ggplot2::ggplot_build(plot(p)), "ggplot_built")
-  }
-})
-
-test_that("rfs-fit draws the learning curve from cached subsamples", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  env <- rf_env(rfs_data())
-  # veteran has 128 deaths in 137 patients; small refits keep this quick.
-  choices <- utils::modifyList(rfs_choices, list(LEARNING_FRACTIONS = c(0.25, 0.5), LEARNING_B = 3, LEARNING_NTREE = 25))
-  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning", "tbl-learning", "learning-verdict",
-                         "fig-learning-stability", "fig-learning-error"), env, choices)
-
-  expect_s3_class(env$learning, "gg_learning")
-  expect_true(file.exists(file.path(env$CACHE_DIR, "rfs-learning.rds")))
-  st <- attr(env$learning, "stability")
-  # Two fractions and the whole-cohort bootstrap, three refits each.
-  expect_equal(st$fraction, c(0.25, 0.5, 1))
-  expect_equal(st$B, rep(3L, 3))
-  expect_equal(st$events[3], sum(env$forest$yvar[[env$EVENT]] == 1))
-  expect_true(all(is.finite(env$learning$error)))
-  # learning_subsample() recorded the stratified draw.
-  expect_equal(st$counts, c("exact", "exact", "expected"))
-  expect_equal(attr(env$learning, "provenance")$top_k, 5L)
-  # The bootstrap draws with replacement, so the table calls its deaths expected; the subsamples' are exact.
-  expect_equal(grepl("(expected)", env$.lt_deaths, fixed = TRUE), c(FALSE, FALSE, TRUE))
-  for (panel in c("stability", "error")) {
-    expect_s3_class(ggplot2::ggplot_build(plot(env$learning, panel = panel)), "ggplot_built")
-  }
-
-  # REFIT = TRUE with a current cache loads it, so a Render-button run is not refused when no refit would run.
-  withr::local_envvar(HVTI_ALLOW_LONG_FIT = "false", RSTUDIO = "1", RSTUDIO_TERM = NA, HVTI_JOB_MARKER = NA)
-  withr::local_options(rlang_interactive = FALSE, hvtiRtemplates.allow_interactive_fit = NULL)
-  before <- env$learning_fits
-  env$REFIT <- TRUE
-  expect_no_error(rf_run("rfs", "fit", "learning", env))
-  expect_identical(env$learning_fits, before)
-  # A changed call is a refit, and that is still refused outside run_job().
-  env$LEARNING_B <- 2
-  expect_error(rf_run("rfs", "fit", "learning", env), "run_job(", fixed = TRUE)
-  expect_learning_presentation(env, filled = FALSE, boot = TRUE)   # veteran is complete
-})
-
-test_that("rfs-fit's top-k agreement leaves a predictor out, so it can see a ranking move", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  env <- rf_env(rfs_data())
-  # Three predictors, as in the template's default.
-  choices <- utils::modifyList(rfs_choices, list(PREDICTORS = c("trt", "karno", "age"), LEARNING_FRACTIONS = 0.5,
-                                                 LEARNING_B = 3, LEARNING_NTREE = 25))
-  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning"), env, choices)
-  expect_identical(attr(env$learning, "provenance")$top_k, 2L)
-  # Two completely reversed rankings: a top set of all three predictors would score a perfect Jaccard of 1.
-  reversed <- list(c(trt = 3, karno = 2, age = 1), c(trt = 1, karno = 2, age = 3))
-  stability <- getFromNamespace(".learning_stability", "ggRandomForests")
-  expect_equal(stability(reversed, 3L)[["jaccard"]], 1)
-  expect_lt(stability(reversed, env$.learning_k)[["jaccard"]], 1)
-
-  # One predictor: no ranking to agree on, so Kendall tau has nothing to compare and the job says to read the error.
-  env1 <- rf_env(rfs_data())
-  choices1 <- utils::modifyList(choices, list(PREDICTORS = "karno"))
-  # gg_learning() warns that top_k covers every predictor; the template has already said so and muffles it.
-  expect_no_warning(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning"), env1, choices1))
-  expect_identical(attr(env1$learning, "provenance")$top_k, 1L)
-  expect_true(all(is.na(attr(env1$learning, "stability")$kendall)))
-  expect_true(all(is.na(attr(env1$learning, "stability")$jaccard)))
-  expect_match(paste(rf_chunk(readLines(template_path("rfs", "fit")), "learning"), collapse = "\n"), "Read the error curve only",
-               fixed = TRUE)
-})
-
 test_that("rfs-fit refuses a status that is not 0/1", {
   rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
   d <- rfs_data()
@@ -139,26 +45,6 @@ test_that("rfs-fit refuses a patient with no outcome", {
                "no time or status")
 })
 
-test_that("rfs-fit refuses outcomes and duplicate names among predictors", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  for (outcome in c("time", "status")) {
-    env <- rf_env(rfs_data())
-    expect_error(
-      rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data"), env,
-             utils::modifyList(rfs_choices, list(PREDICTORS = c(outcome, "age")))),
-      "outcome.*PREDICTORS",
-      info = outcome
-    )
-  }
-
-  env <- rf_env(rfs_data())
-  expect_error(
-    rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data"), env,
-           utils::modifyList(rfs_choices, list(PREDICTORS = c("age", "age")))),
-    "PREDICTORS.*more than once"
-  )
-})
-
 test_that("rfs-fit's split settings parse, and default to 2 events per leaf with no search", {
   src <- readLines(template_path("rfs", "fit"), warn = FALSE)
   env <- new.env()
@@ -174,28 +60,6 @@ test_that("rfs-fit's split settings parse, and default to 2 events per leaf with
   expect_match(fit, "seq(10, max(150L, 2L * .nodesize_rule), by = 5)", fixed = TRUE)
 })
 
-test_that("rfs-fit sizes a leaf for 2 events, never below 15, and a number overrides it", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  d <- rfs_data()
-  # Common events, as veteran has: 2 * n / events is about 2, so randomForestSRC's 15 stands.
-  env <- rf_env(d)
-  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env, rfs_choices))
-  expect_identical(as.integer(env$forest$nodesize), 15L)
-  # Sparse events: 10 deaths in 137 patients wants ceiling(2 * 137 / 10) = 28.
-  d$status[d$status == 1][-(1:10)] <- 0
-  env <- rf_env(d)
-  # 10 deaths for 6 predictors is under the events-per-feature floor, which warns.
-  expect_warning(out <- utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"),
-                                                     env, rfs_choices)),
-                 "cohort has 10 event\\(s\\) for 6 feature\\(s\\)")
-  expect_identical(as.integer(env$forest$nodesize), 28L)
-  expect_true(any(grepl("137 patients, 10 events: nodesize 28 (2 events per leaf)", out, fixed = TRUE)))
-  env <- rf_env(d)
-  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
-                               utils::modifyList(rfs_choices, list(NODESIZE = 40, MIN_EVENTS_PER_FEATURE = 0))))
-  expect_identical(as.integer(env$forest$nodesize), 40L)
-})
-
 test_that("TUNE_NODESIZE grows the forest at the leaf size the search picks", {
   skip_on_cran()
   rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
@@ -206,32 +70,6 @@ test_that("TUNE_NODESIZE grows the forest at the leaf size the search picks", {
   expect_identical(as.integer(env$forest$nodesize), as.integer(env$tuned$nsize.opt))
   # tune.nodesize() itself drops grid values above half its sample.
   expect_lte(max(env$tuned$err$nodesize), as.integer(round(0.632 * nrow(rfs_data()))) %/% 2)
-})
-
-test_that("TUNE_NODESIZE hands tune.nodesize() a 63.2% sample and a grid past 150 for sparse events", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
-  d <- rfs_data()
-  # 3 deaths in 137 patients: 2 events per leaf is ceiling(2 * 137 / 3) = 92, so the grid runs to 180.
-  d$status[d$status == 1][-(1:3)] <- 0
-  env <- rf_env(d)
-  seen <- new.env()
-  # Found ahead of randomForestSRC's in the chunk environment, so the call's arguments are seen without a fit.
-  env$tune.nodesize <- function(formula, data, ...) {
-    seen$grid <- list(...)$nodesize.try
-    seen$sampsize <- list(...)$sampsize
-    list(nsize.opt = 30L, err = data.frame(nodesize = 30L, err = 0.3))
-  }
-  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
-                               utils::modifyList(rfs_choices, list(TUNE_NODESIZE = TRUE, MIN_EVENTS_PER_FEATURE = 0))))
-  expect_identical(max(seen$grid), 180)
-  expect_identical(seen$sampsize(1900), 0.632 * 1900)
-  expect_identical(as.integer(env$forest$nodesize), 30L)
-  # A search that found nothing stops rather than growing a forest at nodesize NA.
-  env <- rf_env(d)
-  env$tune.nodesize <- function(...) list(nsize.opt = NA_integer_, err = data.frame())
-  expect_error(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
-                      utils::modifyList(rfs_choices, list(TUNE_NODESIZE = TRUE, MIN_EVENTS_PER_FEATURE = 0))),
-               "found no leaf size")
 })
 
 test_that("rf_skip_unless_stack does not error on a package with no floor", {
@@ -361,17 +199,6 @@ test_that("PARTIAL_VARS names the dependence variables explicitly", {
   expect_identical(env$sel, chosen)
   pd_vars <- unique(c(as.character(env$pd$continuous$name), as.character(env$pd$categorical$name)))
   expect_setequal(pd_vars, chosen)
-})
-
-test_that("PARTIAL_VARS refuses a variable the forest was not grown on", {
-  rf_skip_unless_stack(rf_template_packages("rfs", "explain"))
-  env <- new.env(parent = globalenv())
-  env$.root <- rfs_explained_copy()
-  expect_error(
-    rf_run("rfs", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select"), env,
-           list(PARTIAL_VARS = "not_a_variable", SEED = 1)),
-    "not grown on"
-  )
 })
 
 # The veteran cohort has 128 deaths, so SUBRATIO = 0.5 puts 64 events in a subsample, under the
@@ -636,6 +463,386 @@ test_that("rfc-fit stops on a predictor with no values before counting the class
                "^PREDICTORS names a column with no values: sepal[.]width[.]")
 })
 
+# 50 versicolor to 15 virginica: 3.3 to 1, past the default IMBALANCE_RATIO of 3.
+rfc_imbalanced_data <- function() {
+  d <- rfc_data()
+  d[c(which(d$Species == "versicolor"), which(d$Species == "virginica")[1:15]), ]
+}
+
+test_that("no explain template grows a forest on the full cohort", {
+  # The design's central promise: an explanation describes the forest the fit
+  # job saved. A refit here, however helpful it looks when the handoff is
+  # missing, would explain a different forest in a report that says otherwise.
+  #
+  # A plain \brfsrc\( misses several forest-growing entry points a study
+  # author could reach for just as easily: rfsrc.fast() (the one someone
+  # would use on a slow study), imbalanced(), sidClustering() and
+  # tune.rfsrc(), which all grow forests internally, plus a call written as
+  # `rfsrc (x, y)` with a stray space or wrapped in do.call("rfsrc", ...).
+  # \\s* before the paren covers the spaced form; the do.call alternative
+  # covers the string-dispatched one.
+  grow_fns <- c("rfsrc", "rfsrc\\.fast", "imbalanced", "sidClustering", "tune\\.rfsrc")
+  direct <- paste0("\\b(", paste(grow_fns, collapse = "|"), ")\\s*\\(")
+  via_do_call <- paste0("do\\.call\\(\\s*[\"'](", paste(grow_fns, collapse = "|"), ")[\"']")
+  grows_forest <- paste0(direct, "|", via_do_call)
+
+  templates <- grep("-explain[.]qmd$", template_list()$file, value = TRUE)
+  # A found-nothing loop makes zero assertions, which testthat reports as an
+  # empty test (a silent SKIP) rather than a failure. This keeps the test
+  # from going vacuous if the explain templates are ever renamed or moved.
+  expect_true(length(templates) > 0)
+  for (f in templates) {
+    code <- sub("#.*$", "", readLines(f, warn = FALSE))
+    expect_false(any(grepl(grows_forest, code)), info = basename(f))
+  }
+  # The one place a forest is grown for an explain is a subsample refit.
+  expect_match(paste(deparse(body(hvtiRtemplates:::.band_refit)), collapse = "\n"), "randomForestSRC::rfsrc", fixed = TRUE)
+})
+
+# The argument names of every rfsrc() call in a template's R chunks. Parsed
+# rather than grepped: subsample(bootstrap = TRUE), rfs-fit's double bootstrap
+# for the learning curve, is not the forest's own `bootstrap =`.
+rfsrc_arg_names <- function(file) {
+  src <- readLines(file, warn = FALSE)
+  starts <- grep("^```\\{r", src)
+  fences <- which(src == "```")
+  code <- unlist(lapply(starts, function(a) src[(a + 1L):(fences[fences > a][1L] - 1L)]))
+  found <- list()
+  walk <- function(e) {
+    if (!is.call(e)) return(invisible())
+    if (identical(e[[1L]], as.name("rfsrc"))) found[[length(found) + 1L]] <<- names(as.list(e))[-1L]
+    for (i in seq_along(e)[-1L]) walk(e[[i]])
+  }
+  for (e in parse(text = code, keep.source = FALSE)) walk(e)
+  found
+}
+
+# Regression data for rfr: airquality's Ozone against the other columns, with
+# the rows missing an outcome dropped -- na.impute below covers the predictors.
+rfr_data <- function() datasets::airquality[!is.na(datasets::airquality$Ozone), ]
+rfr_choices <- list(RESPONSE = "ozone", PREDICTORS = c("solar.r", "wind", "temp", "month", "day"),
+                    NTREE = 50, SEED = 1, NA_ACTION = "na.impute")
+
+test_that("rfr-fit refuses a non-numeric outcome", {
+  rf_skip_unless_stack(rf_template_packages("rfr", "fit"))
+  d <- rfr_data()
+  d$Ozone <- factor(d$Ozone)
+  env <- rf_env(d)
+  expect_error(rf_run("rfr", "fit", c("set", "edit-study-choices", "tbl-data"), env, rfr_choices), "must be numeric")
+})
+
+# ---- The data contract: read_job_data(), WHERE, ID and KEY ---------------------
+
+rf_prefixes <- c("rfs", "rfc", "rfr")
+
+# ---- #203: no saved forest carries a patient identifier ------------------------
+
+test_that("the fit and explain jobs keyed on MRN save no MRN in any file", {
+  skip_on_cran()
+  data <- rf_mrn_data(n = 60L)   # 60 patients search as surely as 120, in half the time
+  for (prefix in rf_prefixes) {
+    rf_skip_unless_stack(rf_template_packages(prefix, "explain"))
+    fit <- rf_fit_in(prefix, data, globalenv())
+    # The ID fell back to MRN, and the job read it.
+    expect_identical(attr(fit$job_data$record, "selection")$id, "mrn", info = prefix)
+    expect_true("mrn" %in% names(fit$job_data$data), info = prefix)
+    expect_setequal(list.files(fit$dir), paste0(prefix, c(".rds", "-forest.rds", "-forest.provenance.json")))
+    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
+    # The explain job's caches sit beside the forest and are searched with it.
+    caches <- rf_explain_in(prefix, fit$root, globalenv())
+    expect_true(all(paste0(prefix, c("-vimp.rds", "-partial.rds")) %in% caches), info = prefix)
+    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
+    # The search finds what is there: every MRN in the data as the job read it.
+    read <- serialize(fit$job_data$data, NULL)
+    expect_true(all(vapply(data$MRN, function(v) rf_bytes_hold(read, v), logical(1L))), info = prefix)
+    # And the one-scan search the file checks use finds them too.
+    expect_true(rf_bytes_hold_any(read, data$MRN), info = prefix)
+  }
+})
+
+test_that("the fit and explain jobs save no MRN when their chunks run outside the global environment", {
+  skip_on_cran()
+  data <- rf_mrn_data(n = 60L)
+  for (prefix in rf_prefixes) {
+    rf_skip_unless_stack(rf_template_packages(prefix, "explain"))
+    # A chunk environment that is not the global one is serialized in full,
+    # `job_data` and its MRN column included, by anything saved that refers to
+    # it: a formula, a function, a captured call.
+    fit <- rf_fit_in(prefix, data, new.env(parent = globalenv()))
+    expect_true("mrn" %in% names(fit$job_data$data), info = prefix)
+    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
+    caches <- rf_explain_in(prefix, fit$root, new.env(parent = globalenv()))
+    expect_length(grep("[.]rds$", caches), 2L)
+    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
+  }
+})
+
+# ---- #167: the marginal plot --------------------------------------------------
+
+# The panels of a patchwork, in order.
+rf_panels <- function(fig) lapply(seq_len(length(fig$patches$plots) + 1L), function(i) fig[[i]])
+
+# The warnings drawing `fig` raises. rf_run() muffles the drawing notices of a
+# figure chunk, because small cohorts raise them honestly; a figure that raises
+# them on a cohort this size is drawn wrongly, so the drawing is repeated here
+# with nothing muffled.
+rf_draw_warnings <- function(fig) {
+  # Drawing needs a device; with none open ggplotGrob() opens a pdf one and
+  # leaves it, which a later test that checks for no open device then sees.
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  msgs <- character()
+  for (p in rf_panels(fig)) {
+    withCallingHandlers(
+      suppressMessages(ggplot2::ggplotGrob(p)),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+  }
+  msgs
+}
+
+test_that("rfc-explain draws a marginal plot for a 0/1 outcome (#167)", {
+  skip_on_cran()
+  rf_skip_unless_stack(rf_template_packages("rfc", "explain"))
+  fit_env <- rf_fit_first("rfc", rf_mrn_data(), rf_mrn_choices("rfc"))
+  env <- new.env(parent = globalenv())
+  env$.root <- fit_env$.root
+  # age is continuous and grp a factor, so both kinds of panel are drawn.
+  rf_run("rfc", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select",
+                             "dependence-marginal"), env, list(PARTIAL_VARS = c("age", "grp"), SEED = 1))
+  # gg_variable() turns a 0/1 outcome into TRUE/FALSE with as.logical(), which
+  # reads the factor's "0" and "1" as missing, and ggplot2 then removes every point.
+  expect_identical(rf_draw_warnings(env$.fig), character())
+})
+
+test_that("rfs-explain draws no smooth through a predictor with few values (#167)", {
+  skip_on_cran()
+  rf_skip_unless_stack(rf_template_packages("rfs", "explain"))
+  env <- new.env(parent = globalenv())
+  env$.root <- rfs_explained_copy()
+  # celltype has four values, and loess cannot fit a smooth through four.
+  rf_run("rfs", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select",
+                             "dependence-marginal"), env, list(PARTIAL_VARS = c("celltype", "age"), TIMES = c(30, 90), SEED = 1))
+  expect_identical(rf_draw_warnings(env$.fig), character())
+  has_smooth <- function(p) any(vapply(p$layers, function(l) inherits(l$geom, "GeomSmooth"), logical(1L)))
+  smooths <- vapply(rf_panels(env$.fig), has_smooth, logical(1L))
+  expect_identical(smooths, c(FALSE, TRUE))   # celltype has no smooth, age keeps its own
+  # The smooth is black and the points take the role colors: no default blue to read as censored.
+  age <- ggplot2::ggplot_build(rf_panels(env$.fig)[[2L]])
+  geoms <- vapply(age$plot$layers, function(l) class(l$geom)[[1L]], "")
+  expect_identical(unique(age$data[[match("GeomSmooth", geoms)]]$colour), "black")
+  roles <- hvtiPlotR::hv_role_palette(c("TRUE", "FALSE"), event = "TRUE", censored = "FALSE")
+  expect_setequal(unique(age$data[[match("GeomPoint", geoms)]]$colour), unname(roles))
+})
+
+test_that("rfc-explain and rfr-explain draw the bands too", {
+  skip_on_cran()
+  withr::local_options(hvtiRtemplates.allow_interactive_fit = TRUE)
+  cases <- list(rfc = list(data = rfc_data(), choices = rfc_choices),
+                rfr = list(data = rfr_data(), choices = rfr_choices))
+  for (prefix in names(cases)) {
+    rf_skip_unless_stack(c(rf_template_packages(prefix, "explain"), "patchwork"))
+    fit_env <- rf_fit_first(prefix, cases[[prefix]]$data, cases[[prefix]]$choices)
+    env <- new.env(parent = globalenv())
+    env$.root <- fit_env$.root
+    rf_run_bands(prefix, "explain", c(explain_labels, band_labels), env,
+                 list(TOP_K = 2, SEED = 1, BANDS_B = 3, SUBRATIO = 0.5))
+    for (nm in c(paste0(prefix, "-vimp-subsample"), paste0(prefix, "-partial-band-", env$sel))) {
+      expect_true(file.exists(file.path(env$CACHE_DIR, paste0(nm, ".rds"))), info = nm)
+    }
+    expect_intervals_on_importance(prefix, env)
+    expect_gt(length(list.files(env$.root, paste0(prefix, "-explain-dependence-partial-bands-page-01"),
+                                recursive = TRUE)), 0L)
+  }
+})
+
+test_that("no explain template names a band cache with the raw predictor name", {
+  # A predictor such as `a/b` is no file stem; .band_cache_name() encodes it, in the check, guard and write alike.
+  files <- template_list()$file
+  for (prefix in c("rfs", "rfc", "rfr")) {
+    text <- readLines(files[basename(files) == paste0(prefix, "-explain.qmd")], warn = FALSE)
+    expect_false(any(grepl(paste0("\"", prefix, "-partial-band-\""), text, fixed = TRUE)), info = prefix)
+    expect_length(grep(paste0(".band_cache_name(\"", prefix, "\""), text, fixed = TRUE), 3L)
+  }
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("rfs-fit grows a survival forest and saves the handoff", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  env <- rf_env(rfs_data())
+  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "fig-diagnostics-error", "fig-diagnostics-survival",
+                         "fig-diagnostics-brier", "tbl-brier-skill", "save"), env, rfs_choices)
+  # The baseline is randomForestSRC's own Kaplan-Meier null, reached through its public function.
+  null <- randomForestSRC:::.get.survival.performance(env$forest, metrics = "brier", brier.null = TRUE)$brier$null
+  expect_equal(env$.brier_ref$crps.std, null$crps.std, tolerance = 1e-6)
+  expect_true(env$.brier$crps.std < env$.brier_ref$crps.std)
+  # Harrell's C agrees with survival's own, which breaks ties its own way, to within 0.005.
+  y <- env$forest$yvar
+  ref <- survival::concordance(survival::Surv(y[, 1], y[, 2]) ~ env$forest$predicted.oob, reverse = TRUE)$concordance
+  expect_equal(env$.cindex, ref, tolerance = 0.005)
+
+  expect_s3_class(env$forest, "rfsrc")
+  expect_identical(env$forest$family, "surv")
+  handoff <- file.path(env$CACHE_DIR, "rfs.rds")
+  expect_true(file.exists(handoff))
+  expect_true(file.exists(file.path(env$CACHE_DIR, "rfs-forest.rds")))
+  # The handoff is the bare forest, not cache_fit()'s keyed record.
+  expect_s3_class(readRDS(handoff), "rfsrc")
+  for (p in list(env$err, env$surv, env$brier)) {
+    expect_s3_class(ggplot2::ggplot_build(plot(p)), "ggplot_built")
+  }
+})
+
+test_that("rfs-fit draws the learning curve from cached subsamples", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  env <- rf_env(rfs_data())
+  # veteran has 128 deaths in 137 patients; small refits keep this quick.
+  choices <- utils::modifyList(rfs_choices, list(LEARNING_FRACTIONS = c(0.25, 0.5), LEARNING_B = 3, LEARNING_NTREE = 25))
+  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning", "tbl-learning", "learning-verdict",
+                         "fig-learning-stability", "fig-learning-error"), env, choices)
+
+  expect_s3_class(env$learning, "gg_learning")
+  expect_true(file.exists(file.path(env$CACHE_DIR, "rfs-learning.rds")))
+  st <- attr(env$learning, "stability")
+  # Two fractions and the whole-cohort bootstrap, three refits each.
+  expect_equal(st$fraction, c(0.25, 0.5, 1))
+  expect_equal(st$B, rep(3L, 3))
+  expect_equal(st$events[3], sum(env$forest$yvar[[env$EVENT]] == 1))
+  expect_true(all(is.finite(env$learning$error)))
+  # learning_subsample() recorded the stratified draw.
+  expect_equal(st$counts, c("exact", "exact", "expected"))
+  expect_equal(attr(env$learning, "provenance")$top_k, 5L)
+  # The bootstrap draws with replacement, so the table calls its deaths expected; the subsamples' are exact.
+  expect_equal(grepl("(expected)", env$.lt_deaths, fixed = TRUE), c(FALSE, FALSE, TRUE))
+  for (panel in c("stability", "error")) {
+    expect_s3_class(ggplot2::ggplot_build(plot(env$learning, panel = panel)), "ggplot_built")
+  }
+
+  # REFIT = TRUE with a current cache loads it, so a Render-button run is not refused when no refit would run.
+  withr::local_envvar(HVTI_ALLOW_LONG_FIT = "false", RSTUDIO = "1", RSTUDIO_TERM = NA, HVTI_JOB_MARKER = NA)
+  withr::local_options(rlang_interactive = FALSE, hvtiRtemplates.allow_interactive_fit = NULL)
+  before <- env$learning_fits
+  env$REFIT <- TRUE
+  expect_no_error(rf_run("rfs", "fit", "learning", env))
+  expect_identical(env$learning_fits, before)
+  # A changed call is a refit, and that is still refused outside run_job().
+  env$LEARNING_B <- 2
+  expect_error(rf_run("rfs", "fit", "learning", env), "run_job(", fixed = TRUE)
+  expect_learning_presentation(env, filled = FALSE, boot = TRUE)   # veteran is complete
+})
+
+test_that("rfs-fit's top-k agreement leaves a predictor out, so it can see a ranking move", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  env <- rf_env(rfs_data())
+  # Three predictors, as in the template's default.
+  choices <- utils::modifyList(rfs_choices, list(PREDICTORS = c("trt", "karno", "age"), LEARNING_FRACTIONS = 0.5,
+                                                 LEARNING_B = 3, LEARNING_NTREE = 25))
+  rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning"), env, choices)
+  expect_identical(attr(env$learning, "provenance")$top_k, 2L)
+  # Two completely reversed rankings: a top set of all three predictors would score a perfect Jaccard of 1.
+  reversed <- list(c(trt = 3, karno = 2, age = 1), c(trt = 1, karno = 2, age = 3))
+  stability <- getFromNamespace(".learning_stability", "ggRandomForests")
+  expect_equal(stability(reversed, 3L)[["jaccard"]], 1)
+  expect_lt(stability(reversed, env$.learning_k)[["jaccard"]], 1)
+
+  # One predictor: no ranking to agree on, so Kendall tau has nothing to compare and the job says to read the error.
+  env1 <- rf_env(rfs_data())
+  choices1 <- utils::modifyList(choices, list(PREDICTORS = "karno"))
+  # gg_learning() warns that top_k covers every predictor; the template has already said so and muffles it.
+  expect_no_warning(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit", "learning"), env1, choices1))
+  expect_identical(attr(env1$learning, "provenance")$top_k, 1L)
+  expect_true(all(is.na(attr(env1$learning, "stability")$kendall)))
+  expect_true(all(is.na(attr(env1$learning, "stability")$jaccard)))
+  expect_match(paste(rf_chunk(readLines(template_path("rfs", "fit")), "learning"), collapse = "\n"), "Read the error curve only",
+               fixed = TRUE)
+})
+
+test_that("rfs-fit refuses outcomes and duplicate names among predictors", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  for (outcome in c("time", "status")) {
+    env <- rf_env(rfs_data())
+    expect_error(
+      rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data"), env,
+             utils::modifyList(rfs_choices, list(PREDICTORS = c(outcome, "age")))),
+      "outcome.*PREDICTORS",
+      info = outcome
+    )
+  }
+
+  env <- rf_env(rfs_data())
+  expect_error(
+    rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data"), env,
+           utils::modifyList(rfs_choices, list(PREDICTORS = c("age", "age")))),
+    "PREDICTORS.*more than once"
+  )
+})
+
+test_that("rfs-fit sizes a leaf for 2 events, never below 15, and a number overrides it", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  d <- rfs_data()
+  # Common events, as veteran has: 2 * n / events is about 2, so randomForestSRC's 15 stands.
+  env <- rf_env(d)
+  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env, rfs_choices))
+  expect_identical(as.integer(env$forest$nodesize), 15L)
+  # Sparse events: 10 deaths in 137 patients wants ceiling(2 * 137 / 10) = 28.
+  d$status[d$status == 1][-(1:10)] <- 0
+  env <- rf_env(d)
+  # 10 deaths for 6 predictors is under the events-per-feature floor, which warns.
+  expect_warning(out <- utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"),
+                                                     env, rfs_choices)),
+                 "cohort has 10 event\\(s\\) for 6 feature\\(s\\)")
+  expect_identical(as.integer(env$forest$nodesize), 28L)
+  expect_true(any(grepl("137 patients, 10 events: nodesize 28 (2 events per leaf)", out, fixed = TRUE)))
+  env <- rf_env(d)
+  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
+                               utils::modifyList(rfs_choices, list(NODESIZE = 40, MIN_EVENTS_PER_FEATURE = 0))))
+  expect_identical(as.integer(env$forest$nodesize), 40L)
+})
+
+test_that("TUNE_NODESIZE hands tune.nodesize() a 63.2% sample and a grid past 150 for sparse events", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "fit"))
+  d <- rfs_data()
+  # 3 deaths in 137 patients: 2 events per leaf is ceiling(2 * 137 / 3) = 92, so the grid runs to 180.
+  d$status[d$status == 1][-(1:3)] <- 0
+  env <- rf_env(d)
+  seen <- new.env()
+  # Found ahead of randomForestSRC's in the chunk environment, so the call's arguments are seen without a fit.
+  env$tune.nodesize <- function(formula, data, ...) {
+    seen$grid <- list(...)$nodesize.try
+    seen$sampsize <- list(...)$sampsize
+    list(nsize.opt = 30L, err = data.frame(nodesize = 30L, err = 0.3))
+  }
+  utils::capture.output(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
+                               utils::modifyList(rfs_choices, list(TUNE_NODESIZE = TRUE, MIN_EVENTS_PER_FEATURE = 0))))
+  expect_identical(max(seen$grid), 180)
+  expect_identical(seen$sampsize(1900), 0.632 * 1900)
+  expect_identical(as.integer(env$forest$nodesize), 30L)
+  # A search that found nothing stops rather than growing a forest at nodesize NA.
+  env <- rf_env(d)
+  env$tune.nodesize <- function(...) list(nsize.opt = NA_integer_, err = data.frame())
+  expect_error(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "fit"), env,
+                      utils::modifyList(rfs_choices, list(TUNE_NODESIZE = TRUE, MIN_EVENTS_PER_FEATURE = 0))),
+               "found no leaf size")
+})
+
+test_that("PARTIAL_VARS refuses a variable the forest was not grown on", {
+  rf_skip_unless_stack(rf_template_packages("rfs", "explain"))
+  env <- new.env(parent = globalenv())
+  env$.root <- rfs_explained_copy()
+  expect_error(
+    rf_run("rfs", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select"), env,
+           list(PARTIAL_VARS = "not_a_variable", SEED = 1)),
+    "not grown on"
+  )
+})
+
 test_that("rfc-fit grows a classification forest from a character outcome", {
   rf_skip_unless_stack(rf_template_packages("rfc", "fit"))
   env <- rf_env(rfc_data())
@@ -677,12 +884,6 @@ test_that("rfc-fit draws the learning curve against the smallest class", {
     expect_s3_class(ggplot2::ggplot_build(plot(env$learning, panel = panel)), "ggplot_built")
   }
 })
-
-# 50 versicolor to 15 virginica: 3.3 to 1, past the default IMBALANCE_RATIO of 3.
-rfc_imbalanced_data <- function() {
-  d <- rfc_data()
-  d[c(which(d$Species == "versicolor"), which(d$Species == "virginica")[1:15]), ]
-}
 
 test_that("rfc-fit grows an imbalanced two-class outcome as RFQ, and its refits and explain follow", {
   rf_skip_unless_stack(c(rf_template_packages("rfc", "fit"), rf_template_packages("rfc", "explain")))
@@ -798,54 +999,6 @@ test_that("rfc-explain ranks by overall importance, not per class", {
   expect_s3_class(ggplot2::ggplot_build(plot(env$pd)), "ggplot_built")
 })
 
-test_that("no explain template grows a forest on the full cohort", {
-  # The design's central promise: an explanation describes the forest the fit
-  # job saved. A refit here, however helpful it looks when the handoff is
-  # missing, would explain a different forest in a report that says otherwise.
-  #
-  # A plain \brfsrc\( misses several forest-growing entry points a study
-  # author could reach for just as easily: rfsrc.fast() (the one someone
-  # would use on a slow study), imbalanced(), sidClustering() and
-  # tune.rfsrc(), which all grow forests internally, plus a call written as
-  # `rfsrc (x, y)` with a stray space or wrapped in do.call("rfsrc", ...).
-  # \\s* before the paren covers the spaced form; the do.call alternative
-  # covers the string-dispatched one.
-  grow_fns <- c("rfsrc", "rfsrc\\.fast", "imbalanced", "sidClustering", "tune\\.rfsrc")
-  direct <- paste0("\\b(", paste(grow_fns, collapse = "|"), ")\\s*\\(")
-  via_do_call <- paste0("do\\.call\\(\\s*[\"'](", paste(grow_fns, collapse = "|"), ")[\"']")
-  grows_forest <- paste0(direct, "|", via_do_call)
-
-  templates <- grep("-explain[.]qmd$", template_list()$file, value = TRUE)
-  # A found-nothing loop makes zero assertions, which testthat reports as an
-  # empty test (a silent SKIP) rather than a failure. This keeps the test
-  # from going vacuous if the explain templates are ever renamed or moved.
-  expect_true(length(templates) > 0)
-  for (f in templates) {
-    code <- sub("#.*$", "", readLines(f, warn = FALSE))
-    expect_false(any(grepl(grows_forest, code)), info = basename(f))
-  }
-  # The one place a forest is grown for an explain is a subsample refit.
-  expect_match(paste(deparse(body(hvtiRtemplates:::.band_refit)), collapse = "\n"), "randomForestSRC::rfsrc", fixed = TRUE)
-})
-
-# The argument names of every rfsrc() call in a template's R chunks. Parsed
-# rather than grepped: subsample(bootstrap = TRUE), rfs-fit's double bootstrap
-# for the learning curve, is not the forest's own `bootstrap =`.
-rfsrc_arg_names <- function(file) {
-  src <- readLines(file, warn = FALSE)
-  starts <- grep("^```\\{r", src)
-  fences <- which(src == "```")
-  code <- unlist(lapply(starts, function(a) src[(a + 1L):(fences[fences > a][1L] - 1L)]))
-  found <- list()
-  walk <- function(e) {
-    if (!is.call(e)) return(invisible())
-    if (identical(e[[1L]], as.name("rfsrc"))) found[[length(found) + 1L]] <<- names(as.list(e))[-1L]
-    for (i in seq_along(e)[-1L]) walk(e[[i]])
-  }
-  for (e in parse(text = code, keep.source = FALSE)) walk(e)
-  found
-}
-
 test_that("every fit grows the forest subsample() needs: saved, by.root", {
   for (t in c("rfs", "rfc", "rfr")) {
     src <- paste(readLines(template_path(t, "fit"), warn = FALSE), collapse = "\n")
@@ -855,12 +1008,6 @@ test_that("every fit grows the forest subsample() needs: saved, by.root", {
     for (args in calls) expect_false("bootstrap" %in% args, info = t)
   }
 })
-
-# Regression data for rfr: airquality's Ozone against the other columns, with
-# the rows missing an outcome dropped -- na.impute below covers the predictors.
-rfr_data <- function() datasets::airquality[!is.na(datasets::airquality$Ozone), ]
-rfr_choices <- list(RESPONSE = "ozone", PREDICTORS = c("solar.r", "wind", "temp", "month", "day"),
-                    NTREE = 50, SEED = 1, NA_ACTION = "na.impute")
 
 test_that("rfr-fit grows a regression forest, imputing missing predictors", {
   rf_skip_unless_stack(rf_template_packages("rfr", "fit"))
@@ -959,14 +1106,6 @@ test_that("each rf fit's reading text carries the run's learning-curve note", {
   }
 })
 
-test_that("rfr-fit refuses a non-numeric outcome", {
-  rf_skip_unless_stack(rf_template_packages("rfr", "fit"))
-  d <- rfr_data()
-  d$Ozone <- factor(d$Ozone)
-  env <- rf_env(d)
-  expect_error(rf_run("rfr", "fit", c("set", "edit-study-choices", "tbl-data"), env, rfr_choices), "must be numeric")
-})
-
 test_that("rfr-fit refuses its outcome and duplicate names among predictors", {
   rf_skip_unless_stack(rf_template_packages("rfr", "fit"))
   env <- rf_env(rfr_data())
@@ -992,10 +1131,6 @@ test_that("rfr-explain explains a forest grown with missing predictors", {
   rf_run("rfr", "explain", explain_labels, env, list(TOP_K = 2, SEED = 1))
   expect_s3_class(ggplot2::ggplot_build(plot(env$pd)), "ggplot_built")
 })
-
-# ---- The data contract: read_job_data(), WHERE, ID and KEY ---------------------
-
-rf_prefixes <- c("rfs", "rfc", "rfr")
 
 test_that("every fit reads the rows WHERE keeps and leaves the ID out of the forest", {
   data <- rf_mrn_data(id = "ccfid")
@@ -1106,48 +1241,6 @@ test_that("every explain stops on a forest saved before the data contract, namin
   }
 })
 
-# ---- #203: no saved forest carries a patient identifier ------------------------
-
-test_that("the fit and explain jobs keyed on MRN save no MRN in any file", {
-  skip_on_cran()
-  data <- rf_mrn_data(n = 60L)   # 60 patients search as surely as 120, in half the time
-  for (prefix in rf_prefixes) {
-    rf_skip_unless_stack(rf_template_packages(prefix, "explain"))
-    fit <- rf_fit_in(prefix, data, globalenv())
-    # The ID fell back to MRN, and the job read it.
-    expect_identical(attr(fit$job_data$record, "selection")$id, "mrn", info = prefix)
-    expect_true("mrn" %in% names(fit$job_data$data), info = prefix)
-    expect_setequal(list.files(fit$dir), paste0(prefix, c(".rds", "-forest.rds", "-forest.provenance.json")))
-    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
-    # The explain job's caches sit beside the forest and are searched with it.
-    caches <- rf_explain_in(prefix, fit$root, globalenv())
-    expect_true(all(paste0(prefix, c("-vimp.rds", "-partial.rds")) %in% caches), info = prefix)
-    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
-    # The search finds what is there: every MRN in the data as the job read it.
-    read <- serialize(fit$job_data$data, NULL)
-    expect_true(all(vapply(data$MRN, function(v) rf_bytes_hold(read, v), logical(1L))), info = prefix)
-    # And the one-scan search the file checks use finds them too.
-    expect_true(rf_bytes_hold_any(read, data$MRN), info = prefix)
-  }
-})
-
-test_that("the fit and explain jobs save no MRN when their chunks run outside the global environment", {
-  skip_on_cran()
-  data <- rf_mrn_data(n = 60L)
-  for (prefix in rf_prefixes) {
-    rf_skip_unless_stack(rf_template_packages(prefix, "explain"))
-    # A chunk environment that is not the global one is serialized in full,
-    # `job_data` and its MRN column included, by anything saved that refers to
-    # it: a formula, a function, a captured call.
-    fit <- rf_fit_in(prefix, data, new.env(parent = globalenv()))
-    expect_true("mrn" %in% names(fit$job_data$data), info = prefix)
-    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
-    caches <- rf_explain_in(prefix, fit$root, new.env(parent = globalenv()))
-    expect_length(grep("[.]rds$", caches), 2L)
-    expect_identical(rf_files_holding(fit$dir, data$MRN), character(), info = prefix)
-  }
-})
-
 test_that("a run in the global environment puts back what it replaced there", {
   rf_skip_unless_stack(rf_template_packages("rfr", "fit"))
   env <- globalenv()
@@ -1186,67 +1279,6 @@ test_that("every fit refuses the patient identifier as its outcome", {
       expect_no_error(utils::capture.output(rf_run(prefix, "fit", c("set", "edit-study-choices", "tbl-data"), env, choices)))
     }
   }
-})
-
-# ---- #167: the marginal plot --------------------------------------------------
-
-# The panels of a patchwork, in order.
-rf_panels <- function(fig) lapply(seq_len(length(fig$patches$plots) + 1L), function(i) fig[[i]])
-
-# The warnings drawing `fig` raises. rf_run() muffles the drawing notices of a
-# figure chunk, because small cohorts raise them honestly; a figure that raises
-# them on a cohort this size is drawn wrongly, so the drawing is repeated here
-# with nothing muffled.
-rf_draw_warnings <- function(fig) {
-  # Drawing needs a device; with none open ggplotGrob() opens a pdf one and
-  # leaves it, which a later test that checks for no open device then sees.
-  grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off(), add = TRUE)
-  msgs <- character()
-  for (p in rf_panels(fig)) {
-    withCallingHandlers(
-      suppressMessages(ggplot2::ggplotGrob(p)),
-      warning = function(w) {
-        msgs <<- c(msgs, conditionMessage(w))
-        invokeRestart("muffleWarning")
-      }
-    )
-  }
-  msgs
-}
-
-test_that("rfc-explain draws a marginal plot for a 0/1 outcome (#167)", {
-  skip_on_cran()
-  rf_skip_unless_stack(rf_template_packages("rfc", "explain"))
-  fit_env <- rf_fit_first("rfc", rf_mrn_data(), rf_mrn_choices("rfc"))
-  env <- new.env(parent = globalenv())
-  env$.root <- fit_env$.root
-  # age is continuous and grp a factor, so both kinds of panel are drawn.
-  rf_run("rfc", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select",
-                             "dependence-marginal"), env, list(PARTIAL_VARS = c("age", "grp"), SEED = 1))
-  # gg_variable() turns a 0/1 outcome into TRUE/FALSE with as.logical(), which
-  # reads the factor's "0" and "1" as missing, and ggplot2 then removes every point.
-  expect_identical(rf_draw_warnings(env$.fig), character())
-})
-
-test_that("rfs-explain draws no smooth through a predictor with few values (#167)", {
-  skip_on_cran()
-  rf_skip_unless_stack(rf_template_packages("rfs", "explain"))
-  env <- new.env(parent = globalenv())
-  env$.root <- rfs_explained_copy()
-  # celltype has four values, and loess cannot fit a smooth through four.
-  rf_run("rfs", "explain", c("set", "edit-study-choices", "forest", "fig-importance", "tbl-importance", "select",
-                             "dependence-marginal"), env, list(PARTIAL_VARS = c("celltype", "age"), TIMES = c(30, 90), SEED = 1))
-  expect_identical(rf_draw_warnings(env$.fig), character())
-  has_smooth <- function(p) any(vapply(p$layers, function(l) inherits(l$geom, "GeomSmooth"), logical(1L)))
-  smooths <- vapply(rf_panels(env$.fig), has_smooth, logical(1L))
-  expect_identical(smooths, c(FALSE, TRUE))   # celltype has no smooth, age keeps its own
-  # The smooth is black and the points take the role colors: no default blue to read as censored.
-  age <- ggplot2::ggplot_build(rf_panels(env$.fig)[[2L]])
-  geoms <- vapply(age$plot$layers, function(l) class(l$geom)[[1L]], "")
-  expect_identical(unique(age$data[[match("GeomSmooth", geoms)]]$colour), "black")
-  roles <- hvtiPlotR::hv_role_palette(c("TRUE", "FALSE"), event = "TRUE", censored = "FALSE")
-  expect_setequal(unique(age$data[[match("GeomPoint", geoms)]]$colour), unname(roles))
 })
 
 # ---- #165: the error-by-trees curve ---------------------------------------------
@@ -1289,35 +1321,4 @@ test_that("rfs-fit stops on a predictor with no values, which the forest would d
   env <- rf_env(d)
   expect_error(rf_run("rfs", "fit", c("set", "edit-study-choices", "tbl-data", "tbl-missing"), env, rfs_choices),
                "^PREDICTORS names a column with no values: prior[.]")
-})
-
-test_that("rfc-explain and rfr-explain draw the bands too", {
-  skip_on_cran()
-  withr::local_options(hvtiRtemplates.allow_interactive_fit = TRUE)
-  cases <- list(rfc = list(data = rfc_data(), choices = rfc_choices),
-                rfr = list(data = rfr_data(), choices = rfr_choices))
-  for (prefix in names(cases)) {
-    rf_skip_unless_stack(c(rf_template_packages(prefix, "explain"), "patchwork"))
-    fit_env <- rf_fit_first(prefix, cases[[prefix]]$data, cases[[prefix]]$choices)
-    env <- new.env(parent = globalenv())
-    env$.root <- fit_env$.root
-    rf_run_bands(prefix, "explain", c(explain_labels, band_labels), env,
-                 list(TOP_K = 2, SEED = 1, BANDS_B = 3, SUBRATIO = 0.5))
-    for (nm in c(paste0(prefix, "-vimp-subsample"), paste0(prefix, "-partial-band-", env$sel))) {
-      expect_true(file.exists(file.path(env$CACHE_DIR, paste0(nm, ".rds"))), info = nm)
-    }
-    expect_intervals_on_importance(prefix, env)
-    expect_gt(length(list.files(env$.root, paste0(prefix, "-explain-dependence-partial-bands-page-01"),
-                                recursive = TRUE)), 0L)
-  }
-})
-
-test_that("no explain template names a band cache with the raw predictor name", {
-  # A predictor such as `a/b` is no file stem; .band_cache_name() encodes it, in the check, guard and write alike.
-  files <- template_list()$file
-  for (prefix in c("rfs", "rfc", "rfr")) {
-    text <- readLines(files[basename(files) == paste0(prefix, "-explain.qmd")], warn = FALSE)
-    expect_false(any(grepl(paste0("\"", prefix, "-partial-band-\""), text, fixed = TRUE)), info = prefix)
-    expect_length(grep(paste0(".band_cache_name(\"", prefix, "\""), text, fixed = TRUE), 3L)
-  }
 })

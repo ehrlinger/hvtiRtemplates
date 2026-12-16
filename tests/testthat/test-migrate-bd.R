@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The bd converter reads a build job's `if ... then delete` statements into
 # EXCLUDE. Every SAS job here is synthetic and written by the test.
 
@@ -111,6 +107,19 @@ test_that(".bd_condition refuses what it cannot translate exactly", {
   )
   for (sas in refused) expect_null(.bd_condition(sas), info = sas)
 })
+
+test_that("bd ignores comments, libnames and the describing procs, and reports the rest", {
+  out <- bd_migrate(c(bd_step("  iv_dead = dt_dead - dt_surg;", "  if age < 18 then delete;"),
+                      "proc contents data=built; run;", "proc means data=built;", "  var age;", "run;"))
+  ignored <- bd_lines(bd_section(out$report, "Ignored"))
+  expect_true(all(c(1L, 2L, 4L, 8L, 9L, 10L, 11L) %in% ignored))
+  expect_true(all(c(3L, 5L, 7L) %in% bd_lines(bd_section(out$report, "Unresolved"))))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 
 test_that("bd migrates the master step's deletes into EXCLUDE rules that delete what SAS deleted", {
   out <- bd_migrate(bd_step(
@@ -338,14 +347,6 @@ test_that("a statement sharing a line with a delete makes the line unresolved", 
   expect_length(bd_exclude(out$job), 1L)
   expect_length(bd_lines(bd_section(out$report, "Translated")), 0L)
   expect_true(5L %in% bd_lines(bd_section(out$report, "Unresolved")))
-})
-
-test_that("bd ignores comments, libnames and the describing procs, and reports the rest", {
-  out <- bd_migrate(c(bd_step("  iv_dead = dt_dead - dt_surg;", "  if age < 18 then delete;"),
-                      "proc contents data=built; run;", "proc means data=built;", "  var age;", "run;"))
-  ignored <- bd_lines(bd_section(out$report, "Ignored"))
-  expect_true(all(c(1L, 2L, 4L, 8L, 9L, 10L, 11L) %in% ignored))
-  expect_true(all(c(3L, 5L, 7L) %in% bd_lines(bd_section(out$report, "Unresolved"))))
 })
 
 test_that("bd withholds DATALINES and never quotes the source in a reason", {

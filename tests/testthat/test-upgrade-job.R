@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The one file in the job folder's _archive/ that matches, by the job's stem;
 # upgrade_job() names both files <stem>.<stamp>.
 archived <- function(job, suffix) {
@@ -49,6 +45,227 @@ old_rfs_job <- function(root) {
   writeLines(unlist(strsplit(lines, "\n", fixed = TRUE)), path)
   path
 }
+
+test_that("choices are read from header-labeled chunks, beside calls that are not assignments", {
+  lines <- c("```{r edit-study-choices, echo = FALSE}", "utils::head(1)", "DATASET <- \"x\"", "```",
+             "```{r echo = FALSE}", "KEEP <- 1", "```")
+  ch <- .job_choices(lines)
+  expect_identical(ch$name, "DATASET")
+  expect_identical(.qmd_chunks(lines)$label, c("edit-study-choices", NA))
+})
+
+test_that("an edit chunk that does not parse stops the upgrade rather than dropping its choices", {
+  lines <- c("```{r}", "#| label: edit-study-choices", "DATASET <- (", "```")
+  expect_error(.job_choices(lines), "does not parse")
+})
+
+test_that("a dangling link where the job would go is refused, and nothing is written through it", {
+  skip_on_os("windows")
+  root <- migration_study_fixture()
+  path <- old_rfs_job(root)
+  outside <- file.path(withr::local_tempdir(), "escaped.qmd")
+  file.symlink(outside, file.path(root, "analyses", "rfs.fit.dead.rfs.qmd"))
+  expect_error(upgrade_job(path), "another copy of this job")
+  expect_false(file.exists(outside))
+  expect_true(file.exists(path))
+})
+
+test_that("choices are read from four-backtick fences and quoted labels", {
+  old <- c("````{r}", "#| label: \"edit-study-choices\"", "DATASET <- \"chosen\"", "````")
+  new <- c("```{r}", "#| label: edit-study-choices", "DATASET <- \"built\"", "```")
+  expect_identical(.upgrade_lines(old, new)$lines[[3L]], "DATASET <- \"chosen\"")
+})
+
+test_that("a marker still open in the old job stays open when the template has none there", {
+  token <- paste0("ED", "IT", ":")
+  old <- c("```{r}", "#| label: edit-study-choices", paste("#", token, "pick a seed"), "SEED <- 7", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "SEED <- 1", "```")
+  out <- .upgrade_lines(old, new)$lines
+  i <- grep("^SEED <- 7$", out)
+  expect_true(grepl(token, out[[i - 1L]], fixed = TRUE))
+})
+
+test_that("a lower-case choice in edit-study-choices is carried when the template has it", {
+  # Asked 2026-12-10: upgrading an hz job put the template's phases and theta0 back.
+  old <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)",
+           "stray <- 1", ".hidden <- 9", "DATASET <- \"x\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 2", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 1)", "theta0 <- c(a = 1, b = 1)",
+           ".hidden <- 0", "fresh <- 0", "DATASET <- \"built\"", "```",
+           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 3", "```")
+  u <- .upgrade_lines(old, new)
+  expect_identical(u$lines[3:5], c("phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)"))
+  expect_true(".hidden <- 0" %in% u$lines)
+  expect_true("fresh <- 0" %in% u$lines)
+  # Only the study-choices chunk reads lower case: edit-start is still code.
+  expect_true("theta0 <- theta0 * 3" %in% u$lines)
+  # A lower-case name only one side has is code, not a choice set aside.
+  expect_false(any(grepl("stray", u$lines, fixed = TRUE)))
+  expect_identical(sort(u$carried), c("DATASET", "phases", "theta0"))
+  expect_identical(nrow(u$unplaced), 0L)
+  expect_identical(u$new, character())
+  # A runner reads upper case only.
+  r <- .upgrade_runner_lines(c("fit <- 2", "N <- 3"), c("fit <- 1", "N <- 1"))
+  expect_identical(r$lines, c("fit <- 1", "N <- 3"))
+})
+
+test_that("two statements on one line carry only the choice the template has", {
+  token <- paste0("ED", "IT", ":")
+  old <- c("```{r}", "#| label: edit-study-choices", "NTREE <- 250; OLD_KNOB <- 3", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "NTREE <- 1000", "```")
+  u <- .upgrade_lines(old, new)
+  expect_identical(u$lines[[3L]], "NTREE <- 250")
+  expect_false(any(grepl("^OLD_KNOB", u$lines)))
+  expect_true("# OLD_KNOB <- 3" %in% u$lines)
+  expect_identical(u$unplaced$name, "OLD_KNOB")
+  expect_true(any(grepl(token, u$lines, fixed = TRUE)))
+})
+
+test_that("a renamed template's prose takes in the texts archived under its old name", {
+  # The archive indexes each text by the name its file had then, so a job copied before a rename
+  # has its template's comments under the old name. Unread, they would be reported as the study's.
+  renames <- data.frame(from = "zz-old", to = "zz-new", from_folder = "analyses", note = "A test note.",
+                        stringsAsFactors = FALSE)
+  local_mocked_bindings(.template_renames = function() renames)
+  text <- paste("```{r}", "#| label: edit-knob", "# Prose from before the rename.", "KNOB <- 1", "```", sep = "\n")
+  history <- list(texts = list(a = text), index = data.frame(template = "zz.old", sha256 = "a"))
+  expect_identical(.template_prose("zz.new", history)[["edit-knob"]], "# Prose from before the rename.")
+  expect_null(.template_prose("zz.other", history)[["edit-knob"]])
+})
+
+# The pair an upgrade before 1.5.1 left beside the job: the old job as
+# <job>.qmd.pre-upgrade and the report as <stem>-upgrade.md, written at `when`.
+legacy_pair <- function(job, when) {
+  backup <- paste0(job, ".pre-upgrade")
+  report <- sub("[.]qmd$", "-upgrade.md", job)
+  writeLines("the old job", backup)
+  writeLines("the old report", report)
+  # The old job keeps its last edit's time through the rename, a day earlier.
+  Sys.setFileTime(report, as.POSIXct(when))
+  Sys.setFileTime(backup, as.POSIXct(when) - 86400)
+  c(backup = backup, report = report)
+}
+
+# A study job that reports through a hand-added stopgap, `.bm_progress()`, defined in the job. The template now
+# reports through the job's own `get(".job")$progress()`, and an upgrade must leave exactly that one reporter.
+nb_stopgap_job <- function(root, helper_in) {
+  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
+  lines <- readLines(job)
+  fit <- grep('progress = get(".job")$progress("iteration")', lines, fixed = TRUE)
+  stopifnot(length(fit) == 1L)
+  lines[[fit]] <- sub('get(".job")$progress("iteration")', 'get(".bm_progress")("fit")', lines[[fit]], fixed = TRUE)
+  helper <- ".bm_progress <- function(label) function(step, steps) cat(label, step, steps, '\\n', file = stderr())"
+  chunks <- hvtiRtemplates:::.qmd_chunks(lines)
+  target <- if (helper_in == "edit") "edit-study-choices" else "fit"
+  at <- chunks$close[chunks$label == target]
+  stopifnot(length(at) == 1L)
+  lines <- append(lines, helper, after = at - 1L)
+  writeLines(lines, job)
+  job
+}
+
+test_that(".read_stamp() reads a stamp with and without its template hash", {
+  sha <- strrep("a1", 32L)
+  new <- c("---", "title: x", "---", "", paste0("<!-- hvtiRtemplates: nb.boostmtree 1.5.0 sha256:", sha, " -->"))
+  s <- hvtiRtemplates:::.read_stamp(new)
+  expect_identical(s[c("line", "template", "version", "sha256")],
+                   list(line = 5L, template = "nb.boostmtree", version = "1.5.0", sha256 = sha))
+  old <- hvtiRtemplates:::.read_stamp("<!-- hvtiRtemplates: nb.boostmtree 1.4.1 -->")
+  expect_identical(old$version, "1.4.1")
+  expect_identical(old$sha256, NA_character_)
+  expect_null(hvtiRtemplates:::.read_stamp(c("---", "---", "no stamp")))
+})
+
+test_that("an older template's prompt and placeholder, untouched, are not carried", {
+  old <- readLines(testthat::test_path("fixtures-upgrade", "rfs-fit-v1.3.0.qmd"), warn = FALSE)
+  u <- .upgrade_lines(old, readLines(template_path("rfs", "fit")))
+  expect_identical(u$description$status, "open")
+  expect_false("Replaces `analyses/<job>`: describe its outcome and candidate predictors here." %in% u$lines)
+  expect_length(grep("^<!-- EDIT: name the job", u$lines), 1L)
+})
+
+# A study's rationale above a choice, written between the template's comment and
+# the assignment, as COMMENCE wrote its own above PREDICTORS.
+rationale <- c("# Study note: the excluded variables are the ones missing in most patients,",
+               "# and imputing them would carry more noise than signal.")
+
+with_rationale <- function(job, name = "PREDICTORS", note = rationale) {
+  lines <- readLines(job)
+  i <- grep(paste0("^", name, " <- "), lines)
+  writeLines(c(lines[seq_len(i - 1L)], note, lines[-seq_len(i - 1L)]), job)
+  i
+}
+
+# Records each path upgrade_job() asks the editor to open.
+local_editor <- function(env = parent.frame()) {
+  opened <- new.env()
+  opened$paths <- character()
+  testthat::local_mocked_bindings(.open_in_editor = function(path) {
+    opened$paths <- c(opened$paths, path)
+    invisible(path)
+  }, .package = "hvtiRtemplates", .env = env)
+  opened
+}
+
+test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
+  # Rollup review of 1.7.4: a finished runner kept FINISHED <- TRUE through an
+  # upgrade that brought new choices, so submit_job() would run it unreviewed.
+  token <- paste0("ED", "IT", ":")
+  tmpl <- c(paste("#", token, "set FINISHED to TRUE once every marker below is worked."), "FINISHED <- FALSE",
+            "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 100L", paste("#", token, "a new choice."), "NEW <- 1",
+            "run(N_BOOT, NEW)")
+  old <- c("# set FINISHED to TRUE once every marker below is worked.", "FINISHED <- TRUE",
+           "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 40L", "run(N_BOOT)")
+  dir <- withr::local_tempdir()
+  staged <- file.path(dir, "new.runner.R")
+  runner <- file.path(dir, "job.runner.R")
+  writeLines(tmpl, staged)
+  writeLines(old, runner)
+  r <- .upgrade_runner(runner, staged, runner)
+  expect_true(r$changed)
+  expect_identical(grep("^FINISHED <- ", r$lines, value = TRUE), "FINISHED <- FALSE")
+  at <- grep("^FINISHED <- ", r$lines)
+  expect_true(grepl(token, r$lines[[at - 1L]], fixed = TRUE))
+  expect_identical(grep("^N_BOOT <- ", r$lines, value = TRUE), "N_BOOT <- 40L")
+  expect_identical(r$u$reset, "FINISHED")
+  expect_false("FINISHED" %in% r$u$carried)
+  report <- .runner_report(r, file.path(dir, "old"), dir)
+  expect_true(any(grepl("`FINISHED` is reset to `FALSE`", report, fixed = TRUE)))
+  # A runner already current keeps FINISHED <- TRUE: nothing changed under it.
+  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), runner)
+  same <- .upgrade_runner(runner, staged, runner)
+  expect_false(same$changed)
+  expect_null(same$u$reset)
+  # A runner never finished has nothing to reset, and its report says nothing about it (review of #800).
+  writeLines(sub("FINISHED <- TRUE", "FINISHED <- FALSE", old), runner)
+  open <- .upgrade_runner(runner, staged, runner)
+  expect_true(open$changed)
+  expect_null(open$u$reset)
+  expect_false(any(grepl("is reset to", .runner_report(open, file.path(dir, "old"), dir), fixed = TRUE)))
+  # A runner only renamed from its pre-2026-10 name, its code current, keeps TRUE (review of #800).
+  legacy <- file.path(dir, "job-runner.R")
+  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), legacy)
+  moved <- .upgrade_runner(legacy, staged, file.path(dir, "moved.runner.R"))
+  expect_true(moved$changed)
+  expect_null(moved$u$reset)
+  expect_identical(grep("^FINISHED <- ", moved$u$lines, value = TRUE), "FINISHED <- TRUE")
+})
+
+test_that("a migration marker the archive lacks is the template's, not a study comment", {
+  # A marker pair added to a template since the last bump is in no archived
+  # text, so the prose list cannot vouch for it.
+  new <- c("```{r}", "#| label: edit-study-choices", "# MIGRATE-BEGIN: x", "A <- 1", "# MIGRATE-END: x", "",
+           "# The B choice.", "B <- 2", "```")
+  old <- sub("^A <- 1$", "A <- 3", new)
+  out <- hvtiRtemplates:::.upgrade_lines(old, new, list("edit-study-choices" = "The B choice."))
+  expect_identical(out$lines, old)
+  expect_length(unlist(out$comments), 0L)
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 
 test_that("an old rfs-fit job upgrades with its choices intact", {
   root <- migration_study_fixture()
@@ -143,19 +360,6 @@ test_that("add_job() stamps its job and upgrade_job() reads the stamp", {
   expect_true(any(grepl(paste0("came from: ", version, "$"), report)))
 })
 
-test_that("choices are read from header-labeled chunks, beside calls that are not assignments", {
-  lines <- c("```{r edit-study-choices, echo = FALSE}", "utils::head(1)", "DATASET <- \"x\"", "```",
-             "```{r echo = FALSE}", "KEEP <- 1", "```")
-  ch <- .job_choices(lines)
-  expect_identical(ch$name, "DATASET")
-  expect_identical(.qmd_chunks(lines)$label, c("edit-study-choices", NA))
-})
-
-test_that("an edit chunk that does not parse stops the upgrade rather than dropping its choices", {
-  lines <- c("```{r}", "#| label: edit-study-choices", "DATASET <- (", "```")
-  expect_error(.job_choices(lines), "does not parse")
-})
-
 test_that("upgrade_job() refuses when another spelling of the job exists", {
   root <- migration_study_fixture()
   path <- old_rfs_job(root)
@@ -192,56 +396,6 @@ test_that("an upgraded job keeps the old job's permissions", {
   job <- upgrade_job(path)
   expect_identical(format(file.info(job)$mode), "600")
   expect_identical(format(file.info(upgrade_report(job))$mode), "600")
-})
-
-test_that("a dangling link where the job would go is refused, and nothing is written through it", {
-  skip_on_os("windows")
-  root <- migration_study_fixture()
-  path <- old_rfs_job(root)
-  outside <- file.path(withr::local_tempdir(), "escaped.qmd")
-  file.symlink(outside, file.path(root, "analyses", "rfs.fit.dead.rfs.qmd"))
-  expect_error(upgrade_job(path), "another copy of this job")
-  expect_false(file.exists(outside))
-  expect_true(file.exists(path))
-})
-
-test_that("choices are read from four-backtick fences and quoted labels", {
-  old <- c("````{r}", "#| label: \"edit-study-choices\"", "DATASET <- \"chosen\"", "````")
-  new <- c("```{r}", "#| label: edit-study-choices", "DATASET <- \"built\"", "```")
-  expect_identical(.upgrade_lines(old, new)$lines[[3L]], "DATASET <- \"chosen\"")
-})
-
-test_that("a marker still open in the old job stays open when the template has none there", {
-  token <- paste0("ED", "IT", ":")
-  old <- c("```{r}", "#| label: edit-study-choices", paste("#", token, "pick a seed"), "SEED <- 7", "```")
-  new <- c("```{r}", "#| label: edit-study-choices", "SEED <- 1", "```")
-  out <- .upgrade_lines(old, new)$lines
-  i <- grep("^SEED <- 7$", out)
-  expect_true(grepl(token, out[[i - 1L]], fixed = TRUE))
-})
-
-test_that("a lower-case choice in edit-study-choices is carried when the template has it", {
-  # Asked 2026-12-10: upgrading an hz job put the template's phases and theta0 back.
-  old <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)",
-           "stray <- 1", ".hidden <- 9", "DATASET <- \"x\"", "```",
-           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 2", "```")
-  new <- c("```{r}", "#| label: edit-study-choices", "phases <- list(early = 1)", "theta0 <- c(a = 1, b = 1)",
-           ".hidden <- 0", "fresh <- 0", "DATASET <- \"built\"", "```",
-           "```{r}", "#| label: edit-start", "theta0 <- theta0 * 3", "```")
-  u <- .upgrade_lines(old, new)
-  expect_identical(u$lines[3:5], c("phases <- list(early = 2)", "theta0 <- c(a = 5,", "  b = 6)"))
-  expect_true(".hidden <- 0" %in% u$lines)
-  expect_true("fresh <- 0" %in% u$lines)
-  # Only the study-choices chunk reads lower case: edit-start is still code.
-  expect_true("theta0 <- theta0 * 3" %in% u$lines)
-  # A lower-case name only one side has is code, not a choice set aside.
-  expect_false(any(grepl("stray", u$lines, fixed = TRUE)))
-  expect_identical(sort(u$carried), c("DATASET", "phases", "theta0"))
-  expect_identical(nrow(u$unplaced), 0L)
-  expect_identical(u$new, character())
-  # A runner reads upper case only.
-  r <- .upgrade_runner_lines(c("fit <- 2", "N <- 3"), c("fit <- 1", "N <- 1"))
-  expect_identical(r$lines, c("fit <- 1", "N <- 3"))
 })
 
 test_that("upgrade_job() keeps an hz job's phases and starting values", {
@@ -290,18 +444,6 @@ test_that("code in an edit chunk of an unstamped job is kept, with the template'
   expect_true(any(grepl("^- `edit-study-choices`: the template this job was copied from is not known", report)))
 })
 
-test_that("two statements on one line carry only the choice the template has", {
-  token <- paste0("ED", "IT", ":")
-  old <- c("```{r}", "#| label: edit-study-choices", "NTREE <- 250; OLD_KNOB <- 3", "```")
-  new <- c("```{r}", "#| label: edit-study-choices", "NTREE <- 1000", "```")
-  u <- .upgrade_lines(old, new)
-  expect_identical(u$lines[[3L]], "NTREE <- 250")
-  expect_false(any(grepl("^OLD_KNOB", u$lines)))
-  expect_true("# OLD_KNOB <- 3" %in% u$lines)
-  expect_identical(u$unplaced$name, "OLD_KNOB")
-  expect_true(any(grepl(token, u$lines, fixed = TRUE)))
-})
-
 test_that("a job under a renamed template moves to its folder, created if the study lacks it", {
   root <- migration_study_fixture()
   job <- add_job("dc", "cohort", "eda", root = root, qualifier = "trends")
@@ -328,18 +470,6 @@ test_that("a vt.fit and a vt.explain job upgrade to the survival names, in the f
     expect_identical(basename(dirname(upgraded)), basename(dirname(old)))
     expect_false(file.exists(old))
   }
-})
-
-test_that("a renamed template's prose takes in the texts archived under its old name", {
-  # The archive indexes each text by the name its file had then, so a job copied before a rename
-  # has its template's comments under the old name. Unread, they would be reported as the study's.
-  renames <- data.frame(from = "zz-old", to = "zz-new", from_folder = "analyses", note = "A test note.",
-                        stringsAsFactors = FALSE)
-  local_mocked_bindings(.template_renames = function() renames)
-  text <- paste("```{r}", "#| label: edit-knob", "# Prose from before the rename.", "KNOB <- 1", "```", sep = "\n")
-  history <- list(texts = list(a = text), index = data.frame(template = "zz.old", sha256 = "a"))
-  expect_identical(.template_prose("zz.new", history)[["edit-knob"]], "# Prose from before the rename.")
-  expect_null(.template_prose("zz.other", history)[["edit-knob"]])
 })
 
 test_that("an upgrade leaves the job folder holding the job alone", {
@@ -417,19 +547,6 @@ test_that("a job already current still moves an older upgrade's pair, and adds n
   expect_false(file.exists(backup) || file.exists(report))
   expect_length(list.files(file.path(dirname(job), "_archive")), 2L)
 })
-
-# The pair an upgrade before 1.5.1 left beside the job: the old job as
-# <job>.qmd.pre-upgrade and the report as <stem>-upgrade.md, written at `when`.
-legacy_pair <- function(job, when) {
-  backup <- paste0(job, ".pre-upgrade")
-  report <- sub("[.]qmd$", "-upgrade.md", job)
-  writeLines("the old job", backup)
-  writeLines("the old report", report)
-  # The old job keeps its last edit's time through the rename, a day earlier.
-  Sys.setFileTime(report, as.POSIXct(when))
-  Sys.setFileTime(backup, as.POSIXct(when) - 86400)
-  c(backup = backup, report = report)
-}
 
 test_that("an upgrade moves the pair an older upgrade left beside the job into _archive/", {
   local_template_moved()
@@ -536,24 +653,6 @@ test_that("upgrade_job() installs the study's provenance hooks", {
   expect_true(any(grepl("post-render", config, fixed = TRUE)))
 })
 
-# A study job that reports through a hand-added stopgap, `.bm_progress()`, defined in the job. The template now
-# reports through the job's own `get(".job")$progress()`, and an upgrade must leave exactly that one reporter.
-nb_stopgap_job <- function(root, helper_in) {
-  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
-  lines <- readLines(job)
-  fit <- grep('progress = get(".job")$progress("iteration")', lines, fixed = TRUE)
-  stopifnot(length(fit) == 1L)
-  lines[[fit]] <- sub('get(".job")$progress("iteration")', 'get(".bm_progress")("fit")', lines[[fit]], fixed = TRUE)
-  helper <- ".bm_progress <- function(label) function(step, steps) cat(label, step, steps, '\\n', file = stderr())"
-  chunks <- hvtiRtemplates:::.qmd_chunks(lines)
-  target <- if (helper_in == "edit") "edit-study-choices" else "fit"
-  at <- chunks$close[chunks$label == target]
-  stopifnot(length(at) == 1L)
-  lines <- append(lines, helper, after = at - 1L)
-  writeLines(lines, job)
-  job
-}
-
 test_that("upgrading a job with a hand-added progress stopgap leaves the template's one reporter", {
   # A helper the study defined in an edit chunk is the study's code, and is kept (asked 2026-12-10); the
   # call to it was in the template's `fit` chunk, which the template's text replaces.
@@ -573,18 +672,6 @@ test_that("upgrading a job with a hand-added progress stopgap leaves the templat
     # Nothing is left as a comment that could be uncommented into a second reporter either.
     expect_false(any(grepl('get(".bm_progress")', upgraded, fixed = TRUE)), info = helper_in)
   }
-})
-
-test_that(".read_stamp() reads a stamp with and without its template hash", {
-  sha <- strrep("a1", 32L)
-  new <- c("---", "title: x", "---", "", paste0("<!-- hvtiRtemplates: nb.boostmtree 1.5.0 sha256:", sha, " -->"))
-  s <- hvtiRtemplates:::.read_stamp(new)
-  expect_identical(s[c("line", "template", "version", "sha256")],
-                   list(line = 5L, template = "nb.boostmtree", version = "1.5.0", sha256 = sha))
-  old <- hvtiRtemplates:::.read_stamp("<!-- hvtiRtemplates: nb.boostmtree 1.4.1 -->")
-  expect_identical(old$version, "1.4.1")
-  expect_identical(old$sha256, NA_character_)
-  expect_null(hvtiRtemplates:::.read_stamp(c("---", "---", "no stamp")))
 })
 
 test_that("an empty report section reads None, never a blank entry", {
@@ -714,26 +801,6 @@ test_that("template prose reworded since the old job is never read as its descri
   expect_false(old[[k]] %in% u$lines)
 })
 
-test_that("an older template's prompt and placeholder, untouched, are not carried", {
-  old <- readLines(testthat::test_path("fixtures-upgrade", "rfs-fit-v1.3.0.qmd"), warn = FALSE)
-  u <- .upgrade_lines(old, readLines(template_path("rfs", "fit")))
-  expect_identical(u$description$status, "open")
-  expect_false("Replaces `analyses/<job>`: describe its outcome and candidate predictors here." %in% u$lines)
-  expect_length(grep("^<!-- EDIT: name the job", u$lines), 1L)
-})
-
-# A study's rationale above a choice, written between the template's comment and
-# the assignment, as COMMENCE wrote its own above PREDICTORS.
-rationale <- c("# Study note: the excluded variables are the ones missing in most patients,",
-               "# and imputing them would carry more noise than signal.")
-
-with_rationale <- function(job, name = "PREDICTORS", note = rationale) {
-  lines <- readLines(job)
-  i <- grep(paste0("^", name, " <- "), lines)
-  writeLines(c(lines[seq_len(i - 1L)], note, lines[-seq_len(i - 1L)]), job)
-  i
-}
-
 test_that("a study's comment above a carried choice is carried into the upgraded job, directly above it", {
   local_template_moved()
   root <- migration_study_fixture()
@@ -838,17 +905,6 @@ test_that("an old template comment above a resolved choice is not carried as the
   expect_true(any(grepl("^# Our note: 50 refits matched the earlier run[.]$", lines)))
 })
 
-# Records each path upgrade_job() asks the editor to open.
-local_editor <- function(env = parent.frame()) {
-  opened <- new.env()
-  opened$paths <- character()
-  testthat::local_mocked_bindings(.open_in_editor = function(path) {
-    opened$paths <- c(opened$paths, path)
-    invisible(path)
-  }, .package = "hvtiRtemplates", .env = env)
-  opened
-}
-
 test_that("upgrade_job() opens the upgraded job, and never its staging copy", {
   local_template_moved()
   opened <- local_editor()
@@ -939,59 +995,4 @@ test_that("upgrade_job() leaves the job and its runner as they were when the run
   expect_identical(readLines(runner), old)
   expect_identical(readLines(job), old_job)
   expect_length(Sys.glob(file.path(dirname(job), "_archive", "*")), 0L)
-})
-
-test_that("an upgraded runner that changed does not carry FINISHED <- TRUE", {
-  # Rollup review of 1.7.4: a finished runner kept FINISHED <- TRUE through an
-  # upgrade that brought new choices, so submit_job() would run it unreviewed.
-  token <- paste0("ED", "IT", ":")
-  tmpl <- c(paste("#", token, "set FINISHED to TRUE once every marker below is worked."), "FINISHED <- FALSE",
-            "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 100L", paste("#", token, "a new choice."), "NEW <- 1",
-            "run(N_BOOT, NEW)")
-  old <- c("# set FINISHED to TRUE once every marker below is worked.", "FINISHED <- TRUE",
-           "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 40L", "run(N_BOOT)")
-  dir <- withr::local_tempdir()
-  staged <- file.path(dir, "new.runner.R")
-  runner <- file.path(dir, "job.runner.R")
-  writeLines(tmpl, staged)
-  writeLines(old, runner)
-  r <- .upgrade_runner(runner, staged, runner)
-  expect_true(r$changed)
-  expect_identical(grep("^FINISHED <- ", r$lines, value = TRUE), "FINISHED <- FALSE")
-  at <- grep("^FINISHED <- ", r$lines)
-  expect_true(grepl(token, r$lines[[at - 1L]], fixed = TRUE))
-  expect_identical(grep("^N_BOOT <- ", r$lines, value = TRUE), "N_BOOT <- 40L")
-  expect_identical(r$u$reset, "FINISHED")
-  expect_false("FINISHED" %in% r$u$carried)
-  report <- .runner_report(r, file.path(dir, "old"), dir)
-  expect_true(any(grepl("`FINISHED` is reset to `FALSE`", report, fixed = TRUE)))
-  # A runner already current keeps FINISHED <- TRUE: nothing changed under it.
-  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), runner)
-  same <- .upgrade_runner(runner, staged, runner)
-  expect_false(same$changed)
-  expect_null(same$u$reset)
-  # A runner never finished has nothing to reset, and its report says nothing about it (review of #800).
-  writeLines(sub("FINISHED <- TRUE", "FINISHED <- FALSE", old), runner)
-  open <- .upgrade_runner(runner, staged, runner)
-  expect_true(open$changed)
-  expect_null(open$u$reset)
-  expect_false(any(grepl("is reset to", .runner_report(open, file.path(dir, "old"), dir), fixed = TRUE)))
-  # A runner only renamed from its pre-2026-10 name, its code current, keeps TRUE (review of #800).
-  legacy <- file.path(dir, "job-runner.R")
-  writeLines(sub("FINISHED <- FALSE", "FINISHED <- TRUE", sub(paste0("^# ", token, " set"), "# set", tmpl)), legacy)
-  moved <- .upgrade_runner(legacy, staged, file.path(dir, "moved.runner.R"))
-  expect_true(moved$changed)
-  expect_null(moved$u$reset)
-  expect_identical(grep("^FINISHED <- ", moved$u$lines, value = TRUE), "FINISHED <- TRUE")
-})
-
-test_that("a migration marker the archive lacks is the template's, not a study comment", {
-  # A marker pair added to a template since the last bump is in no archived
-  # text, so the prose list cannot vouch for it.
-  new <- c("```{r}", "#| label: edit-study-choices", "# MIGRATE-BEGIN: x", "A <- 1", "# MIGRATE-END: x", "",
-           "# The B choice.", "B <- 2", "```")
-  old <- sub("^A <- 1$", "A <- 3", new)
-  out <- hvtiRtemplates:::.upgrade_lines(old, new, list("edit-study-choices" = "The B choice."))
-  expect_identical(out$lines, old)
-  expect_length(unlist(out$comments), 0L)
 })

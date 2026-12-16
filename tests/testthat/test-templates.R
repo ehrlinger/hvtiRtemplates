@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 test_that("template_list() has the expected shape", {
   tl <- template_list()
   expect_s3_class(tl, "data.frame")
@@ -143,31 +139,6 @@ test_that("every template directory carries ordering digits", {
                                                collapse = ", ")))
 })
 
-test_that("every template's setup chunk runs the EDIT: guard through .job_setup()", {
-  # The EDIT: markers are only a convention until something checks them.
-  # README.md claims a job still containing one has not been finished; the
-  # guard .job_setup() runs is what makes that true. Issue #27: an unedited job
-  # rendered green over a single dummy stratum because the derive chunk indexed
-  # a placeholder column and R treats a zero-length index as a silent no-op.
-  #
-  # This test is what stops a FUTURE template shipping without the guard, or
-  # carrying a copy of it that drifts from the package's: the guard is one
-  # function now (it was about 30 lines pasted into every template).
-  tl <- template_list()
-  skip_if(nrow(tl) == 0L, "no templates installed")
-  for (f in tl$file) {
-    src <- readLines(f, warn = FALSE)
-    info <- basename(f)
-    expect_true(any(grepl("hvtiRtemplates:::.job_setup(SUBJECT, TYPE, envir = environment()", src, fixed = TRUE)),
-                info = info)
-    expect_false(any(grepl("unresolved", src, fixed = TRUE) & grepl("marker(s)", src, fixed = TRUE)), info = info)
-    expect_false(any(grepl("label: guard-edits", src, fixed = TRUE)), info = info)
-    # bd alone keeps a marker's source line out of its report and names no data in its box.
-    keeps_source_out <- grepl("^\\.job <- .*\\(SUBJECT, TYPE, envir = environment\\(\\), show_markers = FALSE, ", src)
-    expect_identical(any(keeps_source_out & grepl("box_data = FALSE\\)$", src)), identical(info, "bd.qmd"), info = info)
-  }
-})
-
 test_that("the guard drafts by default and stops when strict", {
   # Runs the package's guard, so an inverted branch, a dropped banner, or an
   # unrecognized value that drafts instead of stopping fails here. The guard
@@ -209,6 +180,464 @@ test_that("the guard drafts by default and stops when strict", {
     unlink(job)
     if (is.na(old)) Sys.unsetenv("HVTI_TEMPLATE_STRICT") else Sys.setenv(HVTI_TEMPLATE_STRICT = old)
   })
+})
+
+test_that("the bh template reports through hvtiRbootstrap, not its own copy", {
+  src <- readLines(template_path("bh"), warn = FALSE)
+  code <- sub("#.*$", "", src)          # and not in a code comment either
+
+  # The reporting layer is the point of Batch 2a: bl, br and bc are thin only
+  # because these calls live in the package. A hand-edit that inlines one of
+  # them back into this file makes four reports to hand-sync again.
+  for (fn in c("boot_validate", "boot_provenance", "boot_seeds", "boot_dropped",
+               "boot_health", "boot_frequencies", "boot_concepts")) {
+    expect_true(any(grepl(paste0(fn, "("), code, fixed = TRUE)),
+                info = paste(fn, "is not called by the bh template"))
+  }
+
+  # boot_health() reports and never stops, so the two refusals are the
+  # template's own. A report that renders green over a screen which selected
+  # nothing is the failure these prevent.
+  expect_true(any(grepl("The screen selected NOTHING", code, fixed = TRUE)))
+  expect_true(any(grepl("returned the SAME fit", code, fixed = TRUE)))
+})
+
+# Pull the producer guard out of a template so it can be RUN, not just read.
+# Every other template test here is static source analysis, and a static test
+# could only assert that the words are present -- which would pass against a
+# guard with its comparison inverted. This one is worth executing.
+.producer_guard <- function(prefix) {
+  src <- readLines(template_path(prefix), warn = FALSE)
+  from <- grep('^\\.engine <- bag\\[\\["engine"\\]\\]', src)
+  if (!length(from)) return(NULL)
+  # Grow the block until it parses, rather than guessing where it ends. The
+  # guard contains an inner `} else {` at column zero, so "the first line
+  # starting with }" stops halfway through and yields a syntax error that
+  # looks like a broken test rather than a truncated extraction.
+  for (to in seq(from[[1L]], min(from[[1L]] + 40L, length(src)))) {
+    got <- tryCatch(parse(text = src[from[[1L]]:to]), error = function(e) NULL)
+    # Stop only once the block ENDS on the `if` that refuses the bag. Parsing
+    # is not enough on its own: the two assignments above it parse cleanly by
+    # themselves, and a block cut there evaluates without ever refusing
+    # anything, so every expect_error below would fail for the wrong reason.
+    if (!is.null(got) && length(got) >= 2L) {
+      last <- got[[length(got)]]
+      if (is.call(last) && identical(as.character(last[[1L]]), "if")) {
+        return(got)
+      }
+    }
+  }
+  NULL
+}
+
+test_that("bh has no producer guard, because its producer is TemporalHazard", {
+  # bh's screen comes from hzr_bootstrap(), whose own stepwise has always
+  # honored slentry and slstay. bag$engine there is not an hvtiRbootstrap
+  # version at all, so a guard demanding >= 0.9.3 of it would refuse every
+  # valid hazard bag.
+  expect_null(.producer_guard("bh"))
+})
+
+# ---- qualifier ------------------------------------------------------------
+# `graphs/dp` is trends, spaghetti, procs and more under one prefix, so a
+# template name has to be able to say which. See
+# dev/specs/2026-09-02-dp-dc-decomposition-design.md, which decided this.
+
+test_that("dc-tables carries the registered-data and checked Word pipeline contract", {
+  src <- readLines(template_path("dc", "tables"), warn = FALSE)
+  fence <- grepl("^```", src)
+  code <- sub("#.*$", "", src[cumsum(fence) %% 2 == 1 & !fence])
+  for (required in c(
+    "hvtiRtables::hv_tbl_summary(", "hvtiRtables::hv_man_table(",
+    "hvtiRtables::hv_man_table_save(", "hvtiRtables::hv_check_docx(",
+    'hvtiRtables::hv_table_style("manuscript", fill = MANUSCRIPT_FILL)', "layout = MANUSCRIPT_LAYOUT",
+    'hvtiRtables::hv_table_style("report", fill = MANUSCRIPT_FILL)',
+    "caption = MANUSCRIPT_CAPTION", "orientation = TABLE_ORIENTATION", "hv_check_docx(word_path, style = WORD_STYLE)",
+    "prop_ci = PROP_CI, prop_ci_level = PROP_CI_LEVEL",
+    'study_dir("documents"', "dataset = DATASET"
+  )) expect_true(any(grepl(required, code, fixed = TRUE)), info = required)
+})
+
+test_that("dc-tables refuses PROP_CI's intervals in a manuscript-style Word table, before building it", {
+  # hvtiRtables' manuscript style stops on a table carrying prop_ci intervals.
+  # The template checks first, so the error names the choice to change.
+  src <- readLines(template_path("dc", "tables"), warn = FALSE)
+  from <- grep("^if \\(!is.character\\(WORD_STYLE\\)", src)
+  to <- grep("^tbl <- hvtiRtables::hv_tbl_summary\\($", src)
+  expect_length(from, 1L)
+  expect_length(to, 1L)
+  guard <- parse(text = src[from:(to - 1L)])
+  run <- function(prop_ci, word_style) {
+    eval(guard, list(PROP_CI = prop_ci, WORD_STYLE = word_style), baseenv())
+  }
+  expect_error(run("wilson", "manuscript"), "Set WORD_STYLE <- \"report\"", fixed = TRUE)
+  expect_error(run("none", "Report"), "WORD_STYLE must be", fixed = TRUE)
+  expect_error(run("Wilson", "manuscript"), "PROP_CI must be", fixed = TRUE)
+  expect_error(run(NA_character_, "report"), "PROP_CI must be", fixed = TRUE)
+  expect_no_error(run("wilson", "report"))
+  expect_no_error(run("none", "manuscript"))
+})
+
+test_that("a qualified template name parses into three fields", {
+  f <- hvtiRtemplates:::.template_fields("dc-trends.qmd")
+  expect_equal(f$prefix, "dc")
+  expect_equal(f$qualifier, "trends")
+})
+
+test_that("an unqualified name still parses, with qualifier NA", {
+  # Every template shipped today is unqualified. NA and "" must stay
+  # distinguishable: regexec returns "" for a group that did not participate,
+  # which would read as a template qualified with the empty string.
+  f <- hvtiRtemplates:::.template_fields("ac.qmd")
+  expect_equal(f$prefix, "ac")
+  expect_true(is.na(f$qualifier))
+})
+
+test_that("the prefix capture does not swallow the qualifier", {
+  # It was `.+`, which is greedy, so "dc-trends.qmd" parsed as the single
+  # prefix "dc-trends". That validates and is wrong.
+  f <- hvtiRtemplates:::.template_fields("dc-trends.qmd")
+  expect_false(identical(f$prefix, "dc-trends"))
+})
+
+test_that("a trailing separator with no qualifier is rejected", {
+  f <- hvtiRtemplates:::.template_fields("dp-.qmd")
+  expect_true(is.na(f$prefix))
+})
+
+test_that("template_list() reports a qualifier column", {
+  expect_true("qualifier" %in% names(template_list()))
+})
+
+test_that("template_list()$call is NA for a template add_job() cannot scaffold", {
+  f <- withr::local_tempfile(fileext = ".qmd")
+  writeLines(c('SUBJECT <- "cohort"', 'TYPE    <- "eda"'), f)
+  expect_identical(.template_call(f), sprintf('add_job("%s", subject = "cohort", type = "eda")',
+                                              sub("[.]qmd$", "", basename(f))))
+  writeLines('SUBJECT <- "cohort"', f)
+  expect_identical(.template_call(f), NA_character_)
+})
+
+test_that("template_list()$call reads any string literal and refuses what add_job() would", {
+  # add_job() rewrites a single-quoted SUBJECT line as readily as a double-quoted
+  # one, so the call must read it too. Raised by Codex on #239.
+  f <- withr::local_tempfile(fileext = ".qmd")
+  name <- sub("[.]qmd$", "", basename(f))
+  writeLines(c("SUBJECT <- 'cohort'  # a comment", 'TYPE    <- "eda"'), f)
+  expect_identical(.template_call(f), sprintf('add_job("%s", subject = "cohort", type = "eda")', name))
+  call <- parse(text = .template_call(f))[[1L]]
+  expect_identical(c(call$subject, call$type), c("cohort", "eda"))
+  # Not one string add_job() accepts: no call, rather than one it refuses.
+  for (bad in c('SUBJECT <- "co-hort"', 'SUBJECT <- paste0("co", "hort")', 'SUBJECT <- c("a", "b")',
+                "SUBJECT <- NA_character_", 'SUBJECT <- "unterminated')) {
+    writeLines(c(bad, 'TYPE    <- "eda"'), f)
+    expect_identical(.template_call(f), NA_character_, info = bad)
+  }
+})
+
+test_that(".select_template() refuses to guess when a prefix is ambiguous", {
+  # The whole point. Taking the first row is how one `dp` bucket hid four job
+  # types; an unanswered question must not get a confident answer.
+  tl <- data.frame(
+    prefix = c("dp", "dp", "ac"),
+    qualifier = c("trends", "spaghetti", NA_character_),
+    folder = c("graphs", "graphs", "distributions"),
+    file = c("a.qmd", "b.qmd", "c.qmd"),
+    stringsAsFactors = FALSE
+  )
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp"),
+               "carries 2 templates")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "trends")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "spaghetti")
+})
+
+test_that(".select_template() resolves a named qualifier, and rejects a wrong one", {
+  tl <- data.frame(
+    prefix = c("dp", "dp"), qualifier = c("trends", "spaghetti"), folder = c("graphs", "graphs"),
+    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
+  )
+  expect_equal(hvtiRtemplates:::.select_template(tl, "dp", "trends")$file, "a.qmd")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "nope"),
+               "no template qualified")
+})
+
+test_that("a single unqualified template still resolves without a qualifier", {
+  # Backwards compatibility for all nine shipped templates.
+  tl <- data.frame(
+    prefix = "ac", qualifier = NA_character_,
+    folder = "distributions", file = "c.qmd", stringsAsFactors = FALSE
+  )
+  expect_equal(hvtiRtemplates:::.select_template(tl, "ac")$file, "c.qmd")
+})
+
+test_that(".select_template() refuses a (prefix, qualifier) pair that matches twice", {
+  # Returning the first row here would be the same silent pick the function
+  # exists to refuse, one level further in: the caller takes [[1L]] and never
+  # learns there was a second.
+  tl <- data.frame(
+    prefix = c("dp", "dp"), qualifier = c("trends", "trends"), folder = c("graphs", "graphs"),
+    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
+  )
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "trends"),
+               "must be unique")
+})
+
+test_that("a malformed qualifier is rejected before it is compared", {
+  # `hit$qualifier == NA_character_` is NA, not FALSE, so an NA qualifier
+  # produces NA-indexed rows and an error naming nothing useful; a length-2
+  # qualifier recycles silently. add_job() screened its argument and
+  # template_path() did not, so the guard belongs on the shared path.
+  for (bad in list(NA_character_, c("a", "b"), "", 42, character(0))) {
+    expect_error(template_path("ac", bad), "single non-empty, non-NA")
+  }
+})
+
+test_that("a malformed prefix is rejected before it is compared", {
+  # Validating `qualifier` and not its sibling is how a length-2 prefix
+  # reaches `tl$prefix == prefix`, recycles, and selects rows nobody asked
+  # for. The old match() path errored cleanly there.
+  for (bad in list(NA_character_, c("ac", "hz"), "", 42, character(0))) {
+    expect_error(template_path(bad), "single non-empty, non-NA")
+  }
+})
+
+test_that("two unqualified templates are a duplicate pair, not a mixed prefix", {
+  # `any(is.na())` alone reported these as mixed, which they are not: mixed
+  # means both kinds present. Two faults, two fixes, so two messages.
+  tl <- data.frame(
+    prefix = c("dp", "dp"), qualifier = c(NA_character_, NA_character_), folder = c("graphs", "graphs"),
+    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
+  )
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp"),
+               "unqualified templates")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "must be")
+})
+
+test_that("a genuinely mixed prefix still reports as mixed", {
+  tl <- data.frame(
+    prefix = c("dp", "dp"), qualifier = c(NA_character_, "trends"), folder = c("graphs", "graphs"),
+    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
+  )
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "trends"), "mixes")
+})
+
+test_that("the root resolves to the study from any depth, and from the working directory outside a render", {
+  # .job_setup() with knitr::current_input() mocked to a job file two levels
+  # below the study, then with it NULL (interactive chunk execution) from a
+  # working directory inside the study.
+  skip_if_not_installed("knitr")
+  root <- tempfile("root-lookup-")
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Root lookup", study_tracker_id = 1L, renv = FALSE))
+  root <- normalizePath(root)
+  deep <- file.path(root, "30_analyses", "sub")
+  dir.create(deep, recursive = TRUE)
+  job <- file.path(deep, "cohort-eda-dc-general.qmd")
+  writeLines("A finished job.", job)
+  input <- job
+  local_mocked_bindings(
+    current_input = function(dir = FALSE) if (is.null(input)) NULL else if (isTRUE(dir)) input else basename(input),
+    .package = "knitr"
+  )
+  setup_root <- function() {
+    utils::capture.output(job <- hvtiRtemplates:::.job_setup("cohort", "eda", envir = new.env()))
+    normalizePath(job$root)
+  }
+  old <- setwd(deep)
+  tryCatch({
+    expect_identical(setup_root(), root)
+    input <- NULL
+    expect_identical(setup_root(), root)
+  }, finally = setwd(old))
+})
+
+test_that("the hz template reads theta names through TemporalHazard's exported API", {
+  # .hzr_phase_theta_names() was internal and changed signature once
+  # hzr_theta_names() was exported (TemporalHazard 1.2.8, temporal_hazard#186),
+  # so reaching into the namespace stopped every hz render at the phases chunk.
+  src <- readLines(template_path("hz"), warn = FALSE)
+  code <- sub("#.*$", "", src)
+  expect_false(any(grepl("hzr_phase_theta_names|getFromNamespace|TemporalHazard:::", code)))
+
+  at <- grep("#| label: tbl-phases", src, fixed = TRUE)
+  end <- at + which(src[(at + 1L):length(src)] == "```")[1L]
+  chunk <- src[(at + 1L):(end - 1L)]
+  expect_true(any(grepl("hzr_theta_names(phases)", chunk, fixed = TRUE)))
+
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("knitr")
+  env <- new.env()
+  suppressPackageStartupMessages(library(TemporalHazard))
+  local_mocked_bindings(kable = function(x, ...) x, .package = "knitr")
+  choices_at <- grep("#| label: edit-study-choices", src, fixed = TRUE)
+  choices_end <- choices_at + which(src[(choices_at + 1L):length(src)] == "```")[1L]
+  eval(parse(text = src[(choices_at + 1L):(choices_end - 1L)]), envir = env)
+  eval(parse(text = chunk), envir = env)
+  expect_identical(env$theta_table$parameter, TemporalHazard::hzr_theta_names(env$phases))
+  expect_gt(nrow(env$theta_table), 0L)
+})
+
+# ---- template stem ---------------------------------------------------------
+# A template can be named "dc.trends", as template_list() reports it in
+# `name`, or by its filename stem, "dc-trends". A prefix never contains "." or
+# "-", so the split is exact.
+
+test_that(".select_template() resolves a template stem", {
+  tl <- data.frame(
+    prefix = c("dc", "dc", "ac"), qualifier = c("trends", "gfup", NA_character_),
+    folder = c("descriptive", "descriptive", "distributions"),
+    file = c("a.qmd", "b.qmd", "c.qmd"), stringsAsFactors = FALSE
+  )
+  expect_equal(hvtiRtemplates:::.select_template(tl, "dc-trends")$file, "a.qmd")
+  expect_equal(hvtiRtemplates:::.select_template(tl, "dc.trends")$file, "a.qmd")
+  expect_equal(hvtiRtemplates:::.select_template(tl, "ac")$file, "c.qmd")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dc-nope"), "no template qualified")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dc.nope"), "no template qualified")
+  for (bad in c("dc-", "-trends", "dc-trends-x", "dc.", ".trends", "dc.trends.x", "dc.trends-x")) {
+    expect_error(hvtiRtemplates:::.select_template(tl, bad), "not a template name", info = bad)
+  }
+})
+
+test_that("the choices on offer are shown by full name, the form a caller can type", {
+  expect_error(template_path("dc"), "name one with `qualifier`, or by its full name")
+  expect_error(template_path("dc"), "dc.trends", fixed = TRUE)
+  expect_error(template_path("ac-foo"), "Available for this prefix: ac")
+})
+
+test_that("template_list() prints its summary columns, and a selection as selected", {
+  tl <- template_list()
+  full <- capture.output(print(tl))
+  header <- full[[1L]]
+  expect_match(header, "name")
+  expect_match(header, "folder")
+  expect_no_match(header, "call|file")
+  expect_match(full[[length(full)]], paste0("# ", nrow(tl), " templates. Read any column with $"), fixed = TRUE)
+  capture.output(vis <- withVisible(print(tl)))
+  expect_false(vis$visible)
+  # The columns are still there to read.
+  expect_true(all(c("call", "file") %in% names(tl)))
+  expect_identical(tl$call[[1L]], template_list()$call[[1L]])
+
+  # A selection of columns is the caller's, and prints whole.
+  # Wide enough to wrap, so the `call` header need not be on the first line.
+  picked <- capture.output(print(tl[, c("name", "call")]))
+  expect_match(paste(picked, collapse = "\n"), "add_job\\(")
+  expect_no_match(picked[[length(picked)]], "not shown")
+  # A selection of rows keeps the compact view.
+  rows <- capture.output(print(tl[1:2, ]))
+  expect_no_match(rows[[1L]], "call")
+  # ...and its own row names, so a printed row number can be typed back.
+  dc <- tl[tl$prefix == "dc", ]
+  shown <- capture.output(print(dc))
+  expect_identical(sub(" .*$", "", trimws(shown[2:(nrow(dc) + 1L)])), rownames(dc))
+})
+
+test_that("template_list() says what each template is for, within the console's width", {
+  # The 2026-11-11 training: the printed list named templates but did not say what
+  # dc.eda, dc.tables and dc.general were, and widening the window did not help.
+  tl <- template_list()
+  expect_identical(tl$title[tl$name == "dc.eda"], "Descriptive plot: EDA report")
+  expect_match(tl$description[tl$name == "dc.tables"], "formatted descriptive table")
+  withr::local_options(width = 80)
+  out <- capture.output(print(tl))
+  expect_match(out[[1L]], "title")
+  expect_no_match(out[[1L]], "prefix|qualifier|description")
+  expect_true(all(nchar(out) <= 80L))
+  expect_true(any(grepl("dc.general .*Descriptive: general", out)))
+})
+
+test_that("template_list() prints one block within any console width, narrowest first dropping folder, then title", {
+  # Codex review on #524: at width 40 the listing split into two blocks, and the footer ran past 60.
+  tl <- template_list()
+  for (width in c(30L, 40L, 50L, 60L, 80L, 120L)) {
+    withr::local_options(width = width)
+    out <- capture.output(print(tl))
+    expect_true(all(nchar(out) <= width), info = paste("width", width))
+    # One header line: a data frame too wide for the console repeats its header, block by block.
+    expect_length(grep("^ *name ", out), 1L)
+    expect_identical(sum(grepl("dc.eda ", out, fixed = TRUE)), 1L)
+  }
+  withr::local_options(width = 120)
+  expect_match(capture.output(print(tl))[[1L]], "name +folder +title")
+  # Short names leave room for a title at 30; the whole list's longest do not.
+  withr::local_options(width = 30)
+  expect_match(capture.output(print(tl[tl$name %in% c("bd", "dc.eda"), ]))[[1L]], "name +title")
+  expect_no_match(capture.output(print(tl))[[1L]], "title|folder")
+})
+
+test_that("template_list()'s print takes right = and an empty subset like any data frame", {
+  # Codex review on #524: right = TRUE was passed twice, and no rows gave max() of nothing.
+  tl <- template_list()
+  expect_no_error(out <- capture.output(print(tl, right = TRUE)))
+  expect_match(out[[1L]], "title")
+  expect_no_warning(out <- capture.output(print(tl[FALSE, ])))
+  expect_match(out[[length(out)]], "# 0 templates.", fixed = TRUE)
+})
+
+test_that("the dc templates read their cohort into dc_data, never a bare d", {
+  templates <- template_list()
+  files <- templates$file[startsWith(templates$name, "dc.")]
+  expect_gte(length(files), 6L)
+  for (file in files) {
+    src <- readLines(file, warn = FALSE)
+    expect_true(any(src == "dc_data <- job_data$data"), info = basename(file))
+    expect_false(any(grepl("^\\s*d\\s*<-", src)), info = basename(file))
+  }
+})
+
+test_that("data_name() maps every spelling of a dc template to dc_data", {
+  for (x in c("dc", "dc.eda", "dc-eda", "dc-eda.qmd", "/x/10_descriptive/dc-tables.qmd")) {
+    expect_identical(data_name(x), "dc_data", info = x)
+  }
+  expect_identical(data_name("ac"), "ac_data")
+  expect_identical(data_name("hz"), "d")
+  expect_identical(data_name("hs-setup.qmd"), "d")
+})
+
+test_that("a full name given with a qualifier names the templates under its prefix", {
+  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
+               "nb.boostmtree_fit", fixed = TRUE)
+  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
+               "Templates under 'nb':", fixed = TRUE)
+})
+
+test_that(".needs_study_dataset asks for the study dataset only when the job reads it", {
+  expect_true(hvtiRtemplates:::.needs_study_dataset("built"))
+  expect_true(hvtiRtemplates:::.needs_study_dataset("study"))
+  expect_true(hvtiRtemplates:::.needs_study_dataset(NULL))
+  expect_true(hvtiRtemplates:::.needs_study_dataset("echo", "cabg"))
+  expect_false(hvtiRtemplates:::.needs_study_dataset("echo"))
+  expect_false(hvtiRtemplates:::.needs_study_dataset("echo.csv"))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("every template's setup chunk runs the EDIT: guard through .job_setup()", {
+  # The EDIT: markers are only a convention until something checks them.
+  # README.md claims a job still containing one has not been finished; the
+  # guard .job_setup() runs is what makes that true. Issue #27: an unedited job
+  # rendered green over a single dummy stratum because the derive chunk indexed
+  # a placeholder column and R treats a zero-length index as a silent no-op.
+  #
+  # This test is what stops a FUTURE template shipping without the guard, or
+  # carrying a copy of it that drifts from the package's: the guard is one
+  # function now (it was about 30 lines pasted into every template).
+  tl <- template_list()
+  skip_if(nrow(tl) == 0L, "no templates installed")
+  for (f in tl$file) {
+    src <- readLines(f, warn = FALSE)
+    info <- basename(f)
+    expect_true(any(grepl("hvtiRtemplates:::.job_setup(SUBJECT, TYPE, envir = environment()", src, fixed = TRUE)),
+                info = info)
+    expect_false(any(grepl("unresolved", src, fixed = TRUE) & grepl("marker(s)", src, fixed = TRUE)), info = info)
+    expect_false(any(grepl("label: guard-edits", src, fixed = TRUE)), info = info)
+    # bd alone keeps a marker's source line out of its report and names no data in its box.
+    keeps_source_out <- grepl("^\\.job <- .*\\(SUBJECT, TYPE, envir = environment\\(\\), show_markers = FALSE, ", src)
+    expect_identical(any(keeps_source_out & grepl("box_data = FALSE\\)$", src)), identical(info, "bd.qmd"), info = info)
+  }
 })
 
 test_that("no template writes the edit marker token literally", {
@@ -431,26 +860,6 @@ test_that("endpoint-driven templates own explicit cohort definitions", {
   }
 })
 
-test_that("the bh template reports through hvtiRbootstrap, not its own copy", {
-  src <- readLines(template_path("bh"), warn = FALSE)
-  code <- sub("#.*$", "", src)          # and not in a code comment either
-
-  # The reporting layer is the point of Batch 2a: bl, br and bc are thin only
-  # because these calls live in the package. A hand-edit that inlines one of
-  # them back into this file makes four reports to hand-sync again.
-  for (fn in c("boot_validate", "boot_provenance", "boot_seeds", "boot_dropped",
-               "boot_health", "boot_frequencies", "boot_concepts")) {
-    expect_true(any(grepl(paste0(fn, "("), code, fixed = TRUE)),
-                info = paste(fn, "is not called by the bh template"))
-  }
-
-  # boot_health() reports and never stops, so the two refusals are the
-  # template's own. A report that renders green over a screen which selected
-  # nothing is the failure these prevent.
-  expect_true(any(grepl("The screen selected NOTHING", code, fixed = TRUE)))
-  expect_true(any(grepl("returned the SAME fit", code, fixed = TRUE)))
-})
-
 test_that("the thin bootstrap templates report through hvtiRbootstrap", {
   for (prefix in c("bl", "br", "bc")) {
     src <- readLines(template_path(prefix), warn = FALSE)
@@ -516,34 +925,6 @@ test_that("the thin bootstrap templates read one screen, not pooled chunks", {
   }
 })
 
-# Pull the producer guard out of a template so it can be RUN, not just read.
-# Every other template test here is static source analysis, and a static test
-# could only assert that the words are present -- which would pass against a
-# guard with its comparison inverted. This one is worth executing.
-.producer_guard <- function(prefix) {
-  src <- readLines(template_path(prefix), warn = FALSE)
-  from <- grep('^\\.engine <- bag\\[\\["engine"\\]\\]', src)
-  if (!length(from)) return(NULL)
-  # Grow the block until it parses, rather than guessing where it ends. The
-  # guard contains an inner `} else {` at column zero, so "the first line
-  # starting with }" stops halfway through and yields a syntax error that
-  # looks like a broken test rather than a truncated extraction.
-  for (to in seq(from[[1L]], min(from[[1L]] + 40L, length(src)))) {
-    got <- tryCatch(parse(text = src[from[[1L]]:to]), error = function(e) NULL)
-    # Stop only once the block ENDS on the `if` that refuses the bag. Parsing
-    # is not enough on its own: the two assignments above it parse cleanly by
-    # themselves, and a block cut there evaluates without ever refusing
-    # anything, so every expect_error below would fail for the wrong reason.
-    if (!is.null(got) && length(got) >= 2L) {
-      last <- got[[length(got)]]
-      if (is.call(last) && identical(as.character(last[[1L]]), "if")) {
-        return(got)
-      }
-    }
-  }
-  NULL
-}
-
 test_that("bl, br and bc refuse a bag PRODUCED below 0.9.3", {
   # The version guard at the top of each report checks the hvtiRbootstrap
   # installed HERE. That is not the one that matters: the report reads a bag
@@ -578,14 +959,6 @@ test_that("bl, br and bc refuse a bag PRODUCED below 0.9.3", {
     env$bag <- list(engine = "0.10.0")
     expect_silent(eval(guard, env))
   }
-})
-
-test_that("bh has no producer guard, because its producer is TemporalHazard", {
-  # bh's screen comes from hzr_bootstrap(), whose own stepwise has always
-  # honored slentry and slstay. bag$engine there is not an hvtiRbootstrap
-  # version at all, so a guard demanding >= 0.9.3 of it would refuse every
-  # valid hazard bag.
-  expect_null(.producer_guard("bh"))
 })
 
 test_that("DESCRIPTION's Suggests bounds match what the templates enforce", {
@@ -652,77 +1025,6 @@ test_that("DESCRIPTION's Suggests bounds match what the templates enforce", {
              label = "DESCRIPTION's hvtiRdatabuild bound")
 })
 
-# ---- qualifier ------------------------------------------------------------
-# `graphs/dp` is trends, spaghetti, procs and more under one prefix, so a
-# template name has to be able to say which. See
-# dev/specs/2026-09-02-dp-dc-decomposition-design.md, which decided this.
-
-test_that("dc-tables carries the registered-data and checked Word pipeline contract", {
-  src <- readLines(template_path("dc", "tables"), warn = FALSE)
-  fence <- grepl("^```", src)
-  code <- sub("#.*$", "", src[cumsum(fence) %% 2 == 1 & !fence])
-  for (required in c(
-    "hvtiRtables::hv_tbl_summary(", "hvtiRtables::hv_man_table(",
-    "hvtiRtables::hv_man_table_save(", "hvtiRtables::hv_check_docx(",
-    'hvtiRtables::hv_table_style("manuscript", fill = MANUSCRIPT_FILL)', "layout = MANUSCRIPT_LAYOUT",
-    'hvtiRtables::hv_table_style("report", fill = MANUSCRIPT_FILL)',
-    "caption = MANUSCRIPT_CAPTION", "orientation = TABLE_ORIENTATION", "hv_check_docx(word_path, style = WORD_STYLE)",
-    "prop_ci = PROP_CI, prop_ci_level = PROP_CI_LEVEL",
-    'study_dir("documents"', "dataset = DATASET"
-  )) expect_true(any(grepl(required, code, fixed = TRUE)), info = required)
-})
-
-test_that("dc-tables refuses PROP_CI's intervals in a manuscript-style Word table, before building it", {
-  # hvtiRtables' manuscript style stops on a table carrying prop_ci intervals.
-  # The template checks first, so the error names the choice to change.
-  src <- readLines(template_path("dc", "tables"), warn = FALSE)
-  from <- grep("^if \\(!is.character\\(WORD_STYLE\\)", src)
-  to <- grep("^tbl <- hvtiRtables::hv_tbl_summary\\($", src)
-  expect_length(from, 1L)
-  expect_length(to, 1L)
-  guard <- parse(text = src[from:(to - 1L)])
-  run <- function(prop_ci, word_style) {
-    eval(guard, list(PROP_CI = prop_ci, WORD_STYLE = word_style), baseenv())
-  }
-  expect_error(run("wilson", "manuscript"), "Set WORD_STYLE <- \"report\"", fixed = TRUE)
-  expect_error(run("none", "Report"), "WORD_STYLE must be", fixed = TRUE)
-  expect_error(run("Wilson", "manuscript"), "PROP_CI must be", fixed = TRUE)
-  expect_error(run(NA_character_, "report"), "PROP_CI must be", fixed = TRUE)
-  expect_no_error(run("wilson", "report"))
-  expect_no_error(run("none", "manuscript"))
-})
-
-test_that("a qualified template name parses into three fields", {
-  f <- hvtiRtemplates:::.template_fields("dc-trends.qmd")
-  expect_equal(f$prefix, "dc")
-  expect_equal(f$qualifier, "trends")
-})
-
-test_that("an unqualified name still parses, with qualifier NA", {
-  # Every template shipped today is unqualified. NA and "" must stay
-  # distinguishable: regexec returns "" for a group that did not participate,
-  # which would read as a template qualified with the empty string.
-  f <- hvtiRtemplates:::.template_fields("ac.qmd")
-  expect_equal(f$prefix, "ac")
-  expect_true(is.na(f$qualifier))
-})
-
-test_that("the prefix capture does not swallow the qualifier", {
-  # It was `.+`, which is greedy, so "dc-trends.qmd" parsed as the single
-  # prefix "dc-trends". That validates and is wrong.
-  f <- hvtiRtemplates:::.template_fields("dc-trends.qmd")
-  expect_false(identical(f$prefix, "dc-trends"))
-})
-
-test_that("a trailing separator with no qualifier is rejected", {
-  f <- hvtiRtemplates:::.template_fields("dp-.qmd")
-  expect_true(is.na(f$prefix))
-})
-
-test_that("template_list() reports a qualifier column", {
-  expect_true("qualifier" %in% names(template_list()))
-})
-
 test_that("template_list()$call scaffolds its own template, every row", {
   # The column is only worth printing if pasting it works. Run each call
   # exactly as printed and check it wrote that template, under the subject and
@@ -742,118 +1044,6 @@ test_that("template_list()$call scaffolds its own template, every row", {
   }
 })
 
-test_that("template_list()$call is NA for a template add_job() cannot scaffold", {
-  f <- withr::local_tempfile(fileext = ".qmd")
-  writeLines(c('SUBJECT <- "cohort"', 'TYPE    <- "eda"'), f)
-  expect_identical(.template_call(f), sprintf('add_job("%s", subject = "cohort", type = "eda")',
-                                              sub("[.]qmd$", "", basename(f))))
-  writeLines('SUBJECT <- "cohort"', f)
-  expect_identical(.template_call(f), NA_character_)
-})
-
-test_that("template_list()$call reads any string literal and refuses what add_job() would", {
-  # add_job() rewrites a single-quoted SUBJECT line as readily as a double-quoted
-  # one, so the call must read it too. Raised by Codex on #239.
-  f <- withr::local_tempfile(fileext = ".qmd")
-  name <- sub("[.]qmd$", "", basename(f))
-  writeLines(c("SUBJECT <- 'cohort'  # a comment", 'TYPE    <- "eda"'), f)
-  expect_identical(.template_call(f), sprintf('add_job("%s", subject = "cohort", type = "eda")', name))
-  call <- parse(text = .template_call(f))[[1L]]
-  expect_identical(c(call$subject, call$type), c("cohort", "eda"))
-  # Not one string add_job() accepts: no call, rather than one it refuses.
-  for (bad in c('SUBJECT <- "co-hort"', 'SUBJECT <- paste0("co", "hort")', 'SUBJECT <- c("a", "b")',
-                "SUBJECT <- NA_character_", 'SUBJECT <- "unterminated')) {
-    writeLines(c(bad, 'TYPE    <- "eda"'), f)
-    expect_identical(.template_call(f), NA_character_, info = bad)
-  }
-})
-
-test_that(".select_template() refuses to guess when a prefix is ambiguous", {
-  # The whole point. Taking the first row is how one `dp` bucket hid four job
-  # types; an unanswered question must not get a confident answer.
-  tl <- data.frame(
-    prefix = c("dp", "dp", "ac"),
-    qualifier = c("trends", "spaghetti", NA_character_),
-    folder = c("graphs", "graphs", "distributions"),
-    file = c("a.qmd", "b.qmd", "c.qmd"),
-    stringsAsFactors = FALSE
-  )
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp"),
-               "carries 2 templates")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "trends")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "spaghetti")
-})
-
-test_that(".select_template() resolves a named qualifier, and rejects a wrong one", {
-  tl <- data.frame(
-    prefix = c("dp", "dp"), qualifier = c("trends", "spaghetti"), folder = c("graphs", "graphs"),
-    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
-  )
-  expect_equal(hvtiRtemplates:::.select_template(tl, "dp", "trends")$file, "a.qmd")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "nope"),
-               "no template qualified")
-})
-
-test_that("a single unqualified template still resolves without a qualifier", {
-  # Backwards compatibility for all nine shipped templates.
-  tl <- data.frame(
-    prefix = "ac", qualifier = NA_character_,
-    folder = "distributions", file = "c.qmd", stringsAsFactors = FALSE
-  )
-  expect_equal(hvtiRtemplates:::.select_template(tl, "ac")$file, "c.qmd")
-})
-
-test_that(".select_template() refuses a (prefix, qualifier) pair that matches twice", {
-  # Returning the first row here would be the same silent pick the function
-  # exists to refuse, one level further in: the caller takes [[1L]] and never
-  # learns there was a second.
-  tl <- data.frame(
-    prefix = c("dp", "dp"), qualifier = c("trends", "trends"), folder = c("graphs", "graphs"),
-    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
-  )
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "trends"),
-               "must be unique")
-})
-
-test_that("a malformed qualifier is rejected before it is compared", {
-  # `hit$qualifier == NA_character_` is NA, not FALSE, so an NA qualifier
-  # produces NA-indexed rows and an error naming nothing useful; a length-2
-  # qualifier recycles silently. add_job() screened its argument and
-  # template_path() did not, so the guard belongs on the shared path.
-  for (bad in list(NA_character_, c("a", "b"), "", 42, character(0))) {
-    expect_error(template_path("ac", bad), "single non-empty, non-NA")
-  }
-})
-
-test_that("a malformed prefix is rejected before it is compared", {
-  # Validating `qualifier` and not its sibling is how a length-2 prefix
-  # reaches `tl$prefix == prefix`, recycles, and selects rows nobody asked
-  # for. The old match() path errored cleanly there.
-  for (bad in list(NA_character_, c("ac", "hz"), "", 42, character(0))) {
-    expect_error(template_path(bad), "single non-empty, non-NA")
-  }
-})
-
-test_that("two unqualified templates are a duplicate pair, not a mixed prefix", {
-  # `any(is.na())` alone reported these as mixed, which they are not: mixed
-  # means both kinds present. Two faults, two fixes, so two messages.
-  tl <- data.frame(
-    prefix = c("dp", "dp"), qualifier = c(NA_character_, NA_character_), folder = c("graphs", "graphs"),
-    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
-  )
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp"),
-               "unqualified templates")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "must be")
-})
-
-test_that("a genuinely mixed prefix still reports as mixed", {
-  tl <- data.frame(
-    prefix = c("dp", "dp"), qualifier = c(NA_character_, "trends"), folder = c("graphs", "graphs"),
-    file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
-  )
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "trends"), "mixes")
-})
-
 test_that("no template resolves its root from _quarto.yml", {
   tl <- template_list()
   skip_if(nrow(tl) == 0L, "no templates installed")
@@ -862,62 +1052,6 @@ test_that("no template resolves its root from _quarto.yml", {
     expect_false(any(grepl("file.exists(\"_quarto.yml\")", src, fixed = TRUE)), info = basename(f))
     expect_true(any(grepl("hvtiRtemplates:::.job_setup(", src, fixed = TRUE)), info = basename(f))
   }
-})
-
-test_that("the root resolves to the study from any depth, and from the working directory outside a render", {
-  # .job_setup() with knitr::current_input() mocked to a job file two levels
-  # below the study, then with it NULL (interactive chunk execution) from a
-  # working directory inside the study.
-  skip_if_not_installed("knitr")
-  root <- tempfile("root-lookup-")
-  on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  suppressMessages(hvtiRutilities::study_setup(root, study = "Root lookup", study_tracker_id = 1L, renv = FALSE))
-  root <- normalizePath(root)
-  deep <- file.path(root, "30_analyses", "sub")
-  dir.create(deep, recursive = TRUE)
-  job <- file.path(deep, "cohort-eda-dc-general.qmd")
-  writeLines("A finished job.", job)
-  input <- job
-  local_mocked_bindings(
-    current_input = function(dir = FALSE) if (is.null(input)) NULL else if (isTRUE(dir)) input else basename(input),
-    .package = "knitr"
-  )
-  setup_root <- function() {
-    utils::capture.output(job <- hvtiRtemplates:::.job_setup("cohort", "eda", envir = new.env()))
-    normalizePath(job$root)
-  }
-  old <- setwd(deep)
-  tryCatch({
-    expect_identical(setup_root(), root)
-    input <- NULL
-    expect_identical(setup_root(), root)
-  }, finally = setwd(old))
-})
-
-test_that("the hz template reads theta names through TemporalHazard's exported API", {
-  # .hzr_phase_theta_names() was internal and changed signature once
-  # hzr_theta_names() was exported (TemporalHazard 1.2.8, temporal_hazard#186),
-  # so reaching into the namespace stopped every hz render at the phases chunk.
-  src <- readLines(template_path("hz"), warn = FALSE)
-  code <- sub("#.*$", "", src)
-  expect_false(any(grepl("hzr_phase_theta_names|getFromNamespace|TemporalHazard:::", code)))
-
-  at <- grep("#| label: tbl-phases", src, fixed = TRUE)
-  end <- at + which(src[(at + 1L):length(src)] == "```")[1L]
-  chunk <- src[(at + 1L):(end - 1L)]
-  expect_true(any(grepl("hzr_theta_names(phases)", chunk, fixed = TRUE)))
-
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  skip_if_not_installed("knitr")
-  env <- new.env()
-  suppressPackageStartupMessages(library(TemporalHazard))
-  local_mocked_bindings(kable = function(x, ...) x, .package = "knitr")
-  choices_at <- grep("#| label: edit-study-choices", src, fixed = TRUE)
-  choices_end <- choices_at + which(src[(choices_at + 1L):length(src)] == "```")[1L]
-  eval(parse(text = src[(choices_at + 1L):(choices_end - 1L)]), envir = env)
-  eval(parse(text = chunk), envir = env)
-  expect_identical(env$theta_table$parameter, TemporalHazard::hzr_theta_names(env$phases))
-  expect_gt(nrow(env$theta_table), 0L)
 })
 
 test_that("a chunk is labeled edit- exactly when it holds an EDIT marker", {
@@ -962,27 +1096,6 @@ test_that("a chunk is labeled edit- exactly when it holds an EDIT marker", {
   }
 })
 
-# ---- template stem ---------------------------------------------------------
-# A template can be named "dc.trends", as template_list() reports it in
-# `name`, or by its filename stem, "dc-trends". A prefix never contains "." or
-# "-", so the split is exact.
-
-test_that(".select_template() resolves a template stem", {
-  tl <- data.frame(
-    prefix = c("dc", "dc", "ac"), qualifier = c("trends", "gfup", NA_character_),
-    folder = c("descriptive", "descriptive", "distributions"),
-    file = c("a.qmd", "b.qmd", "c.qmd"), stringsAsFactors = FALSE
-  )
-  expect_equal(hvtiRtemplates:::.select_template(tl, "dc-trends")$file, "a.qmd")
-  expect_equal(hvtiRtemplates:::.select_template(tl, "dc.trends")$file, "a.qmd")
-  expect_equal(hvtiRtemplates:::.select_template(tl, "ac")$file, "c.qmd")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dc-nope"), "no template qualified")
-  expect_error(hvtiRtemplates:::.select_template(tl, "dc.nope"), "no template qualified")
-  for (bad in c("dc-", "-trends", "dc-trends-x", "dc.", ".trends", "dc.trends.x", "dc.trends-x")) {
-    expect_error(hvtiRtemplates:::.select_template(tl, bad), "not a template name", info = bad)
-  }
-})
-
 test_that("a stem and a qualifier together are refused, not reconciled", {
   # Two answers to one question. Preferring either would silently discard the
   # other, even when they agree today.
@@ -995,12 +1108,6 @@ test_that("a stem and a qualifier together are refused, not reconciled", {
   for (bad in list(NA_character_, character(0), "")) {
     expect_error(template_path("dc-trends", bad), "single non-empty, non-NA")
   }
-})
-
-test_that("the choices on offer are shown by full name, the form a caller can type", {
-  expect_error(template_path("dc"), "name one with `qualifier`, or by its full name")
-  expect_error(template_path("dc"), "dc.trends", fixed = TRUE)
-  expect_error(template_path("ac-foo"), "Available for this prefix: ac")
 })
 
 test_that("every shipped template resolves from its own stem", {
@@ -1029,34 +1136,6 @@ test_that("an unqualified hs is refused, naming every job type", {
   expect_error(add_job("hs", subject = "dead", type = "x", root = dir), "concordance")
 })
 
-test_that("template_list() prints its summary columns, and a selection as selected", {
-  tl <- template_list()
-  full <- capture.output(print(tl))
-  header <- full[[1L]]
-  expect_match(header, "name")
-  expect_match(header, "folder")
-  expect_no_match(header, "call|file")
-  expect_match(full[[length(full)]], paste0("# ", nrow(tl), " templates. Read any column with $"), fixed = TRUE)
-  capture.output(vis <- withVisible(print(tl)))
-  expect_false(vis$visible)
-  # The columns are still there to read.
-  expect_true(all(c("call", "file") %in% names(tl)))
-  expect_identical(tl$call[[1L]], template_list()$call[[1L]])
-
-  # A selection of columns is the caller's, and prints whole.
-  # Wide enough to wrap, so the `call` header need not be on the first line.
-  picked <- capture.output(print(tl[, c("name", "call")]))
-  expect_match(paste(picked, collapse = "\n"), "add_job\\(")
-  expect_no_match(picked[[length(picked)]], "not shown")
-  # A selection of rows keeps the compact view.
-  rows <- capture.output(print(tl[1:2, ]))
-  expect_no_match(rows[[1L]], "call")
-  # ...and its own row names, so a printed row number can be typed back.
-  dc <- tl[tl$prefix == "dc", ]
-  shown <- capture.output(print(dc))
-  expect_identical(sub(" .*$", "", trimws(shown[2:(nrow(dc) + 1L)])), rownames(dc))
-})
-
 test_that("template_list shows qualified templates with a period, and the call uses it", {
   tl <- template_list()
   row <- tl[!is.na(tl$qualifier) & tl$prefix == "dc" & tl$qualifier == "trends", ]
@@ -1070,82 +1149,4 @@ test_that("template_list shows qualified templates with a period, and the call u
                                 hvtiRtemplates_deprecated = function(w) invokeRestart("muffleWarning"))
     expect_identical(path, tl$file[[i]], info = dash)
   }
-})
-
-test_that("template_list() says what each template is for, within the console's width", {
-  # The 2026-11-11 training: the printed list named templates but did not say what
-  # dc.eda, dc.tables and dc.general were, and widening the window did not help.
-  tl <- template_list()
-  expect_identical(tl$title[tl$name == "dc.eda"], "Descriptive plot: EDA report")
-  expect_match(tl$description[tl$name == "dc.tables"], "formatted descriptive table")
-  withr::local_options(width = 80)
-  out <- capture.output(print(tl))
-  expect_match(out[[1L]], "title")
-  expect_no_match(out[[1L]], "prefix|qualifier|description")
-  expect_true(all(nchar(out) <= 80L))
-  expect_true(any(grepl("dc.general .*Descriptive: general", out)))
-})
-
-test_that("template_list() prints one block within any console width, narrowest first dropping folder, then title", {
-  # Codex review on #524: at width 40 the listing split into two blocks, and the footer ran past 60.
-  tl <- template_list()
-  for (width in c(30L, 40L, 50L, 60L, 80L, 120L)) {
-    withr::local_options(width = width)
-    out <- capture.output(print(tl))
-    expect_true(all(nchar(out) <= width), info = paste("width", width))
-    # One header line: a data frame too wide for the console repeats its header, block by block.
-    expect_length(grep("^ *name ", out), 1L)
-    expect_identical(sum(grepl("dc.eda ", out, fixed = TRUE)), 1L)
-  }
-  withr::local_options(width = 120)
-  expect_match(capture.output(print(tl))[[1L]], "name +folder +title")
-  # Short names leave room for a title at 30; the whole list's longest do not.
-  withr::local_options(width = 30)
-  expect_match(capture.output(print(tl[tl$name %in% c("bd", "dc.eda"), ]))[[1L]], "name +title")
-  expect_no_match(capture.output(print(tl))[[1L]], "title|folder")
-})
-
-test_that("template_list()'s print takes right = and an empty subset like any data frame", {
-  # Codex review on #524: right = TRUE was passed twice, and no rows gave max() of nothing.
-  tl <- template_list()
-  expect_no_error(out <- capture.output(print(tl, right = TRUE)))
-  expect_match(out[[1L]], "title")
-  expect_no_warning(out <- capture.output(print(tl[FALSE, ])))
-  expect_match(out[[length(out)]], "# 0 templates.", fixed = TRUE)
-})
-
-test_that("the dc templates read their cohort into dc_data, never a bare d", {
-  templates <- template_list()
-  files <- templates$file[startsWith(templates$name, "dc.")]
-  expect_gte(length(files), 6L)
-  for (file in files) {
-    src <- readLines(file, warn = FALSE)
-    expect_true(any(src == "dc_data <- job_data$data"), info = basename(file))
-    expect_false(any(grepl("^\\s*d\\s*<-", src)), info = basename(file))
-  }
-})
-
-test_that("data_name() maps every spelling of a dc template to dc_data", {
-  for (x in c("dc", "dc.eda", "dc-eda", "dc-eda.qmd", "/x/10_descriptive/dc-tables.qmd")) {
-    expect_identical(data_name(x), "dc_data", info = x)
-  }
-  expect_identical(data_name("ac"), "ac_data")
-  expect_identical(data_name("hz"), "d")
-  expect_identical(data_name("hs-setup.qmd"), "d")
-})
-
-test_that("a full name given with a qualifier names the templates under its prefix", {
-  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
-               "nb.boostmtree_fit", fixed = TRUE)
-  expect_error(hvtiRtemplates:::.split_template_name("nb-boostmtree", "fit"),
-               "Templates under 'nb':", fixed = TRUE)
-})
-
-test_that(".needs_study_dataset asks for the study dataset only when the job reads it", {
-  expect_true(hvtiRtemplates:::.needs_study_dataset("built"))
-  expect_true(hvtiRtemplates:::.needs_study_dataset("study"))
-  expect_true(hvtiRtemplates:::.needs_study_dataset(NULL))
-  expect_true(hvtiRtemplates:::.needs_study_dataset("echo", "cabg"))
-  expect_false(hvtiRtemplates:::.needs_study_dataset("echo"))
-  expect_false(hvtiRtemplates:::.needs_study_dataset("echo.csv"))
 })

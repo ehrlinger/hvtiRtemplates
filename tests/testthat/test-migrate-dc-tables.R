@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 tables_migrate <- function(root, evidence = TRUE) {
   migrate_job(
     file.path(root, "descriptive", "dc.tables.sas"), "cohort", "eda", "dc", "tables",
@@ -22,151 +18,6 @@ tables_region <- function(job, name) {
 tables_source <- function(root, lines) {
   writeLines(lines, file.path(root, "descriptive", "dc.tables.sas"))
 }
-
-test_that("dc-tables ignores commented calls beside an active call", {
-  for (comment in c("%*", "* multiline\n")) {
-    root <- migration_study_fixture("dc-tables")
-    tables_source(root, c(
-      paste0(comment, " %desc_tab(vartype=bad,input=wrong,varlist=/* Bad */ wrong);"),
-      "%desc_tab(vartype=continuous,input=built,varlist=/* Demography */ age);"
-    ))
-    out <- tables_migrate(root, evidence = FALSE)
-    env <- new.env()
-    eval(parse(text = tables_region(out, "dc-tables-config")), env)
-    expect_identical(env$CONTINUOUS, "age")
-    expect_identical(env$GROUPS, list(Demography = "age"))
-  }
-})
-
-test_that("dc-tables blocks local DATA-step filters and transformed measurements", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, c(
-    "data built; set built; if female=1; age=age+10; run;",
-    "%desc_tab(vartype=continuous,input=built,by=treatment,",
-    "          varlist=/* Demography */ age);"
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = c(tables_region(out, "dc-tables-data"), tables_region(out, "dc-tables-config"))), env)
-  expect_true(is.na(env$DATASET))
-  # Nothing mapped declares no row, so all three buckets are NULL and the template classifies from the data;
-  # empty vectors would declare none and the template would refuse the GROUPS rows.
-  expect_null(env$CONTINUOUS)
-  expect_null(env$BINARY)
-  expect_null(env$CATEGORICAL)
-  expect_true(all(c("CONTINUOUS", "BINARY", "CATEGORICAL") %in% ls(env)))
-  # Nothing mapped, so nothing about the comparison is claimed either.
-  expect_identical(env$COMPARE, "none")
-  expect_identical(env$CONTINUOUS_STAT, "median")
-  expect_identical(env$MANUSCRIPT_LAYOUT, "compare")
-  expect_true(any(grepl("EDIT:.*source.*logic", readLines(out))))
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
-  expect_false(any(grepl("input=built|continuous: age", translated)))
-  expect_true(any(grepl("line=1; text=if female=1;", report, fixed = TRUE)))
-  expect_true(any(grepl("line=1; text=age=age+10;", report, fixed = TRUE)))
-  # The layout row moved to Unresolved with the rest; its reason must be true
-  # after the reset to "compare", so it no longer says the statistic is both.
-  expect_true(any(grepl("MANUSCRIPT_LAYOUT: compare", report, fixed = TRUE)))
-  expect_false(any(grepl("CONTINUOUS_STAT is both", report, fixed = TRUE)))
-})
-
-test_that("dc-tables drops a heading with no variables after it, as SAS's macro processor did", {
-  root <- migration_study_fixture("dc-tables")
-  # A section heading over subsections, and a subsection whose variables are commented out.
-  tables_source(root, c(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,",
-    "          varlist=/* Measures */",
-    "                  /* Size */ age bmi",
-    "                  /* Retired */ /* iv_dead */",
-    "                  /* Follow-up */ iv_dead);"
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$GROUPS, list(Size = c("age", "bmi"), `Follow-up` = "iv_dead"))
-  expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  # Three headings had nothing after them: Measures, Retired, and the commented list read as a heading.
-  expect_true(any(grepl("[heading] x3: no variables", report, fixed = TRUE)))
-  # The report carries no comment text.
-  expect_false(any(grepl("Measures|Retired", report)))
-  expect_false(any(grepl("reads as variables", readLines(out))))
-})
-
-test_that("dc-tables flags a heading that reads as variables commented out", {
-  root <- migration_study_fixture("dc-tables")
-  # Size has nothing after it but a commented list, so that list would name the group over bmi.
-  tables_source(root, c(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,",
-    "          varlist=/* Size */ /* age */ bmi /* Follow-up */ iv_dead);"
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  expect_true(any(grepl("# EDIT: 1 GROUPS heading reads as variables commented out", readLines(out), fixed = TRUE)))
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  expect_true(any(grepl("[heading] x1: reads as variables", report, fixed = TRUE)))
-})
-
-test_that("dc-tables keeps a lower-case heading with nothing dropped before it as the author's label", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, c(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,",
-    "          varlist=/* demographics */ age bmi /* Follow-up */ iv_dead);"
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  expect_false(any(grepl("reads as variables", c(readLines(out), readLines(sub("[.]qmd$", "-migration.md", out))),
-                         fixed = TRUE)))
-})
-
-test_that("dc-tables migrates desc_tab groups and types", {
-  root <- migration_study_fixture("dc-tables")
-  out <- tables_migrate(root)
-  txt <- readLines(out, warn = FALSE)
-  for (line in c(
-    'DATASET <- "built"', "ANALYSIS_SET <- NULL", 'BY <- "treatment"',
-    '  Demography = c("female", "race_grp", "age", "bmi"),',
-    'CONTINUOUS <- c("age", "bmi", "iv_dead")',
-    'CATEGORICAL <- c("race_grp")', 'BINARY <- c("female", "repair")'
-  )) expect_true(line %in% txt, info = line)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$GROUPS, list(
-    Demography = c("female", "race_grp", "age", "bmi"),
-    Procedure = "repair", `Follow-up` = "iv_dead"
-  ))
-  # %desc_tab printed a p-value whenever by= named a group, and both mean +/- SD
-  # and the percentiles for a continuous variable.
-  expect_identical(env$COMPARE, "pvalue")
-  expect_identical(env$CONTINUOUS_STAT, "both")
-  expect_identical(env$PERCENTILES, c(15, 85))
-  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
-  for (value in c("byvalue", "countpersig", "outrtf", 'title3 "[string]";', "[heading]: iv_dead")) {
-    expect_match(report, value, fixed = TRUE)
-  }
-  expect_false(grepl("Follow-up", report, fixed = TRUE))
-  expect_match(report, "BINARY: female, repair", fixed = TRUE)
-  expect_match(paste(txt, collapse = "\n"), "EDIT: review SAS presentation choices", fixed = TRUE)
-})
-
-test_that("dc-tables only classifies from the selected registered data", {
-  root <- migration_study_fixture("dc-tables")
-  source <- readLines(file.path(root, "descriptive", "dc.tables.sas"))
-  tables_source(root, gsub("input=built", "input=categorical", source, fixed = TRUE))
-  path <- file.path(root, "datasets", "categorical.csv")
-  d <- utils::read.csv(file.path(root, "datasets", "complete_cases.csv"))
-  d$female <- rep(1:3, 8)
-  utils::write.csv(d, path, row.names = FALSE)
-  suppressMessages(hvtiRutilities::register_data(
-    root = root, file = "categorical.csv",
-    dataset = "categorical", role = "named", population = "Synthetic categorical fixture"
-  ))
-  out <- tables_migrate(root)
-  expect_true('DATASET <- "categorical"' %in% readLines(out))
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$BINARY, "repair")
-  expect_identical(env$CATEGORICAL, c("female", "race_grp"))
-})
 
 test_that("the study dataset is selected as \"built\", by either name or by its file's stem", {
   # The study dataset's file is cohort.csv, so "built" cannot match a file stem.
@@ -308,106 +159,6 @@ test_that("dc-tables stops on actual CORR structural findings", {
   expect_error(eval(code[seq.int(start, length(code))], env), "CORR structural check")
 })
 
-test_that("dc-tables leaves an unresolved split when registered data cannot prove it", {
-  for (mode in c("missing", "unknown", "empty")) {
-    root <- migration_study_fixture("dc-tables")
-    if (mode == "missing") {
-      # migrate_job() now resolves `dir` through hvtiRutilities::study_root(),
-      # which requires _study.yml, so a missing study config is caught before
-      # the adapter ever runs -- this mode can no longer reach the adapter's
-      # own classification fallback below.
-      unlink(file.path(root, "_study.yml"))
-      expect_error(tables_migrate(root, evidence = FALSE), "_study.yml")
-      next
-    }
-    if (mode == "unknown") {
-      source <- readLines(file.path(root, "descriptive", "dc.tables.sas"))
-      tables_source(root, gsub("input=built", "input=unregistered", source, fixed = TRUE))
-    }
-    if (mode == "empty") {
-      tables_source(root, "%desc_tab(vartype=category,input=built,varlist=/* Empty */ absent);")
-    }
-    out <- tables_migrate(root, evidence = FALSE)
-    txt <- readLines(out)
-    expect_true("BINARY <- character(0)" %in% txt)
-    expect_true(any(grepl("EDIT: resolve", txt, fixed = TRUE)))
-    report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
-    expect_match(report, "classification", fixed = TRUE)
-    if (mode == "unknown") {
-      translated <- strsplit(strsplit(report, "## Translated", fixed = TRUE)[[1L]][[2L]],
-                             "## Unresolved", fixed = TRUE)[[1L]][[1L]]
-      expect_false(grepl("input=unregistered", translated, fixed = TRUE))
-      unresolved <- strsplit(report, "## Unresolved", fixed = TRUE)[[1L]][[2L]]
-      expect_match(unresolved, "input=unregistered", fixed = TRUE)
-    }
-  }
-})
-
-test_that("dc-tables merges repeated headings and rejects malformed groups or calls", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age /* P */ bmi /* D */ iv_dead);")
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$GROUPS, list(D = c("age", "iv_dead"), P = "bmi"))
-  expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
-  for (source in c(
-    "%desc_tab(vartype=continuous,input=built,varlist=age /* D */ bmi);",
-    "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age--bmi);",
-    "%desc_tab(vartype=other,input=built,varlist=/* D */ age);",
-    "data x; run;"
-  )) {
-    root <- migration_study_fixture("dc-tables")
-    tables_source(root, source)
-    expect_error(tables_migrate(root, evidence = FALSE), "group|variable|vartype|desc_tab")
-    expect_false(file.exists(file.path(root, "descriptive", "dc.tables.cohort.eda.qmd")))
-  }
-  for (second in c(
-    "%desc_tab(vartype=continuous,input=complete_cases,varlist=/* D */ bmi);"
-    # An overall call beside a by-group one is the ODS template's own shape and
-    # migrates; see "the overall and by-group calls of tp.dc.tables.ods.sas".
-  )) {
-    root <- migration_study_fixture("dc-tables")
-    tables_source(root, c("%desc_tab(vartype=continuous,input=built,varlist=/* D */ age);", second))
-    expect_error(tables_migrate(root, evidence = FALSE), "conflict|same")
-  }
-})
-
-test_that("dc-tables writes a variable shown a second way as a view row, not a refusal", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, c(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi /* Again */ bmi);",
-    "%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age bmi /* Again */ bmi);",
-    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age bands */ age female);",
-    "%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female /* Age bands */ age female);"
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  # The overall call repeats the by-group call's headings, which is one table and adds no row.
-  expect_identical(env$GROUPS, list(Demography = c("age", "bmi", "female"),
-                                    Again = "bmi:continuous", `Age bands` = c("age:categorical", "female:binary")))
-  # The buckets hold each column's first row; a view names its own bucket.
-  expect_identical(env$CONTINUOUS, c("age", "bmi"))
-  expect_identical(env$BINARY, "female")
-  expect_identical(env$CATEGORICAL, character(0))
-  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
-  expect_match(report, "age:category (view)", fixed = TRUE)
-  expect_false(grepl("third view", report, fixed = TRUE))
-})
-
-test_that("dc-tables leaves out a third showing of one column in one bucket, and says so", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* A */ age /* B */ age /* C */ age);")
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$GROUPS, list(A = "age", B = "age:continuous"))
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  unresolved <- report[seq.int(match("## Unresolved", report), length(report))]
-  expect_true(any(grepl("age (third view)", unresolved, fixed = TRUE)))
-})
-
 test_that("a migrated job with a view row draws the column twice in one table", {
   skip_on_cran()
   # Four BMI levels: the fixture's 40 distinct values would make the categorical view a 2 x 40 exact test.
@@ -460,70 +211,6 @@ test_that("a migrated job with a view row draws the column twice in one table", 
   expect_true(all(c("bmi", "bmi__continuous") %in% env$tbl$table_body$variable))
 })
 
-test_that("dc-tables names an unclosed group heading instead of misparsing it", {
-  # Through migrate_job() an unclosed `/*` comments out the rest of the file, the call included.
-  for (varlist in c("/* D age bmi", "/* D */ age /* P bmi")) {
-    root <- migration_study_fixture("dc-tables")
-    tables_source(root, paste0("%desc_tab(vartype=continuous,input=built,varlist=", varlist, ");"))
-    expect_error(tables_migrate(root, evidence = FALSE), "requires a %desc_tab call", fixed = TRUE)
-    expect_false(file.exists(file.path(root, "descriptive", "dc.tables.cohort.eda.qmd")))
-    expect_error(.dc_tables_groups(varlist), "not closed", fixed = TRUE)
-  }
-  # A `/*` inside a closed heading is heading text, because SAS comments do not nest.
-  expect_identical(.dc_tables_groups("/* D /* x */ age"), structure(list(`D /* x` = "age"), dropped = 0L, like_names = 0L))
-})
-
-test_that("dc-tables reports an empty RTF reference without failing migration", {
-  root <- migration_study_fixture("dc-tables")
-  writeLines(character(), file.path(root, "documents", "general.rtf"))
-  out <- tables_migrate(root)
-  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
-  expect_match(report, "Empty RTF reference", fixed = TRUE)
-})
-
-test_that("slashes in group headings do not become table variables", {
-  root <- migration_study_fixture("dc-tables")
-  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* Height/Weight */ age);")
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$GROUPS, list(`Height/Weight` = "age"))
-  expect_identical(env$CONTINUOUS, "age")
-})
-
-test_that("dc-tables retains complete title statements and their starting lines", {
-  root <- migration_study_fixture("dc-tables")
-  source <- c(
-    "options nodate; title3",
-    '  "General; Descriptive Analyses"',
-    '  "continued title text";',
-    'footnote "Evidence only"; TiTlE4 "Same-line title";',
-    'title5 "A ""quoted; phrase"" remains intact"; title6 "Second title";',
-    '* title7 "Not active";',
-    '/* title8 "Not active either"; */',
-    "%desc_tab(vartype=continuous,input=built,varlist=/* Demography */ age);"
-  )
-  tables_source(root, source)
-  evidence <- hvtiRtemplates:::.migration_evidence(
-    c(source = file.path(root, "descriptive", "dc.tables.sas")), normalizePath(root)
-  )
-  result <- hvtiRtemplates:::.migrate_dc_tables(evidence, readLines(template_path("dc", "tables")))
-  titles <- result$unresolved[result$unresolved$reason == "Review title against MANUSCRIPT_CAPTION, the Word table's caption.", ]
-  expect_identical(titles$line, c(1L, 4L, 5L, 5L))
-  expect_identical(titles$text, c(
-    'title3\n  "General; Descriptive Analyses"\n  "continued title text";',
-    'TiTlE4 "Same-line title";',
-    'title5 "A ""quoted; phrase"" remains intact";',
-    'title6 "Second title";'
-  ))
-  out <- tables_migrate(root, evidence = FALSE)
-  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
-  # The report keeps each title statement's shape and masks its text.
-  expect_match(report, 'line=1; text=title3\n  "[string]"\n  "[string]";', fixed = TRUE)
-  expect_match(report, 'line=4; text=TiTlE4 "[string]";', fixed = TRUE)
-  expect_false(grepl("Descriptive Analyses|Same-line title", report))
-})
-
 # ---- what %desc_tab printed ---------------------------------------------------
 
 tables_config <- function(lines) {
@@ -537,163 +224,6 @@ tables_config <- function(lines) {
        unresolved = report[seq.int(match("## Unresolved", report), length(report))],
        translated = report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)])
 }
-
-test_that("a job with no group compares nothing, and a category-only job keeps the median default", {
-  got <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
-  expect_identical(got$env$COMPARE, "none")
-  expect_identical(got$env$CONTINUOUS_STAT, "median")
-})
-
-test_that("perctile= sets PERCENTILES when every call agrees on a median-centered triple", {
-  got <- tables_config(c(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Demography */ age);",
-    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Follow-up */ iv_dead);"
-  ))
-  expect_identical(got$env$PERCENTILES, c(10, 90))
-  expect_true(any(grepl("perctile=10 50 90", got$translated, fixed = TRUE)))
-  expect_false(any(grepl("perctile=", got$unresolved, fixed = TRUE)))
-})
-
-test_that("perctile= that cannot be expressed keeps the default and is left for review", {
-  for (lines in list(
-    c("%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Demography */ age);",
-      "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 50 75,varlist=/* Follow-up */ iv_dead);"),
-    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 75,varlist=/* Demography */ age);",
-    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 40 75,varlist=/* Demography */ age);"
-  )) {
-    got <- tables_config(lines)
-    expect_identical(got$env$PERCENTILES, c(15, 85), info = lines[[1L]])
-    expect_true(any(grepl("perctile=", got$unresolved, fixed = TRUE)), info = lines[[1L]])
-  }
-})
-
-test_that("exposure=0 is left unresolved, and exposure=1 is the table dc-tables draws", {
-  zero <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,exposure=0,varlist=/* Demography */ female);")
-  expect_true(any(grepl("exposure=0", zero$unresolved, fixed = TRUE) & grepl("outcome", zero$unresolved)))
-  one <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,exposure=1,varlist=/* Demography */ female);")
-  expect_false(any(grepl("exposure=", one$unresolved, fixed = TRUE)))
-})
-
-test_that("the report says %desc_tab's percentiles used PCTLDEF=4", {
-  got <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
-  expect_true(any(grepl("PCTLDEF=4", got$unresolved, fixed = TRUE)))
-  none <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
-  expect_false(any(grepl("PCTLDEF", none$unresolved, fixed = TRUE)))
-})
-
-test_that("a blank exposure= or perctile= takes %desc_tab's default", {
-  got <- tables_config(
-    "%desc_tab(vartype=continuous,input=built,by=treatment,exposure=,perctile=,varlist=/* Demography */ age);"
-  )
-  expect_false(any(grepl("exposure=", got$unresolved, fixed = TRUE)))
-  expect_false(any(grepl("perctile=", got$unresolved, fixed = TRUE)))
-  expect_identical(got$env$PERCENTILES, c(15, 85))
-})
-
-test_that("a by-group job with categorical rows reports the Fisher difference", {
-  got <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
-  expect_true(any(grepl("chi-square", got$unresolved, fixed = TRUE) & grepl("Fisher", got$unresolved, fixed = TRUE)))
-  none <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
-  expect_false(any(grepl("Fisher", none$unresolved, fixed = TRUE)))
-})
-
-test_that("a by-group job with continuous rows reports the Kruskal-Wallis difference", {
-  got <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
-  expect_true(any(grepl("Kruskal-Wallis", got$unresolved, fixed = TRUE) & grepl("Wilcoxon", got$unresolved, fixed = TRUE)))
-  none <- tables_config("%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age);")
-  expect_false(any(grepl("Kruskal-Wallis", none$unresolved, fixed = TRUE)))
-  categorical <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
-  expect_false(any(grepl("Kruskal-Wallis", categorical$unresolved, fixed = TRUE)))
-})
-
-# ---- the template's own shape: each table overall and by group ----------------
-
-test_that("the overall and by-group calls of tp.dc.tables.ods.sas migrate to one table", {
-  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
-  file.copy(file.path(root, "descriptive", "dc.tables.ods.sas"),
-            file.path(root, "descriptive", "dc.tables.sas"), overwrite = TRUE)
-  out <- tables_migrate(root, evidence = FALSE)
-  env <- new.env()
-  eval(parse(text = tables_region(out, "dc-tables-config")), env)
-  expect_identical(env$BY, "treatment")
-  expect_identical(env$COMPARE, "pvalue")
-  expect_identical(env$CONTINUOUS_STAT, "both")
-  expect_identical(env$MANUSCRIPT_LAYOUT, "describe")
-  expect_identical(env$PERCENTILES, c(15, 85))
-  expect_identical(env$GROUPS, list(
-    Demography = c("female", "race_grp", "age", "bmi"),
-    Procedure = "repair", `Follow-up` = "iv_dead"
-  ))
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
-  expect_true(any(grepl("Overall column", translated, fixed = TRUE)))
-})
-
-test_that("calls naming two different groups still stop", {
-  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
-  tables_source(root, c(
-    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);",
-    "%desc_tab(vartype=category,input=built,by=repair,varlist=/* Demography */ female);"
-  ))
-  expect_error(tables_migrate(root, evidence = FALSE), "same input and one group")
-})
-
-test_that("an overall call beside a group with missing values is not reported as the Overall column", {
-  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
-  built_path <- file.path(root, "datasets", "built.csv")
-  built <- utils::read.csv(built_path)
-  built$treatment[c(3L, 8L)] <- NA
-  utils::write.csv(built, built_path, row.names = FALSE)
-  withr::with_dir(root, suppressWarnings(suppressMessages(hvtiRutilities::update_manifest())))
-  file.copy(file.path(root, "descriptive", "dc.tables.ods.sas"),
-            file.path(root, "descriptive", "dc.tables.sas"), overwrite = TRUE)
-  out <- tables_migrate(root, evidence = FALSE)
-  report <- readLines(sub("[.]qmd$", "-migration.md", out))
-  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
-  unresolved <- report[seq.int(match("## Unresolved", report), length(report))]
-  # SAS's overall calls counted the 2 patients with no treatment; the R table's
-  # Overall column leaves them out, so the two are not the same table.
-  expect_false(any(grepl("Overall column", translated, fixed = TRUE)))
-  expect_true(any(grepl("treatment", unresolved, fixed = TRUE) & grepl("2 ", unresolved, fixed = TRUE) &
-                    grepl("Overall", unresolved, fixed = TRUE)))
-})
-
-test_that("the group variable summarized in an overall call is taken out of GROUPS", {
-  got <- tables_config(c(
-    "%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ treatment female);",
-    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);"
-  ))
-  expect_identical(got$env$BY, "treatment")
-  expect_identical(got$env$GROUPS, list(Demography = "female"))
-  expect_false("treatment" %in% c(got$env$BINARY, got$env$CATEGORICAL, got$env$CONTINUOUS))
-  expect_true(any(grepl("treatment", got$translated, fixed = TRUE) & grepl("column header", got$translated, fixed = TRUE)))
-})
-
-# ---- the Word table's layout --------------------------------------------------
-
-test_that("a migrated job lays its Word table out by what %desc_tab printed", {
-  # Mean +/- SD beside the percentiles is two statistics per group, which only
-  # the describe layout draws; hv_man_table() refuses it in the compare layout.
-  both <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
-  expect_identical(both$env$CONTINUOUS_STAT, "both")
-  expect_identical(both$env$MANUSCRIPT_LAYOUT, "describe")
-  expect_true(any(grepl("MANUSCRIPT_LAYOUT: describe", both$translated, fixed = TRUE)))
-  # One statistic per variable, by group or overall: the compare layout.
-  by_group <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
-  expect_identical(by_group$env$MANUSCRIPT_LAYOUT, "compare")
-  expect_true(any(grepl("MANUSCRIPT_LAYOUT: compare", by_group$translated, fixed = TRUE)))
-  expect_true(any(grepl("beside the groups", by_group$translated, fixed = TRUE)))
-  overall <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
-  expect_identical(overall$env$MANUSCRIPT_LAYOUT, "compare")
-  # No by= means no groups, so the reason must not talk about them.
-  expect_true(any(grepl("for the whole cohort", overall$translated, fixed = TRUE)))
-  expect_false(any(grepl("beside the groups", overall$translated, fixed = TRUE)))
-  # The rule is the statistic, not the grouping: continuous rows with no by= are
-  # still mean +/- SD beside the percentiles, so they still need describe.
-  overall_continuous <- tables_config("%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age);")
-  expect_identical(overall_continuous$env$CONTINUOUS_STAT, "both")
-  expect_identical(overall_continuous$env$MANUSCRIPT_LAYOUT, "describe")
-})
 
 test_that("the Word table is drawn in the manuscript style, under the study's caption, fill and layout", {
   skip_on_cran()
@@ -953,6 +483,477 @@ test_that("the Word table prints the study's table labels and levels, says what 
   env$GROUP_1 <- 0L
   invisible(eval_table(template, env))
   expect_identical(env$GROUP_1, "Medical")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("dc-tables ignores commented calls beside an active call", {
+  for (comment in c("%*", "* multiline\n")) {
+    root <- migration_study_fixture("dc-tables")
+    tables_source(root, c(
+      paste0(comment, " %desc_tab(vartype=bad,input=wrong,varlist=/* Bad */ wrong);"),
+      "%desc_tab(vartype=continuous,input=built,varlist=/* Demography */ age);"
+    ))
+    out <- tables_migrate(root, evidence = FALSE)
+    env <- new.env()
+    eval(parse(text = tables_region(out, "dc-tables-config")), env)
+    expect_identical(env$CONTINUOUS, "age")
+    expect_identical(env$GROUPS, list(Demography = "age"))
+  }
+})
+
+test_that("dc-tables blocks local DATA-step filters and transformed measurements", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "data built; set built; if female=1; age=age+10; run;",
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* Demography */ age);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = c(tables_region(out, "dc-tables-data"), tables_region(out, "dc-tables-config"))), env)
+  expect_true(is.na(env$DATASET))
+  # Nothing mapped declares no row, so all three buckets are NULL and the template classifies from the data;
+  # empty vectors would declare none and the template would refuse the GROUPS rows.
+  expect_null(env$CONTINUOUS)
+  expect_null(env$BINARY)
+  expect_null(env$CATEGORICAL)
+  expect_true(all(c("CONTINUOUS", "BINARY", "CATEGORICAL") %in% ls(env)))
+  # Nothing mapped, so nothing about the comparison is claimed either.
+  expect_identical(env$COMPARE, "none")
+  expect_identical(env$CONTINUOUS_STAT, "median")
+  expect_identical(env$MANUSCRIPT_LAYOUT, "compare")
+  expect_true(any(grepl("EDIT:.*source.*logic", readLines(out))))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
+  expect_false(any(grepl("input=built|continuous: age", translated)))
+  expect_true(any(grepl("line=1; text=if female=1;", report, fixed = TRUE)))
+  expect_true(any(grepl("line=1; text=age=age+10;", report, fixed = TRUE)))
+  # The layout row moved to Unresolved with the rest; its reason must be true
+  # after the reset to "compare", so it no longer says the statistic is both.
+  expect_true(any(grepl("MANUSCRIPT_LAYOUT: compare", report, fixed = TRUE)))
+  expect_false(any(grepl("CONTINUOUS_STAT is both", report, fixed = TRUE)))
+})
+
+test_that("dc-tables drops a heading with no variables after it, as SAS's macro processor did", {
+  root <- migration_study_fixture("dc-tables")
+  # A section heading over subsections, and a subsection whose variables are commented out.
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* Measures */",
+    "                  /* Size */ age bmi",
+    "                  /* Retired */ /* iv_dead */",
+    "                  /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(Size = c("age", "bmi"), `Follow-up` = "iv_dead"))
+  expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  # Three headings had nothing after them: Measures, Retired, and the commented list read as a heading.
+  expect_true(any(grepl("[heading] x3: no variables", report, fixed = TRUE)))
+  # The report carries no comment text.
+  expect_false(any(grepl("Measures|Retired", report)))
+  expect_false(any(grepl("reads as variables", readLines(out))))
+})
+
+test_that("dc-tables flags a heading that reads as variables commented out", {
+  root <- migration_study_fixture("dc-tables")
+  # Size has nothing after it but a commented list, so that list would name the group over bmi.
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* Size */ /* age */ bmi /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  expect_true(any(grepl("# EDIT: 1 GROUPS heading reads as variables commented out", readLines(out), fixed = TRUE)))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  expect_true(any(grepl("[heading] x1: reads as variables", report, fixed = TRUE)))
+})
+
+test_that("dc-tables keeps a lower-case heading with nothing dropped before it as the author's label", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,",
+    "          varlist=/* demographics */ age bmi /* Follow-up */ iv_dead);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  expect_false(any(grepl("reads as variables", c(readLines(out), readLines(sub("[.]qmd$", "-migration.md", out))),
+                         fixed = TRUE)))
+})
+
+test_that("dc-tables migrates desc_tab groups and types", {
+  root <- migration_study_fixture("dc-tables")
+  out <- tables_migrate(root)
+  txt <- readLines(out, warn = FALSE)
+  for (line in c(
+    'DATASET <- "built"', "ANALYSIS_SET <- NULL", 'BY <- "treatment"',
+    '  Demography = c("female", "race_grp", "age", "bmi"),',
+    'CONTINUOUS <- c("age", "bmi", "iv_dead")',
+    'CATEGORICAL <- c("race_grp")', 'BINARY <- c("female", "repair")'
+  )) expect_true(line %in% txt, info = line)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(
+    Demography = c("female", "race_grp", "age", "bmi"),
+    Procedure = "repair", `Follow-up` = "iv_dead"
+  ))
+  # %desc_tab printed a p-value whenever by= named a group, and both mean +/- SD
+  # and the percentiles for a continuous variable.
+  expect_identical(env$COMPARE, "pvalue")
+  expect_identical(env$CONTINUOUS_STAT, "both")
+  expect_identical(env$PERCENTILES, c(15, 85))
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  for (value in c("byvalue", "countpersig", "outrtf", 'title3 "[string]";', "[heading]: iv_dead")) {
+    expect_match(report, value, fixed = TRUE)
+  }
+  expect_false(grepl("Follow-up", report, fixed = TRUE))
+  expect_match(report, "BINARY: female, repair", fixed = TRUE)
+  expect_match(paste(txt, collapse = "\n"), "EDIT: review SAS presentation choices", fixed = TRUE)
+})
+
+test_that("dc-tables only classifies from the selected registered data", {
+  root <- migration_study_fixture("dc-tables")
+  source <- readLines(file.path(root, "descriptive", "dc.tables.sas"))
+  tables_source(root, gsub("input=built", "input=categorical", source, fixed = TRUE))
+  path <- file.path(root, "datasets", "categorical.csv")
+  d <- utils::read.csv(file.path(root, "datasets", "complete_cases.csv"))
+  d$female <- rep(1:3, 8)
+  utils::write.csv(d, path, row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "categorical.csv",
+    dataset = "categorical", role = "named", population = "Synthetic categorical fixture"
+  ))
+  out <- tables_migrate(root)
+  expect_true('DATASET <- "categorical"' %in% readLines(out))
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$BINARY, "repair")
+  expect_identical(env$CATEGORICAL, c("female", "race_grp"))
+})
+
+test_that("dc-tables leaves an unresolved split when registered data cannot prove it", {
+  for (mode in c("missing", "unknown", "empty")) {
+    root <- migration_study_fixture("dc-tables")
+    if (mode == "missing") {
+      # migrate_job() now resolves `dir` through hvtiRutilities::study_root(),
+      # which requires _study.yml, so a missing study config is caught before
+      # the adapter ever runs -- this mode can no longer reach the adapter's
+      # own classification fallback below.
+      unlink(file.path(root, "_study.yml"))
+      expect_error(tables_migrate(root, evidence = FALSE), "_study.yml")
+      next
+    }
+    if (mode == "unknown") {
+      source <- readLines(file.path(root, "descriptive", "dc.tables.sas"))
+      tables_source(root, gsub("input=built", "input=unregistered", source, fixed = TRUE))
+    }
+    if (mode == "empty") {
+      tables_source(root, "%desc_tab(vartype=category,input=built,varlist=/* Empty */ absent);")
+    }
+    out <- tables_migrate(root, evidence = FALSE)
+    txt <- readLines(out)
+    expect_true("BINARY <- character(0)" %in% txt)
+    expect_true(any(grepl("EDIT: resolve", txt, fixed = TRUE)))
+    report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+    expect_match(report, "classification", fixed = TRUE)
+    if (mode == "unknown") {
+      translated <- strsplit(strsplit(report, "## Translated", fixed = TRUE)[[1L]][[2L]],
+                             "## Unresolved", fixed = TRUE)[[1L]][[1L]]
+      expect_false(grepl("input=unregistered", translated, fixed = TRUE))
+      unresolved <- strsplit(report, "## Unresolved", fixed = TRUE)[[1L]][[2L]]
+      expect_match(unresolved, "input=unregistered", fixed = TRUE)
+    }
+  }
+})
+
+test_that("dc-tables merges repeated headings and rejects malformed groups or calls", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age /* P */ bmi /* D */ iv_dead);")
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(D = c("age", "iv_dead"), P = "bmi"))
+  expect_identical(env$CONTINUOUS, c("age", "bmi", "iv_dead"))
+  for (source in c(
+    "%desc_tab(vartype=continuous,input=built,varlist=age /* D */ bmi);",
+    "%desc_tab(vartype=continuous,input=built,varlist=/* D */ age--bmi);",
+    "%desc_tab(vartype=other,input=built,varlist=/* D */ age);",
+    "data x; run;"
+  )) {
+    root <- migration_study_fixture("dc-tables")
+    tables_source(root, source)
+    expect_error(tables_migrate(root, evidence = FALSE), "group|variable|vartype|desc_tab")
+    expect_false(file.exists(file.path(root, "descriptive", "dc.tables.cohort.eda.qmd")))
+  }
+  for (second in c(
+    "%desc_tab(vartype=continuous,input=complete_cases,varlist=/* D */ bmi);"
+    # An overall call beside a by-group one is the ODS template's own shape and
+    # migrates; see "the overall and by-group calls of tp.dc.tables.ods.sas".
+  )) {
+    root <- migration_study_fixture("dc-tables")
+    tables_source(root, c("%desc_tab(vartype=continuous,input=built,varlist=/* D */ age);", second))
+    expect_error(tables_migrate(root, evidence = FALSE), "conflict|same")
+  }
+})
+
+test_that("dc-tables writes a variable shown a second way as a view row, not a refusal", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age bmi /* Again */ bmi);",
+    "%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age bmi /* Again */ bmi);",
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female /* Age bands */ age female);",
+    "%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female /* Age bands */ age female);"
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  # The overall call repeats the by-group call's headings, which is one table and adds no row.
+  expect_identical(env$GROUPS, list(Demography = c("age", "bmi", "female"),
+                                    Again = "bmi:continuous", `Age bands` = c("age:categorical", "female:binary")))
+  # The buckets hold each column's first row; a view names its own bucket.
+  expect_identical(env$CONTINUOUS, c("age", "bmi"))
+  expect_identical(env$BINARY, "female")
+  expect_identical(env$CATEGORICAL, character(0))
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  expect_match(report, "age:category (view)", fixed = TRUE)
+  expect_false(grepl("third view", report, fixed = TRUE))
+})
+
+test_that("dc-tables leaves out a third showing of one column in one bucket, and says so", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* A */ age /* B */ age /* C */ age);")
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(A = "age", B = "age:continuous"))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  unresolved <- report[seq.int(match("## Unresolved", report), length(report))]
+  expect_true(any(grepl("age (third view)", unresolved, fixed = TRUE)))
+})
+
+test_that("dc-tables names an unclosed group heading instead of misparsing it", {
+  # Through migrate_job() an unclosed `/*` comments out the rest of the file, the call included.
+  for (varlist in c("/* D age bmi", "/* D */ age /* P bmi")) {
+    root <- migration_study_fixture("dc-tables")
+    tables_source(root, paste0("%desc_tab(vartype=continuous,input=built,varlist=", varlist, ");"))
+    expect_error(tables_migrate(root, evidence = FALSE), "requires a %desc_tab call", fixed = TRUE)
+    expect_false(file.exists(file.path(root, "descriptive", "dc.tables.cohort.eda.qmd")))
+    expect_error(.dc_tables_groups(varlist), "not closed", fixed = TRUE)
+  }
+  # A `/*` inside a closed heading is heading text, because SAS comments do not nest.
+  expect_identical(.dc_tables_groups("/* D /* x */ age"), structure(list(`D /* x` = "age"), dropped = 0L, like_names = 0L))
+})
+
+test_that("dc-tables reports an empty RTF reference without failing migration", {
+  root <- migration_study_fixture("dc-tables")
+  writeLines(character(), file.path(root, "documents", "general.rtf"))
+  out <- tables_migrate(root)
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  expect_match(report, "Empty RTF reference", fixed = TRUE)
+})
+
+test_that("slashes in group headings do not become table variables", {
+  root <- migration_study_fixture("dc-tables")
+  tables_source(root, "%desc_tab(vartype=continuous,input=built,varlist=/* Height/Weight */ age);")
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$GROUPS, list(`Height/Weight` = "age"))
+  expect_identical(env$CONTINUOUS, "age")
+})
+
+test_that("dc-tables retains complete title statements and their starting lines", {
+  root <- migration_study_fixture("dc-tables")
+  source <- c(
+    "options nodate; title3",
+    '  "General; Descriptive Analyses"',
+    '  "continued title text";',
+    'footnote "Evidence only"; TiTlE4 "Same-line title";',
+    'title5 "A ""quoted; phrase"" remains intact"; title6 "Second title";',
+    '* title7 "Not active";',
+    '/* title8 "Not active either"; */',
+    "%desc_tab(vartype=continuous,input=built,varlist=/* Demography */ age);"
+  )
+  tables_source(root, source)
+  evidence <- hvtiRtemplates:::.migration_evidence(
+    c(source = file.path(root, "descriptive", "dc.tables.sas")), normalizePath(root)
+  )
+  result <- hvtiRtemplates:::.migrate_dc_tables(evidence, readLines(template_path("dc", "tables")))
+  titles <- result$unresolved[result$unresolved$reason == "Review title against MANUSCRIPT_CAPTION, the Word table's caption.", ]
+  expect_identical(titles$line, c(1L, 4L, 5L, 5L))
+  expect_identical(titles$text, c(
+    'title3\n  "General; Descriptive Analyses"\n  "continued title text";',
+    'TiTlE4 "Same-line title";',
+    'title5 "A ""quoted; phrase"" remains intact";',
+    'title6 "Second title";'
+  ))
+  out <- tables_migrate(root, evidence = FALSE)
+  report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
+  # The report keeps each title statement's shape and masks its text.
+  expect_match(report, 'line=1; text=title3\n  "[string]"\n  "[string]";', fixed = TRUE)
+  expect_match(report, 'line=4; text=TiTlE4 "[string]";', fixed = TRUE)
+  expect_false(grepl("Descriptive Analyses|Same-line title", report))
+})
+
+test_that("a job with no group compares nothing, and a category-only job keeps the median default", {
+  got <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
+  expect_identical(got$env$COMPARE, "none")
+  expect_identical(got$env$CONTINUOUS_STAT, "median")
+})
+
+test_that("perctile= sets PERCENTILES when every call agrees on a median-centered triple", {
+  got <- tables_config(c(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Demography */ age);",
+    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Follow-up */ iv_dead);"
+  ))
+  expect_identical(got$env$PERCENTILES, c(10, 90))
+  expect_true(any(grepl("perctile=10 50 90", got$translated, fixed = TRUE)))
+  expect_false(any(grepl("perctile=", got$unresolved, fixed = TRUE)))
+})
+
+test_that("perctile= that cannot be expressed keeps the default and is left for review", {
+  for (lines in list(
+    c("%desc_tab(vartype=continuous,input=built,by=treatment,perctile=10 50 90,varlist=/* Demography */ age);",
+      "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 50 75,varlist=/* Follow-up */ iv_dead);"),
+    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 75,varlist=/* Demography */ age);",
+    "%desc_tab(vartype=continuous,input=built,by=treatment,perctile=25 40 75,varlist=/* Demography */ age);"
+  )) {
+    got <- tables_config(lines)
+    expect_identical(got$env$PERCENTILES, c(15, 85), info = lines[[1L]])
+    expect_true(any(grepl("perctile=", got$unresolved, fixed = TRUE)), info = lines[[1L]])
+  }
+})
+
+test_that("exposure=0 is left unresolved, and exposure=1 is the table dc-tables draws", {
+  zero <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,exposure=0,varlist=/* Demography */ female);")
+  expect_true(any(grepl("exposure=0", zero$unresolved, fixed = TRUE) & grepl("outcome", zero$unresolved)))
+  one <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,exposure=1,varlist=/* Demography */ female);")
+  expect_false(any(grepl("exposure=", one$unresolved, fixed = TRUE)))
+})
+
+test_that("the report says %desc_tab's percentiles used PCTLDEF=4", {
+  got <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
+  expect_true(any(grepl("PCTLDEF=4", got$unresolved, fixed = TRUE)))
+  none <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
+  expect_false(any(grepl("PCTLDEF", none$unresolved, fixed = TRUE)))
+})
+
+test_that("a blank exposure= or perctile= takes %desc_tab's default", {
+  got <- tables_config(
+    "%desc_tab(vartype=continuous,input=built,by=treatment,exposure=,perctile=,varlist=/* Demography */ age);"
+  )
+  expect_false(any(grepl("exposure=", got$unresolved, fixed = TRUE)))
+  expect_false(any(grepl("perctile=", got$unresolved, fixed = TRUE)))
+  expect_identical(got$env$PERCENTILES, c(15, 85))
+})
+
+test_that("a by-group job with categorical rows reports the Fisher difference", {
+  got <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
+  expect_true(any(grepl("chi-square", got$unresolved, fixed = TRUE) & grepl("Fisher", got$unresolved, fixed = TRUE)))
+  none <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
+  expect_false(any(grepl("Fisher", none$unresolved, fixed = TRUE)))
+})
+
+test_that("a by-group job with continuous rows reports the Kruskal-Wallis difference", {
+  got <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
+  expect_true(any(grepl("Kruskal-Wallis", got$unresolved, fixed = TRUE) & grepl("Wilcoxon", got$unresolved, fixed = TRUE)))
+  none <- tables_config("%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age);")
+  expect_false(any(grepl("Kruskal-Wallis", none$unresolved, fixed = TRUE)))
+  categorical <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
+  expect_false(any(grepl("Kruskal-Wallis", categorical$unresolved, fixed = TRUE)))
+})
+
+# ---- the template's own shape: each table overall and by group ----------------
+
+test_that("the overall and by-group calls of tp.dc.tables.ods.sas migrate to one table", {
+  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
+  file.copy(file.path(root, "descriptive", "dc.tables.ods.sas"),
+            file.path(root, "descriptive", "dc.tables.sas"), overwrite = TRUE)
+  out <- tables_migrate(root, evidence = FALSE)
+  env <- new.env()
+  eval(parse(text = tables_region(out, "dc-tables-config")), env)
+  expect_identical(env$BY, "treatment")
+  expect_identical(env$COMPARE, "pvalue")
+  expect_identical(env$CONTINUOUS_STAT, "both")
+  expect_identical(env$MANUSCRIPT_LAYOUT, "describe")
+  expect_identical(env$PERCENTILES, c(15, 85))
+  expect_identical(env$GROUPS, list(
+    Demography = c("female", "race_grp", "age", "bmi"),
+    Procedure = "repair", `Follow-up` = "iv_dead"
+  ))
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
+  expect_true(any(grepl("Overall column", translated, fixed = TRUE)))
+})
+
+test_that("calls naming two different groups still stop", {
+  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
+  tables_source(root, c(
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);",
+    "%desc_tab(vartype=category,input=built,by=repair,varlist=/* Demography */ female);"
+  ))
+  expect_error(tables_migrate(root, evidence = FALSE), "same input and one group")
+})
+
+test_that("an overall call beside a group with missing values is not reported as the Overall column", {
+  root <- migration_study_fixture("dc-tables")  # nolint: object_usage_linter.
+  built_path <- file.path(root, "datasets", "built.csv")
+  built <- utils::read.csv(built_path)
+  built$treatment[c(3L, 8L)] <- NA
+  utils::write.csv(built, built_path, row.names = FALSE)
+  withr::with_dir(root, suppressWarnings(suppressMessages(hvtiRutilities::update_manifest())))
+  file.copy(file.path(root, "descriptive", "dc.tables.ods.sas"),
+            file.path(root, "descriptive", "dc.tables.sas"), overwrite = TRUE)
+  out <- tables_migrate(root, evidence = FALSE)
+  report <- readLines(sub("[.]qmd$", "-migration.md", out))
+  translated <- report[seq.int(match("## Translated", report), match("## Unresolved", report) - 1L)]
+  unresolved <- report[seq.int(match("## Unresolved", report), length(report))]
+  # SAS's overall calls counted the 2 patients with no treatment; the R table's
+  # Overall column leaves them out, so the two are not the same table.
+  expect_false(any(grepl("Overall column", translated, fixed = TRUE)))
+  expect_true(any(grepl("treatment", unresolved, fixed = TRUE) & grepl("2 ", unresolved, fixed = TRUE) &
+                    grepl("Overall", unresolved, fixed = TRUE)))
+})
+
+test_that("the group variable summarized in an overall call is taken out of GROUPS", {
+  got <- tables_config(c(
+    "%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ treatment female);",
+    "%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);"
+  ))
+  expect_identical(got$env$BY, "treatment")
+  expect_identical(got$env$GROUPS, list(Demography = "female"))
+  expect_false("treatment" %in% c(got$env$BINARY, got$env$CATEGORICAL, got$env$CONTINUOUS))
+  expect_true(any(grepl("treatment", got$translated, fixed = TRUE) & grepl("column header", got$translated, fixed = TRUE)))
+})
+
+# ---- the Word table's layout --------------------------------------------------
+
+test_that("a migrated job lays its Word table out by what %desc_tab printed", {
+  # Mean +/- SD beside the percentiles is two statistics per group, which only
+  # the describe layout draws; hv_man_table() refuses it in the compare layout.
+  both <- tables_config("%desc_tab(vartype=continuous,input=built,by=treatment,varlist=/* Demography */ age);")
+  expect_identical(both$env$CONTINUOUS_STAT, "both")
+  expect_identical(both$env$MANUSCRIPT_LAYOUT, "describe")
+  expect_true(any(grepl("MANUSCRIPT_LAYOUT: describe", both$translated, fixed = TRUE)))
+  # One statistic per variable, by group or overall: the compare layout.
+  by_group <- tables_config("%desc_tab(vartype=category,input=built,by=treatment,varlist=/* Demography */ female);")
+  expect_identical(by_group$env$MANUSCRIPT_LAYOUT, "compare")
+  expect_true(any(grepl("MANUSCRIPT_LAYOUT: compare", by_group$translated, fixed = TRUE)))
+  expect_true(any(grepl("beside the groups", by_group$translated, fixed = TRUE)))
+  overall <- tables_config("%desc_tab(vartype=category,input=built,by=,varlist=/* Demography */ female);")
+  expect_identical(overall$env$MANUSCRIPT_LAYOUT, "compare")
+  # No by= means no groups, so the reason must not talk about them.
+  expect_true(any(grepl("for the whole cohort", overall$translated, fixed = TRUE)))
+  expect_false(any(grepl("beside the groups", overall$translated, fixed = TRUE)))
+  # The rule is the statistic, not the grouping: continuous rows with no by= are
+  # still mean +/- SD beside the percentiles, so they still need describe.
+  overall_continuous <- tables_config("%desc_tab(vartype=continuous,input=built,by=,varlist=/* Demography */ age);")
+  expect_identical(overall_continuous$env$CONTINUOUS_STAT, "both")
+  expect_identical(overall_continuous$env$MANUSCRIPT_LAYOUT, "describe")
 })
 
 test_that("a view whose name the registered data carries as a real column is left out and reported", {

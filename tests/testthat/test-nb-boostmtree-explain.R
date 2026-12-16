@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # nb-boostmtree_explain is run here chunk by chunk, after nb-boostmtree_fit has saved its bundle.
 
 nb_effect_labels <- c("setup", "edit-study-choices", "fit", "tbl-data", "fig-importance", "importance-runs", "effects")
@@ -24,6 +20,184 @@ nb_fit_copy <- function(choices = nb_choices(), .local_envir = parent.frame()) {
   stopifnot(all(file.copy(from, dest, recursive = TRUE, copy.date = TRUE)))
   normalizePath(dest)
 }
+
+test_that("visits all at one time draw no mean line, and say so", {
+  nb_skip_unless_stack()
+  traces <- data.frame(id = factor(rep(c("a", "b"), each = 2L)), time = 1, fitted = c(1, 2, 3, 4),
+                       observed = c(1, 2, 3, 4), response = factor("y"))
+  class(traces) <- c("gg_boost_trajectory", class(traces))
+  env <- nb_env(tempdir())
+  env$gg_boost_trajectory <- function(fit) traces
+  # The chunk runs alone, without setup's save_figure(); saving is tested elsewhere.
+  list2env(list(fit = NULL, SEED = 1, N_TRACES = Inf, .time = "iv_echo", .response = "lvef",
+                save_figure = function(...) invisible(NULL)), envir = env)
+  out <- utils::capture.output(nb_explain_run("fig-traces", env))
+  expect_null(env$trace_means)
+  expect_true(any(grepl("no mean line is drawn", out, fixed = TRUE)))
+  expect_no_error(ggplot2::ggplot_build(env$p_traces))
+})
+
+test_that("explain reads the bundle, never fits, and takes its lineage into provenance", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  env <- nb_env(root)
+  env$boostmtree <- function(...) stop("explain must never fit")
+  utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit", "tbl-data"), env, nb_explain_choices()))
+  expect_s3_class(env$fit, "boostmtree")
+  expect_identical(env$.provenance_data, env$.fit_read$lineage$data)
+  expect_identical(basename(env$.provenance_artifacts[[length(env$.provenance_artifacts)]]$path), "nb-boostmtree_fit.rds")
+  expect_identical(env$.predictors, c("age", "female", "grp"))
+})
+
+test_that("explain stops, naming the fit job, when the bundle lacks a field", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  path <- nb_bundle_path(root)
+  b <- readRDS(path)
+  b$k_shadow <- NULL
+  saveRDS(b, path)
+  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), nb_env(root),
+                                                    nb_explain_choices())),
+               "lacks k_shadow. Render the nb-boostmtree_fit job in this set again", fixed = TRUE)
+})
+
+test_that("a final render refuses a fit saved from unregistered working data", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  path <- nb_bundle_path(root)
+  b <- readRDS(path)
+  lineage <- attr(b, "hvti_provenance")
+  lineage$data[[1L]]$working <- TRUE
+  attr(b, "hvti_provenance") <- lineage
+  saveRDS(b, path)
+  withr::local_envvar(HVTI_TEMPLATE_STRICT = "1")
+  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), nb_env(root),
+                                                    nb_explain_choices())),
+               "nb-boostmtree_fit.rds was saved from the working", fixed = TRUE)
+})
+
+test_that("explain warns when boostmtree or randomForestSRC differ from the fit's", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  path <- nb_bundle_path(root)
+  b <- readRDS(path)
+  b$versions[["randomForestSRC"]] <- "0.0.1"
+  saveRDS(b, path)
+  env <- nb_env(root)
+  expect_warning(out <- utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), env,
+                                                             nb_explain_choices())),
+                 "grown with randomForestSRC 0.0.1", fixed = TRUE)
+  expect_true(any(grepl("callout-warning", out, fixed = TRUE)))
+})
+
+test_that("a worker that returns nothing stops the render, naming the run and CORES", {
+  nb_skip_unless_stack()
+  local_child_chunks()
+  root <- nb_fit_copy()
+  env <- nb_env(root)
+  env$cache_fit <- function(...) NULL
+  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit", "tbl-data", "fig-importance"), env,
+                                                    nb_explain_choices(N_VIMP = 1))),
+               "fit0.run1 returned nothing.*Lower CORES")
+})
+
+# Importance pooled over 10 runs as gg_boost_vimp() returns it, shaped on the
+# 2026-12 tv_regn review: no main effect clears its band, and blrbn's interaction
+# with time clears it in every run, ptinr's in three.
+boost_pool <- function() {
+  vars <- c("age", "blrbn", "bmi", "ef", "hgb", "ptinr", "sex", "wt")
+  main <- data.frame(variable = vars, component = "main", share = 0,
+                     median_importance = c(0.9, 0.1, 0.8, 0.7, 0.6, 0.2, 0.5, 0.4))
+  inter <- data.frame(variable = vars, component = "interaction", share = c(0, 1, 0, 0, 0, 0.3, 0, 0),
+                      median_importance = c(0.05, 0.3, 0.04, 0.03, 0.02, 0.2, 0.01, 0.01))
+  rbind(main, inter)
+}
+
+test_that("a predictor whose time interaction clears its band leads the default effects", {
+  top <- hvtiRtemplates:::.boost_effect_order(boost_pool())
+  expect_identical(top, c("blrbn", "ptinr", "age", "bmi", "ef", "hgb"))
+})
+
+test_that("the default effects rank by share first, then by median importance", {
+  pool <- boost_pool()
+  pool$share[pool$variable == "age" & pool$component == "main"] <- 0.5
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("blrbn", "age", "ptinr"))
+  pool$share <- 0
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("age", "bmi", "ef"))
+})
+
+test_that("the default effects take the best response component, and break ties by name", {
+  pool <- data.frame(variable = c("b", "b", "a", "a", "c", "c"), component = "main", response = rep(c("y1", "y2"), 3),
+                     share = c(0, 0.6, 0.6, 0, 0.2, 0.2), median_importance = c(0.1, 0.5, 0.5, 0.1, 0.9, NA))
+  expect_identical(hvtiRtemplates:::.boost_effect_order(pool), c("a", "b", "c"))
+})
+
+test_that("one run without shadows is ranked by its largest importance, interaction included", {
+  run <- data.frame(variable = c("x", "y", "z", "x", "y", "z"), component = rep(c("main", "interaction"), each = 3),
+                    importance = c(0.3, 0.2, 0.1, 0.0, 0.9, 0.0))
+  expect_identical(hvtiRtemplates:::.boost_effect_order(run), c("y", "x", "z"))
+  expect_length(hvtiRtemplates:::.boost_effect_order(run, n = 2L), 2L)
+})
+
+test_that("every explain chunk draws for every family, from fresh runs and from the cache", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  local_child_chunks()
+  labels <- c(nb_effect_labels, "fig-traces")
+  components <- list(continuous = "lvef", binary = "lvef_bin = 1 against 0",
+                     ordinal = c("lvef_ord threshold 1", "lvef_ord threshold 2"),
+                     nominal = c("lvef_nom = low against high", "lvef_nom = mid against high"))
+  for (family in names(nb_families)) {
+    root <- nb_study(nb_family_data())
+    nb_fit_in(root, choices = nb_choices(RESPONSE = nb_families[[family]], FAMILY = family,
+                                         PREDICTORS = c("age", "female", "grp")))
+    for (pass in 1:2) {
+      env <- nb_env(root)
+      utils::capture.output(nb_explain_run(labels, env, nb_explain_choices(N_TRACES = 10)))
+      for (p in c("p_vimp", "p_traces")) expect_no_error(ggplot2::ggplot_build(env[[p]]))
+      drawn <- unlist(lapply(env$p_effects, function(e) as.character(unique(e$data$variable))))
+      expect_identical(sort(drawn), sort(env$.effect_vars), info = family)
+      for (e in env$p_effects) expect_identical(levels(e$data$response), components[[family]], info = family)
+    }
+  }
+})
+
+test_that("nb-boostmtree_explain renders end to end after the fit job, and the page holds no MRN", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  testthat::skip_if_not_installed("quarto")
+  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
+  data <- nb_data(id = "MRN")
+  root <- nb_study(data)
+  fit_job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
+  nb_set_choice(fit_job, "^RESPONSE <- ", "RESPONSE <- \"lvef\"")
+  nb_set_choice(fit_job, "^M  <- ", "M  <- 5")
+  nb_set_choice(fit_job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
+  nb_render(fit_job)
+  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_explain")
+  nb_set_choice(job, "^N_VIMP <- ", "N_VIMP <- 2")
+  nb_set_choice(job, "^N_TRACES <- ", "N_TRACES <- 10")
+  nb_set_choice(job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
+  log <- nb_render(job)
+  html <- sub("[.]qmd$", ".html", job)
+  expect_true(file.exists(html))
+  bytes <- nb_file_bytes(html)
+  expect_false(any(vapply(unique(data$MRN), function(v) nb_bytes_hold(bytes, v), logical(1L))))
+  page <- rawToChar(bytes)
+  expect_match(page, "Importance pools 2 runs on 1 fit, 2 in all.", fixed = TRUE)
+  payload <- hvtiRtemplates:::.extract_provenance(page)
+  expect_identical(payload$analysis$response, "lvef")
+  expect_equal(payload$analysis$n_vimp, 2)
+  expect_true(any(grepl("nb-boostmtree_fit.rds", unlist(payload$artifacts), fixed = TRUE)))
+  expect_gt(length(payload$data), 0L)
+  expect_true(any(grepl("prediction [0-9]+/[0-9]+", log)))
+  expect_true(all(file.exists(file.path(nb_set_dir(root), sprintf("nb-boostmtree_explain-vimp-fit0-run%d.rds", 1:2)))))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 # nolint end
 
 test_that("the mean line averages within time bins, not at single visit times", {
@@ -163,34 +337,6 @@ test_that("each effects page is emitted at its own width and height", {
   }
 })
 
-test_that("visits all at one time draw no mean line, and say so", {
-  nb_skip_unless_stack()
-  traces <- data.frame(id = factor(rep(c("a", "b"), each = 2L)), time = 1, fitted = c(1, 2, 3, 4),
-                       observed = c(1, 2, 3, 4), response = factor("y"))
-  class(traces) <- c("gg_boost_trajectory", class(traces))
-  env <- nb_env(tempdir())
-  env$gg_boost_trajectory <- function(fit) traces
-  # The chunk runs alone, without setup's save_figure(); saving is tested elsewhere.
-  list2env(list(fit = NULL, SEED = 1, N_TRACES = Inf, .time = "iv_echo", .response = "lvef",
-                save_figure = function(...) invisible(NULL)), envir = env)
-  out <- utils::capture.output(nb_explain_run("fig-traces", env))
-  expect_null(env$trace_means)
-  expect_true(any(grepl("no mean line is drawn", out, fixed = TRUE)))
-  expect_no_error(ggplot2::ggplot_build(env$p_traces))
-})
-
-test_that("explain reads the bundle, never fits, and takes its lineage into provenance", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  env <- nb_env(root)
-  env$boostmtree <- function(...) stop("explain must never fit")
-  utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit", "tbl-data"), env, nb_explain_choices()))
-  expect_s3_class(env$fit, "boostmtree")
-  expect_identical(env$.provenance_data, env$.fit_read$lineage$data)
-  expect_identical(basename(env$.provenance_artifacts[[length(env$.provenance_artifacts)]]$path), "nb-boostmtree_fit.rds")
-  expect_identical(env$.predictors, c("age", "female", "grp"))
-})
-
 test_that("explain stops, naming the fit job, on a missing file, a non-boostmtree fit, or lineage on the inner fit", {
   nb_skip_unless_stack()
   labels <- c("setup", "edit-study-choices", "fit")
@@ -211,47 +357,6 @@ test_that("explain stops, naming the fit job, on a missing file, a non-boostmtre
   saveRDS(inner, path)
   expect_error(utils::capture.output(nb_explain_run(labels, nb_env(root), nb_explain_choices())),
                "has no complete hvti_provenance lineage", fixed = TRUE)
-})
-
-test_that("explain stops, naming the fit job, when the bundle lacks a field", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  path <- nb_bundle_path(root)
-  b <- readRDS(path)
-  b$k_shadow <- NULL
-  saveRDS(b, path)
-  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), nb_env(root),
-                                                    nb_explain_choices())),
-               "lacks k_shadow. Render the nb-boostmtree_fit job in this set again", fixed = TRUE)
-})
-
-test_that("a final render refuses a fit saved from unregistered working data", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  path <- nb_bundle_path(root)
-  b <- readRDS(path)
-  lineage <- attr(b, "hvti_provenance")
-  lineage$data[[1L]]$working <- TRUE
-  attr(b, "hvti_provenance") <- lineage
-  saveRDS(b, path)
-  withr::local_envvar(HVTI_TEMPLATE_STRICT = "1")
-  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), nb_env(root),
-                                                    nb_explain_choices())),
-               "nb-boostmtree_fit.rds was saved from the working", fixed = TRUE)
-})
-
-test_that("explain warns when boostmtree or randomForestSRC differ from the fit's", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  path <- nb_bundle_path(root)
-  b <- readRDS(path)
-  b$versions[["randomForestSRC"]] <- "0.0.1"
-  saveRDS(b, path)
-  env <- nb_env(root)
-  expect_warning(out <- utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit"), env,
-                                                             nb_explain_choices())),
-                 "grown with randomForestSRC 0.0.1", fixed = TRUE)
-  expect_true(any(grepl("callout-warning", out, fixed = TRUE)))
 })
 
 test_that("importance pools N_VIMP runs per fit, named fit<i>.run<j>, and reports the pool's counts unaltered", {
@@ -345,17 +450,6 @@ test_that("under REFIT the importance guards see each run's own fit, so a curren
   expect_gt(memory[[1L]], 0)
 })
 
-test_that("a worker that returns nothing stops the render, naming the run and CORES", {
-  nb_skip_unless_stack()
-  local_child_chunks()
-  root <- nb_fit_copy()
-  env <- nb_env(root)
-  env$cache_fit <- function(...) NULL
-  expect_error(utils::capture.output(nb_explain_run(c("setup", "edit-study-choices", "fit", "tbl-data", "fig-importance"), env,
-                                                    nb_explain_choices(N_VIMP = 1))),
-               "fit0.run1 returned nothing.*Lower CORES")
-})
-
 test_that("vimp runs are seeded SEED + j + 1000 * i, so no two fits share a permutation", {
   nb_skip_unless_stack()
   local_child_chunks()
@@ -430,67 +524,6 @@ test_that("N_EFFECTS sets how many default effect variables are drawn", {
   }
 })
 
-# Importance pooled over 10 runs as gg_boost_vimp() returns it, shaped on the
-# 2026-12 tv_regn review: no main effect clears its band, and blrbn's interaction
-# with time clears it in every run, ptinr's in three.
-boost_pool <- function() {
-  vars <- c("age", "blrbn", "bmi", "ef", "hgb", "ptinr", "sex", "wt")
-  main <- data.frame(variable = vars, component = "main", share = 0,
-                     median_importance = c(0.9, 0.1, 0.8, 0.7, 0.6, 0.2, 0.5, 0.4))
-  inter <- data.frame(variable = vars, component = "interaction", share = c(0, 1, 0, 0, 0, 0.3, 0, 0),
-                      median_importance = c(0.05, 0.3, 0.04, 0.03, 0.02, 0.2, 0.01, 0.01))
-  rbind(main, inter)
-}
-
-test_that("a predictor whose time interaction clears its band leads the default effects", {
-  top <- hvtiRtemplates:::.boost_effect_order(boost_pool())
-  expect_identical(top, c("blrbn", "ptinr", "age", "bmi", "ef", "hgb"))
-})
-
-test_that("the default effects rank by share first, then by median importance", {
-  pool <- boost_pool()
-  pool$share[pool$variable == "age" & pool$component == "main"] <- 0.5
-  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("blrbn", "age", "ptinr"))
-  pool$share <- 0
-  expect_identical(hvtiRtemplates:::.boost_effect_order(pool, n = 3L), c("age", "bmi", "ef"))
-})
-
-test_that("the default effects take the best response component, and break ties by name", {
-  pool <- data.frame(variable = c("b", "b", "a", "a", "c", "c"), component = "main", response = rep(c("y1", "y2"), 3),
-                     share = c(0, 0.6, 0.6, 0, 0.2, 0.2), median_importance = c(0.1, 0.5, 0.5, 0.1, 0.9, NA))
-  expect_identical(hvtiRtemplates:::.boost_effect_order(pool), c("a", "b", "c"))
-})
-
-test_that("one run without shadows is ranked by its largest importance, interaction included", {
-  run <- data.frame(variable = c("x", "y", "z", "x", "y", "z"), component = rep(c("main", "interaction"), each = 3),
-                    importance = c(0.3, 0.2, 0.1, 0.0, 0.9, 0.0))
-  expect_identical(hvtiRtemplates:::.boost_effect_order(run), c("y", "x", "z"))
-  expect_length(hvtiRtemplates:::.boost_effect_order(run, n = 2L), 2L)
-})
-
-test_that("every explain chunk draws for every family, from fresh runs and from the cache", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  local_child_chunks()
-  labels <- c(nb_effect_labels, "fig-traces")
-  components <- list(continuous = "lvef", binary = "lvef_bin = 1 against 0",
-                     ordinal = c("lvef_ord threshold 1", "lvef_ord threshold 2"),
-                     nominal = c("lvef_nom = low against high", "lvef_nom = mid against high"))
-  for (family in names(nb_families)) {
-    root <- nb_study(nb_family_data())
-    nb_fit_in(root, choices = nb_choices(RESPONSE = nb_families[[family]], FAMILY = family,
-                                         PREDICTORS = c("age", "female", "grp")))
-    for (pass in 1:2) {
-      env <- nb_env(root)
-      utils::capture.output(nb_explain_run(labels, env, nb_explain_choices(N_TRACES = 10)))
-      for (p in c("p_vimp", "p_traces")) expect_no_error(ggplot2::ggplot_build(env[[p]]))
-      drawn <- unlist(lapply(env$p_effects, function(e) as.character(unique(e$data$variable))))
-      expect_identical(sort(drawn), sort(env$.effect_vars), info = family)
-      for (e in env$p_effects) expect_identical(levels(e$data$response), components[[family]], info = family)
-    }
-  }
-})
-
 test_that("the partial effects report their steps", {
   nb_skip_unless_stack()
   local_child_chunks()
@@ -519,36 +552,4 @@ test_that("no explain output prints an identifier", {
   out <- utils::capture.output(nb_explain_run(c(nb_effect_labels, "fig-traces"), env, nb_explain_choices(N_TRACES = 10)))
   expect_false(any(vapply(unique(data$MRN), function(v) any(grepl(v, out, fixed = TRUE)), logical(1L))))
   expect_length(nb_files_holding(root, unique(data$MRN)), 0L)
-})
-
-test_that("nb-boostmtree_explain renders end to end after the fit job, and the page holds no MRN", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  testthat::skip_if_not_installed("quarto")
-  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
-  data <- nb_data(id = "MRN")
-  root <- nb_study(data)
-  fit_job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
-  nb_set_choice(fit_job, "^RESPONSE <- ", "RESPONSE <- \"lvef\"")
-  nb_set_choice(fit_job, "^M  <- ", "M  <- 5")
-  nb_set_choice(fit_job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
-  nb_render(fit_job)
-  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_explain")
-  nb_set_choice(job, "^N_VIMP <- ", "N_VIMP <- 2")
-  nb_set_choice(job, "^N_TRACES <- ", "N_TRACES <- 10")
-  nb_set_choice(job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
-  log <- nb_render(job)
-  html <- sub("[.]qmd$", ".html", job)
-  expect_true(file.exists(html))
-  bytes <- nb_file_bytes(html)
-  expect_false(any(vapply(unique(data$MRN), function(v) nb_bytes_hold(bytes, v), logical(1L))))
-  page <- rawToChar(bytes)
-  expect_match(page, "Importance pools 2 runs on 1 fit, 2 in all.", fixed = TRUE)
-  payload <- hvtiRtemplates:::.extract_provenance(page)
-  expect_identical(payload$analysis$response, "lvef")
-  expect_equal(payload$analysis$n_vimp, 2)
-  expect_true(any(grepl("nb-boostmtree_fit.rds", unlist(payload$artifacts), fixed = TRUE)))
-  expect_gt(length(payload$data), 0L)
-  expect_true(any(grepl("prediction [0-9]+/[0-9]+", log)))
-  expect_true(all(file.exists(file.path(nb_set_dir(root), sprintf("nb-boostmtree_explain-vimp-fit0-run%d.rds", 1:2)))))
 })

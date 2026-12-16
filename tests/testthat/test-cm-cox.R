@@ -1,7 +1,17 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
 
+test_that("the template explains each decision it carries (spec 2.7)", {
+  txt <- paste(readLines(template_path("cm", "cox"), warn = FALSE), collapse = "\n")
+  for (why in c("job of its own, after the match", "MARGINAL", "CONDITIONAL", "strata(pair_id)", "Austin",
+                "need not agree", "the caliper kept", "SHA-256", "match_set$ps", "Efron", "Breslow",
+                "narrower", "dc-stddiff")) {
+    expect_match(txt, why, fixed = TRUE, info = why)
+  }
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 test_that("cm-cox is an analyses template that add_job() scaffolds, and cm alone is ambiguous", {
   expect_true(file.exists(template_path("cm", "cox")))
   root <- tempfile("cm-")
@@ -12,15 +22,6 @@ test_that("cm-cox is an analyses template that add_job() scaffolds, and cm alone
   # Two cm templates: naming neither lists the choices rather than picking one.
   expect_error(template_path("cm"), "match")
   expect_error(template_path("cm"), "cox")
-})
-
-test_that("the template explains each decision it carries (spec 2.7)", {
-  txt <- paste(readLines(template_path("cm", "cox"), warn = FALSE), collapse = "\n")
-  for (why in c("job of its own, after the match", "MARGINAL", "CONDITIONAL", "strata(pair_id)", "Austin",
-                "need not agree", "the caliper kept", "SHA-256", "match_set$ps", "Efron", "Breslow",
-                "narrower", "dc-stddiff")) {
-    expect_match(txt, why, fixed = TRUE, info = why)
-  }
 })
 
 test_that("three fits: crude on everyone, matched on the pairs with a variance clustered on the pair, weighted", {

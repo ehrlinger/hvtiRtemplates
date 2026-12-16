@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The hazard chain reads its data through read_job_data(). hz and ac choose the
 # rows; hm, hp and hs rebuild hz's rows from the selection its hand-off records
 # and stop when their own settings differ. dev/specs/2026-09-29-template-data-contract-design.md.
@@ -16,44 +12,6 @@ test_that("the hazard test data is fixed and leaves the session's random numbers
   expect_identical(.Random.seed, before)
 })
 
-test_that("hm, hp and hs rebuild hz's rows and take its TIME and EVENT", {
-  data <- hazard_data()
-  root <- hazard_study(data)
-  hazard_upstream(root, hazard_lineage(root, where = quote(age >= 18), time = "iv_dead", event = "dead"))
-  for (prefix in names(downstream_reads)) {
-    env <- hazard_downstream(prefix, root)
-    expect_identical(env$d$ccfid, data$ccfid[data$age >= 18], info = prefix)
-    expect_identical(env$TIME, "iv_dead", info = prefix)
-    expect_identical(env$EVENT, "dead", info = prefix)
-    expect_identical(attr(env$job_data$record, "selection")$where, "age >= 18", info = prefix)
-  }
-})
-
-test_that("a downstream WHERE, TIME or EVENT that differs from hz's stops the job, naming both", {
-  root <- hazard_study()
-  hazard_upstream(root, hazard_lineage(root, where = quote(age >= 18)))
-  for (prefix in names(downstream_reads)) {
-    expect_error(hazard_downstream(prefix, root, list(WHERE = quote(age >= 65))),
-                 "WHERE here \\(age >= 65\\) differs from the upstream job's \\(age >= 18\\)", info = prefix)
-    expect_error(hazard_downstream(prefix, root, list(TIME = "iv_other")),
-                 "TIME here \\(iv_other\\) differs from the upstream job's \\(iv_dead\\)", info = prefix)
-    expect_error(hazard_downstream(prefix, root, list(EVENT = "other")),
-                 "EVENT here \\(other\\) differs from the upstream job's \\(dead\\)", info = prefix)
-    # Set to the upstream value, a setting only confirms it.
-    expect_silent(hazard_downstream(prefix, root, list(WHERE = quote(age >= 18), TIME = "iv_dead")))
-  }
-})
-
-test_that("a downstream job stops on an upstream fit saved before the data contract", {
-  root <- hazard_study()
-  lineage <- hazard_lineage(root)
-  lineage$selection <- NULL
-  hazard_upstream(root, lineage)
-  for (prefix in names(downstream_reads)) {
-    expect_error(hazard_downstream(prefix, root), "predates the data contract", info = prefix)
-  }
-})
-
 # ---- #177: the counts are typed once, in hz, and checked downstream ----------
 
 test_that("hm, hp and hs take their counts from upstream and declare none of their own", {
@@ -62,58 +20,6 @@ test_that("hm, hp and hs take their counts from upstream and declare none of the
     expect_false(any(grepl("^EXPECTED\\s*<-", src)), info = prefix)
     expect_false(any(grepl("assert_cohort(", src, fixed = TRUE)), info = prefix)
     expect_true(any(grepl("hvtiRtemplates:::.check_upstream_cohort(d, ", src, fixed = TRUE)), info = prefix)
-  }
-})
-
-test_that("a downstream job passes on the upstream counts and stops on others, naming both", {
-  data <- hazard_data()
-  root <- hazard_study(data)
-  lineage <- hazard_lineage(root, where = quote(age >= 18))
-  cc <- hvtiRutilities::cohort_counts(data[data$age >= 18, ], event_col = "dead", time_col = "iv_dead")
-  expect_identical(lineage$cohort, cc)
-  hazard_upstream(root, lineage)
-  for (prefix in names(hazard_cohort_gates)) {
-    env <- expect_no_error(hazard_cohort_gate(prefix, root))
-    if (prefix != "hp") expect_identical(env$cc, cc, info = prefix)
-  }
-  # Same rows, but upstream counted one more event: the data changed under it.
-  lineage$cohort$n_events <- cc$n_events + 1L
-  lineage$cohort$n_censored <- cc$n_censored - 1L
-  hazard_upstream(root, lineage)
-  for (prefix in names(hazard_cohort_gates)) {
-    err <- expect_error(hazard_cohort_gate(prefix, root), info = prefix)
-    msg <- conditionMessage(err)
-    expect_match(msg, paste0("The upstream job \\(", if (prefix == "hs-setup") "hm" else "hz", "\\.rds\\)"), info = prefix)
-    expect_match(msg, sprintf("counted N=%d / events=%d / censored=%d", cc$n, cc$n_events + 1L, cc$n_censored - 1L),
-                 fixed = TRUE, info = prefix)
-    expect_match(msg, sprintf("this job counts N=%d / events=%d / censored=%d", cc$n, cc$n_events, cc$n_censored),
-                 fixed = TRUE, info = prefix)
-  }
-})
-
-test_that("a downstream job stops on an upstream fit that records no counts", {
-  root <- hazard_study()
-  lineage <- hazard_lineage(root)
-  lineage$cohort <- list(n = lineage$cohort$n)
-  hazard_upstream(root, lineage)
-  for (prefix in names(hazard_cohort_gates)) {
-    expect_error(hazard_cohort_gate(prefix, root), "records no cohort counts", info = prefix)
-  }
-})
-
-test_that("a downstream job stops on saved counts that are not whole and non-negative", {
-  # as.integer() truncates, so a saved n of 3.7 used to pass against a count of 3.
-  root <- hazard_study()
-  lineage <- hazard_lineage(root)
-  bad <- list(fraction = lineage$cohort$n + 0.7, infinite = Inf, negative = -1)
-  for (kind in names(bad)) {
-    broken <- lineage
-    broken$cohort$n <- bad[[kind]]
-    hazard_upstream(root, broken)
-    for (prefix in names(hazard_cohort_gates)) {
-      expect_error(hazard_cohort_gate(prefix, root), "not whole, non-negative numbers \\(n\\)",
-                   info = paste(prefix, kind))
-    }
   }
 })
 
@@ -126,77 +32,6 @@ test_that("hp stops when ac and hz chose different rows", {
   ac$cohort <- lineage$cohort
   hazard_save(list(overall = data.frame(time_col = 1)), ac, hazard_set_path(root, "ac.rds"))
   expect_error(hazard_downstream("hp", root), "ac and hz handoffs read different data")
-})
-
-test_that("hp takes ac on the built data beside hz on the mean-imputed data made from it", {
-  root <- hp_mean_chain()
-  env <- hazard_downstream("hp", root)
-  expect_identical(env$.ac_hz_data, "derived")
-  expect_identical(attr(env$job_data$record, "selection")$dataset, "imputed_mean")
-  expect_identical(nrow(env$d), nrow(hazard_data()))
-})
-
-test_that("hp stops when hz's dataset records no dataset it was made from", {
-  root <- hp_mean_chain(parents = NULL)
-  expect_error(hazard_downstream("hp", root), "which records no dataset it was made from", fixed = TRUE)
-})
-
-test_that("hp stops when hz's dataset was made from another dataset than ac read", {
-  data <- hazard_data()
-  root <- hp_mean_chain()
-  utils::write.csv(data, file.path(hvtiRutilities::study_dir("datasets", root), "other.csv"), row.names = FALSE)
-  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "other.csv", dataset = "other",
-                                                                  role = "named")))
-  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root, dataset = "other"),
-              hazard_set_path(root, "ac.rds"))
-  expect_error(hazard_downstream("hp", root), "ac read `other`, and hz read `imputed_mean`, which was made from `built`",
-               fixed = TRUE)
-})
-
-test_that("hp stops when the mean-imputed data changed an outcome, though the counts agree", {
-  # One death and one censored patient trade outcomes: the counts, rows and
-  # patients all match, and only the row check sees it.
-  swap <- function(d) {
-    i <- c(which(d$dead == 1L)[[1L]], which(d$dead == 0L)[[1L]])
-    d$dead[i] <- d$dead[rev(i)]
-    d
-  }
-  root <- hp_mean_chain(alter = swap)
-  err <- expect_error(hazard_downstream("hp", root), "do not hold the same patients with the same iv_dead and dead")
-  ids <- as.character(hazard_data()$ccfid)
-  expect_false(any(vapply(ids, grepl, logical(1L), conditionMessage(err), fixed = TRUE)))
-})
-
-test_that("hp stops when the built data changed after ac ran, though the patients and counts agree", {
-  # ac's life table is saved; then the built data are rebuilt with one death
-  # and one censored patient trading outcomes and registered again, and the
-  # mean-imputed data are made from the new version for hz. Both current reads
-  # agree with each other, so only the check against ac.rds's record sees it.
-  data <- hazard_data()
-  root <- hazard_study(data)
-  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root), hazard_set_path(root, "ac.rds"))
-  i <- c(which(data$dead == 1L)[[1L]], which(data$dead == 0L)[[1L]])
-  data$dead[i] <- data$dead[rev(i)]
-  datasets <- hvtiRutilities::study_dir("datasets", root)
-  utils::write.csv(data, file.path(datasets, "built.csv"), row.names = FALSE)
-  suppressWarnings(suppressMessages(withr::with_dir(root, hvtiRutilities::update_manifest(dataset = "study"))))
-  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
-  saveRDS(built, file.path(datasets, "imputed_mean.rds"))
-  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
-    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named", kind = "combined",
-    parents = "study"
-  )))
-  hazard_save(list(deterministic = list(ok = TRUE)), hazard_lineage(root, dataset = "imputed_mean"),
-              hazard_set_path(root, "hz.rds"))
-  expect_error(hazard_downstream("hp", root), "The data the ac job read have changed since it ran", fixed = TRUE)
-})
-
-test_that("hp stops when hz's mean-imputed data were registered again after hz ran", {
-  root <- hp_mean_chain()
-  hz <- hazard_lineage(root, dataset = "imputed_mean")
-  hz$data[[1L]]$sha256 <- strrep("0", 64L)
-  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
-  expect_error(hazard_downstream("hp", root), "The data the hz job read have changed since it ran", fixed = TRUE)
 })
 
 test_that("hp names an ac.rds saved before the data contract, rather than calling the rows different", {
@@ -306,18 +141,6 @@ test_that("hz's convergence table keeps its rows when a fit leaves a field out",
   expect_false(any(grepl("not reported", out, fixed = TRUE)))
 })
 
-# ---- hz's fits, run as a render runs them --------------------------------------
-
-test_that("hz passes hazard() no control element it ignores (#172)", {
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  skip_if_not_installed("numDeriv")
-  withr::local_package("TemporalHazard")
-  withr::local_package("hvtiRutilities")
-  env <- hz_fit_run()
-  expect_true(all(c("fit_det", "probe_ll", "fit_nc") %in% ls(env)))
-  expect_false(any(grepl("with no effect", env$.warnings, fixed = TRUE)))
-})
-
 test_that("hz's start probes move only the free parameters (#169)", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
   withr::local_package("TemporalHazard")
@@ -329,26 +152,6 @@ test_that("hz's start probes move only the free parameters (#169)", {
   # Every free position does move, so the probes still test the starting point.
   free_cols <- env$probes[, env$free, drop = FALSE]
   expect_true(all(apply(free_cols, 2L, function(x) length(unique(x)) == 3L)))
-})
-
-test_that("hz's start probes hold every shape a fixed = \"shapes\" phase fixes (#169)", {
-  # hzr_phase() expands the "shapes" shorthand into the phase's shape names when
-  # the phase is built (since at least TemporalHazard 1.2.8, the floor hz checks),
-  # so `held` sees names, never the literal. Raised by Codex on #256; this holds
-  # that expansion to account should it ever stop.
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  withr::local_package("TemporalHazard")
-  env <- hz_probe_env()
-  env$phases <- list(
-    early = hzr_phase("cdf", t_half = 1, nu = 1, m = 1, fixed = "shapes"),
-    late  = hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1, fixed = "shapes")
-  )
-  env$theta_names <- hzr_theta_names(env$phases)
-  utils::capture.output(hazard_run("hz", "edit-multistart", env))
-  expect_identical(env$theta_names[env$free], c("early.log_mu", "late.log_mu"))
-  held <- env$theta_names[!env$free]
-  at <- match(held, env$theta_names)
-  expect_identical(unname(env$probes[, at]), matrix(env$theta0[at], 3L, length(at), byrow = TRUE))
 })
 
 test_that("hz stops on a start probe that moves a fixed parameter (#169)", {
@@ -363,84 +166,6 @@ test_that("hz stops on a start probe that moves a fixed parameter (#169)", {
   expect_false(identical(edited, chunk))
   expect_error(eval(parse(text = edited), env),
                "A probe moves a fixed parameter \\(late\\.log_tau, late\\.gamma, late\\.alpha\\)")
-})
-
-# ---- #175: a time of zero or below stops ac and hz at the cohort ---------------
-
-test_that("ac keeps a time of zero and stops on a negative time, naming the fix (#175)", {
-  withr::local_package("hvtiRutilities")
-  clean <- hazard_data()
-  zero <- clean
-  zero$iv_dead[1:3] <- 0
-  negative <- clean
-  negative$iv_dead[4] <- -0.1
-  # A death on the day of operation is data, not an error: hz fits it on (0, one day].
-  env <- expect_counts_warning(cohort_run("ac", zero))
-  expect_identical(env$cc$n, nrow(zero))
-  err <- expect_counts_warning(expect_error(cohort_run("ac", negative), "iv_dead has 1 negative time\\(s\\)"))
-  expect_match(conditionMessage(err), "Correct them in the dataset build")
-})
-
-test_that("hz stops on a censored time of zero or a negative time, and keeps an event at zero (#175)", {
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  withr::local_package("TemporalHazard")
-  withr::local_package("hvtiRutilities")
-  clean <- hazard_data()
-  expect_identical(cohort_run("hz", clean)$cc$n, nrow(clean))
-  censored <- clean
-  censored$iv_dead[which(clean$dead == 0)[1:2]] <- 0
-  negative <- clean
-  negative$iv_dead[4] <- -0.1
-  err <- expect_counts_warning(
-    expect_error(cohort_run("hz", censored), "iv_dead has 2 censored time\\(s\\) of exactly zero and 0 negative")
-  )
-  expect_match(conditionMessage(err), "Correct them in the dataset build")
-  expect_counts_warning(
-    expect_error(cohort_run("hz", negative), "iv_dead has 0 censored time\\(s\\) of exactly zero and 1 negative")
-  )
-  # A death at zero is not an error: hz fits it on (0, ONE_DAY] and says so (test-time-zero.R).
-  events <- clean
-  events$iv_dead[which(clean$dead == 1)[1:2]] <- 0
-  expect_counts_warning(expect_warning(env <- cohort_run("hz", events), "2 event\\(s\\) at a iv_dead of exactly zero"))
-  expect_identical(sum(env$.zero), 2L)
-})
-
-test_that("ZERO_EVENT_TIME fits an event at zero as an exact event there, and the report says either way", {
-  # The 2026-12-07 review: interval censoring stays the default, a study choice can bypass it as
-  # the SAS jobs hard-coded a death on the table, and the report shows a warning a reader cannot miss.
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  withr::local_package("TemporalHazard")
-  withr::local_package("hvtiRutilities")
-  clean <- hazard_data()
-  at_zero <- which(clean$dead == 1)[1:2]
-  events <- clean
-  events$iv_dead[at_zero] <- 0
-  run <- function(data, choices = list()) {
-    root <- hazard_study(data)
-    env <- hazard_env(root)
-    cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
-    expected <- list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored))
-    hazard_run("hz", c("set", "edit-study-choices"), env, c(expected, choices))
-    env$.out <- utils::capture.output(hazard_run("hz", c("tbl-data", "tbl-cohort", "zero-time-notice"), env))
-    env
-  }
-  half_day <- 0.5 / 365.2425
-  expect_counts_warning(expect_warning(env <- run(events, list(ZERO_EVENT_TIME = half_day)), "moved to ZERO_EVENT_TIME"))
-  expect_false(any(env$.zero))
-  expect_identical(env$.zero_n, 2L)
-  expect_equal(env$d$iv_dead[env$d$iv_dead < 1 / 365.2425 & env$d$dead == 1], rep(half_day, 2))
-  expect_true(any(grepl("callout-warning", env$.out, fixed = TRUE)))
-  expect_true(any(grepl("they are moved to `ZERO_EVENT_TIME`", env$.out, fixed = TRUE)))
-  # The default fits them on (0, ONE_DAY], and the callout names the choice that changes it.
-  expect_counts_warning(expect_warning(env <- run(events), "2 event\\(s\\) at a iv_dead of exactly zero"))
-  expect_identical(sum(env$.zero), 2L)
-  expect_true(any(grepl("set `ZERO_EVENT_TIME` in the study choices", env$.out, fixed = TRUE)))
-  # No event at zero, no callout.
-  env <- run(clean)
-  expect_identical(env$.zero_n, 0L)
-  expect_false(any(grepl("callout-warning", env$.out, fixed = TRUE)))
-  # More than a day is not a time of zero.
-  expect_counts_warning(expect_error(run(events, list(ZERO_EVENT_TIME = 2 / 365.2425)), "ZERO_EVENT_TIME must be NULL"))
 })
 
 test_that("hm's stage 1 holds every shape of each phase (rollup review, 1.2.6)", {
@@ -729,17 +454,6 @@ test_that("hz compares the reported model with an alternative, by half the chi-s
   expect_false(grepl("preferred", out, fixed = TRUE))
 })
 
-test_that("hz's expected counts are optional, as ac's are, and still stop an unreconciled cohort when given", {
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  withr::local_package("TemporalHazard")
-  withr::local_package("hvtiRutilities")
-  env <- hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = NULL))
-  expect_null(env$EXPECTED)
-  expect_identical(env$cc$n, nrow(hazard_data()))
-  bad <- list(n = 1L, n_events = 1L, n_censored = 0L)
-  expect_error(hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = bad)), "cohort gate")
-})
-
 test_that("hz's phase-share table says so rather than stopping when the fit reports no shares", {
   skip_on_cran()
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
@@ -789,44 +503,6 @@ test_that(".hm_pass_dataset() says which data a pass fits, and warns off the dat
   expect_match(.hm_pass_dataset("first", "imputed_mean", NULL), "This pass fits `imputed_mean`", fixed = TRUE)
   expect_error(.hm_pass_dataset("final", "built", c("a", "b")), "IMPUTED must name one registered dataset")
   expect_error(.hm_pass_dataset("final", "built", NA_character_), "or be NULL")
-})
-
-test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
-  # The hm workflow plan (2026-12-08): hm is one job rendered as a first pass, a
-  # check pass after bh, and a final pass, and only the final pass writes the
-  # hm.rds that the hs jobs read.
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
-  skip_if_not_installed("hvtiRlifetables")
-  withr::local_package("TemporalHazard")
-  withr::local_package("hvtiRutilities")
-  withr::local_package("hvtiRlifetables")
-  local_child_chunks()
-  data <- hazard_data()
-  root <- hazard_study(data)
-  # hm in an environment of its own: hs-setup, run after it, flattens COVARIATES.
-  env <- hazard_chain_run(root, data, hm_env = new.env(parent = globalenv()))
-  final <- hazard_set_path(root, "hm.rds")
-  expect_identical(readRDS(final)$pass, "final")
-  before <- tools::md5sum(final)
-  for (pass in c("first", "check")) {
-    env$PASS <- pass
-    out <- utils::capture.output(suppressWarnings(
-      hazard_run("hm", c("pass", "pass-data", "edit-fit", "edit-reported", "tbl-calibration", "selection", "save"), env)
-    ))
-    # The chain's hz fits the dataset "study", so each of these passes warns that it is not on imputed_mean.
-    expect_true(any(grepl("This pass fits `study`, not `imputed_mean`", out, fixed = TRUE)))
-    if (pass == "first") {
-      expect_true(any(grepl("not run", out, fixed = TRUE)))
-    } else {
-      expect_true(any(grepl("Not in this pass: the selection runner's screen", out, fixed = TRUE)))
-      expect_false(env$.sel_used)
-    }
-    saved <- readRDS(hazard_set_path(root, paste0("hm-", pass, ".rds")))
-    expect_identical(saved$pass, pass)
-    expect_true(any(grepl(paste0("It saves `hm-", pass, ".rds`"), out, fixed = TRUE)))
-    expect_true(any(grepl("read only the final pass's `hm.rds`", out, fixed = TRUE)))
-    expect_identical(tools::md5sum(final), before)
-  }
 })
 
 test_that(".bh_ranking() keeps the frequency table's ranking columns, and refuses one without them", {
@@ -888,6 +564,331 @@ test_that(".check_selection_hz() refuses an hm-selection.rds screened on another
   expect_error(.check_selection_hz(read_it, utils::modifyList(hz, list(path = "estimates/dead-rf/hz.rds"))),
                "was not screened on this hz.rds")
   expect_error(.check_selection_hz(list(artifacts = list()), hz), "was not screened on this hz.rds")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("hm, hp and hs rebuild hz's rows and take its TIME and EVENT", {
+  data <- hazard_data()
+  root <- hazard_study(data)
+  hazard_upstream(root, hazard_lineage(root, where = quote(age >= 18), time = "iv_dead", event = "dead"))
+  for (prefix in names(downstream_reads)) {
+    env <- hazard_downstream(prefix, root)
+    expect_identical(env$d$ccfid, data$ccfid[data$age >= 18], info = prefix)
+    expect_identical(env$TIME, "iv_dead", info = prefix)
+    expect_identical(env$EVENT, "dead", info = prefix)
+    expect_identical(attr(env$job_data$record, "selection")$where, "age >= 18", info = prefix)
+  }
+})
+
+test_that("a downstream WHERE, TIME or EVENT that differs from hz's stops the job, naming both", {
+  root <- hazard_study()
+  hazard_upstream(root, hazard_lineage(root, where = quote(age >= 18)))
+  for (prefix in names(downstream_reads)) {
+    expect_error(hazard_downstream(prefix, root, list(WHERE = quote(age >= 65))),
+                 "WHERE here \\(age >= 65\\) differs from the upstream job's \\(age >= 18\\)", info = prefix)
+    expect_error(hazard_downstream(prefix, root, list(TIME = "iv_other")),
+                 "TIME here \\(iv_other\\) differs from the upstream job's \\(iv_dead\\)", info = prefix)
+    expect_error(hazard_downstream(prefix, root, list(EVENT = "other")),
+                 "EVENT here \\(other\\) differs from the upstream job's \\(dead\\)", info = prefix)
+    # Set to the upstream value, a setting only confirms it.
+    expect_silent(hazard_downstream(prefix, root, list(WHERE = quote(age >= 18), TIME = "iv_dead")))
+  }
+})
+
+test_that("a downstream job stops on an upstream fit saved before the data contract", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  lineage$selection <- NULL
+  hazard_upstream(root, lineage)
+  for (prefix in names(downstream_reads)) {
+    expect_error(hazard_downstream(prefix, root), "predates the data contract", info = prefix)
+  }
+})
+
+test_that("a downstream job passes on the upstream counts and stops on others, naming both", {
+  data <- hazard_data()
+  root <- hazard_study(data)
+  lineage <- hazard_lineage(root, where = quote(age >= 18))
+  cc <- hvtiRutilities::cohort_counts(data[data$age >= 18, ], event_col = "dead", time_col = "iv_dead")
+  expect_identical(lineage$cohort, cc)
+  hazard_upstream(root, lineage)
+  for (prefix in names(hazard_cohort_gates)) {
+    env <- expect_no_error(hazard_cohort_gate(prefix, root))
+    if (prefix != "hp") expect_identical(env$cc, cc, info = prefix)
+  }
+  # Same rows, but upstream counted one more event: the data changed under it.
+  lineage$cohort$n_events <- cc$n_events + 1L
+  lineage$cohort$n_censored <- cc$n_censored - 1L
+  hazard_upstream(root, lineage)
+  for (prefix in names(hazard_cohort_gates)) {
+    err <- expect_error(hazard_cohort_gate(prefix, root), info = prefix)
+    msg <- conditionMessage(err)
+    expect_match(msg, paste0("The upstream job \\(", if (prefix == "hs-setup") "hm" else "hz", "\\.rds\\)"), info = prefix)
+    expect_match(msg, sprintf("counted N=%d / events=%d / censored=%d", cc$n, cc$n_events + 1L, cc$n_censored - 1L),
+                 fixed = TRUE, info = prefix)
+    expect_match(msg, sprintf("this job counts N=%d / events=%d / censored=%d", cc$n, cc$n_events, cc$n_censored),
+                 fixed = TRUE, info = prefix)
+  }
+})
+
+test_that("a downstream job stops on an upstream fit that records no counts", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  lineage$cohort <- list(n = lineage$cohort$n)
+  hazard_upstream(root, lineage)
+  for (prefix in names(hazard_cohort_gates)) {
+    expect_error(hazard_cohort_gate(prefix, root), "records no cohort counts", info = prefix)
+  }
+})
+
+test_that("a downstream job stops on saved counts that are not whole and non-negative", {
+  # as.integer() truncates, so a saved n of 3.7 used to pass against a count of 3.
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  bad <- list(fraction = lineage$cohort$n + 0.7, infinite = Inf, negative = -1)
+  for (kind in names(bad)) {
+    broken <- lineage
+    broken$cohort$n <- bad[[kind]]
+    hazard_upstream(root, broken)
+    for (prefix in names(hazard_cohort_gates)) {
+      expect_error(hazard_cohort_gate(prefix, root), "not whole, non-negative numbers \\(n\\)",
+                   info = paste(prefix, kind))
+    }
+  }
+})
+
+test_that("hp takes ac on the built data beside hz on the mean-imputed data made from it", {
+  root <- hp_mean_chain()
+  env <- hazard_downstream("hp", root)
+  expect_identical(env$.ac_hz_data, "derived")
+  expect_identical(attr(env$job_data$record, "selection")$dataset, "imputed_mean")
+  expect_identical(nrow(env$d), nrow(hazard_data()))
+})
+
+test_that("hp stops when hz's dataset records no dataset it was made from", {
+  root <- hp_mean_chain(parents = NULL)
+  expect_error(hazard_downstream("hp", root), "which records no dataset it was made from", fixed = TRUE)
+})
+
+test_that("hp stops when hz's dataset was made from another dataset than ac read", {
+  data <- hazard_data()
+  root <- hp_mean_chain()
+  utils::write.csv(data, file.path(hvtiRutilities::study_dir("datasets", root), "other.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "other.csv", dataset = "other",
+                                                                  role = "named")))
+  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root, dataset = "other"),
+              hazard_set_path(root, "ac.rds"))
+  expect_error(hazard_downstream("hp", root), "ac read `other`, and hz read `imputed_mean`, which was made from `built`",
+               fixed = TRUE)
+})
+
+test_that("hp stops when the mean-imputed data changed an outcome, though the counts agree", {
+  # One death and one censored patient trade outcomes: the counts, rows and
+  # patients all match, and only the row check sees it.
+  swap <- function(d) {
+    i <- c(which(d$dead == 1L)[[1L]], which(d$dead == 0L)[[1L]])
+    d$dead[i] <- d$dead[rev(i)]
+    d
+  }
+  root <- hp_mean_chain(alter = swap)
+  err <- expect_error(hazard_downstream("hp", root), "do not hold the same patients with the same iv_dead and dead")
+  ids <- as.character(hazard_data()$ccfid)
+  expect_false(any(vapply(ids, grepl, logical(1L), conditionMessage(err), fixed = TRUE)))
+})
+
+test_that("hp stops when the built data changed after ac ran, though the patients and counts agree", {
+  # ac's life table is saved; then the built data are rebuilt with one death
+  # and one censored patient trading outcomes and registered again, and the
+  # mean-imputed data are made from the new version for hz. Both current reads
+  # agree with each other, so only the check against ac.rds's record sees it.
+  data <- hazard_data()
+  root <- hazard_study(data)
+  hazard_save(list(overall = data.frame(time = 1)), hazard_lineage(root), hazard_set_path(root, "ac.rds"))
+  i <- c(which(data$dead == 1L)[[1L]], which(data$dead == 0L)[[1L]])
+  data$dead[i] <- data$dead[rev(i)]
+  datasets <- hvtiRutilities::study_dir("datasets", root)
+  utils::write.csv(data, file.path(datasets, "built.csv"), row.names = FALSE)
+  suppressWarnings(suppressMessages(withr::with_dir(root, hvtiRutilities::update_manifest(dataset = "study"))))
+  built <- read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")$data
+  saveRDS(built, file.path(datasets, "imputed_mean.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(
+    root = root, file = "imputed_mean.rds", dataset = "imputed_mean", role = "named", kind = "combined",
+    parents = "study"
+  )))
+  hazard_save(list(deterministic = list(ok = TRUE)), hazard_lineage(root, dataset = "imputed_mean"),
+              hazard_set_path(root, "hz.rds"))
+  expect_error(hazard_downstream("hp", root), "The data the ac job read have changed since it ran", fixed = TRUE)
+})
+
+test_that("hp stops when hz's mean-imputed data were registered again after hz ran", {
+  root <- hp_mean_chain()
+  hz <- hazard_lineage(root, dataset = "imputed_mean")
+  hz$data[[1L]]$sha256 <- strrep("0", 64L)
+  hazard_save(list(deterministic = list(ok = TRUE)), hz, hazard_set_path(root, "hz.rds"))
+  expect_error(hazard_downstream("hp", root), "The data the hz job read have changed since it ran", fixed = TRUE)
+})
+
+# ---- hz's fits, run as a render runs them --------------------------------------
+
+test_that("hz passes hazard() no control element it ignores (#172)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("numDeriv")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run()
+  expect_true(all(c("fit_det", "probe_ll", "fit_nc") %in% ls(env)))
+  expect_false(any(grepl("with no effect", env$.warnings, fixed = TRUE)))
+})
+
+test_that("hz's start probes hold every shape a fixed = \"shapes\" phase fixes (#169)", {
+  # hzr_phase() expands the "shapes" shorthand into the phase's shape names when
+  # the phase is built (since at least TemporalHazard 1.2.8, the floor hz checks),
+  # so `held` sees names, never the literal. Raised by Codex on #256; this holds
+  # that expansion to account should it ever stop.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  env <- hz_probe_env()
+  env$phases <- list(
+    early = hzr_phase("cdf", t_half = 1, nu = 1, m = 1, fixed = "shapes"),
+    late  = hzr_phase("g3", tau = 1, gamma = 1, alpha = 1, eta = 1, fixed = "shapes")
+  )
+  env$theta_names <- hzr_theta_names(env$phases)
+  utils::capture.output(hazard_run("hz", "edit-multistart", env))
+  expect_identical(env$theta_names[env$free], c("early.log_mu", "late.log_mu"))
+  held <- env$theta_names[!env$free]
+  at <- match(held, env$theta_names)
+  expect_identical(unname(env$probes[, at]), matrix(env$theta0[at], 3L, length(at), byrow = TRUE))
+})
+
+# ---- #175: a time of zero or below stops ac and hz at the cohort ---------------
+
+test_that("ac keeps a time of zero and stops on a negative time, naming the fix (#175)", {
+  withr::local_package("hvtiRutilities")
+  clean <- hazard_data()
+  zero <- clean
+  zero$iv_dead[1:3] <- 0
+  negative <- clean
+  negative$iv_dead[4] <- -0.1
+  # A death on the day of operation is data, not an error: hz fits it on (0, one day].
+  env <- expect_counts_warning(cohort_run("ac", zero))
+  expect_identical(env$cc$n, nrow(zero))
+  err <- expect_counts_warning(expect_error(cohort_run("ac", negative), "iv_dead has 1 negative time\\(s\\)"))
+  expect_match(conditionMessage(err), "Correct them in the dataset build")
+})
+
+test_that("hz stops on a censored time of zero or a negative time, and keeps an event at zero (#175)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  clean <- hazard_data()
+  expect_identical(cohort_run("hz", clean)$cc$n, nrow(clean))
+  censored <- clean
+  censored$iv_dead[which(clean$dead == 0)[1:2]] <- 0
+  negative <- clean
+  negative$iv_dead[4] <- -0.1
+  err <- expect_counts_warning(
+    expect_error(cohort_run("hz", censored), "iv_dead has 2 censored time\\(s\\) of exactly zero and 0 negative")
+  )
+  expect_match(conditionMessage(err), "Correct them in the dataset build")
+  expect_counts_warning(
+    expect_error(cohort_run("hz", negative), "iv_dead has 0 censored time\\(s\\) of exactly zero and 1 negative")
+  )
+  # A death at zero is not an error: hz fits it on (0, ONE_DAY] and says so (test-time-zero.R).
+  events <- clean
+  events$iv_dead[which(clean$dead == 1)[1:2]] <- 0
+  expect_counts_warning(expect_warning(env <- cohort_run("hz", events), "2 event\\(s\\) at a iv_dead of exactly zero"))
+  expect_identical(sum(env$.zero), 2L)
+})
+
+test_that("ZERO_EVENT_TIME fits an event at zero as an exact event there, and the report says either way", {
+  # The 2026-12-07 review: interval censoring stays the default, a study choice can bypass it as
+  # the SAS jobs hard-coded a death on the table, and the report shows a warning a reader cannot miss.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  clean <- hazard_data()
+  at_zero <- which(clean$dead == 1)[1:2]
+  events <- clean
+  events$iv_dead[at_zero] <- 0
+  run <- function(data, choices = list()) {
+    root <- hazard_study(data)
+    env <- hazard_env(root)
+    cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
+    expected <- list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored))
+    hazard_run("hz", c("set", "edit-study-choices"), env, c(expected, choices))
+    env$.out <- utils::capture.output(hazard_run("hz", c("tbl-data", "tbl-cohort", "zero-time-notice"), env))
+    env
+  }
+  half_day <- 0.5 / 365.2425
+  expect_counts_warning(expect_warning(env <- run(events, list(ZERO_EVENT_TIME = half_day)), "moved to ZERO_EVENT_TIME"))
+  expect_false(any(env$.zero))
+  expect_identical(env$.zero_n, 2L)
+  expect_equal(env$d$iv_dead[env$d$iv_dead < 1 / 365.2425 & env$d$dead == 1], rep(half_day, 2))
+  expect_true(any(grepl("callout-warning", env$.out, fixed = TRUE)))
+  expect_true(any(grepl("they are moved to `ZERO_EVENT_TIME`", env$.out, fixed = TRUE)))
+  # The default fits them on (0, ONE_DAY], and the callout names the choice that changes it.
+  expect_counts_warning(expect_warning(env <- run(events), "2 event\\(s\\) at a iv_dead of exactly zero"))
+  expect_identical(sum(env$.zero), 2L)
+  expect_true(any(grepl("set `ZERO_EVENT_TIME` in the study choices", env$.out, fixed = TRUE)))
+  # No event at zero, no callout.
+  env <- run(clean)
+  expect_identical(env$.zero_n, 0L)
+  expect_false(any(grepl("callout-warning", env$.out, fixed = TRUE)))
+  # More than a day is not a time of zero.
+  expect_counts_warning(expect_error(run(events, list(ZERO_EVENT_TIME = 2 / 365.2425)), "ZERO_EVENT_TIME must be NULL"))
+})
+
+test_that("hz's expected counts are optional, as ac's are, and still stop an unreconciled cohort when given", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  env <- hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = NULL))
+  expect_null(env$EXPECTED)
+  expect_identical(env$cc$n, nrow(hazard_data()))
+  bad <- list(n = 1L, n_events = 1L, n_censored = 0L)
+  expect_error(hz_fit_run(last = "tbl-cohort", choices = list(EXPECTED = bad)), "cohort gate")
+})
+
+test_that("hm's first and check passes save files of their own and leave the final hm.rds alone", {
+  # The hm workflow plan (2026-12-08): hm is one job rendered as a first pass, a
+  # check pass after bh, and a final pass, and only the final pass writes the
+  # hm.rds that the hs jobs read.
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  skip_if_not_installed("hvtiRlifetables")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  withr::local_package("hvtiRlifetables")
+  local_child_chunks()
+  data <- hazard_data()
+  root <- hazard_study(data)
+  # hm in an environment of its own: hs-setup, run after it, flattens COVARIATES.
+  env <- hazard_chain_run(root, data, hm_env = new.env(parent = globalenv()))
+  final <- hazard_set_path(root, "hm.rds")
+  expect_identical(readRDS(final)$pass, "final")
+  before <- tools::md5sum(final)
+  for (pass in c("first", "check")) {
+    env$PASS <- pass
+    out <- utils::capture.output(suppressWarnings(
+      hazard_run("hm", c("pass", "pass-data", "edit-fit", "edit-reported", "tbl-calibration", "selection", "save"), env)
+    ))
+    # The chain's hz fits the dataset "study", so each of these passes warns that it is not on imputed_mean.
+    expect_true(any(grepl("This pass fits `study`, not `imputed_mean`", out, fixed = TRUE)))
+    if (pass == "first") {
+      expect_true(any(grepl("not run", out, fixed = TRUE)))
+    } else {
+      expect_true(any(grepl("Not in this pass: the selection runner's screen", out, fixed = TRUE)))
+      expect_false(env$.sel_used)
+    }
+    saved <- readRDS(hazard_set_path(root, paste0("hm-", pass, ".rds")))
+    expect_identical(saved$pass, pass)
+    expect_true(any(grepl(paste0("It saves `hm-", pass, ".rds`"), out, fixed = TRUE)))
+    expect_true(any(grepl("read only the final pass's `hm.rds`", out, fixed = TRUE)))
+    expect_identical(tools::md5sum(final), before)
+  }
 })
 
 test_that("hm's check pass prints bh's ranking beside its covariates, and refuses one from other rows", {

@@ -1,7 +1,3 @@
-# One of the slowest files in a CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(),
-# to keep R CMD check --as-cran under CRAN's 10-minute budget.
-testthat::skip_on_cran()
-
 # The hp converter reads a PROC HAZPRED job's prediction grids through
 # TemporalHazard's own SAS translator. Every SAS job here is synthetic and
 # written by the test.
@@ -42,6 +38,63 @@ hazpred <- function(grid, inhaz = "est.hzdead", options = "") {
   c(paste0("proc hazpred data=", grid, " inhaz=", inhaz, " out=p_", grid, options, ";"), "  time years;", "run;")
 }
 two_grids <- c("libname est '../estimates';", reporting_grid, plotting_grid, hazpred("predict"), hazpred("plot"))
+
+test_that("hp evaluates a grid with nothing but the grid functions in reach", {
+  grid <- function(body) str2lang(paste0("G <- local({ G <- data.frame(row.names = 1L); ", body, "; G })"))
+  expect_equal(.hp_eval_grid(grid("G$time <- exp(log(2))"))$time, 2)
+  marker <- withr::local_tempfile()
+  writeLines("kept", marker)
+  expect_null(.hp_eval_grid(grid(sprintf("file.remove(%s); G$time <- 1", deparse(marker)))))
+  expect_true(file.exists(marker))
+  expect_null(.hp_eval_grid(grid("G$time <- Sys.getenv('HOME')")))
+  expect_null(.hp_eval_grid(grid("G$time <- base::exp(1)")))
+  # A warning fails the grid, even one whose result still reads as numbers.
+  expect_null(.hp_eval_grid(grid("G <- data.frame(time = c(1, 2, 3) + c(1, 2))")))
+  expect_null(.hp_eval_grid(grid("G$time <- log(-1)")))
+})
+
+test_that("hp calls only an evenly log-spaced grid of 100 points or more a plotting grid", {
+  expect_true(.hp_log_spaced(exp(seq(-8, log(5), length.out = 1000))))
+  expect_false(.hp_log_spaced(exp(seq(-8, log(5), length.out = 99))))
+  expect_false(.hp_log_spaced(seq(0.01, 10, length.out = 1000)))
+})
+
+# Review findings: values in the fit's units, and each line reported once, where it belongs.
+hp_lines <- function(section) as.integer(sub("^- line=([0-9]+);.*$", "\\1", grep("^- line=[0-9]+;", section, value = TRUE)))
+
+# The survival and hazard figures an hp job draws with the house %PLOT macro.
+hp_plots <- function(axisx = "axisx order=(0 to 15 by 5), minor=none, end;", x = "years") {
+  c("%kaplan(in=built, interval=iv_dead, event=dead, out=km);",
+    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 100 by 20), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=ssurviv, end;"),
+    "  tuple set=km, x=iv_dead, y=cum_surv, ebar=1, end;", ");",
+    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 10 by 2), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=hazard, end;"), ");")
+}
+
+hp_choices <- function(lines) {
+  env <- new.env(parent = baseenv())
+  for (name in c("hp-x-axis", "hp-haz-y-max")) eval(parse(text = hp_region(lines, name)), env)
+  env
+}
+
+test_that("hp reads the time axis and the hazard axis's top from the %PLOT calls", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, hp_plots()))
+  env <- hp_choices(out$job)
+  expect_identical(env$X_MAX, 15)
+  expect_identical(env$X_BREAKS, c(0, 5, 10, 15))
+  expect_identical(env$HAZ_Y_MAX, 10)
+  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-x-axis"))))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "CI_TIMES", fixed = TRUE)
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
 
 test_that("hp migrates the reporting grid and the plotting horizon from PROC HAZPRED's grids", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
@@ -170,29 +223,6 @@ test_that("hp migrates nothing without TemporalHazard 1.3.1", {
   expect_true(any(grepl("^- line=2; .*Outside the prediction grids", hp_section(out$report, "Unresolved"))))
 })
 
-test_that("hp evaluates a grid with nothing but the grid functions in reach", {
-  grid <- function(body) str2lang(paste0("G <- local({ G <- data.frame(row.names = 1L); ", body, "; G })"))
-  expect_equal(.hp_eval_grid(grid("G$time <- exp(log(2))"))$time, 2)
-  marker <- withr::local_tempfile()
-  writeLines("kept", marker)
-  expect_null(.hp_eval_grid(grid(sprintf("file.remove(%s); G$time <- 1", deparse(marker)))))
-  expect_true(file.exists(marker))
-  expect_null(.hp_eval_grid(grid("G$time <- Sys.getenv('HOME')")))
-  expect_null(.hp_eval_grid(grid("G$time <- base::exp(1)")))
-  # A warning fails the grid, even one whose result still reads as numbers.
-  expect_null(.hp_eval_grid(grid("G <- data.frame(time = c(1, 2, 3) + c(1, 2))")))
-  expect_null(.hp_eval_grid(grid("G$time <- log(-1)")))
-})
-
-test_that("hp calls only an evenly log-spaced grid of 100 points or more a plotting grid", {
-  expect_true(.hp_log_spaced(exp(seq(-8, log(5), length.out = 1000))))
-  expect_false(.hp_log_spaced(exp(seq(-8, log(5), length.out = 99))))
-  expect_false(.hp_log_spaced(seq(0.01, 10, length.out = 1000)))
-})
-
-# Review findings: values in the fit's units, and each line reported once, where it belongs.
-hp_lines <- function(section) as.integer(sub("^- line=([0-9]+);.*$", "\\1", grep("^- line=[0-9]+;", section, value = TRUE)))
-
 test_that("hp does not take t_max from a grid whose times are rescaled", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   months <- sub("years=exp\\(ln_t\\);", "months=exp(ln_t)*12;", plotting_grid)
@@ -281,35 +311,6 @@ test_that("CLIMITS= marks the confidence level as CLEVEL= does", {
   expect_true(any(grepl("^# EDIT: the SAS job's PROC HAZPRED set CLIMITS=", clevel)))
   expect_true(any(startsWith(clevel, "CLEVEL <- 0.68268948")))
   expect_true(any(grepl("HAZPRED's CLIMITS= is not migrated", hp_section(out$report, "Unresolved"), fixed = TRUE)))
-})
-
-# The survival and hazard figures an hp job draws with the house %PLOT macro.
-hp_plots <- function(axisx = "axisx order=(0 to 15 by 5), minor=none, end;", x = "years") {
-  c("%kaplan(in=built, interval=iv_dead, event=dead, out=km);",
-    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
-    "  axisy order=(0 to 100 by 20), end;",
-    paste0("  tuple set=p_plot, x=", x, ", y=ssurviv, end;"),
-    "  tuple set=km, x=iv_dead, y=cum_surv, ebar=1, end;", ");",
-    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
-    "  axisy order=(0 to 10 by 2), end;",
-    paste0("  tuple set=p_plot, x=", x, ", y=hazard, end;"), ");")
-}
-
-hp_choices <- function(lines) {
-  env <- new.env(parent = baseenv())
-  for (name in c("hp-x-axis", "hp-haz-y-max")) eval(parse(text = hp_region(lines, name)), env)
-  env
-}
-
-test_that("hp reads the time axis and the hazard axis's top from the %PLOT calls", {
-  skip_if_not_installed("TemporalHazard", "1.3.1")
-  out <- hp_migrate(c(two_grids, hp_plots()))
-  env <- hp_choices(out$job)
-  expect_identical(env$X_MAX, 15)
-  expect_identical(env$X_BREAKS, c(0, 5, 10, 15))
-  expect_identical(env$HAZ_Y_MAX, 10)
-  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-x-axis"))))
-  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "CI_TIMES", fixed = TRUE)
 })
 
 test_that("hp leaves the time axis alone when it is not in years or the calls disagree", {
