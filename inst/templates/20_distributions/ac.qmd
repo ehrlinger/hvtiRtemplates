@@ -1372,9 +1372,9 @@ if (!is.null(CASE_WEIGHT)) .analyzed <- .analyzed & ac_data[[CASE_WEIGHT]] > 0
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   "%s was estimated by the Kaplan-Meier method%s, with %s%% confidence limits, from %d patients with %d events.",
-  .outcome, if (is.null(CASE_WEIGHT)) "" else {
-    sprintf(", each patient weighted by %s (the limits read each weight as that many patients)", CASE_WEIGHT)
-  },
+  .outcome,
+  if (is.null(CASE_WEIGHT)) "" else sprintf(", each patient weighted by %s (the limits read each weight as that many patients)",
+                                            CASE_WEIGHT),
   format(round(100 * CLEVEL, 1)), .n, .events
 ))
 ```
