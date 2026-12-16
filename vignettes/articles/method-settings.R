@@ -35,16 +35,22 @@ method_settings <- function(prefix, qualifier) {
     note <- comments$text[comments$line1 > top & comments$line1 < first]
     # migrate_job()'s region markers are for the converter, not the reader.
     note <- note[!grepl("^#\\s*MIGRATE-(BEGIN|END)\\b", note)]
-    # A heading comment above the EDIT: line, as "# Calibration horizon." above "# EDIT: calibration horizon.", says
-    # the same thing twice. When the heading restates the EDIT: line, the heading goes; when the EDIT: line is one
-    # short line, such as "# EDIT: selection settings from the SAS job.", it goes. A longer EDIT: block keeps both.
+    # A comment above the EDIT: line is a heading. A heading set off by an empty "#" line introduces a whole block,
+    # such as "# The survival and hazard figures, ...", and goes. One that says what the EDIT: line says, as
+    # "# Calibration horizon." above "# EDIT: calibration horizon.", goes too, judged by the words they share. Otherwise
+    # a one-line, short EDIT:, such as "# EDIT: selection settings from the SAS job.", goes and the heading stays. A
+    # longer EDIT: block keeps both.
     edit <- grep("^#\\s*EDIT:", note)
     if (length(edit) && edit[[1L]] > 1L) {
       e <- edit[[1L]]
-      words <- function(x) trimws(gsub("[^a-z0-9]+", " ", tolower(sub("^#\\s*(EDIT:)?", "", x))))
+      words <- function(x) {
+        unique(strsplit(trimws(gsub("[^a-z0-9]+", " ", tolower(sub("^#\\s*(EDIT:)?", "", x)))), " ")[[1L]])
+      }
       heading <- words(paste(note[seq_len(e - 1L)], collapse = " "))
+      said <- words(note[[e]])
+      shared <- length(intersect(heading, said)) / length(union(heading, said))
       one_line <- e == length(note) || grepl("^#\\s*EDIT:", note[[e + 1L]])
-      if (startsWith(words(note[[e]]), heading)) {
+      if (grepl("^#\\s*$", note[[e - 1L]]) || shared >= 0.5) {
         note <- note[e:length(note)]
       } else if (one_line && nchar(note[[e]]) < 60L && !grepl(":\\s*$", note[[e]])) {
         note <- note[-e]

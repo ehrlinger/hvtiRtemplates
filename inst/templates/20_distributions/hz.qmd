@@ -1880,8 +1880,7 @@ the checks to make before `hp` or `hm` reads this fit. The bands are 68%, one
 standard error either side. On the survival figure the band is the Kaplan-Meier
 estimate's own; on the cumulative hazard it is the parametric fit's. The fit is
 adequate where the steps stay near the solid curve and inside the band. Where
-they leave it, the phase whose
-share rises there is the one to look at.
+they leave it, the phase whose share rises there is the one to look at.
 
 ```{r}
 #| label: fig-fit
