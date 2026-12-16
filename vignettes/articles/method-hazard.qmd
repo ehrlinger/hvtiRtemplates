@@ -1,0 +1,319 @@
+---
+title: "Hazard: what the ac, hz, hm, hp and hs templates do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Seven templates make up a parametric hazard analysis. `ac` is the Kaplan-Meier life table, the data before any model.
+`hz` fits the shape of the hazard as a sum of phases, `hm` adds risk factors on that shape, and `hp` draws the fit over
+the life table. The three `hs` jobs turn an `hm` model into numbers for patients: `hs-setup` at fixed horizons against
+the general population, `hs-concordance` through each treatment group's model, and `hs-score` segment by segment.
+The fits use the TemporalHazard package, and the reports lay out its results as PROC HAZARD's listing does.
+
+This article is about what each job computes and how to read its report. [The hazard pipeline](pipeline-hazard.html)
+covers the order to run them, what each reads from the one before, and why every job after `hz` analyzes the patients
+`hz` analyzed.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The multiphase idea in four steps
+
+A multiphase model writes the cumulative hazard as a sum: each phase is a rate times a shape over time, and the phases
+add (TemporalHazard's `hzr_phase()` help page). Step through it on 12 made-up patients with 7 deaths. The two shapes are
+illustrative, chosen to be easy to read. They are not TemporalHazard's parameterization. A real report warns before a
+number that could point to one patient goes in a manuscript: `ac`, `hz` and `hp` flag counts of 1 to 4, fewer than 5
+at risk and extreme follow-up times; `hm` and the `hs` jobs do not, so check their counts yourself.
+
+```{=html}
+<style>
+.hzx{--hi:#c2410c;--lo:#1d4ed8;--on:#fff;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
+  align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .hzx{--hi:#fb923c;--lo:#7aa2ff;--on:#111}
+@media(max-width:800px){.hzx{grid-template-columns:minmax(0,1fr)}}
+.hzx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.hzx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.hzx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.hzx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.hzx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.hzx svg{width:100%;height:auto;display:block}
+.hzx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="hzx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="hzx-plot" viewBox="0 0 720 460" role="img" aria-label="The cumulative hazard of 12 made-up patients as Nelson-Aalen steps, with an early and a late phase drawn over them."></svg>
+<figcaption id="hzx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its four steps are the data (Nelson-Aalen steps reaching 1.42 by 7
+years, from 7 deaths in 12 patients), an early phase 0.40 &times; (1 &minus; e<sup>&minus;t/0.15</sup>) that levels off at 0.40,
+a late phase 1.04 &times; (t/7)<sup>3</sup> added to it, and conservation of events: the patients expect 4.16 deaths from
+the early phase and 2.84 from the late, 7.00 in all, the 7 observed.</p></noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.hzx'),svg=document.getElementById('hzx-plot'),cap=document.getElementById('hzx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// [years, died]: four deaths early, three late, five censored.
+const P=[[.05,1],[.10,1],[.20,1],[.35,1],[1,0],[2,0],[3,0],[4,1],[5,0],[5.2,1],[6.1,1],[7,0]];
+const fE=t=>1-Math.exp(-t/.15),fL=t=>(t/7)**3,muE=.4;
+const D=P.filter(p=>p[1]).length,sE=P.reduce((s,p)=>s+fE(p[0]),0),sL=P.reduce((s,p)=>s+fL(p[0]),0);
+const eE=muE*sE,muL=(D-eE)/sL,eL=muL*sL,HE=t=>muE*fE(t),HL=t=>muL*fL(t);
+let NA=[[0,0]],h=0,n=P.length;P.forEach(p=>{if(p[1]){h+=1/n;NA.push([p[0],h])}n--});
+const f=v=>v.toFixed(2),X=t=>80+t*80,Y=v=>400-v*220;
+const S=[
+['The data','<b>The data come first.</b> 12 patients, 7 deaths: four in the first months, three from 4 years on. The Nelson-Aalen estimate steps up at each death by one over the number still at risk, and reaches '+f(h)+' by 7 years. Its shape, steep early, flat, then steep again, is what <code>ac</code>\'s cumulative-hazard views show and what <code>hz</code> fits.','Steps: the Nelson-Aalen cumulative hazard. Filled dots: deaths; open: censored.','Nelson-Aalen steps for 12 made-up patients, rising to '+f(h)+' by 7 years.'],
+['Early phase','<b>An early phase rises fast and levels off.</b> Here it is '+f(muE)+' &times; (1 &minus; e<sup>&minus;t/0.15</sup>): a bounded shape times a rate. Its cumulative hazard stops rising, so the hazard it adds fades. It follows the early steps and misses everything after 4 years.','Orange: the early phase alone.','Early phase rising to '+f(muE)+' and then flat; it misses the late deaths.'],
+['Late phase','<b>A late phase is added to it.</b> Here it is '+f(muL)+' &times; (t/7)<sup>3</sup>, which is near zero early and rises without bound. The model is the sum, '+f(HE(7)+HL(7))+' at 7 years against the steps\' '+f(h)+'. Where a curve leaves the steps, the phase that carries the hazard there is the one to question.','Orange: early phase. Blue: late phase. Solid: their sum, the model.','Early and late phases and their sum, which follows the steps to '+f(HE(7)+HL(7))+' at 7 years.'],
+['Conservation','<b>Conservation of events: expected equals observed.</b> A patient\'s expected deaths are the model\'s cumulative hazard at the end of their own follow-up; the cohort\'s are the sum. The early phase expects '+f(eE)+', the late '+f(eL)+', '+f(eE+eL)+' in all, the '+D+' observed. The late rate, '+f(muL)+', was not chosen: it was solved from that equation, as a conserved fit solves one rate from the others. The early rate was set by hand for this toy.','Bars: expected deaths by phase against the deaths observed.','Expected deaths: early '+f(eE)+', late '+f(eL)+', total '+f(eE+eL)+', against '+D+' observed.']
+];
+let k=0;
+bar.innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+function path(g){let d='';for(let t=0;t<=7.0001;t+=.02)d+=(d?'L':'M')+X(t).toFixed(1)+','+Y(g(t)).toFixed(1);return d}
+function draw(){
+ let o=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(7.5)}" y2="${Y(0)}" stroke="currentColor"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(1.6)}" stroke="currentColor"/>`;
+ for(let t=0;t<=7;t++)o+=`<text x="${X(t)}" y="${Y(0)+20}" text-anchor="middle" font-size="13" fill="currentColor">${t}</text>`;
+ [0,.5,1,1.5].forEach(v=>{o+=`<text x="${X(0)-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="currentColor">${v}</text>`});
+ o+=`<text x="${X(3.75)}" y="448" text-anchor="middle" font-size="14" fill="currentColor">Years</text><text x="24" y="${Y(.8)}" text-anchor="middle" font-size="14" fill="currentColor" transform="rotate(-90 24 ${Y(.8)})">Cumulative hazard</text>`;
+ let d='M'+X(0)+','+Y(0);NA.slice(1).forEach(r=>{d+='H'+X(r[0])+'V'+Y(r[1])});d+='H'+X(7);
+ o+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" opacity="${k?.5:1}"/>`;
+ P.forEach(p=>{o+=p[1]?`<circle cx="${X(p[0])}" cy="${Y(0)-8}" r="4.5" fill="currentColor"/>`:`<circle cx="${X(p[0])}" cy="${Y(0)-8}" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/>`});
+ if(k>=1)o+=`<path d="${path(HE)}" fill="none" stroke="var(--hi)" stroke-width="2.5" stroke-dasharray="${k>=2?'7 5':'0'}"/>`;
+ if(k>=2)o+=`<path d="${path(HL)}" fill="none" stroke="var(--lo)" stroke-width="2.5" stroke-dasharray="7 5"/><path d="${path(t=>HE(t)+HL(t))}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+ if(k===3){
+  const B=v=>v*36,x0=110,y1=70,y2=110;
+  o+=`<rect x="${x0}" y="${y1}" width="${B(eE)}" height="26" fill="var(--hi)" opacity=".8"/><rect x="${x0+B(eE)}" y="${y1}" width="${B(eL)}" height="26" fill="var(--lo)" opacity=".8"/>`;
+  o+=`<text x="${x0+B(eE)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="var(--on)">early ${f(eE)}</text><text x="${x0+B(eE)+B(eL)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="var(--on)">late ${f(eL)}</text>`;
+  o+=`<text x="${x0+B(D)+8}" y="${y1+18}" font-size="13" fill="currentColor">expected ${f(eE+eL)}</text>`;
+  o+=`<rect x="${x0}" y="${y2}" width="${B(D)}" height="26" fill="currentColor" opacity=".35"/><text x="${x0+B(D)+8}" y="${y2+18}" font-size="13" fill="currentColor">observed ${D}</text>`;
+ }
+ svg.innerHTML=o;say.innerHTML=S[k][1];cap.textContent=S[k][2];svg.setAttribute('aria-label',S[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+In TemporalHazard an early phase is type `"cdf"`, a bounded shape whose hazard peaks early and decays; a constant phase
+adds a flat rate; a late phase is type `"g3"`, the original HAZARD late phase, whose cumulative hazard is unbounded.
+Each phase's rate carries its covariates in `hm`. `hz` asks for conservation of events (`conserve = TRUE`) and
+reports which rate it solved; `hm` fits without it. `WEIGHT` is the SAS job's event weight, as PROC HAZARD applies it:
+an event row weighs its `WEIGHT` and a censored row weighs 1, so it is not a case weight, and `hp` stops on a fit
+weighted by `WEIGHT` or `CASE_WEIGHT`, because the life table it draws over counts each event once.
+
+## ac: the data before any model
+
+`ac` is the counterpart of the SAS `%KAPLAN` macro: the product-limit life table, survival and patients at risk at the
+reporting horizons, the strata compared, and the figures. It saves `ac.rds`, the life table `hp` draws over the fit.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The data read, the patients analyzed, events and censored, the event's `PROC FREQ` with missing values, and follow-up | Counts that match the SAS reference when `EXPECTED` is set |
+| Derived strata | Any grouping the job makes, checked against the variable it came from | Ranges that do not overlap and ascend with the level |
+| Estimation, Overall | The overall life table; survival and patients at risk at each horizon | Blank survival past the end of follow-up is correct, not missing |
+| Stratified | A life table per stratum, and the log-rank, Wilcoxon and `-2Log(LR)` tests | Curves that cross late on few patients: censor at a horizon before testing |
+| Figures | The survival curve and four cumulative-hazard views, then the manuscript figure with patients at risk | Bends in the views: where the early and late phases meet |
+| Exploration | Curve and table pairs, switched off and saved nowhere | A subgroup to report gets its own job |
+
+**The limits are 68%, not 95%.** `life_table()` defaults to `conf_level = 0.68268948`, one standard error either side, as
+`%KAPLAN` does.
+
+**The four views are for choosing phases.** They are the cumulative hazard against time and their natural logs. On the
+log-log view, drawn with equal units on both axes, a Weibull stretch is a straight line whose slope is its shape. Where
+the slope changes is where one phase hands over to the next.
+
+## hz: choosing the shape
+
+`hz` fits the model with no covariates and saves `hz.rds`. **It chooses the shape.** A shape held fixed here takes a
+canonical value only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. Most of the report checks that the reported fit is
+the best one the model allows, and that the model has the phases the data need.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The rows fitted and the event counts | The counts typed in `EXPECTED`, matched |
+| Model | The phases, and the position and name of each parameter in `theta` | Which shapes are free and which held |
+| Starting values, Response | `theta0`, by default `"curve"`: read off the cumulative hazard, with a figure of the curve and the straight edge it was read from and a table of what was read. Or the SAS job's estimates, or neutral starts. The response as one row per patient, or start/stop rows with `START`, and its events checked against the cohort's | The figure: check it before trusting the starts. The events in the response matching the cohort's |
+| Fit 1, Model Specifications | The reported fit from `theta0`, and PROC HAZARD's table of each parameter's start | `Yes #`: the rate conservation solves |
+| Fit 1 again | The same model refitted from its own estimates | The same log-likelihood in a few evaluations; higher means Fit 1 stopped short |
+| Fit 2 | Three probes: from `theta0`, every free parameter up 0.5, and down 0.5 | `vs_reported` zero; positive means re-seed from that probe |
+| Is every phase used? | The largest share of the cumulative hazard each phase carries at any observed time | A phase under `SHARE_MIN` everywhere has left the model: refit without it |
+| Would another phase help, or one fewer? | Off until `ALT_PHASES` names an alternative; then both fits, their log-likelihoods and AIC | A likelihood ratio when the models differ by one constant phase, AIC otherwise |
+| Fit 3 | The fit without conservation, and each fit started from the other's estimates | `expected_minus_observed` a fraction of an event; whether a gap is the constraint or a second optimum |
+| Estimates | The Parameter Estimate Summary, the Estimates for Model Parameters, and the covariance and correlation | Shapes the data determine; `rcond` |
+| Fit against the data | Parametric survival over the Kaplan-Meier estimate and its 68% band; the cumulative hazard with the fit's 68% band over Nelson-Aalen; the hazard itself; then log scales, phase by phase, and observed against expected events | Steps near the fit and inside the fit's band; a phase that accounts for almost no events |
+| Nomogram | Survival and hazard at each horizon with 68% limits | Horizons past follow-up are left out, not extrapolated |
+
+**`theta` is positional, and the scales are not uniform.** The late phase logs `mu` and `tau` but carries `gamma`,
+`alpha` and `eta` as they are. Wrapping the wrong element in `log()` gives a fit, not an error. `hz_theta()` builds
+`theta0` from the SAS names on the natural scale and takes the order out of the author's hands.
+
+**A P value on a log-scale shape tests its size against 1.** For `E3 = Ln(|Nu|)` it asks whether `|NU|` differs from 1,
+not whether `NU` differs from 0. Read it for whether the data determine the shape.
+
+**The standard errors of a shape can be loose while the curve is not.** Under a near-singular Hessian the marginal
+standard errors on weakly identified shapes are unstable, yet `se(S(t))` can be well determined. Report the survival
+curve and its band, from `hp`, as the quantity a clinician uses.
+
+**A SAS hazard fit is always three-phase.** A phase that is absent sits there at zero. Here a phase at zero is not
+harmless: its rate sits on a boundary and the other phases' standard errors degrade, so it is removed instead.
+
+**A missing phase shows only in the figures.** The fit converges and spreads the hazard over the phases it has. Look
+for a curve that leaves the Kaplan-Meier band late, for a missing constant phase, or early, for a missing early one.
+
+## hm: risk factors on the chosen shape
+
+`hm` starts each shape at the estimate `hz` reached, whatever number that is, and holds it there through selection,
+spending its fits on the covariates.
+Each phase's rate carries its own covariates, so a factor can raise early risk and not late. It runs in passes, set by
+`PASS`: first on the mean-imputed data, a check pass with `bh`'s ranking beside it, and a final pass pooled over the
+multiply imputed copies. Each pass saves its own file; the final pass's `hm.rds` is the one the `hs` jobs read.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The rows `hz` fitted, rebuilt from `hz.rds` | It stops if the rows differ |
+| Covariates | The blocks read from the SAS job, each column's storage and conversion, and pairs correlated 0.90 or more | Every `Remove` and `Check` dealt with; pairs at 0.99 are one variable |
+| Phases | The `hz` estimates every shape enters at | |
+| Fitting | Stage 1 with the shapes held, stage 2 with them freed, and the change in each covariate | Whether freeing the shapes gains anything, and costs the covariance |
+| Pooling the imputations | The final pass's Rubin's rules pool, per imputation and pooled, with `fmi` | A large `fmi`: an estimate the imputation moves |
+| Estimates | Model Specifications, hazard ratios per interquartile range, the PROC HAZARD tables, and the variables not in the model | A small p in the last table is a variable the model may have missed |
+| `bh`'s ranking beside the model | How often the bootstrap screen selected each candidate, by phase | It informs `COVARIATES`; it does not set them |
+| Selection | The runner's stepwise path, by score (Q) statistic, at the SAS job's entry and stay levels | `SLENTRY` and `SLSTAY` equal to the SAS job's |
+| Calibration | Observed against expected events in ten groups of predicted risk at `DECILE_TIME`, with the overall chi-square | A group where the two part: a region of risk the model gets wrong |
+
+**Two stages, because one lands in the wrong place.** Fitting the shapes and many covariates together from a neutral start
+can reach the wrong optimum and still report `converged = TRUE`. Stage 1 holds the shapes, stage 2 frees them from stage
+1. Report stage 2 when it has a standard error for every free parameter and a positive definite Hessian; report stage 1
+when freeing gains almost nothing and loses the covariance. The render stops if the reported fit has a free parameter
+with no standard error.
+
+**`hzr_stepwise()`'s defaults are not SAS's.** It enters at 0.3 and stays at 0.2, against a typical `sle = 0.1` and
+`sls = 0.07`. The runner sets the SAS levels; check them in the Selection section.
+
+**A mean-imputed yes/no column can read 0.714.** That is the cohort's share, filled in where a value was missing, and its
+`ms_*` flag is a covariate too. The job turns such columns back into numbers, because a factor would make "imputed" a
+category of its own.
+
+## hp: the fit drawn over the life table
+
+`hp` reads `ac.rds` and `hz.rds` and recomputes neither, so the figure cannot disagree with its sources.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Upstream | The two artifacts, their lineage checked against each other and the datasets against the manifest | Both from the same rows, time and event |
+| Prediction grids | The sparse reporting grid and the dense, log-spaced plotting grid, then a table of the end of follow-up against each grid's longest horizon, with the patients still at risk | A grid flagged as extrapolating: past the end of follow-up the curve is the model's, not the data's. A linear plotting grid under-resolves the early phase |
+| Predictions | The two settings that must be right, and do not error when wrong | `CLEVEL` and the logit limits, below |
+| Nomogram | Survival and hazard with limits at each horizon, then survival in percent | The coverage, labeled |
+| What these confidence limits are worth | Why the band holds when the shapes' standard errors do not | |
+| Figures | Parametric survival over the Kaplan-Meier estimate, and the hazard, each with 68% limits dashed | Steps along the curve; the early peak and the late rise |
+| Phase decomposition | Each phase's cumulative hazard and the total | The phase that carries each stretch of follow-up |
+
+**Two settings are wrong silently.** `CLEVEL` is 0.68268948, one standard error, as the SAS `HAZPRED` source uses, and
+a 95% band on the same fit, measured on the template's grid, is 1.97 times as wide. Survival limits are formed on the
+logit scale, which `predict()` must be told: its default is log-log. Label the coverage wherever the numbers go.
+
+**Decomposition is of the cumulative hazard only.** Per-phase survival does not add, and the SAS figure's per-phase
+instantaneous hazards have no equivalent here.
+
+## hs-setup, hs-concordance and hs-score: predictions for patients
+
+None refits the model; each reads `hm.rds`.
+
+| Job and section | What it shows | What to look for |
+|---|---|---|
+| `hs-setup`, Cohort and model | The rows `hz` read, and the model | It stops on a start/stop model: that is `hs-score` |
+| `hs-setup`, Predictions | Predicted survival by horizon across the cohort; each patient's, with 68% limits, is saved for the plotting jobs | Horizons in `TIME`'s units: 30 days in years is 30/365.2425 |
+| `hs-setup`, Expected population survival | Each patient matched by age, sex and race to a US life table; the cohort's average against the population's | A ratio below 1: worse than the matched population. A comparison, not a test |
+| `hs-concordance`, Models, Horizon and support | Each treatment group's model, and patients outside each model's fitted range | `HORIZON` and `TAU` within every model's follow-up |
+| `hs-concordance`, Predictions | Every patient through every group's model at `HORIZON` | How far each comparison reaches past its data |
+| `hs-concordance`, Observed against expected | Deaths observed against the model's expected, O/E with an exact interval and the one-sample log-rank test | A p-value only where `INDEPENDENT` names the model and no row matches its fit |
+| `hs-concordance`, Decision | Optional: best-predicted treatment against treatment received | "Optimal" only where the 68% limits separate |
+| `hs-score`, Scores | Each segment scored at its own start: `scr_haz` and `scr_mort`, in percent | `scr_mort` is 0 at time zero by definition; use `scr_haz` there |
+
+**`hs-setup`'s `VINTAGE` has no default, on purpose.** The SAS macro took the vintage in force on its run date, and that
+moved twice with no signal. Name a vintage, and name the non-white stratum by what `us_lifetable_vintages()` says it
+means, not by its letter code.
+
+**The observed against expected test needs a model fitted on other patients.** A model fitted on the same deaths has
+learned them, so its expected deaths are pulled toward the observed and the p-value has no valid reference. The job
+cannot prove independence; `INDEPENDENT` is the author's statement of it. The model's own uncertainty is not in the test,
+and a large p-value from a small group is no detected departure, not agreement.
+
+## Reading a new hazard analysis
+
+1. `ac`, *Cohort*: the patients and events, matched to the reference.
+2. `ac`'s cumulative-hazard views: how many phases the bends suggest, and where.
+3. `hz`, *Fit 1 again* and *Fit 2*: the reported fit is the best one the start reaches.
+4. *Is every phase used?*, and the alternative model if a phase is in doubt.
+5. *Fit against the data*: the steps inside the band from the first event to the last.
+6. *Fit 3*: how much conservation is doing.
+7. `hm`, *Fitting*: which stage is reported, and why.
+8. *Calibration*: observed against expected across the groups of risk.
+9. `hp`: the figure, with its 68% coverage in the caption.
+10. The `hs` job the question needs, at horizons in the right units.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship. The tables list the
+upper-case settings. Each job's lower-case choices are described in the job itself: `ac`'s `grid` and `labs`, `hz`'s
+`phases` and `theta0`, and `hp`'s `years` and `t_max`.
+
+### ac
+
+```{r}
+#| label: settings-ac
+knitr::kable(method_settings("ac", NULL), row.names = FALSE)
+```
+
+### hz
+
+```{r}
+#| label: settings-hz
+knitr::kable(method_settings("hz", NULL), row.names = FALSE)
+```
+
+### hm
+
+```{r}
+#| label: settings-hm
+knitr::kable(method_settings("hm", NULL), row.names = FALSE)
+```
+
+### hp
+
+```{r}
+#| label: settings-hp
+knitr::kable(method_settings("hp", NULL), row.names = FALSE)
+```
+
+### hs-setup
+
+```{r}
+#| label: settings-hs-setup
+knitr::kable(method_settings("hs", "setup"), row.names = FALSE)
+```
+
+### hs-concordance
+
+```{r}
+#| label: settings-hs-concordance
+knitr::kable(method_settings("hs", "concordance"), row.names = FALSE)
+```
+
+### hs-score
+
+```{r}
+#| label: settings-hs-score
+knitr::kable(method_settings("hs", "score"), row.names = FALSE)
+```

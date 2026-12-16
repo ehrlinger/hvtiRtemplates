@@ -44,6 +44,11 @@ shape at the estimate `hz` reached, whatever number that is, and spends its fits
 on the covariates: which transform of each candidate enters, and whether it is
 significant.
 
+**More.** The package site's article on the hazard templates says what each
+section of this report shows, why the fit has two stages, and how to read the
+calibration:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 ⚠️ **Before you render this job, run its selection runner.** `add_job()` wrote
 `hm.<subject>.<type>.runner.R` beside this file. The order is:
 
@@ -188,7 +193,6 @@ IMPUTED <- "imputed_mi"
 # EDIT: SAS job and macro holding covariate blocks. NULL for a study with no
 # SAS job, which then lists COVARIATES per phase in the edit-covariates chunk.
 SAS_JOB   <- c("analyses", "hm.dead.sas")
-
 SAS_MACRO <- "^\\s*%macro\\s+model\\s*;"
 # MIGRATE-END: hm-sas
 
@@ -204,9 +208,7 @@ SHAPE_PARAMS <- c("early.log_mu", "early.log_t_half", "early.nu", "early.m",
 # MIGRATE-BEGIN: hm-selection
 # EDIT: selection settings from the SAS job.
 SLENTRY   <- 0.1     # SAS sle=
-
 SLSTAY    <- 0.07    # SAS sls=
-
 MAX_STEPS <- 50      # SAS maxsteps=
 # MIGRATE-END: hm-selection
 
