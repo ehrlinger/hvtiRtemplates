@@ -161,6 +161,11 @@ by counting assertions: revert the code and confirm the new tests go red.
   snapshot diff rather than accepting it reflexively.
 - **This repo holds templates only.** The SAS macro corpus was removed on 2026-08-14 and
   lives in `~/Documents/macro.library`. Do not reintroduce it here.
+- **Every job `add_job()` scaffolds carries a stamp:** `<!-- hvtiRtemplates: <template> <version>
+  sha256:<hash> -->`, the hash of the template text it was copied from. `upgrade_job()` finds a
+  job's base by that hash in `inst/extdata/template-history.rds`, so never write a job without the
+  stamp, and rebuild the archive at every bump. The rest of the family follows this rule for any
+  file it copies into a study for the analyst to edit.
 
 ## Template naming
 
