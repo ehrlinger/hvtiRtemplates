@@ -40,6 +40,10 @@ the learning rate and the size of the trees. It saves the fit for the
 `nb-boostmtree_explain` job in the same set, which reports importance, partial
 effects and patients' trajectories and never fits.
 
+**More.** The package site's article on boosted multivariate trees steps through residuals, small steps and the
+stopping point with a worked example, and says what to look for in each section of this report:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
