@@ -577,14 +577,19 @@ test_that("the echo checks flag an outlying last echo and every small echo count
   expect_identical(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env2)), character())
 })
 
-# TRUE when any of `values` appears as a whole number in the page's visible text: scripts, styles and embedded
-# images left out, and a match bounded by anything but a digit or a point. The run record's JSON sits in a
-# script and carries the render's duration and every package version, so a bare substring search for "7.8"
-# found "duration_seconds":7.8 or 17.8 on a slow runner, and fails at random.
-shows_number <- function(html, values) {
-  text <- gsub("<[^>]+>", " ", gsub("(?is)<(script|style)\\b.*?</\\1>", " ", gsub("data:[^\"')]+", "", html), perl = TRUE))
-  pattern <- paste0("(?<![0-9.])(", paste(gsub(".", "\\.", values, fixed = TRUE), collapse = "|"), ")(?![0-9])")
-  grepl(pattern, text, perl = TRUE)
+# Where any of `values` appears as a whole number in the page, trailing zeros allowed ("7.80"), with about 40
+# characters on each side; empty when none does. The whole markup is searched, attributes and every script
+# included, so a value inside an htmlwidget's or a table's JSON is found. Only two parts are left out: embedded
+# images, and the run record (<script id="hvti-provenance">), whose JSON carries the render's duration and every
+# package version. A bare substring search for "7.8" found "duration_seconds":7.8 or 17.8 there on a slow
+# runner, and failed at random.
+number_hits <- function(html, values) {
+  page <- gsub("data:[^\"')]+", "", html)
+  page <- gsub("(?is)<script[^>]*id=\"hvti-provenance\"[^>]*>.*?</script>", " ", page, perl = TRUE)
+  pattern <- paste0("(?<![0-9.])(", paste(gsub(".", "\\.", values, fixed = TRUE), collapse = "|"), ")0*(?![0-9])")
+  at <- gregexpr(pattern, page, perl = TRUE)[[1L]]
+  if (at[[1L]] < 0L) return(character())
+  vapply(at, function(i) substr(page, i - 40L, i + 45L), character(1L))
 }
 
 test_that("an echo with a negative interval and follow-up past the close date reach their tables and the notice", {
@@ -631,15 +636,20 @@ test_that("an echo with a negative interval and follow-up past the close date re
   page <- gsub("data:[^\"')]+", "", html)
   for (bad in c("Z9Q7", "3.14159", "3.1416", "7.777")) expect_false(grepl(bad, page, fixed = TRUE), info = bad)
   # 7.777 years is planted too, for its rounded forms, which are looked for as whole numbers in what the reader sees.
-  expect_false(shows_number(html, c("7.78", "7.8")))
+  hits <- number_hits(html, c("7.78", "7.8"))
+  expect_length(hits, 0L)
+  if (length(hits)) fail(paste("Rounded planted value in the page:", paste(hits, collapse = " | ")))
 })
 
-test_that("the rounded-value guard finds a number the reader sees, and not one inside another or in the run record", {
-  expect_true(shows_number("<p>Last echo 7.8 years</p>", c("7.78", "7.8")))
-  expect_true(shows_number("<td>7.78</td>", c("7.78", "7.8")))
-  expect_false(shows_number("<td>17.8</td><td>27.85</td><td>7.85</td><td>1.7.8</td>", c("7.78", "7.8")))
-  expect_false(shows_number("<script type=\"application/json\">{\"duration_seconds\":7.8}</script>", "7.8"))
-  expect_false(shows_number("<style>.a{width:7.8px}</style><p>none</p>", "7.8"))
+test_that("the rounded-value guard finds a whole number anywhere but the run record, and names what it found", {
+  expect_length(number_hits("<p>Last echo 7.8 years</p>", c("7.78", "7.8")), 1L)
+  expect_length(number_hits("<td>7.78</td><td>7.80</td>", c("7.78", "7.8")), 2L)
+  expect_length(number_hits("<td title=\"7.8\">x</td>", "7.8"), 1L)
+  expect_length(number_hits("<script type=\"application/json\">{\"x\":7.8}</script>", "7.8"), 1L)
+  expect_length(number_hits("<td>17.8</td><td>27.85</td><td>7.85</td><td>1.7.8</td>", c("7.78", "7.8")), 0L)
+  expect_length(number_hits(paste0("<script type=\"application/json\" id=\"hvti-provenance\">",
+                                   "{\"duration_seconds\":7.8}</script>"), "7.8"), 0L)
+  expect_match(number_hits("<p>Last echo 7.8 years</p>", "7.8"), "Last echo 7.8 years", fixed = TRUE)
 })
 
 test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped ones cannot hide an outlier", {
