@@ -683,7 +683,8 @@ fades, or the reverse, is a finding about timing.
 **Warning signs.** Reading the order below the first predictor or two; it moves with the seed. Reading a missing value
 as unimportant; see the note on NA below the table.
 
-**Method.** VarPro importance, computed separately at each point of follow-up. The method article explains it.
+**Method.** VarPro importance, computed separately at each point of follow-up. The VarPro method article explains
+how it is built.
 :::
 ```
 
