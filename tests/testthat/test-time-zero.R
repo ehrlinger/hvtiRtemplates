@@ -68,8 +68,8 @@ test_that("hz and hm fit deaths at time zero on (0, one day], say so, and run th
   }
   withCallingHandlers(utils::capture.output(
     hazard_run("hz", c("tbl-data", "tbl-cohort", "death-censoring", "tbl-phases", "edit-start", "edit-response",
-                       "tbl-response-check", "guard", "fit-deterministic", "noconserve", "tbl-conservation-binding",
-                       "save"), env)
+                       "tbl-response-check", "start-curve-read", "guard", "fit-deterministic", "noconserve",
+                       "tbl-conservation-binding", "save"), env)
   ), warning = keep)
   expect_true(any(grepl("^3 event\\(s\\) at a iv_dead of exactly zero are fitted as interval-censored", warned)))
   # Nothing dropped: the three deaths are in the fit as (0, one day] rows.
@@ -194,6 +194,21 @@ shape_b_run <- function(src, labels, .local_envir = parent.frame()) {
   list(env = env, root = root)
 }
 
+test_that("under Shape B, theta0 <- \"curve\" keeps the neutral start and prints no curve start (#843)", {
+  skip_on_cran()
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  local_child_chunks()
+  withr::local_pdf(NULL)
+  run <- shape_b_run(shape_b_src(), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response",
+                                      "tbl-response-check", "start-curve-read", "fig-start-curve", "tbl-start-reading",
+                                      "start-curve-line"))
+  expect_null(run$env$start_reading)
+  expect_identical(run$env$theta0_specified,
+                   hvtiRtemplates:::.hm_model_start(run$env$phases)[run$env$theta_names])
+})
+
 test_that("hz under Shape B with events at time zero conserves on each row's bounds, and hm refuses it", {
   skip_on_cran()
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.8")
@@ -202,7 +217,7 @@ test_that("hz under Shape B with events at time zero conserves on each row's bou
   withr::local_package("hvtiRutilities")
   local_child_chunks()
   run <- shape_b_run(shape_b_src(), c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response",
-                                      "tbl-response-check", "guard", "fit-deterministic", "noconserve",
+                                      "tbl-response-check", "start-curve-read", "guard", "fit-deterministic", "noconserve",
                                       "tbl-conservation-binding", "save"))
   env <- run$env
   # Shape B's response stands: no time column, its own bounds, the two zero-time events on (0, ONE_DAY].
@@ -236,8 +251,8 @@ test_that("hz stops when Shape B leaves an event at time zero with an upper boun
 # hp draws its empirical curve from TIME and EVENT, which under Shape B are each
 # interval's upper bound and whether an event was found there. ac.rds is a stand-in
 # on the same rows; hp reads it before the guard and never draws it here.
-hz_save_labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
-                    "fit-deterministic", "noconserve", "tbl-conservation-binding", "save")
+hz_save_labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+                    "start-curve-read", "guard", "fit-deterministic", "noconserve", "tbl-conservation-binding", "save")
 
 hp_on_root <- function(root) {
   # Its lineage counts the two zero times again, and says so; hz already has.

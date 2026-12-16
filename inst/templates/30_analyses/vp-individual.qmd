@@ -125,8 +125,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# EDIT: or name the variables yourself. NULL takes the screen's selected set.
-# A variable with no gradient for any patient is listed below and not drawn.
+# EDIT: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable with no gradient for any patient is listed in the report and not
+# drawn.
 SHOW <- NULL
 
 # EDIT: the gradient scale. "local" measures each slope over the spread of the

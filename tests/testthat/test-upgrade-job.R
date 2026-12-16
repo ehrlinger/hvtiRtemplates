@@ -251,7 +251,7 @@ test_that("upgrade_job() keeps an hz job's phases and starting values", {
   lines <- c(lines[seq_len(at - 1L)],
              "phases <- list(", "  early = hzr_phase(\"cdf\", t_half = 0.2, nu = 1, m = 0, fixed = \"m\"),",
              "  constant = hzr_phase(\"constant\")", ")", lines[-seq_len(end)])
-  at <- grep("^theta0 <- hvtiRtemplates::", lines)
+  at <- grep("^theta0 <- \"curve\"$", lines)
   expect_length(at, 1L)
   end <- at + which(!grepl("^\\s", lines[-seq_len(at)]))[[1L]] - 1L
   lines <- c(lines[seq_len(at - 1L)], "theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.3, THALF = 0.2, MUC = 0.01)",
