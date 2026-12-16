@@ -58,7 +58,7 @@ const P=[{n:'P1',e:.7,d:1,h:.8},{n:'P2',e:1.8,d:1,h:.9},{n:'P3',e:3.1,d:0,h:.3},
   {n:'P5',e:6,d:0,h:.15},{n:'P6',e:5.2,d:0,h:.2}];
 const S=[
 ['Follow-up','<b>One row per interval.</b> Each patient\'s follow-up is split wherever a predictor changes. Here each bar is a whole history: a dot is a death, an open end is censoring.','Each bar is one patient\'s follow-up.'],
-['The grid','<b>The forest works on a grid of times</b> built from event times, with a constant hazard in each segment, predicted from the predictors at the segment\'s right end. Solid stretches reach their right end and have an out-of-bag hazard; hatched stretches end mid-segment and have none.','Solid: the forest gives a hazard. Hatched: it gives none.'],
+['The grid','<b>The forest works on a grid of times</b> chosen from the event times: about 50 by default, spaced so each segment holds at least 10 events. Only the death at a segment\'s right end sits on the grid; the rest fall inside it. The hazard is constant in a segment and predicted from the predictors at its right end. Solid stretches reach their right end and have an out-of-bag hazard; hatched stretches end mid-segment and have none.','g1 to g4 are other patients\' deaths, not drawn. Solid: the forest gives a hazard. Hatched: it gives none.'],
 ['Carry back','<b>The exit stretch is scored with the hazard of the segment before.</b> P1 leaves before the first grid time, so it has no earlier segment, no hazard at all, and cannot be ranked.','Green: the exit stretch, scored with the previous segment\'s hazard.'],
 ['Rank','<b>Counting starts at the first grid time.</b> Everyone in follow-up there has survived to it. They are ranked by hazard and cut into equal groups. P1\'s death, before the first grid time, is left out and reported.','Orange: higher-risk group. Blue: lower-risk group. Gray: before the first grid time, not counted.'],
 ['Expected vs observed','<b>Expected deaths are hazard times time at risk</b>, summed over a group from the first grid time. Higher group: 0.9 × 0.8 + 0.5 × 3.6 = 2.5 expected, 2 observed. Lower group: 0.3 × 2.1 + 0.2 × 4.2 + 0.15 × 5 = 2.2 expected, 0 observed.','Each group\'s expected deaths: its bars\' hazard times their length after the first grid time.']
@@ -145,7 +145,11 @@ the same windows. Each rule closes a way the comparison could mislead, or could 
 
 1. **The right-end rule.** The forest scores a segment from the predictors at its right end. A patient who
    dies or is censored partway through a segment never reaches it, so randomForestRHF gives that last
-   stretch no out-of-bag hazard.
+   stretch no out-of-bag hazard. The grid is built from event times but not from all of them: the templates
+   keep randomForestRHF's defaults, `ntime = 50` and `min.events.per.gap = 10`, so each segment holds at least
+   10 deaths and only the one at its right end lies on the grid. Most deaths therefore fall inside a segment.
+   A grid of every event time (`ntime = 0`) would put each death on a grid time, leaving only censored
+   patients mid-segment.
 2. **The exit stretch takes the hazard of the segment before.** Every death falls in such a stretch, so
    scoring it zero would make expected deaths read low. Scoring it with `predict()` on the last measured
    values was tried and rejected: `predict()` uses every tree, including those grown on the patient's own
