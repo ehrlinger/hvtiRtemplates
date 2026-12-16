@@ -20,3 +20,7 @@
   the patients, as an ATM weight does, widen them; the Methods sentence says so too. The life tables' total
   rows say "Weighted total", and a note says which numbers are weighted and which count patients. A fractional
   event's advice now matches what `%KAPLAN` counted with `RCENSOR=` left at 0: w on event rows, 1 on censored.
+* With `CASE_WEIGHT`, the small-count check counts the patients of positive weight at risk, as the horizon
+  table and the figure print them; it had counted the weight-0 patients too, and missed a small printed count.
+  The weighted note says how many patients of weight 0 the analysis leaves out, while the cohort and
+  follow-up tables count every patient.

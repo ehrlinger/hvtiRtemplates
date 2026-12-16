@@ -598,7 +598,7 @@ as_percent <- function(x) {
 
 # A life table for print, each stratum's rows ending on a row that totals its
 # events, so the sum can be checked against the counts above; with CASE_WEIGHT the
-# total is of weighted events, labelled so, and cannot be. Only the events are
+# total is of weighted events, labeled so, and cannot be. Only the events are
 # totalled: a total of n_censor would not match the censored count on a PEVENT=1
 # table, which leaves out patients censored after the last event. Cells become
 # text so the total row can say "Total"; kable() takes the "align" attribute.
@@ -637,12 +637,14 @@ with_event_totals <- function(x) {
 # The life tables leave out a row missing its time or its event, so the counts here do too.
 # Numbers at risk are counted where the report states them as the deliverable, the horizon tables
 # and the figure's row. A life table's own rows are not: every table runs out to its last patient.
+# With CASE_WEIGHT they count the patients of positive weight, as the horizon table and the figure print them.
 .fu_rows <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
 .fu_end <- max(as.numeric(ac_data[[TIME]][.fu_rows]), 0)
 .at_risk <- function(strata, column) {
   .times <- sort(unique(c(grid, risk_times(if (is.null(PLOT_MAX)) .fu_end else PLOT_MAX))))
   hvtiRtemplates:::.identifiability_counts(
-    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, weight_col = CASE_WEIGHT,
+                                  conf_level = CLEVEL)$n_risk,
     column, check = "at_risk"
   )
 }
@@ -688,10 +690,14 @@ knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
 #| label: weighted-note
 #| results: asis
 if (!is.null(CASE_WEIGHT)) {
+  .zero <- sum(ac_data[[CASE_WEIGHT]] == 0 & !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]]))
   cat("Each patient is weighted by ", CASE_WEIGHT, ". In the life tables the numbers at risk, events and censorings ",
       "are weighted sums, so each table's weighted total does not match the patient counts above. The numbers at ",
       "risk at the horizons and under the figures count patients. The confidence limits read each weight as that ",
-      "many patients, as SAS's %KAPLAN did.\n\n", sep = "")
+      "many patients, as SAS's %KAPLAN did.",
+      if (.zero > 0) paste0(" The cohort and follow-up tables count every patient; the ", .zero, " with a weight of 0 ",
+                            "count for nothing, and the life tables, horizons, figures and Methods leave them out."),
+      "\n\n", sep = "")
 }
 ```
 
@@ -1216,7 +1222,8 @@ explore_check <- function(data, by = NULL) {
   .times <- sort(unique(c(grid, risk_times(plot_max))))
   .at_risk <- function(strata, column) {
     hvtiRtemplates:::.identifiability_counts(
-      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, weight_col = CASE_WEIGHT,
+                                    conf_level = CLEVEL)$n_risk,
       column, check = "at_risk"
     )
   }

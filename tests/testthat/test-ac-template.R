@@ -995,3 +995,22 @@ test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives
   expect_equal(band$lower[!is.na(at)], lt$cl_lower[at[!is.na(at)]])
   expect_equal(band$upper[!is.na(at)], lt$cl_upper[at[!is.na(at)]])
 })
+
+test_that("a weighted job says the patients of weight 0 are left out of the analysis counts", {
+  skip_ac()
+  local_child_chunks()
+  withr::local_options(rlib_warning_verbosity = "quiet")
+  # Review of #844 at 2082d780: the cohort and follow-up tables count every patient, the analysis does not.
+  d <- ac_cohort()
+  d$w <- 1
+  d$w[1:3] <- 0
+  env <- ac_run(d, list(CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
+  note <- utils::capture.output(hazard_run("ac", "weighted-note", env))
+  expect_true(any(grepl("the 3 with a weight of 0 count for nothing", note, fixed = TRUE)))
+  analyzed <- !is.na(d$iv_dead) & !is.na(d$dead)
+  expect_match(hvtiRtemplates:::.run_state$methods$text, paste("from", sum(analyzed & d$w > 0), "patients"), fixed = TRUE)
+  # Without a zero weight the note says nothing of it.
+  d$w <- 1
+  env <- ac_run(d, list(CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
+  expect_false(any(grepl("weight of 0", utils::capture.output(hazard_run("ac", "weighted-note", env)), fixed = TRUE)))
+})
