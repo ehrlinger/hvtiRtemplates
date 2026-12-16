@@ -26,10 +26,31 @@
   key <- paste(seen$template, seen$version, seen$sha256)
   first <- !duplicated(key)
   index <- seen[first, c("template", "file", "version", "sha256")]
-  index$first <- as.vector(tapply(seen$date, key, min)[key[first]])
-  index$last <- as.vector(tapply(seen$date, key, max)[key[first]])
+  # The dates are git's ISO 8601 with the committer's offset, -04:00 in summer and -05:00 in winter, so they are
+  # compared as times: as strings, 2026-11-01T01:30:00-04:00 sorts after 2026-11-01T01:10:00-05:00, 40 minutes later.
+  when <- .iso_time(seen$date)
+  index$first <- seen$date[tapply(seq_along(key), key, function(i) i[which.min(when[i])])[key[first]]]
+  index$last <- seen$date[tapply(seq_along(key), key, function(i) i[which.max(when[i])])[key[first]]]
   rownames(index) <- NULL
   list(texts = texts, index = index)
+}
+
+# Seconds since the epoch for git's ISO 8601 dates, such as 2026-11-01T01:30:00-04:00, offset included. A bare
+# date, as the tests write, is read as midnight UTC.
+.iso_time <- function(x) {
+  stamp <- sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", sub("Z$", "+0000", x))
+  out <- as.numeric(as.POSIXct(stamp, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"))
+  bare <- is.na(out)
+  out[bare] <- as.numeric(as.POSIXct(x[bare], format = "%Y-%m-%d", tz = "UTC"))
+  out
+}
+
+# The commits build.R reads, in `order` (git's topological order of every commit to HEAD): those on any of the
+# first-parent paths given, HEAD's and main's up to where HEAD last merged it. main's own commits are not on HEAD's
+# first-parent path once a bump branch merges main in, and without them a text main served at the old version is
+# found only under the new one.
+.history_walk <- function(order, ...) {
+  order[order %in% unlist(list(...), use.names = FALSE)]
 }
 
 .history_state <- new.env(parent = emptyenv())
@@ -63,7 +84,7 @@
   ix <- history$index[history$index$template == template, , drop = FALSE]
   ix <- if (is.na(sha256)) ix[ix$version == version, , drop = FALSE] else ix[ix$sha256 == sha256, , drop = FALSE]
   ix <- ix[!duplicated(ix$sha256), , drop = FALSE]
-  ix <- ix[order(ix$first), , drop = FALSE]
+  ix <- ix[order(.iso_time(ix$first)), , drop = FALSE]
   out <- lapply(seq_len(nrow(ix)), function(i) {
     list(sha256 = ix$sha256[[i]], lines = .text_lines(history$texts[[ix$sha256[[i]]]]), first = ix$first[[i]])
   })

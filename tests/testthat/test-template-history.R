@@ -21,6 +21,52 @@ test_that("a bump commit that changes no template maps the text to both versions
   expect_identical(h$texts[[ix$sha256[[3L]]]], "a\nB\n")
 })
 
+test_that("a bump branch that merged main reads main's own commits, so main's text keeps its old version", {
+  # main: a (1.0.0) -> m1 changes the text (1.0.0) -> m2. The bump branch: a -> bump (1.0.1) -> merge of m2.
+  order <- c("a", "m1", "bump", "m2", "merge")
+  on_head <- c("a", "bump", "merge")
+  on_main <- c("a", "m1", "m2")
+  expect_identical(hvtiRtemplates:::.history_walk(order, on_head, on_main), order)
+  expect_identical(hvtiRtemplates:::.history_walk(order, on_head), on_head)
+  path <- "inst/templates/20_distributions/hp.qmd"
+  states <- list(
+    a = state("1.0.0", "2026-10-01", "inst/templates/20_distributions/hp.qmd" = "old"),
+    m1 = state("1.0.0", "2026-10-02", "inst/templates/20_distributions/hp.qmd" = "new"),
+    bump = state("1.0.1", "2026-10-03", "inst/templates/20_distributions/hp.qmd" = "old"),
+    m2 = state("1.0.0", "2026-10-04", "inst/templates/20_distributions/hp.qmd" = "new"),
+    merge = state("1.0.1", "2026-10-05", "inst/templates/20_distributions/hp.qmd" = "new")
+  )
+  new_sha <- digest::digest(charToRaw("new\n"), algo = "sha256", serialize = FALSE)
+  walked <- hvtiRtemplates:::.history_from_states(states[hvtiRtemplates:::.history_walk(order, on_head, on_main)])
+  first_parent_only <- hvtiRtemplates:::.history_from_states(states[on_head])
+  found <- function(h) {
+    vapply(hvtiRtemplates:::.base_candidates("hp", "1.0.0", NA, history = h, current = NULL), `[[`, "", "sha256")
+  }
+  expect_true(new_sha %in% found(walked))
+  expect_false(new_sha %in% found(first_parent_only))
+  expect_identical(sort(walked$index$version[walked$index$sha256 == new_sha]), c("1.0.0", "1.0.1"))
+})
+
+test_that("first and last are the earliest and latest times when the offsets differ", {
+  # 01:30 at -04:00 is 05:30 UTC, before 01:10 at -05:00, 06:10 UTC; as strings they sort the other way.
+  early <- "2026-11-01T01:30:00-04:00"
+  late <- "2026-11-01T01:10:00-05:00"
+  expect_true(late < early)
+  h <- hvtiRtemplates:::.history_from_states(list(
+    state("1.0.0", late, "inst/templates/20_distributions/hp.qmd" = "a"),
+    state("1.0.0", early, "inst/templates/20_distributions/hp.qmd" = "a")
+  ))
+  expect_identical(h$index$first, early)
+  expect_identical(h$index$last, late)
+  # Two texts at one version are offered oldest first by time, not by string.
+  h <- hvtiRtemplates:::.history_from_states(list(
+    state("1.0.0", early, "inst/templates/20_distributions/hp.qmd" = "a"),
+    state("1.0.0", late, "inst/templates/20_distributions/hp.qmd" = "b")
+  ))
+  got <- hvtiRtemplates:::.base_candidates("hp", "1.0.0", NA, history = h, current = NULL)
+  expect_identical(vapply(got, function(x) paste(x$lines, collapse = ""), ""), c("a", "b"))
+})
+
 test_that("the shipped archive's texts hash to their keys and cover every current template", {
   h <- hvtiRtemplates:::.template_history()
   for (sha in names(h$texts)) {

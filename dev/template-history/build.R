@@ -6,7 +6,10 @@
 #
 # Reads every first-parent commit from d3b741e (the first that stamps its jobs)
 # to HEAD, with no path filter, so a bump that changes no template still maps
-# its texts to the new version. This is the only place git is used; the
+# its texts to the new version. A bump branch that merged main in also reads
+# main's own first-parent commits up to the merge, so a text main served before
+# the bump keeps that version (on release/1.7.6, 8 texts main had at 1.7.5 were
+# labelled only 1.7.6). This is the only place git is used; the
 # installed package reads the archive with readRDS(). See
 # dev/specs/2026-10-22-upgrade-job-merge-design.md, decision 2.
 
@@ -33,7 +36,17 @@ blob <- function(id) {
   readBin(f, "raw", file.size(f))
 }
 
-commits <- git("rev-list", "--first-parent", "--reverse", "d3b741e~1..HEAD")
+main <- if (length(suppressWarnings(system2("git", c("rev-parse", "--verify", "-q", "origin/main"), stdout = TRUE)))) {
+  "origin/main"
+} else {
+  "main"
+}
+base <- git("merge-base", "HEAD", main)
+commits <- .history_walk(
+  git("rev-list", "--reverse", "--topo-order", "d3b741e~1..HEAD"),
+  git("rev-list", "--first-parent", "d3b741e~1..HEAD"),
+  git("rev-list", "--first-parent", paste0("d3b741e~1..", base))
+)
 cache <- list()
 states <- lapply(commits, function(commit) {
   version <- sub("^Version:\\s*", "", grep("^Version:", git("show", paste0(commit, ":DESCRIPTION")), value = TRUE))
