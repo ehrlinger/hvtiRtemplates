@@ -35,13 +35,30 @@ method_settings <- function(prefix, qualifier) {
     note <- comments$text[comments$line1 > top & comments$line1 < first]
     # migrate_job()'s region markers are for the converter, not the reader.
     note <- note[!grepl("^#\\s*MIGRATE-(BEGIN|END)\\b", note)]
-    # A heading comment above the EDIT: line, such as "# Calibration horizon.", only restates it.
+    # A heading comment above the EDIT: line, as "# Calibration horizon." above "# EDIT: calibration horizon.", says
+    # the same thing twice. When the heading restates the EDIT: line, the heading goes; when the EDIT: line is one
+    # short line, such as "# EDIT: selection settings from the SAS job.", it goes. A longer EDIT: block keeps both.
     edit <- grep("^#\\s*EDIT:", note)
-    if (length(edit) && edit[[1L]] > 1L) note <- note[edit[[1L]]:length(note)]
+    if (length(edit) && edit[[1L]] > 1L) {
+      e <- edit[[1L]]
+      words <- function(x) trimws(gsub("[^a-z0-9]+", " ", tolower(sub("^#\\s*(EDIT:)?", "", x))))
+      heading <- words(paste(note[seq_len(e - 1L)], collapse = " "))
+      one_line <- e == length(note) || grepl("^#\\s*EDIT:", note[[e + 1L]])
+      if (startsWith(words(note[[e]]), heading)) {
+        note <- note[e:length(note)]
+      } else if (one_line && nchar(note[[e]]) < 60L && !grepl(":\\s*$", note[[e]])) {
+        note <- note[-e]
+      }
+    }
     if (length(note)) {
-      # A line indented past "# " is a code example, such as "#   WHERE <- quote(age >= 18)": it is left out, and
-      # the colon that introduced it ends the sentence.
-      code <- grepl("^#\\s{2,}\\S", note)
+      # A line indented past "# " after a line ending in a colon is a code example, such as
+      # "#   WHERE <- quote(age >= 18)": it is left out, and the colon that introduced it ends the sentence. An
+      # indented line after any other line is a hanging indent and stays.
+      indented <- grepl("^#\\s{2,}\\S", note)
+      code <- logical(length(note))
+      for (i in seq_along(note)[-1L]) {
+        code[[i]] <- indented[[i]] && (code[[i - 1L]] || grepl(":\\s*$", note[[i - 1L]]))
+      }
       note <- sub("^#\\s*", "", note)
       intro <- which(c(code[-1L], FALSE) & !code)
       note[intro] <- sub(":\\s*$", ".", note[intro])

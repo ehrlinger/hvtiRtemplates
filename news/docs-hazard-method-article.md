@@ -8,3 +8,6 @@
   and between `SLENTRY`, `SLSTAY` and `MAX_STEPS` in `hm`, and between `AGE_COL` and `MALE_COL` and between
   `MALE_LEVEL`, `OTHER_COL` and `OTHER_LEVELS` in `hs-setup`. `hs-setup`'s `VINTAGE`, `TABLE` and `SCALE` each have
   a comment of their own saying what they are.
+* `hz`'s note on the fit-against-the-data figures said every band belonged to the parametric fit. On the survival
+  figure the band is the Kaplan-Meier estimate's own; only the cumulative hazard figure draws the fit's band. The note
+  now says so.

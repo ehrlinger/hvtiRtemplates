@@ -31,9 +31,9 @@ illustrative, chosen to be easy to read. They are not TemporalHazard's parameter
 
 ```{=html}
 <style>
-.hzx{--hi:#c2410c;--lo:#1d4ed8;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
+.hzx{--hi:#c2410c;--lo:#1d4ed8;--on:#fff;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
   align-items:start;margin:1rem 0 2rem}
-[data-bs-theme=dark] .hzx{--hi:#fb923c;--lo:#7aa2ff}
+[data-bs-theme=dark] .hzx{--hi:#fb923c;--lo:#7aa2ff;--on:#111}
 @media(max-width:800px){.hzx{grid-template-columns:minmax(0,1fr)}}
 .hzx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .hzx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
@@ -91,7 +91,7 @@ function draw(){
  if(k===3){
   const B=v=>v*36,x0=110,y1=70,y2=110;
   o+=`<rect x="${x0}" y="${y1}" width="${B(eE)}" height="26" fill="var(--hi)" opacity=".8"/><rect x="${x0+B(eE)}" y="${y1}" width="${B(eL)}" height="26" fill="var(--lo)" opacity=".8"/>`;
-  o+=`<text x="${x0+B(eE)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="#fff">early ${f(eE)}</text><text x="${x0+B(eE)+B(eL)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="#fff">late ${f(eL)}</text>`;
+  o+=`<text x="${x0+B(eE)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="var(--on)">early ${f(eE)}</text><text x="${x0+B(eE)+B(eL)/2}" y="${y1+18}" text-anchor="middle" font-size="13" fill="var(--on)">late ${f(eL)}</text>`;
   o+=`<text x="${x0+B(D)+8}" y="${y1+18}" font-size="13" fill="currentColor">expected ${f(eE+eL)}</text>`;
   o+=`<rect x="${x0}" y="${y2}" width="${B(D)}" height="26" fill="currentColor" opacity=".35"/><text x="${x0+B(D)+8}" y="${y2+18}" font-size="13" fill="currentColor">observed ${D}</text>`;
  }
@@ -106,8 +106,8 @@ draw();
 
 In TemporalHazard an early phase is type `"cdf"`, a bounded shape whose hazard peaks early and decays; a constant phase
 adds a flat rate; a late phase is type `"g3"`, the original HAZARD late phase, whose cumulative hazard is unbounded.
-Each phase's rate carries its covariates in `hm`. Conservation of events is on by default for a multiphase fit of
-right-censored data, and `hz` reports which rate it solved.
+Each phase's rate carries its covariates in `hm`. `hz` asks for conservation of events (`conserve = TRUE`) and
+reports which rate it solved; `hm` fits without it.
 
 ## ac: the data before any model
 
@@ -116,7 +116,7 @@ reporting horizons, the strata compared, and the figures. It saves `ac.rds`, the
 
 | Section | What it shows | What to look for |
 |---|---|---|
-| Cohort | The data read, the analysable patients, events and censored, the event's `PROC FREQ` with missing values, and follow-up | Counts that match the SAS reference when `EXPECTED` is set |
+| Cohort | The data read, the patients analyzed, events and censored, the event's `PROC FREQ` with missing values, and follow-up | Counts that match the SAS reference when `EXPECTED` is set |
 | Derived strata | Any grouping the job makes, checked against the variable it came from | Ranges that do not overlap and ascend with the level |
 | Estimation, Overall | The overall life table; survival and patients at risk at each horizon | Blank survival past the end of follow-up is correct, not missing |
 | Stratified | A life table per stratum, and the log-rank, Wilcoxon and `-2Log(LR)` tests | Curves that cross late on few patients: censor at a horizon before testing |
@@ -148,7 +148,7 @@ the best one the model allows, and that the model has the phases the data need.
 | Would another phase help, or one fewer? | Off until `ALT_PHASES` names an alternative; then both fits, their log-likelihoods and AIC | A likelihood ratio when the models differ by one constant phase, AIC otherwise |
 | Fit 3 | The fit without conservation, and each fit started from the other's estimates | `expected_minus_observed` a fraction of an event; whether a gap is the constraint or a second optimum |
 | Estimates | The Parameter Estimate Summary, the Estimates for Model Parameters, and the covariance and correlation | Shapes the data determine; `rcond` |
-| Fit against the data | The fit and its 68% band over the Kaplan-Meier and Nelson-Aalen estimates, on log scales, phase by phase, and observed against expected events | Steps inside the band; a phase that accounts for almost no events |
+| Fit against the data | Parametric survival over the Kaplan-Meier estimate and its 68% band; the cumulative hazard with the fit's 68% band over Nelson-Aalen; then log scales, phase by phase, and observed against expected events | Steps near the fit and inside the fit's band; a phase that accounts for almost no events |
 | Nomogram | Survival and hazard at each horizon with 68% limits | Horizons past follow-up are left out, not extrapolated |
 
 **`theta` is positional, and the scales are not uniform.** The late phase logs `mu` and `tau` but carries `gamma`,
@@ -170,7 +170,8 @@ for a curve that leaves the Kaplan-Meier band late, for a missing constant phase
 
 ## hm: risk factors on the chosen shape
 
-`hm` holds each shape at the estimate `hz` reached, whatever number that is, and spends its fits on the covariates.
+`hm` starts each shape at the estimate `hz` reached, whatever number that is, and holds it there through selection,
+spending its fits on the covariates.
 Each phase's rate carries its own covariates, so a factor can raise early risk and not late. It runs in passes, set by
 `PASS`: first on the mean-imputed data, a check pass with `bh`'s ranking beside it, and a final pass pooled over the
 multiply imputed copies. Each pass saves its own file; the final pass's `hm.rds` is the one the `hs` jobs read.
@@ -206,7 +207,7 @@ category of its own.
 
 | Section | What it shows | What to look for |
 |---|---|---|
-| Upstream | The two artifacts, checked against the manifest | Both from the same rows, time and event |
+| Upstream | The two artifacts, their lineage checked against each other and the datasets against the manifest | Both from the same rows, time and event |
 | Prediction grids | Code only: the sparse reporting grid and the dense, log-spaced plotting grid | A linear plotting grid under-resolves the early phase |
 | Predictions | The two settings that must be right, and do not error when wrong | `CLEVEL` and the logit limits, below |
 | Nomogram | Survival and hazard with limits at each horizon, then survival in percent | The coverage, labeled |
