@@ -11,7 +11,18 @@ set -u
 
 SITE='ehrlinger\.github\.io/hvtiRtemplates/articles/'
 status=0
-names=$(grep -rhoE "${SITE}[A-Za-z0-9_-]+\.html" inst/templates | sed -E "s#.*/articles/##; s#\.html\$##" | sort -u)
+# Every link into articles/, up to the first character that ends a URL in markdown or HTML, so that a name the
+# strict pattern below would not match is reported rather than skipped.
+links=$(grep -rhoE "${SITE}[^]()<>\"'[:space:]#]*" inst/templates | sed -E "s#.*/articles/##; s#\.\$##" | sort -u)
+names=""
+for link in $links; do
+  if [[ "$link" =~ ^[A-Za-z0-9_-]+\.html$ ]]; then
+    names="$names ${link%.html}"
+  else
+    echo "A template links articles/${link}, which is not an article page: expected articles/<name>.html."
+    status=1
+  fi
+done
 # pkgdown publishes vignettes/articles/<name> and the top-level vignettes/<name> alike at
 # articles/<name>.html; _pkgdown.yml lists the first as articles/<name> and the second as <name>.
 for name in $names; do
@@ -30,6 +41,6 @@ for name in $names; do
   fi
 done
 if [ "$status" -eq 0 ]; then
-  echo "Article links: $(echo "$names" | grep -c .) linked, all built."
+  echo "Article links: $(echo $names | wc -w | tr -d ' ') linked, all built."
 fi
 exit "$status"

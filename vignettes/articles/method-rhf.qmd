@@ -48,6 +48,8 @@ six patients with made-up hazards. A real report shows nothing for a group of fe
   aria-label="Six patients' follow-up over the forest's time grid, with the stretches the forest scores, carries, or cannot score."></svg>
 <figcaption id="rhfx-cap"></figcaption>
 </figure>
+<noscript><p>The stepped diagram needs JavaScript. Its five steps are the follow-up, the grid, the carried exit
+stretch, ranking from the first grid time, and expected against observed deaths; the rules below state each.</p></noscript>
 </div>
 <script>
 {
@@ -58,9 +60,9 @@ const P=[{n:'P1',e:.7,d:1,h:.8},{n:'P2',e:1.8,d:1,h:.9},{n:'P3',e:3.1,d:0,h:.3},
   {n:'P5',e:6,d:0,h:.15},{n:'P6',e:5.2,d:0,h:.2}];
 const S=[
 ['Follow-up','<b>One row per interval.</b> Each patient\'s follow-up is split wherever a predictor changes. Here each bar is a whole history: a dot is a death, an open end is censoring.','Each bar is one patient\'s follow-up.'],
-['The grid','<b>The forest works on a grid of times</b> chosen from the event times: about 50 by default, spaced so each segment holds at least 10 events. Only the death at a segment\'s right end sits on the grid; the rest fall inside it. The hazard is constant in a segment and predicted from the predictors at its right end. Solid stretches reach their right end and have an out-of-bag hazard; hatched stretches end mid-segment and have none.','g1 to g4 are other patients\' deaths, not drawn. Solid: the forest gives a hazard. Hatched: it gives none.'],
+['The grid','<b>The forest works on a grid of times</b> chosen from the event times: up to about 50 by default, spaced so each segment holds at least 10 events where possible. Only the death at a segment\'s right end sits on the grid; the rest fall inside it. The hazard is constant in a segment and predicted from the predictors at its right end. Solid stretches reach their right end and have an out-of-bag hazard; hatched stretches end mid-segment and have none.','g1 to g4 are other patients\' deaths, not drawn. Solid: the forest gives a hazard. Hatched: it gives none.'],
 ['Carry back','<b>The exit stretch is scored with the hazard of the segment before.</b> P1 leaves before the first grid time, so it has no earlier segment, no hazard at all, and cannot be ranked.','Green: the exit stretch, scored with the previous segment\'s hazard.'],
-['Rank','<b>Counting starts at the first grid time.</b> Everyone in follow-up there has survived to it. They are ranked by hazard and cut into equal groups. P1\'s death, before the first grid time, is left out and reported.','Orange: higher-risk group. Blue: lower-risk group. Gray: before the first grid time, not counted.'],
+['Rank','<b>Counting starts at the first grid time.</b> Everyone in follow-up there has survived to it. They are ranked by hazard and cut by rank into groups as near equal in size as the count allows: two and three of these five. P1\'s death, before the first grid time, is left out and reported.','Orange: higher-risk group. Blue: lower-risk group. Gray: before the first grid time, not counted.'],
 ['Expected vs observed','<b>Expected deaths are hazard times time at risk</b>, summed over a group from the first grid time. Higher group: 0.9 × 0.8 + 0.5 × 3.6 = 2.5 expected, 2 observed. Lower group: 0.3 × 2.1 + 0.2 × 4.2 + 0.15 × 5 = 2.2 expected, 0 observed.','Each group\'s expected deaths: its bars\' hazard times their length after the first grid time.']
 ];
 let k=0;
@@ -112,15 +114,17 @@ those first. It deliberately does not say whether the forest is any good; that i
 | How a random hazard forest works | Intervals, out-of-bag trees, the time grid, tree size. | The right-end rule: a segment's hazard uses the predictors at its right end. |
 | Cohort | What was read, from which checksummed file, with which selection. | Row and patient counts. Identifier and text columns are refused or converted here. |
 | Cleanup before the fit | Caps on implausible tails; overlap, empty-interval and missing-predictor checks. | A repair marks the report a draft, and a final render refuses it. Fix the dataset build instead. |
-| Look-ahead screen | Do final intervals change predictors far more often among events than among censored patients? | A large excess suggests values recorded at the event were moved back onto a short last interval. Check when each value became available before calling it leakage. |
+| Cleanup: look-ahead screen | Do final intervals change predictors far more often among events than among censored patients? | A large excess suggests values recorded at the event were moved back onto a short last interval. Check when each value became available before calling it leakage. |
+| Forest | Grows the forest, searching tree sizes. | The call and the size chosen. |
 | Does the forest work? | Out-of-bag risk at each tree size the search tried. | A clear minimum. A curve still falling at the largest size means searching wider. |
-| Save | Writes `rhf.rds`, the file `rhf-explain` reads. | It holds every training interval, so it is patient-level data even with recoded identifiers. Delete it once the set's results are reported. |
+| Does the forest work?: save | Writes `rhf.rds`, the file `rhf-explain` reads. | It holds every training interval, so it is patient-level data even with recoded identifiers. Delete it once the set's results are reported. |
 
 ## rhf-explain: rank first, then size, then drivers
 
 The report's order is its argument. A forest that cannot rank is not worth calibrating, and importance
-means little for a forest whose hazard is badly off. Every number and curve is out of bag: a patient's
-prediction comes only from trees that never saw that patient.
+means little for a forest whose hazard is badly off. The AUC curves, the hazard curves and observed against
+expected are out of bag: a patient's prediction comes only from trees that never saw that patient. Importance is
+computed from the whole forest, and partial dependence from `predict()`, which uses every tree.
 
 | Section | Question | What good looks like |
 |---|---|---|
@@ -146,30 +150,30 @@ the same windows. Each rule closes a way the comparison could mislead, or could 
 1. **The right-end rule.** The forest scores a segment from the predictors at its right end. A patient who
    dies or is censored partway through a segment never reaches it, so randomForestRHF gives that last
    stretch no out-of-bag hazard. The grid is built from event times but not from all of them: the templates
-   keep randomForestRHF's defaults, `ntime = 50` and `min.events.per.gap = 10`, so each segment holds at least
-   10 deaths and only the one at its right end lies on the grid. Most deaths therefore fall inside a segment.
+   keep randomForestRHF's defaults, `ntime = 50` and `min.events.per.gap = 10`: up to about 50 grid times, fewer
+   when deaths are few (about one per 10 deaths), with at least 10 deaths in each segment where possible. Only
+   the death at a segment's right end lies on the grid. Most deaths therefore fall inside a segment.
    A grid of every event time (`ntime = 0`) would put each death on a grid time, leaving only censored
    patients mid-segment.
-2. **The exit stretch takes the hazard of the segment before.** Every death falls in such a stretch, so
+2. **The exit stretch takes the hazard of the segment before.** Almost every death falls in such a stretch, so
    scoring it zero would make expected deaths read low. Scoring it with `predict()` on the last measured
    values was tried and rejected: `predict()` uses every tree, including those grown on the patient's own
    death, and on a real waitlist forest it ran a median 14 times the out-of-bag hazard for the patients who
    died.
 3. **Counting starts at the first grid time.** Only a patient who reaches the first grid time has a
    first-segment hazard, so everyone ranked at a landmark of 0 has survived to it. Counting their expected
-   deaths before it would add time in which none of them could die; on a forest fit to simulated data that
-   read an expected-over-observed ratio of 1.30 in the first band, against 1.04 counted from the first grid
-   time. By default, then, deaths up to the first grid time are left out of the check, and the report counts
+   deaths before it would add time in which none of them could die, and expected deaths would read high in the
+   first band. By default, then, deaths up to the first grid time are left out of the check, and the report counts
    them. A later `OE_LANDMARK` moves the window.
 4. **Rank, then cut.** Patients in follow-up at the landmark are ranked by their hazard there and cut by rank
    into `OE_GROUPS` groups of equal size. Ranks rather than hazard quantiles, so ties never merge groups.
 5. **Bands with about equal deaths.** Follow-up is cut into `OE_BANDS` bands holding about equal numbers of
-   deaths, so no band's rate rests on a handful. Each edge moves back to a grid time where every group still
-   has 10 at risk.
+   deaths, so no band's rate rests on a handful. Each edge moves to the nearest grid time at which every group
+   still has 10 at risk.
 6. **Ten at risk, or not shown.** A group's curves stop at its cutoff, the last time with at least 10 of the
    group at risk. Its last band counts all follow-up but is drawn to the cutoff and labeled "and after". A
-   band a group cannot fill with 10 merges into that last band. Small counts raise the report's
-   identifiability notice; nothing is suppressed.
+   band a group cannot fill with 10 merges into that last band. Figures drop steps and deaths with fewer
+   than 10 at risk; the table's counts are shown as they are, and small ones raise the identifiability notice.
 
 The four outputs read together:
 
@@ -201,70 +205,19 @@ Read from the templates when this site was built, so the defaults here are the o
 
 ```{r}
 #| label: settings
-# Each setting is a line `NAME <- value`, aligned or not, in the template's study-choices chunk; its description is the
-# first sentence of the comment above it.
-rhf_settings <- function(qualifier) {
-  # The source tree's template when the site is built from a checkout, so the table describes the
-  # code being documented rather than whatever version is installed.
-  source_file <- file.path("..", "..", "inst", "templates", "30_analyses", paste0("rhf-", qualifier, ".qmd"))
-  lines <- readLines(if (file.exists(source_file)) source_file else hvtiRtemplates::template_path("rhf", qualifier))
-  # A value written over several lines is joined until its parentheses balance.
-  depth <- function(x) lengths(regmatches(x, gregexpr("\\(", x))) - lengths(regmatches(x, gregexpr("\\)", x)))
-  start <- grep("#| label: edit-study-choices", lines, fixed = TRUE)
-  end <- start + grep("^```", lines[-seq_len(start)])[1L] - 1L
-  out <- list()
-  note <- character()
-  about <- ""
-  body <- lines[start:end]
-  i <- 0L
-  while (i < length(body)) {
-    i <- i + 1L
-    line <- body[[i]]
-    if (grepl("^[A-Z][A-Z0-9_]*\\s+<- ", line)) {
-      while (depth(line) > 0L && i < length(body)) {
-        i <- i + 1L
-        line <- paste(line, trimws(body[[i]]))
-      }
-    }
-    if (grepl("^#", line) && !grepl("^#\\|", line)) {
-      note <- c(note, sub("^#\\s*", "", line))
-    } else if (grepl("^[A-Z][A-Z0-9_]*\\s+<- ", line)) {
-      # A comment can cover several settings in a row, such as START, STOP and EVENT.
-      if (length(note)) {
-        text <- sub("^EDIT:\\s*", "", paste(note, collapse = " "))
-        about <- trimws(sub("^(.*?\\.)\\s.*$", "\\1", paste0(text, " "), perl = TRUE))
-        substr(about, 1L, 1L) <- toupper(substr(about, 1L, 1L))
-      }
-      out[[length(out) + 1L]] <- data.frame(Setting = sub("\\s+<- .*$", "", line),
-                                            Default = sub("^[A-Z][A-Z0-9_]*\\s+<- ", "", line),
-                                            About = about)
-      note <- character()
-    } else if (!nzchar(trimws(line))) {
-      next
-    } else {
-      note <- character()
-    }
-  }
-  out <- do.call(rbind, out)
-  # Settings that share one comment share one row.
-  run <- cumsum(c(TRUE, out$About[-1L] != out$About[-nrow(out)]))
-  do.call(rbind, lapply(split(out, run), function(d) {
-    data.frame(Setting = paste0("`", d$Setting, "`", collapse = ", "),
-               Default = paste0("`", d$Default, "`", collapse = ", "), About = d$About[[1L]])
-  }))
-}
+source("method-settings.R")
 ```
 
 ### rhf-fit
 
 ```{r}
 #| label: settings-fit
-knitr::kable(rhf_settings("fit"), row.names = FALSE)
+knitr::kable(method_settings("rhf", "fit"), row.names = FALSE)
 ```
 
 ### rhf-explain
 
 ```{r}
 #| label: settings-explain
-knitr::kable(rhf_settings("explain"), row.names = FALSE)
+knitr::kable(method_settings("rhf", "explain"), row.names = FALSE)
 ```

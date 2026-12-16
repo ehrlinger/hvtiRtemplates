@@ -189,9 +189,10 @@ from the predictor values at the segment's right end; the fit job's report says 
 partway through a segment has no values at its right end, so the forest gives that last stretch no hazard; the
 *Observed against expected* section says how it is scored here.
 
-**Out of bag.** Every number and curve below is out of bag. Each tree is grown on a sample of the patients, and a
-patient's prediction comes only from the trees that did not see that patient, so it is an honest estimate rather than a
-recall of the training data.
+**Out of bag.** The AUC curves, the hazard curves and observed against expected are out of bag. Each tree is grown on
+a sample of the patients, and a patient's prediction comes only from the trees that did not see that patient, so it is
+an honest estimate rather than a recall of the training data. Importance comes from rules released from the whole
+forest, and partial dependence from `predict()`, which every tree contributes to.
 
 **What it is for.** Ranking: which patients are at higher hazard than others, when in follow-up, and which predictors
 drive that. Not absolute risk. The levels of a forest's hazard can be off in parts of follow-up while its ranking holds,
