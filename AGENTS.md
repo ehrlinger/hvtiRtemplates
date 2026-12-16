@@ -626,6 +626,27 @@ Documentation prose — README, roxygen `@description` and `@details`, template 
 follows the house voice. Template prose has a second audience: a study author reading it while
 adapting the file, so it must explain the reasoning, not only the mechanics.
 
+**How a method works lives in its method article, not in the template.** Each template family has
+a pkgdown article under `vignettes/articles/method-*.qmd`, listed under Methods in `_pkgdown.yml`,
+that teaches the method: how it works, what each report section shows and how to read it, the
+simulations behind the cautions, and the study choices. Each template links to it from a
+**More.** paragraph near the top, and collaborators can be sent there for the details. Decided by
+the maintainer on 2026-12-16, and applied by the trimming passes that followed each article. A
+template's prose keeps:
+
+- each section's reading guidance: why it is there and what to look for;
+- every caution or disclosure that changes how a number is read, as a short rule of one or two
+  sentences, with any small-count or exposure warning intact;
+- every comment that says why an `EDIT:` setting matters, which is the reasoning a study author
+  needs while adapting the file. Keep these as they are: `method_settings()` in
+  `vignettes/articles/method-settings.R` builds the article's settings tables from them, so a
+  comment edit changes the article too;
+- comments that say why the code is as it is.
+
+Mechanics and derivations, such as how an estimator is built, an algorithm's steps or the figures
+from a simulation, go in the article. When a template change alters what a section shows or what a
+caution says, update the method article in the same pull request.
+
 ## Release ordering
 
 This package is **tier 4, released last** in the hvtiR release order. It imports `hvtiRutilities` and `TemporalHazard` and suggests `hvtiPlotR`, `hvtiRtables`, `hvtiRdatabuild`, `hvtiRbootstrap`, `hvtiRlifetables` and `hvtiRpropensity`. Nothing in the family depends on it; its feature-branch clones rebase after it bumps.
