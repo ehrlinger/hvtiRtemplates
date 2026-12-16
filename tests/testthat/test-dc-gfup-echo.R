@@ -470,3 +470,21 @@ test_that("dc-gfup renders the echo section from per-patient columns", {
   expect_true(file.exists(file.path(s$root, "graphs", "cohort-eda", "dc-gfup-echo.png")))
   expect_false(file.exists(file.path(s$root, "graphs", "cohort-eda", "dc-gfup-echo-count.png")))
 })
+
+test_that("per-patient route: a patient with an echo and no ECHO_COUNT value is in no row, and the note counts them", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- echo_fixture()
+  fx$d$iv_echo <- 1
+  fx$d$n_echo <- 2L
+  fx$d$n_echo[c(12L, 13L)] <- NA
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
+                                                       echo_time_col = "iv_echo", id_col = "id", echo_by = "reop",
+                                                       echo_count_col = "n_echo"))
+  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = fx$events))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  expect_identical(sum(env$echo_frequency$All), nrow(fx$d) - 2L)
+  notes <- paste(utils::capture.output(eval(gfup_chunk("echo-notes"), env)), collapse = " ")
+  expect_match(notes, "2 patients with an echo have no `ECHO_COUNT` value", fixed = TRUE)
+  expect_match(notes, paste0("All sums to ", nrow(fx$d) - 2L, " of ", nrow(fx$d)), fixed = TRUE)
+})
