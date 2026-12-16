@@ -122,8 +122,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# EDIT: or name the variables yourself. NULL takes the screen's selected set.
-# A variable the screen did not test is left out either way, and named below.
+# EDIT: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable the screen did not test is left out either way, and the report
+# names it.
 PARTIAL_VARS <- NULL
 
 # EDIT: for a survival screen, the scale and the horizon of the partials.
