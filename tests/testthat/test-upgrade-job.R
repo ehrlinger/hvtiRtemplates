@@ -1147,14 +1147,66 @@ test_that("upgrade_job() marks a line of a stamped runner that the study and the
   expect_true(any(grepl("in 1 place the template changed the same code", report, fixed = TRUE)))
 })
 
-test_that("upgrade_job() keeps a stamped runner's code when the text its stamp names is not archived", {
-  study <- function(x) append(x, "d <- d[d$keep, ]", after = grep("^d <- up[$]job_data", x))
-  j <- local_runner_from_archive(study, sha = strrep("9", 64L))
+test_that("a stamped runner whose text the archive lacks upgrades as an unstamped one, and says where git has it", {
+  # Review of #866 at d65b735b: merged as one chunk with no base, an unedited runner kept its old code with the
+  # whole current runner commented out below it, 249 lines made 498.
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", strrep("e", 40L)))
+  j <- local_runner_from_archive(sha = strrep("9", 64L))
+  before <- readLines(j$runner)
   report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
   lines <- readLines(j$runner)
-  expect_true("d <- d[d$keep, ]" %in% lines)
-  expect_true(any(grepl("the template this job was copied from is not known", lines, fixed = TRUE)))
-  expect_true(any(grepl("not in this install's archive", report, fixed = TRUE)))
+  src <- system.file("runners", "bh-runner.R", package = "hvtiRtemplates")
+  expect_identical(hvtiRtemplates:::.strip_r_stamp(lines)$lines,
+                   hvtiRtemplates:::.set_marker_lines(readLines(src), "dead", "hz", src))
+  expect_length(lines, length(before))
+  expect_false(any(grepl("upgrade_job():", lines, fixed = TRUE)))
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$sha256, digest::digest(file = src, algo = "sha256"))
+  expect_true(any(grepl("with a text this install's archive does not hold", report, fixed = TRUE)))
+  expect_true(paste0("    git show '", strrep("e", 40L), ":inst/runners/bh-runner.R'") %in% report)
+})
+
+test_that("a stamped runner carries its notes and choices, sets aside one not placed and resets FINISHED", {
+  # Review of #866: the tests of these ran on unstamped runners only.
+  study <- function(x) {
+    at <- grep("^N_BOOT <- ", x)
+    x[at] <- "N_BOOT <- 40L"
+    x <- append(x, "# Forty, so each chunk finishes overnight.", after = at - 1L)
+    x <- sub("^CHUNK <- 1L$", "CHUNK <- 3L", x)
+    x <- append(x, "OLD_RUNNER_KNOB <- 2", after = grep("^CHUNK <- 3L$", x))
+    sub("^FINISHED <- FALSE$", "FINISHED <- TRUE", x)
+  }
+  j <- local_runner_from_archive(study)
+  old <- readLines(j$runner)
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  expect_identical(grep("^N_BOOT <- ", lines, value = TRUE), "N_BOOT <- 40L")
+  expect_identical(grep("^CHUNK <- ", lines, value = TRUE), "CHUNK <- 3L")
+  expect_true("# Forty, so each chunk finishes overnight." %in% lines)
+  # The template changed a line, so the runner changed, and FINISHED is the template's again.
+  expect_true("hz_art <- hz_read$value" %in% lines)
+  expect_identical(grep("^FINISHED <- ", lines, value = TRUE), "FINISHED <- FALSE")
+  expect_true(any(grepl("`FINISHED` is reset to `FALSE`", report, fixed = TRUE)))
+  i <- grep("^# OLD_RUNNER_KNOB <- 2$", lines)
+  expect_length(i, 1L)
+  expect_true(grepl(paste0("ED", "IT", ":"), lines[[i - 1L]], fixed = TRUE))
+  # Old line numbers are the old runner file's own, stamp lines counted.
+  expect_true(paste0("- `OLD_RUNNER_KNOB`, old line ", grep("^OLD_RUNNER_KNOB <- 2$", old)) %in% report)
+  expect_true(paste0("- `N_BOOT`, old line ", grep("^# Forty", old)) %in% report)
+  expect_no_error(parse(text = lines))
+})
+
+test_that("a stamp goes after a shebang, and every stamp pair in a header is taken out", {
+  f <- withr::local_tempfile(lines = c("#!/usr/bin/env Rscript", "# a runner", "x <- 1"))
+  src <- withr::local_tempfile(lines = "x <- 1")
+  hvtiRtemplates:::.stamp_r_file(f, "bh-runner.R", src)
+  lines <- readLines(f)
+  expect_identical(lines[[1L]], "#!/usr/bin/env Rscript")
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$line, 2L)
+  twice <- append(lines, lines[2:3], after = 4L)
+  s <- hvtiRtemplates:::.strip_r_stamp(twice)
+  expect_identical(s$lines, c("#!/usr/bin/env Rscript", "# a runner", "x <- 1"))
+  expect_identical(s$head, lines[2:3])
+  expect_identical(s$kept, c(1L, 4L, 7L))
 })
 
 test_that("a runner whose code is current is left as it is, stamped or not, whatever the install", {

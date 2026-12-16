@@ -406,15 +406,30 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 # file name, which the archive of template texts indexes it by, and the hash is
 # the source's, before the set markers were filled in.
 .stamp_r_file <- function(path, name, source) {
-  writeLines(c(.job_stamp(name, source, r = TRUE), .install_stamp(r = TRUE), readLines(path, warn = FALSE)), path)
+  writeLines(.with_r_stamp(c(.job_stamp(name, source, r = TRUE), .install_stamp(r = TRUE)), readLines(path, warn = FALSE)),
+             path)
+}
+
+# `lines` with the stamp lines `head` at the top, after a shebang, which must stay first.
+.with_r_stamp <- function(head, lines) {
+  if (length(lines) && startsWith(lines[[1L]], "#!")) c(lines[[1L]], head, lines[-1L]) else c(head, lines)
 }
 
 # An R file's lines without its stamp and install line: list(lines, head, kept),
-# `head` the stamp lines taken out and `kept` the original line of each line left.
+# `head` the first stamp's lines and `kept` the original line of each line left.
+# A second stamp, as a copy pasted into the file's header would make, goes too.
 .strip_r_stamp <- function(lines) {
-  out <- c(.read_stamp(lines, r = TRUE)$line, .read_install(lines, r = TRUE)$line)
-  kept <- setdiff(seq_along(lines), out)
-  list(lines = lines[kept], head = lines[out], kept = kept)
+  kept <- seq_along(lines)
+  head <- NULL
+  repeat {
+    left <- lines[kept]
+    stamp <- .read_stamp(left, r = TRUE)
+    if (is.null(stamp)) break
+    out <- c(stamp$line, .read_install(left, r = TRUE)$line)
+    if (is.null(head)) head <- left[out]
+    kept <- kept[-out]
+  }
+  list(lines = lines[kept], head = if (is.null(head)) character() else head, kept = kept)
 }
 
 .stamp_lines <- function(txt, stamp) {

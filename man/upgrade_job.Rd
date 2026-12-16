@@ -117,9 +117,11 @@ as a job's is. \code{\link[=add_job]{add_job()}} stamps a runner as it stamps a 
 lines at its top, so its other code is merged as a job's \verb{edit-*} chunk is:
 the study's edits are kept, and where the template changed the same lines
 its version is commented out below them under a marker. A runner from
-before runners were stamped has no known base, so every line other than its
-choices comes from the template's current runner, as before; it gains a
-stamp only when the upgrade rewrites it. The old runner goes to \verb{_archive}
+before runners were stamped, or one whose stamp names a text the archive does
+not hold, has no known base, so every line other than its choices comes from
+the template's current runner, as before; for the latter the report gives the
+\verb{git show} that reads that text. A runner gains a stamp only when the upgrade
+rewrites it. The old runner goes to \verb{_archive}
 under the job's stamp, and the report gains a Runner section. A job with no
 runner gets the template's, as \code{\link[=add_job]{add_job()}} gives it, and a runner the
 template no longer has is left as it is.
