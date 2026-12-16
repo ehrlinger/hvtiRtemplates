@@ -382,6 +382,8 @@ layout and registered data, imported), and `hvtiPlotR`, `hvtiRtables`,
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.md):
 - [VarPro: what the vp templates
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.md):
+- [Hazard: what the ac, hz, hm, hp and hs templates
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.md):
 - [Boosted multivariate trees: what nb-boostmtree_fit and
   nb-boostmtree_explain
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.md):
