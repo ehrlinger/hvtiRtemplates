@@ -47,6 +47,7 @@ articles:
   - title: Methods
     contents:
       - articles/method-rhf
+      - articles/method-rf
   - title: Reference
     contents:
       - template-catalog
