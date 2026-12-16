@@ -239,13 +239,15 @@ ECHO_DATA <- NULL
 ECHO_WHERE <- NULL
 # EDIT: the echo interval in years from the operation: a column of ECHO_DATA
 # when it is set, otherwise of the cohort (each patient's last echo). NULL
-# draws no echo follow-up section.
+# draws no echo follow-up section. Read from the cohort, it needs one row per
+# ID, so a cohort with two rows for one patient stops.
 ECHO_TIME <- NULL
 # EDIT: with ECHO_DATA, the columns that identify one echo in it. NULL means ID
 # with ECHO_TIME, which holds unless a patient has two echoes on the same day (a
 # transthoracic and a transesophageal echo, say); then add the column that
-# tells them apart, such as the echo type or its record number. An echo with no
-# interval is dropped before the key is checked, since it cannot be placed.
+# tells them apart, such as the echo type or its record number. An echo with a
+# missing or infinite interval is dropped before the key is checked, since it
+# cannot be placed.
 ECHO_KEY <- NULL
 # EDIT: with no ECHO_DATA, the cohort column holding each patient's echo count,
 # for the echoes-per-patient figure; NULL draws no count figure. Ignored with
@@ -344,6 +346,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 # echo to its patient through ID. ECHO_TIME then names a column of the echo
 # dataset; without ECHO_DATA it names a cohort column, the per-patient route.
 echo_data <- echo_counts <- NULL
+echo_infinite <- 0L
 if (!is.null(ECHO_DATA)) {
   if (is.null(ECHO_TIME)) stop("ECHO_DATA is set; name its echo interval column in ECHO_TIME.", call. = FALSE)
   # An echo with no interval, or an infinite one, cannot be placed, and two of them for one patient would repeat
@@ -360,7 +363,9 @@ if (!is.null(ECHO_DATA)) {
                  paste("two echoes on one day need the column that tells them apart, for example",
                        "ECHO_KEY <- c(ID, ECHO_TIME, \"echo_type\")."),
                  conditionMessage(e), fixed = TRUE)
-      stop(gsub("\\bKEY\\b", "ECHO_KEY", msg, perl = TRUE), call. = FALSE)
+      # The condition itself is raised again, so its class (an ECHO_WHERE refusal, say) still reaches a handler.
+      e$message <- gsub("\\bKEY\\b", "ECHO_KEY", msg, perl = TRUE)
+      stop(e)
     }
   )
   # The record names the rows read and, step by step, those each condition removed: the first condition is the
@@ -373,9 +378,12 @@ if (!is.null(ECHO_DATA)) {
   # left out, as the group loop leaves them out of a group.
   .in_cohort <- echo_data[[ID]] %in% dc_data[[ID]]
   # An ID held as text in one dataset and as a number in the other ("002" against 2) matches nothing, and its
-  # echoes count as outside the cohort, so the count says so when the two differ.
+  # echoes count as outside the cohort. The count says so only when one of them would have matched as text, its
+  # spaces and leading zeros aside, so a genuine outsider beside a factor or text ID raises no false hint.
   .kind <- function(x) if (is.numeric(x)) "numeric" else class(x)[1L]
-  .id_note <- if (.kind(dc_data[[ID]]) != .kind(echo_data[[ID]])) {
+  .as_text <- function(x) sub("^0+(?=.)", "", trimws(as.character(x)), perl = TRUE)
+  .would_match <- any(.as_text(echo_data[[ID]][!.in_cohort]) %in% .as_text(dc_data[[ID]]))
+  .id_note <- if (.kind(dc_data[[ID]]) != .kind(echo_data[[ID]]) && .would_match) {
     paste0(" (", ID, " is ", .kind(dc_data[[ID]]), " in the cohort and ", .kind(echo_data[[ID]]),
            " in ECHO_DATA, so an ID such as \"002\" does not match 2)")
   }
@@ -398,6 +406,13 @@ if (echo_given && is.null(ECHO_DATA)) {
     stop(.repeats, if (.repeats == 1L) " value of ID repeats" else " values of ID repeat", " in the cohort. With no ",
          "ECHO_DATA each patient's echo is read from their one cohort row, so the cohort must hold one row per ID: ",
          "read the echoes from ECHO_DATA instead, or give each patient one row.", call. = FALSE)
+  }
+  # An infinite interval cannot be placed, as on the long route, where it is dropped with the missing ones; here it
+  # is set missing, which draws no echo for that patient, and the echo summary counts it.
+  if (ECHO_TIME %in% names(dc_data) && is.numeric(dc_data[[ECHO_TIME]])) {
+    .infinite <- is.infinite(dc_data[[ECHO_TIME]])
+    echo_infinite <- sum(.infinite)
+    dc_data[[ECHO_TIME]][.infinite] <- NA
   }
 }
 ```
@@ -660,7 +675,8 @@ if (figure_drawn) {
 }
 # The window table prints how many patient-panels record follow-up past the close date.
 .past_close <- if (figure_drawn) {
-  hvtiRtemplates:::.identifiability_counts(fp$meta$n_potential_over, "follow-up past the close date (patient-panels)")
+  hvtiRtemplates:::.identifiability_counts(fp$meta$n_potential_over, "follow-up past the close date (patient-panels)",
+                                           check = "count")
 }
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
@@ -743,6 +759,20 @@ potential_table <- if (figure_drawn) {
 #| eval: !expr figure_drawn
 #| include: !expr figure_drawn
 knitr::kable(potential_table, row.names = FALSE, digits = 1)
+```
+
+```{r}
+#| label: potential-identifiability
+#| results: asis
+# unnumbered: a callout, with no figure or table of its own
+# The table above prints, per panel, how many patients record follow-up past the close date. That is this
+# template's own count over PANELS, not hvtiPlotR's patient-panel count in the window table, so it is checked
+# here too, as a count.
+if (figure_drawn) {
+  cat(hvtiRtemplates:::.identifiability_notice(
+    hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close", check = "count")
+  ))
+}
 ```
 
 ## Goodness of follow-up
@@ -1064,6 +1094,7 @@ if (echo_given && figure_drawn) {
   # not a row: the echo read leaves out every echo outside the cohort first, so none is left to count.
   echo_summary_counts <- c(
     "Patients with an echo" = nrow(et),
+    if (.by_patient) c("Patients whose echo interval is infinite, left out" = echo_infinite),
     if (!is.null(echo_counts)) {
       c("Echoes read" = echo_counts$read, "Echoes with a missing or infinite interval, left out" = echo_counts$no_interval,
         "Echoes left out by ECHO_WHERE" = echo_counts$where, "Echoes of patients outside this cohort" = echo_counts$outside)
@@ -1145,7 +1176,8 @@ if (!is.null(echo_frequency)) {
         paste0("none; a last echo after the event, when the patient is left out, whatever their echo count; or no ",
                "operation interval, since such a patient is not drawn")
       } else {
-        "none; every echo after the event or with no interval; or no operation interval, since such a patient is not drawn"
+        paste0("none; every echo after the event or with a missing or infinite interval; or no operation interval, ",
+               "since such a patient is not drawn")
       }, ".\n\n", sep = "")
   if (echo_count_missing > 0L) {
     cat(hvtiRtemplates:::.n_of(echo_count_missing, "patient"),
@@ -1193,8 +1225,10 @@ if (figure_drawn && (echo_given || POTENTIAL)) {
   .drawn <- integer()
   if (!is.null(echo_summary)) {
     # Every count the summary prints, each named by its row: patients with an echo, then each read and drop count.
+    # A row of echoes counts echoes, several to a patient, so it is checked as a count, not as patients in a cell.
     .found <- c(.found, lapply(names(echo_summary_counts), function(item) {
-      hvtiRtemplates:::.identifiability_counts(echo_summary_counts[[item]], paste0("Echo follow-up: ", item))
+      hvtiRtemplates:::.identifiability_counts(echo_summary_counts[[item]], paste0("Echo follow-up: ", item),
+                                               check = if (startsWith(item, "Echoes")) "count" else "small")
     }), list(
       # The median and the 15th and 85th percentiles of a few patients are those patients' own last echoes.
       hvtiRtemplates:::.identifiability_counts(nrow(et), "Last echo, years: median (15th, 85th percentile)",

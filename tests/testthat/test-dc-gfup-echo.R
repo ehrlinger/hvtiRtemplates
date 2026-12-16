@@ -190,7 +190,7 @@ test_that("the echo summary reports the echoes read and every kind left out", {
   skip_if_not_installed("hvtiPlotR", "2.8.29")
   fx <- echo_fixture()
   fp <- echo_panels(fx, "reop")
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d,
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d,
                        ID = "id", ECHO_BY = "reop",
                        EVENTS = fx$events, echo_counts = list(read = 90L, no_interval = 4L, where = 3L, outside = 3L)))
   utils::capture.output(eval(gfup_chunk("echo-summary"), env))
@@ -217,7 +217,7 @@ test_that("a job with no echo choice prints no echo prose: no heading, no intro,
 test_that("with an echo choice the echo section opens with its heading and intro, and the notes follow the tables", {
   skip_if_not_installed("hvtiPlotR", "2.8.29")
   fx <- echo_fixture()
-  env <- list2env(list(echo_counts = NULL, fp = echo_panels(fx, "reop"), figure_drawn = TRUE, echo_given = TRUE,
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = echo_panels(fx, "reop"), figure_drawn = TRUE, echo_given = TRUE,
                        dc_data = fx$d, ID = "id",
                        ECHO_BY = "reop", EVENTS = fx$events))
   out <- paste(utils::capture.output(eval(gfup_chunk("echo-summary"), env)), collapse = "\n")
@@ -226,7 +226,7 @@ test_that("with an echo choice the echo section opens with its heading and intro
   expect_match(notes, "cannot be decided", fixed = TRUE)
   expect_match(notes, "0 row", fixed = TRUE)
   # without ECHO_BY the frequency table has no outcome columns, so the outcome sentence is not printed
-  env2 <- list2env(list(echo_counts = NULL, fp = echo_panels(fx, NULL), figure_drawn = TRUE, echo_given = TRUE,
+  env2 <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = echo_panels(fx, NULL), figure_drawn = TRUE, echo_given = TRUE,
                         dc_data = fx$d, ID = "id",
                         ECHO_BY = NULL, EVENTS = fx$events))
   utils::capture.output(eval(gfup_chunk("echo-summary"), env2))
@@ -247,7 +247,7 @@ test_that("a patient whose outcome cannot be decided counts in All but in no out
   fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = panels, events = events,
                                                        echo = e, echo_time_col = "iv_echo", id_col = "id",
                                                        echo_by = "reop"))
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
                        ECHO_BY = "reop", EVENTS = events))
   invisible(utils::capture.output(eval(gfup_chunk("echo-summary"), env)))
   freq <- env$echo_frequency
@@ -265,8 +265,8 @@ test_that("per-patient route: a patient whose last echo is after the event is le
   fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
                                                        echo_time_col = "iv_echo", id_col = "id", echo_by = "reop",
                                                        echo_count_col = "n_echo"))
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
-                       ECHO_BY = "reop", EVENTS = fx$events))
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE,
+                       dc_data = fx$d, ID = "id", ECHO_BY = "reop", EVENTS = fx$events))
   out <- paste(utils::capture.output(eval(gfup_chunk("echo-summary"), env)), collapse = " ")
   s <- env$echo_summary
   expect_identical(s$value[s$item == "Patients whose last echo is after the event, left out"], "1")
@@ -298,8 +298,8 @@ test_that("with no way to split by outcome, the echo table says so and drops tho
   fx <- echo_fixture()
   fp <- echo_panels(fx, "reop")
   # The helper is gone from the installed hvtiPlotR: exists() says so for it alone.
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
-                       ECHO_BY = "reop", EVENTS = fx$events,
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE,
+                       dc_data = fx$d, ID = "id", ECHO_BY = "reop", EVENTS = fx$events,
                        exists = function(x, ...) !identical(x, ".followup_outcome") && base::exists(x, ...)))
   out <- utils::capture.output(eval(gfup_chunk("echo-summary"), env))
   expect_match(paste(out, collapse = " "), "not available with the installed hvtiPlotR", fixed = TRUE)
@@ -311,8 +311,8 @@ test_that("an error inside the outcome helper is not swallowed: a bad EVENTS ent
   fx <- echo_fixture()
   fp <- echo_panels(fx, "reop")
   testthat::local_mocked_bindings(.followup_outcome = function(...) stop("bad event column"), .package = "hvtiPlotR")
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
-                       ECHO_BY = "reop", EVENTS = fx$events))
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE,
+                       dc_data = fx$d, ID = "id", ECHO_BY = "reop", EVENTS = fx$events))
   expect_error(utils::capture.output(eval(gfup_chunk("echo-summary"), env)), "bad event column")
 })
 
@@ -480,8 +480,8 @@ test_that("per-patient route: a patient with an echo and no ECHO_COUNT value is 
   fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
                                                        echo_time_col = "iv_echo", id_col = "id", echo_by = "reop",
                                                        echo_count_col = "n_echo"))
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
-                       ECHO_BY = "reop", EVENTS = fx$events))
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 0L, fp = fp, figure_drawn = TRUE, echo_given = TRUE,
+                       dc_data = fx$d, ID = "id", ECHO_BY = "reop", EVENTS = fx$events))
   utils::capture.output(eval(gfup_chunk("echo-summary"), env))
   expect_identical(sum(env$echo_frequency$All), nrow(fx$d) - 2L)
   notes <- paste(utils::capture.output(eval(gfup_chunk("echo-notes"), env)), collapse = " ")
@@ -567,7 +567,7 @@ test_that("the echo checks flag an outlying last echo and every small echo count
   out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo, last echo`, and 1 patient lies far beyond", fixed = TRUE)
   # the 2 echoes with no interval, and one outcome under reop of a single patient
-  expect_match(out, "of `Echo follow-up: Echoes with a missing or infinite interval, left out`", fixed = TRUE)
+  expect_match(out, "counts in `Echo follow-up: Echoes with a missing or infinite interval, left out`", fixed = TRUE)
   expect_match(out, "`outcome under reop` has 1 group", fixed = TRUE)
   # the potential-echo figure draws the censored alone; the echo figure all 40, which is not flagged
   expect_false(grepl("`Last echo, years", out, fixed = TRUE))
@@ -599,7 +599,7 @@ test_that("an echo with a negative interval and follow-up past the close date re
   # since a job reads the registered version.
   i <- rep(1001:1030, each = 2)
   echo <- plant(data.frame(ccfid = i, iv_echo = rep(c(0.05, 0.08), 30) * (i - 1000)))
-  echo$iv_echo[echo$ccfid == "Z9Q7"][1L] <- 3.14159
+  echo$iv_echo[echo$ccfid == "Z9Q7"] <- c(3.14159, 7.777)
   echo <- rbind(echo, data.frame(ccfid = "1005", iv_echo = -0.3))
   utils::write.csv(echo, file.path(s$root, "datasets", "echo.csv"), row.names = FALSE)
   suppressMessages(hvtiRutilities::register_data(root = s$root, file = "echo.csv", dataset = "echo",
@@ -610,14 +610,17 @@ test_that("an echo with a negative interval and follow-up past the close date re
   expect_match(table_value(html, "follow-up past the close date (patient-panels)"), "^[1-4]$")
   notice <- manuscript_notice(html)
   expect_match(notice, "Echo follow-up: Echoes with a negative interval", fixed = TRUE)
-  expect_match(notice, "follow-up past the close date (patient-panels)", fixed = TRUE)
+  expect_match(notice, "of the counts in follow-up past the close date (patient-panels)", fixed = TRUE)
+  # The potential table's own past_close column, per panel, is checked as well.
+  expect_match(notice, "of the counts in Potential follow-up: past_close", fixed = TRUE)
   expect_false(grepl("-0.3", notice, fixed = TRUE))
   # The long route marks echoes, several to a patient, and says so.
   expect_match(html, "[0-9]+ echoes marked[.]")
   expect_false(grepl("[0-9]+ with an echo marked", html))
   # No patient ID and no echo time anywhere in the page, the embedded images aside.
   page <- gsub("data:[^\"')]+", "", html)
-  for (bad in c("Z9Q7", "3.14159", "3.1416")) expect_false(grepl(bad, page, fixed = TRUE), info = bad)
+  # 7.777 years is planted too, for its rounded forms: neither "7.78" nor "7.8" is on this page without it.
+  for (bad in c("Z9Q7", "3.14159", "3.1416", "7.777", "7.78", "7.8")) expect_false(grepl(bad, page, fixed = TRUE), info = bad)
 })
 
 test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped ones cannot hide an outlier", {
@@ -698,4 +701,77 @@ test_that("per-patient route: a cohort with two rows for one ID stops, naming th
                       "1 value of ID repeats in the cohort")
   expect_match(conditionMessage(err), "ECHO_DATA", fixed = TRUE)
   expect_no_error(echo_chunk(echoes, ECHO_DATA = NULL))
+})
+
+test_that("the potential table's past_close counts reach the notice as counts, not patients in a cell", {
+  env <- list2env(list(figure_drawn = TRUE,
+                       potential_table = data.frame(panel = c("All deaths", "Repair"), past_close = c(2L, 0L))))
+  out <- paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
+  expect_match(out, "1 of the counts in `Potential follow-up: past_close` is under 5", fixed = TRUE)
+  expect_false(grepl("cell", out, fixed = TRUE))
+  env$potential_table$past_close <- c(0L, 7L)
+  expect_false(grepl("past_close", paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)),
+                                         collapse = " "), fixed = TRUE))
+})
+
+test_that("the echo summary checks echo counts as counts and patient counts as patients", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- echo_fixture()
+  env <- list2env(list(echo_counts = list(read = 81L, no_interval = 2L, where = 0L, outside = 0L),
+                       fp = echo_panels(fx, "reop"), figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d,
+                       ID = "id", ECHO_BY = "reop", EVENTS = fx$events, ECHO_TIME = "iv_echo", POTENTIAL = FALSE,
+                       eplots = list(echo = 1)))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
+  expect_match(out, "1 of the counts in `Echo follow-up: Echoes with a missing or infinite interval, left out` is under 5",
+               fixed = TRUE)
+})
+
+test_that("per-patient route: an infinite ECHO_TIME is set missing, counted and reported, and the figure is drawn", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  env <- echo_chunk(data.frame(ccfid = 1001L, iv_echo = 0.5), ECHO_DATA = NULL,
+                    dc_data = data.frame(ccfid = 1001:1030, iv_echo = c(Inf, -Inf, NA, rep(0.5, 27L))))
+  expect_identical(env$echo_infinite, 2L)
+  expect_true(all(is.na(env$dc_data$iv_echo[1:3])))
+  expect_equal(env$dc_data$iv_echo[4:30], rep(0.5, 27L))
+  # the long route counts its own with the missing ones, so it sets none here
+  expect_identical(echo_chunk(data.frame(ccfid = 1001L, iv_echo = 0.5))$echo_infinite, 0L)
+  # the summary reports the count on the per-patient route
+  fx <- echo_fixture()
+  fx$d$iv_echo <- 1
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
+                                                       echo_time_col = "iv_echo", id_col = "id", echo_by = "reop"))
+  env <- list2env(list(echo_counts = NULL, echo_infinite = 2L, fp = fp, figure_drawn = TRUE, echo_given = TRUE,
+                       dc_data = fx$d, ID = "id", ECHO_BY = "reop", EVENTS = fx$events))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  s <- env$echo_summary
+  expect_identical(s$value[s$item == "Patients whose echo interval is infinite, left out"], "2")
+  # Why it is set missing: with no CLOSE_DATE an infinite echo makes the estimated close date infinite, and
+  # hvtiPlotR stops on the potential follow-up it counts against it, which loses the figure; a missing one is drawn.
+  draw <- function(d) {
+    suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = fx$panels, events = fx$events,
+                                                   echo_time_col = "iv_echo", id_col = "id"))
+  }
+  fx$d$iv_echo[1L] <- Inf
+  expect_error(draw(fx$d), "TRUE/FALSE", fixed = TRUE)
+  fx$d$iv_echo[1L] <- NA
+  expect_true(is.finite(draw(fx$d)$meta$close_date))
+})
+
+test_that("the ID-kind hint shows only when an unmatched echo would match as text", {
+  # a factor cohort ID against a numeric echo ID: 2001 is a genuine outsider, and no hint is given
+  env <- echo_chunk(data.frame(ccfid = c(1001L, 2001L), iv_echo = c(0.5, 0.7)),
+                    dc_data = data.frame(ccfid = factor(1001:1030)))
+  expect_equal(env$echo_counts$outside, 1L)
+  expect_null(attr(env$echo_counts, "id_note"))
+  # "01002" would match 1002 read as text, its leading zero aside, so the hint is given
+  env <- echo_chunk(data.frame(ccfid = c("1001", "01002", "Z1"), iv_echo = c(0.5, 0.7, 0.9)))
+  expect_match(attr(env$echo_counts, "id_note"), "does not match 2", fixed = TRUE)
+})
+
+test_that("an ECHO_WHERE refusal keeps its condition class through the re-worded echo-read error", {
+  echoes <- data.frame(ccfid = c(1001L, 1002L), iv_echo = c(0.5, 0.7))
+  expect_error(echo_chunk(echoes, ECHO_WHERE = quote(ccfid > 1000L)), class = "hvtiRtemplates_where_identifier")
+  # and a key repeat still names ECHO_KEY
+  expect_error(echo_chunk(data.frame(ccfid = c(1001L, 1001L), iv_echo = c(0.5, 0.5))), "ECHO_KEY repeats")
 })

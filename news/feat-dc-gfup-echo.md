@@ -21,12 +21,15 @@
   the follow-up one, and the window table says the latest echo can set the close date. A patient with an echo and no
   `ECHO_COUNT` value is counted in a note under the patients-by-echoes table. Nothing is suppressed; the notice flags.
   The echo summary gains a row for echoes with a negative interval, and the window table one for follow-up past the
-  close date, two counts hvtiPlotR only warned of; both reach the notice. A quantile row or figure drawn from few
-  patients gets its own sentence there, not a table cell's.
+  close date, two counts hvtiPlotR only warned of; both reach the notice, as does the potential follow-up table's
+  own `past_close` column. A quantile row or figure drawn from few patients gets its own sentence there, not a table
+  cell's, and so does a count that is not of patients (echoes, patient-panels).
 
-* `dc-gfup`'s echo read is stricter and says more. An infinite echo interval is dropped with the missing ones and
-  counted with them. A same-day duplicate echo stops naming `ECHO_KEY`, the choice to edit, not `KEY`. Echoes left
-  outside the cohort because the ID is text in one dataset and a number in the other say so. With no echo counted,
+* `dc-gfup`'s echo read is stricter and says more. From `ECHO_DATA`, an infinite echo interval is dropped with the
+  missing ones and counted with them; from a cohort column (no `ECHO_DATA`), it is set missing, so that patient
+  draws no echo, and the echo summary counts it. Either way it no longer makes the estimated close date infinite. A same-day duplicate echo stops naming `ECHO_KEY`, the choice to edit, not `KEY`. Echoes left
+  outside the cohort because the ID is text in one dataset and a number in the other say so, when one of them would
+  have matched as text. With no echo counted,
   the summary prints a sentence in place of a quantile row of `NA`. On the per-patient route a cohort with two rows
   for one ID stops. The panel headings say "echoes marked" when an echo dataset gives several to a patient. The
   "Echoes matching no patient" row is gone: echoes outside the cohort are left out first, so it was always 0.
