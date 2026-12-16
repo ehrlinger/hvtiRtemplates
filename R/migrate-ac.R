@@ -154,6 +154,7 @@
                    row(which(include), text[include], "Brings in the %KAPLAN macro; the template estimates in R."))
   state <- new.env(parent = emptyenv())
   state$refused <- FALSE
+  state$translated <- row(integer(), character(), character())
   state$unresolved <- row(outside, text[outside], paste(
     "Outside the %KAPLAN calls, or beside one on its line, and not translated. A DATA step that derives a",
     "stratum, the time or the event, or filters the cohort, must be ported by hand into \"Derived strata\" or WHERE."
@@ -161,7 +162,7 @@
   note <- function(line, what, reason) state$unresolved <- rbind(state$unresolved, row(line, what, reason))
   finish <- function(regions = character()) {
     read <- in_call & !mixed & !state$refused
-    translated <- row(which(read), text[read], "A %KAPLAN call, read for the choices below.")
+    translated <- rbind(row(which(read), text[read], "A %KAPLAN call, read for the choices below."), state$translated)
     # The withheld-source marker needs a region to sit in.
     if (!length(regions)) regions <- c("ac-data" = paste(original("ac-data"), collapse = "\n"))
     .sas_inline_result(list(regions = regions, translated = translated,
@@ -378,6 +379,17 @@
                               paste0("DATASET <- ", quote_r(dataset)))
   }
 
+  before <- seq_len(nrow(state$unresolved))
+  kaplan_end <- vapply(calls, function(call) as.numeric(call$end), numeric(1L))
+  plot <- .ac_plot_regions(code, scan, calls, time, note, original, kaplan_end)
+  regions <- c(regions, plot$regions)
+  state$translated <- rbind(state$translated, plot$translated)
+  at <- seq_len(nrow(state$unresolved)) %in% before & state$unresolved$line %in% plot$lines
+  state$unresolved$reason[at] <- paste(
+    "A %PLOT call that draws the %KAPLAN estimates. Its axis, titles and CI lines are read for the choices",
+    "below, as far as they go; the template draws the rest of the figure its own way."
+  )
+
   regions <- vapply(regions, paste, character(1L), collapse = "\n")
   for (name in names(regions)) {
     tryCatch(parse(text = regions[[name]]), error = function(e) {
@@ -385,4 +397,190 @@
     })
   }
   finish(regions)
+}
+
+# The figure's choices, read from the %PLOT calls that draw the %KAPLAN OUT= dataset: the axis titles
+# (LABELX, LABELY), the x-axis's last time and ticks (AXISX ORDER=), and whether the confidence limits are
+# drawn as lines (the TUPLE's LINECL=). Each is migrated only when every such call agrees on it and its
+# value is plain; otherwise the report says why and the template's value stays. The axis is read only
+# when the TUPLE's X= is the INTERVAL= variable, so its times are TIME's own and TIME_SCALE stays 1.
+.ac_plot_regions <- function(code, scan, calls, time, note, original, kaplan_end) {
+  empty <- list(regions = list(), translated = data.frame(line = integer(), text = character(), reason = character()),
+                lines = integer())
+  outs <- unique(tolower(stats::na.omit(vapply(calls, function(call) unname(call$args["out"]), character(1L)))))
+  if (length(outs) != 1L) return(empty)
+  found <- .sas_calls(code, "plot")
+  # A macro-valued OUT= names no dataset the source can pin down: %LET may point it elsewhere before %PLOT.
+  if (grepl("[&%]", outs)) {
+    if (length(found)) {
+      note(found[[1L]]$start, "%PLOT", paste(
+        "The %KAPLAN OUT= is a macro variable, so which %PLOT call draws its estimates is not known from the",
+        "source and no figure choice was migrated. Set them by hand."
+      ))
+    }
+    return(empty)
+  }
+  drawn <- list()
+  for (call in found) {
+    # The call's own character offset: a %MACRO opened earlier on its line, even after another call, governs it.
+    if (.ac_conditional(scan, call$from)) next
+    statements <- .sas_plot_statements(call$text)
+    tuples <- Filter(function(s) s$name == "tuple" && identical(tolower(s$args$set %||% ""), outs), statements)
+    if (length(tuples)) {
+      drawn[[length(drawn) + 1L]] <- list(line = call$start, from = call$from, to = call$to, statements = statements,
+                                          tuples = tuples)
+    }
+  }
+  if (!length(drawn)) return(empty)
+  lines <- vapply(drawn, `[[`, integer(1L), "line")
+  joined <- paste(code, collapse = "\n")
+  regions <- list()
+  found_rows <- new.env(parent = emptyenv())
+  found_rows$translated <- empty$translated
+  # The one value every call, and every tuple of a call that draws the estimates, gives for a choice; or
+  # NULL with the reason noted. A getter returns one value per call or one per matching tuple.
+  shared <- function(what, get) {
+    values <- unlist(lapply(drawn, function(d) get(d) %||% NA_character_))
+    if (all(is.na(values))) return(NULL)
+    if (anyNA(values) || length(unique(values)) > 1L) {
+      note(lines[[1L]], what, paste0("The %PLOT calls that draw the %KAPLAN estimates disagree on ", what,
+                                     ", or some leave it out, so it was not migrated."))
+      return(NULL)
+    }
+    if (grepl("[&%][A-Za-z_]", values[[1L]])) {
+      note(lines[[1L]], what, paste0(what, " uses a macro variable or call, whose value is not in the source; set it by hand."))
+      return(NULL)
+    }
+    values[[1L]]
+  }
+  statement <- function(d, name) Filter(function(s) s$name == name, d$statements)
+  arg <- function(name, key) {
+    function(d) {
+      s <- statement(d, name)
+      if (length(s)) s[[1L]]$args[[key]] else NULL
+    }
+  }
+  unquote <- function(x) {
+    x <- trimws(x)
+    if (grepl("^'.*'$", x)) return(gsub("''", "'", substr(x, 2L, nchar(x) - 1L), fixed = TRUE))
+    if (grepl('^".*"$', x)) return(gsub('""', '"', substr(x, 2L, nchar(x) - 1L), fixed = TRUE))
+    x
+  }
+  quote_r <- function(x) encodeString(x, quote = '"')
+  read <- function(what, reason) {
+    found_rows$translated <- rbind(found_rows$translated, data.frame(line = lines[[1L]], text = what, reason = reason))
+  }
+
+  # The y-axis title names what the tuple's Y= plots. The template draws survival unless COMPLEMENT says
+  # otherwise, so a title for anything but %KAPLAN's CUM_SURV would name the wrong curve.
+  tuple_arg <- function(key) {
+    function(d) vapply(d$tuples, function(t) tolower(t$args[[key]] %||% NA_character_), character(1L))
+  }
+  y <- shared("TUPLE Y=", tuple_arg("y"))
+  # The x-axis's unit: TIME's own only when every tuple plots the INTERVAL= variable and no step between a
+  # %PLOT call and the %KAPLAN call just before it rescales it, keeping its name (iv_dead = iv_dead * 12), on
+  # a line of its own or just before %PLOT( on the call's line. A %PLOT with no %KAPLAN before it draws a
+  # dataset the source has not shown being made, so its time is not known either. The axis title and its
+  # limits both follow from it: a title of "Months" over TIME in years is as wrong as limits in months.
+  # On top of the name check, .sas_unchanged() proves the plotted dataset reaches each %PLOT unchanged from
+  # its %KAPLAN: a whitelist, so a RENAME= or a replacement dataset declines as surely as an assignment.
+  x <- shared("TUPLE X=", tuple_arg("x"))
+  assigns <- paste0("(^|[;[:space:]])", tolower(time %||% "\001"), "\\s*=")
+  lower <- tolower(paste(.sas_mask_comments(code), collapse = "\n"))
+  # A %PLOT call draws and writes no data, so the other plot calls are blanked before the span is read.
+  for (other in found) substr(lower, other$from, other$to) <- strrep(" ", other$to - other$from + 1L)
+  why <- if (is.null(time)) NULL else unlist(lapply(drawn, function(d) {
+    before <- kaplan_end[kaplan_end < d$from]
+    if (!length(before)) return("a %PLOT call comes before any %KAPLAN")
+    if (grepl(assigns, substr(lower, max(before) + 1L, d$from - 1L))) return("a step assigns the INTERVAL= variable")
+    .sas_unchanged(lower, outs, tolower(time), max(before) + 1L, d$from - 1L)
+  }))
+  rescaled <- length(why) > 0L
+  units_known <- !rescaled && !is.null(time) && !is.null(x) && identical(x, tolower(time))
+  for (axis in c("x", "y")) {
+    if (axis == "x" && !units_known) {
+      if (!is.null(arg("labelx", "l")(drawn[[1L]]))) {
+        note(lines[[1L]], "LABELX L=", paste(
+          "The %PLOT axis's time unit is not TIME's (see AXISX ORDER=), so its title may name another unit and",
+          "X_LABEL was not migrated. Set X_LABEL with TIME_SCALE by hand."
+        ))
+      }
+      next
+    }
+    if (axis == "y" && !identical(y, "cum_surv")) {
+      if (!is.null(arg("labely", "l")(drawn[[1L]]))) {
+        note(lines[[1L]], "LABELY L=", paste(
+          "The %PLOT call's TUPLE Y= is not %KAPLAN's CUM_SURV, so its y-axis title may name another curve, such as",
+          "mortality, and Y_LABEL was not migrated. Set Y_LABEL, and COMPLEMENT if the figure drew 1 minus survival."
+        ))
+      }
+      next
+    }
+    label <- shared(paste0("LABEL", toupper(axis), " L="), arg(paste0("label", axis), "l"))
+    if (!is.null(label) && nzchar(unquote(label))) {
+      name <- paste0(toupper(axis), "_LABEL")
+      regions[[paste0("ac-", axis, "-label")]] <- c(paste0("# Migrated from the %PLOT call's LABEL", toupper(axis), " L=."),
+                                                    paste0(name, " <- ", quote_r(unquote(label))))
+      read(paste0(name, ": [label]"), paste0("The figure's ", axis, "-axis title, from LABEL", toupper(axis), " L=."))
+    }
+  }
+
+  order <- shared("AXISX ORDER=", arg("axisx", "order"))
+  if (!is.null(order)) {
+    pattern <- "^\\(?\\s*([0-9.]+)\\s+to\\s+([0-9.]+)\\s+by\\s+([0-9.]+)\\s*\\)?$"
+    plain_order <- tolower(trimws(order))
+    parts <- regmatches(plain_order, regexec(pattern, plain_order))[[1L]]
+    numbers <- suppressWarnings(as.numeric(parts[-1L]))
+    if (rescaled) {
+      note(lines[[1L]], "AXISX ORDER=", paste0(
+        "Between the %KAPLAN call and a %PLOT call that draws its estimates, ", why[[1L]], ", so the axis may not ",
+        "be in TIME's unit and PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
+      ))
+    } else if (is.null(time) || is.null(x) || !identical(x, tolower(time))) {
+      note(lines[[1L]], "AXISX ORDER=", paste(
+        "The %PLOT call's TUPLE X= is not the %KAPLAN INTERVAL= variable, so the axis's unit is not known and",
+        "PLOT_MAX and X_BREAKS were not migrated. Set them, with TIME_SCALE, by hand."
+      ))
+    } else if (length(numbers) != 3L || anyNA(numbers) || numbers[[1L]] != 0 || numbers[[3L]] <= 0 ||
+                 numbers[[2L]] <= numbers[[1L]]) {
+      note(lines[[1L]], "AXISX ORDER=", "AXISX ORDER= is not \"0 to <last> by <step>\", so PLOT_MAX and X_BREAKS were not migrated.")
+    } else {
+      breaks <- seq(numbers[[1L]], numbers[[2L]], by = numbers[[3L]])
+      vector <- paste0("c(", paste(format(breaks, trim = TRUE), collapse = ", "), ")")
+      regions[["ac-plot-max"]] <- c("# Migrated from the %PLOT call's AXISX ORDER=, where its axis ends.",
+                                    paste0("PLOT_MAX <- ", format(numbers[[2L]], trim = TRUE)))
+      regions[["ac-x-breaks"]] <- c("# Migrated from the %PLOT call's AXISX ORDER=, its ticks.", paste0("X_BREAKS <- ", vector))
+      regions[["ac-risk-times"]] <- c("# Counted under the migrated ticks; the SAS figure printed no numbers at risk.",
+                                      paste0("RISK_TIMES <- ", vector))
+      read(paste0("AXISX ORDER=", order), paste(
+        "PLOT_MAX is where the axis ends and X_BREAKS its ticks. The SAS figure had no numbers at risk; RISK_TIMES",
+        "counts them under the same ticks."
+      ))
+    }
+  }
+
+  linecl <- shared("TUPLE LINECL=", tuple_arg("linecl"))
+  if (!is.null(linecl) && linecl %in% c("0", "1")) {
+    regions[["ac-ci-band"]] <- c("# Migrated from the %PLOT call's TUPLE LINECL=, whether the limits are drawn as lines.",
+                                 paste0("CI_BAND <- ", if (linecl == "1") "TRUE" else "FALSE"))
+    read(paste0("CI_BAND: LINECL=", linecl), "The limits drawn as lines (1) or not (0); the template draws them as a band.")
+  } else if (!is.null(linecl)) {
+    note(lines[[1L]], "TUPLE LINECL=", "LINECL= is neither 0 nor 1, so CI_BAND was not migrated.")
+  }
+  ebar <- shared("TUPLE EBAR=", tuple_arg("ebar"))
+  if (identical(ebar, "1")) {
+    note(lines[[1L]], "TUPLE EBAR=1", paste(
+      "The SAS figure drew a bar at the events its DATA step kept limits for, picked by patient. Name those",
+      "times in CI_TIMES; the template cannot read them from the source."
+    ))
+  }
+  # The lines read calls cover, by character, less any line that also holds other code: that code, a DATA
+  # step between two calls on one line say, keeps the report's "port by hand" row.
+  chars <- strsplit(joined, "", fixed = TRUE)[[1L]]
+  covered <- logical(length(chars))
+  for (d in drawn) covered[seq.int(d$from, d$to)] <- TRUE
+  line_of <- 1L + c(0L, cumsum(chars == "\n")[-length(chars)])
+  other <- !covered & !chars %in% c("\n", ";", " ", "\t")
+  read_lines <- setdiff(unique(line_of[covered]), unique(line_of[other]))
+  list(regions = regions, translated = found_rows$translated, lines = read_lines)
 }

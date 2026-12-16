@@ -246,7 +246,9 @@
       calls[[length(calls) + 1L]] <- list(
         start = findInterval(starts[[i]], line_starts),
         end = findInterval(close, line_starts),
-        text = substr(source, starts[[i]], close)
+        text = substr(source, starts[[i]], close),
+        from = starts[[i]],
+        to = close
       )
     }
   }
@@ -528,4 +530,92 @@
     (grepl(paste0("^filename\\s+(", alternation(c(refs, dirs)), ")\\b"), statements, perl = TRUE) & !brings)
   study <- study & first <= last_line
   list(include = include, study = vapply(seq_along(raw), function(l) any(study & first <= l & last >= l), logical(1L)))
+}
+
+# The statements of one %PLOT call, the house PostScript plot macro the ac and hp jobs draw their figures
+# with. Its argument is a run of statements, each a name and its options and each closed by `end;`:
+#   %plot(labelx l="Years", end; axisx order=(0 to 15 by 5), end; tuple set=plout, x=iv_dead, end;)
+# Returns a list of list(name, args), in source order, `args` as .sas_arguments() reads them. An `end`
+# inside a quoted label or a parenthesized value does not close a statement.
+.sas_plot_statements <- function(call) {
+  source <- paste(call, collapse = "\n")
+  open <- regexpr("(", source, fixed = TRUE)[[1L]]
+  body <- substr(source, open + 1L, nchar(source) - 1L)
+  scan <- .sas_mask_strings(body)
+  chars <- strsplit(scan, "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  ends <- gregexpr("(?i)(?<![a-z0-9_])end\\s*;", scan, perl = TRUE)[[1L]]
+  ends <- if (ends[[1L]] < 0L) integer() else ends[depth[ends] == 0L]
+  from <- c(1L, ends + attr(regexpr("(?i)end\\s*;", substring(scan, ends), perl = TRUE), "match.length"))
+  to <- c(ends - 1L, nchar(body))
+  out <- list()
+  for (k in seq_along(from)) {
+    statement <- trimws(substr(body, from[[k]], to[[k]]))
+    statement <- sub(",\\s*$", "", statement)
+    if (!nzchar(statement)) next
+    name <- tolower(sub("^([A-Za-z_][A-Za-z0-9_]*).*$", "\\1", statement))
+    rest <- trimws(substr(statement, nchar(name) + 1L, nchar(statement)))
+    out[[length(out) + 1L]] <- list(name = name, args = .sas_plot_options(rest))
+  }
+  out
+}
+
+# A %PLOT statement's options, `key=value` split at commas outside quotes and parentheses, so a title such
+# as l="Years, after repair" stays whole. Keys are lower case, as SAS reads them either way.
+.sas_plot_options <- function(text) {
+  if (!nzchar(text)) return(list())
+  chars <- strsplit(.sas_mask_strings(text), "", fixed = TRUE)[[1L]]
+  depth <- cumsum((chars == "(") - (chars == ")"))
+  cuts <- which(chars == "," & depth == 0L)
+  pieces <- trimws(substring(text, c(1L, cuts + 1L), c(cuts - 1L, nchar(text))))
+  pieces <- pieces[grepl("=", pieces, fixed = TRUE)]
+  stats::setNames(as.list(trimws(sub("^[^=]*=", "", pieces))), tolower(trimws(sub("=.*$", "", pieces))))
+}
+
+# Whether `var` of `dataset` reaches a %PLOT unchanged from the step that produced it, judged on `text`
+# (one string, lower case, comments masked) between offsets `from` and `to`. This is a whitelist, not a list
+# of rescale spellings. Between the producer and the %PLOT the span may hold only:
+#   * DATA steps that do not write `dataset`, or write it reading only `set dataset;`, with no dataset
+#     options, no RENAME, ARRAY or INPUT, and no assignment to `var`;
+#   * PROC steps whose every mention of `dataset` is `data=dataset`, with no OUT=, BASE=, MODIFY, RENAME or
+#     APPEND (PROC SORT DATA= reorders it and is fine; PROC DATASETS MODIFY or PROC APPEND BASE= is not);
+#   * global statements such as TITLE or OPTIONS, which write no data.
+# Any macro call or reference (% or &) declines: a macro can remake anything. Returns NULL when the unit is
+# proved, or the reason it is not.
+.sas_unchanged <- function(text, dataset, var, from, to) {
+  if (!grepl("^[a-z_][a-z0-9_]*$", dataset) || !grepl("^[a-z_][a-z0-9_]*$", var)) {
+    return("the plotted dataset or variable is not a plain name")
+  }
+  if (to < from) return(NULL)
+  span <- substr(text, from, to)
+  if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
+  if (grepl(paste0("\\bout\\s*=\\s*", dataset, "\\b"), span)) return(paste("another step writes", dataset, "again"))
+  if (grepl(paste0("\\btable\\s+", dataset, "\\b"), span)) return(paste("PROC SQL makes", dataset))
+  starts <- gregexpr("\\b(data|proc)\\s+[a-z_]", span, perl = TRUE)[[1L]]
+  if (starts[[1L]] == -1L) return(NULL)
+  bounds <- c(starts, nchar(span) + 1L)
+  mention <- paste0("(^|[^a-z0-9_])", dataset, "($|[^a-z0-9_])")
+  for (i in seq_along(starts)) {
+    step <- substr(span, bounds[[i]], bounds[[i + 1L]] - 1L)
+    if (startsWith(step, "proc")) {
+      if (!grepl(mention, step, perl = TRUE)) next
+      as_input <- gsub(paste0("\\bdata\\s*=\\s*", dataset, "\\b"), " ", step, perl = TRUE)
+      if (grepl(mention, as_input, perl = TRUE) || grepl("\\b(out|base)\\s*=|\\b(modify|rename|append)\\b", step, perl = TRUE)) {
+        return(paste("a PROC step may modify", dataset, "in place"))
+      }
+      next
+    }
+    head_end <- regexpr(";", step, fixed = TRUE)
+    head <- if (head_end > 0L) substr(step, 1L, head_end) else step
+    if (!grepl(paste0("(\\s|^)", dataset, "(\\s|\\(|;|$)"), sub("^data", "", head))) next
+    body <- if (head_end > 0L) substr(step, head_end + 1L, nchar(step)) else ""
+    plain_head <- grepl(paste0("^data\\s+", dataset, "\\s*;$"), head)
+    reads <- regmatches(body, gregexpr("\\b(set|merge|update|modify)\\b[^;]*;", body, perl = TRUE))[[1L]]
+    reads_itself <- length(reads) == 1L && grepl(paste0("^set\\s+", dataset, "\\s*;$"), reads[[1L]])
+    if (!plain_head || !reads_itself || grepl("\\b(rename|array|input)\\b", body, perl = TRUE)) {
+      return(paste("a DATA step remakes", dataset, "from another dataset, with options, or with a RENAME, ARRAY or INPUT"))
+    }
+    if (grepl(paste0("(^|[^a-z0-9_.])", var, "\\s*="), body, perl = TRUE)) return(paste("a DATA step assigns", var, "in", dataset))
+  }
+  NULL
 }

@@ -278,3 +278,111 @@ test_that("CLIMITS= marks the confidence level as CLEVEL= does", {
   expect_true(any(startsWith(clevel, "CLEVEL <- 0.68268948")))
   expect_true(any(grepl("HAZPRED's CLIMITS= is not migrated", hp_section(out$report, "Unresolved"), fixed = TRUE)))
 })
+
+# The survival and hazard figures an hp job draws with the house %PLOT macro.
+hp_plots <- function(axisx = "axisx order=(0 to 15 by 5), minor=none, end;", x = "years") {
+  c("%kaplan(in=built, interval=iv_dead, event=dead, out=km);",
+    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 100 by 20), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=ssurviv, end;"),
+    "  tuple set=km, x=iv_dead, y=cum_surv, ebar=1, end;", ");",
+    "%plot(goptions ftext=swiss, end;", paste0("  ", axisx),
+    "  axisy order=(0 to 10 by 2), end;",
+    paste0("  tuple set=p_plot, x=", x, ", y=hazard, end;"), ");")
+}
+
+hp_choices <- function(lines) {
+  env <- new.env(parent = baseenv())
+  for (name in c("hp-x-axis", "hp-haz-y-max")) eval(parse(text = hp_region(lines, name)), env)
+  env
+}
+
+test_that("hp reads the time axis and the hazard axis's top from the %PLOT calls", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, hp_plots()))
+  env <- hp_choices(out$job)
+  expect_identical(env$X_MAX, 15)
+  expect_identical(env$X_BREAKS, c(0, 5, 10, 15))
+  expect_identical(env$HAZ_Y_MAX, 10)
+  expect_false(any(grepl("EDIT:", hp_region(out$job, "hp-x-axis"))))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "CI_TIMES", fixed = TRUE)
+})
+
+test_that("hp leaves the time axis alone when it is not in years or the calls disagree", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(c(two_grids, hp_plots(x = "months")))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_identical(hp_choices(out$job)$HAZ_Y_MAX, 10)
+  plots <- hp_plots()
+  plots[[9L]] <- "  axisx order=(0 to 10 by 2), end;"
+  out <- hp_migrate(c(two_grids, plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "disagree on the time axis", fixed = TRUE)
+})
+
+test_that("hp writes no figure choice when the job has no %PLOT call", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  out <- hp_migrate(two_grids)
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_identical(hp_region(out$job, "hp-haz-y-max"), hp_template_region("hp-haz-y-max"))
+})
+
+test_that("hp does not carry a hazard axis that reads as a fraction rather than percent", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  plots <- sub("0 to 10 by 2", "0 to 0.1 by 0.02", hp_plots(), fixed = TRUE)
+  out <- hp_migrate(c(two_grids, plots))
+  expect_identical(hp_region(out$job, "hp-haz-y-max"), hp_template_region("hp-haz-y-max"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "reads as a fraction", fixed = TRUE)
+})
+
+test_that("hp carries no time axis when one tuple plots a time rescaled from years", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Round-3 review: the survival plot in years, the hazard plot in months made by a DATA step, one ORDER=.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  plots <- sub("tuple set=p_plot, x=years, y=hazard", "tuple set=p_month, x=t, y=hazard", plots, fixed = TRUE)
+  out <- hp_migrate(c(two_grids, "data p_month; set p_plot; t=years*12; run;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "not known to be in years", fixed = TRUE)
+  # An IV_ interval a step reassigns is not trusted either.
+  out <- hp_migrate(c(two_grids, "data km; set km; iv_dead=iv_dead*12; run;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # Nor one a RENAME= or an SQL AS makes from another column.
+  out <- hp_migrate(c(two_grids, "data km; set km(rename=(months=iv_dead)); run;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  out <- hp_migrate(c(two_grids, "proc sql; create table km as select months as iv_dead from km0; quit;", hp_plots()))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # A name that is not a plain identifier is not in years, and does not reach a regex.
+  out <- hp_migrate(c(two_grids, sub("x=iv_dead", "x=iv_dead.x", hp_plots(), fixed = TRUE)))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+})
+
+test_that("hp carries no time axis unless each plotted dataset reaches %PLOT unchanged from its OUT=", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  # Round-4 review of #840: YEARS rescaled in place, then plotted as X=years.
+  out <- hp_migrate(c(two_grids, "data p_plot; set p_plot; years=years*12; run;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "assigns years in p_plot", fixed = TRUE)
+  # A replacement dataset, and PROC SQL, decline the same way.
+  out <- hp_migrate(c(two_grids, "data p_plot; set other; run;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  out <- hp_migrate(c(two_grids, "proc sql; create table p_plot as select * from p_plot; quit;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # A tuple whose dataset no OUT= made before the plot declines too.
+  out <- hp_migrate(c(two_grids, plots[-1L]))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # After merging main's .sas_unchanged(): a %KAPLAN call that overwrites the plotted dataset (here S1, one
+  # of its scratch datasets), any other macro call and a PROC that modifies it in place all decline; the
+  # Kaplan-Meier points' own %KAPLAN, which writes none of those, does not.
+  s1 <- c(sub("out=p_plot", "out=s1", two_grids, fixed = TRUE), sub("set=p_plot", "set=s1", plots, fixed = TRUE))
+  out <- hp_migrate(s1)
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  out <- hp_migrate(c(two_grids, "%rescale(p_plot);", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  expect_match(paste(hp_section(out$report, "Unresolved"), collapse = "\n"), "macro call or reference", fixed = TRUE)
+  out <- hp_migrate(c(two_grids, "proc datasets lib=work; modify p_plot; rename t=years; run; quit;", plots))
+  expect_identical(hp_region(out$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  # A step that reads only the dataset and leaves YEARS alone keeps the axis.
+  out <- hp_migrate(c(two_grids, "data p_plot; set p_plot; ssurviv=ssurviv*100; run;", plots))
+  expect_identical(hp_choices(out$job)$X_MAX, 24)
+})

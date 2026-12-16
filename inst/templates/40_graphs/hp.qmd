@@ -137,16 +137,20 @@ t_max <- 3                                        # plotting: the curves
 DATA_UNIT <- "year"
 PLOT_UNIT <- "year"
 
+# MIGRATE-BEGIN: hp-x-axis
 # EDIT: the time axis, in PLOT_UNIT: where it ends and its ticks, e.g.
 # X_MAX <- 5 and X_BREAKS <- 0:5. NULL ends it at t_max and lets R choose the
 # ticks. A curve or point past the end is left off rather than drawn outside.
 X_MAX <- NULL
 X_BREAKS <- NULL
+# MIGRATE-END: hp-x-axis
 
+# MIGRATE-BEGIN: hp-haz-y-max
 # EDIT: the top of the hazard axis, in percent per PLOT_UNIT. NULL takes the
 # largest estimate after the first 5% of the axis: a hazard falling from time
 # zero is unbounded there, and an axis scaled to it flattens the rest.
 HAZ_Y_MAX <- NULL
+# MIGRATE-END: hp-haz-y-max
 
 # EDIT: the event, as the axis titles name it: "Survival (%)" and
 # "Death (%/year)". For reoperation, say, "Freedom from reoperation" and

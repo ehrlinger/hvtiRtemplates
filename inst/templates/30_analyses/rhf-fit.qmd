@@ -234,6 +234,34 @@ SAVE_FIGURES <- TRUE
 FIGURES <- NULL
 ```
 
+```{asis, echo = isTRUE(.job$show_guide)}
+## How a random hazard forest works
+
+**The data.** One row for each interval of a patient's follow-up, with its start, stop and event. A predictor may take
+a new value in each interval, so a laboratory value measured through follow-up enters as it changes. A patient with an
+event has it on their last interval.
+
+**The trees.** Each tree is grown on a sample of the patients. It splits intervals on predictor values, so a patient
+can move from one leaf to another as a predictor changes. Each leaf estimates a hazard over follow-up from the events
+and the time at risk of the intervals in it, and the forest averages its trees. The patients a tree was not grown on
+are its out-of-bag patients, and every check of the forest uses them.
+
+**The time grid.** The hazard is estimated on a grid of follow-up times built from the event times, and is constant
+within each segment of the grid. A patient's predicted hazard in a segment uses the predictor values at the segment's
+right end. Late in follow-up, where events are sparse, segments are wide, so one hazard is applied across a long
+stretch of time. A patient who dies or is censored partway through a segment has no predictor values at its right end,
+so the forest gives that last stretch no out-of-bag hazard; `rhf-explain` says how it handles that when it checks
+calibration. In a test on simulated data the trees' splits read the predictors over the whole path, so a value
+between two grid times can shape the trees without reaching that patient's own predicted hazard.
+
+**Tree size.** The number of leaves in each tree, the setting a hazard forest is most sensitive to. This job chooses
+it by out-of-bag risk unless `TREESIZE` gives a number.
+
+**What this job does not tell you.** Whether the forest ranks patients well, whether its hazard is the right size,
+and which predictors it relies on. Those are the `rhf-explain` job in this set. That report also says why a forest on
+laboratory values gives no predicted survival curve.
+```
+
 ## Cohort
 
 ```{r}
@@ -516,6 +544,11 @@ bound set by the number of patients. It scores each size it tries by out-of-bag 
 did not see. Lower is better. When `TREESIZE` is a number the search is skipped and this figure is not drawn.
 :::
 ```
+
+Out-of-bag risk says which tree size worked best of those tried. It does not say
+whether the forest ranks patients well, or whether the hazard it predicts is the
+right size. Those are the `rhf-explain` job's *Discrimination over follow-up* and
+*Observed against expected*; read them before using the forest.
 
 ```{r}
 #| label: save
