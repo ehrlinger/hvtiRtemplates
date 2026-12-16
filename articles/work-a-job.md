@@ -326,6 +326,16 @@ anything of yours from the archived copy. A job the upgrade would not
 change is left alone: the console says so, and nothing is added to
 `_archive`.
 
+The upgrade finds the template your job was copied from by the comment
+[`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+wrote under the front matter, which names the template, the package
+version and a hash of its text, with the commit the package was
+installed from on the line below. A job made from a branch or
+pull-request install has a text no release archived. Its report then
+says so, names that commit, and gives the `git show` command that reads
+the text, so you can compare your code with it before you accept the
+template’s.
+
 ## When the job stops you
 
 Most stops are the package refusing to guess. The message says what it
