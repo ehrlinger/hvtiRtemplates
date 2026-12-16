@@ -19,7 +19,8 @@ life_table(
   event_only = TRUE,
   time,
   event,
-  strata
+  strata,
+  weight_col = NULL
 )
 
 life_table_at(
@@ -32,10 +33,20 @@ life_table_at(
   conf_level = 0.68268948,
   time,
   event,
-  strata
+  strata,
+  weight_col = NULL
 )
 
-life_table_tests(data, time_col, event_col, strata_col, time, event, strata)
+life_table_tests(
+  data,
+  time_col,
+  event_col,
+  strata_col,
+  time,
+  event,
+  strata,
+  weight_col = NULL
+)
 
 life_table_keep(
   data,
@@ -80,6 +91,11 @@ life_table_keep(
   Deprecated: the old names of `time_col`, `event_col` and `strata_col`.
   They work, with a warning, for one more release; giving an old name
   with its new one is an error.
+
+- weight_col:
+
+  Name of a column of case weights, or `NULL` (the default) for none.
+  See "Case weights" under Details.
 
 - times:
 
@@ -131,6 +147,31 @@ zero. The number at risk is the number of patients whose time is greater
 than the horizon: the at-risk count on the first life-table row AFTER
 the horizon, when every censored time has a row (`PEVENT=0`). The
 estimate comes from the row before, the count from the row after.
+
+**Case weights.** `weight_col` names a column of nonnegative case
+weights, one per patient, such as a matching or overlap weight. Each
+patient then counts as its weight, censored or not: the numbers at risk,
+the events and the censorings are weighted sums, and survival is the
+weighted product-limit estimate. This is `%KAPLAN` called with
+`EVENT=dead*w` and `RCENSOR=(1-dead)*w`, which counts each row as
+`EVENT + CENSORED` patients. The confidence limits keep `%KAPLAN`'s
+arithmetic, Greenwood's formula on the weighted counts, so a migrated
+job reproduces the SAS numbers; that formula reads the weights as
+patients and is not a robust variance. The limits therefore depend on
+the weights' scale: weights summing to fewer than the patients, as an
+ATM matching weight of at most 1 does, widen them, and more narrow them.
+Fractional weights warn once a session to say so. A weight of zero
+counts for nothing: its rows are dropped before the fit, where `%KAPLAN`
+counted a row with `EVENT=0` and `RCENSOR=0` as one censored patient. A
+stratum, or a cohort, with no positive weight stops. A missing, negative
+or infinite weight on an analyzed row stops. The `"counts"` attribute
+counts the patients with a positive weight, and so does
+`life_table_at()`'s `n_risk`: a number at risk is read as patients, and
+the small-count check reads it so. The life table's own `n_risk` column
+is the weighted risk set, as `%KAPLAN` printed `NUMBER`.
+`life_table_tests()` refuses weights: its tests count patients, and
+`%KAPLAN`'s `PROC LIFETEST ... FREQ` truncated a fractional weight to an
+integer.
 
 **Tests.** `life_table_tests()` reports the three tests SAS
 `PROC LIFETEST` prints for strata: the log-rank, the Wilcoxon (Gehan's

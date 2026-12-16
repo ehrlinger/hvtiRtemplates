@@ -111,15 +111,15 @@ lines <- sub("^DATASET <- \"built\"", "DATASET <- \"built_aorta\"", lines)
 writeLines(lines, job)
 
 imported <- import_job(job, subject = "reop", root = here)
-#> import_job(): wrote '/tmp/RtmpRN2glm/import-job-here/20_distributions/ac.reop.hz.qmd' from '/tmp/RtmpRN2glm/import-job-other/20_distributions/ac.death.hz.qmd'.
+#> import_job(): wrote '/tmp/Rtmp9qHU2P/import-job-here/20_distributions/ac.reop.hz.qmd' from '/tmp/Rtmp9qHU2P/import-job-other/20_distributions/ac.death.hz.qmd'.
 #> Review in ac.reop.hz.qmd:
 #>   DATASET: line 134
-#>   EDIT: markers: lines 33, 126, 137, 145, 154, 160, 187, 195
+#>   EDIT: markers: lines 33, 126, 137, 145, 154, 160, 187, 204
 grep("^(DATASET|SUBJECT) ", readLines(imported), value = TRUE)
 #> [1] "SUBJECT <- \"reop\""        "DATASET <- \"built_aorta\""
 
 # An existing job is never overwritten.
 try(import_job(job, subject = "reop", root = here))
-#> Error : import_job(): '/tmp/RtmpRN2glm/import-job-here/20_distributions/ac.reop.hz.qmd' already exists; refusing to overwrite.
+#> Error : import_job(): '/tmp/Rtmp9qHU2P/import-job-here/20_distributions/ac.reop.hz.qmd' already exists; refusing to overwrite.
 unlink(c(other, here), recursive = TRUE)
 ```

@@ -71,7 +71,8 @@ drawn over exactly the same patients.</p>
 <span>  event_only <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  <span class="va">time</span>,</span>
 <span>  <span class="va">event</span>,</span>
-<span>  <span class="va">strata</span></span>
+<span>  <span class="va">strata</span>,</span>
+<span>  weight_col <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">life_table_at</span><span class="op">(</span></span>
@@ -84,10 +85,20 @@ drawn over exactly the same patients.</p>
 <span>  conf_level <span class="op">=</span> <span class="fl">0.68268948</span>,</span>
 <span>  <span class="va">time</span>,</span>
 <span>  <span class="va">event</span>,</span>
-<span>  <span class="va">strata</span></span>
+<span>  <span class="va">strata</span>,</span>
+<span>  weight_col <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">life_table_tests</span><span class="op">(</span><span class="va">data</span>, <span class="va">time_col</span>, <span class="va">event_col</span>, <span class="va">strata_col</span>, <span class="va">time</span>, <span class="va">event</span>, <span class="va">strata</span><span class="op">)</span></span>
+<span><span class="fu">life_table_tests</span><span class="op">(</span></span>
+<span>  <span class="va">data</span>,</span>
+<span>  <span class="va">time_col</span>,</span>
+<span>  <span class="va">event_col</span>,</span>
+<span>  <span class="va">strata_col</span>,</span>
+<span>  <span class="va">time</span>,</span>
+<span>  <span class="va">event</span>,</span>
+<span>  <span class="va">strata</span>,</span>
+<span>  weight_col <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">life_table_keep</span><span class="op">(</span></span>
 <span>  <span class="va">data</span>,</span>
@@ -135,6 +146,11 @@ whole cohort.</p></dd>
 <dd><p>Deprecated: the old names of <code>time_col</code>,
 <code>event_col</code> and <code>strata_col</code>. They work, with a warning, for
 one more release; giving an old name with its new one is an error.</p></dd>
+
+
+<dt id="arg-weight-col">weight_col<a class="anchor" aria-label="anchor" href="#arg-weight-col"></a></dt>
+<dd><p>Name of a column of case weights, or <code>NULL</code> (the
+default) for none. See "Case weights" under Details.</p></dd>
 
 
 <dt id="arg-times">times<a class="anchor" aria-label="anchor" href="#arg-times"></a></dt>
@@ -185,6 +201,29 @@ zero. The number at risk is the number of patients whose time is greater than
 the horizon: the at-risk count on the first life-table row AFTER the horizon,
 when every censored time has a row (<code>PEVENT=0</code>). The estimate comes from
 the row before, the count from the row after.</p>
+<p><strong>Case weights.</strong> <code>weight_col</code> names a column of nonnegative case weights,
+one per patient, such as a matching or overlap weight. Each patient then
+counts as its weight, censored or not: the numbers at risk, the events
+and the censorings are weighted sums, and survival is the weighted
+product-limit estimate. This is <code>%KAPLAN</code> called with
+<code>EVENT=dead*w</code> and <code>RCENSOR=(1-dead)*w</code>, which counts each row as
+<code>EVENT + CENSORED</code> patients. The confidence limits keep <code>%KAPLAN</code>'s
+arithmetic, Greenwood's formula on the weighted counts, so a migrated job
+reproduces the SAS numbers; that formula reads the weights as patients and
+is not a robust variance. The limits therefore depend on the weights'
+scale: weights summing to fewer than the patients, as an ATM matching
+weight of at most 1 does, widen them, and more narrow them. Fractional
+weights warn once a session to say so. A weight of zero counts for
+nothing: its rows are dropped before the fit, where <code>%KAPLAN</code> counted a
+row with <code>EVENT=0</code> and <code>RCENSOR=0</code> as one censored patient. A stratum, or
+a cohort, with no positive weight stops. A missing, negative or infinite
+weight on an analyzed row stops.
+The <code>"counts"</code> attribute counts the patients with a positive weight, and so does
+<code>life_table_at()</code>'s <code>n_risk</code>: a number at risk is read as patients, and
+the small-count check reads it so. The life table's own <code>n_risk</code> column is
+the weighted risk set, as <code>%KAPLAN</code> printed <code>NUMBER</code>. <code>life_table_tests()</code>
+refuses weights: its tests count patients, and <code>%KAPLAN</code>'s
+<code>PROC LIFETEST ... FREQ</code> truncated a fractional weight to an integer.</p>
 <p><strong>Tests.</strong> <code>life_table_tests()</code> reports the three tests SAS
 <code>PROC LIFETEST</code> prints for strata: the log-rank, the Wilcoxon (Gehan's
 weights, the number at risk) and <code>-2Log(LR)</code>, the likelihood ratio test
