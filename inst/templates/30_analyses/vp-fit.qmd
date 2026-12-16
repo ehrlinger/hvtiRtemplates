@@ -671,7 +671,7 @@ fit <- cache_fit(
 
 ## Coverage
 
-Every candidate, and whether VarPro could test it. **Eligible**: VarPro built
+Every candidate, its VarPro importance z, and whether VarPro could test it. **Eligible**: VarPro built
 release rules for it. **Tested**: scored in at least `TRIM` of the trees, a
 factor by its best single level; below that its z is 0, which is no evidence of
 no effect. **Selected**: tested, and its z beats the bar named in the last
