@@ -6,10 +6,17 @@
 # checkout, in lint.yaml, rather than as a test.
 #
 # Usage: tools/check-article-links.sh   (from the repository root)
+#
+# It checks the page a link names, not an #anchor within it.
 
-set -u
+set -uo pipefail
 # Links are read from files and split into words below; a * or ? in one must not expand to file names.
 set -f
+
+if [ ! -d inst/templates ] || [ ! -f _pkgdown.yml ]; then
+  echo "Run this from the repository root: no inst/templates or _pkgdown.yml here."
+  exit 2
+fi
 
 SITE='ehrlinger\.github\.io/hvtiRtemplates/articles/'
 status=0
@@ -43,6 +50,6 @@ for name in $names; do
   fi
 done
 if [ "$status" -eq 0 ]; then
-  echo "Article links: $(echo $names | wc -w | tr -d ' ') linked, all built."
+  echo "Article links: $(echo $names | wc -w | tr -d ' ') articles linked from the templates, all built."
 fi
 exit "$status"
