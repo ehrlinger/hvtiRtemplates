@@ -1,6 +1,6 @@
 # dc-gfup: echo follow-up panels
 
-Date: 2026-12-15. Status: design approved; plan in `dev/plans/2026-12-15-dc-gfup-echo-followup-plan.md`.
+Date: 2026-12-15. Status: **built 2026-12-16**, in hvtiPlotR 2.8.29 ([hvtiPlotR#285](https://github.com/ehrlinger/hvtiPlotR/pull/285)) and `dc-gfup` ([#842](https://github.com/ehrlinger/hvtiRtemplates/pull/842)). Review changed the build in places this design does not record: the echo output feeds the small-count notice, and the always-zero "Echoes matching no patient" row was dropped; #842's thread has the detail. Plan in `dev/plans/2026-12-15-dc-gfup-echo-followup-plan.md`.
 
 ## Why
 
