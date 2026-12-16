@@ -307,7 +307,7 @@ test_that("with no early phase, the figure draws one line through the origin and
   skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
   skip_if_not_installed("hvtiPlotR")
   # The re-review's case: constant hazard, seed 833. The two-segment fit put its
-  # break at 63.6 of about 95, drawn as the early rise's knot, and labelled the
+  # break at 63.6 of about 95, drawn as the early rise's knot, and labeled the
   # through-origin slope 0.0105 on a drawn segment of 0.0091.
   s <- sim_cumhaz(800, function(t) 0.01 * t, seed = 833)
   env <- new.env(parent = globalenv())
