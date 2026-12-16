@@ -1,0 +1,75 @@
+# Runs the test suite once a week on the newest Quarto release, so a Quarto
+# upgrade that breaks a template or a test shows up here before lri upgrades.
+#
+# Every other workflow pins Quarto to the version lri renders with
+# (quarto-version in each setup-r-dependencies step), so they test what
+# analysts run and do not move when Quarto does. That leaves the next Quarto
+# untested: #842's tests failed on 1.11's callout change while lri ran 1.10.
+# This job covers that gap.
+#
+# It runs on a schedule and by hand only, never on a pull request, so it warns
+# without blocking a merge. A red run means: read the log before lri upgrades,
+# and fix what it shows (or move the pins) in a pull request of its own.
+name: quarto-latest
+
+on:
+  schedule:
+    # Mondays, 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quarto-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: true
+      # As in family-floors.yaml: test files on testthat workers, with the
+      # worker count from setup-r's Ncpus.
+      TESTTHAT_PARALLEL: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+          Ncpus: 4
+
+      # local::. installs this package, because the Quarto render tests run
+      # the installed copy.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # The newest release, on purpose: this is the one job that does not
+          # pin Quarto to lri's version.
+          quarto-version: release
+          extra-packages: |
+            any::pkgload
+            local::.
+          needs: check
+
+      - name: Quarto version under test
+        run: quarto --version
+
+      - name: Test on the newest Quarto
+        run: |
+          options(testthat.progress.max_fails = Inf, testthat.summary.max_reports = Inf)
+          res <- as.data.frame(testthat::test_local(stop_on_failure = FALSE, reporter = "summary"))
+          bad <- res[res$failed > 0 | res$error, c("file", "test")]
+          cat(sprintf("\nNewest Quarto: FAIL %d | WARN %d | SKIP %d | PASS %d\n",
+                      nrow(bad), sum(res$warning), sum(res$skipped), sum(res$passed)))
+          if (nrow(bad)) {
+            print(bad, row.names = FALSE)
+            quit(status = 1)
+          }
+        shell: Rscript {0}

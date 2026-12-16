@@ -102,6 +102,20 @@
                       "group."),
          date = paste0(col, " holds an exact date for ", .n_of(count, "patient"), ", and a date finer than the year is ",
                        "an identifier under HIPAA. Show the year only."),
+         # A median and percentiles of a few patients are those patients' own values, and "combine levels" has
+         # nothing to combine, so the row gets its own sentence and remedy.
+         quantile = paste0(if (count == 1L) col else paste0(count, " rows of ", col), if (count == 1L) " is" else " are",
+                           " drawn from fewer than ", small, " patients, so each value shown is one of those patients' own ",
+                           "values. Leave it out, or decide that it can be shown."),
+         # A figure plots each patient as a point, so a figure of few patients shows each of them; it has no cells.
+         drawn = paste0(count, " of the ", col, if (count == 1L) " is" else " are", " drawn from fewer than ", small,
+                        " patients, and each point is one patient. A reader who knows one of them can find the rest. ",
+                        "Leave it out of the manuscript, or decide that it can be shown."),
+         # Some counts are not of patients: echoes, or patient-panels. The cell sentence would misname them, and
+         # a small count of either still narrows a reader's search to the few behind it.
+         count = paste0(count, " of the counts in ", col, if (count == 1L) " is" else " are", " under ", small,
+                        ". A count that small narrows a reader who knows one patient's details to the few records ",
+                        "behind it. Group or round it, or decide that it can be shown."),
          extreme = paste0("This report shows the smallest or largest value of ", col, ", and ", .n_of(count, "patient"),
                           if (count == 1L) " lies" else " lie", " far beyond the rest (more than 3 interquartile ranges ",
                           "past the quartiles), so the value shown is likely one patient's own. Round it, or report it as ",

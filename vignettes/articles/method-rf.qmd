@@ -1,5 +1,5 @@
 ---
-title: "Random forests: what rfs and rfr fit and explain do"
+title: "Random forests: what rfs, rfc and rfr fit and explain do"
 author: "John Ehrlinger"
 format:
   html:
@@ -7,14 +7,16 @@ format:
     toc-location: left
 ---
 
-Two pairs of templates grow a random forest with randomForestSRC and explain it. `rfs-fit` and `rfs-explain` take
-a survival outcome, a follow-up time and a 0/1 event; `rfr-fit` and `rfr-explain` take a continuous outcome, such as
-a length of stay. The fit job grows the forest, checks that it learned something and saves it. The explain job
-reads that saved forest and asks which predictors matter and how the prediction moves with each. The explain job
-never grows a forest on the full cohort, so every importance and dependence plot describes the forest the fit job
-checked. [The fit and explain pipeline](pipeline-fit-explain.html) covers what every pair shares: the order to run
-them, the handoff file and the provenance. A survival outcome whose predictors change during follow-up is a
-[random hazard forest](method-rhf.html), not this.
+Three pairs of templates grow a random forest with randomForestSRC and explain it. `rfs-fit` and `rfs-explain` take
+a survival outcome, a follow-up time and a 0/1 event; `rfc-fit` and `rfc-explain` take an outcome with two or more
+classes; `rfr-fit` and `rfr-explain` take a continuous outcome, such as a length of stay. The fit job grows the
+forest, checks that it learned something and saves it. The explain job reads that saved forest and asks which
+predictors matter and how the prediction moves with each. The explain job never grows a forest on the full cohort, so
+every importance and dependence plot describes the forest the fit job checked. [The fit and explain
+pipeline](pipeline-fit-explain.html) covers what every pair shares: the order to run them, the handoff file and the
+provenance. A survival outcome whose predictors change during follow-up is a [random hazard forest](method-rhf.html),
+not this. The classification pair's reports differ enough from the other two that [they have a section of their
+own](#the-classification-forest-rfc-fit-and-rfc-explain).
 
 ```{r}
 #| include: false
@@ -24,9 +26,10 @@ source("method-settings.R")
 
 ## The mechanism in four steps
 
-Everything both fit reports check rests on one idea: a patient is scored only by trees that never saw them. Step
+Everything the fit reports check rests on one idea: a patient is scored only by trees that never saw them. Step
 through it on six patients and four trees, with a continuous outcome and made-up numbers. A survival forest works
-the same way; its prediction is a survival curve rather than a number.
+the same way; its prediction is a survival curve rather than a number. So does a classification forest, whose
+prediction is a probability for each class.
 
 ```{=html}
 <style>
@@ -113,7 +116,7 @@ the variance. That is the last row of `rfr-fit`'s variance-explained table.
 
 ## The fit jobs: did the forest learn something?
 
-Both fit jobs grow the forest with importance switched off, because importance is the explain job's work and is
+All three fit jobs grow the forest with importance switched off, because importance is the explain job's work and is
 cached there, and with `block.size = 1`, so the out-of-bag error is recorded after every tree rather than only
 after the last.
 
@@ -160,7 +163,7 @@ half; one above it, added to `LEARNING_FRACTIONS`, is marked optimistic, because
 patients. The whole-cohort point is a bootstrap, drawn as a
 square, because refits of the whole cohort without resampling would all be the same; two bootstrap draws share about
 63% of their patients, so it is optimistic too. Open markers have
-fewer than 50 events (`rfs`) or patients (`rfr`).
+fewer than 50 events (`rfs`), patients (`rfr`) or cases in the smallest class (`rfc`).
 
 The refits use permutation importance, not anti-split. With `NA_ACTION <- "na.impute"` they reuse the main forest's
 imputed values, which were made with every patient's outcome, so every fraction may be optimistic and the table
@@ -195,17 +198,74 @@ delete-d jackknife standard errors, and it is pointwise: it bounds the curve at 
 25 to 50 for a first look and 100 for a report. Keep `SUBRATIO` at or below 0.5: near 1 each subsample is nearly the
 full forest, and the bands shrink to tree-to-tree noise.
 
+## The classification forest: rfc-fit and rfc-explain
+
+`rfc-fit` classifies an outcome with two or more classes, in any coding: 0/1, "yes"/"no" or a label. The read step
+makes it a factor, because a numeric 0/1 outcome would grow a regression forest whose "probabilities" can fall outside
+0 and 1, and nothing would warn. `ROC_CLASS` names the class the ROC curve and C statistic are for. It ships unset,
+and the job stops until it names an observed class.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The data read, the analysis set's exclusions, the missing values | The cohort you meant; how many `na.omit` dropped |
+| Forest | The forest's call and summary, and a note when the classes are imbalanced | Whether this is a standard forest or the quantile classifier |
+| Does the forest work? | Out-of-bag error by number of trees, overall and per class; the ROC curve for `ROC_CLASS` against the rest, with its AUC; a table of patients scored, Brier scores, Brier skill and C | Flat at its right edge; every patient scored; skill above 0 |
+| Is the cohort large enough? | The learning curve, against the cases in the smallest class | Importance agreement level at the whole cohort |
+
+**An imbalanced outcome grows a different forest.** A forest scored by misclassification rewards predicting the
+larger class every time: its error looks low, and its importance ranks predictors by how well they predict that
+class. So when the larger of two classes outnumbers the smaller by `IMBALANCE_RATIO` or more, 3 by default, the job
+grows randomForestSRC's quantile classifier (RFQ) and scores it by the normalized Brier score. That score is four times
+the usual binary Brier score, so the error curve is not a misclassification rate. RFQ takes two classes only, so with more
+the forest is a standard one and the report says so. The 3 is a starting point with no evidence behind it.
+
+**The Brier table sums over the classes.** The forest's out-of-bag Brier score adds the squared error of each class's
+probability, so with two classes it is twice the familiar single-column score. For an RFQ forest the error curve
+is the normalized score, four times the single-column one, so the table's Brier score is half the curve's last
+point. The baseline gives every patient each
+class's share of the cohort, and Brier skill is the share of the baseline's error the forest removes: 1 perfect, 0 no
+better than the class shares, below 0 worse. A rare outcome makes the baseline small and leaves the forest little room
+to improve on it. C is the AUC for `ROC_CLASS` against the rest, Harrell's C when there are two classes. As in
+`rfs`, a forest can rank patients well and still give poor probabilities, so read skill and C together.
+
+**The learning curve counts the smallest class.** Each subsample keeps the cohort's share of each class, so the count
+of the smallest class at each fraction is exact; the bootstrap's is the number expected in each draw. Read the curve
+as described [above](#the-learning-curve).
+
+| Section | What it answers | What to look for |
+|---|---|---|
+| The forest | Which saved forest, and which rows it was grown on | A `WHERE`, `ID` or `KEY` that differs from the fit's stops the job |
+| Importance | VIMP of each predictor, overall and for each class, then a table of the overall VIMP with minimal depth beside it | The same predictors near the top by both measures |
+| Dependence | Marginal: each patient's predicted class probability against each predictor, as observed. Partial: the forest's prediction as one predictor moves | The shape the forest attributes to each predictor, once you know which class each plot shows |
+| Confidence bands, with `BANDS_B` above 0 | Subsample intervals on the overall VIMP and bands on the partial plots | Bars whose interval clears 0; bands narrower than the effect |
+
+**The ranking uses the overall VIMP.** The per-class panels are there to read, but each predictor is ranked once, by
+its overall importance. For an RFQ forest the importance, like the error, is on the normalized Brier score, and with
+two classes each class's panel and error line is exactly half the overall one, so they add nothing.
+
+**The marginal and partial plots show opposite classes.** The partial plot is the probability of the outcome's first
+level: ggRandomForests 4.0.1 names no class when it asks randomForestSRC 3.10.0 for the partial, and randomForestSRC
+then uses the first class. With two classes the marginal plot drops the first class and shows the second; with more it
+shows one panel per class. For a 0/1 outcome, then, the partial plot shows class 0 and the marginal plot class 1, so a
+predictor that raises the risk of the event slopes down in one and up in the other. That is not a disagreement between
+the two plots, and the captions say which class each shows. `ROC_CLASS` changes neither.
+
+**The subsamples are drawn within class.** The job warns when a subsample would hold fewer than 100 of the smallest
+class, and stops when it would hold none. Raise `SUBRATIO` then, and keep it at or below 0.5.
+
 ## Reading a new forest
 
 1. Check the cohort table and the missing values: is this the cohort you meant, and how many did `na.omit` drop?
-2. In `rfs-fit`, note the events per predictor and the leaf size in events.
+2. In `rfs-fit`, note the events per predictor and the leaf size in events. In `rfc-fit`, note whether the classes
+   were imbalanced enough to grow RFQ, and that `ROC_CLASS` is the class you meant.
 3. The error curve is flat at its right edge.
 4. Every patient has an out-of-bag prediction.
-5. Brier skill or variance explained is above 0. In `rfs`, read C beside it.
+5. Brier skill or variance explained is above 0. In `rfs` and `rfc`, read C beside it.
 6. Read the learning curve's importance agreement at the whole cohort. If it is low or still rising, the ranking in
    the explain job will not reproduce, whatever the error says.
 7. In the explain job, compare VIMP with minimal depth.
-8. Read the partial plots, not the marginal ones, for what the forest attributes to each predictor.
+8. Read the partial plots, not the marginal ones, for what the forest attributes to each predictor. In `rfc`, check
+   which class each kind of plot shows: for a 0/1 outcome they show opposite classes.
 9. Before ranking the bottom of the list or reporting a shape, render with `BANDS_B` at 100.
 
 ## The settings
@@ -224,6 +284,20 @@ knitr::kable(method_settings("rfs", "fit"), row.names = FALSE)
 ```{r}
 #| label: settings-rfs-explain
 knitr::kable(method_settings("rfs", "explain"), row.names = FALSE)
+```
+
+### rfc-fit
+
+```{r}
+#| label: settings-rfc-fit
+knitr::kable(method_settings("rfc", "fit"), row.names = FALSE)
+```
+
+### rfc-explain
+
+```{r}
+#| label: settings-rfc-explain
+knitr::kable(method_settings("rfc", "explain"), row.names = FALSE)
 ```
 
 ### rfr-fit

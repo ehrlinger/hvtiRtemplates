@@ -6,7 +6,11 @@
 #
 # Reads every first-parent commit from d3b741e (the first that stamps its jobs)
 # to HEAD, with no path filter, so a bump that changes no template still maps
-# its texts to the new version. This is the only place git is used; the
+# its texts to the new version. A bump branch that merged main in also reads
+# main's own first-parent commits up to the merge (from origin/main and a local
+# main, whichever exist), so a text main served before
+# the bump keeps that version (on release/1.7.6, 8 texts main had at 1.7.5 were
+# labelled only 1.7.6). This is the only place git is used; the
 # installed package reads the archive with readRDS(). See
 # dev/specs/2026-10-22-upgrade-job-merge-design.md, decision 2.
 
@@ -33,7 +37,21 @@ blob <- function(id) {
   readBin(f, "raw", file.size(f))
 }
 
-commits <- git("rev-list", "--first-parent", "--reverse", "d3b741e~1..HEAD")
+# main's commits up to where HEAD last merged it, from every main ref this clone has: origin/main and a local
+# main can each be behind the other, and a stale one would miss the commits past it. With neither, as in a clone
+# without main, only HEAD's first-parent path is read, as before.
+refs <- c("origin/main", "main")
+refs <- refs[vapply(refs, function(ref) {
+  length(suppressWarnings(system2("git", c("rev-parse", "--verify", "-q", ref), stdout = TRUE))) > 0L
+}, logical(1))]
+if (!length(refs)) message("No origin/main or main here: reading HEAD's first-parent commits only.")
+paths <- lapply(refs, function(ref) {
+  git("rev-list", "--first-parent", paste0("d3b741e~1..", git("merge-base", "HEAD", ref)))
+})
+commits <- do.call(.history_walk, c(
+  list(git("rev-list", "--reverse", "--topo-order", "d3b741e~1..HEAD"), git("rev-list", "--first-parent", "d3b741e~1..HEAD")),
+  paths
+))
 cache <- list()
 states <- lapply(commits, function(commit) {
   version <- sub("^Version:\\s*", "", grep("^Version:", git("show", paste0(commit, ":DESCRIPTION")), value = TRUE))

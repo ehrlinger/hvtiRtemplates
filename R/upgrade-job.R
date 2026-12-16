@@ -64,8 +64,15 @@
 #' found, as for a job scaffolded before add_job() stamped its jobs, a chunk
 #' whose code differs from the current template keeps the study's code, again
 #' with the template's chunk commented out under a marker. The report's Code
-#' carried section names each such chunk. Prose and the other chunks come from
-#' the current template, and the report lists every chunk that may hold an edit.
+#' carried section names each such chunk. add_job() also records,
+#' on a second comment line under the stamp, the commit hvtiRtemplates was
+#' installed from (`unknown` for a local source or tarball). A job scaffolded
+#' from a branch or pull request has a template text the archive never held;
+#' its report then names that commit and the `git show` that reads the text.
+#' A job whose template text has not changed keeps its install line, or its
+#' lack of one, so a reinstall alone leaves it current. Prose and the other
+#' chunks come from the current template, and the report lists every chunk
+#' that may hold an edit.
 #'
 #' A study's own comment above a choice, such as the reasons for leaving
 #' variables out of `PREDICTORS`, is carried with the choice and written
@@ -259,6 +266,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       elig <- list(target = elig_target, upgraded = elig_lines, old = elig_old)
     }
   }
+  upgraded$lines <- .keep_install_line(upgraded$lines, old)
   runner <- .upgrade_runner(old_runner, sub("[.]qmd$", ".runner.R", staged), sub("[.]qmd$", ".runner.R", target))
   # Nothing to change means nothing to archive: a pair per call buried the pairs
   # that record a real change. A job under an old spelling still has its rename to do.
@@ -632,6 +640,20 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
        new_lines = new, description = desc[c("status", "from", "to")])
 }
 
+# The upgraded job with the old job's install line, or with none if it had none,
+# when the stamp line is unchanged: the job's template text is the same, so the
+# old record still holds, and a reinstall alone does not make a job out of date.
+.keep_install_line <- function(new, old) {
+  s_new <- .read_stamp(new)
+  s_old <- .read_stamp(old)
+  if (is.null(s_new) || is.null(s_old) || !identical(new[[s_new$line]], old[[s_old$line]])) return(new)
+  i_new <- .read_install(new)
+  i_old <- .read_install(old)
+  if (!is.null(i_new)) new <- new[-i_new$line]
+  if (!is.null(i_old)) new <- append(new, old[[i_old$line]], after = s_new$line)
+  new
+}
+
 # The job's own description: what the study wrote where the template opens with
 # an EDIT comment ahead of its first chunk. The comment's neighbors in the
 # template, the line before it (the front matter, for most) and the line after,
@@ -641,7 +663,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # still has a marker there), "carried" or "not found".
 .carry_description <- function(old, new) {
   token <- .edit_token()
-  stamp <- "^<!-- hvtiRtemplates: "
+  stamp <- "^<!-- hvtiRtemplates(-install)?: "
   front <- function(x) {
     fences <- which(x == "---")
     if (length(fences) >= 2L && fences[[1L]] == 1L) fences[[2L]] else 0L
@@ -885,7 +907,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                ifelse(u$unplaced$duplicated, " (assigned more than once in the old job)", ""), recycle0 = TRUE)), "",
     "## New", "", "In the current template only, left at its default.", "",
     lst(paste0("`", u$new, "`", recycle0 = TRUE)), "",
-    if (!is.null(u$merge)) .merge_report(u$merge),
+    if (!is.null(u$merge)) .merge_report(u$merge, old, template),
     "## Review", "",
     "Code outside the choices and the chunks merged above comes from the current template. These chunks of the ",
     "old job may hold an edit of your own; compare them with the old job.", "",
