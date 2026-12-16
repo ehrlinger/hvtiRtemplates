@@ -229,3 +229,42 @@ test_that("an OE_EDGES edge where a group has fewer than min_group at risk warns
   expect_true(7.8371234 %in% oe$edges)
   expect_no_warning(hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2))
 })
+
+test_that("nothing is drawn or printed at the last grid time, the cohort's last death", {
+  # The last grid time, 9, has fewer than 10 of either group at risk.
+  exit <- c(2.2, 3.3, 7.8371234, rep(5, 7), 2.5, 4.1, 8.6, rep(9, 7))
+  event <- rep(c(1, 1, 1, rep(0, 7)), 2)
+  h <- c(seq(0.1, 0.19, by = 0.01), seq(0.3, 0.39, by = 0.01))
+  f <- oe_cohort(rep(0, 20), exit, event, h, g = 1:9)
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, bands = 2L)
+  expect_false(9 %in% c(oe$bands$hi, oe$edges))
+  grp <- rep(1:2, each = 10)
+  for (r in which(oe$bands$open)) {
+    expect_gte(sum(exit[grp == oe$bands$group[r]] >= oe$bands$hi[r]), 10)
+  }
+  # The last band still counts every death.
+  expect_equal(sum(oe$bands$observed), 6)
+  msg <- tryCatch(hvtiRtemplates:::.rhf_observed_expected(f, landmark = 9, groups = 2L), error = conditionMessage)
+  expect_match(msg, "end of the forest's time grid")
+  expect_false(grepl("9", msg, fixed = TRUE))
+})
+
+test_that("patients who leave before the first grid time are counted as unranked, with their deaths", {
+  # 20 patients followed to 4; three more leave at 0.5, two of them dead.
+  exit <- c(rep(4, 20), 0.5, 0.5, 0.5)
+  event <- c(rep(0, 18), 1, 1, 1, 1, 0)
+  f <- oe_cohort(rep(0, 23), exit, event, h = c(seq(0.1, 0.29, by = 0.01), 0.5, 0.5, 0.5), g = 1:4)
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2)
+  expect_identical(oe$n_ranked, 20L)
+  expect_identical(oe$n_unranked, 3L)
+  expect_identical(oe$deaths_unranked, 2L)
+  expect_equal(sum(oe$bands$observed) + oe$deaths_unranked, sum(event))
+})
+
+test_that("a short row nested inside a longer one is not read as a gap", {
+  f <- oe_forest()
+  # Patient 4 (id "004", row 0 to 3) gets two rows nested inside it, 0.5 to 1 and 1.2 to 2.5.
+  f$yvar <- rbind(f$yvar, data.frame(start = c(0.5, 1.2), stop = c(1, 2.5), event = 0))
+  f$id <- factor(c(as.character(f$id), "004", "004"))
+  expect_no_error(oe_run(f, groups = 2L, edges = c(1, 2)))
+})

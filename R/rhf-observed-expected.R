@@ -57,7 +57,9 @@
   n <- length(o)
   if (n > 1L) {
     same <- rid[o][-1L] == rid[o][-n]
-    prev_stop <- y$stop[o][-n]
+    # The furthest stop of the patient's earlier rows, not only the previous row's, so
+    # a short row nested inside a longer one is not read as a gap.
+    prev_stop <- stats::ave(y$stop[o], rid[o], FUN = cummax)[-n]
     gap <- same & y$start[o][-1L] - prev_stop > 1e-9 * pmax(1, abs(prev_stop))
     if (any(gap)) {
       # Named by position in the forest, never by id: a forest grown on a study's own
@@ -113,8 +115,9 @@
   p <- .rhf_patients(forest)
   g <- forest$time.interest
   if (!is.numeric(landmark) || length(landmark) != 1L || landmark < 0 || landmark >= max(g)) {
-    stop("OE_LANDMARK must be one number from 0 up to, not including, the last grid time ",
-         format(max(g), digits = 4), ".", call. = FALSE)
+    # The last grid time is the cohort's last death, so the message does not print it.
+    stop("OE_LANDMARK must be one number from 0 up to, not including, the end of the forest's time grid.",
+         call. = FALSE)
   }
   groups <- suppressWarnings(as.integer(groups))
   if (length(groups) != 1L || is.na(groups) || groups < 2L) stop("OE_GROUPS must be a whole number of 2 or more.", call. = FALSE)
@@ -234,6 +237,12 @@
   bands_df$observed_lower <- ifelse(bands_df$observed == 0, 0,
                                     stats::qchisq(0.025, 2 * bands_df$observed) / 2) / bands_df$person_time
   bands_df$observed_upper <- stats::qchisq(0.975, 2 * (bands_df$observed + 1)) / 2 / bands_df$person_time
+  # The last band runs to the last grid time, which is the cohort's last death, with
+  # few at risk. Its sums keep all of that follow-up, but the time shown for its end,
+  # drawn in the figure and printed in the table, is the group's cutoff, where at least
+  # min_group of the group are still at risk. `open` marks the band, read "lo and after".
+  bands_df$open <- bands_df$hi >= last
+  bands_df$hi[bands_df$open] <- pmax(bands_df$lo[bands_df$open], cutoff[bands_df$group[bands_df$open]])
 
   # Kaplan-Meier by group from the landmark: the data alone, as aggregate steps.
   rlang::check_installed("survival", "to draw observed survival by risk group")
@@ -257,8 +266,16 @@
   })
   km <- do.call(rbind, c(list(km), tail_rows))
 
-  list(landmark = landmark, groups = groups, edges = edges,
+  # Patients in follow-up at the landmark with no hazard to rank on: at a landmark in
+  # the first segment, those who leave before the first grid time, whose first-segment
+  # hazard is NA and who have no earlier segment to carry from. They are in neither the
+  # observed nor the expected counts, and the report says how many deaths that leaves out.
+  unranked <- in_follow_up & !ranked
+  # The edges as shown: the last is no later than the latest group cutoff, not the last death.
+  shown_edges <- c(edges[-length(edges)], max(c(cutoff, edges[length(edges) - 1L])))
+  list(landmark = landmark, groups = groups, edges = shown_edges,
        n_at_risk = sum(in_follow_up), n_ranked = sum(ranked), cutoff = cutoff,
+       n_unranked = sum(unranked), deaths_unranked = sum(unranked & p$event == 1),
        hazard_range = data.frame(group = seq_len(groups), lowest = cuts[1L, ], highest = cuts[2L, ]),
        unscored_share = sum(bands_df$unscored_time) / max(sum(bands_df$person_time), .Machine$double.eps),
        carried_share = sum(bands_df$carried_time) / max(sum(bands_df$person_time), .Machine$double.eps),

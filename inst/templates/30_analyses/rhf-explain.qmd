@@ -399,8 +399,12 @@ risk after the landmark is scored that way. A patient who leaves in the first
 segment has no segment before it; that time, and any other the forest left
 without a hazard, is `r sprintf("%.1f%%", 100 * oe$unscored_share)` and adds
 nothing to the expected deaths. Of the `r oe$n_at_risk` patients at risk at the
-landmark, `r oe$n_ranked` were ranked; one left out has no hazard to rank on,
-for the same reason.
+landmark, `r oe$n_ranked` were ranked. The other `r oe$n_unranked`, of whom
+`r oe$deaths_unranked` died, left follow-up within the segment holding the
+landmark with no earlier segment to carry from, so the forest gives them no
+out-of-bag hazard to rank on. They are in neither the observed nor the expected
+deaths below. At a landmark of 0 these are the earliest deaths, so the check
+says nothing about the first segment for them; a later landmark avoids this.
 
 ```{r}
 #| label: fig-oe-survival
@@ -486,7 +490,8 @@ step shown rather than drawn at its own time. The table counts every death.
 #| label: fig-oe-hazard
 #| fig-cap: "The forest's mean predicted hazard in each follow-up band (dashed) against the observed death rate there
 #|   (points, with exact 95% intervals), by risk group. Log scale."
-.b <- transform(oe$bands, group = .oe_group(group), mid = (lo + hi) / 2)
+# The open last band ends at each group's own cutoff; its points share one midpoint so they dodge cleanly.
+.b <- transform(oe$bands, group = .oe_group(group), mid = (lo + ifelse(open, max(oe$edges), hi)) / 2)
 .dodge <- ggplot2::position_dodge(width = min(0.04 * diff(range(oe$edges)), 0.5 * min(diff(oe$edges))))
 .fig <- ggplot2::ggplot(.b, ggplot2::aes(color = group)) +
   .oe_edges +
@@ -519,7 +524,9 @@ before reading anything into one. A band with no deaths in a group draws no poin
 **Method.** The predicted rate is the group's expected deaths in the band divided by its time at risk there, the
 forest's hazard averaged over the patients and weighted by their time at risk. The observed rate is the deaths in the
 band over the same time at risk, with an exact Poisson interval. Both start counting at the landmark. The predicted rate
-is taken over the time the forest scored only; a band it scored none of draws no dashed line.
+is taken over the time the forest scored only; a band it scored none of draws no dashed line. The last band counts all
+follow-up to the end, but is drawn only to where 10 of the group remain at risk, and the table reads it "and after":
+its true end is the cohort's last death.
 :::
 ```
 
@@ -528,7 +535,7 @@ is taken over the time the forest scored only; a band it scored none of draws no
 #| tbl-cap: "Observed and expected deaths by risk group and follow-up band"
 .b <- oe$bands
 knitr::kable(data.frame(group = as.character(.oe_group(.b$group)),
-                        band = sprintf("%.3g to %.3g", .b$lo, .b$hi),
+                        band = ifelse(.b$open, sprintf("%.3g and after", .b$lo), sprintf("%.3g to %.3g", .b$lo, .b$hi)),
                         at_risk = .b$at_risk, observed = .b$observed, expected = round(.b$expected, 1),
                         ratio = round(.b$ratio, 2), observed_rate = signif(.b$observed_rate, 3),
                         predicted_rate = signif(.b$predicted_rate, 3),
