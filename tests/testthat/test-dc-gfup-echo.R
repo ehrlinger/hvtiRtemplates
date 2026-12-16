@@ -124,6 +124,9 @@ test_that("ECHO_BY with the per-patient ECHO and no ECHO_TIME stops, naming ECHO
   expect_silent(run(ECHO = NULL, ECHO_TIME = "iv_echo", ECHO_BY = "reop"))
 })
 
+# Echo counts as the echo-data chunk leaves them after a long read; NULL stands for the per-patient route.
+long_counts <- list(read = 80L, no_interval = 0L, where = 0L, outside = 0L)
+
 test_that("the echo summary counts patients with an echo, and the frequency table counts echoes by outcome", {
   skip_if_not_installed("hvtiPlotR", "2.8.29")
   # Patient 1: two echoes. Patient 2: reoperation at 3, so its echo at 5 is
@@ -137,7 +140,7 @@ test_that("the echo summary counts patients with an echo, and the frequency tabl
   fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = panels, events = events,
                                                        echo = e, echo_time_col = "iv_echo", id_col = "id",
                                                        echo_by = "reop"))
-  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
+  env <- list2env(list(echo_counts = long_counts, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id",
                        ECHO_BY = "reop", EVENTS = events))
   invisible(utils::capture.output(eval(gfup_chunk("echo-summary"), env)))
   s <- env$echo_summary
@@ -250,6 +253,44 @@ test_that("a patient whose outcome cannot be decided counts in All but in no out
   freq <- env$echo_frequency
   expect_identical(sum(freq$All), 4L)
   expect_lt(sum(freq[, c("No event", "Reoperation", "Death")]), sum(freq$All))
+})
+
+test_that("per-patient route: a patient whose last echo is after the event is left out, and the summary says patients", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- echo_fixture()
+  # One echo per patient, in the cohort: patient 1's event is at 4, so its echo at 5 is after it; the rest are at 1.
+  fx$d$iv_echo <- 1
+  fx$d$iv_echo[1L] <- 5
+  fx$d$n_echo <- 2L
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(fx$d, origin_year = 2000, panels = fx$panels, events = fx$events,
+                                                       echo_time_col = "iv_echo", id_col = "id", echo_by = "reop",
+                                                       echo_count_col = "n_echo"))
+  env <- list2env(list(echo_counts = NULL, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = fx$events))
+  out <- paste(utils::capture.output(eval(gfup_chunk("echo-summary"), env)), collapse = " ")
+  s <- env$echo_summary
+  expect_identical(s$value[s$item == "Patients whose last echo is after the event, left out"], "1")
+  expect_false("Echoes dropped after the event" %in% s$item)
+  expect_match(out, "patient whose last echo is after", fixed = TRUE)
+  # the patient is left out of the table whole, whatever their echo count, so they sit in the 0 row
+  expect_identical(env$echo_frequency$All[env$echo_frequency$Echoes == "0"], 1L)
+  notes <- paste(utils::capture.output(eval(gfup_chunk("echo-notes"), env)), collapse = " ")
+  expect_match(notes, "left out, whatever their echo count", fixed = TRUE)
+})
+
+test_that("a patient with no operation interval is not drawn, and the 0 row's note says why", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- echo_fixture()
+  fx$d$iv_opyrs[3L] <- NA
+  fp <- echo_panels(fx, "reop")
+  env <- list2env(list(echo_counts = long_counts, fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d, ID = "id",
+                       ECHO_BY = "reop", EVENTS = fx$events))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  expect_identical(env$echo_frequency$All[env$echo_frequency$Echoes == "0"], 1L)
+  s <- env$echo_summary
+  expect_identical(s$value[s$item == "Echoes of patients with no operation interval"], "2")
+  notes <- paste(utils::capture.output(eval(gfup_chunk("echo-notes"), env)), collapse = " ")
+  expect_match(notes, "no operation interval", fixed = TRUE)
 })
 
 test_that("with no way to split by outcome, the echo table says so and drops those columns", {

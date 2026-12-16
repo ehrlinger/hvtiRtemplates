@@ -253,7 +253,9 @@ ECHO_KEY <- NULL
 ECHO_COUNT <- NULL
 # EDIT: NULL, or the name of one EVENTS entry, such as "reop". Its outcome
 # colors the echo figures, and an echo after that event is dropped, because it
-# measures the new valve; an echo on the event day is kept.
+# measures the new valve; an echo on the event day is kept. With one echo per
+# patient (no ECHO_DATA) there is no other echo to keep, so a patient whose last
+# echo is after the event leaves the echo section whole.
 ECHO_BY <- NULL
 # EDIT: TRUE draws each patient's percentage of potential follow-up, per panel
 # and for echo: for patients alive at last follow-up on a death panel, alive with
@@ -979,7 +981,12 @@ if (figure_drawn && POTENTIAL && length(.potential_panels)) {
 echo_summary <- echo_frequency <- NULL
 if (echo_given) {
   cat("\n## Echo follow-up\n\nEach patient's last echo is how far echo follow-up reaches.",
-      if (!is.null(ECHO_BY)) " An echo after the `ECHO_BY` event is not counted: it measures the new valve.", "\n\n", sep = "")
+      if (!is.null(ECHO_BY) && !is.null(echo_counts)) " An echo after the `ECHO_BY` event is not counted: it measures the new valve.",
+      if (!is.null(ECHO_BY) && is.null(echo_counts)) {
+        paste0(" With one echo per patient, a patient whose last echo is after the `ECHO_BY` event is left out of this section ",
+               "altogether: that echo measures the new valve.")
+      },
+      "\n\n", sep = "")
 }
 if (echo_given && !figure_drawn) cat("The echo follow-up needs the figure above, which was not drawn.\n\n")
 if (echo_given && figure_drawn) {
@@ -988,11 +995,15 @@ if (echo_given && figure_drawn) {
   q <- stats::quantile(et$last_echo, c(0.5, 0.15, 0.85), names = FALSE)
   m <- fp$meta
   .or_zero <- function(x) format(if (is.null(x)) 0L else x)
+  # One echo per patient (no echo dataset): what hvtiPlotR drops is a patient, not an echo, and its counts are patients.
+  .by_patient <- is.null(echo_counts)
   .items <- c("Patients with an echo", "Last echo, years: median (15th, 85th percentile)",
               if (!is.null(echo_counts)) c("Echoes read", "Echoes with no interval, left out", "Echoes left out by ECHO_WHERE",
                                            "Echoes of patients outside this cohort"),
-              "Echoes dropped after the event", "Echoes after death", "Echoes matching no patient",
-              "Echoes of patients with no operation interval")
+              if (.by_patient) "Patients whose last echo is after the event, left out" else "Echoes dropped after the event",
+              if (.by_patient) "Patients whose last echo is after death" else "Echoes after death",
+              "Echoes matching no patient",
+              if (.by_patient) "Patients with an echo but no operation interval" else "Echoes of patients with no operation interval")
   .values <- c(sprintf("%d of %d (%.0f%%)", nrow(et), n, 100 * nrow(et) / n),
                sprintf("%.1f (%.1f, %.1f)", q[1], q[2], q[3]),
                if (!is.null(echo_counts)) as.character(unlist(echo_counts[c("read", "no_interval", "where", "outside")])),
@@ -1047,7 +1058,13 @@ knitr::kable(echo_frequency)
 #| results: asis
 # unnumbered: what the frequency table's rows and columns leave out, printed only with the table
 if (!is.null(echo_frequency)) {
-  cat("\nThe 0 row holds patients with no echo counted: none, or every echo after the event or with no interval.\n\n")
+  cat("\nThe 0 row holds patients with no echo counted: ",
+      if (is.null(echo_counts)) {
+        paste0("none; a last echo after the event, when the patient is left out, whatever their echo count; or no ",
+               "operation interval, since such a patient is not drawn")
+      } else {
+        "none; every echo after the event or with no interval; or no operation interval, since such a patient is not drawn"
+      }, ".\n\n", sep = "")
   if (ncol(echo_frequency) > 2L) {
     cat("A patient whose outcome cannot be decided, for a missing event or time, counts in All but in no outcome column, ",
         "so the outcome columns can sum to less than All.\n\n", sep = "")
