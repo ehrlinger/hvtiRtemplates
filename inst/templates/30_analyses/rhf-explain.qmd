@@ -211,6 +211,10 @@ forest is calibrated. Survival appears below only as observed data, for groups t
    number of deaths that happened, and where in follow-up does it not?
 3. *Hazard curves* show the predicted path of a few patients.
 4. *Importance* and *partial dependence* show which predictors the ranking rests on, and the shape of their effect.
+
+**More.** The package site's article on random hazard forests steps through the time grid, the right-end rule and
+the calibration check with a worked example, and gives the order to read both reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html>
 ```
 
 ## The forest
