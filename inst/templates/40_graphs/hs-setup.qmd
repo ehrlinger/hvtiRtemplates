@@ -36,6 +36,11 @@ An `hs` job turns the risk-factor model an `hm` job fitted into **predictions
 for individual patients**, and sets those against the survival the general
 population would have had. The model is not refitted here; it is read.
 
+**More.** The package site's article on the hazard templates says what each
+section of the `hs` reports shows and how to read the comparison with the
+general population:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 **This job is filed under `graphs/`, which reads oddly for something named
 "setup".** That placement follows the corpus rather than the name: all ten
 `tp.hs.*` templates in the SAS library, and ten of the eleven R `hs` jobs across
@@ -162,7 +167,6 @@ HORIZONS <- c(1, 5, 10)
 # MIGRATE-BEGIN: hs-setup-lifetable
 # EDIT: population survival matching and life table settings.
 AGE_COL   <- "age"
-
 MALE_COL  <- "male"
 
 # EDIT: the values of MALE_COL that mean male, and of OTHER_COL that mean
@@ -171,15 +175,19 @@ MALE_COL  <- "male"
 # factor every non-white level, OTHER_LEVELS <- c("Black", "Asian", "Other").
 # A race level left out counts as white: the cohort chunk shows the mapping.
 MALE_LEVEL <- 1
-
 OTHER_COL <- "other"
-
 OTHER_LEVELS <- 1
 
+# The US life table vintage. There is no default: us_lifetable_vintages()
+# lists the valid values, and the tbl-expected chunk explains the choice.
 VINTAGE   <- NULL
 
+# The strata the life table is built from: "sexrace", or "sex" when race
+# is not usable, or "overall" when neither is.
 TABLE     <- "sexrace"
 
+# The units of TIME and HORIZONS. Nothing can check this, so a mismatch
+# gives wrong expected survival with no error.
 SCALE     <- "years"
 # MIGRATE-END: hs-setup-lifetable
 

@@ -48,6 +48,11 @@ only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. The estimates it saves are what
 `hm` then holds the shapes at while it tests covariate transforms, so `hm` is
 where a fixed value can be any number.
 
+**More.** The package site's article on the hazard templates steps through
+phases that add and conservation of events on a toy cohort, and says what each
+section of this report shows and the order to read them in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 **What comes next.** Once this job has rendered and saved `hz.rds`, the chain
 goes on in this order:
 
@@ -239,7 +244,6 @@ theta0 <- "curve"
 # MIGRATE-BEGIN: hz-response
 # EDIT: time and event for the rows this job analyses.
 TIME   <- "iv_dead"
-
 EVENT  <- "dead"
 
 # Optional: the SAS job's WEIGHT variable, NULL for none. It is applied as PROC
@@ -1873,10 +1877,10 @@ quantity that actually reaches a clinician.
 
 These figures lay the reported fit over the nonparametric estimates. They are
 the checks to make before `hp` or `hm` reads this fit. The bands are 68%, one
-standard error either side, and they belong to the parametric fit, not to the
-Kaplan-Meier or Nelson-Aalen estimate. The fit is adequate where the steps stay
-near the solid curve and inside its band. Where they leave it, the phase whose
-share rises there is the one to look at.
+standard error either side. On the survival figure the band is the Kaplan-Meier
+estimate's own; on the cumulative hazard it is the parametric fit's. The fit is
+adequate where the steps stay near the solid curve and inside the band. Where
+they leave it, the phase whose share rises there is the one to look at.
 
 ```{r}
 #| label: fig-fit
