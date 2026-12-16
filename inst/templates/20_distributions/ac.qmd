@@ -648,9 +648,12 @@ with_event_totals <- function(x) {
     column, check = "at_risk"
   )
 }
+# The weighted note states how many patients a weight of 0 leaves out, a count as small as any other.
+.zero_w <- if (is.null(CASE_WEIGHT)) 0L else sum(ac_data[[CASE_WEIGHT]][.fu_rows] == 0)
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(ac_data[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME,
                                                within = STRATA),
+       hvtiRtemplates:::.identifiability_counts(.zero_w, "patients with a weight of 0"),
        .at_risk(NULL, "all patients")),
   lapply(STRATA, function(v) .at_risk(v, v))
 ))))

@@ -237,6 +237,10 @@ test_that("ac's small-count check counts the patients of positive weight, as the
   expect_identical(life_table_at(d, "t", "dead", times = 5, weight_col = "w")$n_risk, 3L)
   f <- identifiability_chunk(template_path("ac"), env)
   expect_equal(f[["at_risk all patients"]], 1L)
+  # The weighted note prints how many have a weight of 0, here 4, and the notice flags that count as small.
+  expect_equal(f[["small patients with a weight of 0"]], 1L)
+  env$ac_data$w[8:11] <- 1
+  expect_false("small patients with a weight of 0" %in% names(identifiability_chunk(template_path("ac"), env)))
 })
 
 test_that("dc-gfup warns of an operation year of few patients only when the figure is drawn", {
