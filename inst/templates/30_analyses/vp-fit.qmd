@@ -48,6 +48,10 @@ variable is reported.
 The selected set is saved for a later model job. `vp-explain` in this set
 draws VarPro's partial dependence for it, and `vp-individual` its patient-level gradients.
 
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and gives the order to read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
+
 This template is **in flight**: it is built from one study's screen, and a
 second study running it through to its stability section is what moves it to
 shipped.
@@ -190,12 +194,10 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# EDIT: the outcome, named one of two ways.
-#   A survival screen names TIME and EVENT (coded 1 = event, 0 = censored)
-#   and leaves RESPONSE NULL.
-#   A classification or regression screen sets TIME and EVENT to NULL and
-#   names RESPONSE. A factor, text or 0/1 column screens as classification;
-#   any other number as regression.
+# EDIT: the outcome. A survival screen names TIME and EVENT (coded 1 = event,
+# 0 = censored) and leaves RESPONSE NULL; a classification or regression
+# screen sets TIME and EVENT to NULL and names RESPONSE. A factor, text or 0/1
+# column screens as classification; any other number as regression.
 TIME     <- "iv_dead"
 EVENT    <- "dead"
 RESPONSE <- NULL
@@ -291,8 +293,9 @@ NVAR <- 30
 # REPEATS times one fit.
 REPEATS <- 20
 SUBSAMPLE <- 0.632
-# EDIT: the selection handed to vp-explain and vp-individual. With REPEATS above 0
-# it is every candidate selected in at least SELECT_SHARE of the refits that
+# EDIT: the share of the refits that must select a variable for it to be handed
+# to vp-explain and vp-individual. With REPEATS above 0 the selection handed on
+# is every candidate selected in at least SELECT_SHARE of the refits that
 # tested it. A variable tested in fewer than MIN_TESTED_SHARE of the refits is
 # not examined, so it is neither handed on nor rejected. A single fit's bar is
 # the best of a few noise columns, so on a small cohort it moves from one noise
@@ -887,8 +890,8 @@ Patients missing the outcome were excluded. With `"na.omit"`, every patient
 missing a predictor was excluded instead. The table of missing values above
 gives the counts either way.
 
-**Untested is not unimportant.** VarPro scores a variable by a trimmed mean of
-its importance in each tree, and a tree with no usable rule for the variable
+**Untested is not unimportant.** VarPro scores a variable by a winsorized mean
+of its importance in each tree, and a tree with no usable rule for the variable
 counts as zero. A variable tested in fewer than `TRIM` of the trees therefore
 scores exactly 0. A variable that is not eligible was never tested at all.
 Neither is evidence of no effect; the variable was not examined. Read

@@ -41,6 +41,10 @@ predictor with no gradient for any patient, or one the fit cut before any
 rule was built, is listed and not drawn. The gradients are the expensive step
 and are cached.
 
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and gives the order to read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
+
 This template is **in flight**, with `vp-fit`.
 
 <!-- The two values below are written by add_job() from the subject/type it
@@ -121,8 +125,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# EDIT: or name the variables yourself. NULL takes the screen's selected set.
-# A variable with no gradient for any patient is listed below and not drawn.
+# EDIT: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable with no gradient for any patient is listed in the report and not
+# drawn.
 SHOW <- NULL
 
 # EDIT: the gradient scale. "local" measures each slope over the spread of the

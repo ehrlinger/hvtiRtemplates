@@ -48,6 +48,7 @@ articles:
     contents:
       - articles/method-rhf
       - articles/method-rf
+      - articles/method-vp
   - title: Reference
     contents:
       - template-catalog

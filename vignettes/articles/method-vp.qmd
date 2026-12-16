@@ -1,0 +1,251 @@
+---
+title: "VarPro: what the vp templates do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Four templates use VarPro, variable priority from forest rules (the varPro package). `vp-fit` screens a set of
+candidate predictors against an outcome and saves what it selected. `vp-explain` draws VarPro's partial dependence
+for that selection, and `vp-individual` each patient's local gradient. `vp-dependence` stands apart: it needs no
+outcome, and asks how the study's variables depend on each other. All four are **in flight**: each is built from
+one study's analysis, and a second study running it through moves it to shipped.
+
+VarPro is a **screen, not a selection**. It says which candidates beat chance in this fit, and how often they do
+across refits; a model job then decides what enters a model. [The fit and explain pipeline](pipeline-fit-explain.html)
+covers what the pairs share: the order to run them, the handoff file and the provenance. For forests whose
+importance and dependence describe one fitted model, see [random forests](method-rf.html).
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The mechanism in four steps
+
+VarPro grows a forest, reads its branches as rules, and asks what happens to the outcome when one condition of a rule
+is dropped. Step through it on 17 made-up patients whose outcome depends on `x1` and not on `x2`.
+
+```{=html}
+<style>
+.vpx{--hi:#c2410c;--lo:#1d4ed8;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
+  align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .vpx{--hi:#fb923c;--lo:#7aa2ff}
+@media(max-width:800px){.vpx{grid-template-columns:minmax(0,1fr)}}
+.vpx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.vpx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.vpx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.vpx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.vpx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.vpx svg{width:100%;height:auto;display:block}
+.vpx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="vpx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="vpx-plot" viewBox="0 0 720 460" role="img" aria-label="Patients plotted by x1 and x2, with a forest rule and its near-miss sets."></svg>
+<figcaption id="vpx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its four steps are a rule, releasing x1 (mean outcome 3.06 in the
+rule against 6.98 in its near-miss set), releasing x2 (3.06 against 3.10), and combining the rule scores across trees
+into z, judged against permuted noise.</p></noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.vpx'),svg=document.getElementById('vpx-plot'),cap=document.getElementById('vpx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// [x1, x2, outcome]: the outcome is about 3 when x1 <= 0.5 and about 7 above, whatever x2 is.
+const P=[[.10,.80,3.2],[.22,.55,2.6],[.35,.90,3.5],[.42,.62,2.9],[.15,.45,3.1],[.60,.70,6.8],[.72,.50,7.4],
+  [.85,.85,6.6],[.68,.95,7.1],[.92,.60,7.0],[.12,.20,3.0],[.30,.10,3.4],[.45,.30,2.7],[.25,.35,3.3],[.65,.15,7.2],
+  [.80,.30,6.9],[.90,.10,7.3]];
+const X=v=>80+v*560,Y=v=>400-v*360,inR=p=>p[0]<=.5&&p[1]>.4,in1=p=>p[0]>.5&&p[1]>.4,in2=p=>p[0]<=.5&&p[1]<=.4;
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,vr=a=>{const m=mean(a);return a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1)};
+const welch=(a,b)=>Math.abs(mean(a)-mean(b))/Math.sqrt(vr(a)/a.length+vr(b)/b.length);
+const yR=P.filter(inR).map(p=>p[2]),y1=P.filter(in1).map(p=>p[2]),y2=P.filter(in2).map(p=>p[2]);
+const t1=welch(yR,y1),t2=welch(yR,y2),f=v=>v.toFixed(2);
+const S=[
+['A rule','<b>Each branch of a tree is a rule:</b> here x1 &le; 0.5 and x2 &gt; 0.4. Its patients form the rule region, and they are ones that tree was not grown on, so the rule\'s side of each comparison is out of bag.','Filled box: the rule region. Darker points have a higher outcome.','Seventeen patients by x1 and x2; the rule region x1 at most 0.5 and x2 above 0.4 holds five of them.'],
+['Release x1','<b>Releasing x1 drops its condition and keeps the rest.</b> The patients newly let in, x1 &gt; 0.5 with x2 &gt; 0.4, are the near-miss set. Their mean outcome is '+f(mean(y1))+' against '+f(mean(yR))+' in the rule: a Welch statistic of '+f(t1)+'. Dropping x1 changes the outcome, so the rule says x1 matters here.','Hatched: the near-miss set when x1 is released.','Releasing x1: rule mean '+f(mean(yR))+', near-miss mean '+f(mean(y1))+', Welch statistic '+f(t1)+'.'],
+['Release x2','<b>Releasing x2 instead</b> lets in x1 &le; 0.5 with x2 &le; 0.4. Their mean is '+f(mean(y2))+', against '+f(mean(yR))+': a Welch statistic of '+f(t2)+'. The outcome does not care about x2, so the comparison finds nothing.','Hatched: the near-miss set when x2 is released.','Releasing x2: rule mean '+f(mean(yR))+', near-miss mean '+f(mean(y2))+', Welch statistic '+f(t2)+'.'],
+['Across trees','<b>A tree\'s score for a variable averages its rules\' statistics</b>, and a tree with no rule releasing the variable scores 0. VarPro caps the extreme tree scores at their 10th and 90th percentiles, then averages all of them into <i>z</i>. So a variable scored in fewer than about one tree in ten gets <i>z</i> = 0: untested, not unimportant. <code>vp-fit</code> adds permuted noise copies of real candidates; the best <i>z</i> a tested noise column of the same kind reaches is the bar a real candidate must beat.','Made-up z for illustration. Dashed: the bar from the best tested noise column.','Illustrative z: x1 4.2, x2 0.4, noise 1 0.6, noise 2 0.3; the bar is 0.6, so only x1 is selected.']
+];
+let k=0;
+bar.innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+function draw(){
+ let o='<defs><pattern id="vpx-hz" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="currentColor" stroke-width="1.4" opacity=".5"/></pattern></defs>';
+ if(k<3){
+  o+=`<rect x="${X(0)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}" fill="none" stroke="currentColor" opacity=".5"/>`;
+  o+=`<text x="${X(.5)}" y="440" text-anchor="middle" font-size="14" fill="currentColor">x1</text><text x="40" y="${Y(.5)}" text-anchor="middle" font-size="14" fill="currentColor" transform="rotate(-90 40 ${Y(.5)})">x2</text>`;
+  o+=`<rect x="${X(0)}" y="${Y(1)}" width="${X(.5)-X(0)}" height="${Y(.4)-Y(1)}" fill="var(--g)" opacity=".18" stroke="var(--g)" stroke-width="2"/>`;
+  if(k===1)o+=`<rect x="${X(.5)}" y="${Y(1)}" width="${X(1)-X(.5)}" height="${Y(.4)-Y(1)}" fill="url(#vpx-hz)" stroke="var(--hi)" stroke-width="2"/>`;
+  if(k===2)o+=`<rect x="${X(0)}" y="${Y(.4)}" width="${X(.5)-X(0)}" height="${Y(0)-Y(.4)}" fill="url(#vpx-hz)" stroke="var(--hi)" stroke-width="2"/>`;
+  o+=`<text x="${X(.5)}" y="${Y(0)+18}" text-anchor="middle" font-size="12" fill="currentColor">0.5</text><text x="${X(0)-8}" y="${Y(.4)+4}" text-anchor="end" font-size="12" fill="currentColor">0.4</text>`;
+  P.forEach(p=>{const s=(p[2]-2.5)/5;o+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="8" fill="currentColor" fill-opacity="${(.15+.8*s).toFixed(2)}" stroke="currentColor" stroke-width="1.2"/>`});
+ }else{
+  const z=[['x1',4.2],['x2',.4],['noise 1',.6],['noise 2',.3]],W=v=>140+v*110,b=.6;
+  z.forEach((d,i)=>{const y=80+i*80,sel=d[1]>b&&i<2;
+   o+=`<text x="128" y="${y+6}" text-anchor="end" font-size="14" font-weight="600" fill="currentColor">${d[0]}</text>`;
+   o+=`<rect x="140" y="${y-16}" width="${W(d[1])-140}" height="32" fill="${i>1?'currentColor':(sel?'var(--lo)':'currentColor')}" opacity="${i>1?.3:(sel?.85:.5)}"/>`;
+   o+=`<text x="${W(d[1])+8}" y="${y+6}" font-size="14" fill="currentColor">${d[1]}${sel?'  selected':''}</text>`});
+  o+=`<line x1="${W(b)}" y1="50" x2="${W(b)}" y2="380" stroke="var(--hi)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W(b)}" y="404" text-anchor="middle" font-size="13" fill="currentColor">bar ${b}</text>`;
+ }
+ svg.innerHTML=o;say.innerHTML=S[k][1];cap.textContent=S[k][2];svg.setAttribute('aria-label',S[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+A regression compares mean outcomes and a classification compares class proportions. A survival screen compares a
+number per patient that a preliminary survival forest estimates, the ensemble mortality. The varPro package's own
+`varpro()` help page, under "How the comparisons work", is the source for these steps.
+
+## vp-fit: what was tested, what beat noise, and whether it holds
+
+VarPro's own importance plot cannot say three things, and the report is built around them.
+
+- **Was each variable tested?** A variable is *eligible* when VarPro built release rules for it, and *tested* when it
+  was scored in at least `TRIM` (one in ten) of the trees. A factor counts by its best single level. Untested is not
+  unimportant: z = 0 at low coverage is no information.
+- **Does it beat noise?** `NOISE_N` permuted copies of real candidates go in before the fit, half from categorical
+  candidates and half from continuous ones. A candidate is selected when its z beats the best tested noise column of
+  its own kind. varPro's fixed cutoff, 0.79, does not carry from one fit to another, because z shrinks as more
+  variables share each tree. Categorical noise is rarely tested, so a categorical bar of 0 falls back to the
+  continuous one, the stricter: the rule errs toward missing a real categorical effect rather than admitting a false
+  one.
+- **Does the selection hold?** The screen is refitted `REPEATS` times, each on `SUBSAMPLE` of the patients with
+  fresh noise, so the patients and the noise both move. A refit that did not test a variable has no vote on it.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The data read, any analysis set's exclusions, and missing values: supplied, imputed, used | How many patients `NA_ACTION` kept; a predictor over `MAX_MISSING` stops the job |
+| Noise | Code only: the permuted copies added. The Coverage funnel counts them | Enough noise columns tested to set a bar |
+| Fit | Code only: the call to `varpro()` and the bar each kind is judged by | The setting you meant: exploration or parsimonious |
+| Coverage | A table of each candidate's coverage, z, bar and verdict; the funnel from candidates to selected; z against coverage; VarPro's importance plot with and without noise | Few untested candidates (over `MAX_UNTESTED` stops the render); selected variables clear of their bar |
+| Stability | How often each candidate was tested, and selected when tested, across the refits | Selected in most refits that tested it; one selected now and then is the screen's own noise |
+| Reading the result | The cautions below, in the report | |
+
+Read the stability table before the coverage table. A refit votes on a variable only if it tested it, and a variable
+tested in fewer than `MIN_TESTED_SHARE` of the refits is not examined: it is neither handed on nor rejected. When
+refits are run and `SELECT_SHARE` is set, the set handed on is every examined variable that at least `SELECT_SHARE` of
+the refits testing it selected. With `REPEATS <- 0` or `SELECT_SHARE <- NA` the full fit's selection is handed on, and
+the refits, if any, are a note on its stability. `vp.rds` records which.
+
+**Tested is not detectable.** In the simulation behind the template, a cohort of 1,900 patients had 60 events, and a
+binary predictor present in 10% of them carried a hazard ratio of 2.7. With 6 candidates tried per split it was tested
+in 12% to 25% of trees and never scored z above 0.3.
+Count the events among the patients who have a rare predictor before reading its z.
+
+**A stand-in scores like the real thing.** A noise variable correlated 0.7 with a real one scored z above 0 in 15 of
+16 fits, and above the real one in 2. Permuted noise cannot catch this, so check the correlations within the selected
+set.
+
+**The exploration setting is the default.** varPro's own defaults first weight the candidates by a preliminary screen, keep
+only the ones it favors and build no rules for the rest, which in the template's simulation left about 11 of 30 candidates tested. The
+template turns that weighting off (`SPLIT_WEIGHT <- FALSE`) and tries `ceiling(sqrt(p))` candidates at each split, so
+a binary predictor, with one cut point against a continuous one's hundreds, still gets split: about 28 of 30 were
+tested. The parsimonious screen is in the study choices, commented out, and may trip `MAX_UNTESTED`.
+
+## vp-explain and vp-individual: the selected set, two ways
+
+Both read `vp.rds` and never fit VarPro, so they describe exactly the screen `vp-fit` judged. Each decides what to draw
+its own way. `vp-explain` lists and does not draw a selected variable the full fit did not test, since its curve would
+rest on almost no rules. `vp-individual` draws any selected variable that has a gradient for at least one patient, so a
+variable the refits handed on can appear there and not in `vp-explain`.
+
+**`vp-explain`** draws VarPro's partial dependence: a solid line for the nonparametric partial effect and a dashed one
+for the parametric fit, or box plots by level for a categorical predictor. For a survival screen the partials are at
+`HORIZON`, in the units of the fit's time variable, so 5 for years or 1826 for days. A horizon past the longest
+follow-up stops the job rather than draw a flat curve.
+
+**`vp-individual`** draws each patient's gradient from `varPro::ivarpro()`: how steeply the screen's prediction
+changes with a predictor near that patient.
+
+- A gradient is a slope of the prediction, not of the outcome. For survival the prediction is the ensemble mortality,
+  a relative risk score in expected events, not a probability.
+- The sign is a direction near that patient. Gradients that change sign across patients mean the predictor does not
+  act the same way on all of them.
+- No gradient is no estimate, not no effect: no rule released that predictor near that patient.
+- Spread is where an interaction would show, not proof of one; a model job tests that.
+- For a two-class outcome the first class is explained, class 0 for a 0/1 outcome, so the other's sign is reversed.
+
+## vp-dependence: how the variables depend on each other
+
+`vp-dependence` grows an unsupervised forest (`uvarpro()`) on the variables and permuted noise copies, with no
+outcome. Each rule that releases a variable picks out a group of patients and its near-miss set. For each such
+rule `get.beta.entropy()` fits a logistic lasso asking which other variables separate the rule's patients from its
+near-miss set, and the matrix entry averages those coefficients over the rules. An edge is drawn where that
+strength beats the largest any noise column reached, and refits on subsamples show which edges hold.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Data | The rows read and missing values | |
+| Noise | Code only: the noise added in proportion to the variables | |
+| Fit | Code only: the call to `uvarpro()` | |
+| Coverage | Whether the forest examined each variable | The render stops when more are unexamined than both `MAX_UNTESTED` and `MIN_UNTESTED` allow |
+| The dependence matrix | The noise bar; a graph of the edges that clear it; a clustered heatmap of every pair at any strength | Edges far above the bar; the heatmap for pairs below it |
+| Stability | How often each edge cleared its refit's bar, and how often each variable was in the signal set | Edges that hold in most refits that examined their tail |
+| Reading the result | The cautions below, in the report | |
+
+- **An edge is dependence in the data, not a cause.** The arrow reads: the variable at the head helps separate the
+  contrast of the variable at the tail.
+- **No edge is not independence.** The heatmap shows every pair at any strength, and an unexamined variable says
+  nothing.
+- **The bar is chance measured in this fit.** varPro's fixed 0.25 is reported beside it, and used only when no noise
+  column earned any weight.
+- **An outcome among the variables** (`OUTCOME`) shows where it sits in the structure; it is not prediction.
+- **`MAX_TREE` is the lever for coverage.** In the template's simulations 1,000 trees gave every variable a rule at
+  every seed; 500 left one or two of 31 without one at 6 of 20 seeds.
+
+## Reading a new screen
+
+1. *Cohort*: the patients used, and what `NA_ACTION` did with the missing values.
+2. The funnel: how many candidates were eligible and tested. Many untested means the setting, not the data, decided.
+3. *Stability*: which variables are selected in most refits that tested them.
+4. *Coverage*: z against coverage, and each selected variable's margin over its bar.
+5. For each selected variable, ask whether a correlated variable could be standing in for it.
+6. For a rare binary candidate, count its events before reading its z.
+7. `vp-explain`: the shapes, at a horizon in the right units.
+8. `vp-individual`: sign changes and spread across patients, as leads for a model job to test.
+9. Take the stable set to a model job. The screen does not choose the model.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship.
+
+### vp-fit
+
+```{r}
+#| label: settings-vp-fit
+knitr::kable(method_settings("vp", "fit"), row.names = FALSE)
+```
+
+### vp-explain
+
+```{r}
+#| label: settings-vp-explain
+knitr::kable(method_settings("vp", "explain"), row.names = FALSE)
+```
+
+### vp-individual
+
+```{r}
+#| label: settings-vp-individual
+knitr::kable(method_settings("vp", "individual"), row.names = FALSE)
+```
+
+### vp-dependence
+
+```{r}
+#| label: settings-vp-dependence
+knitr::kable(method_settings("vp", "dependence"), row.names = FALSE)
+```
