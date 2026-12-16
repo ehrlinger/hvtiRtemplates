@@ -436,3 +436,22 @@ test_that("hp's units check starts at PROC HAZPRED's OUT=, not a later step's", 
   # A PROC SORT that keeps the name and reads it in place still passes.
   expect_false(declines("proc sort data=p_plot; by years; run;"))
 })
+
+test_that("hp's units check lets an in-place PROC SORT through, and declines DOSUB", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at 6569b50e.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  # Sorting a dataset into itself only reorders or drops duplicate rows.
+  expect_false(declines("proc sort data=p_plot out=p_plot nodupkey; by years; run;"))
+  expect_false(declines("proc sort data=work.p_plot out=p_plot; by years; run;"))
+  # A dataset option on either side, another input, another PROC, or a DUPOUT= of the same name still declines.
+  expect_true(declines("proc sort data=p_plot out=p_plot(rename=(months=years)); by years; run;"))
+  expect_true(declines("proc sort data=p_plot(rename=(months=years)) out=p_plot; by years; run;"))
+  expect_true(declines("proc sort data=other out=p_plot; by years; run;"))
+  expect_true(declines("proc standard data=p_plot out=p_plot mean=0; var years; run;"))
+  expect_true(declines("proc sort data=p_plot out=p_plot dupout=p_plot nodupkey; by years; run;"))
+  expect_true(declines("data _null_; rc=dosub('fileref'); run;"))
+})

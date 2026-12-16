@@ -604,3 +604,10 @@ test_that("ac's units check declines a writer hidden in a string", {
     expect_false(ac_migrated(ac_migrate(job)$job, "ac-plot-max"))
   }
 })
+
+test_that("ac's units check declines DOSUB", {
+  # Review of #845 at 6569b50e: the guard matched DOSUBL only.
+  job <- ac_plot_job()
+  job[[2L]] <- "data _null_; rc=dosub('fileref'); run;"
+  expect_false(ac_migrated(ac_migrate(job)$job, "ac-plot-max"))
+})

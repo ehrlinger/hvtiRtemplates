@@ -589,16 +589,29 @@
   }
   if (to < from) return(NULL)
   span <- substr(text, from, to)
-  if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
-  # Code that names a dataset inside a string, which the caller masked: a name literal ('p_plot'n), generated
-  # code (CALL EXECUTE, DOSUBL) or a hash object's output(dataset: ...).
-  if (grepl("['\"]n\\b|\\bcall\\s+execute\\b|\\bdosubl\\b|\\.\\s*output\\s*\\(", span, perl = TRUE)) {
-    return("a name literal, CALL EXECUTE, DOSUBL or hash OUTPUT may write the data")
-  }
   # The dataset as a step may name it: bare, or after any libref (work.p_plot is p_plot), so a writer cannot
   # hide behind a libref. Only bare or WORK. is the dataset itself where a step must read or write just it.
   any_lib <- paste0("(?:[a-z_][a-z0-9_]*\\.)?", dataset)
   own <- paste0("(?:work\\.)?", dataset)
+  if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
+  # Code that names a dataset inside a string, which the caller masked: a name literal ('p_plot'n), generated
+  # code (CALL EXECUTE, DOSUB, DOSUBL) or a hash object's output(dataset: ...).
+  if (grepl("['\"]n\\b|\\bcall\\s+execute\\b|\\bdosubl?\\b|\\.\\s*output\\s*\\(", span, perl = TRUE)) {
+    return("a name literal, CALL EXECUTE, DOSUB(L) or hash OUTPUT may write the data")
+  }
+  # PROC SORT DATA=ds OUT=ds, with no dataset options, only reorders or drops duplicate rows, so its OUT= is
+  # blanked. Not other PROCs: MEANS, STANDARD, RANK or TRANSPOSE with OUT=ds replace or rescale the data.
+  sorts <- gregexpr("(?:^|;)\\s*\\Kproc\\s+sort\\b[^;]*", span, perl = TRUE)[[1L]]
+  same <- paste0("\\s*=\\s*", own, "\\b(?!\\s*[(.])")
+  for (k in seq_along(sorts[sorts > 0L])) {
+    statement <- substr(span, sorts[[k]], sorts[[k]] + attr(sorts, "match.length")[[k]] - 1L)
+    in_place <- lengths(regmatches(statement, gregexpr("\\b(data|out)\\s*=", statement, perl = TRUE))) == 2L &&
+      grepl(paste0("\\bdata", same), statement, perl = TRUE) && grepl(paste0("\\bout", same), statement, perl = TRUE)
+    if (in_place) {
+      kept <- gsub(paste0("\\bout", same), "", statement, perl = TRUE)
+      substr(span, sorts[[k]], sorts[[k]] + nchar(statement) - 1L) <- formatC(kept, width = -nchar(statement))
+    }
+  }
   if (grepl(paste0("\\bout\\s*=\\s*", any_lib, "\\b"), span, perl = TRUE)) {
     return(paste("another step writes", dataset, "again"))
   }
