@@ -235,7 +235,16 @@
 </ul></div>
 <div class="section level2">
 <h2 id="prose">Prose<a class="anchor" aria-label="anchor" href="#prose"></a></h2>
-<p>Documentation prose — README, roxygen <code>@description</code> and <code>@details</code>, template narration — follows the house voice. Template prose has a second audience: a study author reading it while adapting the file, so it must explain the reasoning, not only the mechanics.</p>
+<p>Documentation prose — README, roxygen <code>@description</code> and <code>@details</code>, template narration — follows the house voice. Template prose has a second audience: a study author reading it while adapting the file. The reasoning that author needs, why a setting matters and why the code is as it is, lives in the <code>EDIT:</code> and <code>#</code> comments beside the code.</p>
+<p><strong>How a method works lives in its method article, not in the template.</strong> Where a template family has a pkgdown article under <code>vignettes/articles/method-*.qmd</code>, listed under Methods in <code>_pkgdown.yml</code>, that article teaches the method: how it works, what each report section shows and how to read it, the simulations behind the cautions, and the study choices. Each template links to it from a <strong>More.</strong> paragraph near the top, and collaborators can be sent there for the details. Decided by the maintainer on 2026-12-16, and applied by the trimming passes that followed each article. A template’s prose keeps:</p>
+<ul><li>each section’s reading guidance: why it is there and what to look for;</li>
+<li>every caution or disclosure that changes how a number is read, as a short rule of one or two sentences, with any small-count or exposure warning intact;</li>
+<li>every comment that says why an <code>EDIT:</code> setting matters, which is the reasoning a study author needs while adapting the file. Keep these as they are: <code>method_settings()</code> in <code>vignettes/articles/method-settings.R</code> builds the article’s settings tables from them, so a comment edit changes the article too;</li>
+<li>comments that say why the code is as it is.</li>
+</ul><p>Mechanics and derivations, such as how an estimator is built, an algorithm’s steps or the figures from a simulation, go in the article. When a template change alters what a section shows or what a caution says, update the method article in the same pull request. Two checks apply to every trim of template narration:</p>
+<ul><li>a sentence that points to the method article must name something the article covers;</li>
+<li>a number or term the narration leans on must be introduced in the narration itself, not only in a passage that was cut.</li>
+</ul><p>A family with no method article yet keeps its method explanation in the template until it has one.</p>
 </div>
 <div class="section level2">
 <h2 id="release-ordering">Release ordering<a class="anchor" aria-label="anchor" href="#release-ordering"></a></h2>
