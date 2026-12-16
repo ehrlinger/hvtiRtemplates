@@ -61,7 +61,7 @@ Suggests:
     ggplot2,
     ggraph,
     haven,
-    hvtiPlotR (>= 2.8.26),
+    hvtiPlotR (>= 2.8.29),
     hvtiRtables (>= 1.0.13),
     hvtiRdatabuild (>= 0.3.8),
     hvtiRbootstrap (>= 0.9.8),

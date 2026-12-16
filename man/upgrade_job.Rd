@@ -63,8 +63,15 @@ commented out under an \verb{EDIT:} marker. Where the job's template cannot be
 found, as for a job scaffolded before add_job() stamped its jobs, a chunk
 whose code differs from the current template keeps the study's code, again
 with the template's chunk commented out under a marker. The report's Code
-carried section names each such chunk. Prose and the other chunks come from
-the current template, and the report lists every chunk that may hold an edit.
+carried section names each such chunk. add_job() also records,
+on a second comment line under the stamp, the commit hvtiRtemplates was
+installed from (\code{unknown} for a local source or tarball). A job scaffolded
+from a branch or pull request has a template text the archive never held;
+its report then names that commit and the \verb{git show} that reads the text.
+A job whose template text has not changed keeps its install line, or its
+lack of one, so a reinstall alone leaves it current. Prose and the other
+chunks come from the current template, and the report lists every chunk
+that may hold an edit.
 
 A study's own comment above a choice, such as the reasons for leaving
 variables out of \code{PREDICTORS}, is carried with the choice and written

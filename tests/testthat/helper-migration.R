@@ -113,8 +113,8 @@ render_all_migration_fixtures <- function() {
 }
 
 # Scaffold a dc-gfup job in a synthetic study and replace whole lines by pattern.
-scaffold_gfup <- function(edits, .local_envir = parent.frame()) {
-  root <- migration_study_fixture(NULL, .local_envir = .local_envir)
+scaffold_gfup <- function(edits, .local_envir = parent.frame(), edit_built = identity) {
+  root <- migration_study_fixture(NULL, .local_envir = .local_envir, edit_built = edit_built)
   job <- add_job("dc", "cohort", "eda", root = root, qualifier = "gfup")
   lines <- readLines(job, warn = FALSE)
   for (pattern in names(edits)) {

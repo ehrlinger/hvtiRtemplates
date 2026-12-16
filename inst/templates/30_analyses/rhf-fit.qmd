@@ -80,8 +80,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -179,7 +179,7 @@ NTREE <- 500
 SEED  <- 2026
 
 # EDIT: the number of terminal nodes in each tree. NULL chooses it by
-# out-of-bag risk with tune.treesize.rhf(), and the figure below shows the
+# out-of-bag risk with tune.treesize.rhf(), and the report plots the
 # search. Tree size is the setting a hazard forest is most sensitive to, which
 # is why this template tunes it by default, where `rfs-fit` tunes its leaf size
 # only on request; a number skips the search, which is slow on a large study.
@@ -260,6 +260,10 @@ it by out-of-bag risk unless `TREESIZE` gives a number.
 **What this job does not tell you.** Whether the forest ranks patients well, whether its hazard is the right size,
 and which predictors it relies on. Those are the `rhf-explain` job in this set. That report also says why a forest on
 laboratory values gives no predicted survival curve.
+
+**More.** The package site's article on random hazard forests steps through the time grid, the right-end rule and
+the calibration check with a worked example, and gives the order to read both reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html>
 ```
 
 ## Cohort

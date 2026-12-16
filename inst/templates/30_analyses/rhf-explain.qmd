@@ -73,8 +73,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root, the guards and the run record come from .job_setup(); see rhf-fit.
@@ -189,9 +189,10 @@ from the predictor values at the segment's right end; the fit job's report says 
 partway through a segment has no values at its right end, so the forest gives that last stretch no hazard; the
 *Observed against expected* section says how it is scored here.
 
-**Out of bag.** Every number and curve below is out of bag. Each tree is grown on a sample of the patients, and a
-patient's prediction comes only from the trees that did not see that patient, so it is an honest estimate rather than a
-recall of the training data.
+**Out of bag.** The AUC curves, the hazard curves and observed against expected are out of bag. Each tree is grown on
+a sample of the patients, and a patient's prediction comes only from the trees that did not see that patient, so it is
+an honest estimate rather than a recall of the training data. Importance comes from VarPro rules on a sample of
+`MAX_TREE` trees, compared on out-of-bag patients; partial dependence uses `predict()` on every tree.
 
 **What it is for.** Ranking: which patients are at higher hazard than others, when in follow-up, and which predictors
 drive that. Not absolute risk. The levels of a forest's hazard can be off in parts of follow-up while its ranking holds,
@@ -211,6 +212,10 @@ forest is calibrated. Survival appears below only as observed data, for groups t
    number of deaths that happened, and where in follow-up does it not?
 3. *Hazard curves* show the predicted path of a few patients.
 4. *Importance* and *partial dependence* show which predictors the ranking rests on, and the shape of their effect.
+
+**More.** The package site's article on random hazard forests steps through the time grid, the right-end rule and
+the calibration check with a worked example, and gives the order to read both reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html>
 ```
 
 ## The forest
@@ -274,9 +279,9 @@ Render the fit job again before reading on.
 #| fig-cap: "Cumulative AUC(t): how well the predicted cumulative hazard separates patients who have had the event by
 #|   time t from those still at risk. 0.5 is chance."
 #| message: true
-# The marker here is a cumulative hazard the trees aggregate on the full time
-# grid, not the out-of-bag path chf.oob drawn under Hazard curves, so the AUC and
-# those curves are not the same estimate.
+# The marker here is the out-of-bag cumulative hazard, chf.oob, which auct.rhf()
+# reads from the forest, so the AUC rests on the same out-of-bag estimate the
+# hazard curves draw.
 auc_cum <- hvtiRtemplates:::.owner_only(.cache_file("rhf-auc-cumulative"), cache_fit(
   "rhf-auc-cumulative",
   auct.rhf(forest, marker = "cumhaz", method = "cumulative", tau = TAU, verbose = FALSE),
