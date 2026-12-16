@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:32
+2026-12-16 10:42
 
 Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV
 ejection fraction.
@@ -75,7 +75,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -99,7 +99,7 @@ KEY <- NULL
 # costs about 0.17 of a fit at K_SHADOW = 5 (measured at 100 patients). Each is
 # cached on its own, so raising N_VIMP pays only for the new runs. With no shadows
 # in the fit there is no band to judge runs against, and importance runs once.
-# With EFFECT_VARIABLES <- NULL, raising N_VIMP can change which six variables lead,
+# With EFFECT_VARIABLES <- NULL, raising N_VIMP can change which N_EFFECTS variables lead,
 # and the partial-effects cache then stops the render until REFIT <- TRUE, which
 # recomputes them and so needs run_job(); the importance runs themselves are reused.
 N_VIMP <- 10
@@ -114,12 +114,15 @@ CORES <- if (.Platform$OS.type == "windows") 1 else 4
 # trajectory plot draws. Part of every cache key.
 SEED <- 2026
 
-# Demo: the variables to draw partial effects for, or NULL for the six whose main
-# effect or interaction with time cleared its noise band in the most runs, ties
+# Demo: the variables to draw partial effects for, or NULL for the N_EFFECTS whose
+# main effect or interaction with time cleared its noise band in the most runs, ties
 # broken by median importance. Name them yourself once the importance table shows
-# which predictors carry signal. N_TRACES patients are sampled for the trajectory
-# plot; Inf draws every one.
+# which predictors carry signal; N_EFFECTS is ignored then. The partial effects are
+# the slowest step after the fit, a prediction over every patient at each grid value
+# of each variable, so their time grows with N_EFFECTS. The figures page two by two.
+# N_TRACES patients are sampled for the trajectory plot; Inf draws every one.
 EFFECT_VARIABLES <- NULL
+N_EFFECTS <- 6
 N_TRACES <- 100
 
 # Set TRUE after changing a choice above. A cache whose inputs changed stops the
@@ -299,7 +302,7 @@ save_figure(p_vimp, "nb-boostmtree_explain-importance", width = 6.5, height = 7)
 p_vimp
 ```
 
-![](assets/772b3479001c196bf3292ee9447f0bb1.png)
+![](assets/92c7feb2756a8bbc5aa898af8d65448a.png)
 
 Figure 1: Importance of each predictor’s main effect and of its
 interaction with time, one panel for each. With shadow covariates, each
@@ -356,18 +359,18 @@ knitr::kable(importance_table, digits = 3, col.names = c('Predictor', 'Effect', 
 
 | Predictor | Effect | Response | Runs cleared | Runs | Share | Median importance | Margin, 25th percentile | Margin, 75th percentile |
 |:---|:---|:---|---:|---:|---:|---:|---:|---:|
-| age | main | response | 5 | 10 | 0.5 | 0.001 | -0.003 | 0.001 |
-| female | main | response | 0 | 10 | 0.0 | -0.003 | -0.006 | -0.004 |
-| bmi | main | response | 0 | 10 | 0.0 | -0.006 | -0.008 | -0.007 |
-| hx_chf | main | response | 10 | 10 | 1.0 | 0.041 | 0.035 | 0.042 |
-| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.007 | -0.004 |
-| nyha_pr | main | response | 6 | 10 | 0.6 | 0.002 | -0.001 | 0.002 |
-| age | interaction | response | 8 | 10 | 0.8 | 0.011 | 0.002 | 0.005 |
-| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.014 | -0.011 |
-| bmi | interaction | response | 0 | 10 | 0.0 | -0.003 | -0.011 | -0.010 |
-| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.032 | 0.022 | 0.027 |
-| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.003 | -0.013 | -0.010 |
-| nyha_pr | interaction | response | 0 | 10 | 0.0 | -0.007 | -0.017 | -0.015 |
+| age | main | response | 2 | 10 | 0.2 | 0.000 | -0.002 | 0.000 |
+| female | main | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
+| bmi | main | response | 0 | 10 | 0.0 | -0.003 | -0.005 | -0.003 |
+| hx_chf | main | response | 10 | 10 | 1.0 | 0.043 | 0.040 | 0.046 |
+| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
+| nyha_pr | main | response | 0 | 10 | 0.0 | -0.009 | -0.012 | -0.007 |
+| age | interaction | response | 10 | 10 | 1.0 | 0.006 | 0.004 | 0.007 |
+| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
+| bmi | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
+| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.027 | 0.024 | 0.028 |
+| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
+| nyha_pr | interaction | response | 10 | 10 | 1.0 | 0.009 | 0.005 | 0.009 |
 
 Table 2: How often each predictor cleared its run’s noise band, by panel
 
@@ -377,15 +380,20 @@ Code
 
 ``` r
 # unnumbered: each child chunk below carries its own label and caption
-# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or six chosen
+# Partial effects over time, on the SEED fit, for EFFECT_VARIABLES or N_EFFECTS chosen
 # from the pooled importance: those whose main effect or interaction with time
 # cleared its noise band in the largest share of runs, then by median importance
 # (the first run's largest importance when the fit has no shadows). Ranking on the
 # main effect alone missed a predictor whose only signal was its interaction with
 # time. An ordinal or nominal fit reports importance once per response component,
 # so a variable is ranked by its best component.
+.bad_n <- !is.numeric(N_EFFECTS) || length(N_EFFECTS) != 1L || is.na(N_EFFECTS) || N_EFFECTS < 1 ||
+  N_EFFECTS != round(N_EFFECTS)
+if (is.null(EFFECT_VARIABLES) && .bad_n) {
+  stop("N_EFFECTS must be a whole number of at least 1, the predictors the partial effects draw.", call. = FALSE)
+}
 .effect_vars <- if (is.null(EFFECT_VARIABLES)) {
-  hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool)
+  hvtiRtemplates:::.boost_effect_order(if (is.null(.pool)) gg_boost_vimp(.runs[[1L]]) else .pool, n = N_EFFECTS)
 } else {
   EFFECT_VARIABLES
 }
@@ -493,12 +501,12 @@ Code
 .p
 ```
 
-![](assets/1e0364547d639532a654ad5b73230d5d.png)
+![](assets/0eb664bc7c3b9dacb75d2f5ebbae6479.png)
 
 Figure 2: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-1 of 2: hx_chf, age, nyha_pr, bmi.
+1 of 2: hx_chf, nyha_pr, age, bmi.
 
 Code
 
@@ -506,12 +514,12 @@ Code
 .p
 ```
 
-![](assets/5e16d947bb3abdaf0c811f21c8e403c1.png)
+![](assets/aa5449770af0b37d7b3be2904b34ebcc.png)
 
 Figure 3: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-2 of 2: female, hx_dm.
+2 of 2: hx_dm, female.
 
 ## Trajectories
 
@@ -558,7 +566,7 @@ save_figure(p_traces, "nb-boostmtree_explain-traces")
 p_traces
 ```
 
-![](assets/72b03f793912e2c411ad42cc027e6c9b.png)
+![](assets/6999160d9f58da7c9a451953459ee579.png)
 
 Figure 4: Fitted trajectories for a sample of patients, with the
 cohort’s mean fitted value over time. Thin translucent black lines trace
@@ -570,9 +578,9 @@ within ten time bins.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:31:26 EST |
-|  | Ended | 2026-12-11 15:32:17 EST |
-|  | Duration | 51 s |
+| Run | Started | 2026-12-16 10:41:48 EST |
+|  | Ended | 2026-12-16 10:42:54 EST |
+|  | Duration | 1 min 7 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -580,13 +588,13 @@ within ten time bins.
 |  | Template | nb.boostmtree_explain |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `echo` | Version file | echo_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `echo` | Version file | echo_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | echo.rds |
 |  | sha256 | 96a19e865571 |
 |  | Manifest | current |
-| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-11 15:30:21 -0500, data echo_20261211.parquet |
+| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-16 10:40:03 -0500, data echo_20261216.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | boostmtree 2.0.13, ggBoostedTrees 0.10.4, hvtiRutilities 1.5.32 |
+|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:18
+2026-12-16 10:19
 
 A `dc-stddiff` job is the balance table: for each baseline variable, the
 standardized difference between two groups, before any adjustment and,
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -130,6 +130,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: dc-stddiff-group
 # Demo: the column that splits the cohort into the two groups compared (the
 # SAS macro's GROUP=). Each difference is group 1 minus group 0, so the sign
 # says which group carries more of a variable.
@@ -141,7 +142,9 @@ GROUP <- "approach"
 # every study that has done this in SAS did: keep one pair with WHERE, for
 # example WHERE <- quote(arm %in% c("A", "B")), and scaffold a job per pair.
 GROUP_1 <- "transcatheter"
+# MIGRATE-END: dc-stddiff-group
 
+# MIGRATE-BEGIN: dc-stddiff-variables
 # Demo: the variables, by type. The type chooses the formula, so it is given
 # rather than guessed: an NYHA class stored as an integer would otherwise be
 # treated as Gaussian. Carry the lists across from the SAS call's GAUSSIAN=,
@@ -151,11 +154,14 @@ GAUSSIAN    <- c("age", "bmi", "lvef")
 NONG_ORD    <- "nyha_pr"
 BINARY      <- c("female", "hx_chf", "hx_dm")
 CATEGORICAL <- "race_grp"
+# MIGRATE-END: dc-stddiff-variables
 
+# MIGRATE-BEGIN: dc-stddiff-match
 # Demo: NULL, or a 0/1 column marking the propensity-matched rows (the SAS
 # job's SUBSET=match). Adds the matched comparison.
 # A cm-match job registers the match as the dataset "match_set": DATASET <- "match_set", MATCH <- "match".
 MATCH <- NULL
+# MIGRATE-END: dc-stddiff-match
 
 # Demo: NULL, or the column weighting the matched comparison. A 1:1 match needs
 # none. A cm-match job with RATIO above 1 matches several controls to a treated
@@ -164,29 +170,35 @@ MATCH <- NULL
 # matched comparison would describe a sample no matched analysis uses.
 MATCH_WEIGHT <- NULL
 
+# MIGRATE-BEGIN: dc-stddiff-weight
 # Demo: NULL, or the column of matching weights (the SAS job's WEIGHT=). Adds
 # the weighted comparison. Every weight must be positive and finite.
 # A cm-match job's match_set carries its weights as WEIGHT <- "weight", for the
 # ESTIMAND that job chose: ESTIMAND "ATM" there gives the matching weights, the
 # SAS mt_wt.
 WEIGHT <- NULL
+# MIGRATE-END: dc-stddiff-weight
 
 # Demo: the absolute difference above which a variable is called imbalanced.
 # 0.10 is the convention (Austin 2009); a protocol may name another.
 THRESHOLD <- 0.10
 
+# MIGRATE-BEGIN: dc-stddiff-perm
 # Demo: 0 skips the permutation reference. A number, such as 1000 (the
 # %stddiffci default), adds it for the unadjusted and matched comparisons;
 # SEED makes the permutations repeat exactly from render to render.
 N_PERM <- 200L
 SEED   <- 20261006
+# MIGRATE-END: dc-stddiff-perm
 
+# MIGRATE-BEGIN: dc-stddiff-outcomes
 # Demo: character() leaves out the Outcomes section. Otherwise the outcomes to
 # compare between the groups (the SAS %summarytable call with MWOUTCOMES=1),
 # each coded 0/1 for an event, such as hospital death, or numeric for a
 # measurement, such as length of stay. They are compared unadjusted, in the
 # matched set and under WEIGHT, whichever of those the job has.
 OUTCOMES <- character()
+# MIGRATE-END: dc-stddiff-outcomes
 
 # Demo: bootstrap replicates for the p-values of a weighted comparison (%mw_var's
 # RESAMPL=). SEED above makes them repeat exactly.
@@ -221,7 +233,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -765,8 +777,8 @@ the SD leaves out the uncertainty in the weights and can be too small.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:18:21 EST |
-|  | Ended | 2026-12-11 15:18:22 EST |
+| Run | Started | 2026-12-16 10:19:57 EST |
+|  | Ended | 2026-12-16 10:19:59 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -775,9 +787,9 @@ the SD leaves out the uncertainty in the weights and can be too small.
 |  | Template | dc.stddiff |
 |  | Subject | approach |
 |  | Type | balance |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -785,4 +797,4 @@ the SD leaves out the uncertainty in the weights and can be too small.
 |  | Manifest | current |
 | Reproducibility | Seed | 20261006 |
 |  | renv | not active |
-|  | Packages | hvtiRutilities 1.5.32, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.28, ggplot2 4.0.3 |
+|  | Packages | hvtiRutilities 1.5.33, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.29, ggplot2 4.0.3 |

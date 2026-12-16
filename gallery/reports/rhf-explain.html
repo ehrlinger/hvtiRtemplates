@@ -2213,6 +2213,7 @@ vertical-align: -.125em;
   <li><a href="#study-choices" id="toc-study-choices" class="nav-link active" data-scroll-target="#study-choices">Study choices</a></li>
   <li><a href="#the-forest" id="toc-the-forest" class="nav-link" data-scroll-target="#the-forest">The forest</a></li>
   <li><a href="#discrimination-over-follow-up" id="toc-discrimination-over-follow-up" class="nav-link" data-scroll-target="#discrimination-over-follow-up">Discrimination over follow-up</a></li>
+  <li><a href="#observed-against-expected" id="toc-observed-against-expected" class="nav-link" data-scroll-target="#observed-against-expected">Observed against expected</a></li>
   <li><a href="#hazard-curves" id="toc-hazard-curves" class="nav-link" data-scroll-target="#hazard-curves">Hazard curves</a></li>
   <li><a href="#importance" id="toc-importance" class="nav-link" data-scroll-target="#importance">Importance</a></li>
   <li><a href="#partial-dependence" id="toc-partial-dependence" class="nav-link" data-scroll-target="#partial-dependence">Partial dependence</a></li>
@@ -2237,7 +2238,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-11 15:53</p>
+      <p class="date">2026-12-16 11:22</p>
     </div>
   </div>
   
@@ -2249,7 +2250,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: rhf.explain 1.7.5 sha256:48da1afd496f2311f8b14137df3d60ebad00bd3d2773553806eb9c26ef28ad35 -->
+<!-- hvtiRtemplates: rhf.explain 1.7.6 sha256:184d7af9cedcb11494930c5713e0a479517ee493c485b2b52e1fbf934f64f9af -->
 <p>Explains the forest the <code>rhf-fit</code> job in this set saved: how well it ranks patients over follow-up, their hazard curves, and which markers drive it.</p>
 <!--
      the importance and hazard curves are meant to answer. -->
@@ -2310,7 +2311,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.5</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
 </div>
 </div>
 </div>
@@ -2335,49 +2336,67 @@ vertical-align: -.125em;
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># study identifier, and the plots carry no legend that could print one.</span></span>
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>N_CURVES <span class="ot">&lt;-</span> <span class="dv">10</span></span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the VarPro cache behind importance, at randomForestRHF&#39;s defaults. It is</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># the slow step at full scale, and smaller values are faster and coarser in a way</span></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># that shows: a predictor no rule tested gets NA. On the first real study, 2,386</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># patients and 35 predictors, 30 rules and 20 trees left 13 untested; 150 and 150</span></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># left 6 to 8, and which ones depended on the seed.</span></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>MAX_RULES_TREE <span class="ot">&lt;-</span> <span class="dv">150</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>MAX_TREE <span class="ot">&lt;-</span> <span class="dv">150</span></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: importance at this many evenly spaced points of follow-up. A hazard</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="co"># forest&#39;s importance changes with time, so one number per predictor would hide</span></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># when it matters.</span></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>N_TIMES <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: partial dependence for these predictors, at the importance points above.</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co"># NULL, the default, draws none: it is the slowest step here. Each value on a</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co"># predictor&#39;s grid predicts the hazard for PD_N patients over every interval</span></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="co"># they have; on the first real study, 500 trees and 172,000 intervals, that was</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="co"># about 2.7 minutes per value.</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>PD_VARS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co"># Patients drawn from the forest&#39;s own training rows, and values per continuous</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># predictor, spread from its 5th to its 95th percentile. A 0/1 predictor gets 0</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co"># and 1, and a factor each of its levels.</span></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>PD_N <span class="ot">&lt;-</span> <span class="dv">300</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>PD_GRID <span class="ot">&lt;-</span> <span class="dv">9</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="co"># A point of follow-up is left out of the partial dependence when fewer than</span></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="co"># this many of the PD_N patients are still at risk there.</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>PD_MIN_RISK <span class="ot">&lt;-</span> <span class="dv">20</span></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: seed for the sample of curves, the VarPro cache and the partial</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="co"># dependence sample. It is part of every cache key.</span></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old result; TRUE recomputes only the caches</span></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co"># that are out of date.</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;rhf-explain-importance&quot;).</span></span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: observed against expected. Patients still at risk at OE_LANDMARK, in the</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># units of follow-up, are ranked by their out-of-bag hazard there and cut into</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># OE_GROUPS groups of equal size, and counting starts at the landmark. 0 ranks</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># every patient at the start of follow-up. A later landmark ranks on predictors</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># measured after the start, but leaves out the patients who had the event or were</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="co"># censored before it. A landmark before the forest&#39;s first grid time counts from that</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="co"># time instead, for the reason the report gives. Four groups leave a few dozen deaths</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># in each at study size; with fewer deaths, use three.</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>OE_LANDMARK <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>OE_GROUPS <span class="ot">&lt;-</span> <span class="dv">4</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the edges of the follow-up bands the hazard is compared in, in the units</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co"># of follow-up. NULL cuts OE_BANDS bands holding about equal numbers of deaths, so</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="co"># no band&#39;s observed rate rests on a handful of them; each edge then moves to the</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># nearest grid time with at least 10 of every group at risk, so none is a death</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co"># time that could point to one patient. Edges set here are used as given.</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>OE_EDGES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>OE_BANDS <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the VarPro cache behind importance, at randomForestRHF&#39;s defaults. It is</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co"># the slow step at full scale, and smaller values are faster and coarser in a way</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># that shows: a predictor no rule tested gets NA. On the first real study, 2,386</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co"># patients and 35 predictors, 30 rules and 20 trees left 13 untested; 150 and 150</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co"># left 6 to 8, and which ones depended on the seed.</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>MAX_RULES_TREE <span class="ot">&lt;-</span> <span class="dv">150</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>MAX_TREE <span class="ot">&lt;-</span> <span class="dv">150</span></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: importance at this many evenly spaced points of follow-up. A hazard</span></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co"># forest&#39;s importance changes with time, so one number per predictor would hide</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># when it matters.</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>N_TIMES <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: partial dependence for these predictors, at the importance points above.</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># NULL, the default, draws none: it is the slowest step here. Each value on a</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a><span class="co"># predictor&#39;s grid predicts the hazard for PD_N patients over every interval</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="co"># they have; on the first real study, 500 trees and 172,000 intervals, that was</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># about 2.7 minutes per value.</span></span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>PD_VARS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="co"># Patients drawn from the forest&#39;s own training rows, and values per continuous</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># predictor, spread from its 5th to its 95th percentile. A 0/1 predictor gets 0</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># and 1, and a factor each of its levels.</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>PD_N <span class="ot">&lt;-</span> <span class="dv">300</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>PD_GRID <span class="ot">&lt;-</span> <span class="dv">9</span></span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="co"># A point of follow-up is left out of the partial dependence when fewer than</span></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a><span class="co"># this many of the PD_N patients are still at risk there.</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>PD_MIN_RISK <span class="ot">&lt;-</span> <span class="dv">20</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: seed for the sample of curves, the VarPro cache and the partial</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># dependence sample. It is part of every cache key.</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old result; TRUE recomputes only the caches</span></span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># that are out of date.</span></span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
+<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
+<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;rhf-explain-importance&quot;).</span></span>
+<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2538,30 +2557,343 @@ Table 2: Integrated AUC over follow-up
 </figure>
 </div>
 </section>
+<section id="observed-against-expected" class="level2">
+<h2 class="anchored" data-anchor-id="observed-against-expected">Observed against expected</h2>
+<p>Discrimination says whether the forest ranks patients well. This section says whether the hazard it predicts is the right size, and where in follow-up it is not. The forest’s expected deaths for a patient are its out-of-bag hazard times the time the patient was at risk, summed over the grid. Summed over a group of patients, that is set beside the deaths the group had. The comparison uses only follow-up that happened, so it needs no predictor values from the future.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Aggregates only: counts, sums and rates by group, band and time, never a</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># patient&#39;s row. See R/rhf-observed-expected.R for how each number is formed.</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>oe <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.rhf_observed_expected</span>(forest, <span class="at">landmark =</span> OE_LANDMARK, <span class="at">groups =</span> OE_GROUPS,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>                                              <span class="at">edges =</span> OE_EDGES, <span class="at">bands =</span> OE_BANDS)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>.oe_group <span class="ot">&lt;-</span> <span class="cf">function</span>(g) {</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  lab <span class="ot">&lt;-</span> <span class="fu">paste</span>(<span class="st">&quot;Group&quot;</span>, <span class="fu">seq_len</span>(oe<span class="sc">$</span>groups))</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  lab[[<span class="dv">1</span>L]] <span class="ot">&lt;-</span> <span class="fu">paste</span>(lab[[<span class="dv">1</span>L]], <span class="st">&quot;(lowest)&quot;</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>  lab[[oe<span class="sc">$</span>groups]] <span class="ot">&lt;-</span> <span class="fu">paste</span>(lab[[oe<span class="sc">$</span>groups]], <span class="st">&quot;(highest)&quot;</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">factor</span>(lab[g], <span class="at">levels =</span> lab)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>.oe_colors <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">scale_color_viridis_d</span>(<span class="at">end =</span> <span class="fl">0.85</span>, <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>.oe_edges <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">geom_vline</span>(<span class="at">xintercept =</span> oe<span class="sc">$</span>edges[<span class="sc">-</span><span class="fu">c</span>(<span class="dv">1</span>L, <span class="fu">length</span>(oe<span class="sc">$</span>edges))], <span class="at">color =</span> <span class="st">&quot;gray75&quot;</span>, <span class="at">linetype =</span> <span class="dv">3</span>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="co"># The sentences below depend on the landmark: whether counting was moved to the first grid</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co"># time, and whether anyone at risk there had no hazard to rank on.</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>.oe_start <span class="ot">&lt;-</span> <span class="cf">if</span> (oe<span class="sc">$</span>landmark <span class="sc">&gt;</span> oe<span class="sc">$</span>landmark_requested) {</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste0</span>(<span class="st">&quot;Counting starts at the forest&#39;s first grid time, not at `OE_LANDMARK`. The forest gives a patient a hazard &quot;</span>,</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;for the first segment only if they reach its end, so every patient ranked there has survived to it, and &quot;</span>,</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;counting their expected deaths before it would add time in which none of them could die. &quot;</span>,</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>         oe<span class="sc">$</span>deaths_before_landmark, <span class="cf">if</span> (oe<span class="sc">$</span>deaths_before_landmark <span class="sc">==</span> <span class="dv">1</span>L) <span class="st">&quot; death at or before the first grid time is&quot;</span> <span class="cf">else</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>           <span class="st">&quot; deaths at or before the first grid time are&quot;</span>, <span class="st">&quot; left out of the check. The tables and figures start at &quot;</span>,</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;`OE_LANDMARK`; nothing is counted between it and the first grid time.&quot;</span>)</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;&quot;</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>.oe_unranked <span class="ot">&lt;-</span> <span class="cf">if</span> (oe<span class="sc">$</span>n_unranked <span class="sc">&gt;</span> <span class="dv">0</span>L) {</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste0</span>(<span class="st">&quot;Of the &quot;</span>, oe<span class="sc">$</span>n_at_risk, <span class="st">&quot; patients at risk at the landmark, &quot;</span>, oe<span class="sc">$</span>n_unranked, <span class="st">&quot; had no out-of-bag hazard &quot;</span>,</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot;to rank on and are in neither the observed nor the expected deaths below; &quot;</span>, oe<span class="sc">$</span>deaths_unranked,</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>         <span class="st">&quot; of them died.&quot;</span>)</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste0</span>(<span class="st">&quot;All &quot;</span>, oe<span class="sc">$</span>n_at_risk, <span class="st">&quot; patients at risk at the landmark were ranked.&quot;</span>)</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p><strong>The stretch each patient leaves in.</strong> Follow-up runs to death or censoring, but the forest predicts a segment’s hazard from the predictor values at the segment’s right end, so it gives no hazard for the segment a patient dies or is censored in before that end. Every death falls in such a stretch, and scoring it as zero risk would make expected deaths read low. This report scores it with the patient’s out-of-bag hazard in the segment before: 19.8% of the ranked patients’ time at risk after the landmark is scored that way. Time the forest left without a hazard is 0.0% and adds nothing to the expected deaths. Counting starts at the forest’s first grid time, not at <code>OE_LANDMARK</code>. The forest gives a patient a hazard for the first segment only if they reach its end, so every patient ranked there has survived to it, and counting their expected deaths before it would add time in which none of them could die. 10 deaths at or before the first grid time are left out of the check. The tables and figures start at <code>OE_LANDMARK</code>; nothing is counted between it and the first grid time. All 136 patients at risk at the landmark were ranked.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>.d <span class="ot">&lt;-</span> <span class="fu">transform</span>(oe<span class="sc">$</span>km, <span class="at">group =</span> <span class="fu">.oe_group</span>(group))</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(.d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(time, survival, <span class="at">color =</span> group)) <span class="sc">+</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  .oe_edges <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">geom_step</span>(<span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span> .oe_colors <span class="sc">+</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">coord_cartesian</span>(<span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)) <span class="sc">+</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Follow-up&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Survival&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Risk group&quot;</span>) <span class="sc">+</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">&quot;right&quot;</span>)</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-oe-survival&quot;</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-oe-survival" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-oe-survival-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img role="img" src="assets/4ea4516d25f021a7ad0738ab26aad51f.png" class="img-fluid figure-img" width="864">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-oe-survival-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure 3: Observed survival (Kaplan-Meier) from the landmark for the risk groups the forest ranked there. Data only: no curve here comes from the forest.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Observed deaths step at the times they happened; expected deaths are summed to each grid time.</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>.d <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">data.frame</span>(oe<span class="sc">$</span>observed_steps[<span class="fu">c</span>(<span class="st">&quot;group&quot;</span>, <span class="st">&quot;time&quot;</span>)], <span class="at">deaths =</span> oe<span class="sc">$</span>observed_steps<span class="sc">$</span>observed, <span class="at">line =</span> <span class="st">&quot;Observed&quot;</span>),</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>            <span class="fu">data.frame</span>(oe<span class="sc">$</span>cumulative[<span class="fu">c</span>(<span class="st">&quot;group&quot;</span>, <span class="st">&quot;time&quot;</span>)], <span class="at">deaths =</span> oe<span class="sc">$</span>cumulative<span class="sc">$</span>expected, <span class="at">line =</span> <span class="st">&quot;Expected&quot;</span>))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>.d<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">.oe_group</span>(.d<span class="sc">$</span>group)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(.d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(time, deaths, <span class="at">linetype =</span> line, <span class="at">color =</span> line)) <span class="sc">+</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  .oe_edges <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">geom_step</span>(<span class="at">data =</span> .d[.d<span class="sc">$</span>line <span class="sc">==</span> <span class="st">&quot;Observed&quot;</span>, ], <span class="at">linewidth =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">geom_line</span>(<span class="at">data =</span> .d[.d<span class="sc">$</span>line <span class="sc">==</span> <span class="st">&quot;Expected&quot;</span>, ], <span class="at">linewidth =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">facet_wrap</span>(<span class="sc">~</span>group, <span class="at">scales =</span> <span class="st">&quot;free_y&quot;</span>) <span class="sc">+</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">scale_linetype_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">Observed =</span> <span class="dv">1</span>, <span class="at">Expected =</span> <span class="dv">2</span>)) <span class="sc">+</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">scale_color_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">Observed =</span> <span class="st">&quot;black&quot;</span>, <span class="at">Expected =</span> <span class="st">&quot;firebrick&quot;</span>)) <span class="sc">+</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Follow-up&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Deaths, added up from the landmark&quot;</span>, <span class="at">linetype =</span> <span class="cn">NULL</span>, <span class="at">color =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">&quot;bottom&quot;</span>)</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-oe-cumulative&quot;</span>, <span class="at">width =</span> <span class="fl">6.5</span>, <span class="at">height =</span> <span class="fl">5.5</span>)</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-oe-cumulative" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-oe-cumulative-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img role="img" src="assets/b559ff4cc75ffdf99abca62905764332.png" class="img-fluid figure-img" width="864">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-oe-cumulative-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure 4: Deaths observed (solid) and expected by the forest (dashed), added up from the landmark through follow-up, one panel per risk group. Each panel has its own scale.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Each group&#39;s point sits in its own band, offset from the band&#39;s middle so the groups do not overlap. The open</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># last band ends at each group&#39;s own cutoff, so a point never lies past the time its group keeps 10 at risk.</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>.oe_hz <span class="ot">&lt;-</span> <span class="fu">transform</span>(oe<span class="sc">$</span>bands, <span class="at">group =</span> <span class="fu">.oe_group</span>(group), <span class="at">k =</span> group)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>.step <span class="ot">&lt;-</span> <span class="fu">min</span>(<span class="fl">0.04</span> <span class="sc">*</span> <span class="fu">diff</span>(<span class="fu">range</span>(oe<span class="sc">$</span>edges)), .oe_hz<span class="sc">$</span>hi <span class="sc">-</span> .oe_hz<span class="sc">$</span>lo) <span class="sc">/</span> oe<span class="sc">$</span>groups</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>.oe_hz<span class="sc">$</span>x <span class="ot">&lt;-</span> (.oe_hz<span class="sc">$</span>lo <span class="sc">+</span> .oe_hz<span class="sc">$</span>hi) <span class="sc">/</span> <span class="dv">2</span> <span class="sc">+</span> (.oe_hz<span class="sc">$</span>k <span class="sc">-</span> (oe<span class="sc">$</span>groups <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">/</span> <span class="dv">2</span>) <span class="sc">*</span> .step</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>.b <span class="ot">&lt;-</span> .oe_hz</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(.b, ggplot2<span class="sc">::</span><span class="fu">aes</span>(<span class="at">color =</span> group)) <span class="sc">+</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  .oe_edges <span class="sc">+</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">geom_segment</span>(<span class="at">data =</span> .b[<span class="sc">!</span><span class="fu">is.na</span>(.b<span class="sc">$</span>predicted_rate), ],</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>                        ggplot2<span class="sc">::</span><span class="fu">aes</span>(<span class="at">x =</span> lo, <span class="at">xend =</span> hi, <span class="at">y =</span> predicted_rate, <span class="at">yend =</span> predicted_rate),</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>                        <span class="at">linetype =</span> <span class="dv">2</span>, <span class="at">linewidth =</span> <span class="fl">0.8</span>) <span class="sc">+</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">geom_pointrange</span>(<span class="at">data =</span> .b[.b<span class="sc">$</span>observed <span class="sc">&gt;</span> <span class="dv">0</span>, ],</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>                           ggplot2<span class="sc">::</span><span class="fu">aes</span>(<span class="at">x =</span> x, <span class="at">y =</span> observed_rate, <span class="at">ymin =</span> observed_lower, <span class="at">ymax =</span> observed_upper),</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>                           <span class="at">size =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">scale_y_log10</span>() <span class="sc">+</span> .oe_colors <span class="sc">+</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>  ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Follow-up&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Deaths per unit of follow-up&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Risk group&quot;</span>) <span class="sc">+</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">&quot;right&quot;</span>)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-oe-hazard&quot;</span>, <span class="at">width =</span> <span class="fl">6.5</span>, <span class="at">height =</span> <span class="fl">4.5</span>)</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-oe-hazard" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-oe-hazard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img role="img" src="assets/50fe33f9c51d72e907afad22269f1684.png" class="img-fluid figure-img" width="864">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-oe-hazard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure 5: The forest’s mean predicted hazard in each follow-up band (dashed) against the observed death rate there (points, with exact 95% intervals), by risk group. Log scale.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>.b <span class="ot">&lt;-</span> oe<span class="sc">$</span>bands</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">data.frame</span>(<span class="at">group =</span> <span class="fu">as.character</span>(<span class="fu">.oe_group</span>(.b<span class="sc">$</span>group)),</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>                        <span class="at">band =</span> <span class="fu">ifelse</span>(.b<span class="sc">$</span>open, <span class="fu">sprintf</span>(<span class="st">&quot;%.3g and after&quot;</span>, .b<span class="sc">$</span>lo), <span class="fu">sprintf</span>(<span class="st">&quot;%.3g to %.3g&quot;</span>, .b<span class="sc">$</span>lo, .b<span class="sc">$</span>hi)),</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>                        <span class="at">at_risk =</span> .b<span class="sc">$</span>at_risk, <span class="at">observed =</span> .b<span class="sc">$</span>observed, <span class="at">expected =</span> <span class="fu">round</span>(.b<span class="sc">$</span>expected, <span class="dv">1</span>),</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>                        <span class="at">ratio =</span> <span class="fu">round</span>(.b<span class="sc">$</span>ratio, <span class="dv">2</span>), <span class="at">observed_rate =</span> <span class="fu">signif</span>(.b<span class="sc">$</span>observed_rate, <span class="dv">3</span>),</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>                        <span class="at">predicted_rate =</span> <span class="fu">signif</span>(.b<span class="sc">$</span>predicted_rate, <span class="dv">3</span>),</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>                        <span class="at">carried =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%%&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> .b<span class="sc">$</span>carried_time <span class="sc">/</span> <span class="fu">pmax</span>(.b<span class="sc">$</span>person_time, .Machine<span class="sc">$</span>double.eps)),</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>                        <span class="at">unscored =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f%%&quot;</span>, <span class="dv">100</span> <span class="sc">*</span> .b<span class="sc">$</span>unscored_time <span class="sc">/</span> <span class="fu">pmax</span>(.b<span class="sc">$</span>person_time, .Machine<span class="sc">$</span>double.eps))),</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;Risk group&quot;</span>, <span class="st">&quot;Band&quot;</span>, <span class="st">&quot;At risk at start&quot;</span>, <span class="st">&quot;Observed&quot;</span>, <span class="st">&quot;Expected&quot;</span>, <span class="st">&quot;Expected / observed&quot;</span>,</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>                           <span class="st">&quot;Observed rate&quot;</span>, <span class="st">&quot;Predicted rate&quot;</span>, <span class="st">&quot;Time carried&quot;</span>, <span class="st">&quot;Time with no hazard&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-oe" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-oe-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table 3: Observed and expected deaths by risk group and follow-up band
+</figcaption>
+<div aria-describedby="tbl-oe-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 5%">
+<col style="width: 5%">
+<col style="width: 13%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 8%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Risk group</th>
+<th style="text-align: left;">Band</th>
+<th style="text-align: right;">At risk at start</th>
+<th style="text-align: right;">Observed</th>
+<th style="text-align: right;">Expected</th>
+<th style="text-align: right;">Expected / observed</th>
+<th style="text-align: right;">Observed rate</th>
+<th style="text-align: right;">Predicted rate</th>
+<th style="text-align: left;">Time carried</th>
+<th style="text-align: left;">Time with no hazard</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Group 1 (lowest)</td>
+<td style="text-align: left;">0 to 0.0794</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.1</td>
+<td style="text-align: right;">2.11</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">1.04</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Group 1 (lowest)</td>
+<td style="text-align: left;">0.0794 and after</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">30.2</td>
+<td style="text-align: right;">1.16</td>
+<td style="text-align: right;">2.61</td>
+<td style="text-align: right;">3.04</td>
+<td style="text-align: left;">22%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Group 2</td>
+<td style="text-align: left;">0 to 0.0794</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">4.0</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">2.50</td>
+<td style="text-align: right;">2.00</td>
+<td style="text-align: left;">3%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Group 2</td>
+<td style="text-align: left;">0.0794 and after</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">27.1</td>
+<td style="text-align: right;">0.97</td>
+<td style="text-align: right;">4.52</td>
+<td style="text-align: right;">4.38</td>
+<td style="text-align: left;">31%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Group 3</td>
+<td style="text-align: left;">0 to 0.0794</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5.2</td>
+<td style="text-align: right;">1.30</td>
+<td style="text-align: right;">2.05</td>
+<td style="text-align: right;">2.67</td>
+<td style="text-align: left;">3%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Group 3</td>
+<td style="text-align: left;">0.0794 and after</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">24.8</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">4.53</td>
+<td style="text-align: right;">4.88</td>
+<td style="text-align: left;">16%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Group 4 (highest)</td>
+<td style="text-align: left;">0 to 0.0794</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">10.8</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">20.40</td>
+<td style="text-align: right;">10.50</td>
+<td style="text-align: left;">13%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Group 4 (highest)</td>
+<td style="text-align: left;">0.0794 and after</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">9.3</td>
+<td style="text-align: right;">0.93</td>
+<td style="text-align: right;">4.69</td>
+<td style="text-align: right;">4.37</td>
+<td style="text-align: left;">37%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Flags counts small enough to point to one patient: deaths by band, the deaths and patients the check leaves</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co"># out, and the numbers at risk. It changes no number.</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_notice</span>(<span class="fu">rbind</span>(</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_counts</span>(oe<span class="sc">$</span>bands<span class="sc">$</span>observed, <span class="st">&quot;Observed&quot;</span>),</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_counts</span>(oe<span class="sc">$</span>deaths_before_landmark, <span class="st">&quot;deaths at or before the first grid time&quot;</span>),</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_counts</span>(<span class="fu">c</span>(oe<span class="sc">$</span>deaths_unranked, oe<span class="sc">$</span>n_unranked <span class="sc">-</span> oe<span class="sc">$</span>deaths_unranked),</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>                                           <span class="st">&quot;patients at risk but not ranked&quot;</span>),</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">:::</span><span class="fu">.identifiability_counts</span>(oe<span class="sc">$</span>bands<span class="sc">$</span>at_risk, <span class="st">&quot;At risk at start&quot;</span>, <span class="at">check =</span> <span class="st">&quot;at_risk&quot;</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="callout callout-style-default callout-warning callout-titled" title="Before this goes in a manuscript">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Warning</span>Before this goes in a manuscript
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A number published from this report can point to one patient: a count of 3, an age of 94, the one longest follow-up. The checks below found such numbers here. Nothing has been changed. For each, decide whether to publish it as it is, round or group it, or leave it out.</p>
+<ul>
+<li>1 cell of <code>Observed</code> holds fewer than 5 patients. A count that small lets a reader who knows one patient’s details find that patient in the table. Combine levels so each cell holds 5 or more, or decide that the count can be shown.</li>
+</ul>
+</div>
+</div>
+</section>
 <section id="hazard-curves" class="level2">
 <h2 class="anchored" data-anchor-id="hazard-curves">Hazard curves</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The forest&#39;s patients are numbered 1 to n, so the sample says nothing about who</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># they are. gg_rhf() labels each curve with its patient. Reading forest$chf.oob</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># or forest$hazard.oob directly, note that their rows follow the sorted</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ensemble.id, not the order patients first appear in the data: join by id.</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co"># A forest grown outside this template on the study&#39;s own id keeps that id as</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># given in forest$id (text, zero-padded, say), while ensemble.id, and so gg_rhf(),</span></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># carries as.integer() of it: join back to study data on as.integer(id).</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>haz <span class="ot">&lt;-</span> <span class="fu">gg_rhf</span>(forest, <span class="at">source =</span> <span class="st">&quot;oob&quot;</span>)</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="fu">abs</span>(SEED))</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>.curve_ids <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">sample</span>(<span class="fu">unique</span>(haz<span class="sc">$</span>id), <span class="fu">min</span>(N_CURVES, <span class="fu">length</span>(<span class="fu">unique</span>(haz<span class="sc">$</span>id)))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The forest&#39;s patients are numbered 1 to n, so the sample says nothing about who</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co"># they are. gg_rhf() labels each curve with its patient. Reading forest$chf.oob</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co"># or forest$hazard.oob directly, note that their rows follow the sorted</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ensemble.id, not the order patients first appear in the data: join by id.</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># A forest grown outside this template on the study&#39;s own id keeps that id as</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co"># given in forest$id (text, zero-padded, say), while ensemble.id, and so gg_rhf(),</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># carries as.integer() of it: join back to study data on as.integer(id).</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>haz <span class="ot">&lt;-</span> <span class="fu">gg_rhf</span>(forest, <span class="at">source =</span> <span class="st">&quot;oob&quot;</span>)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="fu">abs</span>(SEED))</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>.curve_ids <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">sample</span>(<span class="fu">unique</span>(haz<span class="sc">$</span>id), <span class="fu">min</span>(N_CURVES, <span class="fu">length</span>(<span class="fu">unique</span>(haz<span class="sc">$</span>id)))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(haz, <span class="at">idx =</span> .curve_ids, <span class="at">hazard.only =</span> <span class="cn">TRUE</span>) <span class="sc">+</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;none&quot;</span>)</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-hazard&quot;</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(haz, <span class="at">idx =</span> .curve_ids, <span class="at">hazard.only =</span> <span class="cn">TRUE</span>) <span class="sc">+</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-hazard&quot;</span>)</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-hazard" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -2570,7 +2902,7 @@ Table 2: Integrated AUC over follow-up
 <img role="img" src="assets/d84cabbcf6be2393622333db987140fc.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-hazard-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 3: Out-of-bag predicted hazard over follow-up for a random sample of patients, one line per patient.
+Figure 6: Out-of-bag predicted hazard over follow-up for a random sample of patients, one line per patient.
 </figcaption>
 </figure>
 </div>
@@ -2579,10 +2911,10 @@ Figure 3: Out-of-bag predicted hazard over follow-up for a random sample of pat
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(haz, <span class="at">idx =</span> .curve_ids, <span class="at">hazard.only =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;none&quot;</span>)</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-chf&quot;</span>)</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(haz, <span class="at">idx =</span> .curve_ids, <span class="at">hazard.only =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-chf&quot;</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-chf" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -2591,44 +2923,44 @@ Figure 3: Out-of-bag predicted hazard over follow-up for a random sample of pat
 <img role="img" src="assets/d38cd6ce48d3018b4b1da6a8295a3141.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-chf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 4: Out-of-bag predicted cumulative hazard over follow-up for the same patients, one line per patient.
+Figure 7: Out-of-bag predicted cumulative hazard over follow-up for the same patients, one line per patient.
 </figcaption>
 </figure>
 </div>
 </div>
 </div>
-<p><strong>These paths are not calibrated probabilities.</strong> No check has yet compared the survival implied by a forest’s predicted hazard with what happened to the patients. On the first real study it looked badly off: patients who did not die had path survival near 0.1, because the predicted hazard spiked to 3 to 10 per year along their paths. Until a calibration check is done, read a path as relative risk along follow-up, higher or lower than another patient’s and when, and do not quote a survival probability from it.</p>
+<p><strong>These paths are not calibrated probabilities.</strong> A calibration check on a real waitlist forest (randomForestRHF 2.1.0, the default time grid of 10 deaths per segment, a tuned tree size) compared out-of-bag expected deaths with observed deaths, scoring the stretch each patient leaves in as <em>Observed against expected</em> does. The two agreed within about 10% over the first year. After it, where segments are wide and deaths sparse, the forest expected 1.7 times the deaths observed in the second year and 2.5 times after. In mid follow-up a few patients with extreme spikes in predicted hazard carried much of the excess. Coarser late segments or smaller trees, checked before that stretch was scored, fixed the late years only by under-predicting early follow-up or by lowering time-dependent AUC. Ranking held up throughout (out-of-bag iAUC stayed good), so use the forest for ranking and importance. To check this forest, read <em>Observed against expected</em> above: it sums hazard times time at risk over the patients in fixed follow-up bands and sets each sum beside the deaths observed. Read a path as relative risk along follow-up, higher or lower than another patient’s and when, and do not quote a survival probability from it.</p>
 </section>
 <section id="importance" class="level2">
 <h2 class="anchored" data-anchor-id="importance">Importance</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The cache is the slow step, and its name is fixed on purpose: later VarPro</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># work on this forest reads rhf-varpro-cache rather than building it again.</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co"># The cache draws on R&#39;s generator, which rhf(seed =) does not cover. cache_fit()</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co"># seeds it with SEED; unseeded, identical reruns on the first real study moved</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co"># importance medians by about 3 and reordered ranks 2 to 6.</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="co"># call keys the call, so a cache built before this was quoted still loads. Refused outside</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="co"># run_job() only when it will actually be built: a current cache loads, even under REFIT.</span></span>
-<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>.vp_code <span class="ot">&lt;-</span> <span class="fu">quote</span>(<span class="fu">varpro.cache.rhf</span>(forest, <span class="at">max.rules.tree =</span> MAX_RULES_TREE, <span class="at">max.tree =</span> MAX_TREE, <span class="at">verbose =</span> <span class="cn">FALSE</span>))</span>
-<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (hvtiRutilities<span class="sc">::</span><span class="fu">cache_would_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, .vp_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT)) {</span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">::</span><span class="fu">guard_long_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, <span class="at">dir =</span> CACHE_DIR,</span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>                                 <span class="at">why =</span> <span class="st">&quot;the VarPro cache walks every rule of every tree at study size&quot;</span>, <span class="at">refit =</span> REFIT)</span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>vp_cache <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>),</span>
-<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>                                         <span class="fu">cache_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, .vp_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR,</span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>                                                   <span class="at">refit =</span> REFIT))</span>
-<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>.time_index <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">as.integer</span>(<span class="fu">round</span>(<span class="fu">seq.int</span>(<span class="dv">1</span>L, vp_cache<span class="sc">$</span>K, <span class="at">length.out =</span> N_TIMES))))</span>
-<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>imp <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-importance&quot;</span>), <span class="fu">cache_fit</span>(</span>
-<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;rhf-importance&quot;</span>,</span>
-<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">importance.rhf</span>(forest, <span class="at">cache =</span> vp_cache, <span class="at">time.index =</span> .time_index, <span class="at">verbose =</span> <span class="cn">FALSE</span>),</span>
-<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT</span>
-<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>))</span>
-<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(<span class="fu">gg_rhf_importance</span>(forest, <span class="at">importance_fit =</span> imp)) <span class="sc">+</span> hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
-<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-importance&quot;</span>, <span class="at">height =</span> <span class="dv">7</span>)</span>
-<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The cache is the slow step, and its name is fixed on purpose: later VarPro</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co"># work on this forest reads rhf-varpro-cache rather than building it again.</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="co"># The cache draws on R&#39;s generator, which rhf(seed =) does not cover. cache_fit()</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co"># seeds it with SEED; unseeded, identical reruns on the first real study moved</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="co"># importance medians by about 3 and reordered ranks 2 to 6.</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># call keys the call, so a cache built before this was quoted still loads. Refused outside</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="co"># run_job() only when it will actually be built: a current cache loads, even under REFIT.</span></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>.vp_code <span class="ot">&lt;-</span> <span class="fu">quote</span>(<span class="fu">varpro.cache.rhf</span>(forest, <span class="at">max.rules.tree =</span> MAX_RULES_TREE, <span class="at">max.tree =</span> MAX_TREE, <span class="at">verbose =</span> <span class="cn">FALSE</span>))</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (hvtiRutilities<span class="sc">::</span><span class="fu">cache_would_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, .vp_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT)) {</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>  hvtiRtemplates<span class="sc">::</span><span class="fu">guard_long_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, <span class="at">dir =</span> CACHE_DIR,</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>                                 <span class="at">why =</span> <span class="st">&quot;the VarPro cache walks every rule of every tree at study size&quot;</span>, <span class="at">refit =</span> REFIT)</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>vp_cache <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>),</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>                                         <span class="fu">cache_fit</span>(<span class="st">&quot;rhf-varpro-cache&quot;</span>, .vp_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR,</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>                                                   <span class="at">refit =</span> REFIT))</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>.time_index <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">as.integer</span>(<span class="fu">round</span>(<span class="fu">seq.int</span>(<span class="dv">1</span>L, vp_cache<span class="sc">$</span>K, <span class="at">length.out =</span> N_TIMES))))</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>imp <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-importance&quot;</span>), <span class="fu">cache_fit</span>(</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;rhf-importance&quot;</span>,</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">importance.rhf</span>(forest, <span class="at">cache =</span> vp_cache, <span class="at">time.index =</span> .time_index, <span class="at">verbose =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>.fig <span class="ot">&lt;-</span> <span class="fu">plot</span>(<span class="fu">gg_rhf_importance</span>(forest, <span class="at">importance_fit =</span> imp)) <span class="sc">+</span> hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>)</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a><span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-importance&quot;</span>, <span class="at">height =</span> <span class="dv">7</span>)</span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>.fig</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-importance" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -2637,7 +2969,7 @@ Figure 4: Out-of-bag predicted cumulative hazard over follow-up for the same pa
 <img role="img" src="assets/c22154588980f70805c74130fb086a16.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 5: VarPro importance of each predictor at points across follow-up.
+Figure 8: VarPro importance of each predictor at points across follow-up.
 </figcaption>
 </figure>
 </div>
@@ -2645,12 +2977,12 @@ Figure 5: VarPro importance of each predictor at points across follow-up.
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(imp)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(imp)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-importance" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table 3: VarPro importance of each predictor at each point of follow-up
+Table 4: VarPro importance of each predictor at each point of follow-up
 </figcaption>
 <div aria-describedby="tbl-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output cell-output-stdout">
@@ -2710,41 +3042,41 @@ Table 3: VarPro importance of each predictor at each point of follow-up
 <div id="tbl-pd-exposure" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pd-exposure-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table 4: Exposure at each importance point: patients at risk, patient-time (in the units of the fit’s interval columns) and deaths, by value for a 0/1 or factor predictor
+Table 5: Exposure at each importance point: patients at risk, patient-time (in the units of the fit’s interval columns) and deaths, by value for a 0/1 or factor predictor
 </figcaption>
 <div aria-describedby="tbl-pd-exposure-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Counted on every patient the forest was grown on, not only the PD_N sample, and</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="co"># reported as counts alone: no row here describes one patient.</span></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(PD_VARS)) {</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  .absent <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(PD_VARS, forest<span class="sc">$</span>xvar.names)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(.absent)) {</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;PD_VARS names a predictor the forest was not grown on: &quot;</span>, <span class="fu">paste</span>(.absent, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  .train <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> forest<span class="sc">$</span>id, forest<span class="sc">$</span>yvar, forest<span class="sc">$</span>xvar)</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  .windows <span class="ot">&lt;-</span> imp<span class="sc">$</span>window.info</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>  .exposure <span class="ot">&lt;-</span> <span class="cf">function</span>(k, var, value) {</span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(<span class="at">variable =</span> var, <span class="at">value =</span> value, <span class="at">time.index =</span> .windows<span class="sc">$</span>index, <span class="at">start =</span> .windows<span class="sc">$</span>start,</span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>               <span class="at">stop =</span> .windows<span class="sc">$</span>stop, <span class="fu">t</span>(<span class="fu">vapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(.windows)), <span class="cf">function</span>(i) {</span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>                 a <span class="ot">&lt;-</span> .windows<span class="sc">$</span>start[i]</span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>                 b <span class="ot">&lt;-</span> .windows<span class="sc">$</span>stop[i]</span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>                 overlap <span class="ot">&lt;-</span> <span class="fu">pmax</span>(<span class="dv">0</span>, <span class="fu">pmin</span>(.train<span class="sc">$</span>stop, b) <span class="sc">-</span> <span class="fu">pmax</span>(.train<span class="sc">$</span>start, a))</span>
-<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>                 at <span class="ot">&lt;-</span> k <span class="sc">&amp;</span> overlap <span class="sc">&gt;</span> <span class="dv">0</span></span>
-<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>                 <span class="fu">c</span>(<span class="at">patients =</span> <span class="fu">length</span>(<span class="fu">unique</span>(.train<span class="sc">$</span>id[at])), <span class="at">patient_time =</span> <span class="fu">sum</span>(overlap[at]),</span>
-<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>                   <span class="at">deaths =</span> <span class="fu">sum</span>(.train<span class="sc">$</span>event[at] <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> .train<span class="sc">$</span>stop[at] <span class="sc">&lt;=</span> b))</span>
-<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>               }, <span class="fu">numeric</span>(<span class="dv">3</span>L))), <span class="at">row.names =</span> <span class="cn">NULL</span>)</span>
-<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>  pd_exposure <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">c</span>(</span>
-<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(<span class="fu">.exposure</span>(<span class="fu">rep</span>(<span class="cn">TRUE</span>, <span class="fu">nrow</span>(.train)), <span class="st">&quot;(all)&quot;</span>, <span class="st">&quot;all&quot;</span>)),</span>
-<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">lapply</span>(PD_VARS, <span class="cf">function</span>(v) {</span>
-<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>      x <span class="ot">&lt;-</span> .train[[v]]</span>
-<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>      values <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) <span class="fu">levels</span>(x) <span class="cf">else</span> <span class="cf">if</span> (<span class="fu">all</span>(x <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))) <span class="fu">c</span>(<span class="st">&quot;0&quot;</span>, <span class="st">&quot;1&quot;</span>) <span class="cf">else</span> <span class="fu">return</span>(<span class="cn">NULL</span>)</span>
-<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>      <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(values, <span class="cf">function</span>(value) <span class="fu">.exposure</span>(<span class="fu">as.character</span>(x) <span class="sc">==</span> value, v, value)))</span>
-<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>    })</span>
-<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>  ))</span>
-<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(pd_exposure, <span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">0</span>))</span>
-<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Counted on every patient the forest was grown on, not only the PD_N sample, and</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="co"># reported as counts alone: no row here describes one patient.</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(PD_VARS)) {</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  .absent <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(PD_VARS, forest<span class="sc">$</span>xvar.names)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">length</span>(.absent)) {</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;PD_VARS names a predictor the forest was not grown on: &quot;</span>, <span class="fu">paste</span>(.absent, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>  .train <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> forest<span class="sc">$</span>id, forest<span class="sc">$</span>yvar, forest<span class="sc">$</span>xvar)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>  .windows <span class="ot">&lt;-</span> imp<span class="sc">$</span>window.info</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>  .exposure <span class="ot">&lt;-</span> <span class="cf">function</span>(k, var, value) {</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">data.frame</span>(<span class="at">variable =</span> var, <span class="at">value =</span> value, <span class="at">time.index =</span> .windows<span class="sc">$</span>index, <span class="at">start =</span> .windows<span class="sc">$</span>start,</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>               <span class="at">stop =</span> .windows<span class="sc">$</span>stop, <span class="fu">t</span>(<span class="fu">vapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(.windows)), <span class="cf">function</span>(i) {</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>                 a <span class="ot">&lt;-</span> .windows<span class="sc">$</span>start[i]</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>                 b <span class="ot">&lt;-</span> .windows<span class="sc">$</span>stop[i]</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>                 overlap <span class="ot">&lt;-</span> <span class="fu">pmax</span>(<span class="dv">0</span>, <span class="fu">pmin</span>(.train<span class="sc">$</span>stop, b) <span class="sc">-</span> <span class="fu">pmax</span>(.train<span class="sc">$</span>start, a))</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>                 at <span class="ot">&lt;-</span> k <span class="sc">&amp;</span> overlap <span class="sc">&gt;</span> <span class="dv">0</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>                 <span class="fu">c</span>(<span class="at">patients =</span> <span class="fu">length</span>(<span class="fu">unique</span>(.train<span class="sc">$</span>id[at])), <span class="at">patient_time =</span> <span class="fu">sum</span>(overlap[at]),</span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>                   <span class="at">deaths =</span> <span class="fu">sum</span>(.train<span class="sc">$</span>event[at] <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> .train<span class="sc">$</span>stop[at] <span class="sc">&lt;=</span> b))</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>               }, <span class="fu">numeric</span>(<span class="dv">3</span>L))), <span class="at">row.names =</span> <span class="cn">NULL</span>)</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a>  pd_exposure <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">c</span>(</span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(<span class="fu">.exposure</span>(<span class="fu">rep</span>(<span class="cn">TRUE</span>, <span class="fu">nrow</span>(.train)), <span class="st">&quot;(all)&quot;</span>, <span class="st">&quot;all&quot;</span>)),</span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">lapply</span>(PD_VARS, <span class="cf">function</span>(v) {</span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>      x <span class="ot">&lt;-</span> .train[[v]]</span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>      values <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) <span class="fu">levels</span>(x) <span class="cf">else</span> <span class="cf">if</span> (<span class="fu">all</span>(x <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))) <span class="fu">c</span>(<span class="st">&quot;0&quot;</span>, <span class="st">&quot;1&quot;</span>) <span class="cf">else</span> <span class="fu">return</span>(<span class="cn">NULL</span>)</span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a>      <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(values, <span class="cf">function</span>(value) <span class="fu">.exposure</span>(<span class="fu">as.character</span>(x) <span class="sc">==</span> value, v, value)))</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(pd_exposure, <span class="at">digits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">0</span>, <span class="dv">2</span>, <span class="dv">0</span>))</span>
+<span id="cb21-30"><a href="#cb21-30" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </figure>
@@ -2752,58 +3084,58 @@ Table 4: Exposure at each importance point: patients at risk, patient-time (in 
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(PD_VARS)) {</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted</span></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># call keys the call, so curves cached before this was quoted still load.</span></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  .pd_code <span class="ot">&lt;-</span> <span class="fu">quote</span>(</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">local</span>({</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>      train <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> forest<span class="sc">$</span>id, forest<span class="sc">$</span>yvar, forest<span class="sc">$</span>xvar)</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>      ids <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">unique</span>(train<span class="sc">$</span>id), <span class="fu">min</span>(PD_N, <span class="fu">length</span>(<span class="fu">unique</span>(train<span class="sc">$</span>id))))</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>      nd <span class="ot">&lt;-</span> train[train<span class="sc">$</span>id <span class="sc">%in%</span> ids, ]</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>      <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(PD_VARS, <span class="cf">function</span>(v) {</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        x <span class="ot">&lt;-</span> nd[[v]]</span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># A factor keeps its levels, so a factor labeled 0 and 1 is set by level, not by its codes.</span></span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        grid <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) <span class="fu">levels</span>(x) <span class="cf">else</span> <span class="cf">if</span> (<span class="fu">all</span>(x <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))) <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>) <span class="cf">else</span></span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>          <span class="fu">unique</span>(stats<span class="sc">::</span><span class="fu">quantile</span>(x, <span class="fu">seq</span>(<span class="fl">0.05</span>, <span class="fl">0.95</span>, <span class="at">length.out =</span> PD_GRID), <span class="at">names =</span> <span class="cn">FALSE</span>))</span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(grid, <span class="cf">function</span>(g) {</span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>          <span class="co"># [] &lt;- keeps the column&#39;s class and levels.</span></span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>          nd[[v]][] <span class="ot">&lt;-</span> g</span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>          h <span class="ot">&lt;-</span> <span class="fu">predict</span>(forest, nd)<span class="sc">$</span>hazard.test[, .time_index, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>          <span class="fu">data.frame</span>(<span class="at">variable =</span> v, <span class="at">level =</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) g <span class="cf">else</span> <span class="fu">format</span>(<span class="fu">signif</span>(g, <span class="dv">3</span>)), <span class="at">time.index =</span> .time_index,</span>
-<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>                     <span class="at">time =</span> forest<span class="sc">$</span>time.interest[.time_index], <span class="at">hazard =</span> <span class="fu">colMeans</span>(h, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>                     <span class="at">n.risk =</span> <span class="fu">colSums</span>(<span class="sc">!</span><span class="fu">is.na</span>(h)))</span>
-<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>        }))</span>
-<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>      }))</span>
-<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    })</span>
-<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>  <span class="co"># predict() dispatches to randomForestRHF&#39;s method, which cache_fit() cannot see in the code, so an</span></span>
-<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>  <span class="co"># upgrade of the package would otherwise reuse curves its old version predicted. Refused outside</span></span>
-<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>  <span class="co"># run_job() only when the curves will actually be computed: a current cache loads, even under REFIT.</span></span>
-<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (hvtiRutilities<span class="sc">::</span><span class="fu">cache_would_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, .pd_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT,</span>
-<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">packages =</span> <span class="st">&quot;randomForestRHF&quot;</span>)) {</span>
-<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>    hvtiRtemplates<span class="sc">::</span><span class="fu">guard_long_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, <span class="at">dir =</span> CACHE_DIR,</span>
-<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">why =</span> <span class="st">&quot;each grid value predicts the hazard over every interval of the sample&quot;</span>,</span>
-<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">refit =</span> REFIT)</span>
-<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-partial&quot;</span>),</span>
-<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a>                                     <span class="fu">cache_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, .pd_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT,</span>
-<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a>                                               <span class="at">packages =</span> <span class="st">&quot;randomForestRHF&quot;</span>))</span>
-<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> pd[pd<span class="sc">$</span>n.risk <span class="sc">&gt;=</span> PD_MIN_RISK, ]</span>
-<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>  pd<span class="sc">$</span>point <span class="ot">&lt;-</span> <span class="fu">factor</span>(<span class="fu">sprintf</span>(<span class="st">&quot;%.2f&quot;</span>, pd<span class="sc">$</span>time), <span class="at">levels =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.2f&quot;</span>, <span class="fu">sort</span>(<span class="fu">unique</span>(pd<span class="sc">$</span>time))))</span>
-<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Each predictor&#39;s values in grid order on a discrete axis, keyed by predictor so two predictors sharing a</span></span>
-<span id="cb16-40"><a href="#cb16-40" aria-hidden="true" tabindex="-1"></a>  <span class="co"># label do not share a place.</span></span>
-<span id="cb16-41"><a href="#cb16-41" aria-hidden="true" tabindex="-1"></a>  .key <span class="ot">&lt;-</span> <span class="fu">paste</span>(pd<span class="sc">$</span>variable, pd<span class="sc">$</span>level, <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\r</span><span class="st">&quot;</span>)</span>
-<span id="cb16-42"><a href="#cb16-42" aria-hidden="true" tabindex="-1"></a>  pd<span class="sc">$</span>at <span class="ot">&lt;-</span> <span class="fu">factor</span>(.key, <span class="at">levels =</span> <span class="fu">unique</span>(.key))</span>
-<span id="cb16-43"><a href="#cb16-43" aria-hidden="true" tabindex="-1"></a>  .fig <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(pd, ggplot2<span class="sc">::</span><span class="fu">aes</span>(at, hazard, <span class="at">color =</span> point, <span class="at">group =</span> point)) <span class="sc">+</span></span>
-<span id="cb16-44"><a href="#cb16-44" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_line</span>() <span class="sc">+</span></span>
-<span id="cb16-45"><a href="#cb16-45" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_point</span>(<span class="at">size =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb16-46"><a href="#cb16-46" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> <span class="cf">function</span>(b) <span class="fu">sub</span>(<span class="st">&quot;^.*</span><span class="sc">\r</span><span class="st">&quot;</span>, <span class="st">&quot;&quot;</span>, b)) <span class="sc">+</span></span>
-<span id="cb16-47"><a href="#cb16-47" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">facet_wrap</span>(<span class="sc">~</span>variable, <span class="at">scales =</span> <span class="st">&quot;free_x&quot;</span>) <span class="sc">+</span></span>
-<span id="cb16-48"><a href="#cb16-48" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Value set on every interval&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Mean predicted hazard&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Time&quot;</span>) <span class="sc">+</span></span>
-<span id="cb16-49"><a href="#cb16-49" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;top&quot;</span>, <span class="at">legend.title =</span> ggplot2<span class="sc">::</span><span class="fu">element_text</span>())</span>
-<span id="cb16-50"><a href="#cb16-50" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-partial&quot;</span>)</span>
-<span id="cb16-51"><a href="#cb16-51" aria-hidden="true" tabindex="-1"></a>  .fig</span>
-<span id="cb16-52"><a href="#cb16-52" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(PD_VARS)) {</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># call keys the call, so curves cached before this was quoted still load.</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  .pd_code <span class="ot">&lt;-</span> <span class="fu">quote</span>(</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">local</span>({</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>      train <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">id =</span> forest<span class="sc">$</span>id, forest<span class="sc">$</span>yvar, forest<span class="sc">$</span>xvar)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>      ids <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">unique</span>(train<span class="sc">$</span>id), <span class="fu">min</span>(PD_N, <span class="fu">length</span>(<span class="fu">unique</span>(train<span class="sc">$</span>id))))</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>      nd <span class="ot">&lt;-</span> train[train<span class="sc">$</span>id <span class="sc">%in%</span> ids, ]</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>      <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(PD_VARS, <span class="cf">function</span>(v) {</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>        x <span class="ot">&lt;-</span> nd[[v]]</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>        <span class="co"># A factor keeps its levels, so a factor labeled 0 and 1 is set by level, not by its codes.</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>        grid <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) <span class="fu">levels</span>(x) <span class="cf">else</span> <span class="cf">if</span> (<span class="fu">all</span>(x <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))) <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>) <span class="cf">else</span></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>          <span class="fu">unique</span>(stats<span class="sc">::</span><span class="fu">quantile</span>(x, <span class="fu">seq</span>(<span class="fl">0.05</span>, <span class="fl">0.95</span>, <span class="at">length.out =</span> PD_GRID), <span class="at">names =</span> <span class="cn">FALSE</span>))</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>        <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(grid, <span class="cf">function</span>(g) {</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>          <span class="co"># [] &lt;- keeps the column&#39;s class and levels.</span></span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>          nd[[v]][] <span class="ot">&lt;-</span> g</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>          h <span class="ot">&lt;-</span> <span class="fu">predict</span>(forest, nd)<span class="sc">$</span>hazard.test[, .time_index, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>          <span class="fu">data.frame</span>(<span class="at">variable =</span> v, <span class="at">level =</span> <span class="cf">if</span> (<span class="fu">is.factor</span>(x)) g <span class="cf">else</span> <span class="fu">format</span>(<span class="fu">signif</span>(g, <span class="dv">3</span>)), <span class="at">time.index =</span> .time_index,</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>                     <span class="at">time =</span> forest<span class="sc">$</span>time.interest[.time_index], <span class="at">hazard =</span> <span class="fu">colMeans</span>(h, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>                     <span class="at">n.risk =</span> <span class="fu">colSums</span>(<span class="sc">!</span><span class="fu">is.na</span>(h)))</span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>        }))</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>      }))</span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb22-25"><a href="#cb22-25" aria-hidden="true" tabindex="-1"></a>  <span class="co"># predict() dispatches to randomForestRHF&#39;s method, which cache_fit() cannot see in the code, so an</span></span>
+<span id="cb22-26"><a href="#cb22-26" aria-hidden="true" tabindex="-1"></a>  <span class="co"># upgrade of the package would otherwise reuse curves its old version predicted. Refused outside</span></span>
+<span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>  <span class="co"># run_job() only when the curves will actually be computed: a current cache loads, even under REFIT.</span></span>
+<span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (hvtiRutilities<span class="sc">::</span><span class="fu">cache_would_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, .pd_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT,</span>
+<span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">packages =</span> <span class="st">&quot;randomForestRHF&quot;</span>)) {</span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a>    hvtiRtemplates<span class="sc">::</span><span class="fu">guard_long_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, <span class="at">dir =</span> CACHE_DIR,</span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">why =</span> <span class="st">&quot;each grid value predicts the hazard over every interval of the sample&quot;</span>,</span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a>                                   <span class="at">refit =</span> REFIT)</span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.owner_only</span>(<span class="fu">.cache_file</span>(<span class="st">&quot;rhf-partial&quot;</span>),</span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a>                                     <span class="fu">cache_fit</span>(<span class="st">&quot;rhf-partial&quot;</span>, .pd_code, <span class="at">seed =</span> SEED, <span class="at">dir =</span> CACHE_DIR, <span class="at">refit =</span> REFIT,</span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a>                                               <span class="at">packages =</span> <span class="st">&quot;randomForestRHF&quot;</span>))</span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a>  pd <span class="ot">&lt;-</span> pd[pd<span class="sc">$</span>n.risk <span class="sc">&gt;=</span> PD_MIN_RISK, ]</span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a>  pd<span class="sc">$</span>point <span class="ot">&lt;-</span> <span class="fu">factor</span>(<span class="fu">sprintf</span>(<span class="st">&quot;%.2f&quot;</span>, pd<span class="sc">$</span>time), <span class="at">levels =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.2f&quot;</span>, <span class="fu">sort</span>(<span class="fu">unique</span>(pd<span class="sc">$</span>time))))</span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Each predictor&#39;s values in grid order on a discrete axis, keyed by predictor so two predictors sharing a</span></span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a>  <span class="co"># label do not share a place.</span></span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a>  .key <span class="ot">&lt;-</span> <span class="fu">paste</span>(pd<span class="sc">$</span>variable, pd<span class="sc">$</span>level, <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\r</span><span class="st">&quot;</span>)</span>
+<span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a>  pd<span class="sc">$</span>at <span class="ot">&lt;-</span> <span class="fu">factor</span>(.key, <span class="at">levels =</span> <span class="fu">unique</span>(.key))</span>
+<span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a>  .fig <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(pd, ggplot2<span class="sc">::</span><span class="fu">aes</span>(at, hazard, <span class="at">color =</span> point, <span class="at">group =</span> point)) <span class="sc">+</span></span>
+<span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_line</span>() <span class="sc">+</span></span>
+<span id="cb22-45"><a href="#cb22-45" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">geom_point</span>(<span class="at">size =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb22-46"><a href="#cb22-46" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> <span class="cf">function</span>(b) <span class="fu">sub</span>(<span class="st">&quot;^.*</span><span class="sc">\r</span><span class="st">&quot;</span>, <span class="st">&quot;&quot;</span>, b)) <span class="sc">+</span></span>
+<span id="cb22-47"><a href="#cb22-47" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">facet_wrap</span>(<span class="sc">~</span>variable, <span class="at">scales =</span> <span class="st">&quot;free_x&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-48"><a href="#cb22-48" aria-hidden="true" tabindex="-1"></a>    ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Value set on every interval&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Mean predicted hazard&quot;</span>, <span class="at">color =</span> <span class="st">&quot;Time&quot;</span>) <span class="sc">+</span></span>
+<span id="cb22-49"><a href="#cb22-49" aria-hidden="true" tabindex="-1"></a>    hvtiPlotR<span class="sc">::</span><span class="fu">theme_hv_manuscript</span>(<span class="at">base_size =</span> <span class="dv">12</span>, <span class="at">legend.position =</span> <span class="st">&quot;top&quot;</span>, <span class="at">legend.title =</span> ggplot2<span class="sc">::</span><span class="fu">element_text</span>())</span>
+<span id="cb22-50"><a href="#cb22-50" aria-hidden="true" tabindex="-1"></a>  <span class="fu">save_figure</span>(.fig, <span class="st">&quot;rhf-explain-partial&quot;</span>)</span>
+<span id="cb22-51"><a href="#cb22-51" aria-hidden="true" tabindex="-1"></a>  .fig</span>
+<span id="cb22-52"><a href="#cb22-52" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2826,17 +3158,17 @@ Table 4: Exposure at each importance point: patients at risk, patient-time (in 
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-11 15:53:52 EST</td>
+<td style="text-align: left;">2026-12-16 11:22:04 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-11 15:53:54 EST</td>
+<td style="text-align: left;">2026-12-16 11:22:10 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">2 s</td>
+<td style="text-align: left;">6 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -2854,79 +3186,84 @@ Table 4: Exposure at each importance point: patients at risk, patient-time (in 
 <td style="text-align: left;">gallery</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">Identifiability</td>
+<td style="text-align: left;">small: <code>Observed</code></td>
+<td style="text-align: left;">1</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">Job</td>
 <td style="text-align: left;">File</td>
 <td style="text-align: left;">rhf.explain.event.rhf.qmd</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Template</td>
 <td style="text-align: left;">rhf.explain</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Subject</td>
 <td style="text-align: left;">event</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Type</td>
 <td style="text-align: left;">rhf</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.5</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Dataset <code>intervals</code></td>
-<td style="text-align: left;">Version file</td>
-<td style="text-align: left;">intervals_20261211.parquet</td>
+<td style="text-align: left;">1.7.6</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;"></td>
-<td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-11</td>
+<td style="text-align: left;">Dataset <code>intervals</code></td>
+<td style="text-align: left;">Version file</td>
+<td style="text-align: left;">intervals_20261216.parquet</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Version date</td>
+<td style="text-align: left;">2026-12-16</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Source file</td>
 <td style="text-align: left;">intervals.rds</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">sha256</td>
 <td style="text-align: left;">beb287931ea4</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Manifest</td>
 <td style="text-align: left;">current</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>event-rhf/rhf.rds</code> (forest), rendered 2026-12-11 15:53:43 -0500, data intervals_20261211.parquet</td>
+<td style="text-align: left;"><code>event-rhf/rhf.rds</code> (forest), rendered 2026-12-16 11:21:49 -0500, data intervals_20261216.parquet</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
 <td style="text-align: left;">Seed</td>
 <td style="text-align: left;">2026</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">renv</td>
 <td style="text-align: left;">not active</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28</td>
+<td style="text-align: left;">randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.32","sha":"87e6966ded3df13f408f7f80cd11d17fb80ecaa4","method":"rhf.explain.event.rhf","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 15:53:54","job":"rhf.explain.event.rhf","rendered":"2026-12-11T20:53:54Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"c721bf79c39e4e80ee9e2ca38c856cbac1037e27caa3bab9c2b409a2b98bb50f"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.28","source":null},{"package":"hvtiRtemplates","version":"1.7.5","source":null},{"package":"hvtiRutilities","version":"1.5.32","source":"github","sha":"87e6966ded3df13f408f7f80cd11d17fb80ecaa4"},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestRHF","version":"2.1.0","source":"CRAN"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"intervals","path":"00_datasets/intervals_20261211.parquet","role":"analysis","bytes":28287,"mtime":"2026-12-11T20:53:36Z","sha256":"beb287931ea4627b2e0e57dab4c81dba7106e059066c352c09d2b07f3073f3c5"}],"artifacts":[{"path":"90_estimates/event-rhf/rhf.rds","role":"forest","bytes":2231843,"mtime":"2026-12-11T20:53:47Z","sha256":"38f805d1de0fcd6cd8658c2be184e894f5506b39879403f526d79d184ad96654"}],"subject":"event","type":"rhf","analysis":{"start":{"variable":"start"},"stop":{"variable":"stop"},"event":{"variable":"event","event":1,"censored":0},"repair":[],"caps":[],"lookahead":{"interval":null,"action":"keep","final_intervals":146}},"cohort":{"n":150,"n_events":127,"n_censored":23},"source_sha256":"e8fb9d3477e260acc925d571d829b7054c987ebf7b44f9ffb0f905aa713d4d50","run":{"start":"2026-12-11T15:53:52-0500","end":"2026-12-11T15:53:54-0500","time_zone":"EST","duration_seconds":2,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"rhf.explain.event.rhf.qmd","template":"rhf.explain","prefix":"rhf","qualifier":"explain","subject":"event","type":"rhf","hvtiRtemplates":"1.7.5"},"datasets":[{"name":"intervals","version_file":"intervals_20261211.parquet","registered":"2026-12-11","source_file":"intervals.rds","sha256":"beb287931ea4","manifest":"current"}],"upstream":[{"file":"90_estimates/event-rhf/rhf.rds","set":"event-rhf","role":"forest","rendered_at":"2026-12-11T15:53:43-0500","dataset_version":"intervals_20261211.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"randomForestRHF":"2.1.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.32","hvtiPlotR":"2.8.28"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.5","sha":null,"method":"rhf.explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-11 15:53:52"}},"source":"30_analyses/rhf.explain.event.rhf.qmd",".hvti_render_id":"1729549e110c577861c450b1289341104c29ab94da733029418fa1d57fbabebb",".hvti_source_sha256":"e8fb9d3477e260acc925d571d829b7054c987ebf7b44f9ffb0f905aa713d4d50"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"rhf.explain.event.rhf","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 11:22:10","job":"rhf.explain.event.rhf","rendered":"2026-12-16T16:22:10Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"c721bf79c39e4e80ee9e2ca38c856cbac1037e27caa3bab9c2b409a2b98bb50f"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestRHF","version":"2.1.0","source":"CRAN"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"viridisLite","version":"0.4.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"intervals","path":"00_datasets/intervals_20261216.parquet","role":"analysis","bytes":28287,"mtime":"2026-12-16T16:21:42Z","sha256":"beb287931ea4627b2e0e57dab4c81dba7106e059066c352c09d2b07f3073f3c5"}],"artifacts":[{"path":"90_estimates/event-rhf/rhf.rds","role":"forest","bytes":2231867,"mtime":"2026-12-16T16:21:55Z","sha256":"f36bb6322cfbe709a516dbe997050bc98bf47fd3af8382ab0c67f955962b8010"}],"subject":"event","type":"rhf","analysis":{"start":{"variable":"start"},"stop":{"variable":"stop"},"event":{"variable":"event","event":1,"censored":0},"repair":[],"caps":[],"lookahead":{"interval":null,"action":"keep","final_intervals":146}},"cohort":{"n":150,"n_events":127,"n_censored":23},"source_sha256":"6fbb9644ee54a00609fc44d9a8217e25bf5162536ee6dcc2f9000ad6d3f148c4","run":{"start":"2026-12-16T11:22:04-0500","end":"2026-12-16T11:22:10-0500","time_zone":"EST","duration_seconds":6.3,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"rhf.explain.event.rhf.qmd","template":"rhf.explain","prefix":"rhf","qualifier":"explain","subject":"event","type":"rhf","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"intervals","version_file":"intervals_20261216.parquet","registered":"2026-12-16","source_file":"intervals.rds","sha256":"beb287931ea4","manifest":"current"}],"upstream":[{"file":"90_estimates/event-rhf/rhf.rds","set":"event-rhf","role":"forest","rendered_at":"2026-12-16T11:21:49-0500","dataset_version":"intervals_20261216.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"randomForestRHF":"2.1.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.33","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"rhf.explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 11:22:04"},"identifiability":[{"check":"small","column":"Observed","count":1}]},"source":"30_analyses/rhf.explain.event.rhf.qmd",".hvti_render_id":"a4e26923bc3723d060639452a5ae0139ba6b868ee7ddb31713f570e559f2dcbc",".hvti_source_sha256":"6fbb9644ee54a00609fc44d9a8217e25bf5162536ee6dcc2f9000ad6d3f148c4"}</script>
 </section>
 
 </main>

@@ -42,17 +42,18 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 7 choices marked `EDIT:`.
+2.  **Study choices**: 9 choices marked `EDIT:`.
 3.  **The forest**: reads what **rhf-fit** saved (`rhf.rds`).
 4.  **Discrimination over follow-up**: fits and caches its results, so a
     later render reloads them (`REFIT <- TRUE` recomputes them).
-5.  **Hazard curves**
-6.  **Importance**: a long fit (the VarPro cache walks every rule of
+5.  **Observed against expected**
+6.  **Hazard curves**
+7.  **Importance**: a long fit (the VarPro cache walks every rule of
     every tree at study size) that will not start in an interactive
     session, from the Render button or from a terminal, so the job runs
     in the background; fits and caches its results, so a later render
     reloads them (`REFIT <- TRUE` recomputes them).
-7.  **Partial dependence**: a long fit (each grid value predicts the
+8.  **Partial dependence**: a long fit (each grid value predicts the
     hazard over every interval of the sample) that will not start in an
     interactive session, from the Render button or from a terminal, so
     the job runs in the background; fits and caches its results, so a
@@ -83,5 +84,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.5 · built 2026-12-11.
+Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
 The template holds the details; this sheet is its outline.

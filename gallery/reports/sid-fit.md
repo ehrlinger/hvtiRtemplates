@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:54
+2026-12-16 11:22
 
 This job builds the dissimilarity that `sid-clusters` turns into
 clusters. SID clustering (Mantero and Ishwaran, 2021) is unsupervised:
@@ -68,8 +68,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -246,7 +246,7 @@ cat("Patients with every clustering variable missing, dropped:", sum(.empty), "\
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -513,9 +513,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:54:12 EST |
-|  | Ended | 2026-12-11 15:54:16 EST |
-|  | Duration | 4 s |
+| Run | Started | 2026-12-16 11:22:43 EST |
+|  | Ended | 2026-12-16 11:22:50 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -523,9 +523,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Template | sid.fit |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -533,4 +533,4 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, mice 3.19.0, hvtiRutilities 1.5.32 |
+|  | Packages | randomForestSRC 3.10.0, mice 3.19.0, hvtiRutilities 1.5.33 |

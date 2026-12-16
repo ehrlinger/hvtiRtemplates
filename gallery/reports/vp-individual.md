@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:36
+2026-12-16 10:48
 
 Describes the `vp-fit` screen in this set patient by patient: each
 selected predictor’s local gradient.
@@ -79,7 +79,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -525,9 +525,9 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:36:25 EST |
-|  | Ended | 2026-12-11 15:36:30 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-16 10:48:21 EST |
+|  | Ended | 2026-12-16 10:48:28 EST |
+|  | Duration | 7 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -535,13 +535,13 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 |  | Template | vp.individual |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-11 15:34:05 -0500, data built_20261211.parquet |
+| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-16 10:45:05 -0500, data built_20261216.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |

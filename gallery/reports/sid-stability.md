@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:55
+2026-12-16 11:24
 
 This job asks which of the reported clusters the data fix and which they
 leave open. The forest behind SID clustering makes random choices, so
@@ -76,7 +76,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -1030,9 +1030,9 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:54:33 EST |
-|  | Ended | 2026-12-11 15:55:11 EST |
-|  | Duration | 38 s |
+| Run | Started | 2026-12-16 11:23:23 EST |
+|  | Ended | 2026-12-16 11:24:23 EST |
+|  | Duration | 1 min 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1040,15 +1040,15 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 |  | Template | sid.stability |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-11 15:54:12 -0500, data built_20261211.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-11 15:54:22 -0500, data built_20261211.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-16 11:22:43 -0500, data built_20261216.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-16 11:23:00 -0500, data built_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | cluster 2.1.8.3, randomForestSRC 3.10.0, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |
+|  | Packages | cluster 2.1.8.3, randomForestSRC 3.10.0, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

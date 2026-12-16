@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:26
+2026-12-16 10:34
 
 An `hp` job **reads** its inputs and does not recompute them: the
 actuarial life table from the `ac` job and the parametric fit from the
@@ -64,7 +64,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -98,16 +98,20 @@ t_max <- 10
 DATA_UNIT <- "year"
 PLOT_UNIT <- "year"
 
+# MIGRATE-BEGIN: hp-x-axis
 # Demo: the time axis, in PLOT_UNIT: where it ends and its ticks, e.g.
 # X_MAX <- 5 and X_BREAKS <- 0:5. NULL ends it at t_max and lets R choose the
 # ticks. A curve or point past the end is left off rather than drawn outside.
 X_MAX <- NULL
 X_BREAKS <- NULL
+# MIGRATE-END: hp-x-axis
 
+# MIGRATE-BEGIN: hp-haz-y-max
 # Demo: the top of the hazard axis, in percent per PLOT_UNIT. NULL takes the
 # largest estimate after the first 5% of the axis: a hazard falling from time
 # zero is unbounded there, and an axis scaled to it flattens the rest.
 HAZ_Y_MAX <- NULL
+# MIGRATE-END: hp-haz-y-max
 
 # Demo: the event, as the axis titles name it: "Survival (%)" and
 # "Death (%/year)". For reoperation, say, "Freedom from reoperation" and
@@ -242,6 +246,26 @@ TIME <- .up$selection$time
 EVENT <- .up$selection$event
 # The counts hz.rds records, from hz's EXPECTED; a mismatch names both.
 hvtiRtemplates:::.check_upstream_cohort(d, .hz_read$lineage, event = EVENT, time = TIME, source = "hz.rds")
+# This job draws the empirical curve from TIME and EVENT, and hz can have fitted an
+# interval only for an event at time zero, unless its ZERO_EVENT_TIME moved them.
+# More interval-censored rows than that means hz used Shape B: TIME is then each
+# interval's upper bound, and the curve would draw every event as exact at the
+# date it was found, later than it happened, without saying so. hm refuses it too.
+# Fewer means hz fitted some of those events another way, by moving them in its own
+# data or before it recorded how it fits them, and this job cannot tell which.
+.n_interval <- sum(hz_art$deterministic$data$status == 2, na.rm = TRUE)
+.n_zero <- if (is.null(hz_art$censoring$zero_event_time)) sum(hvtiRtemplates:::.zero_time_events(d, TIME, EVENT)) else 0L
+if (.n_interval > .n_zero) {
+  stop("hz fitted ", .n_interval, " interval-censored row(s), and ", TIME, " and ", EVENT, " account for ", .n_zero,
+       ", the events at a time of zero. hz used Shape B, which this template does not carry forward: it would draw ",
+       "each event as exact at its ", TIME, ", the upper bound of its interval.", call. = FALSE)
+}
+if (.n_interval < .n_zero) {
+  stop("The data have ", .n_zero, " event(s) at a ", TIME, " of zero, and hz fitted ", .n_zero - .n_interval,
+       " of them as something other than an interval on (0, one day]: it moved them in its own data, or hz.rds ",
+       "predates recording how hz fits them. Set hz's ZERO_EVENT_TIME rather than editing the data, render the hz ",
+       "job again, then this one.", call. = FALSE)
+}
 # ac read the data hz's was made from: both reads must be the data each job
 # recorded, and ac's rows, rebuilt, must be hz's.
 if (identical(.ac_hz_data, "derived")) {
@@ -257,7 +281,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -661,9 +685,9 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:26:10 EST |
-|  | Ended | 2026-12-11 15:26:11 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-16 10:33:58 EST |
+|  | Ended | 2026-12-16 10:34:00 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -671,22 +695,22 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 |  | Template | hp |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
-|  | Version date | 2026-12-11 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-11 15:18:34 -0500, data built_20261211.parquet |
-|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-11 15:18:51 -0500, data imputed_mean_20261211.parquet |
+| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-16 10:20:15 -0500, data built_20261216.parquet |
+|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-16 10:20:50 -0500, data imputed_mean_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |
+|  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

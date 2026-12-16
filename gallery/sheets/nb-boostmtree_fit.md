@@ -44,7 +44,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 16 choices marked `EDIT:`.
+2.  **Study choices**: 17 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
 4.  **Fit**: a long fit that will not start in an interactive session,
     from the Render button or from a terminal, so the job runs in the
@@ -92,5 +92,5 @@ and it records the job's provenance beside the report.
   file:
   `add_job("nb.boostmtree_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.5 · built 2026-12-11.
+Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
 The template holds the details; this sheet is its outline.

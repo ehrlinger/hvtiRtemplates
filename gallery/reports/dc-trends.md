@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:17
+2026-12-16 10:18
 
 A `dc-trends` job shows how the cohort changed over the years of
 operation: the share of patients with a characteristic, or the level of
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -207,7 +207,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -534,9 +534,9 @@ against an older figure by its shape and not point by point.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:17:50 EST |
-|  | Ended | 2026-12-11 15:17:51 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-16 10:18:53 EST |
+|  | Ended | 2026-12-16 10:18:55 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -546,13 +546,13 @@ against an older figure by its shape and not point by point.
 |  | Template | dc.trends |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3 |
+|  | Packages | hvtiRutilities 1.5.33, hvtiPlotR 2.8.29, ggplot2 4.0.3 |

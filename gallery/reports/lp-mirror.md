@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:29
+2026-12-16 10:39
 
 Draws the propensity score of the treated patients above the axis and of
 the controls below it, from the bundle an `lm-propensity_binary` job
@@ -54,8 +54,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -335,7 +335,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261211.parquet) |
+| Source              | dataset `study` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -554,8 +554,8 @@ if (!is.null(MATCH)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:29:35 EST |
-|  | Ended | 2026-12-11 15:29:37 EST |
+| Run | Started | 2026-12-16 10:39:05 EST |
+|  | Ended | 2026-12-16 10:39:06 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -564,14 +564,14 @@ if (!is.null(MATCH)) {
 |  | Template | lp.mirror |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-11 15:29:29 -0500, data built_20261211.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-16 10:38:58 -0500, data built_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.32, hvtiPlotR 2.8.28, ggplot2 4.0.3, hvtiRpropensity 1.0.0 |
+|  | Packages | hvtiRutilities 1.5.33, hvtiPlotR 2.8.29, ggplot2 4.0.3, hvtiRpropensity 1.0.0 |

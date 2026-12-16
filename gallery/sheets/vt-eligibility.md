@@ -80,5 +80,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_fit", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.5 · built 2026-12-11.
+Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
 The template holds the details; this sheet is its outline.

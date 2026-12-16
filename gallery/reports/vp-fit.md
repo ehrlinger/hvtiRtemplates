@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:35
+2026-12-16 10:46
 
 Gallery job on the synthetic cohort: a VarPro screen of survival after
 operation (iv_dead, dead) on the nine preoperative predictors rfs-fit
@@ -104,8 +104,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -399,7 +399,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1022,9 +1022,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:34:05 EST |
-|  | Ended | 2026-12-11 15:35:09 EST |
-|  | Duration | 1 min 4 s |
+| Run | Started | 2026-12-16 10:45:05 EST |
+|  | Ended | 2026-12-16 10:46:41 EST |
+|  | Duration | 1 min 36 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1032,9 +1032,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 |  | Template | vp.fit |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1042,4 +1042,4 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |

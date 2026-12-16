@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:17
+2026-12-16 10:17
 
 This job fills the missing values of the columns named in `IMPUTE` and
 writes the completed data as a dataset of their own, which the analysis
@@ -73,18 +73,20 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
 Code
 
 ``` r
+# MIGRATE-BEGIN: mi-data
 # Demo: the dataset this job reads, by the name _study.yml registers it under.
 # "built" is the study dataset, which is what this job is for: it imputes the
 # whole cohort once, and every analysis reads the result.
 DATASET <- "built"
+# MIGRATE-END: mi-data
 
 # Demo: NULL, to impute the whole dataset, or a named analysis set, such as the CABG
 # patients alone, saved by hvtiRdatabuild::write_analysis_set(). The draws use only
@@ -123,10 +125,12 @@ JOIN_KEY <- NULL
 # which bends the relationships the model will estimate. NULL runs none.
 VARS <- NULL
 
+# MIGRATE-BEGIN: mi-impute
 # Demo: the columns to fill, transformed columns by their own names, such as "age_ln".
 # Never the outcome. A column with more than MAX_MISSING of its values missing is
 # left out and keeps its missing values; the report lists it.
 IMPUTE <- "creat_pr"
+# MIGRATE-END: mi-impute
 
 # Demo: the largest share of a column that may be missing for it to be imputed.
 # The group leaves out a variable missing in more than about 30% of patients: past
@@ -144,9 +148,11 @@ KEEP_SPARSE <- character()
 TIME  <- "iv_dead"
 EVENT <- "dead"
 
+# MIGRATE-BEGIN: mi-predictors
 # Demo: fully observed columns that inform the draws without being filled, beside the
 # outcome: a second outcome, or the treatment, say. character() adds none.
 PREDICTORS <- c("age", "female", "hx_chf", "hx_dm", "lvef")
+# MIGRATE-END: mi-predictors
 
 # Demo: the set ("<subject>-<type>") of the bl screen whose carried-forward list
 # this report prints beside IMPUTE, such as "treatment-propensity". NULL looks in
@@ -156,6 +162,7 @@ PREDICTORS <- c("age", "female", "hx_chf", "hx_dm", "lvef")
 # imputation for the model, and only the second reads bl's list.
 BL_SET <- NULL
 
+# MIGRATE-BEGIN: mi-method
 # Demo: "mean", "mice" or "rf"; see the top of this report.
 METHOD <- "mice"
 
@@ -175,6 +182,7 @@ SEED <- 20261208
 # so a relationship that differs between the groups is kept. Each group must be
 # large enough to fit the imputation models on its own.
 GROUP_BY <- NULL
+# MIGRATE-END: mi-method
 
 # FALSE writes the completed data and registers nothing. Render with FALSE first and
 # read the report, then set TRUE and render again: TRUE registers the file only if
@@ -245,7 +253,7 @@ hvtiRtemplates:::.check_job_columns(d, IMPUTE = IMPUTE, TIME = TIME, EVENT = EVE
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -509,9 +517,9 @@ Registration: Registered as the named dataset imputed_mi.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:17:03 EST |
-|  | Ended | 2026-12-11 15:17:04 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-16 10:17:25 EST |
+|  | Ended | 2026-12-16 10:17:27 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -519,9 +527,9 @@ Registration: Registered as the named dataset imputed_mi.
 |  | Template | mi |
 |  | Subject | study |
 |  | Type | imputation |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -529,4 +537,4 @@ Registration: Registered as the named dataset imputed_mi.
 |  | Manifest | current |
 | Reproducibility | Seed | 20261208 |
 |  | renv | not active |
-|  | Packages | hvtiRutilities 1.5.32, hvtiRimputation 0.1.6, hvtiPlotR 2.8.28 |
+|  | Packages | hvtiRutilities 1.5.33, hvtiRimputation 0.1.6, hvtiPlotR 2.8.29 |

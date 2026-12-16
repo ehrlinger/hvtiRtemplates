@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:54
+2026-12-16 11:22
 
 Fits an ordinary least-squares balancing score for a continuous
 exposure, such as a nadir hematocrit or a dose: the exposure each
@@ -38,8 +38,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 Code
 
@@ -97,6 +97,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: rm-model
 # Demo: the continuous exposure, named as the column.
 OUTCOME <- "cpb_time"
 # Demo: the scale the exposure is modeled on. "identity" models it as measured;
@@ -106,6 +107,7 @@ RESPONSE_SCALE <- "identity"
 PREDICTORS <- c("age", "female", "bmi", "hx_chf", "hx_dm", "lvef")
 N_STRATA <- 5L
 IMPUTATION <- NULL                          # Demo: imputation column, or NULL.
+# MIGRATE-END: rm-model
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
@@ -143,7 +145,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -287,9 +289,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:54:05 EST |
-|  | Ended | 2026-12-11 15:54:06 EST |
-|  | Duration | 0 s |
+| Run | Started | 2026-12-16 11:22:33 EST |
+|  | Ended | 2026-12-16 11:22:34 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -297,13 +299,13 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | rm.balancing_continuous |
 |  | Subject | cpbtime |
 |  | Type | balancing |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRpropensity 1.0.0, hvtiRutilities 1.5.32 |
+|  | Packages | hvtiRpropensity 1.0.0, hvtiRutilities 1.5.33 |

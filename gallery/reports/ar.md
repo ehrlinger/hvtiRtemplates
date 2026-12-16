@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:26
+2026-12-16 10:34
 
 Code
 
@@ -27,7 +27,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Question
 
@@ -62,7 +62,7 @@ hvtiRtemplates::ar_item("hz.dead.hz#fig-fit")
 folder](https://ehrlinger.github.io/hvtiRtemplates/gallery/20_distributions/hz.dead.hz.md)
 
 The hazard of the event recorded in dead was modeled as a parametric
-multiphase hazard with 2 phases (TemporalHazard 1.4.1), fitted by
+multiphase hazard with 2 phases (TemporalHazard 1.4.2), fitted by
 maximum likelihood to 800 patients with 445 events.
 
 ## Item 2: Parameter estimates
@@ -100,8 +100,8 @@ As in Item 1.
 
 | Group           | Item           | Value                   |
 |:----------------|:---------------|:------------------------|
-| Run             | Started        | 2026-12-11 15:26:16 EST |
-|                 | Ended          | 2026-12-11 15:26:16 EST |
+| Run             | Started        | 2026-12-16 10:34:07 EST |
+|                 | Ended          | 2026-12-16 10:34:08 EST |
 |                 | Duration       | 0 s                     |
 |                 | Status         | final                   |
 |                 | Rendered by    | gallery                 |
@@ -110,6 +110,6 @@ As in Item 1.
 |                 | Template       | ar                      |
 |                 | Subject        | dead                    |
 |                 | Type           | question                |
-|                 | hvtiRtemplates | 1.7.5                   |
+|                 | hvtiRtemplates | 1.7.6                   |
 | Reproducibility | renv           | not active              |
-|                 | Packages       | hvtiRutilities 1.5.32   |
+|                 | Packages       | hvtiRutilities 1.5.33   |

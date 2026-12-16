@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:53
+2026-12-16 11:21
 
 Gallery job on the synthetic intervals: the hazard of the simulated
 event, from one time-varying marker (xtd) and three baseline markers.
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `intervals` `intervals_20261211.parquet`, dated
-2026-12-11 · rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `intervals` `intervals_20261216.parquet`, dated
+2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -264,7 +264,7 @@ if (length(.chr)) {
 
 | Data                |                                                  |
 |:--------------------|:-------------------------------------------------|
-| Source              | dataset `intervals` (intervals_20261211.parquet) |
+| Source              | dataset `intervals` (intervals_20261216.parquet) |
 | Rows read           | 471                                              |
 | ID                  | `patient_id`                                     |
 | Identifiers dropped | none                                             |
@@ -487,6 +487,12 @@ Figure 1: Out-of-bag risk at each tree size the search tried. The lowest
 point is the size the forest was grown at; a curve still falling at its
 right edge says the search stopped short.
 
+Out-of-bag risk says which tree size worked best of those tried. It does
+not say whether the forest ranks patients well, or whether the hazard it
+predicts is the right size. Those are the `rhf-explain` job’s
+*Discrimination over follow-up* and *Observed against expected*; read
+them before using the forest.
+
 Code
 
 ``` r
@@ -529,9 +535,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:53:43 EST |
-|  | Ended | 2026-12-11 15:53:47 EST |
-|  | Duration | 3 s |
+| Run | Started | 2026-12-16 11:21:49 EST |
+|  | Ended | 2026-12-16 11:21:55 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -539,9 +545,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Template | rhf.fit |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `intervals` | Version file | intervals_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `intervals` | Version file | intervals_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | intervals.rds |
 |  | Rows kept | 471 rows on 150 patients |
 |  | WHERE | none |
@@ -549,4 +555,4 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

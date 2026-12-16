@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:17
+2026-12-16 10:18
 
 This job reports a bootstrap variable selection screen over a **Cox
 proportional hazards** model: how often each candidate survived stepwise
@@ -104,7 +104,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -120,7 +120,9 @@ Code
 # one. Without it a render against a run that stopped early produces a report
 # that is wrong in no visible way: every health check passes, every frequency
 # is honestly computed, and only the denominator is not the intended one.
+# MIGRATE-BEGIN: bc-expect
 EXPECT_BOOT <- 100L   # Demo: boot_select(n_rep = 100)
+# MIGRATE-END: bc-expect
 
 # Demo: the file-name prefix your runner wrote its screen under. This report
 # reads <BOOT_PREFIX>.rds in this set's estimates directory, the name bh reads
@@ -974,9 +976,9 @@ saveRDS(report, report_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:17:37 EST |
-|  | Ended | 2026-12-11 15:17:38 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-16 10:18:33 EST |
+|  | Ended | 2026-12-16 10:18:35 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -984,14 +986,14 @@ saveRDS(report, report_file)
 |  | Template | bc |
 |  | Subject | dead |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-boot/bc.rds` (bootstrap-bag), rendered not recorded, data built_20261211.parquet |
+| Upstream | Handoff | `dead-boot/bc.rds` (bootstrap-bag), rendered not recorded, data built_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.32, ggplot2 4.0.3 |
+|  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.33, ggplot2 4.0.3 |

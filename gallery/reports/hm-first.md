@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:20
+2026-12-16 10:23
 
 An `hm` job builds the risk-factor model **on top of** the shape
 parameters the `hz` job fitted. The shapes are not re-derived here; they
@@ -112,7 +112,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -273,7 +273,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -319,10 +319,12 @@ if (.n_moved > 0) {
 # This job rebuilds its response from TIME and EVENT, and can rebuild an interval
 # only for an event at time zero. An hz fit with any other interval-censored row
 # used Shape B, whose bounds are not in TIME and EVENT: a fit here would be on a
-# different response, and would converge without saying so.
+# different response, and would converge without saying so. Fewer interval rows
+# than events at zero means hz fitted some of them another way, by moving them in
+# its own data or before it recorded how it fits them: a fit here would differ too.
 .hz_status <- hz_art$deterministic$data$status
 .n_interval <- sum(.hz_status == 2, na.rm = TRUE)
-if (.n_interval != .n_zero) {
+if (.n_interval > .n_zero) {
   stop("hz fitted ", .n_interval, " interval-censored row(s), and this job can rebuild ", .n_zero, " from ", TIME,
        " and ", EVENT, ", the events at a time of zero. hz used Shape B, which this template does not carry ",
        "forward: it fits Surv(", TIME, ", ", EVENT, ") and would fit a different response.", call. = FALSE)
@@ -331,6 +333,11 @@ if (.n_zero > 0) {
   if (is.null(.censoring)) {
     stop("The data have events at a ", TIME, " of zero, and hz.rds does not record how hz fitted them. ",
          "Render the hz job again with this version of hvtiRtemplates, then this one.", call. = FALSE)
+  }
+  if (.n_interval < .n_zero) {
+    stop("The data have ", .n_zero, " event(s) at a ", TIME, " of zero, and hz fitted ", .n_zero - .n_interval,
+         " of them as something other than an interval on (0, one day]: it moved them in its own data. Set hz's ",
+         "ZERO_EVENT_TIME rather than editing the data, render the hz job again, then this one.", call. = FALSE)
   }
   hvtiRtemplates:::.zero_time_warning(.n_zero, TIME, .censoring$one_day)
 }
@@ -1099,7 +1106,9 @@ Code
 # how SAS prints one. Rows follow the listing: each phase's shapes, its 0 (mu)
 # last among them, then its covariates. Only free parameters appear; a shape
 # held at its hz value is not estimated, and the listing leaves it out too.
-.sas_letter <- c(early = "E", constant = "C", late = "L")
+# Each phase's letter comes from its type, so a second early phase is E too.
+.ph_theta <- if (is.null(reported$fit$phases)) reported$spec$phases else reported$fit$phases
+.sas_letter <- hvtiRtemplates:::.hz_sas_letters(.ph_theta)
 .sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
                 eta = "4")
 # A shape is a parameter SHAPE_PARAMS names, as tbl-estimates above reads it,
@@ -1139,7 +1148,8 @@ theta_sas <- data.frame(
 )
 theta_sas$z <- theta_sas$estimate / theta_sas$se
 theta_sas$p <- 2 * stats::pnorm(-abs(theta_sas$z))
-knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas), row.names = FALSE)
+knitr::kable(hvtiRtemplates:::.hm_summary_display(theta_sas, hvtiRtemplates:::.hz_phase_kinds(.ph_theta)),
+             row.names = FALSE)
 ```
 
 | Phase  | Parameter | Estimate  | Std error | Z       | Prob\>\|Z\| |
@@ -2130,9 +2140,9 @@ if (PASS == "final") {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:19:55 EST |
-|  | Ended | 2026-12-11 15:20:15 EST |
-|  | Duration | 20 s |
+| Run | Started | 2026-12-16 10:22:41 EST |
+|  | Ended | 2026-12-16 10:23:15 EST |
+|  | Duration | 34 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2140,15 +2150,15 @@ if (PASS == "final") {
 |  | Template | hm |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-11 15:18:51 -0500, data imputed_mean_20261211.parquet |
-|  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded, data imputed_mean_20261211.parquet |
+| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-16 10:20:50 -0500, data imputed_mean_20261216.parquet |
+|  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded, data imputed_mean_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, numDeriv 2016.8-1.1, hvtiPlotR 2.8.28 |
+|  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, numDeriv 2016.8-1.1, hvtiPlotR 2.8.29 |

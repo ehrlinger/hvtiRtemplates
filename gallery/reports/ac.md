@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:18
+2026-12-16 10:20
 
 An `ac` job is the first look at an outcome: the Kaplan-Meier life
 table, survival and patients at risk at the reporting horizons, the
@@ -57,8 +57,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -207,19 +207,25 @@ CLEVEL <- 0.68268948
 # and that depends on how many are left. JTCVS asks for at least 10 at risk at the
 # last time plotted; read the count from the figure's at-risk row (RISK_TIMES)
 # or the horizons table, with PLOT_MAX among the times either one reports.
+# MIGRATE-BEGIN: ac-plot-max
 PLOT_MAX <- NULL
+# MIGRATE-END: ac-plot-max
 
 # The times the manuscript figure counts patients at risk, e.g. 0:10; NULL
 # takes evenly spaced times across the axis. Times closer together than about a
 # twentieth of the axis, such as 30 days beside 0, print over each other.
+# MIGRATE-BEGIN: ac-risk-times
 RISK_TIMES <- NULL
+# MIGRATE-END: ac-risk-times
 
 # The times the manuscript figure's x-axis ticks at. NULL ticks at RISK_TIMES, so
 # each count stands under a tick of its own. Set it to tick more often than the
 # counts are taken, e.g. X_BREAKS <- 0:15 with RISK_TIMES <- c(0, 5, 10, 15): every
 # year carries a tick, and only every fifth a number at risk. Keep each RISK_TIMES
 # time among X_BREAKS, or its count stands under no tick.
+# MIGRATE-BEGIN: ac-x-breaks
 X_BREAKS <- NULL
+# MIGRATE-END: ac-x-breaks
 
 # The labels under those ticks. NULL prints each time rounded to two decimals,
 # so 30 / 365.2425 reads 0.08 rather than every tick carrying eight digits, and
@@ -241,7 +247,9 @@ X_TICK_LABELS <- NULL
 # event at or before its time: the table's limits hold from that event on, and
 # only there does the line pass through the estimate they bracket. With sparse
 # events a bar can therefore stand well left of the time asked for.
+# MIGRATE-BEGIN: ac-ci-band
 CI_BAND <- TRUE
+# MIGRATE-END: ac-ci-band
 CI_TIMES <- NULL
 
 # How the figures join one event to the next. FALSE joins the events with
@@ -293,11 +301,15 @@ OUTCOME <- NULL
 # e.g. Y_LABEL <- "Mortality (%)" when EVENT is all-cause death. Under
 # COMPLEMENT <- "both" give two titles, survival's panel first, e.g.
 # Y_LABEL <- c("Survival (%)", "Mortality (%)").
+# MIGRATE-BEGIN: ac-y-label
 Y_LABEL <- NULL
+# MIGRATE-END: ac-y-label
 
 # The figures' x-axis title, naming the unit TIME_SCALE shows time in,
 # e.g. X_LABEL <- "Months" with TIME_SCALE <- 12.
+# MIGRATE-BEGIN: ac-x-label
 X_LABEL <- "Years"
+# MIGRATE-END: ac-x-label
 
 # Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);
 # options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.
@@ -338,7 +350,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -2855,9 +2867,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:18:34 EST |
-|  | Ended | 2026-12-11 15:18:39 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-16 10:20:15 EST |
+|  | Ended | 2026-12-16 10:20:26 EST |
+|  | Duration | 11 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2867,13 +2879,13 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | ac |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | hvtiRutilities 1.5.32, patchwork 1.3.2, TemporalHazard 1.4.1, hvtiPlotR 2.8.28 |
+|  | Packages | hvtiRutilities 1.5.33, patchwork 1.3.2, TemporalHazard 1.4.2, hvtiPlotR 2.8.29 |

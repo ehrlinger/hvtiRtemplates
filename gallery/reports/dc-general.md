@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:18
+2026-12-16 10:19
 
 Replaces `descriptive/dc.general`.
 
@@ -42,8 +42,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -56,7 +56,9 @@ Code
 # "built" is the study's built dataset, whatever its file is called. A file name
 # with its extension, such as "match_set.rds", reads an unregistered file from
 # the study's datasets folder, and marks the report a draft.
+# MIGRATE-BEGIN: dc-general-data
 DATASET <- "built"
+# MIGRATE-END: dc-general-data
 
 # Demo: a named subset of the study dataset, such as the CABG patients alone,
 # saved by hvtiRdatabuild::write_analysis_set(), or NULL to read DATASET whole.
@@ -107,6 +109,7 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
+# MIGRATE-BEGIN: dc-general-categorical
 # Demo: grouped categorical variables. Each name is a section heading, in this
 # order. Carry the /* Demography */ banners across from the SAS %macro freq
 # tables list. Missing values are tabulated as their own level (missprint).
@@ -114,7 +117,9 @@ CATEGORICAL <- list(
   Demography = c("female", "race_grp"),
   History    = c("hx_chf", "hx_dm", "nyha_pr")
 )
+# MIGRATE-END: dc-general-categorical
 
+# MIGRATE-BEGIN: dc-general-continuous
 # Demo: continuous variables, grouped the same way (the SAS %macro cdfs var
 # list).
 CONTINUOUS <- list(
@@ -122,10 +127,13 @@ CONTINUOUS <- list(
   Echo       = c("lvef", "plvmassi"),
   Laboratory = "creat_pr"
 )
+# MIGRATE-END: dc-general-continuous
 
+# MIGRATE-BEGIN: dc-general-corr
 # Demo: variables for the pairwise correlation sweep (SAS proc corr nosimple
 # rank). Defaults to every continuous variable; character() skips the section.
 CORR_VARS <- unlist(CONTINUOUS, use.names = FALSE)
+# MIGRATE-END: dc-general-corr
 
 # Demo: leave NULL for most jobs. A column name (the SAS job used id ccfid) lists
 # the extreme values with it on the console, on stderr(), so a value can be looked
@@ -167,7 +175,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1019,9 +1027,9 @@ if (length(.vars)) {
 
 | Group           | Item           | Value                     |
 |:----------------|:---------------|:--------------------------|
-| Run             | Started        | 2026-12-11 15:18:15 EST   |
-|                 | Ended          | 2026-12-11 15:18:16 EST   |
-|                 | Duration       | 0 s                       |
+| Run             | Started        | 2026-12-16 10:19:44 EST   |
+|                 | Ended          | 2026-12-16 10:19:45 EST   |
+|                 | Duration       | 1 s                       |
 |                 | Status         | final                     |
 |                 | Rendered by    | gallery                   |
 |                 | Host           | gallery                   |
@@ -1029,13 +1037,13 @@ if (length(.vars)) {
 |                 | Template       | dc.general                |
 |                 | Subject        | cohort                    |
 |                 | Type           | eda                       |
-|                 | hvtiRtemplates | 1.7.5                     |
-| Dataset `built` | Version file   | built_20261211.parquet    |
-|                 | Version date   | 2026-12-11                |
+|                 | hvtiRtemplates | 1.7.6                     |
+| Dataset `built` | Version file   | built_20261216.parquet    |
+|                 | Version date   | 2026-12-16                |
 |                 | Source file    | built.rds                 |
 |                 | Rows kept      | 800 rows on 800 patients  |
 |                 | WHERE          | none                      |
 |                 | sha256         | d99147a5c095              |
 |                 | Manifest       | current                   |
 | Reproducibility | renv           | not active                |
-|                 | Packages       | hvtiRutilities 1.5.32     |
+|                 | Packages       | hvtiRutilities 1.5.33     |

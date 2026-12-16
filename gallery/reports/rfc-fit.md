@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:33
+2026-12-16 10:44
 
 Gallery job on the synthetic cohort: major postoperative complication
 (complication, 0/1).
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -313,7 +313,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -876,9 +876,9 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:33:09 EST |
-|  | Ended | 2026-12-11 15:33:19 EST |
-|  | Duration | 10 s |
+| Run | Started | 2026-12-16 10:43:57 EST |
+|  | Ended | 2026-12-16 10:44:10 EST |
+|  | Duration | 14 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -886,9 +886,9 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 |  | Template | rfc.fit |
 |  | Subject | complication |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -896,4 +896,4 @@ saveRDS(forest, set_path("estimates", "rfc.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33 |

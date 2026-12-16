@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:55
+2026-12-16 11:25
 
 Gallery job on the synthetic cohort: mitral repair against replacement,
 and freedom from reintervention to eight years.
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -291,7 +291,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1310,9 +1310,9 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:55:30 EST |
-|  | Ended | 2026-12-11 15:55:38 EST |
-|  | Duration | 9 s |
+| Run | Started | 2026-12-16 11:25:04 EST |
+|  | Ended | 2026-12-16 11:25:16 EST |
+|  | Duration | 12 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1321,9 +1321,9 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 |  | Template | vt.survival_fit |
 |  | Subject | reint |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1331,4 +1331,4 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |
+|  | Packages | randomForestSRC 3.10.0, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:31
+2026-12-16 10:41
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `echo` `echo_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -190,6 +190,16 @@ FAMILY   <- "continuous"
 # everything else, dates included. Name the predictors when the built dataset
 # carries dates or derived outcomes that should not drive the fit.
 PREDICTORS <- NULL
+
+# Demo: numeric predictors that are codes rather than quantities, to fit as
+# categories, or NULL. A text column is always a category. A number is split as
+# an ordered value, so a disease subtype coded 1, 2, 3 or a race code would be
+# read as though 3 were more than 2; list such columns here. Leave a count or a
+# score whose order means something (a symptom score, a grade) as a number.
+# hvtiRutilities::r_data_types() is not run here, because it turns every numeric
+# column with few distinct values into a category, scores included. A different
+# FACTORS is a different fit, so it is part of the cache key.
+FACTORS <- NULL
 
 # Demo: the learning rate and the most boosting iterations. NU is the main
 # lever: fix it, and let cross-validation choose how many of the M iterations to
@@ -375,6 +385,20 @@ if (length(.chr)) {
   d[.chr] <- lapply(d[.chr], factor)
   cat("Text predictors converted to factors: ", paste(.chr, collapse = ", "), "\n", sep = "")
 }
+if (length(FACTORS)) {
+  .not_predictor <- setdiff(FACTORS, .predictors)
+  if (length(.not_predictor)) {
+    stop("FACTORS names a column that is not a predictor: ", paste(.not_predictor, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  .not_number <- FACTORS[!vapply(d[FACTORS], function(col) is.numeric(col) || is.factor(col), logical(1L))]
+  if (length(.not_number)) {
+    stop("FACTORS is for numeric codes; not a number: ", paste(.not_number, collapse = ", "), ".", call. = FALSE)
+  }
+  .codes <- setdiff(FACTORS, names(d)[vapply(d, is.factor, logical(1L))])
+  d[.codes] <- lapply(d[.codes], factor)
+  cat("Predictors fitted as categories (FACTORS): ", paste(FACTORS, collapse = ", "), "\n", sep = "")
+}
 # Missing predictors are filled once here (see IMPUTATION above). boostmtree
 # reads each patient's first visit, so that row is imputed, one per patient,
 # and each patient's imputed values fill only that patient's missing cells. A
@@ -425,7 +449,7 @@ if (length(.fill)) {
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261211.parquet) |
+| Source              | dataset `echo` (echo_20261216.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -557,24 +581,27 @@ Code
 ``` r
 knitr::kable(data.frame(
   quantity = c("Family", "Iterations (M)", "Learning rate (nu)", "Terminal nodes (K)", "Spline knots",
-               "Predictors per split (mtry)", "Shadow copies (K_SHADOW)", "Fits (1 + N_REFITS)", "Patients", "Visits"),
-  value = c(FAMILY, M, NU, K, N_KNOTS, if (is.null(MTRY)) "all" else MTRY, K_SHADOW, 1L + N_REFITS,
+               "Predictors per split (mtry)", "Codes fitted as categories (FACTORS)", "Shadow copies (K_SHADOW)",
+               "Fits (1 + N_REFITS)", "Patients", "Visits"),
+  value = c(FAMILY, M, NU, K, N_KNOTS, if (is.null(MTRY)) "all" else MTRY,
+            if (length(FACTORS)) paste(FACTORS, collapse = ", ") else "none", K_SHADOW, 1L + N_REFITS,
             length(unique(.patient)), nrow(d))
 ), col.names = c("", ""))
 ```
 
-|                             |            |
-|:----------------------------|:-----------|
-| Family                      | continuous |
-| Iterations (M)              | 200        |
-| Learning rate (nu)          | 0.05       |
-| Terminal nodes (K)          | 5          |
-| Spline knots                | 10         |
-| Predictors per split (mtry) | all        |
-| Shadow copies (K_SHADOW)    | 5          |
-| Fits (1 + N_REFITS)         | 1          |
-| Patients                    | 300        |
-| Visits                      | 1180       |
+|                                      |            |
+|:-------------------------------------|:-----------|
+| Family                               | continuous |
+| Iterations (M)                       | 200        |
+| Learning rate (nu)                   | 0.05       |
+| Terminal nodes (K)                   | 5          |
+| Spline knots                         | 10         |
+| Predictors per split (mtry)          | all        |
+| Codes fitted as categories (FACTORS) | none       |
+| Shadow copies (K_SHADOW)             | 5          |
+| Fits (1 + N_REFITS)                  | 1          |
+| Patients                             | 300        |
+| Visits                               | 1180       |
 
 Table 2: The fit
 
@@ -632,7 +659,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 98 | 0.9060216 | 47 to 200 | 0.9149989 |
+| l2 | lvef | 85 | 0.9101509 | 36 to 200 | 0.9188802 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -696,7 +723,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/d9bcf9fa1236804e9f5ae9d637bf82da.png)
+![](assets/b958866b87d9601e26ad2d29b91c231e.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -713,7 +740,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/03d73fcc0b16850687a81a3c4ed428f3.png)
+![](assets/eac52392234f52c6d5665d0fd716ee15.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -730,7 +757,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/541bb851630c8f479fb982db31f23a9f.png)
+![](assets/4b029024047d0ec1b162ac8a631bafc2.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -831,9 +858,9 @@ knitr::kable(data.frame(package = names(.versions), version = unname(.versions))
 
 | Package         | Version |
 |:----------------|:--------|
-| boostmtree      | 2.0.13  |
+| boostmtree      | 2.0.15  |
 | randomForestSRC | 3.10.0  |
-| ggBoostedTrees  | 0.10.4  |
+| ggBoostedTrees  | 0.10.5  |
 
 Table 4: Package versions the fit was grown with
 
@@ -849,7 +876,8 @@ nb_fit <- hvtiRtemplates:::.attach_handoff_lineage(
   nb_fit,
   data = .provenance_data,
   analysis = list(response = .response, time = .time, family = FAMILY, M = M, nu = NU, k = K, n_knots = N_KNOTS,
-                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS),
+                  mtry = if (is.null(MTRY)) "all" else MTRY, k_shadow = K_SHADOW, n_refits = N_REFITS,
+                  factors = if (length(FACTORS)) FACTORS else "none"),
   cohort = list(n_patients = length(unique(.patient)), n_visits = nrow(d)),
   selection = attr(job_data$record, "selection")
 )
@@ -860,9 +888,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:30:21 EST |
-|  | Ended | 2026-12-11 15:31:20 EST |
-|  | Duration | 59 s |
+| Run | Started | 2026-12-16 10:40:03 EST |
+|  | Ended | 2026-12-16 10:41:37 EST |
+|  | Duration | 1 min 34 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -870,9 +898,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Template | nb.boostmtree_fit |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `echo` | Version file | echo_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `echo` | Version file | echo_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | echo.rds |
 |  | Rows kept | 1,180 rows on 300 patients |
 |  | WHERE | none |
@@ -880,4 +908,4 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | boostmtree 2.0.13, ggBoostedTrees 0.10.4, hvtiRutilities 1.5.32 |
+|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:19
+2026-12-16 10:21
 
 An `hz` job produces a parametric fit and persists it. The life table it
 is read against is an `ac` job, the figures over it are `hp`, and the
@@ -90,8 +90,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `imputed_mean` `imputed_mean_20261211.parquet`, dated
-2026-12-11 · rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `imputed_mean` `imputed_mean_20261216.parquet`, dated
+2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -177,11 +177,15 @@ phases <- list(
 # Starting values, named as PROC HAZARD names them and on the natural scale, as
 # a PARMS statement gives them: MUE, THALF, NU, M, MUC, MUL, TAU, GAMMA, ALPHA,
 # ETA. A shape not named starts at its phase's value above, and a rate at 1.
-# .hz_theta() puts them in the order hazard() reads and takes the logs, so no
-# position is counted and no log() is written by hand.
+# hz_theta() puts them in the order hazard() reads and takes the logs, so no
+# position is counted and no log() is written by hand. Two phases of one type
+# (early and early2, say) name each value with its phase: THALF.early2 = 3.
+# With no SAS fit to seed from, theta0 <- NULL lets hazard() choose: each shape
+# at its phase's value above and each rate at 0.1, not the 1 hz_theta() gives a
+# rate not named. The multi-start probes then say whether the start mattered.
 # Demo: starting values from the SAS estimates.
-theta0 <- hvtiRtemplates:::.hz_theta(phases, MUE = 0.05, THALF = 0.04, NU = 1, M = 1,
-                                     MUL = 0.035, ETA = 1)
+theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 0.05, THALF = 0.04, NU = 1, M = 1,
+                                   MUL = 0.035, ETA = 1)
 # MIGRATE-END: hz-model
 
 # MIGRATE-BEGIN: hz-response
@@ -280,7 +284,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -514,7 +518,7 @@ Table 3: Position and name of each parameter in theta
 Note the asymmetry: the late phase logs `mu` and `tau` but carries
 `gamma`, `alpha` and `eta` on the natural scale. Wrapping the wrong
 element in `log()` produces a fit, not an error. Building `theta0` with
-`.hz_theta()` in the study choices, from the SAS names on the natural
+`hz_theta()` in the study choices, from the SAS names on the natural
 scale, takes the order and the logs out of your hands.
 
 ## Starting values
@@ -525,7 +529,7 @@ Code
 # unnumbered: ships no output; the table in the commented Shape B is a diagnostic only
 # ---- Shape A: seed from the SAS job's converged estimates -------------------
 # theta0 in the study choices, with your SAS estimates on their NATURAL scale
-# named as the listing names them, e.g. .hz_theta(phases, THALF = 0.2036,
+# named as the listing names them, e.g. hz_theta(phases, THALF = 0.2036,
 # NU = -1.175, MUE = 0.477, MUL = 0.104, ETA = 1.242).
 
 # MIGRATE-BEGIN: hz-seed-b
@@ -534,11 +538,15 @@ Code
 #
 # ev_times <- sort(as.numeric(d[[TIME]][as.numeric(d[[EVENT]]) == 1]))
 # t_half_0 <- as.numeric(stats::quantile(ev_times, 0.25))
-# theta0   <- hvtiRtemplates:::.hz_theta(phases, THALF = t_half_0)
+# theta0   <- hvtiRtemplates::hz_theta(phases, THALF = t_half_0)
 # knitr::kable(data.frame(
 #   n_events_used = length(ev_times), t_half_start = t_half_0,
 #   note = "derived from the data; shapes start neutral at 1"))
 # MIGRATE-END: hz-seed-b
+
+# theta0 <- NULL: the start hazard() builds when given none, written out so that
+# every fit below starts from it and Model Specifications reports it.
+if (is.null(theta0)) theta0 <- hvtiRtemplates:::.hm_model_start(phases)[theta_names]
 
 if (length(theta0) != length(theta_names)) {
   stop("theta0 has ", length(theta0), " values but the phase specification ",
@@ -546,11 +554,11 @@ if (length(theta0) != length(theta_names)) {
        paste(theta_names, collapse = ", "), call. = FALSE)
 }
 # A theta0 written as c(...) is read in theta_names' order; one from
-# .hz_theta() carries those names already, and any other names are a mistake.
+# hz_theta() carries those names already, and any other names are a mistake.
 if (is.null(names(theta0))) names(theta0) <- theta_names
 if (!identical(names(theta0), theta_names)) {
   stop("theta0 is named ", paste(names(theta0), collapse = ", "), " but these phases read ",
-       paste(theta_names, collapse = ", "), ". Build it with .hz_theta(phases, ...).", call. = FALSE)
+       paste(theta_names, collapse = ", "), ". Build it with hvtiRtemplates::hz_theta(phases, ...).", call. = FALSE)
 }
 # As written, before the fixed values are filled: the Specified column below.
 theta0_specified <- theta0
@@ -618,6 +626,15 @@ if (!is.null(START)) {
 #   time <upper>; icensor <flag>=<lower>;
 # Expressed as Surv(type = "interval2"): an exact event is (t, t), a
 # right-censored row is (t, NA), an interval-censored row is (lo, hi).
+#
+# Build the bounds in the dataset, not here. hvtiRdatabuild::interval_censor(),
+# called in the study's derive_vars() callback, makes them from the dates: its
+# icensor, event, lower and upper columns are <flag>, <event>, <lower> and
+# <upper> below. Its times are in years, so keep ONE_DAY at 1 / 365.2425. Set
+# TIME to its upper column and EVENT to its found column in the study choices.
+# Its event column is 0 on every row, as PROC HAZARD reads an interval-censored
+# one, and it makes no exact event, so the <event> branch below never fires; with
+# EVENT set to event, the cohort counts would find no events.
 #
 # ⚠️ Do NOT pass the bounds through time_lower/time_upper. time_lower is an
 # ENTRY time for left truncation, not an interval bound, and using it that way
@@ -805,14 +822,15 @@ Code
 ### Model Specifications
 
 The model as PROC HAZARD’s listing states it, one row per parameter of
-each phase. `Specified` is the starting value `theta0` gives, and `Used`
-the value Fit 1 started from. A fixed parameter is held at the value its
-phase declares, and Conservation of Events usually scales every rate so
-that the model predicts as many events as the data hold; a fit that
-restarted from a grid start, which it reports, began there instead. A
-`*` marks a value used that differs from the one specified. `Yes #` in
-`Estimated?` marks the rate Conservation of Events solves in closed form
-at every iteration, from the other parameters, rather than the optimizer
+each phase. `Specified` is the starting value `theta0` gives, or the one
+hazard() chooses when `theta0` is `NULL`, and `Used` the value Fit 1
+started from. A fixed parameter is held at the value its phase declares,
+and Conservation of Events usually scales every rate so that the model
+predicts as many events as the data hold; a fit that restarted from a
+grid start, which it reports, began there instead. A `*` marks a value
+used that differs from the one specified. `Yes #` in `Estimated?` marks
+the rate Conservation of Events solves in closed form at every
+iteration, from the other parameters, rather than the optimizer
 estimating it. PROC HAZARD prints `#` only when its statement carries
 `CONSERVE`, which re-solves the rate at every iteration as Fit 1 does.
 Without it, PROC HAZARD conserves once, at the start, and its listing
@@ -978,7 +996,7 @@ Paste this line over `theta0` in the study choices, so the next render,
 and `hm` after it, start at this optimum.
 
 ``` r
-theta0 <- hvtiRtemplates:::.hz_theta(phases, THALF = 0.0214917, NU = 4.011364, M = -0.3054116, MUE = 0.03861404, ETA = 0.9073644, MUL = 0.07029904)
+theta0 <- hvtiRtemplates::hz_theta(phases, THALF = 0.0214917, NU = 4.011364, M = -0.3054116, MUE = 0.03861404, ETA = 0.9073644, MUL = 0.07029904)
 ```
 
 ### Fit 2 — did the starting point matter?
@@ -1267,8 +1285,8 @@ Code
 # phase added or removed, name its phases and starting values here, the values
 # by their SAS names as theta0's are, for example a constant phase added:
 #   ALT_PHASES <- c(phases, list(constant = hzr_phase("constant")))
-#   ALT_THETA  <- hvtiRtemplates:::.hz_theta(ALT_PHASES, THALF = 0.2, NU = 1, M = 1, MUE = 0.3,
-#                                            MUC = 0.01, MUL = 0.1, ETA = 1)
+#   ALT_THETA  <- hvtiRtemplates::hz_theta(ALT_PHASES, THALF = 0.2, NU = 1, M = 1, MUE = 0.3,
+#                                          MUC = 0.01, MUL = 0.1, ETA = 1)
 ALT_PHASES <- NULL
 ALT_THETA  <- NULL
 ```
@@ -1294,7 +1312,8 @@ if (!is.null(ALT_PHASES)) {
   # names them: two models with the same count can free different shapes.
   named <- function(f, held) {
     nm <- names(coef(f))[if (held) f$fit$fixed_mask else !f$fit$fixed_mask]
-    if (length(nm)) paste(hvtiRtemplates:::.hz_sas_names(nm), collapse = ", ") else "none"
+    ph <- if (is.null(f$fit$phases)) f$spec$phases else f$fit$phases
+    if (length(nm)) paste(hvtiRtemplates:::.hz_sas_names(nm, ph), collapse = ", ") else "none"
   }
   alt <- data.frame(
     model  = c("reported", "alternative"),
@@ -1776,7 +1795,8 @@ Code
 # here. A free gamma or alpha stays on R's scale: no listing read so far shows
 # how SAS prints one. A Z unlike the listing's is then a different fit, not a
 # different scale. Only free parameters appear: a held one is not estimated.
-.sas_letter <- c(early = "E", constant = "C", late = "L")
+# Each phase's letter comes from its type, so a second early phase is E too.
+.sas_letter <- hvtiRtemplates:::.hz_sas_letters(phases)
 .sas_index <- c(log_mu = "0", log_t_half = "2", nu = "3", m = "4", log_tau = "1", gamma = "2", alpha = "3",
                 eta = "4")
 .free <- if (se_available) names(cf)[is.finite(diag(V))] else character(0)
@@ -1960,8 +1980,10 @@ if ("status" %in% names(resp)) {
   .km_w <- wts
   .km_id <- if (is.null(wts)) NULL else d[[ID]]
   .km <- if (!is.null(START)) {
+    # timefix = FALSE: survival's tie rounding gives a segment a few nanoseconds long zero length and
+    # stops; the fit above takes those rows as they are, so the estimate takes them as they are too.
     survival::survfit(survival::Surv(start, time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
-                      robust = !is.null(wts), conf.int = 0.68268948)
+                      robust = !is.null(wts), conf.int = 0.68268948, timefix = FALSE)
   } else {
     survival::survfit(survival::Surv(time, status) ~ 1, data = resp, weights = .km_w, id = .km_id,
                       robust = !is.null(wts), conf.int = 0.68268948)
@@ -2591,9 +2613,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:18:51 EST |
-|  | Ended | 2026-12-11 15:19:13 EST |
-|  | Duration | 22 s |
+| Run | Started | 2026-12-16 10:20:50 EST |
+|  | Ended | 2026-12-16 10:21:28 EST |
+|  | Duration | 38 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2601,13 +2623,13 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | hz |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, numDeriv 2016.8-1.1, hvtiPlotR 2.8.28 |
+|  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, numDeriv 2016.8-1.1, hvtiPlotR 2.8.29 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:53
+2026-12-16 11:22
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -87,6 +87,24 @@ TAU <- NULL
 # patients are numbered 1 to n by the fit job, so a curve cannot be asked for by
 # study identifier, and the plots carry no legend that could print one.
 N_CURVES <- 10
+
+# Demo: observed against expected. Patients still at risk at OE_LANDMARK, in the
+# units of follow-up, are ranked by their out-of-bag hazard there and cut into
+# OE_GROUPS groups of equal size, and counting starts at the landmark. 0 ranks
+# every patient at the start of follow-up. A later landmark ranks on predictors
+# measured after the start, but leaves out the patients who had the event or were
+# censored before it. A landmark before the forest's first grid time counts from that
+# time instead, for the reason the report gives. Four groups leave a few dozen deaths
+# in each at study size; with fewer deaths, use three.
+OE_LANDMARK <- 0
+OE_GROUPS <- 4
+# Demo: the edges of the follow-up bands the hazard is compared in, in the units
+# of follow-up. NULL cuts OE_BANDS bands holding about equal numbers of deaths, so
+# no band's observed rate rests on a handful of them; each edge then moves to the
+# nearest grid time with at least 10 of every group at risk, so none is a death
+# time that could point to one patient. Edges set here are used as given.
+OE_EDGES <- NULL
+OE_BANDS <- 5
 
 # Demo: the VarPro cache behind importance, at randomForestRHF's defaults. It is
 # the slow step at full scale, and smaller values are faster and coarser in a way
@@ -244,6 +262,198 @@ data.frame(measure = c("Cumulative", "Incident"),
 
 Table 2: Integrated AUC over follow-up
 
+## Observed against expected
+
+Discrimination says whether the forest ranks patients well. This section
+says whether the hazard it predicts is the right size, and where in
+follow-up it is not. The forest’s expected deaths for a patient are its
+out-of-bag hazard times the time the patient was at risk, summed over
+the grid. Summed over a group of patients, that is set beside the deaths
+the group had. The comparison uses only follow-up that happened, so it
+needs no predictor values from the future.
+
+Code
+
+``` r
+# Aggregates only: counts, sums and rates by group, band and time, never a
+# patient's row. See R/rhf-observed-expected.R for how each number is formed.
+oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, groups = OE_GROUPS,
+                                              edges = OE_EDGES, bands = OE_BANDS)
+.oe_group <- function(g) {
+  lab <- paste("Group", seq_len(oe$groups))
+  lab[[1L]] <- paste(lab[[1L]], "(lowest)")
+  lab[[oe$groups]] <- paste(lab[[oe$groups]], "(highest)")
+  factor(lab[g], levels = lab)
+}
+.oe_colors <- ggplot2::scale_color_viridis_d(end = 0.85, direction = -1)
+.oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], color = "gray75", linetype = 3)
+# The sentences below depend on the landmark: whether counting was moved to the first grid
+# time, and whether anyone at risk there had no hazard to rank on.
+.oe_start <- if (oe$landmark > oe$landmark_requested) {
+  paste0("Counting starts at the forest's first grid time, not at `OE_LANDMARK`. The forest gives a patient a hazard ",
+         "for the first segment only if they reach its end, so every patient ranked there has survived to it, and ",
+         "counting their expected deaths before it would add time in which none of them could die. ",
+         oe$deaths_before_landmark, if (oe$deaths_before_landmark == 1L) " death at or before the first grid time is" else
+           " deaths at or before the first grid time are", " left out of the check. The tables and figures start at ",
+         "`OE_LANDMARK`; nothing is counted between it and the first grid time.")
+} else {
+  ""
+}
+.oe_unranked <- if (oe$n_unranked > 0L) {
+  paste0("Of the ", oe$n_at_risk, " patients at risk at the landmark, ", oe$n_unranked, " had no out-of-bag hazard ",
+         "to rank on and are in neither the observed nor the expected deaths below; ", oe$deaths_unranked,
+         " of them died.")
+} else {
+  paste0("All ", oe$n_at_risk, " patients at risk at the landmark were ranked.")
+}
+```
+
+**The stretch each patient leaves in.** Follow-up runs to death or
+censoring, but the forest predicts a segment’s hazard from the predictor
+values at the segment’s right end, so it gives no hazard for the segment
+a patient dies or is censored in before that end. Every death falls in
+such a stretch, and scoring it as zero risk would make expected deaths
+read low. This report scores it with the patient’s out-of-bag hazard in
+the segment before: 19.8% of the ranked patients’ time at risk after the
+landmark is scored that way. Time the forest left without a hazard is
+0.0% and adds nothing to the expected deaths. Counting starts at the
+forest’s first grid time, not at `OE_LANDMARK`. The forest gives a
+patient a hazard for the first segment only if they reach its end, so
+every patient ranked there has survived to it, and counting their
+expected deaths before it would add time in which none of them could
+die. 10 deaths at or before the first grid time are left out of the
+check. The tables and figures start at `OE_LANDMARK`; nothing is counted
+between it and the first grid time. All 136 patients at risk at the
+landmark were ranked.
+
+Code
+
+``` r
+.d <- transform(oe$km, group = .oe_group(group))
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, survival, color = group)) +
+  .oe_edges + ggplot2::geom_step(linewidth = 0.8) + .oe_colors +
+  ggplot2::coord_cartesian(ylim = c(0, 1)) +
+  ggplot2::labs(x = "Follow-up", y = "Survival", color = "Risk group") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
+save_figure(.fig, "rhf-explain-oe-survival")
+.fig
+```
+
+![](assets/4ea4516d25f021a7ad0738ab26aad51f.png)
+
+Figure 3: Observed survival (Kaplan-Meier) from the landmark for the
+risk groups the forest ranked there. Data only: no curve here comes from
+the forest.
+
+Code
+
+``` r
+# Observed deaths step at the times they happened; expected deaths are summed to each grid time.
+.d <- rbind(data.frame(oe$observed_steps[c("group", "time")], deaths = oe$observed_steps$observed, line = "Observed"),
+            data.frame(oe$cumulative[c("group", "time")], deaths = oe$cumulative$expected, line = "Expected"))
+.d$group <- .oe_group(.d$group)
+.fig <- ggplot2::ggplot(.d, ggplot2::aes(time, deaths, linetype = line, color = line)) +
+  .oe_edges + ggplot2::geom_step(data = .d[.d$line == "Observed", ], linewidth = 0.7) +
+  ggplot2::geom_line(data = .d[.d$line == "Expected", ], linewidth = 0.7) +
+  ggplot2::facet_wrap(~group, scales = "free_y") +
+  ggplot2::scale_linetype_manual(values = c(Observed = 1, Expected = 2)) +
+  ggplot2::scale_color_manual(values = c(Observed = "black", Expected = "firebrick")) +
+  ggplot2::labs(x = "Follow-up", y = "Deaths, added up from the landmark", linetype = NULL, color = NULL) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "bottom")
+save_figure(.fig, "rhf-explain-oe-cumulative", width = 6.5, height = 5.5)
+.fig
+```
+
+![](assets/b559ff4cc75ffdf99abca62905764332.png)
+
+Figure 4: Deaths observed (solid) and expected by the forest (dashed),
+added up from the landmark through follow-up, one panel per risk group.
+Each panel has its own scale.
+
+Code
+
+``` r
+# Each group's point sits in its own band, offset from the band's middle so the groups do not overlap. The open
+# last band ends at each group's own cutoff, so a point never lies past the time its group keeps 10 at risk.
+.oe_hz <- transform(oe$bands, group = .oe_group(group), k = group)
+.step <- min(0.04 * diff(range(oe$edges)), .oe_hz$hi - .oe_hz$lo) / oe$groups
+.oe_hz$x <- (.oe_hz$lo + .oe_hz$hi) / 2 + (.oe_hz$k - (oe$groups + 1) / 2) * .step
+.b <- .oe_hz
+.fig <- ggplot2::ggplot(.b, ggplot2::aes(color = group)) +
+  .oe_edges +
+  ggplot2::geom_segment(data = .b[!is.na(.b$predicted_rate), ],
+                        ggplot2::aes(x = lo, xend = hi, y = predicted_rate, yend = predicted_rate),
+                        linetype = 2, linewidth = 0.8) +
+  ggplot2::geom_pointrange(data = .b[.b$observed > 0, ],
+                           ggplot2::aes(x = x, y = observed_rate, ymin = observed_lower, ymax = observed_upper),
+                           size = 0.3) +
+  ggplot2::scale_y_log10() + .oe_colors +
+  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up", color = "Risk group") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
+save_figure(.fig, "rhf-explain-oe-hazard", width = 6.5, height = 4.5)
+.fig
+```
+
+![](assets/50fe33f9c51d72e907afad22269f1684.png)
+
+Figure 5: The forest’s mean predicted hazard in each follow-up band
+(dashed) against the observed death rate there (points, with exact 95%
+intervals), by risk group. Log scale.
+
+Code
+
+``` r
+.b <- oe$bands
+knitr::kable(data.frame(group = as.character(.oe_group(.b$group)),
+                        band = ifelse(.b$open, sprintf("%.3g and after", .b$lo), sprintf("%.3g to %.3g", .b$lo, .b$hi)),
+                        at_risk = .b$at_risk, observed = .b$observed, expected = round(.b$expected, 1),
+                        ratio = round(.b$ratio, 2), observed_rate = signif(.b$observed_rate, 3),
+                        predicted_rate = signif(.b$predicted_rate, 3),
+                        carried = sprintf("%.0f%%", 100 * .b$carried_time / pmax(.b$person_time, .Machine$double.eps)),
+                        unscored = sprintf("%.0f%%", 100 * .b$unscored_time / pmax(.b$person_time, .Machine$double.eps))),
+             col.names = c("Risk group", "Band", "At risk at start", "Observed", "Expected", "Expected / observed",
+                           "Observed rate", "Predicted rate", "Time carried", "Time with no hazard"))
+```
+
+| Risk group | Band | At risk at start | Observed | Expected | Expected / observed | Observed rate | Predicted rate | Time carried | Time with no hazard |
+|:---|:---|---:|---:|---:|---:|---:|---:|:---|:---|
+| Group 1 (lowest) | 0 to 0.0794 | 34 | 0 | 2.1 | 2.11 | 0.00 | 1.04 | 0% | 0% |
+| Group 1 (lowest) | 0.0794 and after | 34 | 26 | 30.2 | 1.16 | 2.61 | 3.04 | 22% | 0% |
+| Group 2 | 0 to 0.0794 | 34 | 5 | 4.0 | 0.80 | 2.50 | 2.00 | 3% | 0% |
+| Group 2 | 0.0794 and after | 29 | 28 | 27.1 | 0.97 | 4.52 | 4.38 | 31% | 0% |
+| Group 3 | 0 to 0.0794 | 34 | 4 | 5.2 | 1.30 | 2.05 | 2.67 | 3% | 0% |
+| Group 3 | 0.0794 and after | 29 | 23 | 24.8 | 1.08 | 4.53 | 4.88 | 16% | 0% |
+| Group 4 (highest) | 0 to 0.0794 | 34 | 21 | 10.8 | 0.51 | 20.40 | 10.50 | 13% | 0% |
+| Group 4 (highest) | 0.0794 and after | 11 | 10 | 9.3 | 0.93 | 4.69 | 4.37 | 37% | 0% |
+
+Table 3: Observed and expected deaths by risk group and follow-up band
+
+Code
+
+``` r
+# Flags counts small enough to point to one patient: deaths by band, the deaths and patients the check leaves
+# out, and the numbers at risk. It changes no number.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(oe$bands$observed, "Observed"),
+  hvtiRtemplates:::.identifiability_counts(oe$deaths_before_landmark, "deaths at or before the first grid time"),
+  hvtiRtemplates:::.identifiability_counts(c(oe$deaths_unranked, oe$n_unranked - oe$deaths_unranked),
+                                           "patients at risk but not ranked"),
+  hvtiRtemplates:::.identifiability_counts(oe$bands$at_risk, "At risk at start", check = "at_risk")
+)))
+```
+
+WarningBefore this goes in a manuscript
+
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 1 cell of `Observed` holds fewer than 5 patients. A count that small
+  lets a reader who knows one patient’s details find that patient in the
+  table. Combine levels so each cell holds 5 or more, or decide that the
+  count can be shown.
+
 ## Hazard curves
 
 Code
@@ -272,7 +482,7 @@ save_figure(.fig, "rhf-explain-hazard")
 
 ![](assets/d84cabbcf6be2393622333db987140fc.png)
 
-Figure 3: Out-of-bag predicted hazard over follow-up for a random sample
+Figure 6: Out-of-bag predicted hazard over follow-up for a random sample
 of patients, one line per patient.
 
 Code
@@ -286,17 +496,27 @@ save_figure(.fig, "rhf-explain-chf")
 
 ![](assets/d38cd6ce48d3018b4b1da6a8295a3141.png)
 
-Figure 4: Out-of-bag predicted cumulative hazard over follow-up for the
+Figure 7: Out-of-bag predicted cumulative hazard over follow-up for the
 same patients, one line per patient.
 
-**These paths are not calibrated probabilities.** No check has yet
-compared the survival implied by a forest’s predicted hazard with what
-happened to the patients. On the first real study it looked badly off:
-patients who did not die had path survival near 0.1, because the
-predicted hazard spiked to 3 to 10 per year along their paths. Until a
-calibration check is done, read a path as relative risk along follow-up,
-higher or lower than another patient’s and when, and do not quote a
-survival probability from it.
+**These paths are not calibrated probabilities.** A calibration check on
+a real waitlist forest (randomForestRHF 2.1.0, the default time grid of
+10 deaths per segment, a tuned tree size) compared out-of-bag expected
+deaths with observed deaths, scoring the stretch each patient leaves in
+as *Observed against expected* does. The two agreed within about 10%
+over the first year. After it, where segments are wide and deaths
+sparse, the forest expected 1.7 times the deaths observed in the second
+year and 2.5 times after. In mid follow-up a few patients with extreme
+spikes in predicted hazard carried much of the excess. Coarser late
+segments or smaller trees, checked before that stretch was scored, fixed
+the late years only by under-predicting early follow-up or by lowering
+time-dependent AUC. Ranking held up throughout (out-of-bag iAUC stayed
+good), so use the forest for ranking and importance. To check this
+forest, read *Observed against expected* above: it sums hazard times
+time at risk over the patients in fixed follow-up bands and sets each
+sum beside the deaths observed. Read a path as relative risk along
+follow-up, higher or lower than another patient’s and when, and do not
+quote a survival probability from it.
 
 ## Importance
 
@@ -332,7 +552,7 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 
 ![](assets/c22154588980f70805c74130fb086a16.png)
 
-Figure 5: VarPro importance of each predictor at points across
+Figure 8: VarPro importance of each predictor at points across
 follow-up.
 
 Code
@@ -384,7 +604,7 @@ as.data.frame(imp)
     19 1.58222842 0.993510214     34     383 0.00000000
     17 1.58222842 0.993510214     34     383 0.00000000
 
-Table 3: VarPro importance of each predictor at each point of follow-up
+Table 4: VarPro importance of each predictor at each point of follow-up
 
 **NA means untested, not unimportant.** A predictor gets NA when no rule
 in the cache split on it, and a larger cache (`MAX_RULES_TREE`,
@@ -459,7 +679,7 @@ if (length(PD_VARS)) {
 }
 ```
 
-Table 4: Exposure at each importance point: patients at risk,
+Table 5: Exposure at each importance point: patients at risk,
 patient-time (in the units of the fit’s interval columns) and deaths, by
 value for a 0/1 or factor predictor
 
@@ -524,23 +744,24 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:53:52 EST |
-|  | Ended | 2026-12-11 15:53:54 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-16 11:22:04 EST |
+|  | Ended | 2026-12-16 11:22:10 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
+| Identifiability | small: `Observed` | 1 |
 | Job | File | rhf.explain.event.rhf.qmd |
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `intervals` | Version file | intervals_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `intervals` | Version file | intervals_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-11 15:53:43 -0500, data intervals_20261211.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-16 11:21:49 -0500, data intervals_20261216.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, hvtiPlotR 2.8.28 |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

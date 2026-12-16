@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:26
+2026-12-16 10:34
 
 An `hs` job turns the risk-factor model an `hm` job fitted into
 **predictions for individual patients**, and sets those against the
@@ -93,7 +93,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.5
+hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -201,7 +201,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261211.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -649,9 +649,9 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:26:20 EST |
-|  | Ended | 2026-12-11 15:26:22 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-16 10:34:15 EST |
+|  | Ended | 2026-12-16 10:34:17 EST |
+|  | Duration | 3 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -659,20 +659,20 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 |  | Template | hs.setup |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Dataset `imputed_mi` | Version file | imputed_mi_20261211.parquet |
-|  | Version date | 2026-12-11 |
+| Dataset `imputed_mi` | Version file | imputed_mi_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | imputed_mi.rds |
 |  | sha256 | d1ff79f80c6e |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-11 15:24:52 -0500, data imputed_mean_20261211.parquet, imputed_mi_20261211.parquet |
+|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-16 10:32:00 -0500, data imputed_mean_20261216.parquet, imputed_mi_20261216.parquet |
 | Reproducibility | renv | not active |
-|  | Packages | TemporalHazard 1.4.1, hvtiRutilities 1.5.32, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.28 |
+|  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.29 |

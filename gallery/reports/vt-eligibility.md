@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:55
+2026-12-16 11:24
 
 Gallery job on the synthetic cohort: which patients mitral repair and
 replacement can each speak for.
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -299,7 +299,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1811,9 +1811,9 @@ rm(.id_map)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:55:18 EST |
-|  | Ended | 2026-12-11 15:55:23 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-16 11:24:42 EST |
+|  | Ended | 2026-12-16 11:24:52 EST |
+|  | Duration | 10 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1823,9 +1823,9 @@ rm(.id_map)
 |  | Template | vt.eligibility |
 |  | Subject | eligible |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1833,4 +1833,4 @@ rm(.id_map)
 |  | Manifest | current |
 | Reproducibility | Seed | 1024 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, cluster 2.1.8.3, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.28, hvtiRutilities 1.5.32 |
+|  | Packages | randomForestSRC 3.10.0, cluster 2.1.8.3, hvtiRpropensity 1.0.0, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

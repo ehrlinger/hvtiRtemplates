@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:30
+2026-12-16 10:39
 
 Fits a linear mixed model to a continuous response measured repeatedly
 on each patient, as PROC MIXED did with a REPEATED or RANDOM statement,
@@ -34,8 +34,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `echo` `echo_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 Code
 
@@ -62,6 +62,7 @@ DATASET <- "echo"
 ANALYSIS_SET <- NULL
 # Demo: a filter on the rows, e.g. WHERE <- quote(echo_type == "TTE"), or NULL.
 WHERE <- NULL
+# MIGRATE-BEGIN: mm-model
 # Demo: the identifier of the unit this job counts, one column. Usually the patient, "ccfid".
 # Where a patient enters the study once per operation, name the study's "ccfidu" (the ccfid and
 # operation date together), so each operation is its own unit. If the data has no "ccfid" column,
@@ -123,6 +124,7 @@ PREDICT_AT <- list(list(age = 60, female = 0, hx_chf = 0), list(age = 60, female
 # Demo: the times to predict at, or NULL for 50 points over the observed range.
 PREDICT_TIMES <- NULL
 IMPUTATION <- NULL                          # Demo: must stay NULL; this job does not pool imputations yet.
+# MIGRATE-END: mm-model
 ```
 
 Code
@@ -153,7 +155,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261211.parquet) |
+| Source              | dataset `echo` (echo_20261216.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -551,8 +553,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 
 | Group           | Item           | Value                               |
 |:----------------|:---------------|:------------------------------------|
-| Run             | Started        | 2026-12-11 15:30:15 EST             |
-|                 | Ended          | 2026-12-11 15:30:16 EST             |
+| Run             | Started        | 2026-12-16 10:39:57 EST             |
+|                 | Ended          | 2026-12-16 10:39:57 EST             |
 |                 | Duration       | 1 s                                 |
 |                 | Status         | final                               |
 |                 | Rendered by    | gallery                             |
@@ -561,13 +563,13 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 |                 | Template       | mm                                  |
 |                 | Subject        | lvef                                |
 |                 | Type           | mixed                               |
-|                 | hvtiRtemplates | 1.7.5                               |
-| Dataset `echo`  | Version file   | echo_20261211.parquet               |
-|                 | Version date   | 2026-12-11                          |
+|                 | hvtiRtemplates | 1.7.6                               |
+| Dataset `echo`  | Version file   | echo_20261216.parquet               |
+|                 | Version date   | 2026-12-16                          |
 |                 | Source file    | echo.rds                            |
 |                 | Rows kept      | 1,180 rows on 300 patients          |
 |                 | WHERE          | none                                |
 |                 | sha256         | 96a19e865571                        |
 |                 | Manifest       | current                             |
 | Reproducibility | renv           | not active                          |
-|                 | Packages       | nlme 3.1-172, hvtiRutilities 1.5.32 |
+|                 | Packages       | nlme 3.1-172, hvtiRutilities 1.5.33 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-11 15:53
+2026-12-16 11:21
 
 Gallery job on the synthetic cohort: how the nine preoperative
 predictors the rf fits grow on depend on each other, with no outcome
@@ -92,8 +92,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261211.parquet`, dated 2026-12-11 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.5
+**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.6
 
 ## Study choices
 
@@ -304,7 +304,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261211.parquet) |
+| Source              | dataset `built` (built_20261216.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -924,9 +924,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-11 15:36:36 EST |
-|  | Ended | 2026-12-11 15:53:29 EST |
-|  | Duration | 16 min 53 s |
+| Run | Started | 2026-12-16 10:48:36 EST |
+|  | Ended | 2026-12-16 11:21:34 EST |
+|  | Duration | 32 min 58 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -934,9 +934,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Template | vp.dependence |
 |  | Subject | preop |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.5 |
-| Dataset `built` | Version file | built_20261211.parquet |
-|  | Version date | 2026-12-11 |
+|  | hvtiRtemplates | 1.7.6 |
+| Dataset `built` | Version file | built_20261216.parquet |
+|  | Version date | 2026-12-16 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -944,4 +944,4 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.32, ggraph 2.2.2, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, ggraph 2.2.2, randomForestSRC 3.10.0 |
