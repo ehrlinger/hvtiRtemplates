@@ -156,8 +156,42 @@ test_that("theta0 <- \"curve\" falls back to the neutral start, with a warning, 
   skip_on_cran()
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  env <- hz_fit_run("edit-start", choices = list(WEIGHT = "dead"))
+  env <- hz_fit_run("start-curve-read", choices = list(WEIGHT = "dead"))
   expect_true(any(grepl("START, WEIGHT or CASE_WEIGHT set", env$.warnings)))
   expect_null(env$start_reading)
   expect_identical(env$theta0_specified, hvtiRtemplates:::.hm_model_start(env$phases)[env$theta_names])
+})
+
+test_that("theta0 <- \"curve\" falls back when the reading cannot become a theta0 for these phases (#843)", {
+  skip_on_cran()
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  # Two early phases pass tbl-phases, but a reading has one MUE and cannot choose between them.
+  phases <- list(early = hzr_phase("cdf", t_half = 0.2, nu = 1, m = 1),
+                 early2 = hzr_phase("cdf", t_half = 2, nu = 1, m = 1),
+                 constant = hzr_phase("constant"))
+  env <- hz_fit_run("start-curve-read", choices = list(phases = phases))
+  expect_true(any(grepl("more than one early phase.*neutral start", env$.warnings)))
+  expect_null(env$start_reading)
+  expect_identical(env$theta0_specified, hvtiRtemplates:::.hm_model_start(env$phases)[env$theta_names])
+})
+
+test_that("theta0 <- \"curve\" reads no curve when events at a time of zero make the response interval-censored (#843)", {
+  skip_on_cran()
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  # The reviewer's case: the first 16 observed events moved to a time of zero, fitted on (0, ONE_DAY] by default.
+  data <- hazard_data()
+  data$iv_dead[which(data$dead == 1)[1:16]] <- 0
+  # hz_fit_run() counts the cohort itself, and cohort_counts() flags the zero times, as it should.
+  expect_warning(env <- hz_fit_run("start-curve-read", data = data), "zero value")
+  expect_true(all(c("lo", "hi") %in% names(env$resp)))
+  expect_true(any(grepl("interval-censored.*neutral start", env$.warnings)))
+  expect_null(env$start_reading)
+  expect_identical(env$theta0_specified, hvtiRtemplates:::.hm_model_start(env$phases)[env$theta_names])
+  # One such event is enough.
+  data <- hazard_data()
+  data$iv_dead[which(data$dead == 1)[1]] <- 0
+  expect_warning(env <- hz_fit_run("start-curve-read", data = data), "zero value")
+  expect_null(env$start_reading)
 })

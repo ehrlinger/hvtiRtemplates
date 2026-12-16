@@ -138,7 +138,7 @@ hz_fit_run <- function(last = "noconserve", data = hazard_data(), choices = list
   root <- hazard_study(data, .local_envir = .local_envir)
   cc <- hvtiRutilities::cohort_counts(data, event_col = "dead", time_col = "iv_dead")
   env <- hazard_env(root)
-  labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+  labels <- c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "start-curve-read", "guard",
               "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve")
   warned <- character(0)
   withCallingHandlers(
@@ -200,7 +200,8 @@ hazard_chain_run <- function(root, data, hm_env = globalenv(), hs_choices = list
     hazard_run("ac", c("set", "edit-study-choices"), env, list(EXPECTED = expected))
     hazard_run("ac", c("tbl-data", "tbl-cohort", "km-helpers", "tbl-km-overall"), env)
     hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected))
-    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+                       "start-curve-read", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                        "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), hm_env, list(DECILE_TIME = 3))
@@ -264,7 +265,8 @@ concordance_fit <- function(root, data, groups = c("a", "b"), .local_envir = par
     suppressWarnings(utils::capture.output({
       hazard_run("hz", c("set", "edit-study-choices"), env,
                  list(EXPECTED = expected, WHERE = where, SUBJECT = "dead", TYPE = g))
-      hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+      hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+                         "start-curve-read", "guard",
                          "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                          "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
       hazard_run("hm", c("set", "edit-study-choices"), env, list(DECILE_TIME = 3, SUBJECT = "dead", TYPE = g))
@@ -406,7 +408,7 @@ start_stop_hm <- function(root, env, data) {
     hazard_run("hz", c("set", "edit-study-choices"), env,
                c(list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)),
                  start_stop_choices))
-    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "start-curve-read",
                        "guard", "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                        "tbl-conservation-binding", "estimates", "tbl-estimates", "fig-fit", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), env)
@@ -430,7 +432,8 @@ hm_runner_estate <- function(.local_envir = parent.frame(), data = hazard_data()
   suppressWarnings(utils::capture.output({
     hazard_run("hz", c("set", "edit-study-choices"), env,
                c(list(EXPECTED = list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)), choices))
-    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+                       "start-curve-read", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                        "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
   }))
@@ -538,7 +541,8 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
   list2env(as.list(hazard_env(root), all.names = TRUE), envir = env)
   out <- suppressWarnings(utils::capture.output({
     hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected, WHERE = quote(group == "a")))
-    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check", "guard",
+    hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
+                       "start-curve-read", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
                        "tbl-conservation-binding", "estimates", "tbl-estimates", "save"), env)
     hazard_run("hm", c("set", "edit-study-choices"), env, list(DECILE_TIME = 3, IMPUTED = imputed))
