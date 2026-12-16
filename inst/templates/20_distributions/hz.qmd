@@ -795,9 +795,11 @@ if (!identical(as.integer(n_fitted), as.integer(cc$n_events))) {
 # fit, so it is read only when that response is one row per patient with every
 # event exact: not start/stop rows, not weighted, not interval-censored, which
 # includes an event at a time of zero fitted on (0, ONE_DAY]. Reading the curve
-# and mapping it to the phases are one step: if the curve cannot be read for
-# these phases, the fits keep the neutral start, and the warning says why. Any
-# other error, a malformed `phases` say, is a mistake to fix and still stops.
+# and mapping it to the phases are one step, and two things send it to the
+# neutral start, with a warning saying which: a curve too sparse or flat to
+# read, and phases the reading cannot fill, such as two early phases, whose
+# values it cannot tell apart. Any other error, a malformed `phases` say, is a
+# mistake to fix and still stops.
 if (start_from_curve) {
   .neutral <- " The fits start from the neutral start theta0 <- NULL gives instead; write theta0 with hz_theta() to choose one."
   .why <- if (!is.null(START) || !is.null(WEIGHT) || !is.null(CASE_WEIGHT)) {
@@ -832,8 +834,9 @@ if (start_from_curve) {
 
 ```{r}
 #| label: fig-start-curve
-#| fig-cap: "The cumulative hazard the start was read from (steps), the straight edge through its later points (solid),
-#|   MUE where that edge meets the axis and MUE / 2, whose time is THALF (dashed)."
+#| fig-cap: "The cumulative hazard the start was read from (steps), the straight edge through its later points (solid)
+#|   with its slope, the knot where the early rise blends into that edge (point), MUE where the edge meets the axis
+#|   and MUE / 2 (dashed), and THALF, the time the curve reaches MUE / 2 (dotted)."
 # Only with theta0 <- "curve". The steps are Nelson-Aalen, the tail with under
 # 10% of the cohort at risk left out. A straight edge that misses the later
 # steps, or an MUE line far from where the steep early rise levels off, is a
@@ -841,9 +844,20 @@ if (start_from_curve) {
 if (!is.null(start_reading)) {
   .v <- start_reading$values
   .line <- if (start_reading$shape == "rising") "three" else "two"
+  .fit <- start_reading[[.line]]
+  # The knot after the early rise: the first, or for a rising reading the first
+  # of two, where the line the slope is read from begins.
+  .knot <- data.frame(time = .fit$knots[[1L]], cumhaz = .fit$knots[[1L]] * .fit$slopes[[1L]])
+  .slope_end <- if (start_reading$shape == "rising") .fit$knots[[2L]] else max(start_reading$grid$time)
+  .slope_end_y <- stats::approx(start_reading$grid$time, start_reading$grid[[.line]], xout = .slope_end, rule = 2)$y
   .fig <- ggplot2::ggplot(start_reading$grid, ggplot2::aes(x = .data$time)) +
     ggplot2::geom_step(data = start_reading$curve, ggplot2::aes(y = .data$cumhaz)) +
-    ggplot2::geom_line(ggplot2::aes(y = .data[[.line]]))
+    ggplot2::geom_line(ggplot2::aes(y = .data[[.line]])) +
+    ggplot2::geom_point(data = .knot, ggplot2::aes(y = .data$cumhaz), size = 2.5) +
+    # The label ends where the segment the slope is read from ends: the second
+    # knot of a rising reading, whose last segment is the late rise, else the edge's end.
+    ggplot2::annotate("text", x = .slope_end, y = .slope_end_y, label = paste("slope", signif(.v[["slope"]], 3)),
+                      hjust = 1, vjust = -0.8)
   if (!is.na(.v[["MUE"]])) {
     .fig <- .fig +
       ggplot2::geom_hline(yintercept = .v[["MUE"]] * c(1, 0.5), linetype = "dashed") +

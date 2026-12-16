@@ -87,8 +87,9 @@
 #   "two"      - an early phase and one later phase, the usual case.
 # `two` and `three` are .hz_curve_fit() results with 1 and 2 knots: `knots`,
 # `slopes` (one per segment), `sse` and `intercept` (MUE off the line after the
-# first knot).
-.hz_curve_shape <- function(two, three) {
+# first knot). `t_max` is the end of the grid read, so a knot can be judged as a
+# share of the follow-up read.
+.hz_curve_shape <- function(two, three, t_max) {
   # The rule, measured 2026-12-15 on ten draws of 800
   # per simulated case, censored on (0, 120):
   #                    2-seg knot / t_max   3-seg SSE / 2-seg SSE   3-seg late / mid slope
@@ -108,7 +109,13 @@
   #   early + const                              25.9 to 49.1
   #   slow early (THALF 0.5 of 8, 2 of 50)       9.4 to 15.5
   #   avc                                        330
-  # so there is an early phase when the first segment climbs 4 times as fast.
+  # so there is an early phase when the first segment climbs 4 times as fast,
+  # AND its knot is in the first half of the window. The bend alone read a flat
+  # Nelson-Aalen tail as an early phase at small n or heavy censoring (n = 200,
+  # constant hazard: seed 1006 put the knot at 71.6 of 89.5, MUE 0.64, and the
+  # fit converged lower than from the neutral start). On a 50-seed grid every
+  # such false positive had its knot past half the window, and every true early
+  # phase, slow ones included, had it at or before 0.22 of it (re-review of #843).
   # Rising must be decided before no_early: on 5 of 10 rising draws the 2-seg
   # fit put its knot on the late rise and read a negative MUE.
   # Two early + const draws (SSE ratio 0.11 and 0.15, slope ratio 2.2 and 2.4)
@@ -124,7 +131,9 @@
   # Written as a product, not a ratio: a flat middle segment would make the ratio 0 / 0.
   mid <- three$slopes[[2L]]
   if (three$sse < 0.2 * two$sse && mid > 0 && three$slopes[[3L]] > 1.5 * mid && three$intercept > 0) return("rising")
-  if (two$slopes[[1L]] < 4 * two$slopes[[2L]] || two$intercept <= 0) return("no_early")
+  if (two$slopes[[1L]] < 4 * two$slopes[[2L]] || two$knots[[1L]] > 0.5 * t_max || two$intercept <= 0) {
+    return("no_early")
+  }
   "two"
 }
 
@@ -149,7 +158,7 @@
   h <- c(0, curve$cumhaz)[findInterval(g, curve$time) + 1L]
   two <- .hz_curve_fit(g, h, 1L)
   three <- .hz_curve_fit(g, h, 2L)
-  shape <- .hz_curve_shape(two, three)
+  shape <- .hz_curve_shape(two, three, max(g))
   pick <- if (shape == "rising") three else two
   mue <- if (shape == "no_early") NA_real_ else pick$intercept
   # With no early phase the later rate is the slope of the whole curve through the origin.
@@ -212,8 +221,12 @@
     carries <- if ("constant" %in% kinds) v[["late_excess"]] else v[["slope"]] * v[["t_end"]]
     p <- phases[[which(kinds == "late")]]
     g3 <- TemporalHazard::hzr_decompos_g3(v[["t_end"]], tau = p$tau, gamma = p$gamma, alpha = p$alpha, eta = p$eta)$G3
-    out$MUL <- if (isTRUE(carries > 0) && isTRUE(g3 > 0)) carries / g3 else 0.1
-    if (!(isTRUE(carries > 0) && isTRUE(g3 > 0))) neutral <- c(neutral, "MUL")
+    # G3 can overflow (alpha = 0 at a long window), and carries / Inf is 0,
+    # which hz_theta() refuses: only a finite, positive MUL is read.
+    mul <- carries / g3
+    read <- isTRUE(is.finite(mul) && mul > 0)
+    out$MUL <- if (read) mul else 0.1
+    if (!read) neutral <- c(neutral, "MUL")
   }
   # The values that are hazard()'s neutral 0.1 rather than read off the curve.
   attr(out, "neutral") <- neutral

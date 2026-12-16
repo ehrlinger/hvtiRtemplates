@@ -86,7 +86,7 @@ test_that("a curve with no rise after the early phase is refused with its own me
 
 test_that("a flat middle and late segment do not stop the shape rule on 0 / 0", {
   fit <- function(slopes, sse) list(slopes = slopes, sse = sse, intercept = 0.1, knots = c(1, 5))
-  expect_identical(hvtiRtemplates:::.hz_curve_shape(fit(c(0.1, 0), 1), fit(c(0.1, 0, 0), 0.01)), "two")
+  expect_identical(hvtiRtemplates:::.hz_curve_shape(fit(c(0.1, 0), 1), fit(c(0.1, 0, 0), 0.01), 60), "two")
 })
 
 test_that("too few events, or a missing time, is refused rather than read", {
@@ -170,6 +170,29 @@ test_that("only a curve the reading cannot serve is a fallback; any other error 
   # A malformed phases object is a mistake, and must not be hidden behind the neutral start.
   expect_error(hvtiRtemplates:::.hz_curve_theta(r, list(early = "cdf")))
   expect_false(unreadable(hvtiRtemplates:::.hz_curve_theta(r, list(early = "cdf"))))
+})
+
+test_that("a flat tail at small n is not read as an early phase (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  # The re-review's cases: a constant hazard, n = 200, censored on (0, 120).
+  # The bend rule alone read each as two phases, with the knot past half the window.
+  for (seed in c(1006, 1015, 1027)) {
+    s <- sim_cumhaz(200, function(t) 0.01 * t, seed = seed)
+    r <- hvtiRtemplates:::.hz_cumhaz_starts(s$time, s$event)
+    expect_identical(r$shape, "no_early")
+  }
+})
+
+test_that("a late phase whose G3 overflows starts at the neutral 0.1, not MUL = 0 (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  early <- TemporalHazard::hzr_phase("cdf", t_half = 1, nu = 1, m = 1)
+  late <- TemporalHazard::hzr_phase("g3", tau = 1, gamma = 1, alpha = 0, eta = 1, fixed = c("tau", "gamma", "alpha"))
+  phases <- list(early = early, constant = TemporalHazard::hzr_phase("constant"), late = late)
+  rr <- list(shape = "rising", values = c(MUE = 0.1, THALF = 0.2, slope = 0.002, late_excess = 0.05, t_end = 800))
+  args <- hvtiRtemplates:::.hz_curve_theta(rr, phases)
+  expect_identical(args$MUL, 0.1)
+  expect_true("MUL" %in% attr(args, "neutral"))
+  expect_no_error(do.call(hvtiRtemplates::hz_theta, c(list(phases), args)))
 })
 
 test_that("a slow early phase still reads as an early phase (#843)", {
