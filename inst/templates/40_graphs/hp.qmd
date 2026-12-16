@@ -413,29 +413,19 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 ## Predictions
 
 Two settings must be right or every number below is wrong. Both were decoded
-from the SAS `HAZPRED` source during parity work rather than guessed, and
-**neither errors when wrong**.
+from the SAS `HAZPRED` source, and **neither errors when wrong**.
 
-- **`CLEVEL` defaults to `0.68268948`**, which is one standard deviation, *not*
-  95%. It is exactly `pnorm(1) - pnorm(-1)`. The published papers say so:
-  *"Uncertainty is expressed by 68% confidence limits equivalent to ±1 standard
-  error."*
+- **`CLEVEL` defaults to `0.68268948`**, one standard error, `pnorm(1) - pnorm(-1)`,
+  *not* 95%.
 - **Survival confidence limits are formed on the `logit` scale.**
-  `predict.hazard()` defaults to `"log-log"`, the `survfit` standard, so
-  `conf.type = "logit"` must be passed explicitly. Omitting it does not error;
-  it silently shifts every confidence limit.
+  `predict.hazard()` defaults to `"log-log"`, so `conf.type = "logit"` must be
+  passed explicitly.
 
-⚠️ **`%kaplan` uses the same ±1 SE convention**: its `T_ALPHA` is `1`, so the
-`CL_LOWER`/`CL_UPPER` in the `ac` life table are also a ~68% band. That matters
-most in *this* job, because this is where both bands are drawn on one figure.
+⚠️ **`%kaplan` uses the same ±1 SE convention** (`T_ALPHA` is `1`), so the `ac`
+life table's limits are also a ~68% band. Both bands on the figure are ~68%; on
+the same fit a 95% band is **1.97× the width**.
 
-The figure is internally consistent: both bands are ~68%. But a reader who
-takes either for a 95% interval is reading one **roughly half as wide as they
-think**, and that is measured rather than rhetorical: on the same fit and the
-same grid, the 95% band is **1.97× the width** of the SAS-default band.
-
-**Label the coverage wherever these numbers are published.** A default that is
-right and unlabeled is one citation away from being wrong.
+**Label the coverage wherever these numbers are published.**
 
 ```{r}
 #| label: predict
@@ -486,19 +476,10 @@ knitr::kable(nomogram_pct)
 
 ### What these confidence limits are worth
 
-The `hz` fit runs against a **near-singular Hessian** (check its `rcond` in the
-`hz` report). That makes the *marginal* standard errors on weakly identified
-shape parameters unstable; in parity work they differed from SAS by 1.25× to
-5.1×.
-
-The confidence limits here nevertheless agreed with SAS to within 0.2%–5% across
-every grid point, computed from that same covariance matrix.
-
-Both hold at once because `se(S(t))² = gᵀVg` for the gradient `g` of survival
-with respect to the parameters. The marginal variances on the diagonal of `V`
-can differ substantially while that quadratic form agrees, if the two matrices
-carry compensating correlations, which is exactly what a near-singular problem
-produces.
+Under the `hz` fit's **near-singular Hessian** (its `rcond` in the `hz`
+report), the shape standard errors differed from SAS by 1.25× to 5.1× in parity
+work, while the confidence limits here agreed to within 0.2%–5% at every grid
+point. The method article explains why.
 
 **So the survival band is the trustworthy output of this pipeline, and the
 per-parameter standard errors in the `hz` report are not.** State that wherever

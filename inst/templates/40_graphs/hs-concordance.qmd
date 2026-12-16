@@ -616,47 +616,32 @@ knitr::kable(summary_tbl, row.names = FALSE, digits = 4)
 
 ## Observed against expected
 
-Two curves give no p-value. This section gives one: for each model and each group
-received, the **deaths observed** against the **deaths the model expects** for
-those same patients, each followed for as long as they actually were. A
-patient's expected deaths are the model's cumulative hazard at that patient's
-own follow-up, and the group's are their sum, E. The ratio O/E, its exact
-Poisson interval and the chi-squared test of O against E are the one-sample
-log-rank test (Breslow 1975; Finkelstein, Muzikansky and Schoenfeld 2003).
+For each model and each group received, the **deaths observed**, O, against the
+**deaths the model expects**, E, the sum of each patient's cumulative hazard at
+their own follow-up: O/E, its exact Poisson interval and the one-sample log-rank
+test (Breslow 1975; Finkelstein, Muzikansky and Schoenfeld 2003). The method
+article says when the test can be read.
 
 Five things to say beside the result:
 
 - **A test needs a model fitted on other patients, and only you can confirm
-  that.** O and E are never independent: both run over each patient's own
-  follow-up, which ends at their death when there is one. The test rests
-  instead on O - E against a fixed reference, and a model estimated from the
-  same deaths it is tested against is not fixed: it has learned those deaths,
-  E is pulled toward O, the fit looks better than it is, and the p-value has
-  no valid reference distribution. No
-  saved model carries a patient identifier, so this job cannot prove which
-  patients fitted it. A cell therefore gets an interval and a p-value only
-  when its model is named in `INDEPENDENT`, your statement from the study's
-  own records that the patients who fitted it are not this group's, AND no row
-  of the group matches a row of the model's fitted data. Every other cell shows
-  O, E and O/E as a description, with no inference, and says why.
-- **Matching rows are a warning, not an identification.** `in_fit` counts the
-  group's rows whose covariates, follow-up and event equal a row the model was
-  fitted on. Two patients can share those values, and a re-extracted dataset
-  can differ in a decimal, so a match is a reason to withhold the test, never
-  proof of who the patients are, and no match is no proof of independence.
-- **The model's own uncertainty is not in the test.** E is treated as fixed
-  even for an independent model. When it was fitted on a cohort much larger
-  than this one that is a small omission; with cohorts of similar size the
-  p-value is optimistic. Adding it waits on TemporalHazard#731.
-- **Follow-up stops at `TAU`.** Past the last time a model has data for, its
-  expectation is its parametric form running on, so deaths and expectations
-  are both counted to `TAU` and no further, and the figures stop there too.
-- **A large p-value is not evidence of agreement.** The test asks whether the
-  deaths depart from the model's expectation by more than chance allows. It
-  does not measure agreement. A small group, or one with few deaths, rarely
-  rejects even a poorly calibrated model, so read O/E and its interval for how
-  close the model is, and a nonsignificant result only as no detected
-  departure.
+  that.** A model fitted on the same deaths has learned them, and its p-value
+  has no valid reference. A cell gets an interval and a p-value only when its
+  model is named in `INDEPENDENT` AND no row of the group matches a row of the
+  model's fitted data; every other cell shows O, E and O/E, with no inference,
+  and says why.
+- **Matching rows are a warning, not an identification.** `in_fit` counts rows
+  equal to a fitted row; a match withholds the test, and no match is no proof
+  of independence.
+- **The model's own uncertainty is not in the test.** E is treated as fixed, so
+  with cohorts of similar size the p-value is optimistic. Adding it waits on
+  TemporalHazard#731.
+- **Follow-up stops at `TAU`.** Deaths and expectations are both counted to
+  `TAU` and no further, and the figures stop there too.
+- **A large p-value is not evidence of agreement.** A small group, or one with
+  few deaths, rarely rejects even a poorly calibrated model: read O/E and its
+  interval for how close the model is, and a nonsignificant result only as no
+  detected departure.
 
 ```{r}
 #| label: oe
@@ -740,9 +725,7 @@ survival, over a grid to `TAU`, set against the Kaplan-Meier estimate of the
 same patients, with the test above in each panel's title. The band around the
 average curve is the one `BAND` names, and its label says what it is: neither
 choice is the confidence interval of the mean curve, which waits on
-TemporalHazard#731. The average of the patients' limits is not a bound on that
-interval either: the limits are formed on the logit scale, and averaging them
-after transforming back can fall inside the mean curve's own interval. ⚠️ With
+TemporalHazard#731, nor a bound on it. ⚠️ With
 `limits_mean` the patients' limits are `CLEVEL`'s **68%**; the Kaplan-Meier band
 is **95%**.
 Both curves stop at `TAU`, where the test stops counting.
