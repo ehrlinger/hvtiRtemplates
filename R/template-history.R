@@ -4,8 +4,10 @@
 # .history_from_states(); nothing at run time touches git. See
 # dev/specs/2026-10-22-upgrade-job-merge-design.md, decisions 2 and 3.
 
-# `states` is one list(version, date, files) per first-parent commit, with
-# `files` a named list of each template's raw bytes by its path. Every commit
+# `states` is one list(version, date, files) per commit build.R reads: HEAD's
+# first-parent commits and, on a bump branch that merged main, main's own
+# first-parent commits up to the merge (.history_walk()). Each state's
+# `files` is a named list of each template's raw bytes by its path. Every commit
 # counts, not only those that touch a template: a bump commit that changes none
 # still maps their texts to the new version, which a job scaffolded just after
 # it stamps. Each text is stored once, by its SHA-256; the index keeps every
@@ -29,6 +31,8 @@
   # The dates are git's ISO 8601 with the committer's offset, -04:00 in summer and -05:00 in winter, so they are
   # compared as times: as strings, 2026-11-01T01:30:00-04:00 sorts after 2026-11-01T01:10:00-05:00, 40 minutes later.
   when <- .iso_time(seen$date)
+  if (anyNA(when)) stop("commit dates that are not ISO 8601: ", paste(unique(seen$date[is.na(when)]), collapse = ", "),
+                        call. = FALSE)
   index$first <- seen$date[tapply(seq_along(key), key, function(i) i[which.min(when[i])])[key[first]]]
   index$last <- seen$date[tapply(seq_along(key), key, function(i) i[which.max(when[i])])[key[first]]]
   rownames(index) <- NULL

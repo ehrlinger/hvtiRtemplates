@@ -28,7 +28,6 @@ test_that("a bump branch that merged main reads main's own commits, so main's te
   on_main <- c("a", "m1", "m2")
   expect_identical(hvtiRtemplates:::.history_walk(order, on_head, on_main), order)
   expect_identical(hvtiRtemplates:::.history_walk(order, on_head), on_head)
-  path <- "inst/templates/20_distributions/hp.qmd"
   states <- list(
     a = state("1.0.0", "2026-10-01", "inst/templates/20_distributions/hp.qmd" = "old"),
     m1 = state("1.0.0", "2026-10-02", "inst/templates/20_distributions/hp.qmd" = "new"),
@@ -65,6 +64,11 @@ test_that("first and last are the earliest and latest times when the offsets dif
   ))
   got <- hvtiRtemplates:::.base_candidates("hp", "1.0.0", NA, history = h, current = NULL)
   expect_identical(vapply(got, function(x) paste(x$lines, collapse = ""), ""), c("a", "b"))
+  # A date that is not ISO 8601 stops the build rather than leaving first and last unordered.
+  expect_error(
+    hvtiRtemplates:::.history_from_states(list(state("1.0.0", "yesterday", "inst/templates/20_distributions/hp.qmd" = "a"))),
+    "not ISO 8601: yesterday"
+  )
 })
 
 test_that("the shipped archive's texts hash to their keys and cover every current template", {
