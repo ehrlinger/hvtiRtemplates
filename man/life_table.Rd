@@ -143,10 +143,15 @@ product-limit estimate. This is \verb{\%KAPLAN} called with
 \code{EVENT + CENSORED} patients. The confidence limits keep \verb{\%KAPLAN}'s
 arithmetic, Greenwood's formula on the weighted counts, so a migrated job
 reproduces the SAS numbers; that formula reads the weights as patients and
-is not a robust variance. A weight of zero counts for nothing, where
-\verb{\%KAPLAN} counted a row with \code{EVENT=0} and \code{RCENSOR=0} as one censored
-patient. A missing, negative or infinite weight on an analyzed row stops.
-The \code{"counts"} attribute still counts patients, and so does
+is not a robust variance. The limits therefore depend on the weights'
+scale: weights summing to fewer than the patients, as an ATM matching
+weight of at most 1 does, widen them, and more narrow them. Fractional
+weights warn once a session to say so. A weight of zero counts for
+nothing: its rows are dropped before the fit, where \verb{\%KAPLAN} counted a
+row with \code{EVENT=0} and \code{RCENSOR=0} as one censored patient. A stratum, or
+a cohort, with no positive weight stops. A missing, negative or infinite
+weight on an analyzed row stops.
+The \code{"counts"} attribute counts the patients with a positive weight, and so does
 \code{life_table_at()}'s \code{n_risk}: a number at risk is read as patients, and
 the small-count check reads it so. The life table's own \code{n_risk} column is
 the weighted risk set, as \verb{\%KAPLAN} printed \code{NUMBER}. \code{life_table_tests()}

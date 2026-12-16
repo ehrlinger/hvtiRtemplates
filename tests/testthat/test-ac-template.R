@@ -4,7 +4,7 @@
 # optional expected counts, and the figures.
 
 ac_chunks <- c("tbl-data", "tbl-cohort", "tbl-event-freq", "tbl-followup", "optional-derive", "tbl-derive-check", "km-helpers",
-               "tbl-km-overall", "tbl-horizons", "km-strata", "km-figures", "fig-km-views", "fig-km-survival",
+               "tbl-km-overall", "weighted-note", "tbl-horizons", "km-strata", "km-figures", "fig-km-views", "fig-km-survival",
                "km-strata-figures")
 
 # The helpers below call the test helpers and testthat, which lintr cannot see from here.
@@ -964,8 +964,18 @@ test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives
   local_child_chunks()
   d <- ac_cohort()
   d$w <- rep(c(0.5, 1.5, 1, 2), length.out = nrow(d))
-  env <- ac_run(d, list(STRATA = "grp", CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
-  expect_identical(env$.warnings, character(0))
+  # The fractional-weight warning comes once a session; verbose, it comes at every call, and is the only one.
+  env <- withr::with_options(list(rlib_warning_verbosity = "verbose"),
+                             ac_run(d, list(STRATA = "grp", CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods")))
+  withr::local_options(rlib_warning_verbosity = "quiet")
+  expect_gt(length(env$.warnings), 0L)
+  expect_true(all(grepl("fractional case weights", env$.warnings, fixed = TRUE)))
+  # The report says what the weighted columns count, the totals say they are weighted, and Methods says what the
+  # limits assume.
+  out <- utils::capture.output(hazard_run("ac", "weighted-note", env))
+  expect_true(any(grepl("each table's weighted total does not match the patient counts", out, fixed = TRUE)))
+  expect_identical(env$with_event_totals(env$km)$time[[nrow(env$km) + 1L]], "Weighted total")
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "the limits read each weight as that many patients", fixed = TRUE)
   weighted <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL)
   expect_equal(env$km, weighted)
   expect_false(isTRUE(all.equal(env$km$survival, life_table(env$ac_data, env$TIME, env$EVENT)$survival)))

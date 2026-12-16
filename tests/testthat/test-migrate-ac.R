@@ -127,6 +127,17 @@ test_that("ac refuses macro variables, STRATIFY expressions and RCENSOR", {
   expect_false(any(grepl("^CASE_WEIGHT <- \"", out$job)))
 })
 
+test_that("ac points the matching-weight shape, EVENT=dead*w and RCENSOR=(1-dead)*w, at CASE_WEIGHT", {
+  out <- ac_migrate(c("data built; set built; wdead=dead*w; wcens=(1-dead)*w; run;",
+                      "%kaplan(in=built, interval=iv_dead, event=wdead, rcensor=wcens);"))
+  # The weighted counts are not a 0/1 event, so the response is not migrated, and the weight is not guessed.
+  expect_true("# EDIT: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX," %in% out$job)
+  expect_false(any(grepl("^EVENT  <- \"wdead\"", out$job)))
+  expect_false(any(grepl("^CASE_WEIGHT <- \"", out$job)))
+  expect_true(any(grepl("set EVENT to the 0/1 indicator and CASE_WEIGHT to the weight",
+                        ac_section(out$report, "Unresolved"), fixed = TRUE)))
+})
+
 test_that("ac ignores a commented-out call and does not read a %KAPLAN variant", {
   out <- ac_migrate(c("/* %kaplan(in=built, interval=iv_x, event=x); */",
                       "%kaplan(in=built, interval=iv_dead, event=dead);",

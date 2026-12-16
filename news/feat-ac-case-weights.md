@@ -13,3 +13,10 @@
   does not guess the weight column, which the SAS source makes in a DATA step.
 * `survival` moves from Suggests to Imports, as `life_table()` now calls it for a weighted table.
   `TemporalHazard` already imported it, so nothing new is installed.
+* With `CASE_WEIGHT`, a patient of weight zero counts for nothing: the life tables drop those rows before the
+  fit, so the hazard and density columns are those of the table without them, and the counts and Methods
+  leave them out. A cohort, or a stratum, with no positive weight stops by name. Fractional weights warn once a
+  session that the confidence limits read each weight as that many patients, so weights summing to fewer than
+  the patients, as an ATM weight does, widen them; the Methods sentence says so too. The life tables' total
+  rows say "Weighted total", and a note says which numbers are weighted and which count patients. A fractional
+  event's advice now matches what `%KAPLAN` counted with `RCENSOR=` left at 0: w on event rows, 1 on censored.

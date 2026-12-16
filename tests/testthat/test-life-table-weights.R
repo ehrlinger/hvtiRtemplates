@@ -1,5 +1,8 @@
 # Case weights in the life table, as %KAPLAN computes them with EVENT=dead*w and RCENSOR=(1-dead)*w.
 
+# The fractional-weight warning comes once a session; its own test turns it on. nolint next: object_usage_linter.
+quiet_weights <- function(env = parent.frame()) withr::local_options(rlib_warning_verbosity = "quiet", .local_envir = env)
+
 lt_weighted_cohort <- function() {
   data.frame(t = c(0.5, 1, 1, 1.5, 2, 2.5, 3, 3, 4, 5),
              dead = c(1, 1, 0, 1, 0, 1, 1, 0, 1, 0),
@@ -7,12 +10,16 @@ lt_weighted_cohort <- function() {
              g = rep(c("a", "b"), 5))
 }
 
-# %KAPLAN's product-limit loop, transcribed from the macro: rows summed by time into EVENT and CENSORED,
-# NUMBER starting at their total and falling by both, Greenwood's product and the logit limits.
+# %KAPLAN's product-limit loop, transcribed from the macro: a row with EVENT=0 and RCENSOR=0 is one censored
+# patient (IF &EVENT=0 AND CENSORED=0 THEN CENSORED=1), rows are summed by time into EVENT and CENSORED,
+# NUMBER starts at their total and falls by both, then Greenwood's product and the logit limits.
 lt_sas_kaplan <- function(d, clevel = 0.68268948) {
-  ev <- tapply(d$dead * d$w, d$t, sum)
-  ce <- tapply((1 - d$dead) * d$w, d$t, sum)
-  number <- sum(d$w)
+  event <- d$dead * d$w
+  censored <- (1 - d$dead) * d$w
+  censored[event == 0 & censored == 0] <- 1
+  ev <- tapply(event, d$t, sum)
+  ce <- tapply(censored, d$t, sum)
+  number <- sum(ev) + sum(ce)
   t_alpha <- stats::qnorm(0.5 + 0.5 * clevel)
   surv <- 1
   var_prod <- 1
@@ -34,6 +41,7 @@ lt_sas_kaplan <- function(d, clevel = 0.68268948) {
 
 test_that("life_table() with case weights reproduces %KAPLAN's weighted arithmetic", {
   skip_if_not_installed("TemporalHazard")
+  quiet_weights()
   d <- lt_weighted_cohort()
   got <- life_table(d, "t", "dead", weight_col = "w")
   want <- lt_sas_kaplan(d)
@@ -45,6 +53,7 @@ test_that("life_table() with case weights reproduces %KAPLAN's weighted arithmet
 
 test_that("unit weights change nothing, and integer weights equal repeated rows", {
   skip_if_not_installed("TemporalHazard")
+  quiet_weights()
   d <- lt_weighted_cohort()
   d$w <- 1
   for (only in c(TRUE, FALSE)) {
@@ -63,6 +72,7 @@ test_that("unit weights change nothing, and integer weights equal repeated rows"
 
 test_that("life_table_at() counts patients at risk, weighted or not", {
   skip_if_not_installed("TemporalHazard")
+  quiet_weights()
   d <- lt_weighted_cohort()
   at <- life_table_at(d, "t", "dead", times = c(0, 2), weight_col = "w")
   # A number at risk is read as patients, and the small-count check reads it so; the life table's own n_risk
@@ -73,6 +83,7 @@ test_that("life_table_at() counts patients at risk, weighted or not", {
 
 test_that("weights refuse the strata tests, a bad weight and an absent column", {
   skip_if_not_installed("TemporalHazard")
+  quiet_weights()
   d <- lt_weighted_cohort()
   expect_error(life_table_tests(d, "t", "dead", "g", weight_col = "w"), "truncated each weight")
   expect_error(life_table(d, "t", "dead", weight_col = "nope"), "must name one column")
@@ -83,4 +94,57 @@ test_that("weights refuse the strata tests, a bad weight and an absent column", 
   expect_error(life_table(d, "t", "dead", weight_col = "w"), "missing, negative or infinite w")
   d$w[[3L]] <- -1
   expect_error(life_table_at(d, "t", "dead", times = 1, weight_col = "w"), "missing, negative or infinite w")
+})
+
+test_that("a weight of zero counts for nothing, where %KAPLAN counted one censored patient", {
+  skip_if_not_installed("TemporalHazard")
+  quiet_weights()
+  d <- lt_weighted_cohort()
+  zero <- rbind(d, data.frame(t = c(0.25, 4.5), dead = c(0, 1), w = 0, g = c("a", "b")))
+  # Dropped before the fit: every column, hazard and density included, is the table without those rows.
+  for (only in c(TRUE, FALSE)) {
+    expect_equal(life_table(zero, "t", "dead", weight_col = "w", strata_col = "g", event_only = only),
+                 life_table(d, "t", "dead", weight_col = "w", strata_col = "g", event_only = only))
+  }
+  expect_equal(life_table_at(zero, "t", "dead", times = c(1, 3), weight_col = "w"),
+               life_table_at(d, "t", "dead", times = c(1, 3), weight_col = "w"))
+  # %KAPLAN counted each zero-weight row as one censored patient, dead or not: at the first event, 0.5, the
+  # row censored at 0.25 has left and the one at 4.5 still adds one patient to the risk set.
+  sas <- lt_sas_kaplan(zero)
+  expect_equal(sas$n_risk, lt_sas_kaplan(rbind(d, transform(zero[11:12, ], dead = 0, w = 1)))$n_risk)
+  expect_equal(sas$n_risk[[1L]], sum(d$w) + 1)
+})
+
+test_that("a cohort or stratum with no positive weight stops", {
+  skip_if_not_installed("TemporalHazard")
+  quiet_weights()
+  d <- lt_weighted_cohort()
+  d$w[d$g == "b"] <- 0
+  expect_error(life_table_at(d, "t", "dead", times = c(1, 2), strata_col = "g", weight_col = "w"),
+               "`w` has no positive weight in stratum `g`: b.", fixed = TRUE)
+  expect_error(life_table(d, "t", "dead", strata_col = "g", weight_col = "w"), "no positive weight in stratum `g`: b")
+  d$w <- 0
+  expect_error(life_table(d, "t", "dead", weight_col = "w"), "`w` has no positive weight in the data.", fixed = TRUE)
+})
+
+test_that("fractional weights warn that the limits read them as patients", {
+  skip_if_not_installed("TemporalHazard")
+  withr::local_options(rlib_warning_verbosity = "verbose")
+  d <- lt_weighted_cohort()
+  expect_warning(got <- life_table(d, "t", "dead", weight_col = "w"), "fractional case weights, summing to 9.9 over 10")
+  # The estimates do not depend on the weights' scale; the limits do, which is what the warning says.
+  d$w <- d$w / 1000
+  expect_warning(small <- life_table(d, "t", "dead", weight_col = "w"), "fractional case weights")
+  expect_equal(small$survival, got$survival)
+  expect_true(all((small$cl_upper - small$cl_lower)[small$survival < 1] > (got$cl_upper - got$cl_lower)[got$survival < 1]))
+  # Whole-number weights are counts of patients, and do not warn.
+  d$w <- 2
+  expect_no_warning(life_table(d, "t", "dead", weight_col = "w"))
+})
+
+test_that("a fractional event's advice matches what %KAPLAN counted with RCENSOR left at 0", {
+  skip_if_not_installed("TemporalHazard")
+  d <- lt_weighted_cohort()
+  d$wdead <- d$dead * d$w
+  expect_error(life_table(d, "t", "wdead"), "the weight is w on event rows and 1 on censored rows", fixed = TRUE)
 })

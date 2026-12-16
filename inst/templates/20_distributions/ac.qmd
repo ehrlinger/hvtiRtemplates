@@ -193,8 +193,9 @@ EVENT  <- "dead"
 # with ESTIMAND <- "ATM". Every patient then counts as its weight, censored or
 # not, as the SAS %KAPLAN jobs that set EVENT=dead*w and RCENSOR=(1-dead)*w
 # counted them; EVENT stays the 0/1 indicator. The limits keep %KAPLAN's
-# arithmetic on the weighted counts. The strata are not tested: those tests
-# count patients.
+# arithmetic on the weighted counts, which reads each weight as that many
+# patients: an ATM weight of at most 1 widens them. The strata are not
+# tested: those tests count patients.
 CASE_WEIGHT <- NULL
 
 # MIGRATE-BEGIN: ac-strata
@@ -596,7 +597,8 @@ as_percent <- function(x) {
 }
 
 # A life table for print, each stratum's rows ending on a row that totals its
-# events, so the sum can be checked against the counts above. Only the events are
+# events, so the sum can be checked against the counts above; with CASE_WEIGHT the
+# total is of weighted events, labelled so, and cannot be. Only the events are
 # totalled: a total of n_censor would not match the censored count on a PEVENT=1
 # table, which leaves out patients censored after the last event. Cells become
 # text so the total row can say "Total"; kable() takes the "align" attribute.
@@ -617,7 +619,7 @@ with_event_totals <- function(x) {
     total <- shown[1, , drop = FALSE]
     total[] <- ""
     if ("stratum" %in% names(x)) total$stratum <- s
-    total$time <- "Total"
+    total$time <- if (is.null(CASE_WEIGHT)) "Total" else "Weighted total"
     total$n_event <- as.character(sum(x$n_event[by == s]))
     rbind(shown[by == s, , drop = FALSE], total)
   }))
@@ -680,6 +682,17 @@ saveRDS(ac_art, set_path("estimates", "ac.rds"))
                                                                weight_col = CASE_WEIGHT, conf_level = CLEVEL, event_only = FALSE)
 .km_print <- with_event_totals(as_percent(.km_rows))
 knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
+```
+
+```{r}
+#| label: weighted-note
+#| results: asis
+if (!is.null(CASE_WEIGHT)) {
+  cat("Each patient is weighted by ", CASE_WEIGHT, ". In the life tables the numbers at risk, events and censorings ",
+      "are weighted sums, so each table's weighted total does not match the patient counts above. The numbers at ",
+      "risk at the horizons and under the figures count patients. The confidence limits read each weight as that ",
+      "many patients, as SAS's %KAPLAN did.\n\n", sep = "")
+}
 ```
 
 Survival at each horizon is the last estimate at or before it. The number at
@@ -981,8 +994,9 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   }
   at <- risk_times(plot_max)
   ticks <- axis_times(plot_max)
-  # The numbers at risk are the tables' own, counted after each time, so the
-  # figure and the tables agree where a patient is followed to exactly that time.
+  # The numbers at risk are the horizon table's own, patients counted after each time, so the figure
+  # and that table agree where a patient is followed to exactly that time. Weighted, the life tables'
+  # n_risk is a weighted sum and differs.
   risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata,
                                         weight_col = CASE_WEIGHT, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
@@ -1341,12 +1355,16 @@ knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = g
 # Reword it here when the template's method changes, not in each study.
 # Counted over the rows analyzed: a row missing its time or event is not.
 .analyzed <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
+# Weighted, a patient of weight zero counts for nothing, as in the life tables.
+if (!is.null(CASE_WEIGHT)) .analyzed <- .analyzed & ac_data[[CASE_WEIGHT]] > 0
 .n <- sum(.analyzed)
 .events <- sum(as.numeric(ac_data[[EVENT]][.analyzed]) == 1)
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   "%s was estimated by the Kaplan-Meier method%s, with %s%% confidence limits, from %d patients with %d events.",
-  .outcome, if (is.null(CASE_WEIGHT)) "" else sprintf(", each patient weighted by %s", CASE_WEIGHT),
+  .outcome, if (is.null(CASE_WEIGHT)) "" else {
+    sprintf(", each patient weighted by %s (the limits read each weight as that many patients)", CASE_WEIGHT)
+  },
   format(round(100 * CLEVEL, 1)), .n, .events
 ))
 ```

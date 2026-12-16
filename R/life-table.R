@@ -37,10 +37,15 @@
 #' `EVENT + CENSORED` patients. The confidence limits keep `%KAPLAN`'s
 #' arithmetic, Greenwood's formula on the weighted counts, so a migrated job
 #' reproduces the SAS numbers; that formula reads the weights as patients and
-#' is not a robust variance. A weight of zero counts for nothing, where
-#' `%KAPLAN` counted a row with `EVENT=0` and `RCENSOR=0` as one censored
-#' patient. A missing, negative or infinite weight on an analyzed row stops.
-#' The `"counts"` attribute still counts patients, and so does
+#' is not a robust variance. The limits therefore depend on the weights'
+#' scale: weights summing to fewer than the patients, as an ATM matching
+#' weight of at most 1 does, widen them, and more narrow them. Fractional
+#' weights warn once a session to say so. A weight of zero counts for
+#' nothing: its rows are dropped before the fit, where `%KAPLAN` counted a
+#' row with `EVENT=0` and `RCENSOR=0` as one censored patient. A stratum, or
+#' a cohort, with no positive weight stops. A missing, negative or infinite
+#' weight on an analyzed row stops.
+#' The `"counts"` attribute counts the patients with a positive weight, and so does
 #' `life_table_at()`'s `n_risk`: a number at risk is read as patients, and
 #' the small-count check reads it so. The life table's own `n_risk` column is
 #' the weighted risk set, as `%KAPLAN` printed `NUMBER`. `life_table_tests()`
@@ -278,11 +283,35 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
   if (!all(st %in% c(0, 1))) {
     stop(fn, "(): `", event, "` must be 0/1 (or logical); it holds ", paste(sort(setdiff(unique(st), c(0, 1))), collapse = ", "),
          ". A fractional event, which %KAPLAN read as a weighted count, is a case weight: keep the event 0/1 and name ",
-         "the weight in `weight_col` (ac's CASE_WEIGHT).", call. = FALSE)
+         "the weight in `weight_col` (ac's CASE_WEIGHT). With RCENSOR= left at 0, %KAPLAN counted each censored row ",
+         "as one patient whatever its weight; to reproduce that, the weight is w on event rows and 1 on censored rows.",
+         call. = FALSE)
   }
   lab <- lab[ok]
   wt <- if (is.null(weight)) rep(1, length(tm)) else .case_weights(data[ok, , drop = FALSE], weight)
   levels <- if (is.null(strata)) "All" else .lt_sort_levels(unique(lab))
+  if (!is.null(weight)) {
+    # A weight of zero counts for nothing, so its rows leave before the fit: survfit() would keep their times,
+    # and the hazard's intervals would run from a time no weighted patient was at.
+    none <- levels[vapply(levels, function(s) !any(wt[lab == s] > 0), logical(1L))]
+    if (length(none)) {
+      stop(fn, "(): `", weight, "` has no positive weight ",
+           if (is.null(strata)) "in the data." else paste0("in stratum `", strata, "`: ", paste(none, collapse = ", "), "."),
+           call. = FALSE)
+    }
+    keep <- wt > 0
+    tm <- tm[keep]
+    st <- st[keep]
+    lab <- lab[keep]
+    wt <- wt[keep]
+    if (any(wt != round(wt))) {
+      rlang::warn(paste0(
+        "`", weight, "` holds fractional case weights, summing to ", format(signif(sum(wt), 4)), " over ", length(wt),
+        " patients. The confidence limits read each weight as that many patients, as %KAPLAN did: weights summing to ",
+        "fewer than the patients widen them, and more narrow them. The estimates do not depend on the scale."
+      ), .frequency = "once", .frequency_id = paste0("hvtiRtemplates_fractional_weights_", weight))
+    }
+  }
   rows <- lapply(stats::setNames(levels, levels), function(s) {
     data.frame(time = tm[lab == s], status = st[lab == s], weight = wt[lab == s])
   })
