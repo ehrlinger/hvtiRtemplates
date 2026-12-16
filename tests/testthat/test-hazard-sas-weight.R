@@ -306,6 +306,21 @@ test_that("hp and hm stop on a case-weighted hz fit, naming CASE_WEIGHT", {
   expect_match(msg("hm"), "fitted with CASE_WEIGHT (\"wt\")", fixed = TRUE)
 })
 
+test_that("hp stops on a case-weighted ac life table by its weight, not as rows that differ from hz's", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  weighted <- lineage
+  weighted$selection$case_weight <- "wt"
+  hazard_save(list(overall = data.frame(time = 1)), weighted, hazard_set_path(root, "ac.rds"))
+  hazard_save(list(deterministic = list(ok = TRUE)), lineage, hazard_set_path(root, "hz.rds"))
+  msg <- tryCatch({
+    hazard_downstream("hp", root)
+    "no error"
+  }, error = conditionMessage)
+  expect_match(msg, "The life table in ac.rds weights every patient by CASE_WEIGHT (\"wt\")", fixed = TRUE)
+  expect_false(grepl("read different data", msg, fixed = TRUE))
+})
+
 test_that("hm's selection runner and bh's runner stop on a case-weighted hz fit, naming CASE_WEIGHT", {
   # Rollup review of 1.7.4: both read only WEIGHT, so they screened a
   # case-weighted hz fit unweighted and said nothing.

@@ -213,6 +213,7 @@ test_that("ac counts small numbers at risk at the horizons and the figure's time
   skip_if_not_installed("TemporalHazard", minimum_version = "1.2.12")
   d <- data.frame(t = c(seq(0.5, 6, length.out = 40), 11, 12), e = 1L, s = rep(c("a", "b"), 21L))
   env <- list(ac_data = d, TIME = "t", EVENT = "e", STRATA = "s", grid = c(1, 2), RISK_TIMES = NULL, PLOT_MAX = NULL, CLEVEL = 0.68,
+              CASE_WEIGHT = NULL,
               risk_times = function(plot_max) pretty(c(0, plot_max))[pretty(c(0, plot_max)) <= plot_max])
   f <- identifiability_chunk(template_path("ac"), env)
   # The figure's times are 0, 2, ..., 12: after 6, 8 and 10 two patients remain, and after 12 none does.
@@ -223,6 +224,23 @@ test_that("ac counts small numbers at risk at the horizons and the figure's time
   env$grid <- 1
   f <- identifiability_chunk(template_path("ac"), env)
   expect_false("at_risk all patients" %in% names(f))
+})
+
+test_that("ac's small-count check counts the patients of positive weight, as the horizons print them", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.2.12")
+  # Review of #844 at 2082d780: after 5 the horizon table prints 3 at risk (weight 0 counts for nothing); the
+  # check counted all 7 and flagged nothing.
+  d <- data.frame(t = c(1, 2, 3, 4, 6, 7, 8, 6.5, 7.5, 8.5, 9), dead = c(1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0),
+                  w = c(1, 2, 1, 1, 1, 1, 2, 0, 0, 0, 0))
+  env <- list(ac_data = d, TIME = "t", EVENT = "dead", STRATA = NULL, grid = 5, RISK_TIMES = NULL, PLOT_MAX = 5,
+              CLEVEL = 0.68, CASE_WEIGHT = "w", risk_times = function(plot_max) 5)
+  expect_identical(life_table_at(d, "t", "dead", times = 5, weight_col = "w")$n_risk, 3L)
+  f <- identifiability_chunk(template_path("ac"), env)
+  expect_equal(f[["at_risk all patients"]], 1L)
+  # The weighted note prints how many have a weight of 0, here 4, and the notice flags that count as small.
+  expect_equal(f[["small patients with a weight of 0"]], 1L)
+  env$ac_data$w[8:11] <- 1
+  expect_false("small patients with a weight of 0" %in% names(identifiability_chunk(template_path("ac"), env)))
 })
 
 test_that("dc-gfup warns of an operation year of few patients only when the figure is drawn", {

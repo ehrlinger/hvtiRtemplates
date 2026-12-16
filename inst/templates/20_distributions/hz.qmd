@@ -254,8 +254,8 @@ WEIGHT <- NULL
 # every row weighs its weight, censored rows too: name that weight here, such
 # as "weight" in a cm-match set made with ESTIMAND <- "ATM", and fit one group
 # with WHERE to draw that group's weighted hazard. Set WEIGHT or CASE_WEIGHT,
-# not both. hp and hm stop on a case-weighted fit: ac's life table is not
-# weighted, and a weighted comparison is not a risk model.
+# not both. hp and hm stop on a case-weighted fit: a weighted comparison is not a
+# risk model. ac's CASE_WEIGHT gives the matching weighted life table.
 CASE_WEIGHT <- NULL
 
 # EDIT: one day in TIME's unit: 1 / 365.2425 in years, 12 / 365.2425 in months,
