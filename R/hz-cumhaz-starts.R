@@ -114,8 +114,10 @@
   # Nelson-Aalen tail as an early phase at small n or heavy censoring (n = 200,
   # constant hazard: seed 1006 put the knot at 71.6 of 89.5, MUE 0.64, and the
   # fit converged lower than from the neutral start). On a 50-seed grid every
-  # such false positive had its knot past half the window, and every true early
-  # phase, slow ones included, had it at or before 0.22 of it (re-review of #843).
+  # such false positive had its knot past half the window. Half is a margin, not
+  # a measured bound: the true early phases measured had their knots at 0.01 to
+  # 0.29 of the window, the slowest (THALF 0.5 of a window of 8) the latest, and
+  # an early phase slower still reads as none (THALF 2 of 8 did on 49 of 50 draws).
   # Rising must be decided before no_early: on 5 of 10 rising draws the 2-seg
   # fit put its knot on the late rise and read a negative MUE.
   # Two early + const draws (SSE ratio 0.11 and 0.15, slope ratio 2.2 and 2.4)

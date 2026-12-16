@@ -302,3 +302,25 @@ test_that("the reading's table shows the start the fits use, neutral values mark
   expect_no_match(out, "ETA = 2")
   expect_equal(exp(env$theta0_specified[["early.log_mu"]]), 0.1)
 })
+
+test_that("with no early phase, the figure draws one line through the origin and no knot (#843)", {
+  skip_if_not_installed("TemporalHazard", minimum_version = "1.4.1")
+  skip_if_not_installed("hvtiPlotR")
+  # The re-review's case: constant hazard, seed 833. The two-segment fit put its
+  # break at 63.6 of about 95, drawn as the early rise's knot, and labelled the
+  # through-origin slope 0.0105 on a drawn segment of 0.0091.
+  s <- sim_cumhaz(800, function(t) 0.01 * t, seed = 833)
+  env <- new.env(parent = globalenv())
+  env$start_reading <- hvtiRtemplates:::.hz_cumhaz_starts(s$time, s$event)
+  env$.time_lab <- "Months"
+  expect_identical(env$start_reading$shape, "no_early")
+  withr::local_pdf(NULL)
+  code <- lm_chunk(readLines(hazard_template("hz"), warn = FALSE), "fig-start-curve")
+  utils::capture.output(eval(parse(text = code), envir = env))
+  slope <- env$start_reading$values[["slope"]]
+  expect_equal(env$.grid$edge, slope * env$.grid$time)
+  geoms <- vapply(env$.fig$layers, function(l) class(l$geom)[[1L]], "")
+  expect_false("GeomPoint" %in% geoms)
+  labels <- unname(unlist(lapply(env$.fig$layers, function(l) l$aes_params$label)))
+  expect_identical(labels, paste("slope", signif(slope, 3)))
+})

@@ -834,30 +834,38 @@ if (start_from_curve) {
 
 ```{r}
 #| label: fig-start-curve
-#| fig-cap: "The cumulative hazard the start was read from (steps), the straight edge through its later points (solid)
-#|   with its slope, the knot where the early rise blends into that edge (point), MUE where the edge meets the axis
-#|   and MUE / 2 (dashed), and THALF, the time the curve reaches MUE / 2 (dotted)."
+#| fig-cap: "The cumulative hazard the start was read from (steps) and the straight edge the later rate is read from
+#|   (solid), with its slope. With an early phase, also the knot where the early rise blends into that edge (point),
+#|   MUE where the edge meets the axis and MUE / 2 (dashed), and THALF, the time the curve reaches MUE / 2 (dotted).
+#|   With none, the edge is one line through the origin."
 # Only with theta0 <- "curve". The steps are Nelson-Aalen, the tail with under
 # 10% of the cohort at risk left out. A straight edge that misses the later
 # steps, or an MUE line far from where the steep early rise levels off, is a
 # start to write by hand from the hz_theta() line below rather than one to keep.
 if (!is.null(start_reading)) {
   .v <- start_reading$values
-  .line <- if (start_reading$shape == "rising") "three" else "two"
-  .fit <- start_reading[[.line]]
-  # The knot after the early rise: the first, or for a rising reading the first
-  # of two, where the line the slope is read from begins.
-  .knot <- data.frame(time = .fit$knots[[1L]], cumhaz = .fit$knots[[1L]] * .fit$slopes[[1L]])
-  .slope_end <- if (start_reading$shape == "rising") .fit$knots[[2L]] else max(start_reading$grid$time)
-  .slope_end_y <- stats::approx(start_reading$grid$time, start_reading$grid[[.line]], xout = .slope_end, rule = 2)$y
-  .fig <- ggplot2::ggplot(start_reading$grid, ggplot2::aes(x = .data$time)) +
+  .grid <- start_reading$grid
+  # The line drawn is the one the later rate is read from. With no early phase
+  # that is one line through the origin, whose slope is the rate, and there is
+  # no knot: the two-segment fit's break is past half the window or the bend is
+  # slight, and drawing it would show an early phase the reading rejected.
+  .no_early <- start_reading$shape == "no_early"
+  .grid$edge <- if (.no_early) .v[["slope"]] * .grid$time else .grid[[if (start_reading$shape == "rising") "three" else "two"]]
+  .fit <- start_reading[[if (start_reading$shape == "rising") "three" else "two"]]
+  # The label ends where the segment the slope is read from ends: the second
+  # knot of a rising reading, whose last segment is the late rise, else the edge's end.
+  .slope_end <- if (start_reading$shape == "rising") .fit$knots[[2L]] else max(.grid$time)
+  .slope_end_y <- stats::approx(.grid$time, .grid$edge, xout = .slope_end, rule = 2)$y
+  .fig <- ggplot2::ggplot(.grid, ggplot2::aes(x = .data$time)) +
     ggplot2::geom_step(data = start_reading$curve, ggplot2::aes(y = .data$cumhaz)) +
-    ggplot2::geom_line(ggplot2::aes(y = .data[[.line]])) +
-    ggplot2::geom_point(data = .knot, ggplot2::aes(y = .data$cumhaz), size = 2.5) +
-    # The label ends where the segment the slope is read from ends: the second
-    # knot of a rising reading, whose last segment is the late rise, else the edge's end.
+    ggplot2::geom_line(ggplot2::aes(y = .data$edge)) +
     ggplot2::annotate("text", x = .slope_end, y = .slope_end_y, label = paste("slope", signif(.v[["slope"]], 3)),
                       hjust = 1, vjust = -0.8)
+  if (!.no_early) {
+    # The knot after the early rise: the first, or for a rising reading the first of two.
+    .knot <- data.frame(time = .fit$knots[[1L]], cumhaz = .fit$knots[[1L]] * .fit$slopes[[1L]])
+    .fig <- .fig + ggplot2::geom_point(data = .knot, ggplot2::aes(y = .data$cumhaz), size = 2.5)
+  }
   if (!is.na(.v[["MUE"]])) {
     .fig <- .fig +
       ggplot2::geom_hline(yintercept = .v[["MUE"]] * c(1, 0.5), linetype = "dashed") +
