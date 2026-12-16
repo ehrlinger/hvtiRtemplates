@@ -91,7 +91,7 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29 for the red and blue its captions name and hv_group_palette(); ",
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the red and blue its captions name and hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }

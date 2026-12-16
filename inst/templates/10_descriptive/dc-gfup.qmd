@@ -58,7 +58,7 @@ if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29 for hv_followup_panels()'s echo follow-up (echo, id_col, echo_by), ",
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_followup_panels()'s echo follow-up (echo, id_col, echo_by), ",
        "its competing events, and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"),
        " is installed.", call. = FALSE)
 }

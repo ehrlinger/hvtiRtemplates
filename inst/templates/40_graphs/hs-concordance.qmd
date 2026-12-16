@@ -108,7 +108,7 @@ set_path <- .job$set_path
 # missing package stops the render at once rather than after the predictions.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # Saves a figure as <name>.png and .pdf in this set's graphs/ folder,

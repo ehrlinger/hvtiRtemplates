@@ -59,3 +59,19 @@ test_that("the floor check fires on a template below the floor", {
                      c(hvtiPlotR = "2.8.26", varPro = "3.3.0", cluster = "2.1.8"))
   expect_setequal(low$package, c("hvtiPlotR", "varPro"))
 })
+
+# A check at DESCRIPTION's floor stops with a message that says so. When the floor moves, every check moves with
+# it, and a message reading "needs 2.8.29 for hv_group_palette()" would credit the new release with a feature an
+# older one shipped. Naming the floor as the package floor keeps the message true whatever the feature's age.
+test_that("a template's hvtiPlotR check at the package floor names it as the package floor", {
+  floor <- declared_floors()[["hvtiPlotR"]]
+  files <- list.files(system.file("templates", package = "hvtiRtemplates"), "\\.qmd$", recursive = TRUE, full.names = TRUE)
+  msgs <- unlist(lapply(files, function(f) {
+    src <- readLines(f, warn = FALSE)
+    hit <- grep(paste0("needs hvtiPlotR >= ", gsub(".", "\\.", floor, fixed = TRUE), "\\b"), src, value = TRUE)
+    if (length(hit)) paste0(basename(f), ": ", trimws(hit))
+  }))
+  expect_gt(length(msgs), 15L)
+  bare <- msgs[!grepl(paste0(">= ", floor, " (the package floor)"), msgs, fixed = TRUE)]
+  expect_identical(length(bare), 0L, label = paste(bare, collapse = "; "))
+})

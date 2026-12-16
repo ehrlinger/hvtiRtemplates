@@ -51,7 +51,7 @@ TYPE    <- "calibration"
 .in <- knitr::current_input(dir = TRUE)
 suppressPackageStartupMessages(library(hvtiRutilities))
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29 for hv_panel_size()'s 6.5 inch page; ",
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_panel_size()'s 6.5 inch page; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,

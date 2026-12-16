@@ -81,7 +81,7 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,

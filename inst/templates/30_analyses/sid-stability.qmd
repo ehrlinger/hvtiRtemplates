@@ -81,7 +81,7 @@ if (utils::packageVersion("cluster") < "2.1.8") {
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
-  stop("This job needs hvtiPlotR >= 2.8.29; ", utils::packageVersion("hvtiPlotR"),
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # To render a job you have not finished, leave a chunk out with the chunk
