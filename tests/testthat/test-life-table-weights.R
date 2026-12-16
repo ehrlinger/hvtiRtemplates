@@ -148,3 +148,22 @@ test_that("a fractional event's advice matches what %KAPLAN counted with RCENSOR
   d$wdead <- d$dead * d$w
   expect_error(life_table(d, "t", "wdead"), "the weight is w on event rows and 1 on censored rows", fixed = TRUE)
 })
+
+test_that("the fractional-weight warning does not say the weights' sum sets which way the limits move", {
+  # Post-merge review of #844: weights summing to fewer than the patients do not always widen the limits.
+  withr::local_options(rlib_warning_verbosity = "verbose")
+  d <- data.frame(t = c(rep(1, 5), rep(2, 5)), dead = c(rep(1, 5), rep(0, 5)), w = c(rep(0.1, 5), rep(1, 5)))
+  width <- function(x) (x$cl_upper - x$cl_lower)[x$time == 1]
+  expect_warning(lt <- life_table(d, "t", "dead", weight_col = "w"), "does not say which way")
+  expect_lt(sum(d$w), nrow(d))
+  expect_lt(width(lt), width(life_table(d, "t", "dead")))
+  # Scaling every weight down widens them, and up narrows them.
+  d$w <- 0.5
+  half <- suppressWarnings(life_table(d, "t", "dead", weight_col = "w"))
+  d$w <- 2
+  expect_gt(width(half), width(life_table(d, "t", "dead")))
+  expect_lt(width(life_table(d, "t", "dead", weight_col = "w")), width(life_table(d, "t", "dead")))
+  said <- capture_warnings(life_table(transform(d, w = 0.5), "t", "dead", weight_col = "w"))
+  expect_match(said, "scaling every weight up narrows them and scaling every weight down widens them", fixed = TRUE)
+  expect_no_match(said, "fewer than the patients widen", fixed = TRUE)
+})
