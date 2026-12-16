@@ -766,12 +766,15 @@ guess.
   texts
   [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
   finds a job’s base in; a release without it cannot find the base of a
-  job scaffolded from `main` since the last bump. The `news-fragment`
-  job in `lint.yaml` fails a pull request that ships something and adds
-  no fragment. `.claude/house-style.md` carries the rule and the
-  reasoning. `NEWS.md` uses plain `# hvtiRtemplates X.Y.Z` headings —
-  **no `Version:` line**, unlike ggRandomForests, whose version-grep
-  test requires a DCF-style header.
+  job scaffolded from `main` since the last bump. Run
+  `git fetch origin main` first: on a bump branch that merged `main`,
+  the build reads `main`’s commits through `origin/main` and a local
+  `main`, and when both are stale it misses the ones past them. The
+  `news-fragment` job in `lint.yaml` fails a pull request that ships
+  something and adds no fragment. `.claude/house-style.md` carries the
+  rule and the reasoning. `NEWS.md` uses plain `# hvtiRtemplates X.Y.Z`
+  headings — **no `Version:` line**, unlike ggRandomForests, whose
+  version-grep test requires a DCF-style header.
 
 - **A change that ships nothing gets no `news/` fragment and no bump.**
   That is a pull request whose every changed file is left out of the
