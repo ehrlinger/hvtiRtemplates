@@ -181,28 +181,17 @@ FIGURES <- NULL
 ```{asis, echo = isTRUE(.job$show_guide)}
 ## How this analysis works
 
-**What the forest estimates.** A random hazard forest estimates the hazard: the rate at which the event happens, per
-unit of follow-up time, for a patient with given predictor values at that moment. Each patient's follow-up is split
-into intervals, so a predictor measured again and again, such as a laboratory value, moves the predicted hazard as it
-changes. The forest works on a grid of times. Its hazard is constant within each segment of the grid, and is predicted
-from the predictor values at the segment's right end; the fit job's report says more. A patient who dies or is censored
-partway through a segment has no values at its right end, so the forest gives that last stretch no hazard; the
-*Observed against expected* section says how it is scored here.
-
-**Out of bag.** The AUC curves, the hazard curves and observed against expected are out of bag. Each tree is grown on
-a sample of the patients, and a patient's prediction comes only from the trees that did not see that patient, so it is
-an honest estimate rather than a recall of the training data. Importance comes from VarPro rules on a sample of
-`MAX_TREE` trees, compared on out-of-bag patients; partial dependence uses `predict()` on every tree.
+**Out of bag.** The AUC curves, the hazard curves and observed against expected are out of bag: a patient's prediction
+comes only from trees that never saw that patient. Importance comes from VarPro rules on a sample of `MAX_TREE` trees,
+compared on out-of-bag patients; partial dependence uses `predict()` on every tree.
 
 **What it is for.** Ranking: which patients are at higher hazard than others, when in follow-up, and which predictors
 drive that. Not absolute risk. The levels of a forest's hazard can be off in parts of follow-up while its ranking holds,
 and this report checks both.
 
-**Why there is no predicted survival curve.** Laboratory values are internal predictors: they exist only while the
-patient is alive to have blood drawn. For such predictors, the exponential of a patient's minus cumulative hazard is
-not the probability that the patient survives, because carrying the predictors forward assumes the patient is still
-there to be measured, and a prediction ahead of today would need values not yet drawn. This holds however well the
-forest is calibrated. Survival appears below only as observed data, for groups the forest ranked.
+**There is no predicted survival curve, on purpose.** For internal predictors such as laboratory values, the
+exponential of minus the cumulative hazard is not the probability of surviving, however well the forest is calibrated.
+Survival appears below only as observed data, for groups the forest ranked.
 
 **How the report is ordered.**
 
@@ -302,9 +291,6 @@ time it compares patients who died long ago with those still alive.
 
 **Warning signs.** A curve that falls late is usually noise from the few patients left at risk. It needs attention only
 if the fall starts while many patients are still at risk.
-
-**Method.** AUC(t) is the probability that a patient with the event by time t was given a higher predicted risk than
-one without it. The cumulative version counts every event up to t.
 :::
 ```
 
@@ -334,9 +320,6 @@ forest is for a patient being followed now.
 
 **Warning signs.** A curve near 0.5 over a stretch of follow-up: the forest cannot tell who is about to have the event
 there, whatever the cumulative curve says. Values late in follow-up are noisy, as above.
-
-**Method.** The incident version compares the patients with an event at t with those still at risk at t, rather than
-counting every event up to t.
 :::
 ```
 
@@ -362,10 +345,9 @@ study the incident value of one forest moved by up to 0.03 with the seed alone. 
 is found by re-running the fit job, and this job, with two or three fit `SEED` values, before preferring one forest to
 another on this number.
 
-**Method.** Uno's integrated AUC. Each time is weighted by its events over the square of the chance of still being
-uncensored then, floored at 0.1, so a late time can weigh up to about 100 times an early one, and a late fall in the
-curve moves this number more than its place on the curve suggests. Not `iAUC.std`, which reads low when an AUC(t) is missing
-(see the chunk's comment).
+**Method.** Uno's integrated AUC. It weights late times heavily, up to about 100 times an early one, so a late fall in
+the curve moves this number more than its place on the curve suggests. Not `iAUC.std`, which reads low when an AUC(t)
+is missing (see the chunk's comment).
 :::
 ```
 
@@ -373,10 +355,8 @@ curve moves this number more than its place on the curve suggests. Not `iAUC.std
 
 Discrimination says whether the forest ranks patients well. This section says
 whether the hazard it predicts is the right size, and where in follow-up it is
-not. The forest's expected deaths for a patient are its out-of-bag hazard times
-the time the patient was at risk, summed over the grid. Summed over a group of
-patients, that is set beside the deaths the group had. The comparison uses only
-follow-up that happened, so it needs no predictor values from the future.
+not. Expected deaths, out-of-bag hazard times time at risk, are set beside the
+deaths each group had; the method article gives the check rule by rule.
 
 ```{r}
 #| label: observed-expected
@@ -413,12 +393,10 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
 }
 ```
 
-**The stretch each patient leaves in.** Follow-up runs to death or censoring,
-but the forest predicts a segment's hazard from the predictor values at the
-segment's right end, so it gives no hazard for the segment a patient dies or is
-censored in before that end. Every death falls in such a stretch, and scoring it
-as zero risk would make expected deaths read low. This report scores it with
-the patient's out-of-bag hazard in the segment before:
+**The stretch each patient leaves in.** The forest gives no hazard for the
+stretch in which a patient dies or is censored, and scoring it zero would make
+expected deaths read low, so this report scores it with the patient's
+out-of-bag hazard in the segment before:
 `r sprintf("%.1f%%", 100 * oe$carried_share)` of the ranked patients' time at
 risk after the landmark is scored that way. Time the forest left without a
 hazard is `r sprintf("%.1f%%", 100 * oe$unscored_share)` and adds nothing to the
@@ -452,10 +430,8 @@ does not hold. A landmark at 0 ranks on predictors at the start of follow-up onl
 predictors may rank much better later than this figure suggests. The incident AUC above follows the ranking through
 follow-up.
 
-**Method.** Kaplan-Meier estimates from the landmark, one per group, computed on the patients' own follow-up. The
-forest only assigns the groups. Its own survival is not drawn, for the reason under *How this analysis works*. A
-curve stops once fewer than 10 of its group remain at risk, and shows no death with fewer at risk, so no step stands
-for one patient.
+**Method.** Kaplan-Meier from the landmark, one per group; the forest only assigns the groups. A curve stops once
+fewer than 10 of its group remain at risk, so no step stands for one patient.
 :::
 ```
 
@@ -496,11 +472,9 @@ flat while the solid one keeps climbing may be time the forest could not score, 
 lines agreed for about the first year; after it the forest expected more deaths than happened, 1.7 times as many in
 the second year and 2.5 times as many after.
 
-**Method.** Expected deaths are the out-of-bag hazard times time at risk, summed over each grid segment from the
-landmark, over the patients in the group, and added up along follow-up. A patient adds nothing after the event or
-censoring. The dotted lines mark the band edges used in the figure and table that follow. As in the survival figure,
-both lines stop once fewer than 10 of the group remain at risk, and a death with fewer at risk is added at the next
-step shown rather than drawn at its own time. The table counts every death.
+**Method.** The dotted lines mark the band edges used in the figure and table that follow. Both lines stop once fewer
+than 10 of the group remain at risk, and a death with fewer at risk is added at the next step shown. The table counts
+every death.
 :::
 ```
 
@@ -542,12 +516,10 @@ points and the lines alike.
 that band. Wide intervals mean few deaths in the band; set `OE_EDGES` or a smaller `OE_BANDS` to widen the bands
 before reading anything into one. A band with no deaths in a group draws no point.
 
-**Method.** The predicted rate is the group's expected deaths in the band divided by its time at risk there, the
-forest's hazard averaged over the patients and weighted by their time at risk. The observed rate is the deaths in the
-band over the same time at risk, with an exact Poisson interval. Both start counting at the landmark. The predicted rate
-is taken over the time the forest scored only; a band it scored none of draws no dashed line. The last band counts all
-follow-up to the end, but is drawn only to where 10 of the group remain at risk, and the table reads it "and after":
-its true end is the cohort's last death.
+**Method.** Both rates are deaths over the same time at risk, the observed with an exact Poisson interval. The
+predicted rate is taken over the time the forest scored only; a band it scored none of draws no dashed line. The last
+band counts all follow-up to the end but is drawn only to where 10 of the group remain at risk, and the table reads it
+"and after".
 :::
 ```
 
@@ -581,14 +553,9 @@ is the expected count itself.
 **Method.** As in the figures above. `At risk at start` counts the group's patients still in follow-up when the band
 begins; where fewer than 10 of a group would be, that group's later bands are shown as one.
 `Time carried` is the share of the band's time at risk in the stretch each patient leaves in, scored with
-their hazard in the segment before (see the note under this section's heading). Late bands, with wide segments, carry
-more. `Time with no hazard` is the share the forest left with no out-of-bag hazard at all; it adds nothing to
-`Expected`, so a band where it is large reads low.
-
-**Why not carry the predictors forward instead.** Scoring the last stretch from the last measured predictor values
-was tried on a real waitlist forest. It needs `predict()`, which uses every tree, including those grown on the
-patient's own death, and the laboratory values drawn as a patient dies are a sign of the dying. That hazard ran a
-median 14 times the out-of-bag one for the patients who died, and put expected deaths at four times those observed.
+their hazard in the segment before; late bands, with wide segments, carry more. `Time with no hazard` is the share the
+forest left with no out-of-bag hazard at all; it adds nothing to `Expected`, so a band where it is large reads low.
+The method article explains why the last stretch is not scored from the last measured predictors instead.
 :::
 ```
 
@@ -664,22 +631,13 @@ forest puts the risk.
 :::
 ```
 
-**These paths are not calibrated probabilities.** A calibration check on a real
-waitlist forest (randomForestRHF 2.1.0, the default time grid of 10 deaths per
-segment, a tuned tree size) compared out-of-bag expected deaths with observed
-deaths, scoring the stretch each patient leaves in as *Observed against expected*
-does. The two agreed within about 10% over the first year. After it, where
-segments are wide and deaths sparse, the forest expected 1.7 times the deaths
-observed in the second year and 2.5 times after. In mid follow-up a few patients
-with extreme spikes in predicted hazard carried much of the excess. Coarser late
-segments or smaller trees, checked before that stretch was scored, fixed the late
-years only by under-predicting early follow-up or by lowering time-dependent AUC. Ranking held up throughout
-(out-of-bag iAUC stayed good), so use the forest for ranking and importance. To
-check this forest, read *Observed against expected* above: it sums hazard times
-time at risk over the patients in fixed follow-up bands and sets each sum beside
-the deaths observed. Read
-a path as relative risk along follow-up, higher or lower than another patient's
-and when, and do not quote a survival probability from it.
+**These paths are not calibrated probabilities.** On a real waitlist forest,
+expected deaths agreed with observed within about 10% over the first year, then
+ran 1.7 times observed in the second year and 2.5 times after, while the ranking
+held throughout. Use the forest for ranking and importance, and check this one
+under *Observed against expected* above. Read a path as relative risk along
+follow-up, higher or lower than another patient's and when, and do not quote a
+survival probability from it.
 
 ## Importance
 
@@ -725,9 +683,7 @@ fades, or the reverse, is a finding about timing.
 **Warning signs.** Reading the order below the first predictor or two; it moves with the seed. Reading a missing value
 as unimportant; see the note on NA below the table.
 
-**Method.** VarPro importance. The forest's splits are turned into rules; for each predictor, the rules that split on
-it are released, and the importance is how much the hazard estimate in those regions changes. It is computed
-separately at each point of follow-up.
+**Method.** VarPro importance, computed separately at each point of follow-up. The method article explains it.
 :::
 ```
 
@@ -755,32 +711,22 @@ cache split on it, and a larger cache (`MAX_RULES_TREE`, `MAX_TREE`) tests more
 of them. A 0 means it was tested and had no effect. Which predictors go
 untested depends on the seed, so an NA is no evidence either way.
 
-**Rank the top tier only once it holds across seeds.** One seed fixes one cache,
-and the order below the first predictor or two can move with it. Before a
-ranking goes into a report, render this job again with two or three other
-`SEED` values and keep the predictors that stay near the top in every run.
+**Rank the top tier only once it holds across seeds.** Before a ranking goes
+into a report, render this job again with two or three other `SEED` values and
+keep the predictors that stay near the top in every run.
 
 ## Partial dependence
 
 ggRandomForests has no partial dependence for a hazard forest yet, so this job
-builds it from `predict()`, and only for the predictors named in `PD_VARS`. For
-each value on a predictor's grid, it sets the predictor to that value on every
-interval of a sample of patients, predicts their hazard, and averages it at each
-importance point over the patients still at risk there. The hazard at a time
-depends only on the interval covering that time, so setting the whole path is
-the same as setting the one interval. The curves are marginal: they say nothing
-about two predictors acting together.
+builds it from `predict()`, and only for the predictors named in `PD_VARS`; the
+method article explains how. The curves are marginal: they say nothing about two
+predictors acting together.
 
-**Count the exposure before reading a curve.** The table below gives, at each
-importance point, the patients at risk, the patient-time and the deaths, and
-for a 0/1 or factor predictor each of those for every value. Patient-time is in
-the units of the fit's interval columns, years if they are in years. A curve at a point with
-little exposure is decided by a handful of deaths. On the first real study a
-rare time-varying 0/1 predictor, intubation, had a hazard ratio between its two
-values that flipped from point to point: 13, 0.59, 74, 0.57. It was not
-look-ahead, since a refit with the final intervals reset showed the same
-pattern. Each point held 0.12 to 0.33 intubated patient-years, with 2, 0, 4 and
-0 intubated deaths, and those deaths drew the curve. The direction of such a
+**Count the exposure before reading a curve.** The table below gives the
+patients at risk, patient-time and deaths at each importance point. A curve at a
+point with little exposure is decided by a handful of deaths: on the first real
+study a rare time-varying 0/1 predictor's hazard ratio flipped from point to
+point, 13, 0.59, 74, 0.57, on 0 to 4 deaths a point. The direction of such a
 predictor should come from a pooled model, such as a `hz` job, not from these
 curves.
 
@@ -903,10 +849,6 @@ stretch followed by a sharp rise is a threshold, which a single linear term in a
 **Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
 correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
 before calling an effect absent. Windows with few deaths (the table above).
-
-**Method.** Each grid value is set on every interval of a sample of patients, the forest predicts their hazard, and
-the predictions are averaged at each point of follow-up over the patients at risk there. The curve is marginal: it
-says nothing about two predictors acting together.
 :::
 ```
 
