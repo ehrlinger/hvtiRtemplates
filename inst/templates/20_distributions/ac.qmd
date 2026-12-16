@@ -640,8 +640,7 @@ with_event_totals <- function(x) {
 .at_risk <- function(strata, column) {
   .times <- sort(unique(c(grid, risk_times(if (is.null(PLOT_MAX)) .fu_end else PLOT_MAX))))
   hvtiRtemplates:::.identifiability_counts(
-    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata,
-                                  weight_col = CASE_WEIGHT, conf_level = CLEVEL)$n_risk,
+    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
     column, check = "at_risk"
   )
 }
@@ -1203,8 +1202,7 @@ explore_check <- function(data, by = NULL) {
   .times <- sort(unique(c(grid, risk_times(plot_max))))
   .at_risk <- function(strata, column) {
     hvtiRtemplates:::.identifiability_counts(
-      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata,
-                                    weight_col = CASE_WEIGHT, conf_level = CLEVEL)$n_risk,
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
       column, check = "at_risk"
     )
   }
