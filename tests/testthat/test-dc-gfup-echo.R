@@ -488,3 +488,81 @@ test_that("per-patient route: a patient with an echo and no ECHO_COUNT value is 
   expect_match(notes, "2 patients with an echo have no `ECHO_COUNT` value", fixed = TRUE)
   expect_match(notes, paste0("All sums to ", nrow(fx$d) - 2L, " of ", nrow(fx$d)), fixed = TRUE)
 })
+
+# The body of every "Before this goes in a manuscript" callout, as rendered, tags stripped.
+manuscript_notice <- function(html) {
+  blocks <- regmatches(html, gregexpr("(?s)title=\"Before this goes in a manuscript\">.*?callout-body\">.*?</div>", html,
+                                      perl = TRUE))[[1L]]
+  gsub("\\s+", " ", gsub("<[^>]+>", " ", paste(blocks, collapse = " ")))
+}
+
+test_that("the echo tables and figures feed the small-count notice, which names no patient, value or date", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  s <- gfup_echo_study(c(echo_edits, list("^ECHO_DATA <- NULL$" = "ECHO_DATA <- \"echo\"",
+                                          "^ECHO_TIME <- NULL$" = "ECHO_TIME <- \"iv_echo\"")), long = FALSE)
+  # Four echoes for three patients. Patient 1001 died at 0.1 years, so its echo at 5.5 is after death.
+  echo <- data.frame(ccfid = c(1001L, 1002L, 1002L, 1003L), iv_echo = c(5.5, 0.05, 0.15, 0.2))
+  utils::write.csv(echo, file.path(s$root, "datasets", "echo.csv"), row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(root = s$root, file = "echo.csv", dataset = "echo",
+                                                 role = "named", population = "Synthetic echoes"))
+  suppressWarnings(quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE))
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  notice <- manuscript_notice(html)
+  expect_match(notice, "Before this goes in a manuscript", fixed = TRUE)
+  expect_match(notice, "Patients by number of echoes, All", fixed = TRUE)
+  expect_match(notice, "Echo follow-up summary", fixed = TRUE)
+  expect_match(notice, "Last echo, years: median (15th, 85th percentile)", fixed = TRUE)
+  expect_match(notice, "patients drawn, by echo or potential figure", fixed = TRUE)
+  expect_match(notice, "outcome under repair", fixed = TRUE)
+  # the close date says the latest echo can set it
+  expect_match(html, "the latest echo can set it", fixed = TRUE)
+  # flagged, never named: no patient, raw echo value or date in the notice
+  for (bad in c("1001", "1002", "1003", "5.5", "0.05", "0.15")) expect_false(grepl(bad, notice, fixed = TRUE), info = bad)
+  expect_false(grepl("[0-9]{4}-[0-9]{2}-[0-9]{2}", notice))
+})
+
+# An echo far beyond the rest: patient 11's at 30 years sets the estimated close date and is its own last echo.
+outlying_echo <- function() {
+  fx <- echo_fixture()
+  fx$e <- rbind(fx$e, data.frame(id = 11L, iv_echo = 30))
+  fx
+}
+
+test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOWUP, since it sets the close date", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- outlying_echo()
+  fp <- echo_panels(fx, NULL)
+  run <- function(close_date) {
+    env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
+                         EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
+                         echo_data = fx$e, CLOSE_DATE = close_date))
+    paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
+  }
+  expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
+  # a CLOSE_DATE the study sets is not drawn from the echoes
+  expect_false(grepl("`iv_echo`", run(as.Date("2030-01-01")), fixed = TRUE))
+})
+
+test_that("the echo checks flag an outlying last echo and every small echo count, and name no value", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- outlying_echo()
+  env <- list2env(list(echo_counts = list(read = 81L, no_interval = 2L, where = 0L, outside = 0L),
+                       fp = echo_panels(fx, "reop"), figure_drawn = TRUE, echo_given = TRUE, dc_data = fx$d,
+                       ID = "id", ECHO_BY = "reop", EVENTS = fx$events, ECHO_TIME = "iv_echo", POTENTIAL = TRUE,
+                       eplots = list(echo = 1, echo_count = 1, potential_echo = 1)))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
+  expect_match(out, "largest value of `iv_echo, last echo`, and 1 patient lies far beyond", fixed = TRUE)
+  # the 2 echoes with no interval, and one outcome under reop of a single patient
+  expect_match(out, "of `Echo follow-up summary`", fixed = TRUE)
+  expect_match(out, "`outcome under reop` has 1 group", fixed = TRUE)
+  # the potential-echo figure draws the censored alone; the echo figure all 40, which is not flagged
+  expect_false(grepl("`Last echo, years", out, fixed = TRUE))
+  expect_false(grepl("30", out, fixed = TRUE))
+  # no echo choice and no POTENTIAL: nothing is printed
+  env2 <- list2env(list(figure_drawn = TRUE, echo_given = FALSE, POTENTIAL = FALSE))
+  expect_identical(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env2)), character())
+})

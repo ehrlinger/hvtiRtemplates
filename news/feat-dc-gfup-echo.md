@@ -14,6 +14,13 @@
   and the window and potential tables. `POTENTIAL` draws the per-panel percentage of potential follow-up with or without
   echo input, under its own heading.
 
+* `dc-gfup`'s "Before this goes in a manuscript" notice now checks the echo section and the potential follow-up figures
+  too: the echo summary's counts, the patients behind the last echo's median and percentiles, each cell of the
+  patients-by-echoes table overall and by outcome, the `ECHO_BY` outcomes the echo figures color by, and each echo or
+  potential figure drawn from fewer than 5 patients. With no `CLOSE_DATE`, an outlying echo interval is flagged beside
+  the follow-up one, and the window table says the latest echo can set the close date. A patient with an echo and no
+  `ECHO_COUNT` value is counted in a note under the patients-by-echoes table. Nothing is suppressed; the notice flags.
+
 * The floor on hvtiPlotR rises to 2.8.29, so every template that checks hvtiPlotR now asks for 2.8.29 and stops before
   rendering on an older one: `ac`, `cm-cox`, `dc-eda`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hp`, `hs-concordance`,
   `lg`, `lp-mirror`, `rfs-explain`, `rfs-fit`, `rhf-explain`, `rhf-fit`, `sid-clusters`, `sid-stability`,

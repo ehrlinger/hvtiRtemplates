@@ -179,9 +179,9 @@ OPDATE <- "dt_surg"
 ORIGIN_YEAR <- NULL
 
 # EDIT: the close date of follow-up, as.Date("YYYY-MM-DD"). NULL estimates it
-# as the latest operation date plus follow-up in the data, which is the date
-# follow-up is known to reach, not the date it was closed; the report says
-# which one it drew.
+# as the latest operation date plus follow-up in the data, or plus an echo
+# interval when ECHO or ECHO_TIME is set, which is the date follow-up is known
+# to reach, not the date it was closed; the report says which one it drew.
 CLOSE_DATE <- NULL
 
 # EDIT: one entry per death panel. `status` is the 1/0 death indicator and
@@ -562,8 +562,15 @@ if (figure_drawn) {
   # code below, each GROUP's panels and the run record take it from here.
   .origin_year <- fp$meta$origin_year
   close_date <- fp$meta$close_date
-  # Name the edit point a reader can find in this file, not the function's argument.
-  close_source <- if (is.null(CLOSE_DATE)) fp$meta$close_source else "set in CLOSE_DATE"
+  # Name the edit point a reader can find in this file, not the function's argument. With an echo choice the
+  # latest echo counts as follow-up too, which hvtiPlotR's own wording does not say, so the reader is told.
+  close_source <- if (!is.null(CLOSE_DATE)) {
+    "set in CLOSE_DATE"
+  } else if (!is.null(ECHO) || echo_given) {
+    "estimated: the latest operation plus follow-up or echo interval in the data, so the latest echo can set it"
+  } else {
+    fp$meta$close_source
+  }
   # A patient with an operation year but no operation date is drawn at the origin above,
   # which nothing about that patient confirms. Count them, so the window table and a
   # warning say how many points rest on an unchecked origin.
@@ -607,9 +614,15 @@ if (figure_drawn) {
   .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(OPYRS, ", ", nm))
   hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
 })
+# With no CLOSE_DATE the latest echo can set the close date the window table shows, so an outlying echo
+# interval is checked there as FOLLOWUP is: over every echo read, or the cohort's column for one per patient.
+.echo_col <- if (is.null(ECHO_TIME)) ECHO else ECHO_TIME
+.echo_close <- if (is.null(CLOSE_DATE) && !is.null(.echo_col)) {
+  hvtiRtemplates:::.identifiability_check(if (is.null(echo_data)) dc_data else echo_data, extremes = .echo_col)
+}
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  .positions
+  .positions, list(.echo_close)
 ))))
 ```
 
@@ -1098,6 +1111,51 @@ if (echo_given && figure_drawn) {
           "Echoes")
   }
   if (POTENTIAL && !is.null(eplots$potential_echo)) .draw_potential("potential_echo")
+}
+```
+
+```{r}
+#| label: echo-identifiability
+#| results: asis
+# unnumbered: a callout, with no figure or table of its own
+# The identifiability chunk above runs before the echo section and the potential figures exist, so they are
+# checked here, by the same rules: a count under 5 is flagged and never changed. A job that draws neither
+# prints nothing. hvtiPlotR's warnings name the same counts (echoes after death, say); the summary table prints
+# them, so they are checked from there.
+if (figure_drawn && (echo_given || POTENTIAL)) {
+  .found <- list()
+  .drawn <- integer()
+  if (!is.null(echo_summary)) {
+    # Every count the summary prints: patients with an echo, then each read and drop count below the quantile row.
+    .found <- c(.found, list(
+      hvtiRtemplates:::.identifiability_counts(c(nrow(et), suppressWarnings(as.integer(echo_summary$value[-(1:2)])),
+                                                 echo_count_missing), "Echo follow-up summary"),
+      # The median and the 15th and 85th percentiles of a few patients are those patients' own last echoes.
+      hvtiRtemplates:::.identifiability_counts(nrow(et), echo_summary$item[[2L]]),
+      # The echo figure draws every last echo, so an outlying one is a single patient's.
+      hvtiRtemplates:::.identifiability_check(stats::setNames(data.frame(et$last_echo), paste0(ECHO_TIME, ", last echo")),
+                                              extremes = paste0(ECHO_TIME, ", last echo"))
+    ))
+    .drawn <- c(.drawn, echo = nrow(et), if (!is.null(eplots$echo_count)) c(echo_count = sum(!is.na(et$n_echo))))
+    # The echo figures color each patient by outcome, and a small outcome can be matched to its patients.
+    if (!is.null(ECHO_BY)) {
+      .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(table(et$outcome), paste("outcome under", ECHO_BY),
+                                                                        check = "group")))
+    }
+  }
+  if (!is.null(echo_frequency)) {
+    .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(echo_frequency$All, "Patients by number of echoes, All")))
+    if (ncol(echo_frequency) > 2L) {
+      .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(as.matrix(echo_frequency[-(1:2)]),
+                                                                        "Patients by number of echoes, by outcome")))
+    }
+  }
+  # Each potential figure draws only its censored patients, often far fewer than the cohort.
+  if (POTENTIAL && !is.null(fp$tables$potential)) {
+    .drawn <- c(.drawn, table(fp$tables$potential$panel[paste0("potential_", fp$tables$potential$panel) %in% names(eplots)]))
+  }
+  .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(.drawn, "patients drawn, by echo or potential figure")))
+  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, .found)))
 }
 ```
 
