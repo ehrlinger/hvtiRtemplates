@@ -991,3 +991,56 @@ test_that("a migration marker the archive lacks is the template's, not a study c
   expect_identical(out$lines, old)
   expect_length(unlist(out$comments), 0L)
 })
+
+test_that("add_job() records the commit hvtiRtemplates was installed from on a line of its own", {
+  local_template_moved()
+  sha <- strrep("0123456789", 4L)
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", sha))
+  root <- migration_study_fixture()
+  job <- readLines(add_job("dc", "cohort", "eda", root = root, qualifier = "general"))
+  stamp <- hvtiRtemplates:::.read_stamp(job)
+  install <- hvtiRtemplates:::.read_install(job)
+  expect_identical(install$line, stamp$line + 1L)
+  expect_identical(install[c("spec", "repo", "sha")],
+                   list(spec = paste0("ehrlinger/hvtiRtemplates@", sha), repo = "ehrlinger/hvtiRtemplates", sha = sha))
+  # The stamp line is the one older installs read, unchanged.
+  expect_match(job[[stamp$line]], "^<!-- hvtiRtemplates: dc\\.general [0-9.]+ sha256:[0-9a-f]{64} -->$")
+})
+
+test_that("an install that recorded no commit is stamped unknown, and an old job has no install line", {
+  line <- hvtiRtemplates:::.install_stamp(NA_character_)
+  expect_identical(line, "<!-- hvtiRtemplates-install: unknown -->")
+  expect_identical(hvtiRtemplates:::.read_install(c("x", line))[c("line", "spec", "repo", "sha")],
+                   list(line = 2L, spec = "unknown", repo = NA_character_, sha = NA_character_))
+  old <- c("---", "title: x", "---", "", paste0("<!-- hvtiRtemplates: nb.boostmtree 1.5.0 sha256:", strrep("a1", 32L), " -->"))
+  expect_null(hvtiRtemplates:::.read_install(old))
+  expect_identical(hvtiRtemplates:::.read_stamp(c(old, line)), hvtiRtemplates:::.read_stamp(old))
+})
+
+test_that("a job whose template text the archive lacks names its install commit in the upgrade report", {
+  local_template_moved()
+  sha <- strrep("fedcba9876", 4L)
+  root <- migration_study_fixture()
+  job <- add_job("dc", "cohort", "eda", root = root, qualifier = "general")
+  lines <- readLines(job)
+  # A text no archive holds, as from a branch install, and code the study added in its choices chunk.
+  lines <- sub("sha256:[0-9a-f]{64}", paste0("sha256:", strrep("9", 64L)), lines)
+  at <- grep("^<!-- hvtiRtemplates-install: ", lines)
+  lines[[at]] <- paste0("<!-- hvtiRtemplates-install: ehrlinger/hvtiRtemplates@", sha, " -->")
+  i <- grep('^DATASET <- "built"', lines)
+  writeLines(append(lines, "d_extra <- 1", after = i), job)
+  report <- readLines(upgrade_report(upgrade_job(job, open = FALSE)))
+  expect_true(any(grepl("is not known", report)))
+  expect_true(any(grepl(paste0("It was scaffolded from ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
+  expect_true(any(grepl(paste0("^    git show ", sha, ":inst/templates/.*\\.qmd$"), report)))
+  # Without the install line, as for a job scaffolded before 1.7.7, the report is as it was.
+  job2 <- add_job("dc", "cohort2", "eda", root = root, qualifier = "general")
+  lines <- readLines(job2)
+  lines <- sub("sha256:[0-9a-f]{64}", paste0("sha256:", strrep("9", 64L)), lines)
+  lines <- lines[!grepl("^<!-- hvtiRtemplates-install: ", lines)]
+  i <- grep('^DATASET <- "built"', lines)
+  writeLines(append(lines, "d_extra <- 1", after = i), job2)
+  report <- readLines(upgrade_report(upgrade_job(job2, open = FALSE)))
+  expect_true(any(grepl("is not known", report)))
+  expect_false(any(grepl("git show|scaffolded from|archive of template texts", report)))
+})

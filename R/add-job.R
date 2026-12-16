@@ -379,8 +379,17 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 # copied from, as one HTML comment after the front matter. upgrade_job() reads
 # it to find the text to merge against; the version alone names up to nine
 # texts. See dev/specs/2026-10-22-upgrade-job-merge-design.md, decision 1.
+# A second line records the commit the package was installed from: a job
+# scaffolded from a branch or pull request carries a text no archive holds, and
+# that commit is where it is. It is a line of its own so that .read_stamp(),
+# here and in older installs, reads the first exactly as before.
 .stamp_job <- function(path, template, source) {
-  writeLines(.stamp_lines(readLines(path, warn = FALSE), .job_stamp(template, source)), path)
+  writeLines(.stamp_lines(readLines(path, warn = FALSE), c(.job_stamp(template, source), .install_stamp())), path)
+}
+
+# "unknown" for an install that recorded no commit: a local source or tarball.
+.install_stamp <- function(spec = .github_spec("hvtiRtemplates")) {
+  paste0("<!-- hvtiRtemplates-install: ", if (is.na(spec)) "unknown" else spec, " -->")
 }
 
 .job_stamp <- function(template, source) {
@@ -402,6 +411,19 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
   f <- regmatches(lines[[at[[1L]]]], regexec("^<!-- hvtiRtemplates: ([^ ]+) ([0-9.]+)( sha256:([0-9a-f]{64}))? -->$",
                                              lines[[at[[1L]]]]))[[1L]]
   list(line = at[[1L]], template = f[[2L]], version = f[[3L]], sha256 = if (nzchar(f[[5L]])) f[[5L]] else NA_character_)
+}
+
+# A job's install line as list(line, spec, repo, sha), spec "unknown" and repo and
+# sha NA when the install recorded no commit; NULL for a job with none, as for
+# every job scaffolded before 1.7.7.
+.read_install <- function(lines) {
+  pattern <- "^<!-- hvtiRtemplates-install: (unknown|([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{7,40})) -->$"
+  at <- grep(pattern, lines)
+  if (!length(at)) return(NULL)
+  f <- regmatches(lines[[at[[1L]]]], regexec(pattern, lines[[at[[1L]]]]))[[1L]]
+  known <- f[[2L]] != "unknown"
+  list(line = at[[1L]], spec = f[[2L]], repo = if (known) f[[3L]] else NA_character_,
+       sha = if (known) f[[4L]] else NA_character_)
 }
 
 # The companion runner a template's job runs from, or "" when it has none.

@@ -64,7 +64,11 @@
 #' found, as for a job scaffolded before add_job() stamped its jobs, a chunk
 #' whose code differs from the current template keeps the study's code, again
 #' with the template's chunk commented out under a marker. The report's Code
-#' carried section names each such chunk. Prose and the other chunks come from
+#' carried section names each such chunk. Since 1.7.7 add_job() also records,
+#' on a second comment line under the stamp, the commit hvtiRtemplates was
+#' installed from (`unknown` for a local source or tarball). A job scaffolded
+#' from a branch or pull request has a template text the archive never held;
+#' its report then names that commit and the `git show` that reads the text. Prose and the other chunks come from
 #' the current template, and the report lists every chunk that may hold an edit.
 #'
 #' A study's own comment above a choice, such as the reasons for leaving
@@ -641,7 +645,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 # still has a marker there), "carried" or "not found".
 .carry_description <- function(old, new) {
   token <- .edit_token()
-  stamp <- "^<!-- hvtiRtemplates: "
+  stamp <- "^<!-- hvtiRtemplates(-install)?: "
   front <- function(x) {
     fences <- which(x == "---")
     if (length(fences) >= 2L && fences[[1L]] == 1L) fences[[2L]] else 0L
@@ -885,7 +889,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                ifelse(u$unplaced$duplicated, " (assigned more than once in the old job)", ""), recycle0 = TRUE)), "",
     "## New", "", "In the current template only, left at its default.", "",
     lst(paste0("`", u$new, "`", recycle0 = TRUE)), "",
-    if (!is.null(u$merge)) .merge_report(u$merge),
+    if (!is.null(u$merge)) .merge_report(u$merge, old, template),
     "## Review", "",
     "Code outside the choices and the chunks merged above comes from the current template. These chunks of the ",
     "old job may hold an edit of your own; compare them with the old job.", "",

@@ -229,8 +229,33 @@
   list(lines = new, regions = regions)
 }
 
+# Where a chunk had no base because the job's stamp names a text the archive
+# does not hold, the commit its install line records, and how to read that text
+# from git. Empty otherwise, and for a job with no install line, as before 1.7.7.
+.no_base_note <- function(old, template) {
+  stamp <- .read_stamp(old)
+  install <- .read_install(old)
+  if (is.null(stamp) || is.na(stamp$sha256) || is.null(install)) return(character())
+  held <- tryCatch(length(.base_candidates(stamp$template, stamp$version, stamp$sha256)) > 0L, error = function(e) TRUE)
+  if (held) return(character())
+  said <- paste0("This job's stamp names `", stamp$template, "` from hvtiRtemplates ", stamp$version,
+                 " with a text, sha256 ", substr(stamp$sha256, 1L, 12L), "..., that the archive of template texts ",
+                 "does not hold.")
+  if (is.na(install$sha)) {
+    return(c(paste(said, "Its install recorded no commit, as an install from a local source or a tarball does, so",
+                   "that text can be recovered only from the copy the job was made from."), ""))
+  }
+  rows <- template_list()
+  file <- rows$file[rows$name %in% c(stamp$template, template)][1L]
+  path <- if (is.na(file)) paste0("inst/templates/<folder>/", stamp$template, ".qmd") else
+    sub("^.*/templates/", "inst/templates/", file)
+  c(paste0(said, " It was scaffolded from ", install$spec, ". When that commit is not on main, as for an install ",
+           "from a branch or a pull request, its text was never archived; git still has it:"), "",
+    paste0("    git show ", install$sha, ":", path), "")
+}
+
 # The report's lines on the merged chunks.
-.merge_report <- function(regions) {
+.merge_report <- function(regions, old = character(), template = NA_character_) {
   say <- function(r) {
     switch(r$status,
       merged = if (r$conflicts) {
@@ -253,5 +278,6 @@
     paste("Code in the `edit-*` and `optional-*` chunks is merged with the template the job was copied from. A",
           "line only you changed is kept, a line only the template changed takes the template's text, and where",
           "both changed yours is kept with the template's version commented out below it under a marker."), "",
-    if (length(rows)) rows else "None.", "")
+    if (length(rows)) rows else "None.", "",
+    if ("no base" %in% regions$status) .no_base_note(old, template))
 }
