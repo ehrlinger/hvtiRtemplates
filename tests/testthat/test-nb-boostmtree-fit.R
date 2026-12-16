@@ -38,6 +38,40 @@ test_that("the data chunk keeps the model's columns and drops rows with no respo
   expect_true(any(grepl("Text predictors converted to factors: grp", out, fixed = TRUE)))
 })
 
+test_that("FACTORS fits a numeric code as a category, and names a non-predictor it is given", {
+  nb_skip_unless_stack()
+  root <- nb_study()
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "female")))
+  expect_true(is.factor(env$d$female))
+  expect_true(is.numeric(env$d$age))
+  expect_true(any(grepl("Predictors fitted as categories (FACTORS): female", out, fixed = TRUE)))
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                                nb_choices(FACTORS = c("female", "lvef")))),
+               "FACTORS names a column that is not a predictor: lvef", fixed = TRUE)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "grp"))),
+               NA)
+})
+
+test_that("FACTORS refuses a date column, naming it", {
+  nb_skip_unless_stack()
+  data <- nb_data()
+  data$dt_op <- as.Date("2020-01-01") + match(data$ccfid, unique(data$ccfid))
+  # Registered from an .rds, not nb_study()'s CSV, so the date stays a Date. (A logical reaches the fit as a
+  # factor or a number, which FACTORS accepts, so it has no case to test.)
+  root <- withr::local_tempdir("nb-study-")
+  suppressMessages(hvtiRutilities::study_setup(root, study = "nb test", study_tracker_id = 9L,
+                                               adopt = TRUE, cleanup = FALSE, renv = FALSE))
+  saveRDS(data, file.path(hvtiRutilities::study_dir("datasets", root), "built.rds"))
+  suppressWarnings(suppressMessages(hvtiRutilities::register_data(root = root, file = "built.rds")))
+  root <- normalizePath(root)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "dt_op"))),
+               "FACTORS is for numeric codes; not a number: dt_op", fixed = TRUE)
+})
+
 # Missing predictors are filled once, before the fit, on each patient's first visit.
 
 test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
@@ -334,6 +368,17 @@ test_that("the saved fit's lineage records MTRY, as \"all\" for NULL and as give
   expect_identical(saved_analysis(nb_choices(MTRY = 2L))$mtry, 2L)
 })
 
+test_that("the saved fit's lineage records FACTORS, as \"none\" for NULL and as given otherwise", {
+  nb_skip_unless_stack()
+  saved_factors <- function(choices) {
+    root <- nb_study()
+    nb_fit_in(root, choices = choices)
+    attr(readRDS(nb_bundle_path(root)), "hvti_provenance")$analysis$factors
+  }
+  expect_identical(saved_factors(nb_choices()), "none")
+  expect_identical(saved_factors(nb_choices(FACTORS = "female")), "female")
+})
+
 test_that("the cache is reused unchanged, and a changed setting stops until REFIT", {
   nb_skip_unless_stack()
   root <- nb_study()
@@ -520,12 +565,20 @@ test_that("the nb-boostmtree_fit fit chunk guards memory before cache_fit()", {
 
 test_that("the saved lineage and the report provenance record the same tuning choices", {
   tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
-  # Each analysis = list(...) block, joined with its continuation line.
+  # Each analysis = list(...) block, whole: its lines up to the one that closes its parentheses.
   at <- grep("analysis = list(response = .response", tpl, fixed = TRUE)
   expect_length(at, 2L)
-  blocks <- vapply(at, function(i) paste(trimws(tpl[i:(i + 1L)]), collapse = " "), "")
+  count <- function(x, ch) lengths(regmatches(x, gregexpr(ch, x, fixed = TRUE)))
+  depth <- function(x) count(x, "(") - count(x, ")")
+  block <- function(i) {
+    j <- i
+    while (sum(depth(sub("^.*analysis = ", "", tpl[i:j]))) > 0L) j <- j + 1L
+    paste(trimws(tpl[i:j]), collapse = " ")
+  }
+  blocks <- vapply(at, block, "")
   expect_identical(blocks[[1L]], blocks[[2L]])
   expect_match(blocks[[1L]], 'mtry = if (is.null(MTRY)) "all" else MTRY', fixed = TRUE)
+  expect_match(blocks[[1L]], 'factors = if (length(FACTORS)) FACTORS else "none")', fixed = TRUE)
 })
 
 test_that("K and N_KNOTS reach boostmtree() as k and n.knots", {

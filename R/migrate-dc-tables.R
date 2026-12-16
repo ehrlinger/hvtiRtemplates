@@ -34,6 +34,7 @@
   unresolved <- translated
   record <- function(line, text, reason) data.frame(line = line, text = text, reason = reason)
   like_names <- 0L
+  first <- list()
   for (i in seq_along(calls)) {
     parsed <- .dc_tables_groups(args[[i]]$varlist)
     if (attr(parsed, "like_names") > 0L) {
@@ -49,20 +50,37 @@
               "SAS removes comments from a macro argument, so %desc_tab printed nothing for it; it is left out of GROUPS.")
       ))
     }
+    # A variable %desc_tab printed twice, under another heading or as the other vartype, was the author
+    # showing it two ways, such as NYHA class as a mean and as counts. Its first appearance is a plain row;
+    # a later one becomes a view, "<column>:<vartype>", which dc-tables summarizes from a copy. The same
+    # heading repeated by the overall and by-group calls is one table, so it adds nothing.
+    fresh <- character()
     for (group in names(parsed)) {
-      variables <- parsed[[group]]
-      others <- unlist(groups[setdiff(names(groups), group)], use.names = FALSE)
-      if (length(intersect(variables, others))) {
-        stop("A table variable may not appear in multiple groups.", call. = FALSE)
+      for (variable in parsed[[group]]) {
+        token <- variable
+        if (variable %in% names(first)) {
+          at <- first[[variable]]
+          if (identical(at, paste(group, types[[i]]))) next
+          token <- paste0(variable, ":", types[[i]])
+          if (token %in% groups[[group]]) next
+          if (token %in% unlist(groups, use.names = FALSE)) {
+            unresolved <- rbind(unresolved, record(calls[[i]]$start, paste0(variable, " (third view)"),
+                                                   paste("Shown a third time; dc-tables shows a column at most once per",
+                                                         "vartype, so this row is left out of GROUPS.")))
+            next
+          }
+          translated <- rbind(translated, record(calls[[i]]$start, paste0(token, " (view)"),
+                                                 "Shown again in the SAS; a second row of the same column in GROUPS."))
+        } else {
+          first[[variable]] <- paste(group, types[[i]])
+          fresh <- c(fresh, variable)
+        }
+        groups[[group]] <- unique(c(groups[[group]], token))
       }
-      groups[[group]] <- unique(c(groups[[group]], variables))
     }
     variables <- tolower(strsplit(trimws(.sas_mask_comments(args[[i]]$varlist)), "[[:space:]]+")[[1L]])
-    other_type <- setdiff(names(buckets), types[[i]])
-    if (length(intersect(variables, buckets[[other_type]]))) {
-      stop("Conflicting vartype declarations for the same variable.", call. = FALSE)
-    }
-    buckets[[types[[i]]]] <- unique(c(buckets[[types[[i]]]], variables))
+    # A bucket lists each column's first row once, in source row order.
+    buckets[[types[[i]]]] <- c(buckets[[types[[i]]]], unique(variables[variables %in% fresh]))
     translated <- rbind(translated, record(
       calls[[i]]$start, paste0(types[[i]], ": ", paste(variables, collapse = ", ")),
       "Declared vartype and source row order."
@@ -90,8 +108,9 @@
   # An overall call may summarize the group variable itself. In the R table it
   # is BY, so its levels are the columns and their counts the column headers;
   # it cannot also be a row.
-  if (nzchar(by) && by %in% unlist(groups, use.names = FALSE)) {
-    groups <- lapply(groups, setdiff, y = by)
+  view_source <- function(x) sub(":.*$", "", x)
+  if (nzchar(by) && by %in% view_source(unlist(groups, use.names = FALSE))) {
+    groups <- lapply(groups, function(g) g[view_source(g) != by])
     groups <- groups[lengths(groups) > 0L]
     buckets <- lapply(buckets, setdiff, y = by)
     translated <- rbind(translated, record(
@@ -136,7 +155,12 @@
   }
   binary <- categorical <- character()
   unknown <- character()
-  for (variable in buckets$category) {
+  # The buckets hold each column's first row; a category view of a continuous column is classified too.
+  rows <- unlist(groups, use.names = FALSE)
+  category_views <- view_source(rows[endsWith(rows, ":category")])
+  continuous_any <- unique(c(buckets$continuous, view_source(rows[endsWith(rows, ":continuous")])))
+  classify <- unique(c(buckets$category, category_views))
+  for (variable in classify) {
     values <- if (!is.null(d) && variable %in% names(d)) unique(stats::na.omit(d[[variable]])) else NULL
     if (is.numeric(values) && setequal(values, c(0, 1))) {
       binary <- c(binary, variable)
@@ -144,6 +168,30 @@
       categorical <- c(categorical, variable)
     } else {
       unknown <- c(unknown, variable)
+    }
+  }
+  # A view of a category variable takes the variable's classification: a 0/1 column is counted as binary.
+  # A view whose column the data cannot classify is shown by level, and the classification row above
+  # already asks for review.
+  binary_views <- intersect(binary, setdiff(category_views, buckets$category))
+  binary <- setdiff(binary, binary_views)
+  categorical <- setdiff(categorical, setdiff(category_views, buckets$category))
+  groups <- lapply(groups, function(g) {
+    at <- endsWith(g, ":category")
+    g[at] <- paste0(view_source(g[at]), ifelse(view_source(g[at]) %in% c(binary, binary_views), ":binary", ":categorical"))
+    g
+  })
+  # A view is written "<column>:<bucket>", and the template reads a row that exactly names a column as that
+  # column. A registered dataset that carries such a name as a real column would take the view's row, so the
+  # view is left out of GROUPS and reported rather than written as a row that means another variable.
+  if (!is.null(d)) {
+    clash <- intersect(grep(":", unlist(groups, use.names = FALSE), fixed = TRUE, value = TRUE), names(d))
+    if (length(clash)) {
+      groups <- Filter(length, lapply(groups, function(g) setdiff(g, clash)))
+      unresolved <- rbind(unresolved, record(calls[[1L]]$start, paste(clash, collapse = ", "), paste(
+        "The registered data has a column with this view's name, so the view cannot be written in GROUPS and is",
+        "left out. Rename that column, or add the view by hand."
+      )))
     }
   }
   if (length(binary) || length(categorical)) {
@@ -159,7 +207,7 @@
                                            paste("classification:", paste(unknown, collapse = ", ")),
                                            paste("Registered data cannot prove the binary/categorical split.", selection$reason)))
   }
-  missing <- setdiff(c(buckets$continuous, if (nzchar(by)) by), if (is.null(d)) character() else names(d))
+  missing <- setdiff(c(continuous_any, if (nzchar(by)) by), if (is.null(d)) character() else names(d))
   if (length(missing)) {
     unresolved <- rbind(unresolved, record(calls[[1L]]$start, paste(missing, collapse = ", "),
                                            "Column presence cannot be verified in the selected registered data."))
@@ -188,9 +236,9 @@
   # mean +/- SD and three percentiles (perctile=, 15 50 85 by default) for each
   # continuous variable.
   compare <- if (nzchar(by)) "pvalue" else "none"
-  continuous_stat <- if (length(buckets$continuous)) "both" else "median"
+  continuous_stat <- if (length(continuous_any)) "both" else "median"
   percentiles <- c(15, 85)
-  if (length(buckets$continuous)) {
+  if (length(continuous_any)) {
     continuous_calls <- which(types == "continuous")
     given <- unique(vapply(args[continuous_calls], function(x) {
       given <- trimws(x$perctile %||% "")
@@ -214,7 +262,7 @@
             "definition (PCTLDEF=5), so the low and high percentiles can differ in small groups. The median agrees.")
     ))
   }
-  if (nzchar(by) && length(buckets$continuous)) {
+  if (nzchar(by) && length(continuous_any)) {
     unresolved <- rbind(unresolved, record(
       NA_integer_, "continuous test",
       paste("%desc_tab reported the Kruskal-Wallis chi-square p-value for any number of groups; for two",

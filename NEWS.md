@@ -1,3 +1,245 @@
+# hvtiRtemplates 1.7.6
+
+* `migrate_job()` converts legacy `dc.general` SAS jobs into `dc-general`. It reads the
+  `/* banner */`-grouped lists of the job's `PROC FREQ`, `PROC UNIVARIATE` and `PROC CORR` into
+  `CATEGORICAL`, `CONTINUOUS` and `CORR_VARS`, one group per banner, and `DATASET` from the one
+  `SET library.<member>`. A section fills only when its PROC ran: the SAS template defines
+  `%macro freq`, `cdfs` and `corr` without calling them, and a list that was never called printed
+  nothing. With no PROC CORR run, `CORR_VARS` is empty and marked rather than every continuous
+  variable. A list with an option, statement or term the template does not reproduce keeps its
+  `EDIT:` marker, as do a column missing from the registered data or identifying patients, and a
+  DATA step, `%include`, `OPTIONS OBS=` or in-place PROC that changes the data. `dc-general.qmd`
+  gains the marker pairs the converter fills.
+
+* `upgrade_job()` no longer carries a template's `# MIGRATE-BEGIN` or `# MIGRATE-END` line as the
+  study's own comment. A job scaffolded after a template gained a marker pair, and before the next
+  release rebuilt the template archive, was rewritten with the marker displaced above the next
+  choice instead of being left as current.
+
+* `rhf-fit` and `rhf-explain` follow each figure and table with a collapsed "How to read this" note: why it is
+  there, what to look for, the warning signs, and how the figure is computed. A new `report_guide` key in
+  `_study.yml` (`draft`, the default; `always`; `never`) chooses whether the notes appear, read by the new
+  `show_guide()`; by default they appear in drafts and are left out of a final render.
+
+* `migrate_job()` converts legacy standardized-difference SAS jobs (`dc.std_dif`, `dc.stddiff`,
+  `dc.stddiffci` and the other spellings the `dc-stddiff` row folds) into `dc-stddiff`. It reads the
+  group, the four variable lists, `MATCH`, `WEIGHT`, `N_PERM` and `OUTCOMES` from the job's
+  `%std_dif`, `%stddiff`, `%stddiffci` or `%summarytable` (`ASD=1`) calls, by the rules each macro
+  uses to reach `%stddiff`'s arguments, including lists passed through a `%let` defined once above
+  the call. A `%std_dif` job's second call becomes `MATCH` only when it reads the first call's data
+  kept to `where <column>=1`, and the report notes that `%std_dif`'s signs flip. Calls that
+  disagree, a list SAS expands, or a call `%IF` or a macro decides on keep the template's markers;
+  `DATASET`, `ANALYSIS_SET` and `WHERE` always stay marked, with the SAS job's data steps listed for
+  review. `dc-stddiff.qmd` gains the marker pairs the converter fills.
+
+* `hz`: a start/stop job no longer stops in its Kaplan-Meier figure with "aeqSurv exception, an interval has
+  effective length 0" when a segment is only nanoseconds long. The fit used such a segment as it was, but `survival`'s
+  tie rounding gave it zero length; the overlay now draws with `timefix = FALSE`, from the rows the fit used.
+
+* `migrate_job()` converts the two `rm` templates, `rm-linear` and
+  `rm-balancing_continuous`: one `PROC REG` or `PROC GLM` fills `OUTCOME`,
+  `PREDICTORS` when the `MODEL` lists plain master columns, and `IMPUTATION`
+  from `BY _IMPUTATION_`, as the `lm` converter does for `PROC LOGISTIC`. A
+  response the job's DATA step makes as `log()` of a column, in one plain
+  assignment, migrates as that column with `RESPONSE_SCALE` `"log"`; any other
+  derived response stays for review.
+
+* `hz_theta()` is exported. It builds a multiphase fit's `theta0` from starting values named as a SAS `PARMS`
+  statement names them (`MUE`, `THALF`, `MUL`, ...), on the natural scale, so no position is counted and no `log()`
+  is written by hand. The `hz` template's study choices and the restart line its report prints now call
+  `hvtiRtemplates::hz_theta()`. Jobs that call `hvtiRtemplates:::.hz_theta()` keep working: it is the same function.
+
+* `migrate_job()` converts an `mm` job: one `PROC MIXED`, or several that
+  differ only in covariance, fills `ID` from `SUBJECT=`, the response and its
+  log scale as `rm` does, `TIME` and `TIME_TERMS` from the DATA step's time
+  transforms in a few plain forms (`1/(t+1)`, `log(t+1)`, `t**2`), the other
+  effects as `PREDICTORS`, `STRUCTURE` from each step's `REPEATED` or `RANDOM`,
+  in source order, and `VISIT`, `SLOPE` and `METHOD`. A job that pools
+  imputations migrates nothing; the template does not pool them yet.
+
+* `migrate_job()` converts legacy bootstrap Cox screens (`%BOOTREG` with `PROC=PHREG`) into `bc` and its runner. It
+  reads the model statement `MODEL <time>*<event>(0) = <candidates>` into the runner's `TIME`, `EVENT` and `POOL`, and
+  the call's `RESAMPL=`, `SLE=`, `SLS=`, `SEED=` and `IN=` as the `bl` converter does, with `EXPECT_BOOT` in the
+  report. Censoring on anything but 0 alone, a `(start, stop)` time, or an event the registered dataset does not hold
+  as 0/1 keeps the model's markers, as does an event column with no event or a time that is negative for some rows,
+  which PROC PHREG leaves out and `coxph()` keeps. In `bl`, `br` and `bc`, a model column SAS names but R cannot use
+  in the runner's formula, such as `_time` or `repeat`, keeps the model's markers. The report notes that PROC PHREG
+  breaks ties by Breslow's method and `coxph()` by Efron's, and that PHREG's stepwise selection enters a term on the
+  score test where the runner's `fit_cox()` uses the likelihood ratio. `BASE` stays the author's. `bc.qmd` and the
+  `bc` runner gain the marker pairs the converter fills.
+
+* `migrate_job()`'s `mm` converter still fills `TIME`, `TIME_TERMS` and `PREDICTORS` when the fit names no
+  AR(1) or UN `REPEATED` effect and no `RANDOM` slope, but adds an `EDIT:` line above each asking the author
+  to confirm that `TIME` is the time, because a covariate entered in the `MODEL` both raw and transformed
+  reads the same way as the time.
+* The `lm` converter now holds `PREDICTORS` when the `MODEL` options come through a macro variable, a `CLASS`
+  statement names `_ALL_`, or an `EFFECT` statement builds a model effect, and migrates nothing from a step
+  whose `PROC LOGISTIC` statement or another statement is made of a macro variable.
+
+* The template gallery link on the package site works again. The 2026-12-11 gallery was published from a folder named
+  `site`, so it was served at `site/` and `gallery/index.html` was a 404. `dev/gallery/publish.sh` now always packs the
+  gallery under `gallery/`, whatever the folder it is given is called, and the site build stops with an error on an
+  archive with another top folder, or one that unpacks no report files, instead of building without the gallery.
+
+* `migrate_job()`'s `dc-tables` converter drops a `/* heading */` with no variables after it, such as a section
+  heading over subsections or a list of variables commented out, and counts it in the report. SAS removes
+  comments from a macro argument, so `%desc_tab` printed nothing for it; the converter stopped on it. A heading
+  written as lower-case names, which reads as variables commented out, keeps an `EDIT:` marker.
+* When a `dc-tables` job has SAS logic the converter cannot map, it now writes `CONTINUOUS`, `BINARY` and
+  `CATEGORICAL` as `NULL`, so the template classifies every row from the data. It wrote empty vectors, which
+  declared no row, and the template refused the job.
+* `dc-tables` names every column in `GROUPS` that has no values in the dataset in one error, instead of
+  stopping on one column per render.
+* The `hz` converter migrates the fit of a job that prints a `%hazpred` nomogram after it. The nomogram's grid
+  and predictions read as a second fit, so the whole model was left at the template's defaults; the template
+  draws that nomogram itself, at `HORIZONS`, and the report lists the `%hazpred` step as ignored.
+* `migrate_job()` ends with one line on what it carried: how many items it translated, how many are unresolved,
+  how many `EDIT:` markers are left in the job and its runner, and the report to read. A job where nothing was
+  carried says so, rather than looking like any other migration. `options(hvti.quiet = TRUE)` silences it.
+
+* `hz_theta()` and the `hz` and `hm` listing tables read a phase by its type, not its name, so a model with two phases
+  of one type, such as the two early phases of a 3- or 4-phase model, now builds `theta0` and reports it. Where more
+  than one phase has a value, it is named with its phase, `THALF.early2 = 3`; a bare name still reads the one phase
+  that has it, and a bare name two phases share stops with the names to use. Every table takes a phase's SAS letter
+  from its type, so a second early phase is E in the Parameter Estimate Summary too, kept as its own block after the
+  first. A phase is labeled Early, Constant or Late only when its name is its type, and otherwise by its own name. The
+  refit's `theta0` line and the alternative-model check write the suffixed names. Raised at the 2026-12-14 R training.
+* A phase name must be letters, digits and underscores, starting with a letter (a dot would split a theta name in the
+  wrong place, and `early-2` would not parse in the refit's `theta0` line), and two phase names may not differ only in
+  case. A `"hazard"`-type phase, which PROC HAZARD has no counterpart for, now stops the listing tables;
+  one named `early` was read as a cdf phase before.
+
+* `migrate_job()` has an `mi` converter. It reads a legacy imputation job's one `PROC MI` step, usually the
+  `%mult_imput` macro a study's `mult_imput.sas` defines, into `DATASET`, `M`, `SEED`, `GROUP_BY` and, for an
+  `FCS` step, `METHOD = "mice"` and `MAXIT`, and splits its `VAR` list by the registered dataset into `IMPUTE`
+  and `PREDICTORS`. A value taken from the macro's defaults keeps its `EDIT:` marker, since a call can pass
+  another; an `MCMC` step keeps `METHOD`'s, and `TRANSFORM` and value bounds are reported, not carried.
+
+* `hz` takes `theta0 <- NULL` in its study choices, for a model with no SAS fit to seed from: the job starts every fit
+  from the start `hazard()` builds when given none, each shape at its phase's value and each rate at 0.1, and Model
+  Specifications reports it. A study job had deleted `theta = theta0` from `fit-deterministic` to get this, which left
+  the refit, the probes and the cross-checks starting elsewhere.
+
+* `hp` stops when the `hz` job it reads fitted Shape B, an interval-censored response, as `hm` already does. It draws
+  its empirical curve from `TIME` and `EVENT`, which under Shape B are each interval's upper bound and whether an
+  event was found there, so it drew every event as exact at the date it was found, later than it happened, and said
+  nothing. Events at time zero that `hz` fitted on (0, one day] are not Shape B and still pass.
+* `hp` and `hm` no longer say `hz` used Shape B when `hz` fitted fewer interval-censored rows than the data have
+  events at time zero. That happens when an `hz` job moves those events in its own data instead of setting
+  `ZERO_EVENT_TIME`. Both now stop with a message that says so and asks for `ZERO_EVENT_TIME` and a new `hz` render.
+  `hm` still sends an `hz.rds` that predates recording how `hz` fits those events back to `hz` first.
+
+* `hz`'s Shape B points at `hvtiRdatabuild::interval_censor()`, which builds the interval-censored bounds in the
+  dataset from the dates, and says which of its columns fills each of Shape B's placeholders and that its times are in
+  years. It also says to set `EVENT` to the helper's `found` column: its `event` column is 0 on every row, as PROC
+  HAZARD reads an interval-censored one, so with `EVENT` set to it the cohort counts would find no events.
+
+* Documentation: `inst/templates/README.md` lists `mi` among the templates `migrate_job()` prefills, says how the `hz`
+  converter treats a `%hazpred` nomogram, and says `migrate_job()` prints one line on what it carried, as
+  `?migrate_job` now does too. The README's API tables list `hz_theta()` and `show_guide()`.
+
+* `TemporalHazard` moves from `Suggests` to `Imports`, at 1.4.1 or later. The `hz` and `hm` templates cannot run
+  without it, and `hz_theta()`, `life_table()` and the `hz`, `hm`, `hp` and `bh` converters of `migrate_job()` call
+  it, so installing hvtiRtemplates now installs it.
+
+* `rhf-explain`'s warning that hazard paths are not calibrated probabilities now reports a completed calibration
+  check, in place of the guess from the first real study: out-of-bag expected deaths were close to observed early in
+  follow-up and about double late, where segments are wide and deaths sparse, and neither coarser late segments nor
+  smaller trees fixed it without costing early follow-up or time-dependent AUC. It says to use the forest for ranking
+  and importance, and how to check calibration in fixed follow-up bands.
+
+* `nb-boostmtree_fit` has a `FACTORS` choice: numeric predictors that are codes rather than quantities, such as a
+  disease subtype coded 1, 2, 3, are fitted as categories instead of being split as ordered values. Text columns were
+  already categories. The fit table records it, and it is part of the fit's cache key.
+  `hvtiRutilities::r_data_types()` is not run, because it would also make a symptom score or a grade a category.
+* `nb-boostmtree_explain` has an `N_EFFECTS` choice, 6 by default, for how many predictors the default partial-effects
+  figures draw when `EFFECT_VARIABLES` is `NULL`.
+
+* `migrate_job()` carries an `ac` job's figure, not only its `%KAPLAN` variables. From the `%PLOT` call that
+  draws the `%KAPLAN` OUT= dataset it reads the axis titles (`X_LABEL`, `Y_LABEL`), where the x-axis ends
+  and its ticks (`PLOT_MAX`, `X_BREAKS`, with `RISK_TIMES` counted under the same ticks), and whether the
+  limits were drawn as lines (`CI_BAND`). A choice is read only when every such call agrees on it, and the
+  axis only when the plotted time is the `INTERVAL=` variable. Bars the SAS DATA step kept at chosen
+  events are listed in the report for `CI_TIMES`, since the source names them by patient, not by time.
+
+* `migrate_job()` carries an `ac` job's x-axis limits, ticks and title (`PLOT_MAX`, `X_BREAKS`, `X_LABEL`)
+  only when it can prove the plotted time is still `INTERVAL=` in its own unit: the `%KAPLAN` OUT= dataset
+  may pass through DATA steps that read only it and leave the time alone, and anything else (a `RENAME=`, a
+  replacement dataset, PROC SQL, another `OUT=`, a macro) leaves them for hand with a row in the report. A
+  migrated job no longer labels years "Months".
+
+* `dc-tables` shows one column more than one way in the same table. A `GROUPS` row written
+  `"nyha_pr:categorical"` (or `:continuous`, `:binary`) counts NYHA by class while a plain `"nyha_pr"`
+  row elsewhere reports its mean or median. The view is summarized from a copy, `nyha_pr__categorical`,
+  that keeps the column's values and label, and goes into the bucket it names without being listed in
+  `CONTINUOUS`, `BINARY` or `CATEGORICAL`. The copy takes the column's `value_labels.yml` and
+  `table_labels.yml` entries, so NYHA counted by class prints I to IV. `MEAN_SD` and `ORDINAL` naming the
+  column cover a copy of the matching kind, and a column that identifies patients is still refused by its
+  own name.
+* `migrate_job()` no longer refuses a `dc.tables` SAS job that prints a variable twice, under another
+  heading or as the other `vartype`, which is the usual shape of these jobs. The first appearance is a
+  plain row and each later one a view row; a third showing in one bucket is left out and listed in the
+  migration report.
+
+* `rhf-explain` has a new section, *Observed against expected*. Patients at risk at a landmark (`OE_LANDMARK`, 0 by
+  default) are ranked by the forest's out-of-bag hazard into `OE_GROUPS` groups (4). The section draws their observed
+  Kaplan-Meier survival, their deaths observed and expected by the forest added up through follow-up, and the
+  predicted against the observed hazard in follow-up bands (`OE_EDGES`, or `OE_BANDS` bands holding about equal
+  numbers of deaths, each edge moved to the nearest grid time with at least 10 of every group at risk), with a table
+  of the numbers. Expected deaths are the hazard times time at risk, so the check needs no future predictor values.
+  The forest gives no hazard for the stretch of the segment a patient dies or is censored in, so that stretch is
+  scored with the patient's out-of-bag hazard in the segment before, and the section reports how much time was scored
+  that way and how much had no hazard at all. Only patients already in follow-up at the landmark are ranked, so
+  delayed entry adds no time before it. Each figure's curves stop once fewer than 10 of a group remain at risk, and
+  show no death with fewer at risk; the table counts every death. The calibration paragraph points to the section,
+  with its numbers corrected for that stretch: within about 10% over the first year, then 1.7 and 2.5 times the deaths
+  observed.
+* `rhf-fit` and `rhf-explain` open with an explanation of the method, shown with the reading notes:
+  - **fit:** how a random hazard forest works, covering its data, trees, time grid and tree size;
+  - **explain:** what the forest estimates, why a forest on laboratory values gives no predicted survival curve, and
+    the order of the report.
+
+  `rhf-fit`'s *Does the forest work?* now says that out-of-bag risk does not check ranking or calibration, and points
+  to `rhf-explain`.
+
+* `migrate_job()` carries an `hp` job's figure axes from its `%PLOT` calls, not only its prediction grids: the
+  time axis's end and ticks (`X_MAX`, `X_BREAKS`) when every call agrees and plots time in years, and the
+  top of the hazard axis (`HAZ_Y_MAX`) from the hazard figure. Error bars the SAS DATA step placed at
+  chosen events are listed in the report for `CI_TIMES`.
+
+* `migrate_job()`'s check that an `ac` or `hp` job's plotted time keeps its unit no longer misses a step that
+  names the dataset with a libref: `data work.p_plot; set work.p_plot; years=years*12; run;` carried the axis,
+  its ticks and its title. In `ac` it also reads past quoted text: a string holding "data ..." or "proc ..."
+  split the step and hid a rescale after it, and a title's `(%)` read as a macro and declined a sound job. A
+  `%KAPLAN` call that does not write the plotted dataset, such as one leaving OUT= at EVENT, no longer
+  restarts the check past a rescale made before it.
+* The same check now splits a SAS program into steps only where a statement begins. A variable named `proc`
+  or `data`, as in `if proc then delete;` or `keep data years;`, had ended the step there, so a rescale later
+  in it went unread. A step writing `perm.p_plot` no longer counts as changing the WORK dataset the plot reads.
+* In `hp`, only PROC HAZPRED's or a `%KAPLAN` call's `OUT=` counts as making the plotted data. A later
+  `proc sort data=q out=p_plot;` reading a rescaled copy had become the start of the check, so the rescale went
+  unread. The check also declines a writer hidden in a string: a name literal (`'p_plot'n`), `CALL EXECUTE`,
+  `DOSUBL`, or a hash object's `output()`.
+* `proc sort data=p_plot out=p_plot nodupkey;` no longer stops an `hp` axis from migrating: a sort into the same
+  dataset only reorders or drops duplicate rows. A dataset option on either side, a `DUPOUT=` of the same name,
+  or another PROC writing `OUT=p_plot` still declines. `DOSUB` now declines, as `DOSUBL` does.
+
+* `rhf-explain`'s *Observed against expected* shows no time, step or band with fewer than 10 of a risk group at risk.
+  The last follow-up band still counts all follow-up, but is drawn only to where 10 of a group remain at risk and
+  reads "and after" in the table. A band from `OE_EDGES` that a group cannot fill with 10 at risk merges into that
+  group's last band, with the warning as before. An `OE_LANDMARK` past the grid, or missing, gets a message that
+  prints no time.
+* A landmark before the forest's first grid time, including the default `OE_LANDMARK` of 0, now counts from that grid
+  time. The forest gives a first-segment hazard only to patients who reach its end, so the patients ranked there had
+  all survived to it, and counting their expected deaths before it made the first band read high. The report says
+  so and how many deaths fall at or before it, and says how many patients at risk had no hazard to rank on when any
+  do. Tables and figures start at `OE_LANDMARK`, so the first grid time, a death time, is not printed. By default,
+  then, early deaths up to the forest's first grid time are excluded from the check, and the report counts them;
+  set `OE_LANDMARK` to a later time to move the window.
+* Each group's point in the hazard figure sits inside its own band, and the report flags small counts in the table
+  and the deaths it leaves out, as the other templates do, without changing them.
+* The check for gaps in a patient's follow-up no longer mistakes a short row nested inside a longer one for a gap.
+
 # hvtiRtemplates 1.7.5
 
 * A render that stops on an error in a chunk, such as a `guard_long_fit()` refusal, no longer ends in

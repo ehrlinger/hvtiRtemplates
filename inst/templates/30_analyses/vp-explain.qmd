@@ -40,6 +40,10 @@ variable the screen did not test is never drawn: its partial would rest on
 almost no rules. The partials are the expensive step and are cached on their
 own.
 
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and gives the order to read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
+
 This template is **in flight**, with `vp-fit`.
 
 <!-- The two values below are written by add_job() from the subject/type it
@@ -118,8 +122,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# EDIT: or name the variables yourself. NULL takes the screen's selected set.
-# A variable the screen did not test is left out either way, and named below.
+# EDIT: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable the screen did not test is left out either way, and the report
+# names it.
 PARTIAL_VARS <- NULL
 
 # EDIT: for a survival screen, the scale and the horizon of the partials.

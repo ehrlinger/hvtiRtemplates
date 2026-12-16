@@ -161,6 +161,16 @@ by counting assertions: revert the code and confirm the new tests go red.
   snapshot diff rather than accepting it reflexively.
 - **This repo holds templates only.** The SAS macro corpus was removed on 2026-08-14 and
   lives in `~/Documents/macro.library`. Do not reintroduce it here.
+- **Every job `.qmd` that `add_job()` scaffolds carries a stamp:**
+  `<!-- hvtiRtemplates: <template> <version> sha256:<hash> -->`, the hash of the template text it
+  was copied from. `upgrade_job()` finds a job's base by that hash in
+  `inst/extdata/template-history.rds`, so never write a job without the stamp, and rebuild the
+  archive at every bump. The job's runner (`<job>.runner.R`) and `add_vars()`' `R/vars.R` are
+  copied for editing too but carry no stamp yet (planned for 1.7.7); until then an upgrade carries
+  only a runner's upper-case choices. The rest of the family follows this rule for any file it
+  copies into a study for the analyst to edit. Code called at render time needs no stamp:
+  `renv.lock` keeps the installed commit (or the CRAN version), and the run record keeps the
+  version of each package the job's setup chunk names, and a short hash of the lockfile.
 
 ## Template naming
 
@@ -596,7 +606,9 @@ substituting a guess.
   `# hvtiRtemplates X.Y.Z` in merge order and deletes them. The same commit runs
   `Rscript dev/template-history/build.R`, which rebuilds `inst/extdata/template-history.rds`, the
   archive of template texts `upgrade_job()` finds a job's base in; a release without it cannot find
-  the base of a job scaffolded from `main` since the last bump. The `news-fragment` job in
+  the base of a job scaffolded from `main` since the last bump. Run `git fetch origin main` first: on a
+  bump branch that merged `main`, the build reads `main`'s commits through `origin/main` and a local
+  `main`, and when both are stale it misses the ones past them. The `news-fragment` job in
   `lint.yaml` fails a pull request that ships something and adds no fragment.
   `.claude/house-style.md` carries the rule and the reasoning.
   `NEWS.md` uses plain `# hvtiRtemplates X.Y.Z` headings — **no `Version:` line**,

@@ -40,6 +40,10 @@ changing how many variables get dependence plots recomputes the partials and
 nothing else. For a variable screen and VarPro partials, use the `vp-fit` and
 `vp-explain` jobs.
 
+**More.** The package site's article on random forests steps through out-of-bag error and importance with a
+worked example, and gives the order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
+
 <!-- With `BANDS_B` above 0 the job also grows subsample forests, each on a fraction of the
      patients, to put confidence intervals on the importance and bands on the partial plots.
      It still grows no forest on the full cohort, and with `BANDS_B <- 0`, the default, it
@@ -143,7 +147,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 8
 
-# EDIT: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# EDIT: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # EDIT: survival horizons for the partial plots, in the units of the fit job's
@@ -277,11 +282,12 @@ data.frame(variable = ranked,
 ```
 
 **A VIMP of 0 or below is expected for noise when events are few.** VIMP is how
-much the forest's error grows when a predictor is scrambled. For a predictor
-the forest does not use, that change is chance, so at 60 or 150 deaths it lands
-at 0, or below it about as often as above. Read such a value as "no evidence of
-an effect", and set `BANDS_B` above 0 for `subsample()` intervals before
-ranking the predictors near the bottom.
+much the forest's out-of-bag error grows when each out-of-bag patient is sent
+down the opposite branch at every split on a predictor (anti-split importance,
+randomForestSRC's default). For a predictor the forest does not use, that change
+is chance, so at 60 or 150 deaths it lands at 0, or below it about as often as
+above. Read such a value as "no evidence of an effect", and set `BANDS_B` above
+0 for `subsample()` intervals before ranking the predictors near the bottom.
 
 ```{r}
 #| label: select

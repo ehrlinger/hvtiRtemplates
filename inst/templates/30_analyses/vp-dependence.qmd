@@ -39,11 +39,16 @@ variables separate the patients a rule picks out. No other job in the set has
 to run first.
 
 The job takes three steps. **The forest:** `uvarpro()` on the variables and on
-permuted noise copies of them. **The matrix:** `get.beta.entropy()` fits a
-lasso for every released variable, and its coefficients say how strongly each
-other variable separates that variable's contrast. **The graph:** an edge is
+permuted noise copies of them. **The matrix:** for each rule that releases a
+variable, `get.beta.entropy()` fits a logistic lasso asking which other
+variables separate the rule's patients from its near-miss set, and averages
+those coefficients over the rules. **The graph:** an edge is
 drawn only where that strength beats the largest any noise column reached,
 and the whole thing is refitted on subsamples to show which edges hold.
+
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and explains what this report's matrix and edges show:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
 
 This template is **in flight**: it is built from one study's dependence
 analysis, and a second study running it through to its stability section is
@@ -626,9 +631,10 @@ if (!is.null(MAX_UNTESTED) && length(.not_examined) > MIN_UNTESTED &&
 
 ## The dependence matrix
 
-Each row of the matrix is a variable VarPro released: its rules pick out a
-group of patients, and the lasso asks which other variables separate that
-group from the rest. Each entry is how strongly the column's variable does.
+Each row of the matrix is a variable VarPro released: each of its rules picks
+out a group of patients and a near-miss set, and a lasso per rule asks which
+other variables separate the two. Each entry is how strongly the column's
+variable does, averaged over the rules.
 
 ```{r}
 #| label: matrix

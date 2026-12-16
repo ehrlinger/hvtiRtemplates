@@ -73,6 +73,8 @@ record attached to it.</figcaption>
 | `nb-boostmtree_fit` | `nb-boostmtree_fit.rds`, boosted trees for a repeated response | `nb-boostmtree_explain` | importance against shadow covariates, partial effects, trajectories |
 
 Every file is saved in the set's own `estimates` folder, and the explain job looks for it there.
+For what a pair's reports show and how to read them, see the method articles, starting with
+[Random hazard forests](method-rhf.html).
 
 Two jobs in the same family stand outside the pattern. `vp-dependence` needs no outcome and no
 fit job: it grows its own unsupervised forest and saves `dependence.rds`. `vt-survival_fit` can take its
@@ -142,7 +144,7 @@ The other explain jobs have no `BANDS_B`, and name their variables differently:
 - `vp-explain`: `PARTIAL_VARS`, which defaults to the screen's selected set, with `SCALE` and
   `HORIZON`. `vp-individual`: `SHOW`, `SCALE` and `TARGET`.
 - `nb-boostmtree_explain`: `N_VIMP`, the importance runs on each saved fit, and
-  `EFFECT_VARIABLES` for the partial effects. Left `NULL`, it draws the six predictors whose
+  `EFFECT_VARIABLES` for the partial effects. Left `NULL`, it draws the `N_EFFECTS` (six by default) predictors whose
   main effect or interaction with time cleared its noise band in the most runs, so a predictor
   whose only signal is its change over time is not left out. Its importance permutes the
   predictors of the saved fits; it refits nothing.

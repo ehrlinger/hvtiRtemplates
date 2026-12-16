@@ -44,6 +44,12 @@ articles:
       - articles/pipeline-propensity
       - articles/pipeline-hazard
       - articles/pipeline-fit-explain
+  - title: Methods
+    contents:
+      - articles/method-rhf
+      - articles/method-rf
+      - articles/method-vp
+      - articles/method-nb
   - title: Reference
     contents:
       - template-catalog

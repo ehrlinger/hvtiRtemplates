@@ -28,6 +28,30 @@
 #' when every censored time has a row (`PEVENT=0`). The estimate comes from
 #' the row before, the count from the row after.
 #'
+#' **Case weights.** `weight_col` names a column of nonnegative case weights,
+#' one per patient, such as a matching or overlap weight. Each patient then
+#' counts as its weight, censored or not: the numbers at risk, the events
+#' and the censorings are weighted sums, and survival is the weighted
+#' product-limit estimate. This is `%KAPLAN` called with
+#' `EVENT=dead*w` and `RCENSOR=(1-dead)*w`, which counts each row as
+#' `EVENT + CENSORED` patients. The confidence limits keep `%KAPLAN`'s
+#' arithmetic, Greenwood's formula on the weighted counts, so a migrated job
+#' reproduces the SAS numbers; that formula reads the weights as patients and
+#' is not a robust variance. The limits therefore depend on the weights'
+#' scale: weights summing to fewer than the patients, as an ATM matching
+#' weight of at most 1 does, widen them, and more narrow them. Fractional
+#' weights warn once a session to say so. A weight of zero counts for
+#' nothing: its rows are dropped before the fit, where `%KAPLAN` counted a
+#' row with `EVENT=0` and `RCENSOR=0` as one censored patient. A stratum, or
+#' a cohort, with no positive weight stops. A missing, negative or infinite
+#' weight on an analyzed row stops.
+#' The `"counts"` attribute counts the patients with a positive weight, and so does
+#' `life_table_at()`'s `n_risk`: a number at risk is read as patients, and
+#' the small-count check reads it so. The life table's own `n_risk` column is
+#' the weighted risk set, as `%KAPLAN` printed `NUMBER`. `life_table_tests()`
+#' refuses weights: its tests count patients, and `%KAPLAN`'s
+#' `PROC LIFETEST ... FREQ` truncated a fractional weight to an integer.
+#'
 #' **Tests.** `life_table_tests()` reports the three tests SAS
 #' `PROC LIFETEST` prints for strata: the log-rank, the Wilcoxon (Gehan's
 #' weights, the number at risk) and `-2Log(LR)`, the likelihood ratio test
@@ -40,6 +64,8 @@
 #' @param event_col Name of the event column, 0/1 or logical.
 #' @param strata_col Name of one stratification column, or `NULL` for the
 #'   whole cohort.
+#' @param weight_col Name of a column of case weights, or `NULL` (the
+#'   default) for none. See "Case weights" under Details.
 #' @param conf_level Confidence level of the limits. Default `0.68268948`.
 #' @param event_only `TRUE` returns a row per event time only (SAS
 #'   `PEVENT=1`); `FALSE` adds a row per censoring time
@@ -91,7 +117,7 @@ NULL
 #' @rdname life_table
 #' @export
 life_table <- function(data, time_col, event_col, strata_col = NULL, conf_level = 0.68268948, event_only = TRUE,
-                       time, event, strata) {
+                       time, event, strata, weight_col = NULL) {
   if (!missing(time)) time_col <- .take_renamed("life_table", "time", "time_col", time, !missing(time_col))
   if (!missing(event)) event_col <- .take_renamed("life_table", "event", "event_col", event, !missing(event_col))
   if (!missing(strata)) strata_col <- .take_renamed("life_table", "strata", "strata_col", strata, !missing(strata_col))
@@ -99,11 +125,9 @@ life_table <- function(data, time_col, event_col, strata_col = NULL, conf_level 
   event <- event_col
   strata <- strata_col
   .lt_need_kaplan()
-  parts <- .lt_parts(data, time, event, strata, "life_table")
+  parts <- .lt_parts(data, time, event, strata, "life_table", weight_col)
   fits <- lapply(names(parts$rows), function(s) {
-    p <- parts$rows[[s]]
-    fit <- as.data.frame(TemporalHazard::hzr_kaplan(time = p$time, status = p$status, conf_level = conf_level,
-                                                    event_only = event_only))
+    fit <- .lt_kaplan(parts$rows[[s]], conf_level, event_only, !is.null(weight_col))
     # A stratum with no event has no event rows; rep() keeps its label the length of its table.
     if (is.null(strata)) fit else cbind(stratum = rep(s, nrow(fit)), fit)
   })
@@ -117,7 +141,7 @@ life_table <- function(data, time_col, event_col, strata_col = NULL, conf_level 
 #' @rdname life_table
 #' @export
 life_table_at <- function(data, time_col, event_col, times, labels = NULL, strata_col = NULL, conf_level = 0.68268948,
-                          time, event, strata) {
+                          time, event, strata, weight_col = NULL) {
   if (!missing(time)) time_col <- .take_renamed("life_table_at", "time", "time_col", time, !missing(time_col))
   if (!missing(event)) event_col <- .take_renamed("life_table_at", "event", "event_col", event, !missing(event_col))
   if (!missing(strata)) strata_col <- .take_renamed("life_table_at", "strata", "strata_col", strata, !missing(strata_col))
@@ -132,10 +156,10 @@ life_table_at <- function(data, time_col, event_col, times, labels = NULL, strat
   if (length(labels) != length(times)) {
     stop("life_table_at(): `labels` has ", length(labels), " entries for ", length(times), " horizons.", call. = FALSE)
   }
-  parts <- .lt_parts(data, time, event, strata, "life_table_at")
+  parts <- .lt_parts(data, time, event, strata, "life_table_at", weight_col)
   out <- do.call(rbind, lapply(names(parts$rows), function(s) {
     p <- parts$rows[[s]]
-    fit <- TemporalHazard::hzr_kaplan(time = p$time, status = p$status, conf_level = conf_level, event_only = TRUE)
+    fit <- .lt_kaplan(p, conf_level, TRUE, !is.null(weight_col))
     max_fup <- max(p$time)
     rows <- do.call(rbind, lapply(times, function(g) {
       i <- which(fit$time <= g)
@@ -160,7 +184,7 @@ life_table_at <- function(data, time_col, event_col, times, labels = NULL, strat
 
 #' @rdname life_table
 #' @export
-life_table_tests <- function(data, time_col, event_col, strata_col, time, event, strata) {
+life_table_tests <- function(data, time_col, event_col, strata_col, time, event, strata, weight_col = NULL) {
   if (!missing(time)) time_col <- .take_renamed("life_table_tests", "time", "time_col", time, !missing(time_col))
   if (!missing(event)) event_col <- .take_renamed("life_table_tests", "event", "event_col", event, !missing(event_col))
   if (!missing(strata)) strata_col <- .take_renamed("life_table_tests", "strata", "strata_col", strata, !missing(strata_col))
@@ -169,6 +193,11 @@ life_table_tests <- function(data, time_col, event_col, strata_col, time, event,
   strata <- strata_col
   if (!is.character(strata) || length(strata) != 1L) {
     stop("life_table_tests(): `strata_col` must name one column.", call. = FALSE)
+  }
+  if (!is.null(weight_col)) {
+    stop("life_table_tests(): the log-rank, Wilcoxon and -2Log(LR) tests count patients, and with case weights (",
+         weight_col, ") they would test the weights as counts. SAS's %KAPLAN ran PROC LIFETEST with FREQ, which ",
+         "truncated each weight to an integer. Compare weighted strata with a weighted model instead.", call. = FALSE)
   }
   parts <- .lt_parts(data, time, event, strata, "life_table_tests")
   df <- length(parts$rows) - 1L
@@ -224,8 +253,11 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
 }
 
 # The analyzed rows of `data`, split by stratum, with the counts and the dropped rows.
-.lt_parts <- function(data, time, event, strata, fn) {
+.lt_parts <- function(data, time, event, strata, fn, weight = NULL) {
   .lt_check_columns(data, time, event, strata, fn)
+  if (!is.null(weight) && (!is.character(weight) || length(weight) != 1L || is.na(weight) || !weight %in% names(data))) {
+    stop(fn, "(): `weight_col` must name one column of the data.", call. = FALSE)
+  }
   ok <- !is.na(data[[time]]) & !is.na(data[[event]])
   dropped <- NULL
   if (is.null(strata)) {
@@ -250,12 +282,38 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
   st <- as.numeric(data[[event]][ok])
   if (!all(st %in% c(0, 1))) {
     stop(fn, "(): `", event, "` must be 0/1 (or logical); it holds ", paste(sort(setdiff(unique(st), c(0, 1))), collapse = ", "),
-         ".", call. = FALSE)
+         ". A fractional event, which %KAPLAN read as a weighted count, is a case weight: keep the event 0/1 and name ",
+         "the weight in `weight_col` (ac's CASE_WEIGHT). With RCENSOR= left at 0, %KAPLAN counted each censored row ",
+         "as one patient whatever its weight; to reproduce that, the weight is w on event rows and 1 on censored rows.",
+         call. = FALSE)
   }
   lab <- lab[ok]
+  wt <- if (is.null(weight)) rep(1, length(tm)) else .case_weights(data[ok, , drop = FALSE], weight)
   levels <- if (is.null(strata)) "All" else .lt_sort_levels(unique(lab))
+  if (!is.null(weight)) {
+    # A weight of zero counts for nothing, so its rows leave before the fit: survfit() would keep their times,
+    # and the hazard's intervals would run from a time no weighted patient was at.
+    none <- levels[vapply(levels, function(s) !any(wt[lab == s] > 0), logical(1L))]
+    if (length(none)) {
+      stop(fn, "(): `", weight, "` has no positive weight ",
+           if (is.null(strata)) "in the data." else paste0("in stratum `", strata, "`: ", paste(none, collapse = ", "), "."),
+           call. = FALSE)
+    }
+    keep <- wt > 0
+    tm <- tm[keep]
+    st <- st[keep]
+    lab <- lab[keep]
+    wt <- wt[keep]
+    if (any(wt != round(wt))) {
+      rlang::warn(paste0(
+        "`", weight, "` holds fractional case weights, summing to ", format(signif(sum(wt), 4)), " over ", length(wt),
+        " patients. The confidence limits read each weight as that many patients, as %KAPLAN did: weights summing to ",
+        "fewer than the patients widen them, and more narrow them. The estimates do not depend on the scale."
+      ), .frequency = "once", .frequency_id = paste0("hvtiRtemplates_fractional_weights_", weight))
+    }
+  }
   rows <- lapply(stats::setNames(levels, levels), function(s) {
-    data.frame(time = tm[lab == s], status = st[lab == s])
+    data.frame(time = tm[lab == s], status = st[lab == s], weight = wt[lab == s])
   })
   counts <- do.call(rbind, lapply(levels, function(s) {
     p <- rows[[s]]
@@ -263,6 +321,44 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
                n_censored = as.integer(sum(p$status == 0)), max_fup = max(p$time))
   }))
   list(rows = rows, counts = counts, dropped = dropped)
+}
+
+# The product-limit table of one stratum's rows: TemporalHazard::hzr_kaplan() unweighted, and with case
+# weights the same arithmetic on survfit()'s weighted counts, which is %KAPLAN's with EVENT and RCENSOR
+# carrying the weights. A test holds the weighted path to hzr_kaplan() at unit weights.
+.lt_kaplan <- function(p, conf_level, event_only, weighted) {
+  if (!weighted) {
+    return(as.data.frame(TemporalHazard::hzr_kaplan(time = p$time, status = p$status, conf_level = conf_level,
+                                                    event_only = event_only)))
+  }
+  if (conf_level <= 0 || conf_level >= 1) stop("'conf_level' must be between 0 and 1.", call. = FALSE)
+  z <- stats::qnorm(0.5 + 0.5 * conf_level)
+  km <- survival::survfit(survival::Surv(p$time, p$status) ~ 1, weights = p$weight)
+  n <- km$n.risk
+  d <- km$n.event
+  s <- km$surv
+  factor <- ifelse(n > 0 & n - d > 0 & d > 0, 1 / (n - d) - 1 / n + 1, 1)
+  var_prod <- cumprod(factor)
+  si <- ifelse(s < 1 & s > 0, sqrt(pmax(var_prod - 1, 0)) / (1 - s), 0)
+  cl_lower <- s / (s + (1 - s) * exp(z * si))
+  cl_upper <- s / (s + (1 - s) * exp(-z * si))
+  cl_lower[s >= 1] <- 1
+  cl_upper[s >= 1] <- 1
+  cl_lower[s <= 0] <- 0
+  cl_upper[s <= 0] <- 0
+  lag_surv <- c(1, s[-length(s)])
+  dt <- km$time - c(0, km$time[-length(s)])
+  at <- d > 0 & dt > 0 & s > 0
+  hazard <- density <- rep(NA_real_, length(s))
+  hazard[at] <- log(lag_surv[at] / s[at]) / dt[at]
+  density[at] <- (lag_surv[at] - s[at]) / dt[at]
+  out <- data.frame(time = km$time, n_risk = n, n_event = d, n_censor = km$n.censor, survival = s,
+                    std_err = sqrt(s^2 * pmax(var_prod - 1, 0)), cl_lower = cl_lower, cl_upper = cl_upper,
+                    cumhaz = -log(pmax(s, .Machine$double.xmin)), hazard = hazard, density = density,
+                    life = cumsum(dt * lag_surv))
+  if (event_only) out <- out[out$n_event > 0, , drop = FALSE]
+  rownames(out) <- NULL
+  out
 }
 
 # Numeric levels sort as numbers, so "10" follows "9"; others sort as text.
