@@ -241,7 +241,7 @@ as described [above](#the-learning-curve).
 its overall importance. For an RFQ forest the importance, like the error, is on the normalized Brier score.
 
 **The partial plot is the probability of the outcome's first level.** ggRandomForests 4.0.1 names no class when it
-asks randomForestSRC 3.10.0 for the partial, and randomForestSRC then uses the first class; the band caption says so.
+asks randomForestSRC 3.10.0 for the partial, and randomForestSRC then uses the first class; both partial captions say so.
 For a 0/1 outcome the first level is 0, so a predictor that raises the risk of the event slopes down. `ROC_CLASS` does
 not change this.
 

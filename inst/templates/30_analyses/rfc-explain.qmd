@@ -141,7 +141,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 8
 
-# EDIT: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# EDIT: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # EDIT: seed for VIMP and the partials. It is part of every cache key.
@@ -359,8 +360,9 @@ pd <- cache_fit("rfc-partial", gg_partial_rfsrc(forest, xvar.names = sel),
                 seed = SEED, dir = CACHE_DIR, refit = REFIT,
                 packages = "randomForestSRC")
 .cap <- paste("Partial dependence of the forest's prediction on each selected predictor, one panel per",
-              "predictor. Black solid lines trace the partial effect across a continuous predictor, and",
-              "dark gray bars give it at each level of a categorical one.")
+              "predictor. Lines trace the predicted probability of the first outcome level, class 0 for a",
+              "0/1 outcome, across a continuous predictor, and box plots give it at each level of a",
+              "categorical one.")
 # Free size, paged: one facet per predictor, two by two.
 .pages <- hvtiRtemplates:::.figure_pages(length(sel), panel_width = 3.25, panel_height = 3, page_height = 6)
 for (.i in seq_along(.pages)) {
@@ -470,9 +472,10 @@ if (BANDS_B > 0) {
   .drawn <- if (identical(BAND_STYLE, "bars")) "error bars" else "shaded bands"
   .cap <- sprintf(paste("Partial dependence of the forest's prediction on each selected predictor, one panel",
                         "per predictor, with pointwise 95%% intervals from %d subsample forests, each grown on",
-                        "%.0f%% of patients. Lines trace the predicted probability of the first outcome level, the",
-                        "partial effect, across a continuous predictor with %s around it, and points with error",
-                        "bars give it at each level of a categorical one."), BANDS_B, 100 * .subratio, .drawn)
+                        "%.0f%% of patients. Lines trace the predicted probability of the first outcome level,",
+                        "class 0 for a 0/1 outcome, the partial effect, across a continuous predictor with %s",
+                        "around it, and points with error bars give it at each level of a categorical one."),
+                  BANDS_B, 100 * .subratio, .drawn)
   .pages <- hvtiRtemplates:::.figure_pages(length(sel), panel_width = 3.25, panel_height = 3, page_height = 6)
   for (.i in seq_along(.pages)) {
     .vars <- sel[.pages[[.i]]$index]

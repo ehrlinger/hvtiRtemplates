@@ -238,8 +238,8 @@ PREDICTORS <- NULL
 # FACTORS is a different fit, so it is part of the cache key.
 FACTORS <- NULL
 
-# EDIT: the learning rate and the most boosting iterations. NU is the main
-# lever: fix it, and let cross-validation choose how many of the M iterations to
+# EDIT: the most boosting iterations, M, and the learning rate, NU. NU is the
+# main lever: fix it, and let cross-validation choose how many of the M iterations to
 # use (Best M, reported below). 0.05 is the reference; 0.01 suits small or
 # noisy data, and needs about five times the M. M is a ceiling: the fit stops
 # using iterations at Best M, but every one up to M is paid for. boostmtree's own
@@ -308,7 +308,7 @@ SEED <- 2026
 # model, so K_SHADOW is part of the cache key.
 K_SHADOW <- 5
 
-# EDIT: extra fits, each grown like the fit above under seed SEED + i and cached
+# EDIT: extra fits, each grown like the main fit under seed SEED + i and cached
 # on its own. Each costs one full fit. Refitting is how the job catches an
 # importance verdict that moves between seeds: in a 50-seed simulation
 # some predictors cleared the noise band in 14 to 46% of runs, and a refit moved
