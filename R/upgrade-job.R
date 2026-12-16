@@ -114,10 +114,16 @@
 #' A job with a runner beside it, such as `bh` or `hm`, has its runner upgraded
 #' with it. A runner's choices are its top-level upper-case assignments, such as
 #' `N_BOOT <- 20L`, and each is carried, left open or set aside under a marker
-#' as a job's is; every other line comes from the template's current runner. The
-#' old runner goes to `_archive` under the job's stamp, and the report gains a
-#' Runner section. A job with no runner gets the template's, as [add_job()]
-#' gives it, and a runner the template no longer has is left as it is.
+#' as a job's is. [add_job()] stamps a runner as it stamps a job, on R comment
+#' lines at its top, so its other code is merged as a job's `edit-*` chunk is:
+#' the study's edits are kept, and where the template changed the same lines
+#' its version is commented out below them under a marker. A runner from
+#' before runners were stamped has no known base, so every line other than its
+#' choices comes from the template's current runner, as before; it gains a
+#' stamp only when the upgrade rewrites it. The old runner goes to `_archive`
+#' under the job's stamp, and the report gains a Runner section. A job with no
+#' runner gets the template's, as [add_job()] gives it, and a runner the
+#' template no longer has is left as it is.
 #'
 #' A message says what happened and, after an upgrade, names the archived files.
 #' A job the upgrade would not change is left alone: the message says so, and no
@@ -762,6 +768,60 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   u
 }
 
+# The installed source of an R file add_job() or add_vars() copies, named as its
+# stamp names it, as list(sha256, text, version); NULL when this install has
+# none. A name is a plain file name, so it cannot reach outside those folders.
+.current_r_file <- function(name) {
+  if (!grepl("^[A-Za-z0-9_][A-Za-z0-9_.-]*[.]R$", name)) return(NULL)
+  path <- system.file(if (identical(name, "vars.R")) "study" else "runners", name, package = "hvtiRtemplates")
+  if (!nzchar(path)) return(NULL)
+  raw <- readBin(path, "raw", file.size(path))
+  list(sha256 = digest::digest(raw, algo = "sha256", serialize = FALSE), text = rawToChar(raw),
+       version = as.character(utils::packageVersion("hvtiRtemplates")))
+}
+
+# A stamped runner's bases, as .job_bases() gives a job's: the texts its stamp
+# names, from the archive or the installed source, and every text of it known.
+.runner_bases <- function(stamp) {
+  current <- tryCatch(.current_r_file(stamp$template), error = function(e) NULL)
+  exact <- tryCatch(lapply(.base_candidates(stamp$template, stamp$version, stamp$sha256, current = current),
+                           `[[`, "lines"), error = function(e) list())
+  known <- tryCatch({
+    history <- .template_history()
+    shas <- unique(history$index$sha256[history$index$template == stamp$template])
+    lapply(shas, function(sha) .text_lines(history$texts[[sha]]))
+  }, error = function(e) list())
+  if (!is.null(current)) known <- c(known, list(.text_lines(current$text)))
+  list(exact = exact, known = known)
+}
+
+# A stamped runner upgraded as a job's chunk is, from three texts: the study's
+# runner `old`, the template's runner it was copied from (`bases`) and the
+# current one `new`, all without their stamp lines. A line only the study
+# changed is kept, a line only the template changed is the template's, and where
+# both changed the study's is kept with the template's commented out below it;
+# the choices are then carried by name, from `carry`. Line numbers in the result
+# are `old`'s, as .upgrade_runner_lines() gives them.
+.merge_runner_lines <- function(old, new, bases, carry = old) {
+  # Merged under a label of its own, where only upper-case names are choices, as
+  # in a runner; carried as .upgrade_runner_lines() carries them, where a choice
+  # not placed has an `edit-study-choices` chunk to go to.
+  wrap <- function(x, label = "edit-runner") c("```{r}", paste0("#| label: ", label), x, "```")
+  body <- .strip_r_stamp(old)
+  tmpl <- .strip_r_stamp(new)$lines
+  merged <- .merge_job(wrap(body$lines), wrap(tmpl), lapply(bases, function(b) lapply(b, wrap)))
+  merged$lines[[2L]] <- "#| label: edit-study-choices"
+  u <- .upgrade_lines(wrap(.strip_r_stamp(carry)$lines, "edit-study-choices"), merged$lines, any_case = character(),
+                      merged = if (nrow(merged$regions)) "edit-study-choices" else character(),
+                      template = wrap(tmpl, "edit-study-choices"))
+  u$lines <- u$lines[3:(max(which(u$lines == "```")) - 1L)]
+  kept <- .strip_r_stamp(carry)$kept
+  u$unplaced$start <- kept[u$unplaced$start - 2L]
+  u$comments <- lapply(u$comments, function(at) kept[at - 2L] + 2L)
+  u$merge <- merged$regions
+  u
+}
+
 # What an upgrade does to the job's runner. `old` is the runner beside the job,
 # if any; `staged` the current template's, written by add_job() beside the
 # staged job, if the template has one; `target` where the upgraded runner goes.
@@ -776,7 +836,26 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   new <- readLines(staged, warn = FALSE)
   if (!length(old)) return(list(status = "added", old = old, target = target, lines = new, changed = TRUE))
   old_lines <- readLines(old, warn = FALSE)
-  u <- .upgrade_runner_lines(old_lines, new)
+  stamp <- .read_stamp(old_lines, r = TRUE)
+  # A runner add_job() stamped is merged with the text it was copied from, so the
+  # study's edits to its code are kept. One from before runners were stamped is
+  # upgraded as before: its choices carried, every other line the template's.
+  # Either way the stamp lines are the current template's, unless its text is
+  # the one the runner already names, and a runner that is otherwise current
+  # is left as it is, so a reinstall alone changes nothing.
+  bases <- if (!is.null(stamp)) .runner_bases(stamp)
+  upgrade <- function(carry) {
+    if (is.null(bases)) .upgrade_runner_lines(.strip_r_stamp(carry)$lines, .strip_r_stamp(new)$lines) else
+      .merge_runner_lines(old_lines, new, bases, carry)
+  }
+  head <- function(u) {
+    s_new <- .read_stamp(new, r = TRUE)
+    same <- !is.null(stamp) && !is.null(s_new) && identical(new[[s_new$line]], old_lines[[stamp$line]])
+    if (same || identical(u$lines, .strip_r_stamp(old_lines)$lines)) .strip_r_stamp(old_lines)$head else
+      .strip_r_stamp(new)$head
+  }
+  u <- upgrade(old_lines)
+  u$lines <- c(head(u), u$lines)
   code_changed <- !identical(u$lines, old_lines)
   changed <- code_changed ||
     normalizePath(target, winslash = "/", mustWork = FALSE) != normalizePath(old, winslash = "/")
@@ -786,11 +865,31 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   # only renamed, from its pre-2026-10 `-runner.R` name, keeps it.
   finished <- grepl("^FINISHED\\s*<-\\s*TRUE\\b", old_lines)
   if (code_changed && "FINISHED" %in% u$carried && any(finished)) {
-    u <- .upgrade_runner_lines(old_lines[!finished], new)
+    u <- upgrade(old_lines[!finished])
+    u$lines <- c(head(u), u$lines)
     u$new <- setdiff(u$new, "FINISHED")
     u$reset <- "FINISHED"
   }
   list(status = "upgraded", old = old, target = target, lines = if (changed) u$lines, u = u, changed = changed)
+}
+
+# What the merge of a stamped runner did, in a sentence.
+.runner_merge_note <- function(regions) {
+  if (!nrow(regions)) return("Nothing to merge: your code matched the template's or the template's had not changed.")
+  r <- regions[1L, ]
+  switch(
+    r$status,
+    merged = if (r$conflicts) {
+      paste0("Your edits were kept; in ", r$conflicts, " place", if (r$conflicts > 1L) "s", " the template ",
+             "changed the same code, and its version is commented out below yours under a marker.")
+    } else {
+      "Your edits were kept, with the template's changes around them."
+    },
+    "no base" = paste("The runner its stamp names is not in this install's archive, so your code was kept and the",
+                      "template's runner is commented out below it under a marker."),
+    paste("Your code was kept and the template's runner is commented out below it under a marker:",
+          "your edits and the template's could not be merged line by line.")
+  )
 }
 
 .runner_report <- function(r, backup, root) {
@@ -813,8 +912,17 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       c(head,
         paste0("- Old runner: ", rel(backup)),
         paste0("- Upgraded runner: ", rel(r$target)), "",
-        "Its choices, the top-level upper-case assignments, are carried as the job's are, and every other line ",
-        "comes from the current template's runner.", "",
+        if (is.null(u$merge)) {
+          c(paste0("Its choices, the top-level upper-case assignments, are carried as the job's are, and every ",
+                   "other line comes from the current template's runner: the runner has no stamp, so the text it ",
+                   "was copied from is not known and edits to its other code are not kept."), "")
+        } else {
+          c(paste0("Its choices, the top-level upper-case assignments, are carried as the job's are. Its other ",
+                   "code is merged with the runner it was copied from, which its stamp names: a line only you ",
+                   "changed is kept, a line only the template changed takes the template's text, and where both ",
+                   "changed yours is kept with the template's version commented out below it under a marker."), "",
+            .runner_merge_note(u$merge), "")
+        },
         if (length(u$reset)) {
           c(paste0("`FINISHED` is reset to `FALSE` under its marker: the runner changed, so work its markers and ",
                    "set it to `TRUE` again before you submit it."), "")

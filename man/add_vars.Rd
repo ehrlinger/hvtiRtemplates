@@ -28,7 +28,10 @@ before the job's \code{WHERE}, and write only through actions that record what
 they did; \code{\link[=read_job_data]{read_job_data()}} says what it refuses.
 
 The file accumulates the study's edits, so it is never overwritten: a study
-that has one already gets an error naming it.
+that has one already gets an error naming it. Its first two lines are R
+comments naming the package version, a hash of the template's text and the
+commit the package was installed from, as \code{\link[=add_job]{add_job()}} stamps a job, so the
+text it was copied from can be found later.
 }
 \examples{
 root <- file.path(tempdir(), "add-vars-example")

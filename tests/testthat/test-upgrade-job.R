@@ -878,8 +878,9 @@ test_that("upgrade_job() upgrades the job's runner with it, carrying the runner'
   old <- append(old, "# Forty, so each chunk finishes overnight.", after = at - 1L)
   old <- sub("^# EDIT: this run's chunk", "# this run's chunk", old)
   old <- sub("^CHUNK <- 1L$", "CHUNK <- 3L\nOLD_RUNNER_KNOB <- 2", old)
-  # As though the template's runner had moved since: a line of code it no longer has.
-  old <- c(old, "stray_old_code <- TRUE")
+  # As though the template's runner had moved since: a line of code it no longer has. A runner from before
+  # add_job() stamped runners has no known base, so that line is not kept; a stamped runner's would be.
+  old <- c(old[!grepl("^# hvtiRtemplates", old)], "stray_old_code <- TRUE")
   writeLines(unlist(strsplit(old, "\n", fixed = TRUE)), runner)
 
   upgraded <- upgrade_job(job, open = FALSE)
@@ -928,7 +929,8 @@ test_that("upgrade_job() leaves the job and its runner as they were when the run
   job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
   runner <- sub("[.]qmd$", ".runner.R", job)
   old_job <- readLines(job)
-  old <- c(readLines(runner), "stray_old_code <- TRUE")
+  old <- readLines(runner)
+  old <- c(old[!grepl("^# hvtiRtemplates", old)], "stray_old_code <- TRUE")
   writeLines(old, runner)
   local_mocked_bindings(.move_file = function(from, to) FALSE)
   expect_error(upgrade_job(job, open = FALSE), "could not set the old runner aside")
@@ -1087,5 +1089,88 @@ test_that("a reinstall alone leaves a job current: its install line stays as it 
   writeLines(before[!grepl("^<!-- hvtiRtemplates-install: ", before)], job)
   expect_message(upgrade_job(job, open = FALSE), "already current")
   expect_false(any(grepl("^<!-- hvtiRtemplates-install: ", readLines(job))))
+  expect_false(dir.exists(file.path(dirname(job), "_archive")))
+})
+
+test_that("add_job() stamps a job's runner on R comment lines naming the runner it copied", {
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", strrep("d", 40L)))
+  job <- add_job("bh", "dead", "hz", root = migration_study_fixture(), open = FALSE)
+  lines <- readLines(sub("[.]qmd$", ".runner.R", job))
+  src <- system.file("runners", "bh-runner.R", package = "hvtiRtemplates")
+  stamp <- hvtiRtemplates:::.read_stamp(lines, r = TRUE)
+  expect_identical(stamp[c("line", "template", "sha256")],
+                   list(line = 1L, template = "bh-runner.R", sha256 = digest::digest(file = src, algo = "sha256")))
+  expect_identical(lines[[2L]], paste0("# hvtiRtemplates-install: ehrlinger/hvtiRtemplates@", strrep("d", 40L)))
+  expect_identical(hvtiRtemplates:::.strip_r_stamp(lines)$lines,
+                   hvtiRtemplates:::.set_marker_lines(readLines(src), "dead", "hz", src))
+  # A job's reader does not take a runner's stamp, nor a runner's reader a stamp below the first code.
+  expect_null(hvtiRtemplates:::.read_stamp(lines))
+  expect_null(hvtiRtemplates:::.read_stamp(c("x <- 1", lines), r = TRUE))
+  expect_null(hvtiRtemplates:::.read_stamp(sub("bh-runner.R", "../bh-runner.R", lines, fixed = TRUE), r = TRUE))
+})
+
+test_that("the archive of template texts names a runner and vars.R by their file names", {
+  files <- list("inst/templates/10_data/dc-general.qmd" = charToRaw("a"), "inst/runners/bh-runner.R" = charToRaw("b"),
+                "inst/study/vars.R" = charToRaw("c"))
+  states <- list(list(version = "1.7.6", date = "2026-12-01", files = files))
+  expect_setequal(hvtiRtemplates:::.history_from_states(states)$index$template, c("dc.general", "bh-runner.R", "vars.R"))
+})
+
+test_that("upgrade_job() keeps a study's edit to a stamped runner's code and takes the template's change", {
+  # Asked 2026-12-16 (1.7.7): a runner's code edits were dropped on upgrade, every non-choice line the template's.
+  study <- function(x) append(x, "d <- d[d$keep, ]  # the study's own subset", after = grep("^d <- up[$]job_data", x))
+  j <- local_runner_from_archive(study)
+  upgraded <- upgrade_job(j$job, open = FALSE)
+  lines <- readLines(j$runner)
+  expect_true("d <- d[d$keep, ]  # the study's own subset" %in% lines)
+  expect_true("hz_art <- hz_read$value" %in% lines)
+  expect_false(any(grepl('hz_read[["value"]]', lines, fixed = TRUE)))
+  expect_false(any(grepl(paste0("ED", "IT:"), lines, fixed = TRUE) & grepl("upgrade_job()", lines, fixed = TRUE)))
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$sha256,
+                   digest::digest(file = system.file("runners", "bh-runner.R", package = "hvtiRtemplates"),
+                                  algo = "sha256"))
+  expect_no_error(parse(text = lines))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("merged with the runner it was copied from", report, fixed = TRUE)))
+  expect_true(any(grepl("Your edits were kept, with the template's changes around them.", report, fixed = TRUE)))
+})
+
+test_that("upgrade_job() marks a line of a stamped runner that the study and the template both changed", {
+  both <- function(x) sub('^hz_art <- hz_read\\[\\["value"\\]\\]$', 'hz_art <- hz_read[["value"]][1L]', x)
+  j <- local_runner_from_archive(both)
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  at <- which(lines == 'hz_art <- hz_read[["value"]][1L]')
+  expect_length(at, 1L)
+  expect_match(lines[[at + 1L]], "upgrade_job\\(\\): you and the template both changed")
+  expect_true("# hz_art <- hz_read$value" %in% lines)
+  expect_true(any(grepl("in 1 place the template changed the same code", report, fixed = TRUE)))
+})
+
+test_that("upgrade_job() keeps a stamped runner's code when the text its stamp names is not archived", {
+  study <- function(x) append(x, "d <- d[d$keep, ]", after = grep("^d <- up[$]job_data", x))
+  j <- local_runner_from_archive(study, sha = strrep("9", 64L))
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  expect_true("d <- d[d$keep, ]" %in% lines)
+  expect_true(any(grepl("the template this job was copied from is not known", lines, fixed = TRUE)))
+  expect_true(any(grepl("not in this install's archive", report, fixed = TRUE)))
+})
+
+test_that("a runner whose code is current is left as it is, stamped or not, whatever the install", {
+  install <- function(sha) {
+    local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", sha), .env = parent.frame())
+  }
+  install(strrep("a", 40L))
+  job <- add_job("bh", "dead", "hz", root = migration_study_fixture(), open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  before <- readLines(runner)
+  install(strrep("b", 40L))
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_identical(readLines(runner), before)
+  # A runner from before runners were stamped gains no stamp when nothing else would change.
+  writeLines(before[-(1:2)], runner)
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_identical(readLines(runner), before[-(1:2)])
   expect_false(dir.exists(file.path(dirname(job), "_archive")))
 })

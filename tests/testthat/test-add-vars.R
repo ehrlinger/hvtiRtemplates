@@ -32,3 +32,16 @@ test_that("the template's pieces run through read_job_data(vars =)", {
   expect_equal(out$data$age_ln, log(c(60, 70)))
   expect_match(out$record$value[out$record$step == "Vars"], "transform_ln\\(`age`, scale = 1, offset = 0\\) -> `age_ln`, 3 set")
 })
+
+test_that("add_vars() stamps R/vars.R as add_job() stamps a job, on R comment lines", {
+  root <- withr::local_tempdir()
+  suppressMessages(hvtiRutilities::study_setup(root, "Vars", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE))
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", strrep("c", 40L)))
+  lines <- readLines(add_vars(root))
+  src <- system.file("study", "vars.R", package = "hvtiRtemplates")
+  stamp <- hvtiRtemplates:::.read_stamp(lines, r = TRUE)
+  expect_identical(stamp[c("line", "template", "sha256")],
+                   list(line = 1L, template = "vars.R", sha256 = digest::digest(file = src, algo = "sha256")))
+  expect_identical(hvtiRtemplates:::.read_install(lines, r = TRUE)$sha, strrep("c", 40L))
+  expect_identical(lines[-(1:2)], readLines(src))
+})

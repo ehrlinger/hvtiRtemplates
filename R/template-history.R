@@ -4,7 +4,8 @@
 # .history_from_states(); nothing at run time touches git. See
 # dev/specs/2026-10-22-upgrade-job-merge-design.md, decisions 2 and 3.
 
-# `states` is one list(version, date, files) per commit build.R reads: HEAD's
+# `states` is one list(version, date, files) per commit build.R reads, its files
+# the templates, runners and the study's vars.R: HEAD's
 # first-parent commits and, on a bump branch that merged main, main's own
 # first-parent commits up to the merge (.history_walk()). Each state's
 # `files` is a named list of each template's raw bytes by its path. Every commit
@@ -20,7 +21,7 @@
       raw <- s$files[[path]]
       sha <- digest::digest(raw, algo = "sha256", serialize = FALSE)
       if (is.null(texts[[sha]])) texts[[sha]] <- rawToChar(raw)
-      rows[[length(rows) + 1L]] <- data.frame(template = .template_display_name(path), file = path,
+      rows[[length(rows) + 1L]] <- data.frame(template = .history_name(path), file = path,
                                               version = s$version, sha256 = sha, date = s$date)
     }
   }
@@ -37,6 +38,13 @@
   index$last <- seen$date[tapply(seq_along(key), key, function(i) i[which.max(when[i])])[key[first]]]
   rownames(index) <- NULL
   list(texts = texts, index = index)
+}
+
+# The name the index keeps a text under: a template's display name, such as
+# dc.general, or, for an R file add_job() or add_vars() copies into a study, a
+# runner or vars.R, its file name, as that file's stamp names it.
+.history_name <- function(path) {
+  ifelse(grepl("[.]qmd$", path), .template_display_name(path), basename(path))
 }
 
 # Seconds since the epoch for git's ISO 8601 dates, such as 2026-11-01T01:30:00-04:00, offset included. A bare

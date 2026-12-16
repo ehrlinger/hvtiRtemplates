@@ -15,7 +15,10 @@
 #' they did; [read_job_data()] says what it refuses.
 #'
 #' The file accumulates the study's edits, so it is never overwritten: a study
-#' that has one already gets an error naming it.
+#' that has one already gets an error naming it. Its first two lines are R
+#' comments naming the package version, a hash of the template's text and the
+#' commit the package was installed from, as [add_job()] stamps a job, so the
+#' text it was copied from can be found later.
 #'
 #' @param root The study root. `NULL`, the default, finds it above the working
 #'   directory, as [add_job()] does.
@@ -38,8 +41,10 @@ add_vars <- function(root = NULL) {
          "overwritten: edit it, or move it aside first.", call. = FALSE)
   }
   dir.create(dirname(dest), showWarnings = FALSE, recursive = TRUE)
-  if (!file.copy(system.file("study", "vars.R", package = "hvtiRtemplates", mustWork = TRUE), dest)) {
+  src <- system.file("study", "vars.R", package = "hvtiRtemplates", mustWork = TRUE)
+  if (!file.copy(src, dest)) {
     stop("add_vars(): could not write ", dest, ".", call. = FALSE)
   }
+  .stamp_r_file(dest, "vars.R", src)
   invisible(dest)
 }

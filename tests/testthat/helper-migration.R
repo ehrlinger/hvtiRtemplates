@@ -147,3 +147,26 @@ scaffold_job <- function(prefix, qualifier, edits, kind = NULL, root = NULL, sub
   writeLines(lines, job)
   list(root = root, job = job)
 }
+# A bh job whose runner was copied from an archived runner text that differs from the current runner in one
+# line, `hz_art <- hz_read$value`, and stamped with that text's hash; `edit` is applied to the runner after.
+local_runner_from_archive <- function(edit = identity, sha = NULL, env = parent.frame()) {
+  src <- system.file("runners", "bh-runner.R", package = "hvtiRtemplates")
+  current <- readLines(src)
+  base <- sub("^hz_art <- hz_read[$]value$", 'hz_art <- hz_read[["value"]]', current)
+  text <- paste0(paste(base, collapse = "\n"), "\n")
+  hash <- digest::digest(text, algo = "sha256", serialize = FALSE)
+  history <- list(texts = stats::setNames(list(text), hash),
+                  index = data.frame(template = "bh-runner.R", file = "inst/runners/bh-runner.R", version = "1.7.5",
+                                     sha256 = hash, first = "2026-12-01T00:00:00-05:00",
+                                     last = "2026-12-01T00:00:00-05:00"))
+  archive <- withr::local_tempfile(fileext = ".rds", .local_envir = env)
+  saveRDS(history, archive)
+  withr::local_options(hvtiRtemplates.template_history = archive, .local_envir = env)
+  job <- add_job("bh", "dead", "hz", root = migration_study_fixture(.local_envir = env), open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  lines <- readLines(runner)
+  lines[[1L]] <- paste0("# hvtiRtemplates: bh-runner.R 1.7.5 sha256:", if (is.null(sha)) hash else sha)
+  lines <- sub("^hz_art <- hz_read[$]value$", 'hz_art <- hz_read[["value"]]', lines)
+  writeLines(edit(lines), runner)
+  list(job = job, runner = runner)
+}

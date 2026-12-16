@@ -113,10 +113,16 @@ written. The split refuses when a \code{vt-eligibility} job of that name exists.
 A job with a runner beside it, such as \code{bh} or \code{hm}, has its runner upgraded
 with it. A runner's choices are its top-level upper-case assignments, such as
 \code{N_BOOT <- 20L}, and each is carried, left open or set aside under a marker
-as a job's is; every other line comes from the template's current runner. The
-old runner goes to \verb{_archive} under the job's stamp, and the report gains a
-Runner section. A job with no runner gets the template's, as \code{\link[=add_job]{add_job()}}
-gives it, and a runner the template no longer has is left as it is.
+as a job's is. \code{\link[=add_job]{add_job()}} stamps a runner as it stamps a job, on R comment
+lines at its top, so its other code is merged as a job's \verb{edit-*} chunk is:
+the study's edits are kept, and where the template changed the same lines
+its version is commented out below them under a marker. A runner from
+before runners were stamped has no known base, so every line other than its
+choices comes from the template's current runner, as before; it gains a
+stamp only when the upgrade rewrites it. The old runner goes to \verb{_archive}
+under the job's stamp, and the report gains a Runner section. A job with no
+runner gets the template's, as \code{\link[=add_job]{add_job()}} gives it, and a runner the
+template no longer has is left as it is.
 
 A message says what happened and, after an upgrade, names the archived files.
 A job the upgrade would not change is left alone: the message says so, and no
