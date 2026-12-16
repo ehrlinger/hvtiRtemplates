@@ -551,3 +551,63 @@ test_that("ac carries no axis or title unless the plotted dataset provably reach
   # The house pattern, set plout; if dead; cum_surv=cum_surv*100;, still migrates.
   expect_true(ac_migrated(ac_migrate(ac_plot_job())$job, "ac-plot-max"))
 })
+
+test_that("ac's units check sees a libref, looks past quoted text, and starts at the %KAPLAN that made the data", {
+  # Adversarial review of 011490c8. Each `between` sits after the %KAPLAN call and before the %PLOT.
+  migrates <- function(between) {
+    job <- ac_plot_job()
+    job[[2L]] <- between
+    out <- ac_migrate(job)
+    c(axis = ac_migrated(out$job, "ac-plot-max"), title = ac_migrated(out$job, "ac-x-label"))
+  }
+  declined <- c(axis = FALSE, title = FALSE)
+  # P1: a libref-qualified DATA step was never examined.
+  expect_identical(migrates("data work.plout; set work.plout; iv_dead=iv_dead*12; run;"), declined)
+  expect_identical(migrates("data work.plout; set work.plout; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  expect_identical(migrates("data work.plout; set other; run;"), declined)
+  # P1: "data ..." or "proc ..." inside a string split the step, hiding the rescale after it.
+  expect_identical(migrates("data plout; set plout; src=\"data from km\"; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  expect_identical(migrates("data plout; set plout; src='proc lifetest'; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"),
+                   declined)
+  # P2: a later %KAPLAN without OUT= (it writes EVENT) restarted the span past the rescale.
+  expect_identical(migrates(paste("data plout; set plout; iv_dead=iv_dead*12; run;",
+                                  "%kaplan(in=built, interval=iv_dead, event=dead, plots=0);")), declined)
+  # P2: a % in a title is text, not a macro, and the steps that leave the time alone still migrate.
+  kept <- c(axis = TRUE, title = TRUE)
+  expect_identical(migrates("title 'Survival (%)';"), kept)
+  expect_identical(migrates("title \"Freedom from death (%)\";"), kept)
+  expect_identical(migrates("data work.plout; set work.plout; if dead; run;"), kept)
+  expect_identical(migrates("data plout; set plout; if dead; run;"), kept)
+})
+
+test_that("ac's units check splits steps only at statement starts", {
+  # Review of #845 at b100668b: a variable named PROC split the step, so the rescale after it went unread.
+  job <- ac_plot_job()
+  job[[2L]] <- "data plout; set plout; if proc then delete; iv_mo=iv_dead*12; drop iv_dead; rename iv_mo=iv_dead; run;"
+  out <- ac_migrate(job)
+  expect_false(ac_migrated(out$job, "ac-plot-max"))
+  expect_false(ac_migrated(out$job, "ac-x-label"))
+  # A step writing perm.plout leaves the WORK dataset the %PLOT reads alone.
+  job[[2L]] <- "data perm.plout; set plout; run;"
+  out <- ac_migrate(job)
+  expect_true(ac_migrated(out$job, "ac-plot-max"))
+})
+
+test_that("ac's units check declines a writer hidden in a string", {
+  # Review of #845 at 6836c620: string masking hid a name literal and generated code.
+  job <- ac_plot_job()
+  for (between in c("data 'plout'n; set plout; iv_dead=iv_dead*12; run;",
+                    "data _null_; call execute('data plout; set plout; iv_dead=iv_dead*12; run;'); run;")) {
+    job[[2L]] <- between
+    expect_false(ac_migrated(ac_migrate(job)$job, "ac-plot-max"))
+  }
+})
+
+test_that("ac's units check declines DOSUB", {
+  # Review of #845 at 6569b50e: the guard matched DOSUBL only.
+  job <- ac_plot_job()
+  job[[2L]] <- "data _null_; rc=dosub('fileref'); run;"
+  expect_false(ac_migrated(ac_migrate(job)$job, "ac-plot-max"))
+})

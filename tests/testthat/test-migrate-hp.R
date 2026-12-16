@@ -386,3 +386,72 @@ test_that("hp carries no time axis unless each plotted dataset reaches %PLOT unc
   out <- hp_migrate(c(two_grids, "data p_plot; set p_plot; ssurviv=ssurviv*100; run;", plots))
   expect_identical(hp_choices(out$job)$X_MAX, 24)
 })
+
+test_that("hp's units check sees a libref on the plotted dataset", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Adversarial review of 011490c8: a libref-qualified DATA step was never examined.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data work.p_plot; set work.p_plot; years=years*12; run;"))
+  expect_true(declines("data work.p_plot; set other; run;"))
+  expect_true(declines("data work.p_plot; set work.p_plot(obs=10); years=years*12; run;"))
+  expect_true(declines("proc sql; create table work.p_plot as select years*12 as years from p_plot; quit;"))
+  # Quoted text is masked, so neither a step nor an OUT= hides in a string.
+  expect_true(declines("data p_plot; set p_plot; src=\"data from model\"; years=years*12; run;"))
+  expect_true(declines("data p_plot; set p_plot; years=years*12; run; title 'see out=p_plot';"))
+  # WORK. is the dataset itself, so a step that leaves YEARS alone keeps the axis, as does a title's (%).
+  expect_false(declines("data work.p_plot; set work.p_plot; ssurviv=ssurviv*100; run;"))
+  expect_false(declines("title 'Survival (%)';"))
+})
+
+test_that("hp's units check splits steps only at statement starts", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at b100668b: a variable named PROC or DATA split the step, so the rescale after it went unread.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data p_plot; set p_plot; if proc then delete; years=years*12; run;"))
+  expect_true(declines("data p_plot; set p_plot; keep data years ssurviv hazard; years=years*12; run;"))
+  expect_false(declines("data perm.p_plot; set p_plot; run;"))
+})
+
+test_that("hp's units check starts at PROC HAZPRED's OUT=, not a later step's", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at 6836c620: a PROC SORT with OUT=p_plot, reading a rescaled copy, became the producer.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data q; set p_plot; years=years*12; run; proc sort data=q out=p_plot; by years; run;"))
+  expect_true(declines(paste("data perm.p_plot; set p_plot; years=years*12; run;",
+                             "proc sort data=perm.p_plot out=p_plot; by years; run;")))
+  # A writer hidden in a string: a name literal, generated code, a hash object's output.
+  expect_true(declines("data 'p_plot'n; set p_plot; years=years*12; run;"))
+  expect_true(declines("data _null_; call execute('data p_plot; set p_plot; years=years*12; run;'); run;"))
+  expect_true(declines(paste("data _null_; set p_plot end=e; if _n_=1 then do; declare hash h(dataset:'p_plot');",
+                             "h.definekey('years'); h.definedone(); end; if e then h.output(dataset:'p_plot'); run;")))
+  # A PROC SORT that keeps the name and reads it in place still passes.
+  expect_false(declines("proc sort data=p_plot; by years; run;"))
+})
+
+test_that("hp's units check lets an in-place PROC SORT through, and declines DOSUB", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at 6569b50e.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  # Sorting a dataset into itself only reorders or drops duplicate rows.
+  expect_false(declines("proc sort data=p_plot out=p_plot nodupkey; by years; run;"))
+  expect_false(declines("proc sort data=work.p_plot out=p_plot; by years; run;"))
+  # A dataset option on either side, another input, another PROC, or a DUPOUT= of the same name still declines.
+  expect_true(declines("proc sort data=p_plot out=p_plot(rename=(months=years)); by years; run;"))
+  expect_true(declines("proc sort data=p_plot(rename=(months=years)) out=p_plot; by years; run;"))
+  expect_true(declines("proc sort data=other out=p_plot; by years; run;"))
+  expect_true(declines("proc standard data=p_plot out=p_plot mean=0; var years; run;"))
+  expect_true(declines("proc sort data=p_plot out=p_plot dupout=p_plot nodupkey; by years; run;"))
+  expect_true(declines("data _null_; rc=dosub('fileref'); run;"))
+})
