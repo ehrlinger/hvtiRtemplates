@@ -383,3 +383,16 @@ test_that("a rendered dc-tables report carries the callout and the run record's 
   expect_match(html, "Before this goes in a manuscript", fixed = TRUE)
   expect_match(html, "Identifiability", fixed = TRUE)
 })
+
+test_that("a quantile row and a figure drawn from few patients each get a sentence of their own, not a cell's", {
+  q1 <- hvtiRtemplates:::.identifiability_sentence("quantile", "Last echo", 1L, 5L)
+  expect_match(q1, "`Last echo` is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_match(q1, "those patients' own values", fixed = TRUE)
+  expect_false(grepl("cell", q1, fixed = TRUE))
+  expect_match(hvtiRtemplates:::.identifiability_sentence("quantile", "q", 2L, 5L), "2 rows of `q` are drawn", fixed = TRUE)
+  d1 <- hvtiRtemplates:::.identifiability_sentence("drawn", "echo figures", 1L, 5L)
+  expect_match(d1, "1 of the `echo figures` is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("cell", d1, fixed = TRUE))
+  expect_match(hvtiRtemplates:::.identifiability_sentence("drawn", "echo figures", 3L, 5L), "3 of the `echo figures` are drawn",
+               fixed = TRUE)
+})
