@@ -1226,3 +1226,24 @@ test_that("a runner whose code is current is left as it is, stamped or not, what
   expect_identical(readLines(runner), before[-(1:2)])
   expect_false(dir.exists(file.path(dirname(job), "_archive")))
 })
+
+test_that("after the FINISHED reset, an unstamped runner's report gives the old file's line numbers", {
+  # Found in review of #866: the reset reran the carry without the FINISHED line, so every old line below it was
+  # reported one short. On main since the reset was added.
+  token <- paste0("ED", "IT", ":")
+  tmpl <- c(paste("#", token, "set FINISHED to TRUE once every marker below is worked."), "FINISHED <- FALSE",
+            "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 100L", "run(N_BOOT)")
+  old <- c("# set FINISHED to TRUE once every marker below is worked.", "FINISHED <- TRUE",
+           "if (!FINISHED) stop(\"unfinished\")", "# the study's note", "N_BOOT <- 40L", "OLD_KNOB <- 1",
+           "run(N_BOOT, OLD_KNOB)")
+  dir <- withr::local_tempdir()
+  staged <- file.path(dir, "new.runner.R")
+  runner <- file.path(dir, "job.runner.R")
+  writeLines(tmpl, staged)
+  writeLines(old, runner)
+  r <- .upgrade_runner(runner, staged, runner)
+  expect_identical(r$u$reset, "FINISHED")
+  report <- .runner_report(r, file.path(dir, "old"), dir)
+  expect_true("- `OLD_KNOB`, old line 6" %in% report)
+  expect_true("- `N_BOOT`, old line 4" %in% report)
+})

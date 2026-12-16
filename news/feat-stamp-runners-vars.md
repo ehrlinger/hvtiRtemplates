@@ -9,3 +9,5 @@
   text it was copied from. A runner gains a stamp only when the upgrade rewrites it, so a current runner,
   stamped or not, is left alone. `dev/template-history/build.R` now archives the runners' and `vars.R`'s texts
   with the templates', indexed by file name, so the next archive holds their bases.
+* `upgrade_job()`'s Runner section now gives a choice not placed, or a comment carried, at its line in the old
+  runner. After a finished runner's `FINISHED <- TRUE` was reset, every line below it was reported one short.
