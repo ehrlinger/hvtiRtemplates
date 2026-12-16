@@ -321,11 +321,12 @@ test_that("the echo figures carry the house color scale for the outcome, on the 
   r <- echo_figures()
   ev <- c("No event", "Reoperation", "Death")
   # What the house palette gives these levels, from a plot that adds it the way the template does.
-  ref <- ggplot2::ggplot(data.frame(x = 1, y = 1, o = factor(ev, levels = ev)), ggplot2::aes(x, y, colour = o)) +
+  ref <- ggplot2::ggplot(data.frame(x = 1, y = 1, o = factor(ev, levels = ev)), ggplot2::aes(x, y, color = o)) +
     hvtiPlotR::scale_color_hv(event = c("Dead", "Death"), censored = c("Alive", "No event"))
-  want <- ggplot2::ggplot_build(ref)$plot$scales$get_scales("colour")$map(ev)
+  col <- ggplot2::standardise_aes_names("color")  # ggplot2's own name for the aesthetic
+  want <- ggplot2::ggplot_build(ref)$plot$scales$get_scales(col)$map(ev)
   for (nm in c("dc-gfup-echo", "dc-gfup-echo-count-by")) {
-    sc <- ggplot2::ggplot_build(r$saved[[nm]])$plot$scales$get_scales("colour")
+    sc <- ggplot2::ggplot_build(r$saved[[nm]])$plot$scales$get_scales(col)
     expect_s3_class(sc, "ScaleDiscreteHvRole")
     expect_equal(unname(sc$map(ev)), unname(want), info = nm)
   }

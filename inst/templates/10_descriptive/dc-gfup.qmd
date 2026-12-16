@@ -930,8 +930,8 @@ eplots <- if (figure_drawn && (echo_given || POTENTIAL)) plot(fp, alpha = ALPHA,
   .k <- length(.ev) - 2L
   # One shape per level: open circle, a shape per competing event (the panels draw at most four), cross.
   .shapes <- c(1, c(2, 0, 5, 6)[seq_len(.k)], 4)
-  # ggplot2 stores aes(color =) as colour, so the color check looks for both spellings.
-  c(if (.maps(p, c("colour", "color"))) list(status_colors(.ev)),
+  # ggplot2 stores aes(color =) under its own standard name, so the check asks ggplot2 for that name.
+  c(if (.maps(p, c(ggplot2::standardise_aes_names("color"), "color"))) list(status_colors(.ev)),
     # A patient with no outcome (a missing event time) keeps a point, a solid dot, in the scale's missing gray:
     # a shape scale that drops the NA level warns of removed rows when the figure is drawn.
     if (.maps(p, "shape")) list(scale_shape_manual(values = stats::setNames(.shapes, .ev), na.value = 16)))
