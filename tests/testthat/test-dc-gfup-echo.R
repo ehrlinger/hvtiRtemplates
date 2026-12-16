@@ -775,3 +775,31 @@ test_that("an ECHO_WHERE refusal keeps its condition class through the re-worded
   # and a key repeat still names ECHO_KEY
   expect_error(echo_chunk(data.frame(ccfid = c(1001L, 1001L), iv_echo = c(0.5, 0.5))), "ECHO_KEY repeats")
 })
+
+test_that("each echo and potential figure counts its patients in a sparse calendar year, as the panels do", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  # 20 patients, 10 operated in 2000 and 10 in 2001, all alive. Eight have an echo: one operated in 2000, seven in
+  # 2001. Every figure of the cohort has 10 a year, but the echo figures draw the 2000 patient alone in that year.
+  d <- data.frame(id = 1:20, iv_opyrs = rep(c(0.5, 1.5), each = 10L), dead = 0, iv_dead = 5)
+  e <- data.frame(id = c(1L, 11:17), iv_echo = 1)
+  panels <- list(all = list(status = "dead", time = "iv_dead"))
+  fp <- suppressWarnings(hvtiPlotR::hv_followup_panels(d, origin_year = 2000, panels = panels, echo = e,
+                                                       echo_time_col = "iv_echo", id_col = "id"))
+  env <- list2env(list(echo_counts = list(read = 8L, no_interval = 0L, where = 0L, outside = 0L), echo_infinite = 0L,
+                       fp = fp, figure_drawn = TRUE, echo_given = TRUE, dc_data = d, ID = "id", ECHO_BY = NULL,
+                       EVENTS = list(), ECHO_TIME = "iv_echo", POTENTIAL = TRUE, OPYRS = "iv_opyrs", .origin_year = 2000,
+                       eplots = list(echo = 1, echo_count = 1, potential_all = 1, potential_echo = 1)))
+  utils::capture.output(eval(gfup_chunk("echo-summary"), env))
+  out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
+  year <- "had their operation in a calendar year of fewer than 5 patients"
+  for (figure in c("echo triangle", "echo count", "potential, echo")) {
+    expect_match(out, paste0("1 patient in `iv_opyrs, ", figure, "` ", year), fixed = TRUE, info = figure)
+  }
+  # the cohort's own potential figure has 10 a year, and is not flagged
+  expect_false(grepl("`iv_opyrs, potential, all`", out, fixed = TRUE))
+  # a figure that is not drawn is not checked
+  env$eplots <- list(echo = 1)
+  out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
+  expect_false(grepl("potential, echo", out, fixed = TRUE))
+  expect_false(grepl("echo count", out, fixed = TRUE))
+})
