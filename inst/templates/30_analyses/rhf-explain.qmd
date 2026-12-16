@@ -120,8 +120,9 @@ N_CURVES <- 20
 # OE_GROUPS groups of equal size, and counting starts at the landmark. 0 ranks
 # every patient at the start of follow-up. A later landmark ranks on predictors
 # measured after the start, but leaves out the patients who had the event or were
-# censored before it. Four groups leave a few dozen deaths in each at study size;
-# with fewer deaths, use three.
+# censored before it. A landmark before the forest's first grid time counts from that
+# time instead, for the reason the report gives. Four groups leave a few dozen deaths
+# in each at study size; with fewer deaths, use three.
 OE_LANDMARK <- 0
 OE_GROUPS <- 4
 # EDIT: the edges of the follow-up bands the hazard is compared in, in the units
@@ -386,6 +387,24 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
 }
 .oe_colors <- ggplot2::scale_color_viridis_d(end = 0.85, direction = -1)
 .oe_edges <- ggplot2::geom_vline(xintercept = oe$edges[-c(1L, length(oe$edges))], color = "gray75", linetype = 3)
+# The sentences below depend on the landmark: whether counting was moved to the first grid
+# time, and whether anyone at risk there had no hazard to rank on.
+.oe_start <- if (oe$landmark > oe$landmark_requested) {
+  paste0("Counting starts at the forest's first grid time, not at `OE_LANDMARK`. The forest gives a patient a hazard ",
+         "for the first segment only if they reach its end, so every patient ranked there has survived to it, and ",
+         "counting their expected deaths before it would add time in which none of them could die. ",
+         oe$deaths_before_landmark, if (oe$deaths_before_landmark == 1L) " death before the first grid time is" else
+           " deaths before the first grid time are", " left out of the check.")
+} else {
+  ""
+}
+.oe_unranked <- if (oe$n_unranked > 0L) {
+  paste0("Of the ", oe$n_at_risk, " patients at risk at the landmark, ", oe$n_unranked, " had no out-of-bag hazard ",
+         "to rank on and are in neither the observed nor the expected deaths below; ", oe$deaths_unranked,
+         " of them died.")
+} else {
+  paste0("All ", oe$n_at_risk, " patients at risk at the landmark were ranked.")
+}
 ```
 
 **The stretch each patient leaves in.** Follow-up runs to death or censoring,
@@ -395,16 +414,9 @@ censored in before that end. Every death falls in such a stretch, and scoring it
 as zero risk would make expected deaths read low. This report scores it with
 the patient's out-of-bag hazard in the segment before:
 `r sprintf("%.1f%%", 100 * oe$carried_share)` of the ranked patients' time at
-risk after the landmark is scored that way. A patient who leaves in the first
-segment has no segment before it; that time, and any other the forest left
-without a hazard, is `r sprintf("%.1f%%", 100 * oe$unscored_share)` and adds
-nothing to the expected deaths. Of the `r oe$n_at_risk` patients at risk at the
-landmark, `r oe$n_ranked` were ranked. The other `r oe$n_unranked`, of whom
-`r oe$deaths_unranked` died, left follow-up within the segment holding the
-landmark with no earlier segment to carry from, so the forest gives them no
-out-of-bag hazard to rank on. They are in neither the observed nor the expected
-deaths below. At a landmark of 0 these are the earliest deaths, so the check
-says nothing about the first segment for them; a later landmark avoids this.
+risk after the landmark is scored that way. Time the forest left without a
+hazard is `r sprintf("%.1f%%", 100 * oe$unscored_share)` and adds nothing to the
+expected deaths. `r .oe_start` `r .oe_unranked`
 
 ```{r}
 #| label: fig-oe-survival
@@ -490,17 +502,20 @@ step shown rather than drawn at its own time. The table counts every death.
 #| label: fig-oe-hazard
 #| fig-cap: "The forest's mean predicted hazard in each follow-up band (dashed) against the observed death rate there
 #|   (points, with exact 95% intervals), by risk group. Log scale."
-# The open last band ends at each group's own cutoff; its points share one midpoint so they dodge cleanly.
-.b <- transform(oe$bands, group = .oe_group(group), mid = (lo + ifelse(open, max(oe$edges), hi)) / 2)
-.dodge <- ggplot2::position_dodge(width = min(0.04 * diff(range(oe$edges)), 0.5 * min(diff(oe$edges))))
+# Each group's point sits in its own band, offset from the band's middle so the groups do not overlap. The open
+# last band ends at each group's own cutoff, so a point never lies past the time its group keeps 10 at risk.
+.oe_hz <- transform(oe$bands, group = .oe_group(group), k = group)
+.step <- min(0.04 * diff(range(oe$edges)), .oe_hz$hi - .oe_hz$lo) / oe$groups
+.oe_hz$x <- (.oe_hz$lo + .oe_hz$hi) / 2 + (.oe_hz$k - (oe$groups + 1) / 2) * .step
+.b <- .oe_hz
 .fig <- ggplot2::ggplot(.b, ggplot2::aes(color = group)) +
   .oe_edges +
   ggplot2::geom_segment(data = .b[!is.na(.b$predicted_rate), ],
                         ggplot2::aes(x = lo, xend = hi, y = predicted_rate, yend = predicted_rate),
                         linetype = 2, linewidth = 0.8) +
   ggplot2::geom_pointrange(data = .b[.b$observed > 0, ],
-                           ggplot2::aes(x = mid, y = observed_rate, ymin = observed_lower, ymax = observed_upper),
-                           position = .dodge, size = 0.3) +
+                           ggplot2::aes(x = x, y = observed_rate, ymin = observed_lower, ymax = observed_upper),
+                           size = 0.3) +
   ggplot2::scale_y_log10() + .oe_colors +
   ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up", color = "Risk group") +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) + ggplot2::theme(legend.position = "right")
@@ -560,14 +575,26 @@ is the expected count itself.
 **Method.** As in the figures above. `At risk at start` counts the group's patients still in follow-up when the band
 begins. `Time carried` is the share of the band's time at risk in the stretch each patient leaves in, scored with
 their hazard in the segment before (see the note under this section's heading). Late bands, with wide segments, carry
-more. `Time with no hazard` is the share with no hazard at all, mostly patients who leave in the first segment; it adds
-nothing to `Expected`, so a band where it is large reads low.
+more. `Time with no hazard` is the share the forest left with no out-of-bag hazard at all; it adds nothing to
+`Expected`, so a band where it is large reads low.
 
 **Why not carry the predictors forward instead.** Scoring the last stretch from the last measured predictor values
 was tried on a real waitlist forest. It needs `predict()`, which uses every tree, including those grown on the
 patient's own death, and the laboratory values drawn as a patient dies are a sign of the dying. That hazard ran a
 median 14 times the out-of-bag one for the patients who died, and put expected deaths at four times those observed.
 :::
+```
+
+```{r}
+#| label: identifiability-oe
+#| results: asis
+# Flags counts small enough to point to one patient: deaths by band, the deaths and patients the check leaves
+# out, and the numbers at risk. It changes no number.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(c(oe$bands$observed, oe$deaths_before_landmark, oe$deaths_unranked,
+                                             oe$n_unranked - oe$deaths_unranked), "Observed"),
+  hvtiRtemplates:::.identifiability_counts(oe$bands$at_risk, "At risk at start", check = "at_risk")
+)))
 ```
 
 ## Hazard curves

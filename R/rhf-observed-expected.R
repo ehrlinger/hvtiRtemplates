@@ -128,6 +128,18 @@
     stop("OE_EDGES must be NULL or numbers, in the units of follow-up.", call. = FALSE)
   }
 
+  # A landmark before the first grid time starts at it. Under the right-end rule a patient
+  # has a first-segment hazard only if they reach the first grid time, so the patients
+  # ranked there have all survived to it: counting their expected deaths before it, with
+  # no deaths possible, would load the first band with time they could not die in.
+  # Deaths before the first grid time are counted and reported instead.
+  requested <- landmark
+  if (landmark < g[[1L]]) landmark <- g[[1L]]
+  if (landmark >= max(g)) {
+    stop("The forest's time grid has a single time, so there is no follow-up after it to check.", call. = FALSE)
+  }
+  deaths_before <- sum(p$event == 1 & p$entry <= requested & p$exit > requested & p$exit <= landmark)
+
   # Rank the patients at risk at the landmark by their hazard in the segment holding it.
   # At risk means already in follow-up: entered at or before the landmark and not yet
   # out. Every count below starts at the landmark or later, so for a ranked patient it
@@ -160,9 +172,10 @@
   }, numeric(1L))
 
   # Bands: given edges, or `bands` bands holding about equal numbers of the ranked patients' events.
-  # An automatic edge is drawn in the figures, so it is never a death time itself: each
+  # An automatic edge is drawn in the figures, so it must not point to one patient: each
   # quantile moves to the nearest grid time at or before every group's cutoff, where
-  # every group still has min_group at risk. Edges given in OE_EDGES are used as given.
+  # every group still has min_group at risk. A grid time is itself a death time, but one
+  # with at least min_group at risk in every group. Edges given in OE_EDGES are used as given.
   if (is.null(edges)) {
     dt <- p$exit[ranked & p$event == 1]
     # The interior quantiles only: the landmark and the last grid time close the bands.
@@ -266,14 +279,15 @@
   })
   km <- do.call(rbind, c(list(km), tail_rows))
 
-  # Patients in follow-up at the landmark with no hazard to rank on: at a landmark in
-  # the first segment, those who leave before the first grid time, whose first-segment
-  # hazard is NA and who have no earlier segment to carry from. They are in neither the
-  # observed nor the expected counts, and the report says how many deaths that leaves out.
+  # Patients in follow-up at the landmark with no hazard to rank on. With the landmark
+  # at or past the first grid time, a patient's exit segment is scored from the segment
+  # before, so this is normally none; any are in neither the observed nor the expected
+  # counts, and the report says so.
   unranked <- in_follow_up & !ranked
   # The edges as shown: the last is no later than the latest group cutoff, not the last death.
   shown_edges <- c(edges[-length(edges)], max(c(cutoff, edges[length(edges) - 1L])))
-  list(landmark = landmark, groups = groups, edges = shown_edges,
+  list(landmark = landmark, landmark_requested = requested, deaths_before_landmark = deaths_before,
+       groups = groups, edges = shown_edges,
        n_at_risk = sum(in_follow_up), n_ranked = sum(ranked), cutoff = cutoff,
        n_unranked = sum(unranked), deaths_unranked = sum(unranked & p$event == 1),
        hazard_range = data.frame(group = seq_len(groups), lowest = cuts[1L, ], highest = cuts[2L, ]),

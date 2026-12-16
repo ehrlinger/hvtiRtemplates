@@ -20,26 +20,28 @@ oe_forest <- function() {
 oe_run <- function(...) hvtiRtemplates:::.rhf_observed_expected(..., min_group = 1L)
 
 test_that("expected events are hazard times time at risk, by group and band", {
+  # A landmark of 0 counts from the first grid time, 1: every patient ranked has survived to it.
   oe <- oe_run(oe_forest(), landmark = 0, groups = 2L, edges = c(1, 2))
-  expect_identical(oe$edges, c(0, 1, 2, 3))
+  expect_identical(oe$edges, c(1, 2, 3))
+  expect_identical(c(oe$landmark, oe$landmark_requested, oe$deaths_before_landmark), c(1, 0, 0))
   expect_identical(c(oe$n_at_risk, oe$n_ranked), c(4L, 4L))
   b <- oe$bands
   # Group 1 holds the two lowest hazards, patients 1 and 2.
-  expect_equal(b$expected[b$group == 1], c(0.1 + 0.2, 0.05 + 0.2, 0.2))
-  expect_equal(b$observed[b$group == 1], c(0, 1, 0))
-  expect_equal(b$expected[b$group == 2], c(0.3 + 0.4, 0.3 + 0.4, 0.15 + 0.4))
-  expect_equal(b$observed[b$group == 2], c(0, 0, 1))
-  expect_equal(b$person_time[b$group == 1], c(2, 1.5, 1))
+  expect_equal(b$expected[b$group == 1], c(0.05 + 0.2, 0.2))
+  expect_equal(b$observed[b$group == 1], c(1, 0))
+  expect_equal(b$expected[b$group == 2], c(0.3 + 0.4, 0.15 + 0.4))
+  expect_equal(b$observed[b$group == 2], c(0, 1))
+  expect_equal(b$person_time[b$group == 1], c(1.5, 1))
   expect_equal(b$predicted_rate, b$expected / b$person_time)
   expect_identical(oe$unscored_share, 0)
-  expect_equal(b$at_risk[b$group == 2], c(2, 2, 2))
+  expect_equal(b$at_risk[b$group == 2], c(2, 2))
   # The running sum ends where the bands' total does.
   cum <- oe$cumulative
   for (k in 1:2) {
     expect_equal(tail(cum$expected[cum$group == k], 1), sum(b$expected[b$group == k]))
     expect_equal(tail(cum$observed[cum$group == k], 1), sum(b$observed[b$group == k]))
   }
-  expect_equal(cum$expected[cum$group == 2], c(0, 0.7, 1.4, 1.95))
+  expect_equal(cum$expected[cum$group == 2], c(0, 0.7, 1.25))
 })
 
 test_that("a landmark ranks on the hazard there and counts from it", {
@@ -65,7 +67,7 @@ test_that("the observed rate carries an exact Poisson interval", {
 test_that("default bands hold about equal numbers of deaths", {
   oe <- oe_run(oe_forest(), groups = 2L, bands = 2L)
   # The median death time, 2.25, moves to the nearest grid time, 2.
-  expect_identical(oe$edges, c(0, 2, 3))
+  expect_identical(oe$edges, c(1, 2, 3))
 })
 
 test_that("it refuses a landmark, a group count or a forest it cannot use", {
@@ -96,16 +98,16 @@ test_that("time at risk with no out-of-bag hazard is counted, not hidden", {
   f$hazard.oob[4, 3] <- NA
   oe <- oe_run(f, groups = 2L, edges = c(1, 2))
   b <- oe$bands[oe$bands$group == 2, ]
-  expect_equal(b$unscored_time, c(0, 0, 1))
-  expect_equal(b$expected[3], 0.15)
+  expect_equal(b$unscored_time, c(0, 1))
+  expect_equal(b$expected[2], 0.15)
   # The rate is over the scored time only: patient 3's half year at 0.3.
-  expect_equal(b$predicted_rate[3], 0.3)
+  expect_equal(b$predicted_rate[2], 0.3)
   expect_equal(oe$unscored_share, 1 / sum(oe$bands$person_time))
 })
 
 test_that("observed deaths step at the times they happened", {
   st <- oe_run(oe_forest(), groups = 2L, edges = c(1, 2))$observed_steps
-  expect_equal(st$time[st$group == 1], c(0, 1.5, 3))
+  expect_equal(st$time[st$group == 1], c(1, 1.5, 3))
   expect_equal(st$observed[st$group == 1], c(0, 1, 1))
 })
 
@@ -118,20 +120,19 @@ test_that("the segment a patient leaves in is scored with the hazard before it",
   # At 0.5, patient 1 now ranks with patient 4 in group 2.
   b <- oe$bands[oe$bands$group == 2, ]
   # Band 1 to 2: patient 1's half year at the carried 0.5, patient 4's year at 0.4.
-  expect_equal(b$expected[2], 0.5 * 0.5 + 0.4)
-  expect_equal(b$carried_time, c(0, 0.5, 0))
-  expect_equal(b$unscored_time, c(0, 0, 0))
+  expect_equal(b$expected[1], 0.5 * 0.5 + 0.4)
+  expect_equal(b$carried_time, c(0.5, 0))
+  expect_equal(b$unscored_time, c(0, 0))
   expect_gt(oe$carried_share, 0)
 })
 
-test_that("a patient who leaves in the first segment has nothing to carry, and is counted", {
+test_that("a death before the first grid time is counted before the landmark, not ranked", {
   f <- oe_forest()
-  f$yvar$stop[f$id == "004"] <- 0.5    # patient 1 now leaves at 0.5, in the first segment
-  f$hazard.oob[1, ] <- NA
-  # Its edges lie past the sparse fake's cutoffs, which warns; the warning has its own test.
-  oe <- suppressWarnings(oe_run(f, groups = 2L, edges = c(1, 2), landmark = 0))
-  expect_identical(oe$n_ranked, 3L)
-  expect_identical(oe$n_at_risk, 4L)
+  f$yvar$stop[f$id == "004"] <- 0.5    # patient 4 (id "004") now dies at 0.5, in the first segment
+  f$hazard.oob[4, ] <- NA
+  oe <- suppressWarnings(oe_run(f, groups = 2L, edges = 2, landmark = 0))
+  expect_identical(c(oe$n_at_risk, oe$n_ranked, oe$n_unranked), c(3L, 3L, 0L))
+  expect_identical(oe$deaths_before_landmark, 1L)
 })
 
 test_that("observed steps stop at the last grid time", {
@@ -249,16 +250,15 @@ test_that("nothing is drawn or printed at the last grid time, the cohort's last 
   expect_false(grepl("9", msg, fixed = TRUE))
 })
 
-test_that("patients who leave before the first grid time are counted as unranked, with their deaths", {
+test_that("patients who leave before the first grid time are counted before the landmark, with their deaths", {
   # 20 patients followed to 4; three more leave at 0.5, two of them dead.
   exit <- c(rep(4, 20), 0.5, 0.5, 0.5)
   event <- c(rep(0, 18), 1, 1, 1, 1, 0)
   f <- oe_cohort(rep(0, 23), exit, event, h = c(seq(0.1, 0.29, by = 0.01), 0.5, 0.5, 0.5), g = 1:4)
   oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 2L, edges = 2)
-  expect_identical(oe$n_ranked, 20L)
-  expect_identical(oe$n_unranked, 3L)
-  expect_identical(oe$deaths_unranked, 2L)
-  expect_equal(sum(oe$bands$observed) + oe$deaths_unranked, sum(event))
+  expect_identical(c(oe$n_ranked, oe$n_unranked), c(20L, 0L))
+  expect_identical(oe$deaths_before_landmark, 2L)
+  expect_equal(sum(oe$bands$observed) + oe$deaths_before_landmark + oe$deaths_unranked, sum(event))
 })
 
 test_that("a short row nested inside a longer one is not read as a gap", {
@@ -267,4 +267,22 @@ test_that("a short row nested inside a longer one is not read as a gap", {
   f$yvar <- rbind(f$yvar, data.frame(start = c(0.5, 1.2), stop = c(1, 2.5), event = 0))
   f$id <- factor(c(as.character(f$id), "004", "004"))
   expect_no_error(oe_run(f, groups = 2L, edges = c(1, 2)))
+})
+
+test_that("ranked patients add no expected deaths before the first grid time, where none can die", {
+  # A correctly specified forest: each patient's hazard is the truth, constant, and NA
+  # wherever the patient does not reach a segment's right end. Band 1 E/O must be near 1.
+  set.seed(20261216)
+  n <- 3000
+  h <- sample(c(0.5, 1, 2), n, replace = TRUE)
+  t_event <- stats::rexp(n, h)
+  exit <- pmin(t_event, 2)
+  event <- as.numeric(t_event <= 2)
+  g <- sort(exit[event == 1])[seq(150, sum(event), by = 150)]
+  f <- oe_cohort(rep(0, n), exit, event, h, g = g)
+  oe <- hvtiRtemplates:::.rhf_observed_expected(f, groups = 3L, edges = g[[4L]])
+  b1 <- oe$bands[oe$bands$lo == min(oe$bands$lo), ]
+  ratio <- sum(b1$expected) / sum(b1$observed)
+  expect_gt(ratio, 0.85)
+  expect_lt(ratio, 1.15)
 })
