@@ -211,8 +211,9 @@ product-limit estimate. This is <code>%KAPLAN</code> called with
 arithmetic, Greenwood's formula on the weighted counts, so a migrated job
 reproduces the SAS numbers; that formula reads the weights as patients and
 is not a robust variance. The limits therefore depend on the weights'
-scale: weights summing to fewer than the patients, as an ATM matching
-weight of at most 1 does, widen them, and more narrow them. Fractional
+scale: scaling every weight up narrows them and scaling every weight down
+widens them, but the weights' sum alone does not say which way they move
+against the unweighted limits, since where the weight falls matters too. Fractional
 weights warn once a session to say so. A weight of zero counts for
 nothing: its rows are dropped before the fit, where <code>%KAPLAN</code> counted a
 row with <code>EVENT=0</code> and <code>RCENSOR=0</code> as one censored patient. A stratum, or

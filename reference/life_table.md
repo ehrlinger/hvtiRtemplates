@@ -158,17 +158,18 @@ weighted product-limit estimate. This is `%KAPLAN` called with
 arithmetic, Greenwood's formula on the weighted counts, so a migrated
 job reproduces the SAS numbers; that formula reads the weights as
 patients and is not a robust variance. The limits therefore depend on
-the weights' scale: weights summing to fewer than the patients, as an
-ATM matching weight of at most 1 does, widen them, and more narrow them.
-Fractional weights warn once a session to say so. A weight of zero
-counts for nothing: its rows are dropped before the fit, where `%KAPLAN`
-counted a row with `EVENT=0` and `RCENSOR=0` as one censored patient. A
-stratum, or a cohort, with no positive weight stops. A missing, negative
-or infinite weight on an analyzed row stops. The `"counts"` attribute
-counts the patients with a positive weight, and so does
-`life_table_at()`'s `n_risk`: a number at risk is read as patients, and
-the small-count check reads it so. The life table's own `n_risk` column
-is the weighted risk set, as `%KAPLAN` printed `NUMBER`.
+the weights' scale: scaling every weight up narrows them and scaling
+every weight down widens them, but the weights' sum alone does not say
+which way they move against the unweighted limits, since where the
+weight falls matters too. Fractional weights warn once a session to say
+so. A weight of zero counts for nothing: its rows are dropped before the
+fit, where `%KAPLAN` counted a row with `EVENT=0` and `RCENSOR=0` as one
+censored patient. A stratum, or a cohort, with no positive weight stops.
+A missing, negative or infinite weight on an analyzed row stops. The
+`"counts"` attribute counts the patients with a positive weight, and so
+does `life_table_at()`'s `n_risk`: a number at risk is read as patients,
+and the small-count check reads it so. The life table's own `n_risk`
+column is the weighted risk set, as `%KAPLAN` printed `NUMBER`.
 `life_table_tests()` refuses weights: its tests count patients, and
 `%KAPLAN`'s `PROC LIFETEST ... FREQ` truncated a fractional weight to an
 integer.
