@@ -1,5 +1,7 @@
 # dc-gfup echo follow-up: implementation plan
 
+Status: **executed 2026-12-15/16** for [hvtiPlotR#285](https://github.com/ehrlinger/hvtiPlotR/pull/285) (released in v2.8.29, so read `<PLOTR_VERSION>` below as 2.8.29) and [#842](https://github.com/ehrlinger/hvtiRtemplates/pull/842). Kept as the record of the plan, not a guide to the code: review changed the template after these tasks ran (`ECHO_KEY` and the cohort filter, the echo small-count notice, the summary rows, `plot()`'s arguments), so read #842 and the shipped `dc-gfup.qmd`, not the code below. The checkboxes were not ticked.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

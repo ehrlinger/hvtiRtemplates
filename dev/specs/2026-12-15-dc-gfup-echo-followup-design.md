@@ -7,7 +7,7 @@ Date: 2026-12-15. Status: **built 2026-12-16**, in hvtiPlotR 2.8.29 ([hvtiPlotR#
 The ST1303 aortic bioprosthesis durability report (Rajeswaran, 2026-12-14) and
 the Aortic Valve Umbrella meeting of 2026-12-15 put echo follow-up ahead of every
 other analysis: 20% of the cohort had no postoperative echo, the median last echo
-fell 3.5 months after surgery, and 43% of the patients with an echo had one. The
+fell 3.5 months after surgery, and 43% of the patients with an echo had only one. The
 report drew this with three figures that no template or hvtiPlotR function draws:
 
 - **3A**: each patient's last echo against the operation date, colored by
@@ -137,19 +137,25 @@ Each is an `EDIT:` line whose comment says why the choice matters.
 | choice | meaning |
 |---|---|
 | `ECHO_DATA` | `NULL`, or the registered echo dataset, read long in its own read so the cohort stays one row per patient |
+| `ECHO_KEY` | the columns that identify one echo, ID with `ECHO_TIME` by default; added in review, see #842 |
 | `ECHO_WHERE` | rows of the echo dataset to keep, `dplyr::filter()` style, such as transthoracic echoes only |
 | `ECHO_TIME` | the echo interval column in years from the operation: in `ECHO_DATA` when it is set, otherwise in the cohort |
 | `ECHO_COUNT` | the per-patient echo count column in the cohort, for the per-patient route |
 | `ECHO_BY` | `NULL`, or the name of one `EVENTS` entry, which colors the echo figures and drops echoes after its event |
 | `POTENTIAL` | `TRUE` draws the percentage-of-potential-follow-up figures |
 
-`ECHO` keeps its meaning: a gray tick per patient on the event panels. A job
-written before this change renders unchanged, because every new choice
-defaults to drawing nothing new.
+`ECHO` keeps its meaning: a gray tick per patient on the event panels. Every
+new choice defaults to drawing nothing new, but a job written before this
+change that already sets `ECHO` does change under hvtiPlotR 2.8.29: the
+per-patient route builds the echo table and can warn, and with no
+`CLOSE_DATE` the latest echo extends the estimated close date, which moves the
+diagonal and the window and potential tables. A job that sets neither `ECHO`
+nor any new choice renders unchanged.
 
 ### Report
 
-A new "Echo follow-up" section, present when echo input is given:
+A new "Echo follow-up" section, present when `ECHO_TIME` is set (`ECHO` alone
+draws the ticks and no section):
 
 - Patients with any echo, as a count and a percentage of the cohort.
 - The last-echo interval: median with 15th and 85th percentiles, in the house
