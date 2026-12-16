@@ -48,6 +48,11 @@ only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. The estimates it saves are what
 `hm` then holds the shapes at while it tests covariate transforms, so `hm` is
 where a fixed value can be any number.
 
+**More.** The package site's article on the hazard templates steps through
+phases that add and conservation of events on a toy cohort, and says what each
+section of this report shows and the order to read them in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
+
 **What comes next.** Once this job has rendered and saved `hz.rds`, the chain
 goes on in this order:
 
@@ -234,7 +239,6 @@ theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 1, THALF = 1, NU = 1, M = 1,
 # MIGRATE-BEGIN: hz-response
 # EDIT: time and event for the rows this job analyses.
 TIME   <- "iv_dead"
-
 EVENT  <- "dead"
 
 # Optional: the SAS job's WEIGHT variable, NULL for none. It is applied as PROC
