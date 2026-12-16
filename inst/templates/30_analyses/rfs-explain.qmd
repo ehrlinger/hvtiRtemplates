@@ -147,7 +147,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 8
 
-# EDIT: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# EDIT: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # EDIT: survival horizons for the partial plots, in the units of the fit job's

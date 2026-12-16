@@ -155,8 +155,9 @@ of the whole cohort, with 250 trees each. At each size it tracks two things:
 
 Read the agreement at the rightmost point and whether it is still rising there. A cohort whose error has flattened
 can still give a ranking that a second cohort of the same size would not reproduce. The 0.8 in the recommendation printed
-under the curve (`LEARNING_AGREEMENT`) is a reference point; the job never stops on it. Fractions above one half are
-optimistic, because those refits share most of their patients. The whole-cohort point is a bootstrap, drawn as a
+under the curve (`LEARNING_AGREEMENT`) is a reference point; the job never stops on it. The shipped fractions stop at one
+half; one above it, added to `LEARNING_FRACTIONS`, is marked optimistic, because those refits share most of their
+patients. The whole-cohort point is a bootstrap, drawn as a
 square, because refits of the whole cohort without resampling would all be the same; two bootstrap draws share about
 63% of their patients, so it is optimistic too. Open markers have
 fewer than 50 events (`rfs`) or patients (`rfr`).
@@ -173,7 +174,7 @@ says so.
 | Importance | VIMP of each predictor, as bars, then a table with minimal depth beside it | The same predictors near the top by both measures |
 | Dependence: marginal | Each patient's prediction against a predictor, as observed; `rfs` panels at each of `TIMES` | The shape of the raw association, with everything else in it |
 | Dependence: partial | The forest's prediction as one predictor moves and every other is held at its observed values | The shape the forest attributes to that predictor alone |
-| Confidence bands, with `BANDS_B` above 0 |  intervals on VIMP and bands on the partial plots | Bars whose interval clears 0; bands narrower than the effect |
+| Confidence bands, with `BANDS_B` above 0 | Subsample intervals on VIMP and bands on the partial plots | Bars whose interval clears 0; bands narrower than the effect |
 
 **Minimal depth is a second opinion.** It ranks predictors by how near the root they first split and needs no
 VIMP calculation. Two rankings that agree at the top are more convincing than either.

@@ -204,8 +204,8 @@ PREDICTORS <- c("age", "female", "hx_chf")
 # this cohort.
 MIN_EVENTS_PER_FEATURE <- 20
 
-# EDIT: forest size and seed. The error-by-trees plot below says whether NTREE
-# was enough: a curve still falling at its right edge was not. SEED makes the
+# EDIT: forest size and seed. The report's error-by-trees plot says whether
+# NTREE was enough: a curve still falling at its right edge was not. SEED makes the
 # forest reproducible and is part of its cache key. It is used twice, on
 # purpose: cache_fit() seeds R's generator with it, and rfsrc() is handed it
 # as `seed =`, negated as randomForestSRC documents. Without that
