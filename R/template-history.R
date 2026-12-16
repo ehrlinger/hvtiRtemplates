@@ -30,7 +30,7 @@
   index <- seen[first, c("template", "file", "version", "sha256")]
   # The dates are git's ISO 8601 with the committer's offset, -04:00 in summer and -05:00 in winter, so they are
   # compared as times: as strings, 2026-11-01T01:30:00-04:00 sorts after 2026-11-01T01:10:00-05:00, 40 minutes later.
-  when <- .iso_time(seen$date)
+  when <- .history_time(seen$date)
   if (anyNA(when)) stop("commit dates that are not ISO 8601: ", paste(unique(seen$date[is.na(when)]), collapse = ", "),
                         call. = FALSE)
   index$first <- seen$date[tapply(seq_along(key), key, function(i) i[which.min(when[i])])[key[first]]]
@@ -41,7 +41,7 @@
 
 # Seconds since the epoch for git's ISO 8601 dates, such as 2026-11-01T01:30:00-04:00, offset included. A bare
 # date, as the tests write, is read as midnight UTC.
-.iso_time <- function(x) {
+.history_time <- function(x) {
   stamp <- sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", sub("Z$", "+0000", x))
   out <- as.numeric(as.POSIXct(stamp, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC"))
   bare <- is.na(out)
@@ -88,7 +88,7 @@
   ix <- history$index[history$index$template == template, , drop = FALSE]
   ix <- if (is.na(sha256)) ix[ix$version == version, , drop = FALSE] else ix[ix$sha256 == sha256, , drop = FALSE]
   ix <- ix[!duplicated(ix$sha256), , drop = FALSE]
-  ix <- ix[order(.iso_time(ix$first)), , drop = FALSE]
+  ix <- ix[order(.history_time(ix$first)), , drop = FALSE]
   out <- lapply(seq_len(nrow(ix)), function(i) {
     list(sha256 = ix$sha256[[i]], lines = .text_lines(history$texts[[ix$sha256[[i]]]]), first = ix$first[[i]])
   })
