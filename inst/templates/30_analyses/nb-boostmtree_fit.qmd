@@ -40,6 +40,10 @@ the learning rate and the size of the trees. It saves the fit for the
 `nb-boostmtree_explain` job in the same set, which reports importance, partial
 effects and patients' trajectories and never fits.
 
+**More.** The package site's article on boosted multivariate trees steps through residuals, small steps and the
+stopping point with a worked example, and says what to look for in each section of this report:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -179,7 +183,8 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# Missing predictors. By default this job fills them once, before the fit, with
+# How missing predictors are filled. With IMPUTATION NULL, the default, this job
+# fills them once, before the fit, with
 # randomForestSRC::impute() on one row per patient (the row boostmtree uses),
 # seeded by SEED, and reports how many it filled. Left to the fit instead, each
 # tree would impute them at random and every prediction, partial effect and
@@ -234,8 +239,8 @@ PREDICTORS <- NULL
 # FACTORS is a different fit, so it is part of the cache key.
 FACTORS <- NULL
 
-# EDIT: the learning rate and the most boosting iterations. NU is the main
-# lever: fix it, and let cross-validation choose how many of the M iterations to
+# EDIT: the most boosting iterations, M, and the learning rate, NU. NU is the
+# main lever: fix it, and let cross-validation choose how many of the M iterations to
 # use (Best M, reported below). 0.05 is the reference; 0.01 suits small or
 # noisy data, and needs about five times the M. M is a ceiling: the fit stops
 # using iterations at Best M, but every one up to M is paid for. boostmtree's own
@@ -304,7 +309,7 @@ SEED <- 2026
 # model, so K_SHADOW is part of the cache key.
 K_SHADOW <- 5
 
-# EDIT: extra fits, each grown like the fit above under seed SEED + i and cached
+# EDIT: extra fits, each grown like the main fit under seed SEED + i and cached
 # on its own. Each costs one full fit. Refitting is how the job catches an
 # importance verdict that moves between seeds: in a 50-seed simulation
 # some predictors cleared the noise band in 14 to 46% of runs, and a refit moved
@@ -614,8 +619,9 @@ knitr::kable(data.frame(
 ```{r}
 #| label: tbl-fit-summary
 #| tbl-cap: "Cross-validated fit, by response component"
-# A continuous or binary fit has one response component; an ordinal or nominal
-# fit has one per level after the first, each with its own cross-validated best
+# A continuous or binary fit has one response component; a nominal fit has one
+# per level after the first, and an ordinal fit one per threshold between
+# levels, each with its own cross-validated best
 # M and error path (fit$err.rate is then a list). Read the error at the best M
 # from the standardized l2 column, the scale gg_boost_error() plots.
 .err <- if (is.matrix(fit$err.rate)) list(fit$err.rate) else fit$err.rate

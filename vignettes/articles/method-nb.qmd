@@ -1,0 +1,258 @@
+---
+title: "Boosted multivariate trees: what nb-boostmtree_fit and nb-boostmtree_explain do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Two templates model a response measured repeatedly over follow-up, such as an ejection fraction at each echo, with
+boosted multivariate trees from the boostmtree package (Pande and colleagues, *Machine Learning* 2017). The data hold
+one row per visit. `nb-boostmtree_fit` fits the model, checks it and saves it. `nb-boostmtree_explain` reads that
+saved fit and reports importance against noise, partial effects over time and a sample of patients' fitted
+trajectories. It never fits, so every plot describes the model the fit report judged.
+[The fit and explain pipeline](pipeline-fit-explain.html) covers what the pair shares with the forest pairs: the order
+to run them, the handoff file and the provenance. For one row per patient and a single outcome, see
+[random forests](method-rf.html).
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The mechanism in four steps
+
+Boosting builds a model from many small trees, each fitted to what the model so far gets wrong, each added in a small
+step. Step through it on eight made-up patients measured at four yearly visits, whose response rises when `x1` is 1
+and falls when it is 0. `x2` is noise. Six patients train the model; two are held out of every tree.
+
+```{=html}
+<style>
+.nbx{--hi:#c2410c;--lo:#1d4ed8;--g:#00a862;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;
+  align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .nbx{--hi:#fb923c;--lo:#7aa2ff}
+@media(max-width:800px){.nbx{grid-template-columns:minmax(0,1fr)}}
+.nbx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.nbx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.nbx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.nbx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.nbx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.nbx svg{width:100%;height:auto;display:block}
+.nbx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="nbx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="nbx-plot" viewBox="0 0 720 460" role="img"
+  aria-label="Six patients' measurements at four yearly visits, with the training patients' mean trajectory."></svg>
+<figcaption id="nbx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its four steps are the first fit, the training patients' mean at each visit (50,
+51, 51.17 and 51.83); the residuals; one tree split on x1 and a step of half its node means, which takes the training
+error from 14.65 to 4.77; and 20 boosting steps, after which the training error is 0.42 while the held-out error,
+lowest at 0.43 after step 8, has risen to 0.80.</p></noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.nbx'),svg=document.getElementById('nbx-plot'),cap=document.getElementById('nbx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// [x1, x2, measurements at years 0 to 3]. The first six train the model; the last two are held out of every tree.
+const T=[0,1,2,3],nu=0.5,MAXM=20;
+const tr=[[0,.2,[50,49,47,46]],[0,.7,[52,50,50,47]],[0,.5,[48,48,45,45]],[1,.4,[51,54,56,59]],[1,.9,[49,53,54,58]],
+  [1,.1,[50,52,55,56]]];
+const ho=[[0,.6,[50,48,48,45]],[1,.3,[50,53,55,58]]];
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length,f=v=>v.toFixed(2);
+// The first fit: the training patients' mean at each visit.
+const f0=T.map((_,j)=>mean(tr.map(p=>p[2][j])));
+const err=(P,F)=>mean(P.flatMap((p,i)=>p[2].map((y,j)=>(y-F[i][j])**2)));
+// Each step: a tree with two terminal nodes, split on x1 or on x2 at a midpoint, chosen to leave the smallest squared
+// residual; each node's profile is its patients' mean residual at each visit, and nu times it is added to the fit.
+let F=tr.map(()=>f0.slice()),G=ho.map(()=>f0.slice());const hist=[[err(tr,F),err(ho,G)]],trees=[];
+for(let m=1;m<=MAXM;m++){
+ const R=tr.map((p,i)=>p[2].map((y,j)=>y-F[i][j])),xs=tr.map(p=>p[1]).sort((a,b)=>a-b),cands=[{v:0,c:.5}];
+ for(let i=0;i<xs.length-1;i++)cands.push({v:1,c:(xs[i]+xs[i+1])/2});
+ let best=null;
+ for(const s of cands){
+  const L=tr.map(p=>p[s.v]<=s.c),prof=g=>T.map((_,j)=>mean(R.filter((_,i)=>L[i]===g).map(r=>r[j])));
+  const pl=prof(true),pr=prof(false);
+  const sse=R.reduce((a,r,i)=>a+r.reduce((b,v,j)=>b+(v-(L[i]?pl[j]:pr[j]))**2,0),0);
+  if(!best||sse<best.sse-1e-12)best={v:s.v,c:s.c,pl:pl,pr:pr,sse:sse};
+ }
+ const step=p=>p[best.v]<=best.c?best.pl:best.pr;
+ F=F.map((x,i)=>x.map((v,j)=>v+nu*step(tr[i])[j]));G=G.map((x,i)=>x.map((v,j)=>v+nu*step(ho[i])[j]));
+ trees.push(best);hist.push([err(tr,F),err(ho,G)]);
+}
+const t1=trees[0],up=T.map((_,j)=>f0[j]+nu*t1.pr[j]),dn=T.map((_,j)=>f0[j]+nu*t1.pl[j]);
+let bm=0;hist.forEach((h,m)=>{if(h[1]<hist[bm][1])bm=m});
+let lastx1=0;trees.forEach((t,m)=>{if(t.v===0)lastx1=m+1});
+const r3=tr[3][2][3]-f0[3];
+const S=[
+['First fit','<b>Boosting starts from a simple first fit.</b> In the toy it is the training patients\' mean at each visit: '+f0.map(f).join(', ')+'. It ignores the predictors, so after the first visit it is too low for the patients with x1 = 1 and too high for the others, more so at each visit.','Thin lines: six patients, solid x1 = 1, dashed x1 = 0. Thick: the mean at each visit.','Six patients at four visits; the mean trajectory '+f0.map(f).join(', ')+'.'],
+['Residuals','<b>The residual is what the fit so far misses</b>: each measurement minus the fitted value. The patient whose last value is 59 sits '+f(r3)+' above the mean there. After the first visit the residuals of the x1 = 1 patients are positive and grow over follow-up; the training error, the mean squared residual, is '+f(hist[0][0])+'.','Vertical segments: each measurement\'s residual from the mean trajectory.','Residuals from the mean trajectory; training mean squared error '+f(hist[0][0])+'.'],
+['One small tree','<b>A small tree is fitted to the residuals.</b> Its best single split is on x1. Each terminal node gets a whole time profile, here its patients\' mean residual at each visit, so the tree learns a trajectory shape, not one number. Only nu = '+nu+' of it is added, large so that one step shows; the template\'s default is 0.05. The x1 = 1 fit becomes '+up.map(f).join(', ')+'. The training error falls from '+f(hist[0][0])+' to '+f(hist[1][0])+'.','Thick: the fit after one step, solid for x1 = 1 and dashed for x1 = 0. Faint: the first fit.','After one step split on x1: x1 = 1 fit '+up.map(f).join(', ')+'; x1 = 0 fit '+dn.map(f).join(', ')+'.'],
+['When to stop','<b>Repeat, and stop where held-out error is lowest.</b> Every step lowers the training error, to '+f(hist[MAXM][0])+' after '+MAXM+'. The last split on x1 is at step '+lastx1+'; after it the trees split on x2, which is noise. The error on the two held-out patients, never used to grow a tree, is lowest, '+f(hist[bm][1])+', after step '+bm+', and is '+f(hist[MAXM][1])+' by step '+MAXM+'. That lowest point is Best M. Around it the held-out curve is flat and bumpy, a plateau, so another draw of patients could move Best M along it.','Mean squared error by boosting step: solid on the training patients, dashed on the held-out ones. Dotted: Best M.','Error by step: training falls to '+f(hist[MAXM][0])+' at step '+MAXM+'; held-out error is lowest, '+f(hist[bm][1])+', at step '+bm+'.']
+];
+let k=0;
+bar.innerHTML=S.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+const X=t=>100+t*170,Y=v=>420-(v-43)*22;
+const path=(a,x)=>a.map((v,j)=>`${j?'L':'M'}${x(j)},${Y(v)}`).join(' ');
+function draw(){
+ let o='';
+ if(k<3){
+  T.forEach(t=>{o+=`<text x="${X(t)}" y="448" text-anchor="middle" font-size="13" fill="currentColor">year ${t}</text>`});
+  [44,48,52,56,60].forEach(v=>{o+=`<text x="84" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor">${v}</text><line x1="90" x2="630" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/>`});
+  tr.forEach(p=>{const c=p[0]?'var(--hi)':'var(--lo)';
+   o+=`<path d="${path(p[2],X)}" fill="none" stroke="${c}" stroke-width="1.5" opacity="${k===2?.3:.75}"${p[0]?'':' stroke-dasharray="6 4"'}/>`;
+   p[2].forEach((y,j)=>{o+=`<circle cx="${X(j)}" cy="${Y(y)}" r="4.5" fill="${c}" opacity="${k===2?.3:.9}"/>`;
+    if(k===1)o+=`<line x1="${X(j)+(p[0]?4:-4)}" x2="${X(j)+(p[0]?4:-4)}" y1="${Y(f0[j])}" y2="${Y(y)}" stroke="${c}" stroke-width="2.5"/>`})});
+  o+=`<path d="${path(f0,X)}" fill="none" stroke="currentColor" stroke-width="${k===2?2:4}" opacity="${k===2?.35:1}"/>`;
+  if(k<2)o+=`<text x="${X(3)+12}" y="${Y(f0[3])+4}" font-size="13" fill="currentColor">mean</text>`;
+  if(k===2){
+   o+=`<path d="${path(up,X)}" fill="none" stroke="var(--hi)" stroke-width="4"/><path d="${path(dn,X)}" fill="none" stroke="var(--lo)" stroke-width="4" stroke-dasharray="10 6"/>`;
+   o+=`<text x="${X(3)+12}" y="${Y(up[3])+4}" font-size="13" fill="currentColor">x1 = 1</text><text x="${X(3)+12}" y="${Y(dn[3])+4}" font-size="13" fill="currentColor">x1 = 0</text>`;
+  }
+ }else{
+  const XI=m=>100+m*26,YE=e=>420-e*24;
+  [0,5,10,15,20].forEach(m=>{o+=`<text x="${XI(m)}" y="448" text-anchor="middle" font-size="13" fill="currentColor">${m}</text>`});
+  [0,5,10,15].forEach(e=>{o+=`<text x="84" y="${YE(e)+4}" text-anchor="end" font-size="12" fill="currentColor">${e}</text><line x1="90" x2="630" y1="${YE(e)}" y2="${YE(e)}" stroke="currentColor" opacity=".12"/>`});
+  o+=`<text x="360" y="30" text-anchor="middle" font-size="13" fill="currentColor">mean squared error by boosting step</text>`;
+  o+=`<path d="${hist.map((h,m)=>`${m?'L':'M'}${XI(m)},${YE(h[0])}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+  o+=`<path d="${hist.map((h,m)=>`${m?'L':'M'}${XI(m)},${YE(h[1])}`).join(' ')}" fill="none" stroke="var(--hi)" stroke-width="3" stroke-dasharray="8 5"/>`;
+  o+=`<line x1="${XI(bm)}" x2="${XI(bm)}" y1="60" y2="420" stroke="currentColor" stroke-width="2" stroke-dasharray="2 4"/><text x="${XI(bm)+6}" y="74" font-size="13" fill="currentColor">Best M = ${bm}</text>`;
+  o+=`<text x="${XI(MAXM)+8}" y="${YE(hist[MAXM][0])+16}" font-size="13" fill="currentColor">training</text><text x="${XI(MAXM)+8}" y="${YE(hist[MAXM][1])-6}" font-size="13" fill="currentColor">held out</text>`;
+ }
+ svg.innerHTML=o;say.innerHTML=S[k][1];cap.textContent=S[k][2];svg.setAttribute('aria-label',S[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+The toy is an illustration, not boostmtree's algorithm. Three things differ, and the boostmtree help page (version
+2.0.15, the fork the templates install) describes each:
+
+- **The time profile is smooth.** Each terminal node's trajectory is a penalized B-spline in time, not a mean at each
+  visit. The penalty's strength, lambda, is estimated as the fit goes.
+- **The repeated measurements are correlated.** A working covariance with a within-patient correlation, rho, and a
+  scale, phi, enters the update of each node's coefficients. The fit estimates both.
+- **The held-out patients change at every step.** Each step's tree is grown on a subsample of the patients. Each
+  patient's out-of-bag prediction is built only from the steps that left that patient out, and the error at each step
+  averages those predictions over all patients: the out-of-bag, cross-validated error. Best M is where it is lowest.
+
+The trees split on patients, not visits: boostmtree reads each patient's first row of predictors, so a predictor is a
+baseline value. A binary, nominal or ordinal response is boosted on the logit scale, one component per level
+after the first for a binary or nominal response, or per threshold between levels for an ordinal one.
+
+## nb-boostmtree_fit: does the fit work?
+
+`cv.flag = TRUE` is not a setting. Cross-validation is how the job chooses Best M, and importance in the explain job
+needs the out-of-bag path it records.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| Cohort | The data read, any analysis set's exclusions, and the missing predictors filled before the fit | The visits and patients you meant; how many values were imputed |
+| Fit | Code only: the call to `boostmtree()`, the guards on knots, memory and run time | A smoke test with `M` at 100 or fewer before the real fit |
+| Does the fit work? | The fit's settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against out-of-bag fitted values in time bins | A flat error at the right edge; Best M not pressed against `M`; fitted means that follow the observed ones |
+| Sensitivity to NU and K | With `SENSITIVITY <- TRUE`, Best M and the error over `NU` 0.01 and 0.05 and `K` 3, 5 and 8 | An error that barely moves across the grid |
+| Package versions | The boostmtree, randomForestSRC and ggBoostedTrees versions the fit was grown with | The versions the explain job will run under |
+
+**Read the plateau, not Best M alone.** The report gives the span of iterations whose error is within 1% of the
+lowest. On a flat curve Best M is one draw from that span: across 50 seeds at `NU` 0.25 and `M` 400 it ran from 156
+to 400.
+With `N_REFITS` above 0 the report gives Best M's range across fits, not its mean, which would depend on `M`.
+
+**Two warnings mean the fit is not finished.** Best M in the last tenth of `M`, with the error still falling there
+by more than 0.1%, means `M` was too small: raise it and refit. Lambda at boostmtree's ceiling means the penalty
+estimate ran away, a sign of a flat trajectory or more knots than the visit times support.
+
+**`NU` is the lever, and `M` is a ceiling.** Fix the learning rate and let cross-validation choose how many of the
+`M` iterations to use. A smaller `NU` takes smaller steps and needs more of them: 0.01 needs about five times the `M`
+of 0.05. Every iteration up to `M` is paid for, whatever Best M turns out to be.
+
+**Rho, phi and lambda answer different questions.** Phi is how much variation remains around the fitted trajectories;
+rho is how strongly a patient's visits move together after the fit. Lambda is the roughness penalty on the time
+profile, not part of the covariance.
+
+**Decide the scale before fitting.** A continuous response is squared-error boosting, sensitive to outliers on the
+raw scale. A fit on log(y) estimates the mean of log(y); exponentiated, its fitted values are geometric means, not
+arithmetic ones, and the template does not convert them back.
+
+**Missing predictors are filled once, before the fit.** Left to the fit, each tree would impute at random, and every
+prediction, partial effect and importance run would impute again, so a patient's fitted trajectory would change from
+call to call. The fill uses the predictors only, which pulls their association with the response toward zero.
+
+**A seed reproduces a fit only within one randomForestSRC version.** In the template's seed study none of 50 seeds
+grew the same fit under randomForestSRC 3.9.0 and 3.10.0, though the fits agreed in distribution.
+
+## nb-boostmtree_explain: importance, effects and trajectories
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The fit | Which saved fit, a warning if this session's boostmtree or randomForestSRC differs from the fit's, and the rows it was grown on | No version warning; a `WHERE`, `ID` or `KEY` that differs from the fit's stops the job |
+| Importance | Each predictor's importance, main effect and interaction with time, against its run's noise band; a table of how often each cleared it | Predictors that clear the band in most runs, in either panel |
+| Partial effects | The fit's prediction as one predictor moves, a line or point for each follow-up time; continuous and categorical predictors in figures of their own | The shape, and whether it changes over follow-up |
+| Trajectories | Out-of-bag fitted trajectories at Best M for `N_TRACES` sampled patients, their observed values, and the cohort's mean fitted value in ten time bins | Fitted lines that pass through each patient's points |
+
+**Importance is permutation importance on the out-of-bag path.** `vimp.boostmtree()` permutes a predictor and
+measures how much the out-of-bag prediction worsens. It reports the main effect and the interaction with time
+separately, so a predictor whose only signal is its interaction with time shows in the second panel and not the
+first.
+
+**The noise band comes from shadows.** The fit carries `K_SHADOW` copies of every predictor, each with its values
+shuffled between patients, so they keep the predictors' distributions and carry no signal. In each run the band is the
+largest shadow importance, or 0 if that is negative, for each panel and each response component, and a predictor is
+judged against its own run's band, never a pooled one. Importance, the relative increase in out-of-bag error, has a
+fixed zero but no threshold of its own, so the band is the reference.
+
+**A share of runs is stability, not significance.** Each run permutes at random, so a predictor near the band can land
+on either side of it. In a simulation in ggBoostedTrees' help for `boost_shadow()` (100 patients, 5 shadow copies, 50 seeds),
+strong effects cleared the band in 98% to 100% of runs, true nulls in 0% to 6%, and borderline effects in 14% to 46%.
+Report the share. With `K_SHADOW <- 0` there is no band, importance runs once, and a predictor's place in that one run
+is not a verdict.
+
+**A stand-in can clear the band.** A predictor with no effect of its own can clear it when it is correlated with one
+that has an effect. The shadows cannot catch this: they carry no association with the response, so they say nothing
+about a predictor that borrows its association from another.
+
+**The partial effects are of the SEED fit at Best M.** With `EFFECT_VARIABLES <- NULL` the job draws the `N_EFFECTS`
+predictors whose main effect or interaction cleared its band in the most runs. A line for each follow-up time, at the
+deciles of the visit times, shows whether the effect grows or fades over follow-up.
+
+## Reading a new fit
+
+1. *Cohort*: the patients and visits used, and how many predictor values were imputed.
+2. The fit table: the settings you meant, and the patients and visits counted.
+3. No warning under the fit summary. If Best M sits at the edge, raise `M` and refit.
+4. The error path: flat at its right edge. Read the plateau, not Best M alone.
+5. Observed against fitted: out-of-bag fitted means at Best M that follow the observed ones in every time bin.
+6. With `SENSITIVITY`, an error that barely moves over `NU` and `K`.
+7. In the explain job, no version warning, then the share of runs each predictor cleared its band, in both panels.
+8. For each predictor that clears, ask whether a correlated predictor could be standing in for it.
+9. The partial effects, from the full model at Best M, for shape over follow-up, and the out-of-bag trajectories for
+   fitted lines that pass through the data.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship.
+
+### nb-boostmtree_fit
+
+```{r}
+#| label: settings-nb-boostmtree-fit
+knitr::kable(method_settings("nb", "boostmtree_fit"), row.names = FALSE)
+```
+
+### nb-boostmtree_explain
+
+```{r}
+#| label: settings-nb-boostmtree-explain
+knitr::kable(method_settings("nb", "boostmtree_explain"), row.names = FALSE)
+```

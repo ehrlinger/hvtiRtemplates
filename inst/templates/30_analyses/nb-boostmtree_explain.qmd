@@ -39,6 +39,10 @@ partial effects over time and a sample of patients' fitted trajectories, all of
 that saved fit and no other. Each importance run is cached on its own, so
 raising N_VIMP pays only for the new runs.
 
+**More.** The package site's article on boosted multivariate trees explains the shadow noise band and what a share
+of runs means, and gives the order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the

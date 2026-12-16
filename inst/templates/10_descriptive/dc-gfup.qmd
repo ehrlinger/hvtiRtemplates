@@ -57,9 +57,10 @@ if (utils::packageVersion("hvtiRutilities") < "1.5.27") {
   stop("This job needs hvtiRutilities >= 1.5.27 for followup_check()'s 15th and 85th percentiles and the *_col(s) names; ",
        utils::packageVersion("hvtiRutilities"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_followup_panels(opdate_col =), its competing events and echo layer, ",
-       "and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_followup_panels()'s echo follow-up (echo, id_col, echo_by), ",
+       "its competing events, and the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"),
+       " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
@@ -178,9 +179,9 @@ OPDATE <- "dt_surg"
 ORIGIN_YEAR <- NULL
 
 # EDIT: the close date of follow-up, as.Date("YYYY-MM-DD"). NULL estimates it
-# as the latest operation date plus follow-up in the data, which is the date
-# follow-up is known to reach, not the date it was closed; the report says
-# which one it drew.
+# as the latest operation date plus follow-up in the data, or plus an echo
+# interval when ECHO or ECHO_TIME is set, which is the date follow-up is known
+# to reach, not the date it was closed; the report says which one it drew.
 CLOSE_DATE <- NULL
 
 # EDIT: one entry per death panel. `status` is the 1/0 death indicator and
@@ -216,8 +217,52 @@ EVENTS <- list()
 # EDIT: NULL draws no echoes. Name the column holding each patient's echo
 # interval in years, such as "iv_echo" from a JOIN reduced to one echo per
 # patient, to mark it on every panel with a gray tick. A patient with no echo
-# (NA) gets no tick.
+# (NA) gets no tick. ECHO_TIME below draws the ticks too; set one, not both.
+# With hvtiPlotR 2.8.29 this per-patient route also builds the echo table, which
+# can warn of echoes after death or negative intervals, and with no CLOSE_DATE
+# the latest echo now extends the estimated close date, which moves the diagonal
+# and the window and potential tables.
 ECHO <- NULL
+
+# EDIT: NULL, or the echo dataset _study.yml registers, one row per echo. It is
+# read on its own, so the cohort above stays one row per patient, and it gives
+# the echo follow-up section every echo rather than the last. It carries the same
+# ID column as the cohort, at the same unit (patient or operation): an echo is
+# matched to its patient through it.
+ECHO_DATA <- NULL
+# EDIT: with ECHO_DATA, rows of it to keep, dplyr::filter() style, such as the
+# transthoracic echoes alone, or NULL for all. An echo type the analysis will
+# not use makes echo follow-up look better than it is. Written as WHERE is:
+#   ECHO_WHERE <- quote(echo_type == "TTE")
+#   ECHO_WHERE <- rlang::exprs(echo_type == "TTE", iv_echo > 0)
+# A condition on the ID column is refused, as in WHERE.
+ECHO_WHERE <- NULL
+# EDIT: the echo interval in years from the operation: a column of ECHO_DATA
+# when it is set, otherwise of the cohort (each patient's last echo). NULL
+# draws no echo follow-up section. Read from the cohort, it needs one row per
+# ID, so a cohort with two rows for one patient stops.
+ECHO_TIME <- NULL
+# EDIT: with ECHO_DATA, the columns that identify one echo in it. NULL means ID
+# with ECHO_TIME, which holds unless a patient has two echoes on the same day (a
+# transthoracic and a transesophageal echo, say); then add the column that
+# tells them apart, such as the echo type or its record number. An echo with a
+# missing or infinite interval is dropped before the key is checked, since it
+# cannot be placed.
+ECHO_KEY <- NULL
+# EDIT: with no ECHO_DATA, the cohort column holding each patient's echo count,
+# for the echoes-per-patient figure; NULL draws no count figure. Ignored with
+# ECHO_DATA, where the count is derived.
+ECHO_COUNT <- NULL
+# EDIT: NULL, or the name of one EVENTS entry, such as "reop". Its outcome
+# colors the echo figures, and an echo after that event is dropped, because it
+# measures the new valve; an echo on the event day is kept. With one echo per
+# patient (no ECHO_DATA) there is no other echo to keep, so a patient whose last
+# echo is after the event leaves the echo section whole.
+ECHO_BY <- NULL
+# EDIT: TRUE draws each patient's percentage of potential follow-up, per panel
+# and for echo: for patients alive at last follow-up on a death panel, alive with
+# no event on an event panel.
+POTENTIAL <- FALSE
 
 # EDIT: point transparency. 0.5 lets a dense cohort read as a distribution
 # rather than a blob; raise it for a small one.
@@ -292,6 +337,84 @@ dc_data <- job_data$data
 .provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
                       if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 knitr::kable(job_data$record, col.names = c("Data", ""))
+```
+
+```{r}
+#| label: echo-data
+# unnumbered: reads the echo dataset; the echo follow-up section reports it
+# Read on its own and long, one row per echo; hv_followup_panels() matches each
+# echo to its patient through ID. ECHO_TIME then names a column of the echo
+# dataset; without ECHO_DATA it names a cohort column, the per-patient route.
+echo_data <- echo_counts <- NULL
+echo_infinite <- 0L
+if (!is.null(ECHO_DATA)) {
+  if (is.null(ECHO_TIME)) stop("ECHO_DATA is set; name its echo interval column in ECHO_TIME.", call. = FALSE)
+  # An echo with no interval, or an infinite one, cannot be placed, and two of them for one patient would repeat
+  # the key; it is dropped first, and the data record counts it among the rows WHERE removed.
+  .echo_where <- c(list(rlang::expr(is.finite(!!rlang::sym(ECHO_TIME)))),
+                   if (is.call(ECHO_WHERE) || is.name(ECHO_WHERE)) list(ECHO_WHERE) else ECHO_WHERE)
+  # read_job_data() words its key errors for the cohort's KEY, but the echoes are keyed by ECHO_KEY, the choice to
+  # edit here, and two echoes on one day need the column that tells them apart, not a visit time.
+  echo_job <- tryCatch(
+    hvtiRtemplates::read_job_data(.cfg, dataset = ECHO_DATA, where = .echo_where, id_col = ID,
+                                  key_cols = if (is.null(ECHO_KEY)) c(ID, ECHO_TIME) else ECHO_KEY),
+    error = function(e) {
+      msg <- sub("for repeated measures add the visit time or date, for example KEY <- c(ID, \"iv_echo\").",
+                 paste("two echoes on one day need the column that tells them apart, for example",
+                       "ECHO_KEY <- c(ID, ECHO_TIME, \"echo_type\")."),
+                 conditionMessage(e), fixed = TRUE)
+      # The condition itself is raised again, so its class (an ECHO_WHERE refusal, say) still reaches a handler.
+      e$message <- gsub("\\bKEY\\b", "ECHO_KEY", msg, perl = TRUE)
+      stop(e)
+    }
+  )
+  # The record names the rows read and, step by step, those each condition removed: the first condition is the
+  # interval filter above, the rest are ECHO_WHERE's. The echo section reports them, so none leaves unseen.
+  .rec <- echo_job$record
+  .removed <- as.integer(sub("^removed ([0-9]+).*$", "\\1", .rec$value[grepl("^removed ", .rec$value)]))
+  if (length(.removed) != length(.echo_where)) stop("The echo data record does not list every ECHO_WHERE step.", call. = FALSE)
+  echo_data <- echo_job$data
+  # Echoes of patients outside the cohort (WHERE or ANALYSIS_SET removed them) match no patient here and are
+  # left out, as the group loop leaves them out of a group.
+  .in_cohort <- echo_data[[ID]] %in% dc_data[[ID]]
+  # An ID held as text in one dataset and as a number in the other ("002" against 2) matches nothing, and its
+  # echoes count as outside the cohort. The count says so only when one of them would have matched as text, its
+  # spaces and leading zeros aside, so a genuine outsider beside a factor or text ID raises no false hint.
+  .kind <- function(x) if (is.numeric(x)) "numeric" else class(x)[1L]
+  .as_text <- function(x) sub("^0+(?=.)", "", trimws(as.character(x)), perl = TRUE)
+  .would_match <- any(.as_text(echo_data[[ID]][!.in_cohort]) %in% .as_text(dc_data[[ID]]))
+  .id_note <- if (.kind(dc_data[[ID]]) != .kind(echo_data[[ID]]) && .would_match) {
+    paste0(" (", ID, " is ", .kind(dc_data[[ID]]), " in the cohort and ", .kind(echo_data[[ID]]),
+           " in ECHO_DATA, so an ID such as \"002\" does not match 2)")
+  }
+  echo_data <- echo_data[.in_cohort, , drop = FALSE]
+  if (!nrow(echo_data)) {
+    stop("No echo in ECHO_DATA belongs to a patient of this cohort", .id_note, ". Check ECHO_DATA and ECHO_WHERE ",
+         "against the cohort that WHERE and ANALYSIS_SET leave.", call. = FALSE)
+  }
+  echo_counts <- list(read = as.integer(gsub("[^0-9]", "", .rec$value[.rec$step == "Rows read"])),
+                      no_interval = .removed[1L], where = sum(.removed[-1L]), outside = sum(!.in_cohort))
+  attr(echo_counts, "id_note") <- .id_note
+  .provenance_data <- c(.provenance_data, list(echo_job$provenance))
+}
+echo_given <- !is.null(ECHO_TIME)
+# With no ECHO_DATA each patient's echo and echo count are read from their own cohort row, so two rows for one ID
+# would give the count to the first row alone.
+if (echo_given && is.null(ECHO_DATA)) {
+  .repeats <- sum(duplicated(dc_data[[ID]]))
+  if (.repeats) {
+    stop(.repeats, if (.repeats == 1L) " value of ID repeats" else " values of ID repeat", " in the cohort. With no ",
+         "ECHO_DATA each patient's echo is read from their one cohort row, so the cohort must hold one row per ID: ",
+         "read the echoes from ECHO_DATA instead, or give each patient one row.", call. = FALSE)
+  }
+  # An infinite interval cannot be placed, as on the long route, where it is dropped with the missing ones; here it
+  # is set missing, which draws no echo for that patient, and the echo summary counts it.
+  if (ECHO_TIME %in% names(dc_data) && is.numeric(dc_data[[ECHO_TIME]])) {
+    .infinite <- is.infinite(dc_data[[ECHO_TIME]])
+    echo_infinite <- sum(.infinite)
+    dc_data[[ECHO_TIME]][.infinite] <- NA
+  }
+}
 ```
 
 ```{r}
@@ -458,11 +581,23 @@ itself.
 # do not depend on the figure, so the refusal is reported where the figure would
 # be, and the render carries on. It is also raised as a warning, so a console
 # render says so too.
+# A hard stop, unlike the refusals below: two choices that draw the same ticks are a mistake in the
+# choices, not a figure the data refuses, and a draft would carry the ambiguity.
+if (!is.null(ECHO) && !is.null(ECHO_TIME)) {
+  stop("Set ECHO for the gray ticks alone, or ECHO_TIME for the echo follow-up section, which draws them too; ",
+       "not both.", call. = FALSE)
+}
+if (!is.null(ECHO_BY) && is.null(ECHO_TIME)) {
+  stop("ECHO_BY needs ECHO_TIME: it splits the echo follow-up section, which ECHO alone does not draw. ",
+       "Name the echo interval in ECHO_TIME (and leave ECHO NULL).", call. = FALSE)
+}
 panel_counts <- list()
 fp <- tryCatch(
   hvtiPlotR::hv_followup_panels(dc_data, opyrs_col = OPYRS, origin_year = ORIGIN_YEAR, opdate_col = OPDATE,
                                 panels = PANELS, events = EVENTS, close_date = CLOSE_DATE,
-                                echo_time_col = ECHO),
+                                echo = echo_data, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
+                                echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
   error = function(e) e
 )
 figure_drawn <- !inherits(fp, "error")
@@ -471,8 +606,15 @@ if (figure_drawn) {
   # code below, each GROUP's panels and the run record take it from here.
   .origin_year <- fp$meta$origin_year
   close_date <- fp$meta$close_date
-  # Name the edit point a reader can find in this file, not the function's argument.
-  close_source <- if (is.null(CLOSE_DATE)) fp$meta$close_source else "set in CLOSE_DATE"
+  # Name the edit point a reader can find in this file, not the function's argument. With an echo choice the
+  # latest echo counts as follow-up too, which hvtiPlotR's own wording does not say, so the reader is told.
+  close_source <- if (!is.null(CLOSE_DATE)) {
+    "set in CLOSE_DATE"
+  } else if (!is.null(ECHO) || echo_given) {
+    "estimated: the latest operation plus follow-up or echo interval in the data, so the latest echo can set it"
+  } else {
+    fp$meta$close_source
+  }
   # A patient with an operation year but no operation date is drawn at the origin above,
   # which nothing about that patient confirms. Count them, so the window table and a
   # warning say how many points rest on an unchecked origin.
@@ -516,9 +658,29 @@ if (figure_drawn) {
   .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(OPYRS, ", ", nm))
   hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
 })
+# With no CLOSE_DATE the latest echo can set the close date the window table shows, so an outlying echo
+# interval is checked there as FOLLOWUP is, over the echoes hvtiPlotR keeps: one after the ECHO_BY event sets no
+# date, and counted here it could hide an outlier that does. With no echo table, the echoes read, or the cohort's
+# column for one per patient.
+.echo_col <- if (is.null(ECHO_TIME)) ECHO else ECHO_TIME
+.echo_close <- if (is.null(CLOSE_DATE) && !is.null(.echo_col)) {
+  .kept <- if (figure_drawn && !is.null(fp$tables$echo_points)) {
+    stats::setNames(data.frame(fp$tables$echo_points$echo_time), .echo_col)
+  } else if (is.null(echo_data)) {
+    dc_data
+  } else {
+    echo_data
+  }
+  hvtiRtemplates:::.identifiability_check(.kept, extremes = .echo_col)
+}
+# The window table prints how many patient-panels record follow-up past the close date.
+.past_close <- if (figure_drawn) {
+  hvtiRtemplates:::.identifiability_counts(fp$meta$n_potential_over, "follow-up past the close date (patient-panels)",
+                                           check = "count")
+}
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  .positions
+  .positions, list(.echo_close, .past_close)
 ))))
 ```
 
@@ -532,14 +694,18 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
 # because a build counting from a later origin is a problem to fix there. An
 # older hvtiPlotR refuses them instead, so the field is absent and so is the row.
 .before <- fp$meta$n_opyrs_negative
+# hvtiPlotR warns of follow-up recorded past the close date, over every panel and echo; the row keeps that count
+# in the report rather than in a warning alone.
+.over <- fp$meta$n_potential_over
 knitr::kable(data.frame(
   quantity = c("origin", "patients", "operation year missing",
                if (!is.null(.unchecked)) "origin not checked (no operation date)",
                if (!is.null(.before)) "operation before origin",
-               "first operation", "last operation", "close date", "close date is"),
+               "first operation", "last operation", "close date", "close date is",
+               if (!is.null(.over)) "follow-up past the close date (patient-panels)"),
   value = c(paste0(fp$meta$origin_year, ", ", fp$meta$origin_source),
             fp$meta$n_obs, fp$meta$n_opyrs_missing, .unchecked, .before, format(fp$meta$first_operation),
-            format(fp$meta$study_end), format(close_date), close_source)
+            format(fp$meta$study_end), format(close_date), close_source, .over)
 ))
 ```
 
@@ -593,6 +759,20 @@ potential_table <- if (figure_drawn) {
 #| eval: !expr figure_drawn
 #| include: !expr figure_drawn
 knitr::kable(potential_table, row.names = FALSE, digits = 1)
+```
+
+```{r}
+#| label: potential-identifiability
+#| results: asis
+# unnumbered: a callout, with no figure or table of its own
+# The table above prints, per panel, how many patients record follow-up past the close date. That is this
+# template's own count over PANELS, not hvtiPlotR's patient-panel count in the window table, so it is checked
+# here too, as a count.
+if (figure_drawn) {
+  cat(hvtiRtemplates:::.identifiability_notice(
+    hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close", check = "count")
+  ))
+}
 ```
 
 ## Goodness of follow-up
@@ -705,12 +885,15 @@ if (!isTRUE(LEGEND) && !isFALSE(LEGEND)) stop("LEGEND must be TRUE or FALSE.", c
 }
 # A step too small for the axis would print its labels over one another; those that
 # would overlap are left out instead, and every tick mark is still drawn.
-.axes_and_legend <- c(
-  if (!is.null(X_TICK_BY)) list(scale_x_continuous(breaks = .ticks(X_TICK_BY), guide = guide_axis(check.overlap = TRUE))),
-  if (!is.null(Y_TICK_BY)) list(scale_y_continuous(breaks = .ticks(Y_TICK_BY, from = 0), guide = guide_axis(check.overlap = TRUE))),
-  if (LEGEND) list(theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98),
-                         legend.justification = c(1, 1)))
-)
+.x_axis <- if (!is.null(X_TICK_BY)) list(scale_x_continuous(breaks = .ticks(X_TICK_BY), guide = guide_axis(check.overlap = TRUE)))
+.y_axis <- if (!is.null(Y_TICK_BY)) {
+  list(scale_y_continuous(breaks = .ticks(Y_TICK_BY, from = 0), guide = guide_axis(check.overlap = TRUE)))
+}
+.legend <- if (LEGEND) list(theme(legend.position = "inside", legend.position.inside = c(0.98, 0.98),
+                                  legend.justification = c(1, 1)))
+.axes_and_legend <- c(.x_axis, .y_axis, .legend)
+# The y step is for follow-up years: the echo count and percent-of-potential figures leave it off.
+.x_axis_and_legend <- c(.x_axis, .legend)
 # GROUP: every group's panels drawn on their own, against the cohort's close date and
 # origin so each facet's diagonal is the cohort's. The cohort call above already checked
 # every patient with an operation date against that origin, so a group is not asked to
@@ -721,9 +904,17 @@ group_plots <- list()
 group_refused <- character()
 if (figure_drawn && !is.null(GROUP)) {
   for (.lv in levels(group_values)) {
+    # Only the group's own echoes, or every other group's would count as matching no patient.
+    .group_echo <- NULL
+    if (!is.null(echo_data)) {
+      .group_echo <- echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
+    }
     .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
                                                   origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
-                                                  close_date = close_date, echo_time_col = ECHO),
+                                                  close_date = close_date,
+                                                  echo = .group_echo, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                                  id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
+                                                  echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
                     error = function(e) e)
     if (inherits(.gp, "error")) group_refused <- c(group_refused, .lv) else group_plots[[.lv]] <- plot(.gp, alpha = ALPHA)
   }
@@ -754,7 +945,11 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
   panel_counts[[nm]] <- list(drawn = row$n_drawn, excluded = row$n_excluded)
   cat("\n### ", row$title, "\n\n", row$n_drawn, " patients drawn; ", row$n_excluded,
       " missing a column this panel needs.", sep = "")
-  if (!is.null(ECHO)) cat(" ", fp$tables$panels[[nm]]$meta$n_echo, " with an echo marked.", sep = "")
+  # Read from an echo dataset, the panel counts echoes, several to a patient; from a cohort column, patients.
+  .pm <- fp$tables$panels[[nm]]$meta
+  if (!is.null(ECHO) || echo_given) {
+    cat(" ", .pm$n_echo, if (identical(.pm$echo_source, "echo")) " echoes marked." else " with an echo marked.", sep = "")
+  }
   cat("\n\n")
   # The caption key names the house colors that COLORS <- NULL draws and the
   # shapes set here, so a study that sets COLORS renames them in .key below.
@@ -785,7 +980,10 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
                          .with, collapse = ", "),
                    ", and red crosses patients who died")
   }
-  if (!is.null(ECHO)) .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo,")
+  if (!is.null(ECHO) || echo_given) {
+    .key <- paste0(.key, ", gray ticks the follow-up at each patient's echo",
+                   if (!is.null(ECHO_BY)) " before any `ECHO_BY` event", ",")
+  }
   p <- p + labs(x = "Year of operation", y = "Follow-up (years)", color = NULL, shape = NULL) +
     theme_hv_manuscript(base_size = 12) + .axes_and_legend
   file <- save_figure(p, paste0("dc-gfup-", nm), linked = TRUE)
@@ -807,6 +1005,262 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
 if (length(group_refused)) {
   cat("No ", GROUP, " facet was drawn for ", toString(group_refused), ": the panel function refused ",
       if (length(group_refused) == 1L) "that group" else "those groups", ".\n\n", sep = "")
+}
+```
+
+```{r}
+#| label: echo-helpers
+# unnumbered: the figures below, built once and styled the way the panel figures are
+# The figures hvtiPlotR draws beyond the panels: the echo triangle and counts when the echo table is
+# built, and, under POTENTIAL, a percent-of-potential figure per panel and for echo.
+eplots <- if (figure_drawn && (echo_given || POTENTIAL)) plot(fp, alpha = ALPHA, potential = POTENTIAL) else list()
+# A manual scale on an aesthetic the plot does not map warns when the plot is built, so each scale is
+# added only where the plot maps that aesthetic. hvtiPlotR decides which that is, and the plot says so.
+.maps <- function(p, aes) {
+  any(vapply(c(list(p$mapping), lapply(p$layers, `[[`, "mapping")), function(m) any(aes %in% names(m)), logical(1L)))
+}
+.outcome_scales <- function(p) {
+  if (is.null(ECHO_BY)) return(NULL)
+  .ev <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
+  .k <- length(.ev) - 2L
+  # One shape per level: open circle, a shape per competing event (the panels draw at most four), cross.
+  .shapes <- c(1, c(2, 0, 5, 6)[seq_len(.k)], 4)
+  # ggplot2 stores aes(color =) under its own standard name, so the check asks ggplot2 for that name.
+  c(if (.maps(p, c(ggplot2::standardise_aes_names("color"), "color"))) list(status_colors(.ev)),
+    # A patient with no outcome (a missing event time) keeps a point, a solid dot, in the scale's missing gray:
+    # a shape scale that drops the NA level warns of removed rows when the figure is drawn.
+    if (.maps(p, "shape")) list(scale_shape_manual(values = stats::setNames(.shapes, .ev), na.value = 16)))
+}
+# The y axis of the count and percent figures is not follow-up years, so Y_TICK_BY stays off them.
+.draw <- function(name, file, caption, y, axes = .x_axis_and_legend) {
+  p <- eplots[[name]]
+  p <- p + .outcome_scales(p) + labs(x = "Year of operation", y = y, color = NULL, shape = NULL) +
+    theme_hv_manuscript(base_size = 12) + axes
+  .link <- figure_link(save_figure(p, file, linked = TRUE))
+  .child(paste("fig", file), caption, "knitr::include_graphics(.link, error = FALSE)")
+}
+.draw_potential <- function(nm) {
+  # Who is censored differs by panel: a death panel counts patients alive at last follow-up, an event
+  # panel those alive with no event, and echo those with no ECHO_BY event (the living with no ECHO_BY).
+  .panel <- sub("^potential_", "", nm)
+  .event_based <- if (.panel == "echo") !is.null(ECHO_BY) else fp$data$type[fp$data$panel == .panel] == "event"
+  .draw(nm, paste0("dc-gfup-", gsub("_", "-", nm)),
+        paste0("Percentage of potential follow-up, ", .panel,
+               if (.event_based) ", for patients alive with no event." else ", for patients alive at last follow-up."),
+        "Potential follow-up (%)")
+}
+```
+
+```{r}
+#| label: potential-figures
+#| results: asis
+# unnumbered: each child chunk below carries its own label and caption
+# POTENTIAL draws a figure per panel, with or without echo; the echo one is drawn with the echo section.
+.potential_panels <- setdiff(grep("^potential_", names(eplots), value = TRUE), "potential_echo")
+if (figure_drawn && POTENTIAL && length(.potential_panels)) {
+  cat("\n## Percent of potential follow-up\n\nEach point is one patient: the percentage of the follow-up the close date allows ",
+      "that the patient has recorded, against year of operation. Only censored patients are plotted, those alive (or alive ",
+      "with no event, on an event panel): unlike the Potential follow-up table above, which counts a patient who died or ",
+      "had the event as fully followed.\n\n", sep = "")
+  for (nm in .potential_panels) .draw_potential(nm)
+}
+```
+
+```{r}
+#| label: echo-summary
+#| results: asis
+# unnumbered: the echo section's heading and intro, and the summary and frequency the tables below show
+# A job with no echo choice prints nothing here: no heading, no sentence, no table.
+echo_summary <- echo_frequency <- echo_summary_counts <- NULL
+echo_count_missing <- 0L
+if (echo_given) {
+  cat("\n## Echo follow-up\n\nEach patient's last echo is how far echo follow-up reaches.",
+      if (!is.null(ECHO_BY) && !is.null(echo_counts)) " An echo after the `ECHO_BY` event is not counted: it measures the new valve.",
+      if (!is.null(ECHO_BY) && is.null(echo_counts)) {
+        paste0(" With one echo per patient, a patient whose last echo is after the `ECHO_BY` event is left out of this section ",
+               "altogether: that echo measures the new valve.")
+      },
+      "\n\n", sep = "")
+}
+if (echo_given && !figure_drawn) cat("The echo follow-up needs the figure above, which was not drawn.\n\n")
+if (echo_given && figure_drawn) {
+  et <- fp$tables$echo
+  n <- nrow(dc_data)
+  m <- fp$meta
+  .n <- function(x) if (is.null(x)) 0L else as.integer(x)
+  # One echo per patient (no echo dataset): what hvtiPlotR drops is a patient, not an echo, and its counts are patients.
+  .by_patient <- is.null(echo_counts)
+  # The counts the table prints, by row; the echo checks below read them by name. Echoes matching no patient are
+  # not a row: the echo read leaves out every echo outside the cohort first, so none is left to count.
+  echo_summary_counts <- c(
+    "Patients with an echo" = nrow(et),
+    if (.by_patient) c("Patients whose echo interval is infinite, left out" = echo_infinite),
+    if (!is.null(echo_counts)) {
+      c("Echoes read" = echo_counts$read, "Echoes with a missing or infinite interval, left out" = echo_counts$no_interval,
+        "Echoes left out by ECHO_WHERE" = echo_counts$where, "Echoes of patients outside this cohort" = echo_counts$outside)
+    },
+    stats::setNames(.n(m$n_echo_after_event),
+                    if (.by_patient) "Patients whose last echo is after the event, left out" else "Echoes dropped after the event"),
+    stats::setNames(.n(m$n_echo_after_death), if (.by_patient) "Patients whose last echo is after death" else "Echoes after death"),
+    stats::setNames(.n(m$n_echo_negative),
+                    if (.by_patient) "Patients whose echo has a negative interval" else "Echoes with a negative interval"),
+    stats::setNames(.n(m$n_echo_opyrs_missing), if (.by_patient) "Patients with an echo but no operation interval" else
+                      "Echoes of patients with no operation interval")
+  )
+  .values <- as.character(echo_summary_counts)
+  .values[1L] <- sprintf("%d of %d (%.0f%%)", nrow(et), n, 100 * nrow(et) / n)
+  .outside <- names(echo_summary_counts) == "Echoes of patients outside this cohort"
+  if (any(.outside) && echo_counts$outside > 0L) .values[.outside] <- paste0(.values[.outside], attr(echo_counts, "id_note"))
+  .items <- names(echo_summary_counts)
+  # A median of no echoes is NA, so with none counted the quantile row gives way to a sentence.
+  if (nrow(et)) {
+    q <- stats::quantile(et$last_echo, c(0.5, 0.15, 0.85), names = FALSE)
+    .items <- append(.items, "Last echo, years: median (15th, 85th percentile)", after = 1L)
+    .values <- append(.values, sprintf("%.1f (%.1f, %.1f)", q[1], q[2], q[3]), after = 1L)
+  } else {
+    cat("No patient has an echo counted, so the last echo has no median or percentiles.\n\n")
+  }
+  echo_summary <- data.frame(item = .items, value = .values)
+  if (any(!is.na(et$n_echo))) {
+    # A patient with no echo is not in et; they count in the 0 row, under the
+    # outcome ECHO_BY's entry gives them, by the panels' own rules.
+    count <- integer(n)
+    count[match(et$id, dc_data[[ID]])] <- et$n_echo
+    # With ECHO_COUNT, a patient whose count is missing falls in no row; the note under the table counts them.
+    echo_count_missing <- sum(is.na(et$n_echo))
+    band <- factor(pmin(count, 3L), levels = 0:3, labels = c("0", "1", "2", "3 or more"))
+    echo_frequency <- data.frame(Echoes = levels(band), All = as.integer(table(band)))
+    if (!is.null(ECHO_BY)) {
+      ev_levels <- fp$tables$panels[[ECHO_BY]]$meta$event_levels
+      # hvtiPlotR's own outcome rule for a patient, internal to it: the template calls it so the 0-echo row
+      # is split exactly as the panels split their patients. Only a hvtiPlotR without the helper (a later one
+      # may rename it) drops the by-outcome columns, and says so; an error inside it, from a bad EVENTS entry,
+      # stops the render with its own message.
+      outcome <- NULL
+      if (exists(".followup_outcome", envir = asNamespace("hvtiPlotR"), inherits = FALSE)) {
+        outcome <- hvtiPlotR:::.followup_outcome(dc_data, EVENTS[[ECHO_BY]], ev_levels[-c(1L, length(ev_levels))])$outcome
+      } else {
+        cat("The split of echoes by outcome is not available with the installed hvtiPlotR.\n\n")
+      }
+      if (!is.null(outcome)) {
+        for (g in ev_levels) echo_frequency[[g]] <- as.integer(table(band[!is.na(outcome) & outcome == g]))
+      }
+    }
+  }
+}
+```
+
+```{r}
+#| label: tbl-echo-summary
+#| tbl-cap: "Echo follow-up"
+#| eval: !expr '!is.null(echo_summary)'
+#| include: !expr '!is.null(echo_summary)'
+knitr::kable(echo_summary, col.names = c("", ""))
+```
+
+```{r}
+#| label: tbl-echo-frequency
+#| tbl-cap: "Patients by number of echoes counted, for the whole cohort and by outcome"
+#| eval: !expr '!is.null(echo_frequency)'
+#| include: !expr '!is.null(echo_frequency)'
+knitr::kable(echo_frequency)
+```
+
+```{r}
+#| label: echo-notes
+#| results: asis
+# unnumbered: what the frequency table's rows and columns leave out, printed only with the table
+if (!is.null(echo_frequency)) {
+  cat("\nThe 0 row holds patients with no echo counted: ",
+      if (is.null(echo_counts)) {
+        paste0("none; a last echo after the event, when the patient is left out, whatever their echo count; or no ",
+               "operation interval, since such a patient is not drawn")
+      } else {
+        paste0("none; every echo after the event or with a missing or infinite interval; or no operation interval, ",
+               "since such a patient is not drawn")
+      }, ".\n\n", sep = "")
+  if (echo_count_missing > 0L) {
+    cat(hvtiRtemplates:::.n_of(echo_count_missing, "patient"),
+        if (echo_count_missing == 1L) " with an echo has" else " with an echo have",
+        " no `ECHO_COUNT` value, so they are in no row: All sums to ", sum(echo_frequency$All), " of ", nrow(dc_data),
+        ".\n\n", sep = "")
+  }
+  if (ncol(echo_frequency) > 2L) {
+    cat("A patient whose outcome cannot be decided, for a missing event or time, counts in All but in no outcome column, ",
+        "so the outcome columns can sum to less than All.\n\n", sep = "")
+  }
+}
+```
+
+```{r}
+#| label: echo-figures
+#| results: asis
+# unnumbered: each child chunk below carries its own label and caption
+if (echo_given && figure_drawn) {
+  .draw("echo", "dc-gfup-echo",
+        paste0("Last echo against year of operation", if (!is.null(ECHO_BY)) paste0(", by outcome under ", ECHO_BY),
+               ". The dashed orange diagonal is the longest follow-up possible."),
+        "Last echo (years)", axes = .axes_and_legend)
+  if (!is.null(eplots$echo_count)) {
+    .draw("echo_count", "dc-gfup-echo-count", "Echoes per patient against year of operation.", "Echoes")
+  }
+  if (!is.null(eplots$echo_count_by)) {
+    .draw("echo_count_by", "dc-gfup-echo-count-by", "Echoes per patient against year of operation, by outcome.",
+          "Echoes")
+  }
+  if (POTENTIAL && !is.null(eplots$potential_echo)) .draw_potential("potential_echo")
+}
+```
+
+```{r}
+#| label: echo-identifiability
+#| results: asis
+# unnumbered: a callout, with no figure or table of its own
+# The identifiability chunk above runs before the echo section and the potential figures exist, so they are
+# checked here, by the same rules: a count under 5 is flagged and never changed. A job that draws neither
+# prints nothing. hvtiPlotR's warnings name the same counts (echoes after death, say); the summary table prints
+# them, so they are checked from there.
+if (figure_drawn && (echo_given || POTENTIAL)) {
+  .found <- list()
+  .drawn <- integer()
+  if (!is.null(echo_summary)) {
+    # Every count the summary prints, each named by its row: patients with an echo, then each read and drop count.
+    # A row of echoes counts echoes, several to a patient, so it is checked as a count, not as patients in a cell.
+    .found <- c(.found, lapply(names(echo_summary_counts), function(item) {
+      hvtiRtemplates:::.identifiability_counts(echo_summary_counts[[item]], paste0("Echo follow-up: ", item),
+                                               check = if (startsWith(item, "Echoes")) "count" else "small")
+    }), list(
+      # The median and the 15th and 85th percentiles of a few patients are those patients' own last echoes.
+      hvtiRtemplates:::.identifiability_counts(nrow(et), "Last echo, years: median (15th, 85th percentile)",
+                                               check = "quantile"),
+      # The echo figure draws every last echo, so an outlying one is a single patient's.
+      hvtiRtemplates:::.identifiability_check(stats::setNames(data.frame(et$last_echo), paste0(ECHO_TIME, ", last echo")),
+                                              extremes = paste0(ECHO_TIME, ", last echo"))
+    ))
+    .drawn <- c(.drawn, echo = nrow(et), if (!is.null(eplots$echo_count)) c(echo_count = sum(!is.na(et$n_echo))))
+    # The echo figures color each patient by outcome, and a small outcome can be matched to its patients.
+    if (!is.null(ECHO_BY)) {
+      .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(table(et$outcome), paste("outcome under", ECHO_BY),
+                                                                        check = "group")))
+    }
+  }
+  if (!is.null(echo_frequency)) {
+    .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(echo_frequency$All, "Patients by number of echoes, All"),
+                             # Printed in the note under that table, so named for it.
+                             hvtiRtemplates:::.identifiability_counts(echo_count_missing,
+                                                                      "Patients by number of echoes, note on missing ECHO_COUNT")))
+    if (ncol(echo_frequency) > 2L) {
+      .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(as.matrix(echo_frequency[-(1:2)]),
+                                                                        "Patients by number of echoes, by outcome")))
+    }
+  }
+  # Each potential figure draws only its censored patients, often far fewer than the cohort.
+  if (POTENTIAL && !is.null(fp$tables$potential)) {
+    .drawn <- c(.drawn, table(fp$tables$potential$panel[paste0("potential_", fp$tables$potential$panel) %in% names(eplots)]))
+  }
+  .found <- c(.found, list(hvtiRtemplates:::.identifiability_counts(.drawn, "echo and potential follow-up figures",
+                                                                    check = "drawn")))
+  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, .found)))
 }
 ```
 

@@ -43,6 +43,10 @@ Old `rfsrc.*` and `rf.*` jobs map onto three prefixes by outcome, read from the
 job's fit call and not from its name: a survival outcome is `rfs`, a
 classification or binary outcome `rfc`, a continuous outcome `rfr`.
 
+**More.** The package site's article on random forests steps through out-of-bag error with a worked example, and
+explains the imbalance switch, the Brier table and the learning curve:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -204,8 +208,8 @@ IMBALANCE_RATIO <- 3
 # will split on a date that quietly encodes follow-up.
 PREDICTORS <- c("age", "female", "hx_chf")
 
-# EDIT: forest size and seed. The error-by-trees plot below says whether NTREE
-# was enough: a curve still falling at its right edge was not. SEED makes the
+# EDIT: forest size and seed. The report's error-by-trees plot says whether
+# NTREE was enough: a curve still falling at its right edge was not. SEED makes the
 # forest reproducible and is part of its cache key. It is used twice, on
 # purpose: cache_fit() seeds R's generator with it, and rfsrc() is handed it
 # as `seed =`, negated as randomForestSRC documents. Without that
