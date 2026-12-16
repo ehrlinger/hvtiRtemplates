@@ -143,12 +143,13 @@ The toy is an illustration, not boostmtree's algorithm. Three things differ, and
   visit. The penalty's strength, lambda, is estimated as the fit goes.
 - **The repeated measurements are correlated.** A working covariance with a within-patient correlation, rho, and a
   scale, phi, enters the update of each node's coefficients. The fit estimates both.
-- **The held-out patients change at every step.** Each step's tree is grown on a subsample of the patients, and the
-  error is tracked on the ones it left out: the out-of-bag, cross-validated error. Best M is where it is lowest.
+- **The held-out patients change at every step.** Each step's tree is grown on a subsample of the patients. Each
+  patient's out-of-bag prediction is built only from the steps that left that patient out, and the error at each step
+  averages those predictions over all patients: the out-of-bag, cross-validated error. Best M is where it is lowest.
 
 The trees split on patients, not visits: boostmtree reads each patient's first row of predictors, so a predictor is a
 baseline value. A binary, nominal or ordinal response is boosted on the logit scale, one component per level
-after the first.
+after the first for a binary or nominal response, or per threshold between levels for an ordinal one.
 
 ## nb-boostmtree_fit: does the fit work?
 
@@ -159,7 +160,7 @@ needs the out-of-bag path it records.
 |---|---|---|
 | Cohort | The data read, any analysis set's exclusions, and the missing predictors filled before the fit | The visits and patients you meant; how many values were imputed |
 | Fit | Code only: the call to `boostmtree()`, the guards on knots, memory and run time | A smoke test with `M` at 100 or fewer before the real fit |
-| Does the fit work? | The fit's settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against fitted values in time bins | A flat error at the right edge; Best M not pressed against `M`; fitted means that follow the observed ones |
+| Does the fit work? | The fit's settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against out-of-bag fitted values in time bins | A flat error at the right edge; Best M not pressed against `M`; fitted means that follow the observed ones |
 | Sensitivity to NU and K | With `SENSITIVITY <- TRUE`, Best M and the error over `NU` 0.01 and 0.05 and `K` 3, 5 and 8 | An error that barely moves across the grid |
 | Package versions | The boostmtree, randomForestSRC and ggBoostedTrees versions the fit was grown with | The versions the explain job will run under |
 
@@ -198,7 +199,7 @@ grew the same fit under randomForestSRC 3.9.0 and 3.10.0, though the fits agreed
 | The fit | Which saved fit, a warning if this session's boostmtree or randomForestSRC differs from the fit's, and the rows it was grown on | No version warning; a `WHERE`, `ID` or `KEY` that differs from the fit's stops the job |
 | Importance | Each predictor's importance, main effect and interaction with time, against its run's noise band; a table of how often each cleared it | Predictors that clear the band in most runs, in either panel |
 | Partial effects | The fit's prediction as one predictor moves, a line or point for each follow-up time; continuous and categorical predictors in figures of their own | The shape, and whether it changes over follow-up |
-| Trajectories | Fitted trajectories for `N_TRACES` sampled patients, their observed values, and the cohort's mean fitted value in ten time bins | Fitted lines that pass through each patient's points |
+| Trajectories | Out-of-bag fitted trajectories at Best M for `N_TRACES` sampled patients, their observed values, and the cohort's mean fitted value in ten time bins | Fitted lines that pass through each patient's points |
 
 **Importance is permutation importance on the out-of-bag path.** `vimp.boostmtree()` permutes a predictor and
 measures how much the out-of-bag prediction worsens. It reports the main effect and the interaction with time
@@ -206,9 +207,10 @@ separately, so a predictor whose only signal is its interaction with time shows 
 first.
 
 **The noise band comes from shadows.** The fit carries `K_SHADOW` copies of every predictor, each with its values
-shuffled between patients, so they keep the predictors' distributions and carry no signal. In each run, the largest
-shadow importance is that run's band, and a predictor is judged against its own run's band, never a pooled one.
-Importance has no fixed scale, so the band is the only reference it has.
+shuffled between patients, so they keep the predictors' distributions and carry no signal. In each run the band is the
+largest shadow importance, or 0 if that is negative, for each panel and each response component, and a predictor is
+judged against its own run's band, never a pooled one. Importance, the relative increase in out-of-bag error, has a
+fixed zero but no threshold of its own, so the band is the reference.
 
 **A share of runs is stability, not significance.** Each run permutes at random, so a predictor near the band can land
 on either side of it. In a simulation in ggBoostedTrees' help for `boost_shadow()` (100 patients, 5 shadow copies, 50 seeds),
@@ -217,7 +219,8 @@ Report the share. With `K_SHADOW <- 0` there is no band, importance runs once, a
 is not a verdict.
 
 **A stand-in can clear the band.** A predictor with no effect of its own can clear it when it is correlated with one
-that has an effect. The shuffle keeps the predictors' correlations with each other, so the shadows cannot catch this.
+that has an effect. The shadows cannot catch this: they carry no association with the response, so they say nothing
+about a predictor that borrows its association from another.
 
 **The partial effects are of the SEED fit at Best M.** With `EFFECT_VARIABLES <- NULL` the job draws the `N_EFFECTS`
 predictors whose main effect or interaction cleared its band in the most runs. A line for each follow-up time, at the
@@ -229,11 +232,12 @@ deciles of the visit times, shows whether the effect grows or fades over follow-
 2. The fit table: the settings you meant, and the patients and visits counted.
 3. No warning under the fit summary. If Best M sits at the edge, raise `M` and refit.
 4. The error path: flat at its right edge. Read the plateau, not Best M alone.
-5. Observed against fitted: fitted means that follow the observed ones in every time bin.
+5. Observed against fitted: out-of-bag fitted means at Best M that follow the observed ones in every time bin.
 6. With `SENSITIVITY`, an error that barely moves over `NU` and `K`.
 7. In the explain job, no version warning, then the share of runs each predictor cleared its band, in both panels.
 8. For each predictor that clears, ask whether a correlated predictor could be standing in for it.
-9. The partial effects for shape over follow-up, and the trajectories for fitted lines that pass through the data.
+9. The partial effects, from the full model at Best M, for shape over follow-up, and the out-of-bag trajectories for
+   fitted lines that pass through the data.
 
 ## The settings
 

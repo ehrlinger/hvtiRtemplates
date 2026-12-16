@@ -619,8 +619,9 @@ knitr::kable(data.frame(
 ```{r}
 #| label: tbl-fit-summary
 #| tbl-cap: "Cross-validated fit, by response component"
-# A continuous or binary fit has one response component; an ordinal or nominal
-# fit has one per level after the first, each with its own cross-validated best
+# A continuous or binary fit has one response component; a nominal fit has one
+# per level after the first, and an ordinal fit one per threshold between
+# levels, each with its own cross-validated best
 # M and error path (fit$err.rate is then a list). Read the error at the best M
 # from the standardized l2 column, the scale gg_boost_error() plots.
 .err <- if (is.matrix(fit$err.rate)) list(fit$err.rate) else fit$err.rate

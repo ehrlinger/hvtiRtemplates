@@ -11,4 +11,4 @@
   0/1 outcome, and that a categorical predictor is drawn as box plots, not bars. Its marginal-dependence caption says
   that with two outcome levels the plot shows the second level, class 1 for a 0/1 outcome, the opposite class to the
   partial plots.
-* `nb-boostmtree_fit`'s comment on `IMPUTATION` now opens by saying what the setting chooses.
+* `nb-boostmtree_fit`'s comment on `IMPUTATION` now opens by saying what the setting chooses, and its fit-summary comment says an ordinal fit has one response component per threshold between levels.
