@@ -489,11 +489,14 @@ test_that("per-patient route: a patient with an echo and no ECHO_COUNT value is 
   expect_match(notes, paste0("All sums to ", nrow(fx$d) - 2L, " of ", nrow(fx$d)), fixed = TRUE)
 })
 
-# The body of every "Before this goes in a manuscript" callout, as rendered, tags stripped.
+# The text of every "Before this goes in a manuscript" callout, as rendered, whitespace collapsed. Read through the
+# HTML's structure, a div whose classes include "callout", not through the attributes Quarto writes on it, which
+# change between Quarto releases (1.11 no longer writes the title as before).
 manuscript_notice <- function(html) {
-  blocks <- regmatches(html, gregexpr("(?s)title=\"Before this goes in a manuscript\">.*?callout-body\">.*?</div>", html,
-                                      perl = TRUE))[[1L]]
-  gsub("\\s+", " ", gsub("<[^>]+>", " ", paste(blocks, collapse = " ")))
+  divs <- xml2::xml_find_all(xml2::read_html(html), "//div[contains(concat(' ', normalize-space(@class), ' '), ' callout ')]")
+  text <- xml2::xml_text(divs)
+  text <- text[grepl("Before this goes in a manuscript", text, fixed = TRUE)]
+  gsub("\\s+", " ", paste(text, collapse = " "))
 }
 
 test_that("the echo tables and figures feed the small-count notice, which names no patient, value or date", {
@@ -501,6 +504,7 @@ test_that("the echo tables and figures feed the small-count notice, which names 
   skip_if_not_installed("quarto")
   skip_if_not(quarto::quarto_available())
   skip_if_not_installed("hvtiPlotR", "2.8.29")
+  skip_if_not_installed("xml2")
   s <- gfup_echo_study(c(echo_edits, list("^ECHO_DATA <- NULL$" = "ECHO_DATA <- \"echo\"",
                                           "^ECHO_TIME <- NULL$" = "ECHO_TIME <- \"iv_echo\"")), long = FALSE)
   # Four echoes for three patients. Patient 1001 died at 0.1 years, so its echo at 5.5 is after death.
