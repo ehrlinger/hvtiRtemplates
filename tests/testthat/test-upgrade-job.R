@@ -1037,8 +1037,8 @@ test_that("a job whose template text the archive lacks names its install commit 
   report <- readLines(upgrade_report(upgrade_job(job, open = FALSE)))
   expect_true(any(grepl("is not known", report)))
   expect_true(any(grepl(paste0("Its install line records ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
-  expect_true(any(grepl(paste0("^    git show ", sha, ":inst/templates/.*\\.qmd$"), report)))
-  expect_true(any(grepl(paste0("^    git ls-tree -r --name-only ", sha, " \\| grep [^/]+\\.qmd$"), report)))
+  expect_true(any(grepl(paste0("^    git show '", sha, ":inst/templates/[^']*\\.qmd'$"), report)))
+  expect_true(any(grepl(paste0("^    git ls-tree -r --name-only '", sha, "' \\| grep -F '[^'/]+\\.qmd'$"), report)))
   # Without the install line, as for a job scaffolded before 1.7.7, the report is as it was.
   job2 <- add_job("dc", "cohort2", "eda", root = root, qualifier = "general")
   lines <- readLines(job2)
@@ -1049,4 +1049,16 @@ test_that("a job whose template text the archive lacks names its install commit 
   report <- readLines(upgrade_report(upgrade_job(job2, open = FALSE)))
   expect_true(any(grepl("is not known", report)))
   expect_false(any(grepl("git show|install line|archive of template texts", report)))
+})
+
+test_that("the upgrade report's commands quote what they take from the job, and name no unsafe template", {
+  sha <- strrep("ab", 20L)
+  stamp <- paste0("<!-- hvtiRtemplates: x;rm$(id) 1.7.7 sha256:", strrep("9", 64L), " -->")
+  old <- c("---", "title: x", "---", "", stamp, paste0("<!-- hvtiRtemplates-install: ehrlinger/hvtiRtemplates@", sha, " -->"))
+  note <- hvtiRtemplates:::.no_base_note(old, "no.such.template")
+  commands <- grep("^    git ", note, value = TRUE)
+  expect_length(commands, 2L)
+  expect_false(any(grepl("rm|\\$\\(", commands)))
+  expect_identical(commands[[1L]], paste0("    git show '", sha, ":inst/templates/FOLDER/TEMPLATE.qmd'"))
+  expect_identical(commands[[2L]], paste0("    git ls-tree -r --name-only '", sha, "' | grep -F 'TEMPLATE.qmd'"))
 })

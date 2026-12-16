@@ -247,13 +247,16 @@
   }
   rows <- template_list()
   file <- rows$file[rows$name %in% c(stamp$template, template)][1L]
-  path <- if (is.na(file)) paste0("inst/templates/<folder>/", stamp$template, ".qmd") else
+  # The commands are for pasting into a shell, and the stamp is text in the job file: a name that is not plain
+  # stands as a placeholder, and every value from the job is quoted.
+  name <- if (grepl("^[A-Za-z0-9_][A-Za-z0-9_.-]*$", stamp$template)) stamp$template else "TEMPLATE"
+  path <- if (is.na(file)) paste0("inst/templates/FOLDER/", name, ".qmd") else
     sub("^.*/templates/", "inst/templates/", file)
   c(paste0(said, " Its install line records ", install$spec, ". When that commit is not on main, as for an install ",
            "from a branch or a pull request, its text was never archived; git still has it:"), "",
-    paste0("    git show ", install$sha, ":", path), "",
+    paste0("    git show ", shQuote(paste0(install$sha, ":", path))), "",
     "That is the template's folder in this install. If the template has moved since, find its path at that commit with:",
-    "", paste0("    git ls-tree -r --name-only ", install$sha, " | grep ", basename(path)), "")
+    "", paste0("    git ls-tree -r --name-only ", shQuote(install$sha), " | grep -F ", shQuote(basename(path))), "")
 }
 
 # The report's lines on the merged chunks.
