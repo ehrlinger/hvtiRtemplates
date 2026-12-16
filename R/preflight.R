@@ -26,11 +26,17 @@
                                                                  "RemoteSha"))),
            error = function(e) NULL)
 }
-.record_spec <- function(p, h) {
+# owner/repo@sha for a package installed from GitHub, as remotes and pak record it; NA otherwise, as for an
+# install from a local source or a tarball. add_job() stamps hvtiRtemplates' own.
+.github_spec <- function(p) {
   d <- .installed_remote(p)
   gh <- is.list(d) && identical(d$RemoteType, "github") &&
     all(vapply(d[c("RemoteUsername", "RemoteRepo", "RemoteSha")], function(x) is.character(x) && !is.na(x), NA))
-  if (gh) sprintf("%s/%s@%s", d$RemoteUsername, d$RemoteRepo, d$RemoteSha) else sprintf("%s@%s", p, h)
+  if (gh) sprintf("%s/%s@%s", d$RemoteUsername, d$RemoteRepo, d$RemoteSha) else NA_character_
+}
+.record_spec <- function(p, h) {
+  spec <- .github_spec(p)
+  if (is.na(spec)) sprintf("%s@%s", p, h) else spec
 }
 .renv_project <- function() Sys.getenv("RENV_PROJECT")
 .always_needed <- function() c("quarto", "knitr", "rmarkdown", "hvtiRtemplates", "hvtiRutilities")

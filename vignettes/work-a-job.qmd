@@ -97,10 +97,10 @@ There are three ways to find them.
 
 **The report tells you.** Render the job (next section) and the top of the
 report carries a DRAFT banner listing every marker still in the file, with the
-first words of each line. A new `dc-gfup` job starts with twenty-one:
+first words of each line. A new `dc-gfup` job starts with twenty-eight:
 
 ```
-21 unresolved EDIT: marker(s) remain in this job:
+28 unresolved EDIT: marker(s) remain in this job:
   - <!-- EDIT: name the job this replaces (descriptive/dc.gfup). -->
   - # EDIT: the dataset this job reads, by the name _study.yml registers it under.
   - # EDIT: a named subset of the study dataset, such as the CABG patients alone,
@@ -294,6 +294,13 @@ The job opens in RStudio, and the old copy and a report of the upgrade go in an
 files; read the report for the chunks to check, restoring anything of yours from the
 archived copy. A job the upgrade would not change is left alone: the console says so,
 and nothing is added to `_archive`.
+
+The upgrade finds the template your job was copied from by the comment `add_job()`
+wrote under the front matter, which names the template, the package version and a hash
+of its text, with the commit the package was installed from on the line below. A job
+made from a branch or pull-request install has a text no release archived. Its report
+then says so, names that commit, and gives the `git show` command that reads the
+text, so you can compare your code with it before you accept the template's.
 
 ## When the job stops you
 
