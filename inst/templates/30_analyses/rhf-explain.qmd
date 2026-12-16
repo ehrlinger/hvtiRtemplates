@@ -73,8 +73,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root, the guards and the run record come from .job_setup(); see rhf-fit.

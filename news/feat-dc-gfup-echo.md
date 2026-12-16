@@ -13,3 +13,9 @@
   negative intervals), and with no `CLOSE_DATE` the latest echo extends the estimated close date, which moves the diagonal
   and the window and potential tables. `POTENTIAL` draws the per-panel percentage of potential follow-up with or without
   echo input, under its own heading.
+
+* The floor on hvtiPlotR rises to 2.8.29, so every template that checks hvtiPlotR now asks for 2.8.29 and stops before
+  rendering on an older one: `ac`, `cm-cox`, `dc-eda`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hp`, `hs-concordance`,
+  `lg`, `lp-mirror`, `rfs-explain`, `rfs-fit`, `rhf-explain`, `rhf-fit`, `sid-clusters`, `sid-stability`,
+  `vt-eligibility`, `vt-survival_explain` and `vt-survival_fit`. Only `dc-gfup` uses what 2.8.29 adds; the others
+  move because a template never checks for less than the package's own floor.

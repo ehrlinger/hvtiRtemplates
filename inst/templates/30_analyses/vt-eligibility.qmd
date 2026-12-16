@@ -73,8 +73,8 @@ for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.8")
   }
 }
 # 2.8.20 for hv_group_palette(), which colors the arms in the figures.
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 for hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
