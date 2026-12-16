@@ -356,7 +356,10 @@ is missing (see the chunk's comment).
 Discrimination says whether the forest ranks patients well. This section says
 whether the hazard it predicts is the right size, and where in follow-up it is
 not. Expected deaths, out-of-bag hazard times time at risk, are set beside the
-deaths each group had; the method article gives the check rule by rule.
+deaths each group had. The comparison uses only follow-up that happened, so it
+needs no predictor values from the future; the
+[method article](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html)
+gives the check rule by rule.
 
 ```{r}
 #| label: observed-expected
@@ -393,9 +396,10 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
 }
 ```
 
-**The stretch each patient leaves in.** The forest gives no hazard for the
-stretch in which a patient dies or is censored, and scoring it zero would make
-expected deaths read low, so this report scores it with the patient's
+**The stretch each patient leaves in.** The forest predicts a segment's hazard
+from the predictor values at the segment's right end, so it gives no hazard for
+the stretch a patient dies or is censored in before that end. Scoring it zero
+would make expected deaths read low, so this report scores it with the patient's
 out-of-bag hazard in the segment before:
 `r sprintf("%.1f%%", 100 * oe$carried_share)` of the ranked patients' time at
 risk after the landmark is scored that way. Time the forest left without a
@@ -516,8 +520,9 @@ points and the lines alike.
 that band. Wide intervals mean few deaths in the band; set `OE_EDGES` or a smaller `OE_BANDS` to widen the bands
 before reading anything into one. A band with no deaths in a group draws no point.
 
-**Method.** Both rates are deaths over the same time at risk, the observed with an exact Poisson interval. The
-predicted rate is taken over the time the forest scored only; a band it scored none of draws no dashed line. The last
+**Method.** The observed rate is the group's deaths in the band over its time at risk there, with an exact Poisson
+interval. The predicted rate is its expected deaths over the part of that time the forest scored, so time with no
+hazard is left out of it; a band it scored none of draws no dashed line. The last
 band counts all follow-up to the end but is drawn only to where 10 of the group remain at risk, and the table reads it
 "and after".
 :::
@@ -634,10 +639,13 @@ forest puts the risk.
 **These paths are not calibrated probabilities.** On a real waitlist forest,
 expected deaths agreed with observed within about 10% over the first year, then
 ran 1.7 times observed in the second year and 2.5 times after, while the ranking
-held throughout. Use the forest for ranking and importance, and check this one
-under *Observed against expected* above. Read a path as relative risk along
-follow-up, higher or lower than another patient's and when, and do not quote a
-survival probability from it.
+held throughout. In mid follow-up a few patients with extreme spikes in predicted
+hazard carried much of the excess. Coarser late segments or smaller trees fixed
+the late years only by under-predicting early follow-up or by lowering AUC. Use
+the forest for ranking and importance, and check this one under *Observed
+against expected* above. Read a path as relative risk along follow-up, higher or
+lower than another patient's and when, and do not quote a survival probability
+from it.
 
 ## Importance
 
@@ -683,8 +691,8 @@ fades, or the reverse, is a finding about timing.
 **Warning signs.** Reading the order below the first predictor or two; it moves with the seed. Reading a missing value
 as unimportant; see the note on NA below the table.
 
-**Method.** VarPro importance, computed separately at each point of follow-up. The VarPro method article explains
-how it is built.
+**Method.** VarPro importance, computed separately at each point of follow-up. The
+[VarPro method article](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html) explains how it is built.
 :::
 ```
 
@@ -719,12 +727,18 @@ keep the predictors that stay near the top in every run.
 ## Partial dependence
 
 ggRandomForests has no partial dependence for a hazard forest yet, so this job
-builds it from `predict()`, and only for the predictors named in `PD_VARS`; the
-method article explains how. The curves are marginal: they say nothing about two
-predictors acting together.
+builds it from `predict()`, and only for the predictors named in `PD_VARS`. For
+each value on a predictor's grid, it sets the predictor to that value on every
+interval of a sample of patients, predicts their hazard, and averages it at each
+importance point over the patients still at risk there. The hazard at a time
+depends only on the interval covering that time, so setting the whole path is
+the same as setting the one interval. The curves are marginal: they say nothing
+about two predictors acting together.
 
 **Count the exposure before reading a curve.** The table below gives the
-patients at risk, patient-time and deaths at each importance point. A curve at a
+patients at risk, patient-time and deaths at each importance point, and a 0/1 or
+factor predictor gets each count per value. Patient-time is in the units of the
+fit's interval columns, years if they are in years. A curve at a
 point with little exposure is decided by a handful of deaths: on the first real
 study a rare time-varying 0/1 predictor's hazard ratio flipped from point to
 point, 13, 0.59, 74, 0.57, on 0 to 4 deaths a point. The direction of such a
