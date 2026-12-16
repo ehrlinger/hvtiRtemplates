@@ -28,6 +28,15 @@ gallery_family(
         "^CATEGORICAL <- " = "CATEGORICAL <- \"race_grp\"",
         "^N_PERM <- " = "N_PERM <- 200L"
       ))),
+      "dc-gfup-echo" = list(subject = "cohort", type = "echo", template = "dc-gfup",
+                            # family-nb.R sorts after this file, so look the helper up when the job runs.
+                            prepare = function(root, job) nb_register_echo(root, job),
+                            choices = c(whole_cohort, demo_id, close_2025, reop_event, list(
+                              "^ECHO_DATA <- NULL$" = "ECHO_DATA <- \"echo\"",
+                              "^ECHO_TIME <- NULL$" = "ECHO_TIME <- \"iv_echo\"",
+                              "^ECHO_BY <- NULL$" = "ECHO_BY <- \"reop\"",
+                              "^POTENTIAL <- FALSE$" = "POTENTIAL <- TRUE"
+                            ))),
       # Death against age (continuous, five rank groups) and NYHA class (ordinal, a group each), on the
       # constant-hazard link, with the scale chosen for each once the figures were read.
       "lg" = list(subject = "dead", type = "calibration", choices = c(whole_cohort, demo_id, list(

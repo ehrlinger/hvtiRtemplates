@@ -97,10 +97,10 @@ There are three ways to find them.
 
 **The report tells you.** Render the job (next section) and the top of the
 report carries a DRAFT banner listing every marker still in the file, with the
-first words of each line. A new `dc-gfup` job starts with twenty-one:
+first words of each line. A new `dc-gfup` job starts with twenty-eight:
 
 ```
-21 unresolved EDIT: marker(s) remain in this job:
+28 unresolved EDIT: marker(s) remain in this job:
   - <!-- EDIT: name the job this replaces (descriptive/dc.gfup). -->
   - # EDIT: the dataset this job reads, by the name _study.yml registers it under.
   - # EDIT: a named subset of the study dataset, such as the CABG patients alone,
