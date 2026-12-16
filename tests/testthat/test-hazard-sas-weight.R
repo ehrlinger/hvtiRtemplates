@@ -56,7 +56,8 @@ test_that("hz fits WEIGHT as PROC HAZARD does, not as a case weight, and conserv
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   data <- weight_data()
-  env <- hz_fit_run("tbl-convergence", data = data, choices = list(WEIGHT = "wt"))
+  # theta0 <- NULL: the default "curve" reads an unweighted Nelson-Aalen curve and refuses a weighted job (#832).
+  env <- hz_fit_run("tbl-convergence", data = data, choices = list(WEIGHT = "wt", theta0 = NULL))
   expect_identical(env$fit_det$data$weights, sas_form(data))
   ctl <- list(conserve = TRUE, n_starts = 1, maxit = 2000)
   fit_with <- function(w) {
@@ -120,7 +121,7 @@ test_that("hz with no WEIGHT fits unit weights, as before", {
 test_that("WEIGHT travels in hz's selection, and hm and its runner weight the events as hz did", {
   skip_hm_runner()
   data <- weight_data()
-  e <- hm_runner_estate(data = data, choices = list(WEIGHT = "wt"))
+  e <- hm_runner_estate(data = data, choices = list(WEIGHT = "wt", theta0 = NULL))
   saved <- readRDS(hazard_set_path(e$root, "hz.rds"))
   expect_identical(attr(saved, "hvti_provenance")$selection$weight, "wt")
 
@@ -231,7 +232,7 @@ test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weigh
   data <- weight_data()
   zero <- which(data$dead == 1 & data$wt == 3)[1:3]
   data$iv_dead[zero] <- 0
-  env <- suppressWarnings(hz_fit_run("noconserve", data = data, choices = list(WEIGHT = "wt")))
+  env <- suppressWarnings(hz_fit_run("noconserve", data = data, choices = list(WEIGHT = "wt", theta0 = NULL)))
   utils::capture.output(hazard_run("hz", "tbl-conservation-binding", env))
   rows <- env$d
   at <- which(rows$iv_dead == 0 & rows$dead == 1)
@@ -262,7 +263,7 @@ test_that("hz fits CASE_WEIGHT on every row, as the SAS EVENT=dead_wt RCENSOR=ce
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   data <- weight_data()
-  env <- hz_fit_run("tbl-convergence", data = data, choices = list(CASE_WEIGHT = "wt"))
+  env <- hz_fit_run("tbl-convergence", data = data, choices = list(CASE_WEIGHT = "wt", theta0 = NULL))
   expect_identical(env$fit_det$data$weights, as.numeric(data$wt))
   ctl <- list(conserve = TRUE, n_starts = 1, maxit = 2000)
   fit_with <- function(w) {
@@ -284,7 +285,7 @@ test_that("WEIGHT and CASE_WEIGHT together stop, naming both", {
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  expect_error(hz_fit_run("tbl-convergence", data = weight_data(), choices = list(WEIGHT = "wt", CASE_WEIGHT = "wt")),
+  expect_error(hz_fit_run("tbl-convergence", data = weight_data(), choices = list(WEIGHT = "wt", CASE_WEIGHT = "wt", theta0 = NULL)),
                "Set WEIGHT or CASE_WEIGHT, not both")
 })
 
@@ -305,11 +306,26 @@ test_that("hp and hm stop on a case-weighted hz fit, naming CASE_WEIGHT", {
   expect_match(msg("hm"), "fitted with CASE_WEIGHT (\"wt\")", fixed = TRUE)
 })
 
+test_that("hp stops on a case-weighted ac life table by its weight, not as rows that differ from hz's", {
+  root <- hazard_study()
+  lineage <- hazard_lineage(root)
+  weighted <- lineage
+  weighted$selection$case_weight <- "wt"
+  hazard_save(list(overall = data.frame(time = 1)), weighted, hazard_set_path(root, "ac.rds"))
+  hazard_save(list(deterministic = list(ok = TRUE)), lineage, hazard_set_path(root, "hz.rds"))
+  msg <- tryCatch({
+    hazard_downstream("hp", root)
+    "no error"
+  }, error = conditionMessage)
+  expect_match(msg, "The life table in ac.rds weights every patient by CASE_WEIGHT (\"wt\")", fixed = TRUE)
+  expect_false(grepl("read different data", msg, fixed = TRUE))
+})
+
 test_that("hm's selection runner and bh's runner stop on a case-weighted hz fit, naming CASE_WEIGHT", {
   # Rollup review of 1.7.4: both read only WEIGHT, so they screened a
   # case-weighted hz fit unweighted and said nothing.
   skip_hm_runner()
-  e <- hm_runner_estate(data = weight_data(), choices = list(CASE_WEIGHT = "wt"))
+  e <- hm_runner_estate(data = weight_data(), choices = list(CASE_WEIGHT = "wt", theta0 = NULL))
   expect_identical(attr(readRDS(hazard_set_path(e$root, "hz.rds")), "hvti_provenance")$selection$case_weight, "wt")
   for (prefix in c("hm", "bh")) {
     expect_error(hm_run_runner(e$root, hm_runner_settings(), prefix = prefix), "fitted with CASE_WEIGHT (\"wt\")",

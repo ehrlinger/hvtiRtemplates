@@ -1,8 +1,8 @@
 Package: hvtiRtemplates
 Type: Package
 Title: Analysis Job Templates for the HVTI CORR Group
-Version: 1.7.5
-Date: 2026-12-11
+Version: 1.7.6
+Date: 2026-12-15
 Authors@R: c(
     person(
       "John", "Ehrlinger",
@@ -32,6 +32,7 @@ Imports:
     quarto,
     rlang,
     stats,
+    survival,
     TemporalHazard (>= 1.4.1),
     yaml
 Remotes:
@@ -81,7 +82,6 @@ Suggests:
     randomForestRHF (>= 2.1.0),
     ranger,
     randomForestSRC (>= 3.7.0),
-    survival,
     testthat (>= 3.3.0),
     varPro (>= 3.3.0),
     withr,

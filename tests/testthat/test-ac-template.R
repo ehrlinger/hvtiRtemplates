@@ -4,7 +4,7 @@
 # optional expected counts, and the figures.
 
 ac_chunks <- c("tbl-data", "tbl-cohort", "tbl-event-freq", "tbl-followup", "optional-derive", "tbl-derive-check", "km-helpers",
-               "tbl-km-overall", "tbl-horizons", "km-strata", "km-figures", "fig-km-views", "fig-km-survival",
+               "tbl-km-overall", "weighted-note", "tbl-horizons", "km-strata", "km-figures", "fig-km-views", "fig-km-survival",
                "km-strata-figures")
 
 # The helpers below call the test helpers and testthat, which lintr cannot see from here.
@@ -957,4 +957,60 @@ test_that("ac's Exploration chunks run and save nothing", {
     expect_length(at, 1L)
     expect_identical(src[at + 1L], "#| eval: false", info = lab)
   }
+})
+
+test_that("CASE_WEIGHT weights the life tables, skips the strata tests and gives the band the tables' limits", {
+  skip_ac()
+  local_child_chunks()
+  d <- ac_cohort()
+  d$w <- rep(c(0.5, 1.5, 1, 2), length.out = nrow(d))
+  # The fractional-weight warning comes once a session; verbose, it comes at every call, and is the only one.
+  env <- withr::with_options(list(rlib_warning_verbosity = "verbose"),
+                             ac_run(d, list(STRATA = "grp", CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods")))
+  withr::local_options(rlib_warning_verbosity = "quiet")
+  expect_gt(length(env$.warnings), 0L)
+  expect_true(all(grepl("fractional case weights", env$.warnings, fixed = TRUE)))
+  # The report says what the weighted columns count, the totals say they are weighted, and Methods says what the
+  # limits assume.
+  out <- utils::capture.output(hazard_run("ac", "weighted-note", env))
+  expect_true(any(grepl("each table's weighted total does not match the patient counts", out, fixed = TRUE)))
+  expect_identical(env$with_event_totals(env$km)$time[[nrow(env$km) + 1L]], "Weighted total")
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "the limits read each weight as that many patients", fixed = TRUE)
+  weighted <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL)
+  expect_equal(env$km, weighted)
+  expect_false(isTRUE(all.equal(env$km$survival, life_table(env$ac_data, env$TIME, env$EVENT)$survival)))
+  # The strata tests count patients, so a weighted job does not run them.
+  expect_false(exists(".tests", envir = env, inherits = FALSE))
+  expect_match(hvtiRtemplates:::.run_state$methods$text, "each patient weighted by w", fixed = TRUE)
+  # The hand-off records the weight, so hp does not draw this life table over an unweighted model.
+  expect_identical(attr(readRDS(hazard_set_path(env$.root, "ac.rds")), "hvti_provenance")$selection$case_weight, "w")
+  # A number at risk counts patients, weighted or not: the small-count check and the figure read it so.
+  expect_identical(life_table_at(env$ac_data, env$TIME, env$EVENT, times = 1, weight_col = "w")$n_risk,
+                   sum(env$ac_data[[env$TIME]] > 1, na.rm = TRUE))
+  # The band is the tables' own, %KAPLAN's limits on the weighted counts, not hv_survival()'s robust ones.
+  band <- env$km_figure()[[1]]$data
+  lt <- life_table(env$ac_data, env$TIME, env$EVENT, weight_col = "w", conf_level = env$CLEVEL, event_only = FALSE)
+  at <- match(signif(band$time, 12), signif(lt$time, 12))
+  expect_gt(sum(!is.na(at)), 100L)
+  expect_equal(band$lower[!is.na(at)], lt$cl_lower[at[!is.na(at)]])
+  expect_equal(band$upper[!is.na(at)], lt$cl_upper[at[!is.na(at)]])
+})
+
+test_that("a weighted job says the patients of weight 0 are left out of the analysis counts", {
+  skip_ac()
+  local_child_chunks()
+  withr::local_options(rlib_warning_verbosity = "quiet")
+  # Review of #844 at 2082d780: the cohort and follow-up tables count every patient, the analysis does not.
+  d <- ac_cohort()
+  d$w <- 1
+  d$w[1:3] <- 0
+  env <- ac_run(d, list(CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
+  note <- utils::capture.output(hazard_run("ac", "weighted-note", env))
+  expect_true(any(grepl("the 3 with a weight of 0 count for nothing", note, fixed = TRUE)))
+  analyzed <- !is.na(d$iv_dead) & !is.na(d$dead)
+  expect_match(hvtiRtemplates:::.run_state$methods$text, paste("from", sum(analyzed & d$w > 0), "patients"), fixed = TRUE)
+  # Without a zero weight the note says nothing of it.
+  d$w <- 1
+  env <- ac_run(d, list(CASE_WEIGHT = "w"), labels = c(ac_chunks, "methods"))
+  expect_false(any(grepl("weight of 0", utils::capture.output(hazard_run("ac", "weighted-note", env)), fixed = TRUE)))
 })
