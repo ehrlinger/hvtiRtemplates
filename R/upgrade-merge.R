@@ -231,7 +231,8 @@
 
 # Where a chunk had no base because the job's stamp names a text the archive
 # does not hold, the commit its install line records, and how to read that text
-# from git. Empty otherwise, and for a job with no install line, as before 1.7.7.
+# from git. Empty otherwise, and for a job with no install line, as for one
+# scaffolded before the install line existed.
 .no_base_note <- function(old, template) {
   stamp <- .read_stamp(old)
   install <- .read_install(old)
@@ -252,11 +253,15 @@
   name <- if (grepl("^[A-Za-z0-9_][A-Za-z0-9_.-]*$", stamp$template)) stamp$template else "TEMPLATE"
   path <- if (is.na(file)) paste0("inst/templates/FOLDER/", name, ".qmd") else
     sub("^.*/templates/", "inst/templates/", file)
+  # The current file's name and the one the stamp's template name gives, as a template file is named.
+  files <- unique(c(basename(path), if (name != "TEMPLATE") paste0(sub(".", "-", name, fixed = TRUE), ".qmd")))
   c(paste0(said, " Its install line records ", install$spec, ". When that commit is not on main, as for an install ",
            "from a branch or a pull request, its text was never archived; git still has it:"), "",
-    paste0("    git show ", shQuote(paste0(install$sha, ":", path))), "",
-    "That is the template's folder in this install. If the template has moved since, find its path at that commit with:",
-    "", paste0("    git ls-tree -r --name-only ", shQuote(install$sha), " | grep -F ", shQuote(basename(path))), "")
+    paste0("    git show ", shQuote(paste0(install$sha, ":", path), type = "sh")), "",
+    "That is the template's path in this install. If the template has moved or been renamed since, find its path at",
+    "that commit with:", "",
+    paste0("    git ls-tree -r --name-only ", shQuote(install$sha, type = "sh"), " | grep -F ",
+           paste0("-e ", shQuote(files, type = "sh"), collapse = " ")), "")
 }
 
 # The report's lines on the merged chunks.

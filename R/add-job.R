@@ -415,7 +415,7 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 
 # A job's install line as list(line, spec, repo, sha), spec "unknown" and repo and
 # sha NA when the install recorded no commit; NULL for a job with none, as for
-# every job scaffolded before 1.7.7. Only the line directly under the stamp is
+# every job scaffolded before the install line existed. Only the line under the stamp is
 # read, so a copy elsewhere in the job, in prose or a chunk, is not taken for it.
 .read_install <- function(lines) {
   stamp <- .read_stamp(lines)

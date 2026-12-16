@@ -1038,7 +1038,7 @@ test_that("a job whose template text the archive lacks names its install commit 
   expect_true(any(grepl("is not known", report)))
   expect_true(any(grepl(paste0("Its install line records ehrlinger/hvtiRtemplates@", sha), report, fixed = TRUE)))
   expect_true(any(grepl(paste0("^    git show '", sha, ":inst/templates/[^']*\\.qmd'$"), report)))
-  expect_true(any(grepl(paste0("^    git ls-tree -r --name-only '", sha, "' \\| grep -F '[^'/]+\\.qmd'$"), report)))
+  expect_true(any(grepl(paste0("^    git ls-tree -r --name-only '", sha, "' \\| grep -F -e 'dc-general\\.qmd'$"), report)))
   # Without the install line, as for a job scaffolded before 1.7.7, the report is as it was.
   job2 <- add_job("dc", "cohort2", "eda", root = root, qualifier = "general")
   lines <- readLines(job2)
@@ -1060,5 +1060,32 @@ test_that("the upgrade report's commands quote what they take from the job, and 
   expect_length(commands, 2L)
   expect_false(any(grepl("rm|\\$\\(", commands)))
   expect_identical(commands[[1L]], paste0("    git show '", sha, ":inst/templates/FOLDER/TEMPLATE.qmd'"))
-  expect_identical(commands[[2L]], paste0("    git ls-tree -r --name-only '", sha, "' | grep -F 'TEMPLATE.qmd'"))
+  expect_identical(commands[[2L]], paste0("    git ls-tree -r --name-only '", sha, "' | grep -F -e 'TEMPLATE.qmd'"))
+  # A template renamed since: the search names the file under the stamp's name as well as the current one.
+  old[[5L]] <- sub("x;rm$(id)", "dc.oldname", old[[5L]], fixed = TRUE)
+  commands <- grep("^    git ", hvtiRtemplates:::.no_base_note(old, "dc.general"), value = TRUE)
+  expect_match(commands[[1L]], "^    git show '[0-9a-f]+:inst/templates/[^']*/dc-general\\.qmd'$")
+  expect_identical(commands[[2L]],
+                   paste0("    git ls-tree -r --name-only '", sha, "' | grep -F -e 'dc-general.qmd' -e 'dc-oldname.qmd'"))
+})
+
+test_that("a reinstall alone leaves a job current: its install line stays as it was", {
+  # Review of #853 at bf4585fa: the upgrade staged the current install's line, so a reinstall from another
+  # commit, or a job from before the line existed, made a current job "out of date".
+  install <- function(sha) {
+    local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", sha), .env = parent.frame())
+  }
+  root <- migration_study_fixture()
+  install(strrep("a", 40L))
+  job <- add_job("dc", "cohort", "eda", root = root, qualifier = "general")
+  before <- readLines(job)
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  install(strrep("b", 40L))
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_identical(readLines(job), before)
+  # A job from before the install line existed gains none, and stays current.
+  writeLines(before[!grepl("^<!-- hvtiRtemplates-install: ", before)], job)
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_false(any(grepl("^<!-- hvtiRtemplates-install: ", readLines(job))))
+  expect_false(dir.exists(file.path(dirname(job), "_archive")))
 })
