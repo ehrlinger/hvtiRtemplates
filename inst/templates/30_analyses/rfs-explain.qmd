@@ -283,11 +283,10 @@ data.frame(variable = ranked,
 **A VIMP of 0 or below is expected for noise when events are few.** VIMP is how
 much the forest's out-of-bag error grows when each out-of-bag patient is sent
 down the opposite branch at every split on a predictor (anti-split importance,
-randomForestSRC's default). For a predictor
-the forest does not use, that change is chance, so at 60 or 150 deaths it lands
-at 0, or below it about as often as above. Read such a value as "no evidence of
-an effect", and set `BANDS_B` above 0 for `subsample()` intervals before
-ranking the predictors near the bottom.
+randomForestSRC's default). For a predictor the forest does not use, that change
+is chance, so at 60 or 150 deaths it lands at 0, or below it about as often as
+above. Read such a value as "no evidence of an effect", and set `BANDS_B` above
+0 for `subsample()` intervals before ranking the predictors near the bottom.
 
 ```{r}
 #| label: select

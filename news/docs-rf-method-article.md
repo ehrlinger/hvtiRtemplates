@@ -4,3 +4,6 @@
   `rfr-explain` link to it from their opening paragraphs.
 * `rfs-explain` describes its VIMP as anti-split importance, which is what it computes, rather than as scrambling a
   predictor, which is permutation importance.
+* `rfs-fit` and `rfr-fit` explain the learning curve's whole-cohort bootstrap correctly: it is there because refits of
+  the whole cohort without resampling would all be the same, and it is optimistic too, since two bootstrap draws share
+  about 63% of their patients.
