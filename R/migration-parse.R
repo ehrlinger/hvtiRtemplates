@@ -590,6 +590,11 @@
   if (to < from) return(NULL)
   span <- substr(text, from, to)
   if (grepl("[%&]", span)) return("a macro call or reference may remake the data")
+  # Code that names a dataset inside a string, which the caller masked: a name literal ('p_plot'n), generated
+  # code (CALL EXECUTE, DOSUBL) or a hash object's output(dataset: ...).
+  if (grepl("['\"]n\\b|\\bcall\\s+execute\\b|\\bdosubl\\b|\\.\\s*output\\s*\\(", span, perl = TRUE)) {
+    return("a name literal, CALL EXECUTE, DOSUBL or hash OUTPUT may write the data")
+  }
   # The dataset as a step may name it: bare, or after any libref (work.p_plot is p_plot), so a writer cannot
   # hide behind a libref. Only bare or WORK. is the dataset itself where a step must read or write just it.
   any_lib <- paste0("(?:[a-z_][a-z0-9_]*\\.)?", dataset)

@@ -594,3 +594,13 @@ test_that("ac's units check splits steps only at statement starts", {
   out <- ac_migrate(job)
   expect_true(ac_migrated(out$job, "ac-plot-max"))
 })
+
+test_that("ac's units check declines a writer hidden in a string", {
+  # Review of #845 at 6836c620: string masking hid a name literal and generated code.
+  job <- ac_plot_job()
+  for (between in c("data 'plout'n; set plout; iv_dead=iv_dead*12; run;",
+                    "data _null_; call execute('data plout; set plout; iv_dead=iv_dead*12; run;'); run;")) {
+    job[[2L]] <- between
+    expect_false(ac_migrated(ac_migrate(job)$job, "ac-plot-max"))
+  }
+})

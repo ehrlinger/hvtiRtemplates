@@ -7,3 +7,7 @@
 * The same check now splits a SAS program into steps only where a statement begins. A variable named `proc`
   or `data`, as in `if proc then delete;` or `keep data years;`, had ended the step there, so a rescale later
   in it went unread. A step writing `perm.p_plot` no longer counts as changing the WORK dataset the plot reads.
+* In `hp`, only PROC HAZPRED's or a `%KAPLAN` call's `OUT=` counts as making the plotted data. A later
+  `proc sort data=q out=p_plot;` reading a rescaled copy had become the start of the check, so the rescale went
+  unread. The check also declines a writer hidden in a string: a name literal (`'p_plot'n`), `CALL EXECUTE`,
+  `DOSUBL`, or a hash object's `output()`.

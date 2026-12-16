@@ -411,8 +411,19 @@
       v <- tolower(t$args$x %||% "")
       if (!plain(ds) || !plain(v)) return("a tuple's SET= or X= is not a plain name")
       made <- gregexpr(paste0("\\bout\\s*=\\s*", ds, "\\b"), substr(joined, 1L, d$from - 1L), perl = TRUE)[[1L]]
-      if (made[[1L]] == -1L) return(paste("no step before the %PLOT makes", ds, "with OUT="))
-      last <- max(made + attr(made, "match.length") - 1L)
+      # Only PROC HAZPRED's OUT= or a %KAPLAN's makes the plotted data. A later PROC SORT or MEANS with OUT= of the
+      # same name, reading a rescaled copy, stays inside the span, where .sas_unchanged() declines it.
+      producer <- vapply(made, function(at) {
+        before <- substr(joined, 1L, at - 1L)
+        semis <- gregexpr(";", before, fixed = TRUE)[[1L]]
+        statement <- substr(before, if (semis[[1L]] == -1L) 1L else max(semis) + 1L, nchar(before))
+        grepl("^\\s*(%hazpred\\s*\\(\\s*)?proc\\s+hazpred\\b", statement, perl = TRUE) ||
+          any(vapply(kaplans, function(k) k$from <= at && at <= k$to, logical(1L)))
+      }, logical(1L))
+      if (made[[1L]] == -1L || !any(producer)) {
+        return(paste("no PROC HAZPRED or %KAPLAN before the %PLOT makes", ds, "with OUT="))
+      }
+      last <- max((made + attr(made, "match.length") - 1L)[producer])
       text <- joined
       for (k in kaplans) {
         if (k$to < d$from && !ds %in% kaplan_writes(k)) substr(text, k$from, k$to) <- strrep(" ", k$to - k$from + 1L)

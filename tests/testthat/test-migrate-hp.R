@@ -417,3 +417,22 @@ test_that("hp's units check splits steps only at statement starts", {
   expect_true(declines("data p_plot; set p_plot; keep data years ssurviv hazard; years=years*12; run;"))
   expect_false(declines("data perm.p_plot; set p_plot; run;"))
 })
+
+test_that("hp's units check starts at PROC HAZPRED's OUT=, not a later step's", {
+  skip_if_not_installed("TemporalHazard", "1.3.1")
+  # Review of #845 at 6836c620: a PROC SORT with OUT=p_plot, reading a rescaled copy, became the producer.
+  plots <- hp_plots(axisx = "axisx order=(0 to 24 by 6), end;")
+  declines <- function(between) {
+    identical(hp_region(hp_migrate(c(two_grids, between, plots))$job, "hp-x-axis"), hp_template_region("hp-x-axis"))
+  }
+  expect_true(declines("data q; set p_plot; years=years*12; run; proc sort data=q out=p_plot; by years; run;"))
+  expect_true(declines(paste("data perm.p_plot; set p_plot; years=years*12; run;",
+                             "proc sort data=perm.p_plot out=p_plot; by years; run;")))
+  # A writer hidden in a string: a name literal, generated code, a hash object's output.
+  expect_true(declines("data 'p_plot'n; set p_plot; years=years*12; run;"))
+  expect_true(declines("data _null_; call execute('data p_plot; set p_plot; years=years*12; run;'); run;"))
+  expect_true(declines(paste("data _null_; set p_plot end=e; if _n_=1 then do; declare hash h(dataset:'p_plot');",
+                             "h.definekey('years'); h.definedone(); end; if e then h.output(dataset:'p_plot'); run;")))
+  # A PROC SORT that keeps the name and reads it in place still passes.
+  expect_false(declines("proc sort data=p_plot; by years; run;"))
+})
