@@ -450,12 +450,8 @@ predictor carrying no signal can get a VIMP of 0 or below in `rfs-explain`.
 That is the expected reading for noise, not a defect; `rfs-explain` says how to
 read it.
 
-`importance = "none"` is deliberate. Importance is the explain job's work, and
-cached there on its own, so it can be recomputed without regrowing the forest.
-
-`block.size = 1` is deliberate too. With importance off, randomForestSRC records the
-out-of-bag error only at the last tree, and the error plot below would be one point.
-One block per tree gives the curve that shows whether `NTREE` was large enough.
+`importance = "none"` and `block.size = 1` are deliberate: importance is the explain job's work, and one block
+per tree records the error curve below after every tree rather than at the last. The method article explains both.
 
 ## Does the forest work?
 
@@ -529,31 +525,19 @@ knitr::kable(data.frame(
 
 The five rows, in order:
 
-- **Patients with an out-of-bag prediction.** A patient gets one only from a tree grown without them. Each tree
-  leaves out about a third of the patients, so after *b* trees a patient has none with a chance of roughly
-  0.63 to the power *b*. Both scores below rest on these patients alone. When this row is short of the whole
-  cohort, the forest has too few trees; raise `NTREE`.
-- **Integrated out-of-bag Brier score.** The curve in the Brier figure above, averaged over follow-up: the area
-  under it divided by the length of follow-up. At each time the Brier score is the mean squared difference
-  between a patient's predicted survival and whether they were still alive, with censored patients handled by
-  weighting the others by the chance of still being under observation (the Kaplan-Meier estimate of censoring).
-  0 is perfect.
-- **Integrated Brier score of Kaplan-Meier.** The same score for the simplest prediction there is: every patient
-  given the cohort's Kaplan-Meier curve. It needs no predictors, so it is the baseline the forest must beat. It is
-  computed with the same function, censoring weights, times and patients as the forest's, so the two differ only in
-  the predictions.
-- **Integrated Brier skill score.** One minus the second row over the third: the share of the Kaplan-Meier curve's
-  error the forest removes, sometimes called R squared for survival. It reads like variance explained, 1 perfect and
-  0 no better than Kaplan-Meier, and it is out of bag, so it is not inflated by scoring the patients the forest was
-  fit to. It can fall below 0, and when it does the forest predicts survival worse than the cohort's curve. Late in
-  follow-up few patients remain at risk and the censoring weights grow large, so a long thin tail can move this
-  score; read it with the Brier figure.
-- **Harrell's C.** Over every pair of patients whose order of events is known, the share in which the forest
-  gave the patient with the earlier event the higher risk. 0.5 is a coin flip and 1 a perfect ordering. It is
-  computed from the out-of-bag predictions and is close to, though not exactly, one minus the last point of the
-  error curve above, which randomForestSRC records its own way. C measures discrimination, the order, and the rows
-  above measure accuracy, the probabilities: a forest whose predicted survival is off by the same amount for
-  everyone keeps its C and loses Brier skill. Read the two together.
+- **Patients with an out-of-bag prediction.** Both scores rest on these patients alone. When this row is short of
+  the whole cohort, the forest has too few trees; raise `NTREE`.
+- **Integrated out-of-bag Brier score.** The curve in the Brier figure above, averaged over follow-up. 0 is
+  perfect.
+- **Integrated Brier score of Kaplan-Meier.** The baseline the forest must beat: every patient given the cohort's
+  Kaplan-Meier curve, scored on the same patients and times.
+- **Integrated Brier skill score.** The share of the Kaplan-Meier curve's error the forest removes: 1 perfect, 0 no
+  better than Kaplan-Meier, below 0 worse. It is out of bag, so it is not inflated. A long thin tail of follow-up can
+  move it; read it with the Brier figure.
+- **Harrell's C.** The order alone: 0.5 is a coin flip and 1 a perfect ordering. A forest can keep its C and lose its
+  Brier skill, so read the two together.
+
+The method article explains the Brier score's censoring weights and how C relates to the error curve.
 
 ### Is the cohort large enough?
 
@@ -658,20 +642,13 @@ if (.learning_filled) {
 )
 ```
 
-**What the agreement measures.** Every refit ranks the predictors by importance, and each
-pair of refits at a fraction is compared on its top `r .learning_k` variables. The table and
-figure show the mean over all pairs. Both measures are 1 when two refits agree exactly and
-share the figure's axis, but they do not share a floor.
+**What the agreement measures.** Each pair of refits at a fraction is compared on its top `r .learning_k`
+variables, and the table and figure show the mean over all pairs. Both measures are 1 when two refits agree
+exactly, but they do not share a floor.
 
-- **Jaccard** asks whether two refits pick the same top variables, in any order: the number
-  they share divided by the number in either. It runs from 0, no variable in common, to 1,
-  the same set. `r hvtiRtemplates:::.jaccard_steps(.learning_k)`
-- **Kendall tau** asks whether two refits put those variables in the same order. It is taken
-  over every variable in either top set, ranked by each refit's full importance, so a
-  variable in one top set and not the other counts against it. It runs from -1, the order
-  reversed, through 0, no relation, to 1, the same order. A tau of 0.6 means about 80% of
-  pairs of variables fall in the same order in both refits; at or below 0 the order is no
-  better than chance.
+- **Jaccard**: the same top variables, in any order, from 0 to 1.
+  `r hvtiRtemplates:::.jaccard_steps(.learning_k)`
+- **Kendall tau**: the same order, from -1 through 0, no better than chance, to 1.
 
 ```{r}
 #| label: tbl-learning
@@ -715,21 +692,12 @@ save_figure(.fig, "rfs-fit-learning-error")
 .fig
 ```
 
-**Reading the curve.** The error usually levels off long before the importance
-ranking does. A cohort whose error has flattened can still give a ranking that a
-second cohort of the same size would not reproduce. Read the agreement at the
-whole cohort, and whether the line is still rising there. How many events a
-stable ranking needs depends on the signal: the weaker the predictors, the more
-events it takes to reach an agreement of 0.8.
-That 0.8 is a reference point, not a threshold this job enforces. Agreement at a
-fraction above one half is optimistic, because refits that large share most of
-their patients. The whole-cohort point is a bootstrap, because refits of the whole
-cohort without resampling would all be the same; two bootstrap draws share about
-63% of their patients, so that point is optimistic too. Its
-events are the cohort's: a bootstrap draws with replacement, so each draw has
-about that many, some more and some fewer. `r .learning_note` The agreement is between the top
-variables, so it needs predictors left out: with `r LEARNING_TOP_K` or fewer predictors the job
-compares the top one fewer than there are.
+**Reading the curve.** Read the agreement at the whole cohort, and whether the line is still rising there: a
+cohort whose error has flattened can still give a ranking that a second cohort of the same size would not
+reproduce. The 0.8 is a reference point, not a threshold this job enforces. Agreement above one half, and at the
+whole-cohort bootstrap, is optimistic, because those refits share most of their patients. The bootstrap's events
+are the cohort's, the number expected in each draw. `r .learning_note` With `r LEARNING_TOP_K` or fewer predictors
+the job compares the top one fewer than there are.
 
 ```{r}
 #| label: learning-verdict
