@@ -110,8 +110,9 @@ Three things it teaches the design:
   with the data rather than with a second model, so no own-arm model's error is in it. It answers part
   of gate question 2, below.
 
-The cross-fitted run had not finished when this was written; its fold-fit cost and its stopping
-iterations belong in gate question 5 once read.
+The cross-fitted run finished on 2026-12-16; its cost and its stopping iterations are under gate
+question 5. Its own-arm values, cross-fitted, agreed with the observed outcomes to within about three
+percentage points in both arms, time-averaged.
 
 ## The shape of the job
 
@@ -369,7 +370,15 @@ What the second exemplar should settle:
 5. **The cross-fitting cost.** At the second study's size, does `FOLDS = 5` fit the session sizes the
    servers offer, or does the study need three, and does it record a leakage experiment?
    *Exemplar 1b (2026-12-16):* runs `FOLDS = 5`. Its full-fit jobs took about 11 and 17 minutes
-   per arm, by their file times; the fold-fit times are to be read from its run.
+   per arm, by their file times. The ten fold fits took 2 h 15 min, one after another: 14 to 15
+   minutes each in the larger arm (about 169 patients per fit) and 9 in the smaller (about 90). That
+   is roughly one full-fit job per fold fit, not the `((FOLDS - 1) / FOLDS)^2` this design estimates,
+   so treat that estimate as a floor.
+   Each fold fit's cross-validated stopping iteration varied widely: 16 to 59 in the larger arm
+   (full fit 80), and 13 to 314 in the smaller (full fit 100). At about 90 patients per fold fit,
+   cross-validation chooses M noisily. The fit-checks section should print each fold fit's Best M
+   beside its arm's full fit; whether to warn on a wide spread, and below what arm size, is for the
+   second exemplar.
 6. **Per-arm settings.** Does either study need `M`, `NU` or `K` to differ between arms?
    *Exemplar 1b (2026-12-16):* no; both arms share every setting.
 7. **A minimum arm size.** The floor for the draft mark, set from two studies rather than one.
