@@ -45,6 +45,10 @@ other variable separates that variable's contrast. **The graph:** an edge is
 drawn only where that strength beats the largest any noise column reached,
 and the whole thing is refitted on subsamples to show which edges hold.
 
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and gives the order to read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
+
 This template is **in flight**: it is built from one study's dependence
 analysis, and a second study running it through to its stability section is
 what moves it to shipped.

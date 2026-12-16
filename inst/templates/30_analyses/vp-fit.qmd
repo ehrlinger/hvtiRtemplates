@@ -48,6 +48,10 @@ variable is reported.
 The selected set is saved for a later model job. `vp-explain` in this set
 draws VarPro's partial dependence for it, and `vp-individual` its patient-level gradients.
 
+**More.** The package site's article on VarPro steps through rules, release and the noise bar with a worked
+example, and gives the order to read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
+
 This template is **in flight**: it is built from one study's screen, and a
 second study running it through to its stability section is what moves it to
 shipped.
