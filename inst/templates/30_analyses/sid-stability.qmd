@@ -27,8 +27,7 @@ leave open. The forest behind SID clustering makes random choices, so the
 clusters a `sid-clusters` job reports are one draw from the method. This job
 grows the SID forest again `REPEATS` times on the same patients and the same
 imputed values, changing only the random seed, clusters exactly as
-`sid-clusters` does (PAM, or the hierarchical cut when it ran that), and
-compares every refit with the reported solution.
+`sid-clusters` does, and compares every refit with the reported solution.
 
 It reports agreement (adjusted Rand index), how often each reported group is
 found again and how much it overlaps (Jaccard index), where a group's
@@ -42,11 +41,13 @@ repeats the refits without the named clustering variables, the check a
 reviewer asks for when a variable might build the groups it is then used to
 describe.
 
-**What this does not cover.** The patients are not resampled and the
-imputation is not repeated: this is the method's own randomness only.
-A group that comes back across many seeds is fixed by the data, not the
-draw; one that comes and goes depends on the forest's randomness. A bootstrap of patients is the next layer, and analyst choices (K,
-the variables, the imputation) are covered by sensitivity analyses.
+**What this does not cover.** By default the patients are not resampled,
+though each tree still samples them anew with each seed: this is the method's
+own randomness only. A group that comes back across many seeds is fixed by the
+data, not the draw; one that comes and goes depends on the forest's
+randomness. `BOOT_REPEATS` adds subsamples of patients, drawn without
+replacement; the imputation is never repeated. Other analyst choices (K, the
+variables, the imputation) are covered by sensitivity analyses.
 
 **More.** The package site's article on SID clustering says how to read the adjusted Rand index, each group's
 Jaccard index, the co-association matrix and PAC, the patient subsamples and the `DROP_VARS` comparison:
@@ -323,13 +324,12 @@ cat("Patients:", length(.ids), " K:", K, " Reported groups:", toString(sort(uniq
 
 ## The data the refits use
 
-The refits must see exactly the values the reported forest saw. The rows are
-rebuilt from sid-fit's recorded selection and matched to its patients by ID
-digest, and the missing values are filled from sid-fit's imputations, read
-from its caches, never imputed again. With `M > 1`, sid-fit's distance is the
-average of M forests, one per imputation, and every refit rebuilds it the
-same way on the same M completed datasets, so the refits vary the forests'
-seeds alone.
+The refits must see exactly the values the reported forest saw: sid-fit's
+patients, matched by ID digest, with the missing values filled from sid-fit's
+own imputations, never imputed again. With `M > 1` every refit grows one
+forest on each of the M completed datasets, takes each forest's distance
+matrix and averages the M matrices before clustering; no forest is averaged.
+The refits vary the forests' seeds alone. The job stops if the data changed.
 
 ```{r}
 #| label: refit-data
@@ -447,9 +447,8 @@ if (!is.null(DROP_VARS)) {
 
 ## The refits
 
-Each refit grows sid-fit's M forests again, one per completed dataset, with
-sid-fit's settings and new seeds, averages their distances as sid-fit does,
-then clusters at every K that sid-clusters drew, by the method it used.
+Each refit grows sid-fit's forests again with sid-fit's settings and new
+seeds, then clusters at every K that sid-clusters drew, by the method it used.
 Only the cluster labels are cached, one file per refit, so an interrupted
 run resumes where it stopped and raising `REPEATS` later reuses the refits
 already made.
@@ -835,10 +834,14 @@ if (is.null(.lost)) cat("Every group was matched in every refit.\n") else knitr:
 
 ## Co-association
 
-The share of refits in which each pair of patients is in one cluster at K.
-It needs no labels, so it shows the structure without any matching rule. A
-dark block on the diagonal is a group the refits keep together; shading off
-the diagonal shows which groups exchange patients.
+The share of refits in which each pair of patients is in one cluster at K. It
+needs no labels, so it shows the structure without any matching rule. A dark
+block on the diagonal is a group the refits keep together; shading off the
+diagonal shows which groups exchange patients. PAC, the proportion of
+ambiguous clustering, printed below, is the share of pairs whose
+co-association falls strictly between the two `PAC_BAND` cutoffs; with the
+default band, 10% and 90%, it is low when most pairs are almost always
+together or almost always apart.
 
 ```{r}
 #| label: coassoc
