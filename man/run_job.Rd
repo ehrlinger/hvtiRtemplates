@@ -31,6 +31,8 @@ option \code{hvti.quiet}; an explicit value wins.}
 }
 \value{
 Invisibly, the job's status, as \code{\link[=job_status]{job_status()}} returns it.
+It does not name the job, so to wait for the render to end, give
+\code{\link[=wait_job]{wait_job()}} the same \code{path} (and \code{output_file}), not this result.
 A job refused by the checks is an error and returns nothing.
 }
 \description{
@@ -87,6 +89,12 @@ and \code{output_file} are refused for a runner.
 \dontrun{
 run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
+# Two jobs one after the other: wait on the first by its path, then start
+# the second, since Quarto renders one job at a time in a study.
+job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
+run_job(job)
+if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
+
 # A parameterized job, one report per value: run the second once the first
 # has finished, since Quarto renders one job at a time in a study.
 run_job("job.qmd", params = list(fit_m = 1000), output_file = "job.M1000.html")
@@ -94,6 +102,6 @@ job_status("job.qmd", output_file = "job.M1000.html")
 }
 }
 \seealso{
-\code{\link[=submit_job]{submit_job()}}, \code{\link[=job_status]{job_status()}},
+\code{\link[=submit_job]{submit_job()}}, \code{\link[=job_status]{job_status()}}, \code{\link[=wait_job]{wait_job()}},
 \code{\link[=cancel_job]{cancel_job()}}, \code{\link[=guard_memory]{guard_memory()}}
 }

@@ -136,9 +136,11 @@ test_that("the wait names the job by its path from the study root", {
   })
   out <- capture.output(.wait_for_checks("/s/analyses/x.qmd", "render_r", wait = 1, poll = 0, rel = "analyses/x.qmd"))
   expect_match(out, 'hvtiRtemplates::job_status("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+  expect_match(out, 'block until it ends with hvtiRtemplates::wait_job("analyses/x.qmd")', fixed = TRUE, all = FALSE)
   testthat::local_mocked_bindings(job_status = function(path, quiet = FALSE) list(state = "running", progress = list()))
   out <- capture.output(.wait_for_checks("/s/analyses/x.qmd", "render_r", wait = 0, poll = 0, rel = "analyses/x.qmd"))
   expect_match(out, 'still starting; follow it with hvtiRtemplates::job_status("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+  expect_match(out, 'block until it ends with hvtiRtemplates::wait_job("analyses/x.qmd")', fixed = TRUE, all = FALSE)
 })
 
 test_that("run_job prints the study-relative path in its wait line", {

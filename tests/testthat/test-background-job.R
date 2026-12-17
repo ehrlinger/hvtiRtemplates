@@ -904,6 +904,11 @@ test_that("wait_job() refuses a job that was never submitted", {
   expect_error(wait_job(job), "no run of nb.boostmtree.x.boost.qmd was ever submitted", fixed = TRUE)
 })
 
+test_that("wait_job() given run_job()'s status, not a path, says to give it the path", {
+  expect_error(wait_job(list(state = "running", pid = 1L, log = "x.log")),
+               "Give wait_job() the job's path instead, the one given to run_job()", fixed = TRUE)
+})
+
 test_that("wait_job() stops on timeout, naming the log", {
   job <- status_job()
   status <- .run_files(job)$status

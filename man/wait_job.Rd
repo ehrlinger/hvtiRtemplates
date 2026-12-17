@@ -7,7 +7,8 @@
 wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)
 }
 \arguments{
-\item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R}.}
+\item{path}{Character(1). The job's \code{.qmd} file, or a runner's \code{.runner.R}: the
+same \code{path} given to \code{\link[=run_job]{run_job()}} or \code{\link[=submit_job]{submit_job()}}, not the status they return.}
 
 \item{poll}{Numeric(1). Seconds between reads of the status file.}
 
@@ -24,7 +25,7 @@ the job's own run.}
 }
 \value{
 Invisibly, the run's status once it has ended, as \code{\link[=job_status]{job_status()}}
-returns it.
+returns it. Its \code{state} is \code{"finished"} when the render succeeded.
 }
 \description{
 Blocks until a job \code{\link[=submit_job]{submit_job()}} started has ended, then prints the

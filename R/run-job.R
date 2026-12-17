@@ -28,13 +28,18 @@
     if (st$state %in% c("finished", "failed", "vanished", "cancelled")) return(invisible(job_status(path, quiet = quiet)))
     if (all(expected %in% st$progress$checks) && identical(st$state, "running")) {
       if (!quiet) {
-        cat(sprintf("%s; running (process %s on %s). Follow it with hvtiRtemplates::job_status(%s).\n",
-                    if (length(expected)) "checks passed" else "started", st$pid, st$host, .run_arg(path, rel)))
+        cat(sprintf(paste0("%s; running (process %s on %s). Follow it with hvtiRtemplates::job_status(%s),\n",
+                           "or block until it ends with hvtiRtemplates::wait_job(%s).\n"),
+                    if (length(expected)) "checks passed" else "started", st$pid, st$host, .run_arg(path, rel),
+                    .run_arg(path, rel)))
       }
       return(invisible(st))
     }
     if (Sys.time() >= deadline) {
-      if (!quiet) cat(sprintf("still starting; follow it with hvtiRtemplates::job_status(%s).\n", .run_arg(path, rel)))
+      if (!quiet) {
+        cat(sprintf(paste0("still starting; follow it with hvtiRtemplates::job_status(%s),\n",
+                           "or block until it ends with hvtiRtemplates::wait_job(%s).\n"), .run_arg(path, rel), .run_arg(path, rel)))
+      }
       return(invisible(st))
     }
     Sys.sleep(poll)
@@ -222,13 +227,21 @@ install_hvti <- function(dir) {
 #' @param params,output_file Passed to [render_job()] through
 #'   [submit_job()].
 #' @return Invisibly, the job's status, as [job_status()] returns it.
+#'   It does not name the job, so to wait for the render to end, give
+#'   [wait_job()] the same `path` (and `output_file`), not this result.
 #'   A job refused by the checks is an error and returns nothing.
-#' @seealso [submit_job()], [job_status()],
+#' @seealso [submit_job()], [job_status()], [wait_job()],
 #'   [cancel_job()], [guard_memory()]
 #' @examples
 #' # Not run by check: it would start a real render.
 #' \dontrun{
 #' run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+#'
+#' # Two jobs one after the other: wait on the first by its path, then start
+#' # the second, since Quarto renders one job at a time in a study.
+#' job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
+#' run_job(job)
+#' if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
 #'
 #' # A parameterized job, one report per value: run the second once the first
 #' # has finished, since Quarto renders one job at a time in a study.
