@@ -127,7 +127,7 @@ K_RANGE <- 2:9
 # clusters (vt) stops until K is set.
 K <- NULL
 
-# EDIT: letters pinned by hand, by solution and PAM cluster number, such as
+# EDIT: letters pinned by hand, by solution and PAM cluster number. For example:
 #   OVERRIDES <- list(pm4 = c("1" = "B", "2" = "D", "3" = "C", "4" = "A"))
 # PAM numbers its clusters arbitrarily, so an override is a domain decision
 # written down (which cluster a paper calls A), not a fix. Read the cluster
@@ -148,9 +148,9 @@ OVERRIDES <- list()
 # It replaces OVERRIDES at K, so set one or the other. NULL matches nothing.
 REFERENCE <- NULL
 
-# EDIT: optionally, groups made of clusters at K, such as
+# EDIT: optionally, groups made of clusters at K, written as an extra column G<K>. For example:
 #   COLLAPSE <- list(Z = c("C", "D", "E"))
-# written as an extra column G<K>. Letters not named keep their own letter.
+# Letters not named keep their own letter.
 # NULL writes no group column. The letters are this render's: the lineage rule
 # chose them, so they need not be the clusters another analysis called C, D
 # and E. A COLLAPSE copied from one needs REFERENCE (or OVERRIDES at K) to
@@ -163,7 +163,7 @@ COLLAPSE <- NULL
 MIN_SIZE <- 20
 
 # EDIT: optionally, a numeric column of the clustered data whose median orders
-# the clusters for reading, such as
+# the clusters for reading. For example:
 #   ORDER_BY <- "lv_width"
 # At each K the tables and figures list the clusters by their median of it,
 # smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks
