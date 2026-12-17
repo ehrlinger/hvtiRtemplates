@@ -92,19 +92,19 @@ const S5=[
  'to 3, 4 to 6, and 7 and 8 form loose groups, and patient 9 sits between them.','Nine made-up patients by x1 and x2.',
  'Nine patients plotted by x1 and x2.'],
 ['Five trees','<b>Each tree cuts the patients into terminal nodes.</b> Patients in one shaded box share a node. A real SID '+
- 'forest grows its trees, 5000 by default; these five are written by hand to show the idea.',
+ 'forest grows its trees, 5000 in sid-fit by default; these five are written by hand to show the idea.',
  'Each panel is one tree: same shade, same terminal node.','Five trees, each splitting the plane into boxes.'],
-['Distance','<b>The distance is the share of trees that part two patients.</b> Patients 1, 2 and 3 share a node in every '+
+['Distance','<b>Here the distance is the share of trees that part two patients.</b> Patients 1, 2 and 3 share a node in every '+
  'tree: distance '+f(D[0][1])+'. Patients 4 and 5 part in one tree of five: '+f(D[3][4])+'. Patient 9 is '+f(D[8][3])+
  ' from patient 4 and '+f(D[8][6])+' from patient 7. The variables never enter the distance directly, only the trees do.',
  'Distance between every pair of patients; darker is closer.','A nine by nine matrix of distances.'],
 ['Medoids','<b>PAM picks K patients as centers, medoids, and puts everyone with the nearest one.</b> At K = '+KB+
- ' the medoids are patients '+nm(FB.m)+', and the mean distance to a medoid is '+f(FB.obj)+'. Each patient\'s silhouette '+
+ ' one best set of medoids is patients '+nm(FB.m)+', and the mean distance to a medoid is '+f(FB.obj)+'. Each patient\'s silhouette '+
  'width compares its distance to its own cluster with the nearest other one: patient '+(lo+1)+' has the lowest, '+
  f(SB[lo])+', because it sits between clusters.','Color: cluster at K = '+KB+'. Ring: medoid. Number beside a point: '+
  'its silhouette width.','Patients colored by cluster at K = '+KB+', medoids ringed.'],
 ['Choosing K','<b>The objective falls as K grows; the silhouette does not have to.</b> Relative to K = 1 the objective is '+
- obj.map(f).join(', ')+' for K = 1 to 6: it drops by '+obj.slice(1).map((v,i)=>f(obj[i]-v)).join(', ')+
+ obj.map(f).join(', ')+' for K = 1 to 6: it drops by '+obj.slice(1).map((v,i)=>f(+f(obj[i])-(+f(v)))).join(', ')+
  '. Where the drops level off is read by eye. The average silhouette is highest, '+
  f(avg[kb])+', at K = '+KB+'. The elbow and the maximum need not agree, and neither says '+
  'the clusters mean anything clinically.','Top: objective relative to K = 1. Bottom: average silhouette.',
@@ -162,8 +162,8 @@ draw();
 </script>
 ```
 
-The toy is an illustration, not randomForestSRC's algorithm. Four things differ, and the `sidClustering()` help page
-(randomForestSRC 3.10.0) describes each:
+The toy is an illustration, not randomForestSRC's algorithm. Four things differ. The `sidClustering()` help page
+(randomForestSRC 3.10.0) describes the first and the sharpening; PAM is `cluster::pam()`:
 
 - **The trees are grown, on stretched data.** SID shifts and staggers each variable so that their ranges do not
   overlap, forms every pairwise product of the staggered variables, and grows a multivariate forest that predicts the
@@ -172,9 +172,11 @@ The toy is an illustration, not randomForestSRC's algorithm. Four things differ,
   of variables, and a factor adds more.
 - **A reduction step comes first.** With `SID_REDUCE <- TRUE`, the default, holdout variable importance drops staggered
   variables that carry no structure before the main forest grows. It is slow.
-- **The distance is the package's own, and sharpened.** The template describes it as how often two patients fall in
-  the same terminal nodes, as the toy does. By default `sidClustering()` then applies a Euclidean distance to the forest
-  distance (`dist.sharpen`), so the values `sid.rds` holds are not bounded by 0 and 1. Read them as relative.
+- **The distance is the package's own, and sharpened.** The toy scores each tree 0 or 1: same terminal node or not.
+  randomForestSRC's forest distance also scores, within a tree, how far apart two patients' terminal nodes sit, so
+  neighboring nodes count as closer than distant ones; one tree gives values between 0 and 1, not only 0 and 1. By
+  default `sidClustering()` then applies a Euclidean distance to the forest distance (`dist.sharpen`), so the values
+  `sid.rds` holds are not bounded by 0 and 1. Read them as relative.
 - **PAM searches, it does not try every set.** The toy tries every set of medoids, which only nine patients allow.
   PAM's build and swap steps search for that minimum without trying every set.
 
@@ -208,7 +210,7 @@ job stops if a clustering variable is missing anywhere, and it needs `M = 1`.
 
 **A seed reproduces a fit only on one thread and one randomForestSRC version.** The template pins one thread, because
 the forest changes with the thread count with every seed held fixed. From randomForestSRC 3.10.0 the same seed grows a
-different forest.
+different forest; `rfsrc.RNGversion()` selects the old generator, to reproduce an earlier fit.
 
 **`sid.rds` holds no identifiers and no forest.** Patients are named by a study-keyed digest of their ID. The forests
 hold patient values and nothing downstream reads them, so they are saved neither in `sid.rds` nor in the caches.
@@ -223,6 +225,7 @@ hold patient values and nothing downstream reads them, so they are saved neither
 | Choosing K | The elbow and the average silhouette by K, and a table with the silhouette maximum marked | Where the elbow levels off; whether the silhouette agrees |
 | Letters across K | Patients per cluster at each K by letter, the match to `REFERENCE`, small-cluster and identifiability notices, the Sankey, the lineage table and where each new cluster came from | Clusters that keep their letter and most of their patients |
 | The solution at K | Each patient's silhouette width, the average and share negative by cluster, a two-dimensional map, and the `COLLAPSE` groups | Few negative widths in each cluster |
+| Reading the result | How to read the Sankey, the silhouette and the sizes, and which jobs take the clusters next | Nothing new: a summary of what to read |
 | Save | The registered assignments, and the lines a later job uses to read them | The `JOIN` and `REDUCE` lines to copy |
 
 **PAM, unless you ask for the tree.** PAM chooses K patients as medoids and puts each patient with the nearest one, on
@@ -232,11 +235,12 @@ rows of distances, a different metric that gives different clusters. Both exist 
 as better choices, and `"hclust"` needs `PAM_ON <- "sid"`. Either method is deterministic given the distance, so this
 job needs no seed and costs seconds.
 
-**K is a judgment, stated as one.** The elbow is the PAM objective, each patient's distance to its medoid, relative to
+**K is a judgment, stated as one.** The elbow is the PAM objective, the mean distance from each patient to its medoid, relative to
 one cluster; under `"hclust"` it is the tree's height at K clusters, the widest cluster's diameter. It always falls, so
 K is read where the fall levels off. The metrics run past `K_RANGE` because an elbow is visible only with points on both
 sides of it. The silhouette maximum is one suggestion, not a rule. Leave `K <- NULL` for the first render: the sections
-that need K are skipped and say so. A final render needs K.
+that need K are skipped and say so. A final render needs K. A draft saves no clusters, so a `vt` job that reads them
+stops until K is set.
 
 **Letters are names, not ranks.** PAM numbers its clusters arbitrarily. At the first K the clusters take letters
 largest first; at each later K, every cluster's parent is the cluster at the K before that gives it most of its
@@ -270,24 +274,28 @@ models one row per patient also sets `REDUCE` to keep the first record by the pa
 | Section | What it shows | What to look for |
 |---|---|---|
 | The reported solution, The data the refits use | K, the groups, the settings from `sid-fit`, and how many values were filled from its imputations | The settings you reported; the job stops if the data changed |
+| The refits | Code only: the refits, grown with `sid-fit`'s settings and new seeds, labels cached one file per refit | Nothing to read |
 | Agreement with the reported groups | The adjusted Rand index (ARI) over refits; each group's Jaccard, refits that found it and the `TRACK` share; the agreement figure | A high, single-peaked ARI; groups found in nearly every refit |
 | Agreement with the reference | With a `REFERENCE`, the ARI and each reference group's Jaccard | How closely the refits reproduce the earlier groups |
-| Label-free agreement | The ARI of the raw cluster labels at each K, no matching | Whether a low refit clusters differently or was relabeled |
+| Label-free agreement | The ARI of the raw cluster labels at each K, no matching; with `COLLAPSE`, before the merge | Whether a low refit clusters differently or was relabeled |
 | When a group is not found | Where a lost group's patients went | Which groups exchange patients |
-| Co-association, The clusters before COLLAPSE | How often each pair is together, PAC, the mean within and between groups, and the clusters at K measured on their own | Dark diagonal blocks, a low PAC |
+| Co-association, The clusters before COLLAPSE | How often each pair is together, PAC, the mean within and between groups; with `COLLAPSE`, the clusters at K measured on their own | Dark diagonal blocks, a low PAC |
 | Across K, Patient subsamples, Without the dropped variables | Each cluster's median Jaccard at every K; with `BOOT_REPEATS`, the same on subsamples of patients; with `DROP_VARS`, the refits without those variables | Lineages that hold; groups that survive the drop |
+| Save | Code only: the agreement results, saved with patients named by ID digest | Nothing to read |
 
 **This is the method's own randomness only.** Each refit grows `sid-fit`'s forests again on the same patients and the
 same completed values, read from `sid-fit`'s caches and never imputed again, with new seeds, and clusters them as
 `sid-clusters` did. Instability that survives many seeds belongs to the data, not the draw. The imputation is never
-repeated, and analyst choices, K, the variables and the imputation, belong to sensitivity analyses. The refits resample
+repeated, and other analyst choices, K, the variable list and the imputation, belong to sensitivity analyses. The refits resample
 no patients; the optional subsamples (`BOOT_REPEATS`, 0 by default) grow the forests on a share of the patients drawn
 without replacement, and measure each cluster on the patients a draw holds.
 
 **Matching first, then agreement.** Each refit cluster takes the letter of the reported cluster it overlaps most, so
 several refit clusters may take one letter and a group may be taken by none. A group no refit cluster matched counts as
 Jaccard 0, so the median includes the refits that lost it. When the ARI values fall in two sets with a gap of 0.15 or
-more, the report says so; the label-free ARI then shows whether the low set clusters the patients differently.
+more, the report says so; the label-free ARI then shows whether the low set clusters the patients differently. With
+`COLLAPSE`, the group ARI is on the merged groups and the label-free ARI on the clusters before the merge, so the two
+can differ with no relabeling.
 
 **The co-association needs no labels.** It is the share of refits that put each pair together at K. PAC, the
 proportion of ambiguous clustering, is the share of pairs together in more than 10% and fewer than 90% of
@@ -299,7 +307,7 @@ characteristic, or one level of a coded one, in each group; it need not be a clu
 
 **It is slow.** Each refit grows all of `sid-fit`'s forests again: the template records 50 refits of a 5000-tree forest
 on 774 patients taking about 5.5 hours. Refits are cached one per file, so a stopped run resumes and more refits reuse
-the ones made.
+the ones made. Each patient subsample costs about as much as a refit, so `BOOT_REPEATS <- 50` adds as much again.
 
 ## Reading a new fit
 
