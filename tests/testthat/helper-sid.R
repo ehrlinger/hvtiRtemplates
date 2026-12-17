@@ -121,7 +121,9 @@ sid_stability_helpers_env <- function() {
 # Three refits of the small sid_fit_choices forest: enough to exercise every
 # summary, each fit well under a second.
 sid_stability_choices <- list(REPEATS = 3, SEED_OFFSET = 100, TRACK = NULL, DROP_VARS = NULL, BOOT_REPEATS = 0,
-                              BOOT_FRACTION = 0.8, PAC_BAND = c(0.1, 0.9),
+                              BOOT_FRACTION = 0.8, ALT_COLLAPSE = NULL, ALT_K = NULL, ALT_K_K = NULL, SIZE_FREE_N = 0,
+                              SIZE_VAR = NULL, SIZE_FREE_VARS = NULL, SIZE_FREE_K = NULL, IMPUTE_N = 0,
+                              IMPUTE_SEED_OFFSET = 5000, PAC_BAND = c(0.1, 0.9),
                               SAVE_FIGURES = FALSE, FIGURES = NULL, REFIT = FALSE)
 
 # Every chunk of sid-stability, in order.
@@ -130,7 +132,8 @@ sid_stability_labels <- c("setup", "edit-study-choices", "stability-helpers", "h
                           "tbl-reference-groups", "tbl-label-free",
                           "tbl-lost", "coassoc", "tbl-coassoc", "fig-coassoc", "stab-cluster-helpers",
                           "tbl-stability-clusters", "tbl-lost-clusters", "tbl-coassoc-clusters", "tbl-stability-by-k",
-                          "tbl-boot", "tbl-boot-by-k", "tbl-drop", "save")
+                          "tbl-boot", "tbl-boot-by-k", "tbl-alt-groups", "tbl-coassoc-alt", "tbl-drop", "tbl-alt-k",
+                          "tbl-size-free", "tbl-impute", "save")
 
 # sid-stability run in the set a sid-fit and a sid-clusters just wrote, in the same study. Its fig-agreement chunk
 # prints the plot, so the run gets a null device of its own, as sid_clusters_after() does (#494).
