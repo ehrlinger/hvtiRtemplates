@@ -71,6 +71,13 @@ jobs:
       - name: Gallery choices apply
         run: Rscript dev/gallery/check-choices.R
 
+      # The method articles' settings tables are read from the templates' EDIT:
+      # comments by vignettes/articles/method-settings.R, which the tarball the
+      # tests run from leaves out. This builds every table an article draws and
+      # tests the reader's escaping, on the checkout.
+      - name: Method settings tables
+        run: Rscript dev/check-method-settings.R
+
   # Catches generated documentation drifting from its roxygen sources, on the
   # PR rather than after the merge. Regenerates and then *fails on the diff*.
   #
