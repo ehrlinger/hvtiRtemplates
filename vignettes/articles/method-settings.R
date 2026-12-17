@@ -1,7 +1,8 @@
 # Reads a template's study choices into a table for the method articles: each `NAME <- value` assignment in the
 # study-choices chunk, with the first sentence of the comment above it. R's own parser reads the chunk, so a value
-# written over several lines, a parenthesis inside a string and a comment after a value are all handled. A setting
-# the reader cannot describe stops the site build rather than printing a wrong table.
+# written over several lines and a parenthesis inside a string are handled, and an EDIT: comment after a value
+# describes that setting. A setting the reader cannot describe stops the site build rather than printing a wrong
+# table.
 method_settings <- function(prefix, qualifier) {
   # The source tree's template when the site is built from a checkout, so the table describes the code being
   # documented rather than whatever version is installed.
@@ -19,6 +20,7 @@ method_settings <- function(prefix, qualifier) {
   out <- list()
   about <- ""
   last <- 0L
+  own_last <- FALSE
   for (id in pd$id[pd$parent == 0L & pd$token == "expr"]) {
     kids <- pd[pd$parent == id, ]
     kids <- kids[order(kids$line1, kids$col1), ]
@@ -35,6 +37,11 @@ method_settings <- function(prefix, qualifier) {
     note <- comments$text[comments$line1 > top & comments$line1 < first]
     # migrate_job()'s region markers are for the converter, not the reader.
     note <- note[!grepl("^#\\s*MIGRATE-(BEGIN|END)\\b", note)]
+    # An EDIT: comment at the end of the setting's own line, as in 'SEED <- 1024  # EDIT: seeds the forests.', is
+    # that setting's description, and any block above it is ignored. Two settings on one line would share it; no
+    # template writes them so.
+    own <- comments$text[comments$line1 == pd$line2[pd$id == id] & grepl("^#\\s*EDIT:", comments$text)]
+    if (length(own)) note <- own[[1L]]
     # A comment above the EDIT: line is a heading. A heading set off by an empty "#" line introduces a whole block,
     # such as "# The survival and hazard figures, ...", and goes. One that says what the EDIT: line says, as
     # "# Calibration horizon." above "# EDIT: calibration horizon.", goes too, judged by the words they share. Otherwise
@@ -78,12 +85,14 @@ method_settings <- function(prefix, qualifier) {
       if (grepl("^[a-z]+\\b", about) && !grepl("^[a-z]+[A-Z]", about)) {
         substr(about, 1L, 1L) <- toupper(substr(about, 1L, 1L))
       }
-    } else if (top > last) {
-      # A comment covers the settings directly under it, such as START, STOP and EVENT; a blank line ends it.
+    } else if (top > last || own_last) {
+      # A comment covers the settings directly under it, such as START, STOP and EVENT; a blank line ends it. A
+      # comment at the end of one setting's line covers that setting alone.
       stop(template, ": ", name, " has no comment above it to describe it.")
     }
     out[[length(out) + 1L]] <- data.frame(Setting = name, Default = utils::getParseText(pd, kids$id[[3L]]), About = about)
     last <- pd$line2[pd$id == id]
+    own_last <- length(own) > 0L
   }
   out <- do.call(rbind, out)
   # Settings that share one comment share one row.

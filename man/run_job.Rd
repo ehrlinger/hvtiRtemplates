@@ -10,7 +10,8 @@ run_job(
   wait = 300,
   quiet = isTRUE(getOption("hvti.quiet")),
   params = NULL,
-  output_file = NULL
+  output_file = NULL,
+  queue = FALSE
 )
 }
 \arguments{
@@ -28,10 +29,17 @@ option \code{hvti.quiet}; an explicit value wins.}
 
 \item{params, output_file}{Passed to \code{\link[=render_job]{render_job()}} through
 \code{\link[=submit_job]{submit_job()}}.}
+
+\item{queue}{Logical(1). \code{TRUE} waits for another job's render to end
+when the study's render lock is the only check that failed, then checks
+again and submits. \code{FALSE}, the default, refuses at once.}
 }
 \value{
 Invisibly, the job's status, as \code{\link[=job_status]{job_status()}} returns it.
-A job refused by the checks is an error and returns nothing.
+It does not name the job, so to wait for the render to end, give
+\code{\link[=wait_job]{wait_job()}} the same \code{path} (and \code{output_file}), not this result.
+A job refused by the checks is an error of class
+\code{hvtiRtemplates_run_refused} and returns nothing.
 }
 \description{
 Starts a job the way a long fit should be started, and tells you at once if
@@ -73,6 +81,18 @@ each report and each run apart; give \code{\link[=job_status]{job_status()}} and
 The checks above apply to each run, and Quarto still renders one job at a
 time in a study.
 
+One job renders at a time in a study, so a job checked while another
+renders is refused on its \code{study_render} check. With \code{queue = TRUE} it waits
+instead: when that check is the only one to fail, \code{run_job()} looks at the
+study's render lock every minute until the job holding it ends, then runs
+every check again and submits. Any other failure is still refused at once,
+so a missing package is not waited on, and so is a block that will not end
+by itself: a render on another host that has stopped reporting, a submission
+there that never started, or a claim a crashed render left behind. The wait
+stops when the job it waits on turns into one of those, and the refusal
+says how to clear it. Of several jobs queued in a study, the first to
+submit when the render ends goes, and the rest wait for it in turn.
+
 Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, only the checks
 that apply to a plain R script are run: the R version, the study's packages
 (the always-needed set, since a runner has no setup chunk to read them from)
@@ -88,6 +108,15 @@ and \code{output_file} are refused for a runner.
 \dontrun{
 run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
+# Two jobs one after the other: wait on the first by its path, then start
+# the second, since Quarto renders one job at a time in a study.
+job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
+run_job(job)
+if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
+
+# Start a job as soon as the render now running in the study ends.
+run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd", queue = TRUE)
+
 # A parameterized job, one report per value: run the second once the first
 # has finished, since Quarto renders one job at a time in a study.
 run_job("job.qmd", params = list(fit_m = 1000), output_file = "job.M1000.html")
@@ -95,6 +124,6 @@ job_status("job.qmd", output_file = "job.M1000.html")
 }
 }
 \seealso{
-\code{\link[=submit_job]{submit_job()}}, \code{\link[=job_status]{job_status()}},
+\code{\link[=submit_job]{submit_job()}}, \code{\link[=job_status]{job_status()}}, \code{\link[=wait_job]{wait_job()}},
 \code{\link[=cancel_job]{cancel_job()}}, \code{\link[=guard_memory]{guard_memory()}}
 }

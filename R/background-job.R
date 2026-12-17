@@ -378,7 +378,8 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' recorded `running` on another host cannot be checked for a live process
 #' from this one, so the wait there ends only when that run records its end.
 #'
-#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
+#' @param path Character(1). The job's `.qmd` file, or a runner's `.runner.R`: the
+#'   same `path` given to [run_job()] or [submit_job()], not the status they return.
 #' @param poll Numeric(1). Seconds between reads of the status file.
 #' @param timeout Numeric(1). Seconds to wait before stopping with an error
 #'   naming the log file. `Inf`, the default, waits for as long as the run
@@ -389,7 +390,7 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #'   [submit_job()]'s `output_file`; its run files are kept under that name. `NULL` waits for
 #'   the job's own run.
 #' @return Invisibly, the run's status once it has ended, as [job_status()]
-#'   returns it.
+#'   returns it. Its `state` is `"finished"` when the render succeeded.
 #' @examples
 #' # Not run by check: it waits on a detached Quarto render in a study, which
 #' # would outlive the check and leave its process behind.
@@ -399,6 +400,10 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' }
 #' @export
 wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL) {
+  if (is.list(path) && !is.null(path$state)) {
+    stop("wait_job(): `path` is a job's status, as run_job() and submit_job() return it, which does not name the ",
+         "job. Give wait_job() the job's path instead, the one given to run_job().", call. = FALSE)
+  }
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("wait_job(): `path` must be an existing job file.", call. = FALSE)
   }

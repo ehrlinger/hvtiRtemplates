@@ -42,6 +42,10 @@ A `vt-survival_explain` job never grows a forest. It reads `vt.rds`, so every fi
 describes exactly the forests the fit job judged. The difference is a model
 estimate for each patient, not an observed outcome.
 
+**More.** The package site's article on virtual twins steps through twins, the RMST difference and eligibility on a
+worked example, and says what each section of this report shows, including how to read the betas and the strata:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
+
 This template is **in flight**, with `vt-survival_fit`.
 
 ```{r}
