@@ -417,12 +417,8 @@ cat(.balance$text)
                     "overall error, one color per line as in the legend.")
 ```
 
-`importance = "none"` is deliberate. Importance is the explain job's work, and
-cached there on its own, so it can be recomputed without regrowing the forest.
-
-`block.size = 1` is deliberate too. With importance off, randomForestSRC records the
-out-of-bag error only at the last tree, and the error plot below would be one point.
-One block per tree gives the curve that shows whether `NTREE` was large enough.
+`importance = "none"` and `block.size = 1` are deliberate: importance is the explain job's work, and one block
+per tree records the error curve below after every tree rather than at the last. The method article explains both.
 
 ## Does the forest work?
 
@@ -492,31 +488,20 @@ knitr::kable(data.frame(
 
 The five rows, in order:
 
-- **Patients with an out-of-bag prediction.** A patient gets one only from a tree grown without them. Each tree
-  leaves out about a third of the patients, so after *b* trees a patient has none with a chance of roughly
-  0.63 to the power *b*. Both scores below rest on these patients alone. When this row is short of the whole
-  cohort, the forest has too few trees; raise `NTREE`.
-- **Out-of-bag Brier score.** For each patient, the squared differences between the forest's out-of-bag
-  probability for each class and 1 for the patient's own class or 0 for the others, summed over the classes and
-  averaged over the patients. It is the mean squared error of the probabilities, so it rewards a forest that is
-  confident and right and penalizes one that is confident and wrong, which the misclassification rate in the error
-  figure does not. 0 is perfect; summed over the classes it can reach 2. With two classes it is twice the more
-  familiar single-column Brier score, and the skill score below is the same either way.
-- **Brier score of the class shares.** The Brier score of the simplest prediction there is: every patient given
-  each class's share of these patients as its probability. It needs no predictors, so it is the baseline the forest
-  must beat. It equals the sum over the classes of the share times one minus the share, so a rare outcome makes it
-  small and leaves the forest little room to improve on it.
-- **Brier skill score.** One minus the second row over the third: the share of the baseline's error the forest
-  removes. It reads like variance explained, 1 perfect and 0 no better than the class shares, and like it, it is out
-  of bag, so it is not inflated by scoring the patients the forest was fit to. It can fall below 0, and when it does
-  the forest's probabilities are worse than the class shares. A forest can rank patients well, a high area under the
-  ROC curve, and still score low here if its probabilities are poorly calibrated.
-- **C statistic.** The area under the ROC curve above, for `ROC_CLASS` against the other classes: the chance that
-  a patient chosen at random from that class is given a higher probability of it than a patient chosen at random
-  from the rest. 0.5 is a coin flip and 1 a perfect ordering. With two classes it is Harrell's C, the same measure
-  `rfs-fit` reports for survival. C measures discrimination, the order, and the rows above measure accuracy, the
-  probabilities: a forest that ranks every patient correctly but gives each a probability far from the truth keeps
-  its C and loses Brier skill. Read the two together.
+- **Patients with an out-of-bag prediction.** Both scores rest on these patients alone. When this row is short of
+  the whole cohort, the forest has too few trees; raise `NTREE`.
+- **Out-of-bag Brier score.** The mean squared error of the class probabilities, summed over the classes: 0 is
+  perfect and it can reach 2. With two classes it is twice the familiar single-column score; the skill score is the
+  same either way.
+- **Brier score of the class shares.** The baseline the forest must beat: every patient given each class's share of
+  these patients. A rare outcome makes it small and leaves the forest little room to improve on it.
+- **Brier skill score.** The share of the baseline's error the forest removes: 1 perfect, 0 no better than the class
+  shares, below 0 worse. It is out of bag, so it is not inflated.
+- **C statistic.** The area under the ROC curve above, for `ROC_CLASS` against the other classes: 0.5 is a coin flip
+  and 1 a perfect ordering. A forest can rank patients well and still give poor probabilities, so read C and skill
+  together.
+
+The method article explains the Brier table, and how it relates to an RFQ forest's error curve.
 
 ### Is the cohort large enough?
 
@@ -631,20 +616,14 @@ if (.learning_filled) {
 )
 ```
 
-**What the agreement measures.** Every refit ranks the predictors by importance, and each
-pair of refits at a fraction is compared on its top `r .learning_k` variables. The table and
-figure show the mean over all pairs. Both measures are 1 when two refits agree exactly and
-share the figure's axis, but they do not share a floor.
+**What the agreement measures.** Each pair of refits at a fraction is compared on its top `r .learning_k`
+variables, and the table and figure show the mean over all pairs. Both measures are 1 when two refits agree
+exactly, but they do not share a floor.
 
-- **Jaccard** asks whether two refits pick the same top variables, in any order: the number
-  they share divided by the number in either. It runs from 0, no variable in common, to 1,
-  the same set. `r hvtiRtemplates:::.jaccard_steps(.learning_k)`
-- **Kendall tau** asks whether two refits put those variables in the same order. It is taken
-  over every variable in either top set, ranked by each refit's full importance, so a
-  variable in one top set and not the other counts against it. It runs from -1, the order
-  reversed, through 0, no relation, to 1, the same order. A tau of 0.6 means about 80% of
-  pairs of variables fall in the same order in both refits; at or below 0 the order is no
-  better than chance.
+- **Jaccard**: the same top variables, in any order, from 0 to 1.
+  `r hvtiRtemplates:::.jaccard_steps(.learning_k)`
+- **Kendall tau**: the same order, over every variable in either top set, from -1 to 1; at or below 0 the order
+  is no better than chance.
 
 ```{r}
 #| label: tbl-learning
@@ -690,16 +669,11 @@ save_figure(.fig, "rfc-fit-learning-error")
 .fig
 ```
 
-**Reading the curve.** The error usually levels off long before the importance
-ranking does. A cohort whose error has flattened can still give a ranking that a
-second cohort of the same size would not reproduce. Read the agreement at the
-whole cohort, and whether the line is still rising there. How many cases a
-stable ranking needs depends on the signal: the weaker the predictors, the more
-cases in the smallest class it takes to reach an agreement of 0.8.
-That 0.8 is a reference point, not a threshold this job enforces. Agreement at a
-fraction above one half is optimistic, because refits that large share most of
-their patients, and the whole-cohort point is a bootstrap for that reason. `r .learning_note` The
-agreement is between the top variables, so it needs predictors left out: with
+**Reading the curve.** Read the agreement at the whole cohort, and whether the line is still rising there: a cohort
+whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. An
+agreement of 0.8 is a reference point for a stable ranking, not a threshold this job enforces. Agreement above one
+half, and at the whole-cohort bootstrap, is optimistic, because those refits share most of their patients. The
+bootstrap's count of the smallest class is the cohort's, the number expected in each draw. `r .learning_note` With
 `r LEARNING_TOP_K` or fewer predictors the job compares the top one fewer than there are.
 
 ```{r}
