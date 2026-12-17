@@ -382,12 +382,13 @@ the same hazard ratio with a model-based interval; when the matched variables pr
 usually wider than the clustered one, and its p-value too large. For a 1:k match each control is weighted by
 `match_wt` and the variance is clustered on the match set.
 
-**Three rows, read together.** The crude row (model variance; every scored patient in `match_set` with a time and an
-event, matched or not, while a patient the score never reached is in no row) shows what the match and the weights
-changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it describes every
-scored treated patient, the matched row only those the caliper kept, so a difference between the two may reflect that
-rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults to Breslow, so a
-legacy fit may differ, by little when few events share a time and by more when times are coarse (months or years).
+**Three rows, read together.** The crude row (model variance; every scored patient in `match_set` with `TIME` and
+`EVENT` recorded, matched or not, while a patient the score never reached is in no row) shows what the match and the
+weights changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it describes
+every scored treated patient, the matched row only those the caliper kept, so a difference between the two may reflect
+that rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults to Breslow,
+so a legacy fit may differ, by little when few events share a time and by more when times are coarse (months or
+years).
 
 **It checks it was handed the right match.** Two propensity models can score the same patients, so patient IDs cannot
 show which made a match. The job compares the bundle's SHA-256 with the one `cm-match` recorded, then every score with
