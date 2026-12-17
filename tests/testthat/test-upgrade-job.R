@@ -986,8 +986,9 @@ test_that("upgrade_job() upgrades the job's runner with it, carrying the runner'
   old <- append(old, "# Forty, so each chunk finishes overnight.", after = at - 1L)
   old <- sub("^# EDIT: this run's chunk", "# this run's chunk", old)
   old <- sub("^CHUNK <- 1L$", "CHUNK <- 3L\nOLD_RUNNER_KNOB <- 2", old)
-  # As though the template's runner had moved since: a line of code it no longer has.
-  old <- c(old, "stray_old_code <- TRUE")
+  # As though the template's runner had moved since: a line of code it no longer has. A runner from before
+  # add_job() stamped runners has no known base, so that line is not kept; a stamped runner's would be.
+  old <- c(old[!grepl("^# hvtiRtemplates", old)], "stray_old_code <- TRUE")
   writeLines(unlist(strsplit(old, "\n", fixed = TRUE)), runner)
 
   upgraded <- upgrade_job(job, open = FALSE)
@@ -1036,7 +1037,8 @@ test_that("upgrade_job() leaves the job and its runner as they were when the run
   job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
   runner <- sub("[.]qmd$", ".runner.R", job)
   old_job <- readLines(job)
-  old <- c(readLines(runner), "stray_old_code <- TRUE")
+  old <- readLines(runner)
+  old <- c(old[!grepl("^# hvtiRtemplates", old)], "stray_old_code <- TRUE")
   writeLines(old, runner)
   local_mocked_bindings(.move_file = function(from, to) FALSE)
   expect_error(upgrade_job(job, open = FALSE), "could not set the old runner aside")
@@ -1093,4 +1095,160 @@ test_that("a reinstall alone leaves a job current: its install line stays as it 
   expect_message(upgrade_job(job, open = FALSE), "already current")
   expect_false(any(grepl("^<!-- hvtiRtemplates-install: ", readLines(job))))
   expect_false(dir.exists(file.path(dirname(job), "_archive")))
+})
+
+test_that("add_job() stamps a job's runner on R comment lines naming the runner it copied", {
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", strrep("d", 40L)))
+  job <- add_job("bh", "dead", "hz", root = migration_study_fixture(), open = FALSE)
+  lines <- readLines(sub("[.]qmd$", ".runner.R", job))
+  src <- system.file("runners", "bh-runner.R", package = "hvtiRtemplates")
+  stamp <- hvtiRtemplates:::.read_stamp(lines, r = TRUE)
+  expect_identical(stamp[c("line", "template", "sha256")],
+                   list(line = 1L, template = "bh-runner.R", sha256 = digest::digest(file = src, algo = "sha256")))
+  expect_identical(lines[[2L]], paste0("# hvtiRtemplates-install: ehrlinger/hvtiRtemplates@", strrep("d", 40L)))
+  expect_identical(hvtiRtemplates:::.strip_r_stamp(lines)$lines,
+                   hvtiRtemplates:::.set_marker_lines(readLines(src), "dead", "hz", src))
+  # A job's reader does not take a runner's stamp, nor a runner's reader a stamp below the first code.
+  expect_null(hvtiRtemplates:::.read_stamp(lines))
+  expect_null(hvtiRtemplates:::.read_stamp(c("x <- 1", lines), r = TRUE))
+  expect_null(hvtiRtemplates:::.read_stamp(sub("bh-runner.R", "../bh-runner.R", lines, fixed = TRUE), r = TRUE))
+})
+
+test_that("the archive of template texts names a runner and vars.R by their file names", {
+  files <- list("inst/templates/10_data/dc-general.qmd" = charToRaw("a"), "inst/runners/bh-runner.R" = charToRaw("b"),
+                "inst/study/vars.R" = charToRaw("c"))
+  states <- list(list(version = "1.7.6", date = "2026-12-01", files = files))
+  expect_setequal(hvtiRtemplates:::.history_from_states(states)$index$template, c("dc.general", "bh-runner.R", "vars.R"))
+})
+
+test_that("upgrade_job() keeps a study's edit to a stamped runner's code and takes the template's change", {
+  # Asked 2026-12-16 (1.7.7): a runner's code edits were dropped on upgrade, every non-choice line the template's.
+  study <- function(x) append(x, "d <- d[d$keep, ]  # the study's own subset", after = grep("^d <- up[$]job_data", x))
+  j <- local_runner_from_archive(study)
+  upgraded <- upgrade_job(j$job, open = FALSE)
+  lines <- readLines(j$runner)
+  expect_true("d <- d[d$keep, ]  # the study's own subset" %in% lines)
+  expect_true("hz_art <- hz_read$value" %in% lines)
+  expect_false(any(grepl('hz_read[["value"]]', lines, fixed = TRUE)))
+  expect_false(any(grepl(paste0("ED", "IT:"), lines, fixed = TRUE) & grepl("upgrade_job()", lines, fixed = TRUE)))
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$sha256,
+                   digest::digest(file = system.file("runners", "bh-runner.R", package = "hvtiRtemplates"),
+                                  algo = "sha256"))
+  expect_no_error(parse(text = lines))
+  report <- readLines(upgrade_report(upgraded))
+  expect_true(any(grepl("merged with the runner it was copied from", report, fixed = TRUE)))
+  expect_true(any(grepl("Your edits were kept, with the template's changes around them.", report, fixed = TRUE)))
+})
+
+test_that("upgrade_job() marks a line of a stamped runner that the study and the template both changed", {
+  both <- function(x) sub('^hz_art <- hz_read\\[\\["value"\\]\\]$', 'hz_art <- hz_read[["value"]][1L]', x)
+  j <- local_runner_from_archive(both)
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  at <- which(lines == 'hz_art <- hz_read[["value"]][1L]')
+  expect_length(at, 1L)
+  expect_match(lines[[at + 1L]], "upgrade_job\\(\\): you and the template both changed")
+  expect_true("# hz_art <- hz_read$value" %in% lines)
+  expect_true(any(grepl("in 1 place the template changed the same code", report, fixed = TRUE)))
+})
+
+test_that("a stamped runner whose text the archive lacks upgrades as an unstamped one, and says where git has it", {
+  # Review of #866 at d65b735b: merged as one chunk with no base, an unedited runner kept its old code with the
+  # whole current runner commented out below it, 249 lines made 498.
+  local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", strrep("e", 40L)))
+  j <- local_runner_from_archive(sha = strrep("9", 64L))
+  before <- readLines(j$runner)
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  src <- system.file("runners", "bh-runner.R", package = "hvtiRtemplates")
+  expect_identical(hvtiRtemplates:::.strip_r_stamp(lines)$lines,
+                   hvtiRtemplates:::.set_marker_lines(readLines(src), "dead", "hz", src))
+  expect_length(lines, length(before))
+  expect_false(any(grepl("upgrade_job():", lines, fixed = TRUE)))
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$sha256, digest::digest(file = src, algo = "sha256"))
+  expect_true(any(grepl("with a text this install's archive does not hold", report, fixed = TRUE)))
+  expect_true(paste0("    git show '", strrep("e", 40L), ":inst/runners/bh-runner.R'") %in% report)
+})
+
+test_that("a stamped runner carries its notes and choices, sets aside one not placed and resets FINISHED", {
+  # Review of #866: the tests of these ran on unstamped runners only.
+  study <- function(x) {
+    at <- grep("^N_BOOT <- ", x)
+    x[at] <- "N_BOOT <- 40L"
+    x <- append(x, "# Forty, so each chunk finishes overnight.", after = at - 1L)
+    x <- sub("^CHUNK <- 1L$", "CHUNK <- 3L", x)
+    x <- append(x, "OLD_RUNNER_KNOB <- 2", after = grep("^CHUNK <- 3L$", x))
+    sub("^FINISHED <- FALSE$", "FINISHED <- TRUE", x)
+  }
+  j <- local_runner_from_archive(study)
+  old <- readLines(j$runner)
+  report <- readLines(upgrade_report(upgrade_job(j$job, open = FALSE)))
+  lines <- readLines(j$runner)
+  expect_identical(grep("^N_BOOT <- ", lines, value = TRUE), "N_BOOT <- 40L")
+  expect_identical(grep("^CHUNK <- ", lines, value = TRUE), "CHUNK <- 3L")
+  expect_true("# Forty, so each chunk finishes overnight." %in% lines)
+  # The template changed a line, so the runner changed, and FINISHED is the template's again.
+  expect_true("hz_art <- hz_read$value" %in% lines)
+  expect_identical(grep("^FINISHED <- ", lines, value = TRUE), "FINISHED <- FALSE")
+  expect_true(any(grepl("`FINISHED` is reset to `FALSE`", report, fixed = TRUE)))
+  i <- grep("^# OLD_RUNNER_KNOB <- 2$", lines)
+  expect_length(i, 1L)
+  expect_true(grepl(paste0("ED", "IT", ":"), lines[[i - 1L]], fixed = TRUE))
+  # Old line numbers are the old runner file's own, stamp lines counted.
+  expect_true(paste0("- `OLD_RUNNER_KNOB`, old line ", grep("^OLD_RUNNER_KNOB <- 2$", old)) %in% report)
+  expect_true(paste0("- `N_BOOT`, old line ", grep("^# Forty", old)) %in% report)
+  expect_no_error(parse(text = lines))
+})
+
+test_that("a stamp goes after a shebang, and every stamp pair in a header is taken out", {
+  f <- withr::local_tempfile(lines = c("#!/usr/bin/env Rscript", "# a runner", "x <- 1"))
+  src <- withr::local_tempfile(lines = "x <- 1")
+  hvtiRtemplates:::.stamp_r_file(f, "bh-runner.R", src)
+  lines <- readLines(f)
+  expect_identical(lines[[1L]], "#!/usr/bin/env Rscript")
+  expect_identical(hvtiRtemplates:::.read_stamp(lines, r = TRUE)$line, 2L)
+  twice <- append(lines, lines[2:3], after = 4L)
+  s <- hvtiRtemplates:::.strip_r_stamp(twice)
+  expect_identical(s$lines, c("#!/usr/bin/env Rscript", "# a runner", "x <- 1"))
+  expect_identical(s$head, lines[2:3])
+  expect_identical(s$kept, c(1L, 4L, 7L))
+})
+
+test_that("a runner whose code is current is left as it is, stamped or not, whatever the install", {
+  install <- function(sha) {
+    local_mocked_bindings(.github_spec = function(p) paste0("ehrlinger/hvtiRtemplates@", sha), .env = parent.frame())
+  }
+  install(strrep("a", 40L))
+  job <- add_job("bh", "dead", "hz", root = migration_study_fixture(), open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  before <- readLines(runner)
+  install(strrep("b", 40L))
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_identical(readLines(runner), before)
+  # A runner from before runners were stamped gains no stamp when nothing else would change.
+  writeLines(before[-(1:2)], runner)
+  expect_message(upgrade_job(job, open = FALSE), "already current")
+  expect_identical(readLines(runner), before[-(1:2)])
+  expect_false(dir.exists(file.path(dirname(job), "_archive")))
+})
+
+test_that("after the FINISHED reset, an unstamped runner's report gives the old file's line numbers", {
+  # Found in review of #866: the reset reran the carry without the FINISHED line, so every old line below it was
+  # reported one short. On main since the reset was added.
+  token <- paste0("ED", "IT", ":")
+  tmpl <- c(paste("#", token, "set FINISHED to TRUE once every marker below is worked."), "FINISHED <- FALSE",
+            "if (!FINISHED) stop(\"unfinished\")", "N_BOOT <- 100L", "run(N_BOOT)")
+  old <- c("# set FINISHED to TRUE once every marker below is worked.", "FINISHED <- TRUE",
+           "if (!FINISHED) stop(\"unfinished\")", "# the study's note", "N_BOOT <- 40L", "OLD_KNOB <- 1",
+           "run(N_BOOT, OLD_KNOB)")
+  dir <- withr::local_tempdir()
+  staged <- file.path(dir, "new.runner.R")
+  runner <- file.path(dir, "job.runner.R")
+  writeLines(tmpl, staged)
+  writeLines(old, runner)
+  r <- .upgrade_runner(runner, staged, runner)
+  expect_identical(r$u$reset, "FINISHED")
+  report <- .runner_report(r, file.path(dir, "old"), dir)
+  expect_true("- `OLD_KNOB`, old line 6" %in% report)
+  expect_true("- `N_BOOT`, old line 4" %in% report)
 })

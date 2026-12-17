@@ -252,7 +252,13 @@ test_that("a job the converter cannot read still gets its runner, exactly as sca
   job <- suppressMessages(migrate_job(path, "dead", "screen", prefix = "bc", root = root))
   runner <- sub("[.]qmd$", ".runner.R", job)
   expect_true(file.exists(runner))
-  expect_identical(readLines(runner), readLines(.runner_template("bc")) |>
+  lines <- readLines(runner)
+  # add_job() stamps the runner on its first two lines, naming the template's runner, the version and its hash.
+  src <- .runner_template("bc")
+  expect_identical(lines[[1L]], paste0("# hvtiRtemplates: bc-runner.R ", utils::packageVersion("hvtiRtemplates"),
+                                       " sha256:", digest::digest(file = src, algo = "sha256")))
+  expect_match(lines[[2L]], "^# hvtiRtemplates-install: (unknown|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{7,40})$")
+  expect_identical(lines[-(1:2)], readLines(src) |>
                      sub(pattern = "^SUBJECT <- .*$", replacement = "SUBJECT <- \"dead\"") |>
                      sub(pattern = "^TYPE    <- .*$", replacement = "TYPE    <- \"screen\""))
 })

@@ -235,6 +235,7 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
       stop("add_job(): failed to write '", runner, "'.", call. = FALSE)
     }
     .set_markers(runner, subject, type)
+    .stamp_r_file(runner, basename(runner_src), runner_src)
   }
   .install_provenance_hooks(root)
   ok <- TRUE
@@ -388,13 +389,47 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 }
 
 # "unknown" for an install that recorded no commit: a local source or tarball.
-.install_stamp <- function(spec = .github_spec("hvtiRtemplates")) {
+# `r` writes the line as an R comment, for a runner or a study's vars.R.
+.install_stamp <- function(spec = .github_spec("hvtiRtemplates"), r = FALSE) {
+  if (r) return(paste0("# hvtiRtemplates-install: ", if (is.na(spec)) "unknown" else spec))
   paste0("<!-- hvtiRtemplates-install: ", if (is.na(spec)) "unknown" else spec, " -->")
 }
 
-.job_stamp <- function(template, source) {
-  paste0("<!-- hvtiRtemplates: ", template, " ", utils::packageVersion("hvtiRtemplates"),
-         " sha256:", digest::digest(file = source, algo = "sha256"), " -->")
+.job_stamp <- function(template, source, r = FALSE) {
+  body <- paste0("hvtiRtemplates: ", template, " ", utils::packageVersion("hvtiRtemplates"),
+                 " sha256:", digest::digest(file = source, algo = "sha256"))
+  if (r) paste0("# ", body) else paste0("<!-- ", body, " -->")
+}
+
+# An R file add_job() or add_vars() copied into a study, a runner or vars.R,
+# stamped as a job is, on R comment lines at its top: `name` is the source's
+# file name, which the archive of template texts indexes it by, and the hash is
+# the source's, before the set markers were filled in.
+.stamp_r_file <- function(path, name, source) {
+  writeLines(.with_r_stamp(c(.job_stamp(name, source, r = TRUE), .install_stamp(r = TRUE)), readLines(path, warn = FALSE)),
+             path)
+}
+
+# `lines` with the stamp lines `head` at the top, after a shebang, which must stay first.
+.with_r_stamp <- function(head, lines) {
+  if (length(lines) && startsWith(lines[[1L]], "#!")) c(lines[[1L]], head, lines[-1L]) else c(head, lines)
+}
+
+# An R file's lines without its stamp and install line: list(lines, head, kept),
+# `head` the first stamp's lines and `kept` the original line of each line left.
+# A second stamp, as a copy pasted into the file's header would make, goes too.
+.strip_r_stamp <- function(lines) {
+  kept <- seq_along(lines)
+  head <- NULL
+  repeat {
+    left <- lines[kept]
+    stamp <- .read_stamp(left, r = TRUE)
+    if (is.null(stamp)) break
+    out <- c(stamp$line, .read_install(left, r = TRUE)$line)
+    if (is.null(head)) head <- left[out]
+    kept <- kept[-out]
+  }
+  list(lines = lines[kept], head = if (is.null(head)) character() else head, kept = kept)
 }
 
 .stamp_lines <- function(txt, stamp) {
@@ -404,12 +439,19 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 }
 
 # A job's stamp as list(line, template, version, sha256), sha256 NA for a stamp
-# written before 1.5.0; NULL for a job with none.
-.read_stamp <- function(lines) {
-  at <- grep("^<!-- hvtiRtemplates: [^ ]+ [0-9.]+( sha256:[0-9a-f]{64})? -->$", lines)
+# written before 1.5.0; NULL for a job with none. With `r`, an R file's stamp,
+# read only from the comment lines above its first code, and named by a plain
+# file name, as .stamp_r_file() writes it.
+.read_stamp <- function(lines, r = FALSE) {
+  pattern <- if (r) {
+    "^# hvtiRtemplates: ([A-Za-z0-9_][A-Za-z0-9_.-]*) ([0-9.]+)( sha256:([0-9a-f]{64}))?$"
+  } else {
+    "^<!-- hvtiRtemplates: ([^ ]+) ([0-9.]+)( sha256:([0-9a-f]{64}))? -->$"
+  }
+  at <- grep(pattern, lines)
+  if (r) at <- at[at < c(which(!grepl("^\\s*(#.*)?$", lines)), length(lines) + 1L)[[1L]]]
   if (!length(at)) return(NULL)
-  f <- regmatches(lines[[at[[1L]]]], regexec("^<!-- hvtiRtemplates: ([^ ]+) ([0-9.]+)( sha256:([0-9a-f]{64}))? -->$",
-                                             lines[[at[[1L]]]]))[[1L]]
+  f <- regmatches(lines[[at[[1L]]]], regexec(pattern, lines[[at[[1L]]]]))[[1L]]
   list(line = at[[1L]], template = f[[2L]], version = f[[3L]], sha256 = if (nzchar(f[[5L]])) f[[5L]] else NA_character_)
 }
 
@@ -417,11 +459,12 @@ add_job <- function(prefix, subject, type, root = NULL, qualifier = NULL, dir, o
 # sha NA when the install recorded no commit; NULL for a job with none, as for
 # every job scaffolded before the install line existed. Only the line under the stamp is
 # read, so a copy elsewhere in the job, in prose or a chunk, is not taken for it.
-.read_install <- function(lines) {
-  stamp <- .read_stamp(lines)
+.read_install <- function(lines, r = FALSE) {
+  stamp <- .read_stamp(lines, r)
   if (is.null(stamp) || stamp$line >= length(lines)) return(NULL)
   name <- "[A-Za-z0-9_][A-Za-z0-9_.-]*"
-  pattern <- paste0("^<!-- hvtiRtemplates-install: (unknown|(", name, "/", name, ")@([0-9a-f]{7,40})) -->$")
+  pattern <- paste0(if (r) "^# " else "^<!-- ", "hvtiRtemplates-install: (unknown|(", name, "/", name,
+                    ")@([0-9a-f]{7,40}))", if (r) "$" else " -->$")
   at <- stamp$line + 1L
   if (!grepl(pattern, lines[[at]])) return(NULL)
   f <- regmatches(lines[[at]], regexec(pattern, lines[[at]]))[[1L]]

@@ -55,8 +55,10 @@ commits <- do.call(.history_walk, c(
 cache <- list()
 states <- lapply(commits, function(commit) {
   version <- sub("^Version:\\s*", "", grep("^Version:", git("show", paste0(commit, ":DESCRIPTION")), value = TRUE))
-  tree <- git("ls-tree", "-r", commit, "inst/templates")
-  tree <- tree[grepl("[.]qmd$", tree)]
+  # The templates, and the R files add_job() and add_vars() copy into a study for editing, which upgrade_job()
+  # merges as it merges a job.
+  tree <- git("ls-tree", "-r", commit, "inst/templates", "inst/runners", "inst/study")
+  tree <- tree[grepl("\tinst/templates/.*[.]qmd$|\tinst/runners/[^/]+-runner[.]R$|\tinst/study/vars[.]R$", tree)]
   ids <- sub("^\\S+ blob (\\S+)\t.*$", "\\1", tree)
   paths <- sub("^[^\t]+\t", "", tree)
   files <- lapply(ids, function(id) {
