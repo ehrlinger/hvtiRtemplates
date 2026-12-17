@@ -561,11 +561,12 @@ sid_metrics$objective <- sid_metrics$objective / sid_metrics$objective[1]
 The elbow is the PAM objective, the mean distance from each patient to its
 medoid (under `"hclust"`, the tree's height at K), relative to one cluster. It
 always falls as K grows; K is chosen where the fall levels off, which is read
-by eye and stated as a judgment. The average silhouette compares each
-patient's distance to its own cluster with its distance to the nearest other:
-near 1 is well separated, near 0 is on a boundary. Its maximum is one
-suggestion, not a rule. Neither says whether the clusters mean anything
-clinically.
+by eye and stated as a judgment. A patient's silhouette width compares its
+distance to its own cluster with its distance to the nearest other: near 1 is
+well separated, near 0 is on a boundary. The plot shows the mean of those
+widths at each K, and a mean near 0 can come from positive and negative widths
+offsetting each other. Its maximum is one suggestion, not a rule. Neither says
+whether the clusters mean anything clinically.
 
 ```{r}
 #| label: fig-metrics

@@ -326,9 +326,10 @@ cat("Patients:", length(.ids), " K:", K, " Reported groups:", toString(sort(uniq
 
 The refits must see exactly the values the reported forest saw: sid-fit's
 patients, matched by ID digest, with the missing values filled from sid-fit's
-own imputations, never imputed again. With `M > 1` every refit averages M
-forests on the same M completed datasets, so the refits vary the forests'
-seeds alone. The job stops if the data changed.
+own imputations, never imputed again. With `M > 1` every refit grows one
+forest on each of the M completed datasets, takes each forest's distance
+matrix and averages the M matrices before clustering; no forest is averaged.
+The refits vary the forests' seeds alone. The job stops if the data changed.
 
 ```{r}
 #| label: refit-data
@@ -833,11 +834,13 @@ if (is.null(.lost)) cat("Every group was matched in every refit.\n") else knitr:
 
 ## Co-association
 
-The share of refits in which each pair of patients is in one cluster at K.
-It needs no labels, so it shows the structure without any matching rule. A
-dark block on the diagonal is a group the refits keep together; shading off
-the diagonal shows which groups exchange patients. PAC, the proportion of
-ambiguous clustering, printed below, is low when most pairs are almost always
+The share of refits in which each pair of patients is in one cluster at K. It
+needs no labels, so it shows the structure without any matching rule. A dark
+block on the diagonal is a group the refits keep together; shading off the
+diagonal shows which groups exchange patients. PAC, the proportion of
+ambiguous clustering, printed below, is the share of pairs whose
+co-association falls strictly between the two `PAC_BAND` cutoffs; with the
+default band, 10% and 90%, it is low when most pairs are almost always
 together or almost always apart.
 
 ```{r}
