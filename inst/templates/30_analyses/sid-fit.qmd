@@ -30,10 +30,9 @@ format:
 
 This job builds the dissimilarity that `sid-clusters` turns into clusters.
 SID clustering (Mantero and Ishwaran, 2021) is unsupervised: there is no
-outcome. It stretches the clustering variables into staggered copies and
-their pairwise interactions, grows a multivariate random forest predicting
-the one from the other, and measures how often two patients fall in the same
-terminal nodes. Two patients the forest cannot tell apart are close.
+outcome. It grows a random forest from the clustering variables and measures how
+close two patients' terminal nodes sit across the trees. Two patients the
+forest cannot tell apart are close.
 
 The forest needs complete data, so the job first drops variables that are
 mostly missing and fills the rest with one imputation, unless the data
@@ -304,14 +303,11 @@ knitr::kable(data.frame(variable = names(.miss), missing = sprintf("%.1f%%", 100
 
 ## Imputation
 
-The forest needs complete data. Each imputation fills the missing values
-once, by predictive mean matching (`"mice"`) or by randomForestSRC's forest
-imputation (`"forest"`). With one imputation the filled values are treated as
-known, so the cluster boundaries are conditional on one draw; with several,
-the forests' distances are averaged below. Either way, nothing later describes
-the clusters with imputed values. With `IMPUTE = "none"` this job imputes
-nothing: the data must be complete as supplied, for example imputed upstream,
-and the job stops if they are not.
+The forest needs complete data. With one imputation the filled values are
+treated as known, so the cluster boundaries are conditional on one draw; with
+several, the forests' distances are averaged below. With `IMPUTE = "none"` this
+job imputes nothing: the data must be complete as supplied, for example imputed
+upstream, and the job stops if they are not.
 
 ```{r}
 #| label: impute
