@@ -48,6 +48,10 @@ Instability that survives averaging over many seeds belongs to the data, not
 the draw. A bootstrap of patients is the next layer, and analyst choices (K,
 the variables, the imputation) are covered by sensitivity analyses.
 
+**More.** The package site's article on SID clustering says how to read the adjusted Rand index, each group's
+Jaccard index, the co-association matrix and PAC, the patient subsamples and the `DROP_VARS` comparison:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
+
 This template is **in flight**: one study has run its shape end to end.
 
 <!-- The two values below are written by add_job() from the subject/type it

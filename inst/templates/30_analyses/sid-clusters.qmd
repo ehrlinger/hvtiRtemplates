@@ -41,6 +41,11 @@ so a later job reads them with `JOIN`: a `dc-tables` job to describe the
 clusters, a `vp-fit` job with the cluster as its outcome to ask which
 variables separate them.
 
+**More.** The package site's article on SID clustering steps through the distance, medoids and the choice of K on a
+worked example, and says how to read the elbow, the silhouette, the letters carried across K, the lineage table and a
+`REFERENCE` match:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
+
 This template is **in flight**: no study has yet run it end to end.
 
 <!-- The two values below are written by add_job() from the subject/type it
