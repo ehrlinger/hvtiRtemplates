@@ -560,7 +560,7 @@ test_that("ALT_COLLAPSE and ALT_K are checked before any refit grows", {
   expect_length(list.files(env$CACHE_DIR, "^sid-stability-"), 0L)
 })
 
-test_that("SIZE_FREE_N refits size-free inputs and compares each with its twin", {
+test_that("SIZE_FREE_N refits size-adjusted inputs and compares each with its twin", {
   skip_on_cran()
   d <- sid_data()
   withr::with_seed(7, d$size <- exp(stats::rnorm(nrow(d), 0, 0.3)))
@@ -573,11 +573,11 @@ test_that("SIZE_FREE_N refits size-free inputs and compares each with its twin",
   expect_identical(env$sf_seeds, env$seeds[1:2])
   expect_identical(names(env$refits_sf), as.character(env$seeds[1:2]))
   expect_true(all(file.exists(file.path(env$CACHE_DIR, sprintf("sid-stability-sizefree-%d.rds", env$sf_seeds)))))
-  # The size-free input no longer tracks body size; the others are untouched.
+  # The adjusted input is uncorrelated with log body size; the others are untouched.
   sf <- env$x_sf[[1L]]
   expect_lt(abs(stats::cor(sf$a, log(env$cohort$size))), 1e-8)
   expect_identical(sf$b, env$x_m[[1L]]$b)
-  expect_setequal(unique(env$.sf_out$inputs), c("as they are", "size-free"))
+  expect_setequal(unique(env$.sf_out$inputs), c("as they are", "size-adjusted"))
   expect_true(all(env$.sf_out$k == 4L))
   expect_true(all(c(env$.e_tw, env$.e_sf) >= 0 & c(env$.e_tw, env$.e_sf) <= 1))
   out <- readRDS(env$set_path("estimates", "sid-stability.rds"))
@@ -676,4 +676,48 @@ test_that("mice's logged-events warnings are muffled and reported as one line, t
   # A second render reads the imputation from its cache, and still counts its events.
   again <- utils::capture.output(sid_stability_after(env, choices))
   expect_identical(grep("^mice logged events", again, value = TRUE), grep("^mice logged events", out, value = TRUE))
+})
+
+test_that("an ALT_COLLAPSE group named for one of its own letters keeps both rows in the imputation report (#880)", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  at_k <- sort(unique(env$sid_letters$C3))
+  alt <- stats::setNames(list(at_k[1:2]), at_k[1])
+  sid_stability_after(env, utils::modifyList(sid_stability_choices, list(ALT_COLLAPSE = alt, IMPUTE_N = 1)))
+  merged <- paste0(at_k[1], " (alternative)")
+  for (who in c("sid-fit's", "new")) {
+    lev <- env$.imp_out$level[env$.imp_out$imputation == who]
+    expect_setequal(lev, c(at_k, merged))
+  }
+  saved <- readRDS(file.path(env$.root, hvtiRtemplates:::.run_state$exhibits[["tbl-impute"]]$file))
+  expect_true(all(c(at_k[1], merged) %in% saved$level))
+  expect_identical(sum(saved$level == merged), 2L)
+})
+
+test_that("SIZE_VAR must be finite and must vary, checked before any refit grows (#880)", {
+  skip_on_cran()
+  d <- sid_data()
+  d$a <- exp(d$a)
+  d$size_inf <- c(Inf, rep(1.5, nrow(d) - 1L))
+  d$size_flat <- 1.5
+  env <- sid_fit_first(d)
+  sid_clusters_after(env)
+  run <- function(v) {
+    sid_stability_after(env, utils::modifyList(sid_stability_choices,
+                                               list(SIZE_FREE_N = 2, SIZE_VAR = v, SIZE_FREE_VARS = "a")))
+  }
+  expect_error(run("size_inf"), "SIZE_VAR must name a numeric cohort column, finite and positive")
+  expect_error(run("size_flat"), "SIZE_VAR does not vary")
+  expect_length(list.files(env$CACHE_DIR, "^sid-stability-"), 0L)
+})
+
+test_that("IMPUTE_SEED_OFFSET must give seeds within R's integer range (#880)", {
+  skip_on_cran()
+  env <- sid_fit_first()
+  sid_clusters_after(env)
+  run <- function(o) sid_stability_after(env, utils::modifyList(sid_stability_choices, list(IMPUTE_N = 1, IMPUTE_SEED_OFFSET = o)))
+  expect_error(run(Inf), "IMPUTE_SEED_OFFSET must be a whole number")
+  expect_error(run(.Machine$integer.max), "past R's largest integer")
+  expect_length(list.files(env$CACHE_DIR, "^sid-stability-"), 0L)
 })
