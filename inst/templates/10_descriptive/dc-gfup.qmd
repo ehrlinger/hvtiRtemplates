@@ -790,17 +790,37 @@ potential_table <- if (figure_drawn) do.call(rbind, .potential_rows)
 # A row of the follow-up and GROUP tables prints its own n, the patients with that interval, and its minimum,
 # maximum and percentiles are theirs alone; a group of many patients with few intervals shows those few patients'
 # own values. So each row is checked by the n it prints, not the size of its group. The missing, negative and zero
-# counts, here and in the window table, are left unchecked: they count patients with a data defect and print no
-# value, and a minimum one of them sits beside is under the extremes check already.
+# counts each row prints are patients with a data defect, and a count that small narrows a reader to the few behind
+# it, so they are checked as counts too, per interval and column, as the window table's counts are below.
 .thin_rows <- function(n, rows) {
   lapply(seq_along(n), function(i) hvtiRtemplates:::.identifiability_counts(n[[i]], rows[[i]], check = "quantile"))
 }
-.followup_rows <- .thin_rows(followup_table$n, paste0(followup_table$interval, ", ", followup_table$patients))
+.defect_counts <- function(tab, cols, suffix = "") {
+  unlist(lapply(unique(tab$interval), function(v) {
+    lapply(intersect(cols, names(tab)), function(col) {
+      hvtiRtemplates:::.identifiability_counts(tab[[col]][tab$interval == v], paste0(v, ", ", col, suffix),
+                                               check = "count")
+    })
+  }), recursive = FALSE)
+}
+.followup_rows <- c(.thin_rows(followup_table$n, paste0(followup_table$interval, ", ", followup_table$patients)),
+                    .defect_counts(followup_table, c("missing", "negative", "zero")))
 .groups <- if (!is.null(GROUP)) {
   .gd <- dc_data
   .gd[[GROUP]] <- group_values
   do.call(rbind, c(list(hvtiRtemplates:::.identifiability_check(.gd, by = GROUP, extremes = FOLLOWUP, within = GROUP)),
-                   .thin_rows(group_table$n, paste0(group_table$interval, ", ", GROUP, ": ", group_table[[2L]]))))
+                   .thin_rows(group_table$n, paste0(group_table$interval, ", ", GROUP, ": ", group_table[[2L]])),
+                   .defect_counts(group_table, "missing", paste0(" by ", GROUP))))
+}
+# The window table prints the cohort's patients and how many have no operation year, an unchecked origin or an
+# operation before the origin: counts of patients, checked as counts.
+.window_counts <- if (figure_drawn) {
+  .counted <- list(patients = fp$meta$n_obs, `operation year missing` = fp$meta$n_opyrs_missing,
+                   `origin not checked (no operation date)` = .unchecked,
+                   `operation before origin` = fp$meta$n_opyrs_negative)
+  lapply(names(.counted), function(nm) {
+    hvtiRtemplates:::.identifiability_counts(.counted[[nm]], paste0("window table: ", nm), check = "count")
+  })
 }
 # The window table prints the first and last operation as dates, and each is one patient's. The table keeps them, as
 # the span the figures' x-axis covers, and they are flagged here as the dates they are.
@@ -817,7 +837,7 @@ potential_table <- if (figure_drawn) do.call(rbind, .potential_rows)
 }
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  .followup_rows, list(.groups), .positions, unlist(.facets, recursive = FALSE),
+  .followup_rows, list(.groups), .window_counts, .positions, unlist(.facets, recursive = FALSE),
   list(.window, .close, .echo_close, .past_close, .potential_checks)
 ))))
 ```

@@ -560,7 +560,8 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
                          echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL,
-                         close_date = fp$meta$close_date, followup_table = no_followup_rows, .potential_checks = NULL))
+                         close_date = fp$meta$close_date, followup_table = no_followup_rows, .potential_checks = NULL,
+                         .unchecked = NULL))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -677,7 +678,7 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
                        echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date,
-                       followup_table = no_followup_rows, .potential_checks = NULL))
+                       followup_table = no_followup_rows, .potential_checks = NULL, .unchecked = NULL))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
@@ -952,7 +953,8 @@ test_that("a follow-up table row is checked by the n it prints, so an Event row 
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = NULL,
                          echo_data = NULL, CLOSE_DATE = as.Date("2030-01-01"), GROUP = NULL,
-                         close_date = as.Date("2030-01-01"), followup_table = followup_table, .potential_checks = NULL))
+                         close_date = as.Date("2030-01-01"), followup_table = followup_table, .potential_checks = NULL,
+                         .unchecked = NULL))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   out <- run(rows)
@@ -961,4 +963,51 @@ test_that("a follow-up table row is checked by the n it prints, so an Event row 
   expect_false(grepl("iv_dead, Censored", out, fixed = TRUE))
   rows$n[[2L]] <- 0L
   expect_false(grepl("iv_dead, Event", run(rows), fixed = TRUE))
+})
+
+# The identifiability chunk over the outlying-echo cohort, with the follow-up table, GROUP and window meta given.
+defect_notice <- function(followup_table, group_table = NULL, meta = list()) {
+  fx <- outlying_echo()
+  fp <- echo_panels(fx, NULL)
+  fp$meta[names(meta)] <- meta
+  group <- if (!is.null(group_table)) "arm"
+  if (!is.null(group)) fx$d$arm <- "A"
+  env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
+                       EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = NULL,
+                       echo_data = NULL, CLOSE_DATE = as.Date("2030-01-01"), GROUP = group,
+                       close_date = as.Date("2030-01-01"), followup_table = followup_table, .potential_checks = NULL,
+                       .unchecked = NULL, group_table = group_table, group_values = factor(rep("A", nrow(fx$d))),
+                       group_panels = list()))
+  paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
+}
+
+test_that("each follow-up table row's missing, negative and zero counts are checked as counts", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  rows <- data.frame(interval = "iv_dead", patients = c("All patients", "Event", "Censored"), n = c(40L, 20L, 20L),
+                     missing = 0L, negative = c(2L, 2L, 0L), zero = c(0L, 0L, 7L))
+  out <- defect_notice(rows)
+  expect_match(out, "2 of the counts in `iv_dead, negative` are under 5", fixed = TRUE)
+  expect_false(grepl("`iv_dead, zero`", out, fixed = TRUE))
+  expect_false(grepl("`iv_dead, missing`", out, fixed = TRUE))
+  rows$negative <- 0L
+  expect_false(grepl("iv_dead, negative", defect_notice(rows), fixed = TRUE))
+})
+
+test_that("a GROUP table row's missing count is checked as a count", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  rows <- data.frame(interval = "iv_dead", patients = "All patients", n = 40L, missing = 0L, negative = 0L, zero = 0L)
+  groups <- data.frame(interval = "iv_dead", arm = "A", n = 39L, missing = 1L)
+  out <- defect_notice(rows, groups)
+  expect_match(out, "1 of the counts in `iv_dead, missing by arm` is under 5", fixed = TRUE)
+  groups$missing <- 0L
+  expect_false(grepl("missing by arm", defect_notice(rows, groups), fixed = TRUE))
+})
+
+test_that("the window table's patient counts are checked as counts", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  rows <- data.frame(interval = "iv_dead", patients = "All patients", n = 40L, missing = 0L, negative = 0L, zero = 0L)
+  out <- defect_notice(rows, meta = list(n_opyrs_missing = 3L, n_opyrs_negative = 0L))
+  expect_match(out, "1 of the counts in `window table: operation year missing` is under 5", fixed = TRUE)
+  expect_false(grepl("window table: operation before origin", out, fixed = TRUE))
+  expect_false(grepl("window table: patients", out, fixed = TRUE))
 })
