@@ -102,8 +102,9 @@ filename.
 
 The job carries a stamp, an HTML comment under its front matter naming
 the template, the package version and a hash of the template's text, with
-the commit the package was installed from on the line below (\code{unknown} for a
-local source or tarball). \code{\link[=upgrade_job]{upgrade_job()}} finds the text the job was copied
+the commit the package was installed from on the line below (\code{unknown} for an
+install not from GitHub, such as a local source, a tarball or a package
+repository). \code{\link[=upgrade_job]{upgrade_job()}} finds the text the job was copied
 from by it, so leave both lines in place.
 
 Scaffolding also installs the study's Quarto provenance hooks. Existing

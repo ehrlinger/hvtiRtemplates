@@ -252,7 +252,8 @@ hvtiRtables::hv_correlation_table(
 The SAS `proc means` and `proc univariate` calls become `proc_means()`. The R
 job reports follow-up distributions overall, by vital status, and among
 survivors. It deliberately omits the patient-level listing: a rendered report
-should answer the completeness question without exposing an identifier.
+should answer the completeness question without exposing an identifier. When
+`ECHO_TIME` names an echo interval, an echo follow-up section follows.
 
 ```sas
 proc means data=built n mean std min max;

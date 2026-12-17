@@ -359,9 +359,9 @@ short report, `run_job()` for a long one, and `submit_job()` for a runner.
 one.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
 their templates, and `hm`'s in 1.7.0. Since 1.7.4, `upgrade_job()` on such a job
 writes the template's runner beside it, as `add_job()` would, with `SUBJECT` and
-`TYPE` set; its report's Runner section says so, and its `EDIT:` markers are worked
-as for a new runner. `add_job()` refuses to overwrite the existing job, so with an
-install older than 1.7.4 copy the runner by hand, from the study's folder for that job:
+`TYPE` set; its report's Runner section says so; work its `EDIT:` markers as for a
+new runner. With an install older than 1.7.4, which adds no runner, and as `add_job()`
+refuses to overwrite the job, copy the runner by hand, from the study's folder for that job:
 
 ```r
 file.copy(system.file("runners", "hm-runner.R", package = "hvtiRtemplates"),
