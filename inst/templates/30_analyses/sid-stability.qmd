@@ -42,7 +42,7 @@ repeats the refits without the named clustering variables, the check a
 reviewer asks for when a variable might build the groups it is then used to
 describe. Four more checks are optional and off by default: another grouping
 of the clusters at K (`ALT_COLLAPSE`) or at another K (`ALT_K`), measured on
-the same refits; refits with inputs indexed to body size made size-free
+the same refits; refits with inputs indexed to body size adjusted for it
 (`SIZE_FREE_N`); and refits on new imputations (`IMPUTE_N`).
 
 **What this does not cover.** By default the patients are not resampled and
@@ -171,26 +171,29 @@ ALT_K <- NULL
 # sid-clusters drew. Used only when ALT_K is set.
 ALT_K_K <- NULL
 
-# EDIT: optionally, the number of size-free refits. The first SIZE_FREE_N refit
-# seeds are grown again with each SIZE_FREE_VARS input replaced by its residual
-# from log(x) ~ log(SIZE_VAR), so each has a twin among the refits that differs
-# only in body size. Use it when inputs indexed to body size might build a
-# group of small or large patients. Each costs about as much as a refit, and
+# EDIT: optionally, the number of size-adjusted refits. The first SIZE_FREE_N
+# refit seeds are grown again with each SIZE_FREE_VARS input replaced by its
+# residual from a linear fit of log(x) on log(SIZE_VAR), so each has a twin
+# among the refits that differs only in that adjustment. It removes a straight-
+# line association on the log scale from those inputs, not every trace of size:
+# read the result as sensitivity to the adjustment. Use it when inputs indexed
+# to body size might build a group of small or large patients. Each costs
+# about as much as a refit, and
 # SIZE_FREE_N cannot exceed REPEATS. 0 runs none. After changing SIZE_VAR or
 # SIZE_FREE_VARS, set REFIT <- TRUE, as for DROP_VARS.
 SIZE_FREE_N <- 0
 
-# EDIT: the body-size column the size-free refits remove, such as body surface
-# area at the measurement. It must be positive for every patient, and need not
-# be a clustering variable.
+# EDIT: the body-size column the size-adjusted refits regress on, such as body
+# surface area at the measurement. It must be finite, positive for every
+# patient and not constant, and need not be a clustering variable.
 SIZE_VAR <- NULL
 
-# EDIT: the clustering variables made size-free, such as the measurements the
+# EDIT: the clustering variables to adjust for size, such as the measurements the
 # build indexed to body size. Each must be numeric and never negative; a zero
 # (a defect that is absent) stays below every positive value, keeping its order.
 SIZE_FREE_VARS <- NULL
 
-# EDIT: the K at which the size-free refits are measured, one of the K
+# EDIT: the K at which the size-adjusted refits are measured, one of the K
 # sid-clusters drew, such as the K where a group of small patients splits off.
 # NULL measures them at K.
 SIZE_FREE_K <- NULL
@@ -533,18 +536,20 @@ if (!is.null(ALT_K)) {
 if (!.whole(SIZE_FREE_N)) stop("SIZE_FREE_N must be 0 or a whole number.", call. = FALSE)
 size_free_k <- if (is.null(SIZE_FREE_K)) K else SIZE_FREE_K
 if (SIZE_FREE_N > 0) {
-  if (SIZE_FREE_N > REPEATS) stop("SIZE_FREE_N cannot exceed REPEATS: each size-free refit needs its twin.", call. = FALSE)
+  if (SIZE_FREE_N > REPEATS) stop("SIZE_FREE_N cannot exceed REPEATS: each size-adjusted refit needs its twin.", call. = FALSE)
   if (!.whole(size_free_k) || !size_free_k %in% .k_range) {
     stop("SIZE_FREE_K must be NULL or one of the K sid-clusters drew: ", toString(.k_range), ".", call. = FALSE)
   }
   if (!is.character(SIZE_VAR) || length(SIZE_VAR) != 1L) stop("SIZE_FREE_N > 0 needs SIZE_VAR, one column name.", call. = FALSE)
   SIZE_VAR <- tolower(SIZE_VAR)
   .size <- cohort[[SIZE_VAR]]
-  if (!is.numeric(.size) || anyNA(.size) || any(.size <= 0)) {
-    stop("SIZE_VAR must name a numeric cohort column, positive for every patient: ", SIZE_VAR, call. = FALSE)
+  if (!is.numeric(.size) || !all(is.finite(.size)) || any(.size <= 0)) {
+    stop("SIZE_VAR must name a numeric cohort column, finite and positive for every patient: ", SIZE_VAR, call. = FALSE)
   }
+  # A constant size leaves nothing to regress on, and its eta-squared would be 0/0.
+  if (!(stats::var(log(.size)) > 0)) stop("SIZE_VAR does not vary across the patients: ", SIZE_VAR, call. = FALSE)
   if (!is.character(SIZE_FREE_VARS) || !length(SIZE_FREE_VARS)) {
-    stop("SIZE_FREE_N > 0 needs SIZE_FREE_VARS, the clustering variables to make size-free.", call. = FALSE)
+    stop("SIZE_FREE_N > 0 needs SIZE_FREE_VARS, the clustering variables to adjust for size.", call. = FALSE)
   }
   SIZE_FREE_VARS <- tolower(SIZE_FREE_VARS)
   .bad <- setdiff(SIZE_FREE_VARS, sid$vars)
@@ -571,7 +576,14 @@ if (IMPUTE_N > 0) {
   if (identical(.s$impute, "mice") && is.null(.s$mice_maxit)) {
     stop("sid.rds records no MICE_MAXIT, so its mice call cannot be repeated. Render sid-fit again.", call. = FALSE)
   }
-  if (!.whole(IMPUTE_SEED_OFFSET)) stop("IMPUTE_SEED_OFFSET must be 0 or a whole number.", call. = FALSE)
+  # .whole() alone accepts Inf, and an offset near the top of R's integers overflows to NA on the first seed.
+  if (!.whole(IMPUTE_SEED_OFFSET) || !is.finite(IMPUTE_SEED_OFFSET)) {
+    stop("IMPUTE_SEED_OFFSET must be a whole number, 0 or more.", call. = FALSE)
+  }
+  if (IMPUTE_SEED_OFFSET + IMPUTE_N * M > .Machine$integer.max) {
+    stop("IMPUTE_SEED_OFFSET puts the new imputations' seeds past R's largest integer, ", .Machine$integer.max,
+         ". Lower it.", call. = FALSE)
+  }
   # Draw j's imputation m, as sid-fit seeds its imputation m SEED + m - 1.
   imp_seeds <- matrix(as.integer(IMPUTE_SEED_OFFSET) + seq_len(IMPUTE_N * M), IMPUTE_N, M, byrow = TRUE)
   .clash <- intersect(imp_seeds, .s$seed + seq_len(M) - 1L)
@@ -823,12 +835,12 @@ hvtiRtemplates:::.save_exhibit(list(refits = REPEATS, ari_median = stats::median
 } else {
   ""
 }
-# The size-free refits and new imputations are named too, when they ran, for the same reason.
+# The size-adjusted refits and new imputations are named too, when they ran, for the same reason.
 .extra_methods <- paste0(
   if (SIZE_FREE_N > 0) {
-    sprintf(paste(" Stability to body size was assessed by growing %d refits again with %d inputs replaced by their",
-                  "residuals from a regression of their logarithm on the logarithm of %s, each compared with the refit",
-                  "from the same seed."), SIZE_FREE_N, length(SIZE_FREE_VARS), SIZE_VAR)
+    sprintf(paste(" Sensitivity to adjustment for body size was assessed by growing %d refits again with %d inputs",
+                  "replaced by their residuals from a linear regression of their logarithm on the logarithm of %s, each",
+                  "compared with the refit from the same seed."), SIZE_FREE_N, length(SIZE_FREE_VARS), SIZE_VAR)
   },
   if (IMPUTE_N > 0) {
     sprintf(paste(" Stability to the imputation was assessed by growing %d refits on new imputations, made as the",
@@ -1307,23 +1319,29 @@ if (!is.null(ALT_K)) {
 }
 ```
 
-## Size-free refits
+## Size-adjusted refits
 
 When some inputs are indexed to body size, a group of small or large patients
-may be made by the indexing rather than by the anatomy. Here the first
+may come from the indexing rather than the anatomy. Here the first
 `SIZE_FREE_N` refit seeds are grown again with every input in `SIZE_FREE_VARS`
-replaced by its residual from log(x) ~ log(`SIZE_VAR`), pooled over all
-patients with no group information, so no input carries body size. Each such
-refit is compared with its twin, the refit from the same seed on the inputs as
-they are. Clusters at `SIZE_FREE_K` are matched to their letters as before. If
-a cluster comes back about as well size-free as in its twins, indexing did not
-make it; if it dissolves size-free, it was at least partly a body-size group.
-The eta-squared is the share of the variance in `SIZE_VAR` that the clusters
-explain. Shown when `SIZE_FREE_N` is above 0.
+replaced by its residual from a linear fit of log(x) on log(`SIZE_VAR`),
+pooled over all patients with no group information. Each such refit is
+compared with its twin, the refit from the same seed on the inputs as they
+are. Clusters at `SIZE_FREE_K` are matched to their letters as before.
+
+The adjustment removes only a straight-line association on the log scale from
+the inputs named. Zeros keep their place below the positive values, a curved
+association stays, and the other clustering variables are untouched, so body
+size can still reach the forest. Read the result as sensitivity to this
+adjustment: a cluster that comes back about as well adjusted as in its twins
+does not depend on it, and one that is lost depends on it, through body size
+or through whatever else the adjustment changed. The eta-squared is the share
+of the variance in `SIZE_VAR` that the clusters explain. Shown when
+`SIZE_FREE_N` is above 0.
 
 ```{r}
 #| label: tbl-size-free
-#| tbl-cap: !expr paste0("Each cluster at K = ", size_free_k, " in the size-free refits and their twins")
+#| tbl-cap: !expr paste0("Each cluster at K = ", size_free_k, " in the size-adjusted refits and their twins")
 #| include: !expr 'SIZE_FREE_N > 0'
 if (SIZE_FREE_N > 0) {
   .lb <- log(cohort[[SIZE_VAR]])
@@ -1342,7 +1360,7 @@ if (SIZE_FREE_N > 0) {
     d
   })
   sf_seeds <- seeds[seq_len(SIZE_FREE_N)]
-  refits_sf <- run_refits(x_sf, "sizefree", "size-free refit", use_seeds = sf_seeds)
+  refits_sf <- run_refits(x_sf, "sizefree", "size-adjusted refit", use_seeds = sf_seeds)
   .l <- letters_at[[as.character(size_free_k)]]
   .lv <- {
     o <- sid_cl$orders[[paste0("pm", size_free_k)]]
@@ -1362,16 +1380,16 @@ if (SIZE_FREE_N > 0) {
   .e_ref <- .eta2(.l)
   .e_tw <- vapply(refits[as.character(sf_seeds)], function(m) .eta2(m[, .pk]), numeric(1))
   .e_sf <- vapply(refits_sf, function(m) .eta2(m[, .pk]), numeric(1))
-  .sf_out <- rbind(cbind(.tw, inputs = "as they are"), cbind(.sf, inputs = "size-free"))
+  .sf_out <- rbind(cbind(.tw, inputs = "as they are"), cbind(.sf, inputs = "size-adjusted"))
   hvtiRtemplates:::.save_exhibit(.sf_out, "table", set_path("documents", "sid-stability-size-free.rds"))
-  cat("Size-free refits: ", SIZE_FREE_N, " (seeds ", toString(sf_seeds), "), K = ", size_free_k, ", ",
-      length(SIZE_FREE_VARS), " inputs made free of ", SIZE_VAR, ". Eta-squared of ", SIZE_VAR,
+  cat("Size-adjusted refits: ", SIZE_FREE_N, " (seeds ", toString(sf_seeds), "), K = ", size_free_k, ", ",
+      length(SIZE_FREE_VARS), " inputs adjusted for ", SIZE_VAR, ". Eta-squared of ", SIZE_VAR,
       " across the clusters: reported ", sprintf("%.3f", .e_ref), "; twins, median (range) ", stab_q(.e_tw, 3),
-      "; size-free ", stab_q(.e_sf, 3), ".\n\n", sep = "")
+      "; size-adjusted ", stab_q(.e_sf, 3), ".\n\n", sep = "")
   .a <- stab_jac_show(.tw)
   .b <- stab_jac_show(.sf)
   knitr::kable(cbind(.a[, 1:2], stats::setNames(.a[, 3:4], c("As they are: Jaccard", "As they are: found in")),
-                     stats::setNames(.b[, 3:4], c("Size-free: Jaccard", "Size-free: found in"))),
+                     stats::setNames(.b[, 3:4], c("Size-adjusted: Jaccard", "Size-adjusted: found in"))),
                row.names = FALSE, align = "l")
 }
 ```
@@ -1467,11 +1485,14 @@ if (IMPUTE_N > 0) {
   .ari_seed <- vapply(seq_len(IMPUTE_N), function(j) {
     stab_ari(.twins[[j]][, .pk], refits[[as.character(seeds[IMPUTE_N + j])]][, .pk])
   }, numeric(1))
-  # The clusters at K, and the alternative grouping when ALT_COLLAPSE sets one.
+  # The clusters at K, and the groups ALT_COLLAPSE makes when it sets them. Those are named apart from the letters,
+  # since a group may be named for one of its own letters and both rows must stay.
   .tabs <- function(lab) {
     out <- stab_jac_tab(summarize_refits(lab, ref_letter, ref_letter), clusters, ref_letter)
     if (!is.null(ALT_COLLAPSE)) {
-      out <- rbind(out, stab_jac_tab(summarize_refits(lab, ref_letter, alt_group), setdiff(alt_levels, clusters), alt_group))
+      alt <- stab_jac_tab(summarize_refits(lab, ref_letter, alt_group), names(ALT_COLLAPSE), alt_group)
+      alt$level <- paste0(alt$level, " (alternative)")
+      out <- rbind(out, alt)
     }
     out
   }
