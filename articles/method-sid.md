@@ -145,13 +145,14 @@ off. The metrics run past `K_RANGE` because an elbow is visible only
 with points on both sides of it. The silhouette maximum is one
 suggestion, not a rule. Leave `K <- NULL` for the first render: the
 sections that need K are skipped and say so. A final render needs K. The
-job hands on two things, and a draft treats them differently. The
-selected solution in `sid-clusters.rds` is NULL, so a `vt` job that
-reads it stops until K is set. The registered assignments, a letter
-column `C<K>` for every K in `K_RANGE`, are still written and
-registered, and they replace the file a `JOIN` job reads: without K,
-`REFERENCE` sets no letters and `COLLAPSE` writes no `G<K>`, so a draft
-rendered after a final one changes what a later `JOIN` job reads.
+job hands on two things, and a draft hands on neither. The selected
+solution in `sid-clusters.rds` is NULL, so a `vt` job that reads it
+stops until K is set. The registered assignments, a letter column `C<K>`
+for every K in `K_RANGE`, are written and registered only when K is set:
+without K, `REFERENCE` sets no letters and `COLLAPSE` writes no `G<K>`,
+so a draft rendered after a final one leaves the registered `C<K>` and
+`G<K>` unchanged, and a draft before any final render registers nothing
+to `JOIN`.
 
 **Letters are names, not ranks.** PAM numbers its clusters arbitrarily.
 At the first K the clusters take letters largest first; at each later K,
