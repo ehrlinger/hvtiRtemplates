@@ -386,10 +386,12 @@ cross-fitted in five folds (fewer in an arm with under 5 patients; each method n
 value out of the score, and each flag's reason names the variables the score is highest on. `"outpro"`
 averages the distance over a patient's nearest patients in the arm, every variable standardized by the arm's
 spread, with its line at `OUTPRO_CUTOFF`. It needs every value, so a patient missing one stops the job; read a
-completed imputation for it. A column that never varies within an arm drops out of that arm's outpro
-distance: a level the arm never shows loses its own column, though a patient with it still differs on the
-other levels' columns, so the score can move. outpro has no flag for an unseen level; impute.ood scores one,
-and the table of eligible patients outside the arm's range lists them. The method article compares the methods and their cutoffs.
+completed imputation for it. A column that never varies within an arm drops out of that arm's outpro distance.
+For a variable of three or more levels, a level the arm never shows loses its own column, though a patient
+with it still differs on the other levels' columns, so the score can move; a two-level variable has one
+column, so a level the arm never shows drops the variable out entirely. outpro has no flag for an unseen
+level; impute.ood scores one, and the table of eligible patients outside the arm's range lists them. The
+method article compares the methods and their cutoffs.
 
 Patients are **flagged, not dropped**. The flags are saved in this job's set, and
 the outcome jobs that read it carry them, so a report can show the effect with and

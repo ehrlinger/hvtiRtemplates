@@ -228,14 +228,15 @@ high. `impute.ood` grows, on one arm, a forest for each eligibility variable tha
 calibrated against the arm's own out-of-bag misses; a patient whose values the arm never sees together scores high
 even when each value alone is common, and a missing value is left out. `outpro` (varPro's `outpro()`) averages the
 distance to a patient's nearest patients in the arm, every variable standardized by the arm's spread; it needs every
-value, so a missing one stops the job. A level the arm never shows loses its own column, which is constant in the
-arm, but a patient with it still differs on the other levels' columns, so the score can move; `outpro` has no flag
-for an unseen level, which `impute.ood` scores and the table of values outside the arm's range lists. The
-isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, or as many as the arm has
-patients if fewer, each by a forest grown on the others, and a judged patient is dealt a fold and scored the same way.
-An isolation forest isolates a patient it was grown on more easily, so an in-sample line would sit too high. Each of
-the three needs at least 3 patients in an arm. Each line is the method's `*_CUTOFF`, a quantile of the arm's own
-scores.
+value, so a missing one stops the job. For a variable of three or more levels, a level the arm never shows loses its
+own column, which is constant in the arm, but a patient with it still differs on the other levels' columns, so the
+score can move; a two-level variable has one column, so a level the arm never shows drops the variable out entirely,
+and `outpro` has no flag for an unseen level, which `impute.ood` scores and the table of values outside the arm's
+range lists. The isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, or as many
+as the arm has patients if fewer, each by a forest grown on the others, and a judged patient is dealt a fold and
+scored the same way. An isolation forest isolates a patient it was grown on more easily, so an in-sample line would
+sit too high. Each of the three needs at least 3 patients in an arm. Each line is the method's `*_CUTOFF`, a quantile
+of the arm's own scores.
 
 **One extreme value can hide in the distance,** which folds every eligibility variable into one number. Eligible
 patients with a value the arm never shows are counted for review; such a value is often a data error or a unit mix-up.
