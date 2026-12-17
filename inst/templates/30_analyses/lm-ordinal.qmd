@@ -21,6 +21,10 @@ format:
 Fits a proportional-odds cumulative-logit model. The complete outcome order is
 declared rather than inferred, and thresholds remain distinct from coefficients.
 
+**More.** The package site's article on the regression templates says what each section of this report shows,
+including the cumulative direction and the proportional-odds test:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html>
+
 ```{r}
 #| label: setup
 #| results: asis
