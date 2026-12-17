@@ -762,7 +762,7 @@ cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(list(
   log-rank, and tests each forest against its own arm out of bag, as a
   calibration. It draws the average expected curve with the spread of the
   patients' predictions and each patient's curve. The test is in `vt.rds` as
-  `oe`. The design is `dev/specs/2026-11-10-hs-oe-test-and-bands-design.md`.
+  `oe`. The method article's `vt-survival_fit` section says what it can and cannot show.
 * **The standardized betas** are one-at-a-time, overlap-weighted associations
   with the estimated effect. They say which characteristics the twins' effect
   tracks, not which cause it. `r .beta_sign` An interval resting on many fewer than `BOOT`
