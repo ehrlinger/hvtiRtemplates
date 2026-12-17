@@ -31,7 +31,7 @@ test_that("the caliper takes its scale from the one choice set, and refuses both
 
 test_that("the template explains each decision it carries (spec 2.5)", {
   txt <- paste(readLines(template_path("cm", "match"), warn = FALSE), collapse = "\n")
-  for (why in c("before any outcome model", "registered", "same question", "pair_id", "two groups",
+  for (why in c("before any outcome model", "registered", "every scored treated patient", "pair_id", "two groups",
                 "Austin", "0.1", "probability scale", "ps_weight() is binary too", "left out of the written set")) {
     expect_match(txt, why, fixed = TRUE, info = why)
   }

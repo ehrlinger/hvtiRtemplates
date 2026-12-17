@@ -8,6 +8,5 @@
   the pairing usually gives a wider interval when the matched variables predict the outcome, and how far Efron and
   Breslow ties can differ; `cm-match` lists `"ATC"` among its estimands, and `lm-propensity_binary` describes
   `SATURATED` as the variables related to the outcome and reads the C-statistic as the model's discrimination,
-  pointing to the score distributions for overlap and the standardized differences for balance. `cm-match`'s
-  `ESTIMAND` comment says that ATT weights describe every scored treated patient and the match only the treated
-  patients the caliper kept. The README lists the virtual-twins method article.
+  pointing to the score distributions for overlap and the standardized differences for balance. The README lists
+  the virtual-twins method article.
