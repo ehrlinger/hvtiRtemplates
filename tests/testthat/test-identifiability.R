@@ -254,7 +254,7 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
               figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL, GROUP = NULL,
               close_date = as.Date(NA),
               followup_table = data.frame(interval = character(), patients = character(), n = integer()),
-              .potential_checks = NULL)
+              .potential_checks = NULL, .unchecked = NULL)
   f <- identifiability_chunk(template_path("dc", "gfup"), env)
   expect_equal(f[["position op, a"]], 2L)
   expect_false("position op, b" %in% names(f))
@@ -279,7 +279,7 @@ test_that("dc-gfup flags the window's dates, and the close date only when it was
               figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL, GROUP = NULL,
               close_date = as.Date("2004-07-08"),
               followup_table = data.frame(interval = character(), patients = character(), n = integer()),
-              .potential_checks = NULL)
+              .potential_checks = NULL, .unchecked = NULL)
   f <- identifiability_chunk(template_path("dc", "gfup"), env)
   expect_equal(f[["date first and last operation"]], 2L)
   expect_equal(f[["date close date (estimated)"]], 1L)
