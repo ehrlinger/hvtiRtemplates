@@ -316,8 +316,7 @@ the forests predict, not what would have happened.
 
 ## The settings
 
-Read from the templates when this site was built, so the defaults here are the ones that ship. In `vt-survival_explain`,
-`BOOT` counts the betas' bootstrap resamples (0 skips them) and `GAIN_MIN` is a twin's margin, in `TIME`'s units.
+Read from the templates when this site was built, so the defaults here are the ones that ship.
 
 ### vt-eligibility
 

@@ -215,7 +215,7 @@ TEST_LEVEL <- 0.95
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 NTREE <- 1000                              # EDIT: trees per arm forest.
-NSPLIT <- 8
+NSPLIT <- 8                                # EDIT: random split points tried per variable; 0 tries every value.
 SEED <- 1024                                # EDIT: part of every cache key.
 # Set TRUE after changing a choice above. A cache whose inputs changed stops the
 # render instead of returning the old result; TRUE recomputes only the caches
