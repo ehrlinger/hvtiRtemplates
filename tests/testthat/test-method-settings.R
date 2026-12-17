@@ -15,10 +15,10 @@ test_that("an EDIT: comment's code example stays out of the sid-clusters setting
   expect_true(any(grepl("G&lt;K&gt;", x$About, fixed = TRUE)))
 })
 
-test_that("< and > are escaped in prose and left alone inside a code span", {
+test_that("< and > are escaped in prose, even after an unpaired backtick, and left alone in a code span", {
   source(method_settings_path(), local = TRUE)
   expect_identical(method_settings_escape("column G<K>."), "column G&lt;K&gt;.")
   expect_identical(method_settings_escape("set `x <- 1` and a > b"), "set `x <- 1` and a &gt; b")
   expect_identical(method_settings_escape("ends in code `x<y`"), "ends in code `x<y`")
-  expect_identical(method_settings_escape("a < b `c<d"), "a &lt; b `c<d")
+  expect_identical(method_settings_escape("a < b `c<d"), "a &lt; b `c&lt;d")
 })

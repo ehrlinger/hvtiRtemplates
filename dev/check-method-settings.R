@@ -13,13 +13,13 @@ check <- function(ok, what) {
   }
 }
 
-# The escaping: < and > outside a code span become entities, inside one they stay, and an unpaired backtick
-# neither breaks the cell nor loses a character.
+# The escaping: < and > outside a code span become entities, inside one they stay, and an unpaired backtick opens
+# no span, so the text after it is escaped too.
 esc <- method_settings_escape
 check(identical(esc("column G<K>."), "column G&lt;K&gt;."), "escapes < and > in prose")
 check(identical(esc("set `x <- 1` and a > b"), "set `x <- 1` and a &gt; b"), "leaves a code span alone")
 check(identical(esc("`<a>`"), "`<a>`"), "a cell that is all code span")
-check(identical(esc("a < b `c<d"), "a &lt; b `c<d"), "an unpaired backtick leaves the rest as written")
+check(identical(esc("a < b `c<d"), "a &lt; b `c&lt;d"), "an unpaired backtick opens no code span")
 check(identical(esc("ends in code `x<y`"), "ends in code `x<y`"), "keeps a closing backtick at the end")
 check(identical(esc("no markup"), "no markup"), "plain text unchanged")
 
@@ -33,8 +33,8 @@ for (cl in unique(calls)) {
     check(FALSE, paste(cl, "errors:", tbl))
     next
   }
-  prose <- vapply(strsplit(tbl$About, "`", fixed = TRUE), function(p) paste(p[seq_along(p) %% 2L == 1L], collapse = ""),
-                  character(1L))
+  # Checked apart from the escaper's own split: drop closed code spans, and what is left must carry no raw <.
+  prose <- gsub("`[^`]*`", "", tbl$About)
   check(!any(grepl("<", prose, fixed = TRUE)), paste(cl, "has a raw < in an About cell"))
 }
 
