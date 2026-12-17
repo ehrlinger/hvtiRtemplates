@@ -45,6 +45,9 @@
 - [Propensity scores: what the lm-propensity, balancing, cm-match and
   cm-cox templates
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.md):
+- [Regression models: what the lm-binary, lm-nominal, lm-ordinal,
+  lm-checkpred and rm-linear templates
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.md):
 
 ### Reference
 
