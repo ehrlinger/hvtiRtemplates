@@ -188,7 +188,7 @@ The toy is an illustration, not the templates' computation. Two things differ, a
 
 | Section | What it shows | What to look for |
 |---|---|---|
-| Cohort | The data read, and patients by arm, including those with no arm | The patients you meant, at least 2 in each arm |
+| Cohort | The data read, and patients by arm, including those with no arm | The patients you meant: at least 2 in each arm, and 3 for the isolation forest, `impute.ood` or `outpro` |
 | The variables judged on | The eligibility variables, after `EXCLUDE`, and any ages capped by `AGE_CAP` | Variables chosen for what the treatment acts on, none measured after it |
 | Eligibility | How each method judges, then the code: each method's judgment and the comparison propensity rules | Which methods ran, and on what |
 | Who is out of distribution | Counts by method and arm judged against, the ranked distance figure with each arm's line, and the cutoff sensitivity tables | Few patients past the line; counts that do not swing between the quantiles beside the cutoff |
@@ -229,10 +229,11 @@ calibrated against the arm's own out-of-bag misses; a patient whose values the a
 even when each value alone is common, and a missing value is left out. `outpro` (varPro's `outpro()`) averages the
 distance to a patient's nearest patients in the arm, every variable standardized by the arm's spread; it needs every
 value, so a missing one stops the job, and it cannot see a level the arm never shows, which `impute.ood` can. The
-isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, each by a forest grown on
-the other four, and a judged patient is dealt a fold and scored the same way. An isolation forest isolates a patient
-it was grown on more easily, so an in-sample line would sit too high. Each line is the method's `*_CUTOFF`, a quantile
-of the arm's own scores.
+isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, or as many as the arm has
+patients if fewer, each by a forest grown on the others, and a judged patient is dealt a fold and scored the same way.
+An isolation forest isolates a patient it was grown on more easily, so an in-sample line would sit too high. Each of
+the three needs at least 3 patients in an arm. Each line is the method's `*_CUTOFF`, a quantile of the arm's own
+scores.
 
 **One extreme value can hide in the distance,** which folds every eligibility variable into one number. Eligible
 patients with a value the arm never shows are counted for review; such a value is often a data error or a unit mix-up.
@@ -264,7 +265,9 @@ under another study key, on another imputation, or with any patient in another a
 
 **The difference is a model estimate, not an observed outcome.** No patient was observed under both arms. The arms are
 compared through the forests' predictors alone: nothing in the fit accounts for a reason for treatment that is not
-among them, and `EXCLUDE` keeps out anything measured after the treatment decision.
+among them. Keeping out a variable measured after the treatment decision is the analyst's job: the fit drops what
+`EXCLUDE` lists, which is empty by default, and has no record of when a variable was measured, so a post-treatment
+variable in `PREDICTORS` or in a `vp-fit` selection stays in the forests unless it is listed there.
 
 **`HORIZON` must sit inside both arms' follow-up,** in `TIME`'s units. Past the last follow-up every curve is cut at
 the same place and the difference means nothing, so the job stops; a horizon in days on a fit in years once gave
@@ -276,15 +279,17 @@ includes 0.5 makes its half of every contrast exploratory. The C-index says whet
 RMST difference is a difference of levels, which the calibration fifths check: a small arm can rank well and be far off.
 
 **What observed against expected can and cannot show.** The test is the one-sample log-rank (Breslow 1975;
-Finkelstein, Muzikansky and Schoenfeld 2003). A patient's expected deaths are the forest's cumulative hazard at that patient's own
-follow-up, and E is their sum. The test asks one thing of the reference: that it did not learn from the deaths it is
-tested against. Against the other arm's forest it is a proper test: the patients tested
-did not train it, so their deaths against what it expects are the twins' counterfactual comparison as a count. Against
-its own arm it is out of bag and its p-value is approximate, a calibration check, marked `tested, out of bag`. It
-counts patients in distribution only, follows them to `TAU` and no further (by default the shorter arm's longest
-follow-up), and treats the forest's expectation as fixed, so the forest's own uncertainty is not in it. A large p-value
-is not evidence of agreement: an arm with few deaths rarely rejects even a poorly calibrated forest. The band around the
-expected curve is the 15th to 85th percentiles of the patients' predictions, not a confidence interval.
+Finkelstein, Muzikansky and Schoenfeld 2003): observed deaths against a fixed benchmark. A patient's expected deaths
+are the forest's cumulative hazard at that patient's own follow-up, and E is their sum. Against the other arm's
+forest, the patients tested did not train it, so no death is used twice, and the test asks whether one arm's deaths
+match what the other arm's forest predicts for them. A departure can come from a treatment difference or from that
+forest being miscalibrated for patients unlike the ones it learned from, so the p-value alone does not establish a
+treatment effect. Against its own arm it is out of bag and its p-value is approximate, a calibration check, marked
+`tested, out of bag`. It counts patients in distribution only, follows them to `TAU` and no further (by default the
+shorter arm's longest follow-up), and treats the forest's expectation as fixed, so the forest's own uncertainty is not
+in it. A large p-value is not evidence of agreement: an arm with few deaths rarely rejects even a poorly calibrated
+forest. The band around the expected curve is the 15th to 85th percentiles of the patients' predictions, not a
+confidence interval.
 
 ## vt-survival_explain: what the difference says
 
@@ -314,11 +319,13 @@ difference with it "before reading more into a subgroup", as the template says.
 **The betas are associations, not causes.** The log relative risk is the log of the risk of the event by `HORIZON`
 under `ARMS[1]` over the risk under `ARMS[2]`. Scaled by its standard deviation, it is regressed on each
 characteristic one at a time, with overlap weights (Ishwaran and Blackstone, 2025; Li, Morgan and Zaslavsky 2018) from
-the fit's propensity forest on the predictors. A positive beta goes with a higher risk under `ARMS[1]`, so its sign
-runs opposite to `diff`'s, where a positive value favors `ARMS[1]`. A factor compares its most common non-reference
-level with its reference alone. The bootstrap, `BOOT` resamples, 1000 by default, resamples patients with the forests
-fixed, so the forests' uncertainty is not in the interval; an interval resting on many fewer than `BOOT` resamples is
-unreliable. A patient with a risk of 0 under an arm has no relative risk and is left out, counted.
+the fit's propensity forest on the predictors. A positive beta means the characteristic goes with a higher predicted
+risk ratio of `ARMS[1]` to `ARMS[2]` at `HORIZON`; it says nothing about whether that ratio is above 1. Read it on its
+own, not against `diff`: `diff` is the area between the two survival curves to `HORIZON`, so where the curves cross,
+the risk at `HORIZON` can be higher under `ARMS[1]` while `diff` still favors it. A factor compares its most common
+non-reference level with its reference alone. The bootstrap, `BOOT` resamples, 1000 by default, resamples patients
+with the forests fixed, so the forests' uncertainty is not in the interval; an interval resting on many fewer than
+`BOOT` resamples is unreliable. A patient with a risk of 0 under an arm has no relative risk and is left out, counted.
 
 **"Might benefit" describes the model.** The count of twins favoring the other arm by more than `GAIN_MIN` says what
 the forests predict, not what would have happened.
