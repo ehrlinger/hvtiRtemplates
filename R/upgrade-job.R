@@ -69,8 +69,10 @@
 #' installed from (`unknown` for a local source or tarball). A job scaffolded
 #' from a branch or pull request has a template text the archive never held;
 #' its report then names that commit and the `git show` that reads the text.
-#' A job whose template text has not changed keeps its install line, or its
-#' lack of one, so a reinstall alone leaves it current. Prose and the other
+#' A job whose template text has not changed keeps its stamp and its install
+#' line, or its lack of one, so neither a reinstall nor a version bump that left
+#' its template as it was makes it out of date; a runner's stamp is kept the
+#' same way. Prose and the other
 #' chunks come from the current template, and the report lists every chunk
 #' that may hold an edit.
 #'
@@ -648,18 +650,28 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
        new_lines = new, description = desc[c("status", "from", "to")])
 }
 
-# The upgraded job with the old job's install line, or with none if it had none,
-# when the stamp line is unchanged: the job's template text is the same, so the
-# old record still holds, and a reinstall alone does not make a job out of date.
+# The upgraded job with the old job's stamp and install lines, or with no install
+# line if it had none, when both stamps name the same template text: the old
+# record still holds, so neither a reinstall nor a version bump that left the
+# template unchanged makes a job out of date.
 .keep_install_line <- function(new, old) {
   s_new <- .read_stamp(new)
   s_old <- .read_stamp(old)
-  if (is.null(s_new) || is.null(s_old) || !identical(new[[s_new$line]], old[[s_old$line]])) return(new)
+  if (is.null(s_new) || is.null(s_old) || !.same_stamped_text(s_new, s_old)) return(new)
+  new[[s_new$line]] <- old[[s_old$line]]
   i_new <- .read_install(new)
   i_old <- .read_install(old)
   if (!is.null(i_new)) new <- new[-i_new$line]
   if (!is.null(i_old)) new <- append(new, old[[i_old$line]], after = s_new$line)
   new
+}
+
+# Whether two stamps name the same template text: the same line, or the same
+# file and hash under another version, as every unchanged template is once a
+# bump rebuilds the archive.
+.same_stamped_text <- function(a, b) {
+  identical(a[c("template", "version", "sha256")], b[c("template", "version", "sha256")]) ||
+    (identical(a$template, b$template) && !is.na(a$sha256) && identical(a$sha256, b$sha256))
 }
 
 # The job's own description: what the study wrote where the template opens with
@@ -880,7 +892,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   }
   head <- function(u) {
     s_new <- .read_stamp(new, r = TRUE)
-    same <- !is.null(stamp) && !is.null(s_new) && identical(new[[s_new$line]], old_lines[[stamp$line]])
+    same <- !is.null(stamp) && !is.null(s_new) && .same_stamped_text(s_new, stamp)
     if (same || identical(u$lines, .strip_r_stamp(old_lines)$lines)) .strip_r_stamp(old_lines)$head else
       .strip_r_stamp(new)$head
   }
