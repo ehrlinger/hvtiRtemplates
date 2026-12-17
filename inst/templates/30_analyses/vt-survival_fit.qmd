@@ -878,14 +878,15 @@ the one-sample log-rank test (Breslow 1975; Finkelstein, Muzikansky and Schoenfe
 runs on hazard models, through the same helper. The method article says what it can and cannot show. Read it by
 these rules:
 
-- **Against the other arm's forest, no death is used twice.** That forest never trained on the patients tested,
-  which this job checks by ID (`in_fit`). A departure can come from a treatment difference or from that forest
-  being miscalibrated for patients unlike its own, so the p-value alone does not establish a treatment effect.
-  When the `VP_SET` screen was trained on the outcomes being tested, the cross-arm p-value is exploratory;
-  prespecified `PREDICTORS`, or a screen that never saw those outcomes, avoid that reuse.
+- **The other arm's forest has disjoint training rows.** That forest never trained on the patients tested,
+  which this job checks by ID (`in_fit`); the check cannot show that their deaths were unused upstream. A
+  departure can come from a treatment difference or from that forest being miscalibrated for patients unlike
+  its own, so the p-value alone does not establish a treatment effect. When the `VP_SET` screen was trained
+  on the outcomes being tested, the cross-arm p-value is exploratory; prespecified `PREDICTORS`, or a screen
+  that never saw those outcomes, avoid that reuse.
 - **Against its own arm it is out of bag, and its p-value is approximate.** The arm's other patients grew the
-  trees, so read the cell, marked `tested, out of bag`, as a calibration check: O/E near 1 is a well-calibrated
-  forest.
+  trees, so read the cell, marked `tested, out of bag`, as a calibration check. O/E near 1 is agreement in
+  aggregate: errors in subgroups can cancel, so read it beside the calibration fifths above.
 - **Patients in distribution only**: an out-of-distribution patient's other-arm prediction is an extrapolation.
 - **The forest's own uncertainty is not in the test.** E is treated as fixed.
 - **Follow-up stops at `TAU`.** Deaths and expectations are both counted to `TAU` and no further, and the

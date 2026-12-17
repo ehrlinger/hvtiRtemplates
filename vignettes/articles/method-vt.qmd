@@ -228,7 +228,9 @@ high. `impute.ood` grows, on one arm, a forest for each eligibility variable tha
 calibrated against the arm's own out-of-bag misses; a patient whose values the arm never sees together scores high
 even when each value alone is common, and a missing value is left out. `outpro` (varPro's `outpro()`) averages the
 distance to a patient's nearest patients in the arm, every variable standardized by the arm's spread; it needs every
-value, so a missing one stops the job, and it cannot see a level the arm never shows, which `impute.ood` can. The
+value, so a missing one stops the job. A level the arm never shows loses its own column, which is constant in the
+arm, but a patient with it still differs on the other levels' columns, so the score can move; `outpro` has no flag
+for an unseen level, which `impute.ood` scores and the table of values outside the arm's range lists. The
 isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, or as many as the arm has
 patients if fewer, each by a forest grown on the others, and a judged patient is dealt a fold and scored the same way.
 An isolation forest isolates a patient it was grown on more easily, so an in-sample line would sit too high. Each of
@@ -281,7 +283,8 @@ RMST difference is a difference of levels, which the calibration fifths check: a
 **What observed against expected can and cannot show.** The test is the one-sample log-rank (Breslow 1975;
 Finkelstein, Muzikansky and Schoenfeld 2003): observed deaths against a fixed benchmark. A patient's expected deaths
 are the forest's cumulative hazard at that patient's own follow-up, and E is their sum. Against the other arm's
-forest, the patients tested did not train it, so no death is used twice, and the test asks whether one arm's deaths
+forest, the patients tested did not train it (its training rows are disjoint from them, though that cannot show
+their deaths were unused upstream), and the test asks whether one arm's deaths
 match what the other arm's forest predicts for them. A departure can come from a treatment difference or from that
 forest being miscalibrated for patients unlike the ones it learned from, so the p-value alone does not establish a
 treatment effect. With `VP_SET`, though, nothing requires the screen to have been trained on this cohort or outcome:
@@ -340,7 +343,8 @@ the forests predict, not what would have happened.
 3. The overlap table: whether the rules flag the same patients, and the eligible patients with a value the arm lacks.
 4. In `vt-survival_fit`, the Kaplan-Meier at `HORIZON`: patients at risk in both arms.
 5. Events per feature in each arm, then each forest's C-index interval and its calibration fifths.
-6. Observed against expected: O/E near 1 for each forest on its own arm, then the cross-arm cells.
+6. Observed against expected: O/E near 1 for each forest on its own arm, read beside its calibration fifths, since
+   O/E is agreement in aggregate and subgroup errors can cancel; then the cross-arm cells.
 7. In `vt-survival_explain`, the components figure, then the contrast and the ranking.
 8. The eligibility rules table and the distance figure: a contrast that holds across rules and away from the line.
 9. The overall difference beside a `ps_rmst()` you run yourself, before any stratum, beta or "might benefit" count.
