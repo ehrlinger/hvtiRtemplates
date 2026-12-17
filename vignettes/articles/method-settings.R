@@ -88,16 +88,20 @@ method_settings <- function(prefix, qualifier) {
   out <- do.call(rbind, out)
   # Settings that share one comment share one row.
   run <- cumsum(c(TRUE, out$About[-1L] != out$About[-nrow(out)]))
-  # Outside a code span, "<" and ">" are escaped, so "G<K>" or "<subject>" in a comment is not read as an HTML tag.
-  escape <- function(x) {
-    parts <- strsplit(x, "`", fixed = TRUE)[[1L]]
-    prose <- seq_along(parts) %% 2L == 1L
-    parts[prose] <- gsub(">", "&gt;", gsub("<", "&lt;", parts[prose], fixed = TRUE), fixed = TRUE)
-    paste(parts, collapse = "`")
-  }
   do.call(rbind, lapply(split(out, run), function(d) {
     data.frame(Setting = paste0("`", d$Setting, "`", collapse = ", "),
                Default = paste0("`", gsub("\\s*\n\\s*", " ", d$Default), "`", collapse = ", "),
-               About = escape(d$About[[1L]]))
+               About = method_settings_escape(d$About[[1L]]))
   }))
+}
+
+# Outside a code span, "<" and ">" are escaped, so "G<K>" or "<subject>" in a comment is not read as an HTML tag. Text
+# after an unpaired backtick counts as code and is left alone. dev/check-method-settings.R tests it.
+method_settings_escape <- function(x) {
+  parts <- strsplit(x, "`", fixed = TRUE)[[1L]]
+  prose <- seq_along(parts) %% 2L == 1L
+  parts[prose] <- gsub(">", "&gt;", gsub("<", "&lt;", parts[prose], fixed = TRUE), fixed = TRUE)
+  out <- paste(parts, collapse = "`")
+  # strsplit() drops a trailing empty piece, so a closing backtick at the very end is put back.
+  if (endsWith(x, "`")) paste0(out, "`") else out
 }
