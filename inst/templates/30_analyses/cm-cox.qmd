@@ -39,6 +39,10 @@ with `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`, and
 One outcome per job. `SUBJECT` names the outcome, so a second outcome is a
 second job, scaffolded with that outcome as its subject.
 
+**More.** The package site's article on the propensity templates says what each section of this report shows,
+including what the matched hazard ratio estimates and why its variance is clustered on the pair:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 <!-- EDIT: scaffold this job with the outcome as its subject,
      add_job("cm.cox", "death", "matched"), and point MODEL_SET at the set of
      the lm-propensity_binary job the match was made on. -->
@@ -281,7 +285,9 @@ if (any(.sets[, 1L] > 1L) && !.set_weighted) {
 .kept <- dd$match == 1 & !.missing
 .n_broken <- sum(tapply(dd$arm[.kept] == .treated, dd$pair_id[.kept], function(x) all(x) || !any(x)))
 dd <- dd[!.missing, , drop = FALSE]
-# A patient cm-match trimmed has no weight, and is left out of the weighted fit.
+# A patient with no weight is left out of the weighted fit. cm-match writes only
+# patients with a weight (TRIM caps weights and drops no one), so this counts a
+# set written some other way.
 .n_no_weight <- sum(is.na(dd$weight))
 dm <- dd[dd$match == 1, , drop = FALSE]
 dw <- dd[!is.na(dd$weight), , drop = FALSE]
@@ -304,17 +310,21 @@ for (.lev in levels(dm$arm)) {
 
 ```{r}
 #| label: fit
-# The matched model estimates the MARGINAL hazard ratio, the quantity the crude
-# and weighted models estimate, with a variance clustered on the pair to account
+# The matched model estimates a MARGINAL hazard ratio, the same kind of quantity
+# as the crude and weighted models, each in its own population, with a variance
+# clustered on the pair to account
 # for the correlation the match induces (Austin PC, Stat Med 2013;32(16):2837-2849,
 # doi:10.1002/sim.5705). Stratifying on the pair instead, + strata(pair_id),
 # estimates a CONDITIONAL hazard ratio, a different quantity, from within-pair
 # comparisons alone: a pair whose earlier time is censored adds nothing.
 #
 # Many legacy fits ran a plain Cox model on the matched set and ignored the
-# pairing. They give the same hazard ratio as the matched row and a narrower
-# interval. Ties are Efron's, coxph()'s default; SAS PHREG's default is
-# Breslow, so a legacy fit may differ in the third digit.
+# pairing. They give the same hazard ratio as the matched row with a
+# model-based interval; when the matched variables predict the outcome, that
+# interval is usually wider than the clustered one, and its p-value too large.
+# Ties are Efron's, coxph()'s default; SAS PHREG's default is Breslow, so a
+# legacy fit may differ, by little when few events share a time and by more
+# when times are coarse (months or years).
 #
 # A 1:k match weighs each control by match_wt, 1/m in a set of m controls, so
 # every set counts one treated and one control patient, and clusters on the set.

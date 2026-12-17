@@ -53,6 +53,7 @@ articles:
       - articles/method-nb
       - articles/method-sid
       - articles/method-vt
+      - articles/method-ps
   - title: Reference
     contents:
       - template-catalog

@@ -25,6 +25,10 @@ that expected value, so a within-stratum comparison sets patients with a
 similar expected exposure side by side. This is a score for the exposure, not
 an analysis of an outcome; `rm-linear` fits an outcome.
 
+**More.** The package site's article on the propensity templates says what a balancing score for a continuous exposure
+estimates and what each section of this report shows:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis

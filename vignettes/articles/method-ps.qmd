@@ -1,0 +1,464 @@
+---
+title: "Propensity scores: what the lm-propensity, balancing, cm-match and cm-cox templates do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Seven templates score patients on what predicted their treatment or exposure, and three of them carry a binary
+treatment through to an outcome. `lm-propensity_binary` fits a logistic propensity model, a parsimonious and a
+saturated one side by side, and saves the chosen model's score as `lm-propensity_binary.rds`. `cm-match` reads that
+file, matches each treated patient to the nearest control within a caliper, adds weights and writes the cohort as
+`match_set.rds`, which it registers as the dataset `match_set` once a draft report has been read. `cm-cox` reads
+`match_set` and the same bundle, checks that the match was made on it, and fits the treatment's hazard ratio crude,
+matched and weighted. Run them in that order, after an optional `bl` screen whose list `lm-propensity_binary` prints
+beside its predictors, and run `dc-stddiff` and `lp-mirror` on `match_set` before `cm-cox`: they show the balance and
+the overlap of the score, and [the propensity pipeline](pipeline-propensity.html) gives the settings that join each
+job to the next. The other four score an exposure that is not binary: `lm-propensity_nominal` and
+`lm-propensity_ordinal` a treatment with three or more levels, `lm-balancing_count` a count and
+`rm-balancing_continuous` a continuous exposure. Each saves its bundle under the job's estimates and stops there; no
+template reads it, and `cm-match` refuses it. The template catalog marks `cm-match` and `cm-cox` **in flight**; the
+five scoring templates are marked shipped. `vt-eligibility` sets the propensity common-support and caliper rules
+beside its own for comparison ([virtual twins](method-vt.html)).
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The mechanism in six steps
+
+Treated and untreated patients differ in what led to their treatment, so a crude comparison of their outcomes mixes
+the treatment with those differences. A propensity score is each patient's probability of treatment given what was
+measured before it. Among patients with similar scores, the measured covariates are distributed alike in both arms,
+though any two such patients may differ. Step through it on ten made-up patients, five treated (T1 to T5) and five
+controls (C1 to C5), measured on one confounder, `x`, with a made-up outcome, died or not. Every number in the steps
+is computed from those values by the page.
+
+```{=html}
+<style>
+.psx{--ct:#1d4ed8;--cc:#c2410c;--g:#00a862;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .psx{--ct:#7aa2ff;--cc:#fb923c}
+@media(max-width:800px){.psx{grid-template-columns:minmax(0,1fr)}}
+.psx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.psx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.psx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.psx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.psx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.psx svg{width:100%;height:auto;display:block}
+.psx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="psx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="psx-plot" viewBox="0 0 720 420" role="img" aria-label="Ten made-up patients, treated and control, by x."></svg>
+<figcaption id="psx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its six steps are ten patients, controls C1 to C5 at x = 1, 2.8, 4,
+5 and 6.5 and treated T1 to T5 at x = 3, 5.1, 6.3, 6.6 and 9, with mean x 6.00 among the treated and 3.86 among the
+controls; a logistic score fitted on x, logit = -2.77 + 0.56 x, from 0.10 for C1 to 0.91 for T5; the overlap, where
+both groups reach scores from 0.25 to 0.71 and C1, C2, T4 and T5 fall outside it; a greedy match on the logit within a
+caliper of 0.24, 0.2 times the pooled standard deviation of the logit, that pairs T1 with C2 (C2 outside the overlap,
+inside the caliper), T2 with C4 and T3 with C5, leaves T4 unmatched because C5, 0.06 away, was taken by T3, and leaves
+T5 unmatched because no control is within the caliper; the standardized difference in x, 1.00 before matching and 0.02
+in the matched set; and the share who died, 0.80 against 0.20 crude, a difference of 0.60, and 0.67 against 0.33
+matched, a difference of 0.33.</p>
+</noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.psx'),svg=document.getElementById('psx-plot'),cap=document.getElementById('psx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// Ten made-up patients: [name, treated 1 or control 0, x, died 1 or not 0].
+const P=[['C1',0,1,0],['C2',0,2.8,0],['C3',0,4,0],['C4',0,5,0],['C5',0,6.5,1],
+  ['T1',1,3,0],['T2',1,5.1,1],['T3',1,6.3,1],['T4',1,6.6,1],['T5',1,9,1]];
+const idx=P.map((_,i)=>i),xs=P.map(p=>p[2]),tr=P.map(p=>p[1]),dy=P.map(p=>p[3]),nm=i=>P[i][0];
+const T=idx.filter(i=>tr[i]===1),C=idx.filter(i=>tr[i]===0),f=(v,d)=>v.toFixed(d===undefined?2:d);
+const mean=v=>v.reduce((s,q)=>s+q,0)/v.length,vr=v=>{const m=mean(v);return v.reduce((s,q)=>s+(q-m)**2,0)/(v.length-1)};
+// The score: logistic regression of treatment on x, fitted by Newton-Raphson, as glm() fits it.
+let a=0,b=0;
+for(let it=0;it<50;it++){let g0=0,g1=0,h00=0,h01=0,h11=0;
+ idx.forEach(i=>{const p=1/(1+Math.exp(-(a+b*xs[i]))),w=p*(1-p),r=tr[i]-p;g0+=r;g1+=r*xs[i];h00+=w;h01+=w*xs[i];
+  h11+=w*xs[i]*xs[i]});
+ const det=h00*h11-h01*h01;a+=(h11*g0-h01*g1)/det;b+=(h00*g1-h01*g0)/det}
+const lg=xs.map(x=>a+b*x),ps=lg.map(l=>1/(1+Math.exp(-l)));
+// Overlap: the range of scores both groups reach.
+const rng=G=>[Math.min(...G.map(i=>ps[i])),Math.max(...G.map(i=>ps[i]))],rT=rng(T),rC=rng(C);
+const lo=Math.max(rT[0],rC[0]),hi=Math.min(rT[1],rC[1]),outS=idx.filter(i=>ps[i]<lo||ps[i]>hi);
+// The caliper cm-match's CALIPER_SD <- 0.2 gives: 0.2 times sqrt((var_t + var_c) / 2) of the logit.
+const cal=0.2*Math.sqrt((vr(T.map(i=>lg[i]))+vr(C.map(i=>lg[i])))/2),dl=(i,j)=>Math.abs(lg[i]-lg[j]);
+// Greedy 1:1 matching without replacement: each treated patient in turn takes the nearest control left within the
+// caliper; a tie goes to the smaller ID, here the control listed first.
+const pair={},used=new Set();
+T.forEach(i=>{const c=C.filter(j=>!used.has(j)&&dl(i,j)<=cal);
+ if(c.length){const j=c.reduce((q,j)=>dl(i,j)<dl(i,q)?j:q);used.add(j);pair[i]=j}});
+const MT=T.filter(i=>i in pair),MC=MT.map(i=>pair[i]),UT=T.filter(i=>!(i in pair));
+const near=i=>C.reduce((q,j)=>dl(i,j)<dl(i,q)?j:q),owner=j=>MT.find(i=>pair[i]===j);
+const why=i=>{const j=near(i);return dl(i,j)<=cal?nm(i)+'\'s nearest control, '+nm(j)+', is '+f(dl(i,j))+' away, '+
+ 'inside the caliper, but '+nm(owner(j))+' took it first':'no control is within '+f(cal)+' of '+nm(i)+'; the nearest, '+
+ nm(j)+', is '+f(dl(i,j))+' away'};
+// The standardized difference cm-match reports for a numeric variable: the difference in means over
+// sqrt((var_t + var_c) / 2), each variance taken within its group.
+const smd=(Ti,Ci)=>(mean(Ti.map(i=>xs[i]))-mean(Ci.map(i=>xs[i])))/Math.sqrt((vr(Ti.map(i=>xs[i]))+vr(Ci.map(i=>xs[i])))/2);
+const s0=smd(T,C),s1=smd(MT,MC),rk=G=>mean(G.map(i=>dy[i]));
+const crude=[rk(T),rk(C)],matched=[rk(MT),rk(MC)];
+const lst=G=>G.length>1?G.slice(0,-1).map(nm).join(', ')+' and '+nm(G[G.length-1]):G.map(nm).join('');
+const edge=MC.filter(j=>outS.includes(j));
+const S6=[
+['Groups','<b>The groups differ before anything is done.</b> The treated patients sit higher on x: a mean of '+
+ f(mean(T.map(i=>xs[i])))+' against '+f(mean(C.map(i=>xs[i])))+' among the controls. If x also raises the risk of '+
+ 'death, a crude comparison credits the treatment with part of what x did.','Each patient by x and group; the ticks '+
+ 'mark each group\'s mean.','Treated and control patients by x, with each group\'s mean.'],
+['Score','<b>The score is the probability of treatment given x.</b> A logistic regression of treatment on x gives '+
+ 'logit = '+f(a)+' + '+f(b)+' x, so the score runs from '+f(ps[0])+' for '+nm(0)+' to '+f(ps[9])+' for '+nm(9)+'. '+
+ 'With one covariate, patients with the same score have the same x; with many, a shared score balances the groups, '+
+ 'not each pair. The model is judged by the balance it buys, '+
+ 'not by its coefficients.','The fitted logistic curve, each patient at their score.',
+ 'The logistic curve of the score against x, with the ten patients on it.'],
+['Overlap','<b>A comparison needs patients of both groups at the same score.</b> The treated reach scores from '+
+ f(rT[0])+' to '+f(rT[1])+', the controls from '+f(rC[0])+' to '+f(rC[1])+'; both groups reach '+f(lo)+' to '+f(hi)+
+ '. '+lst(outS)+' fall outside it, at scores the other group does not reach; the further out a patient sits, the less '+
+ 'the other group can say about them.','Shaded: the scores both groups reach. Ringed: patients outside them.',
+ 'Each patient\'s score by group, with the range both groups reach shaded.'],
+['Match','<b>Each treated patient takes the nearest control left on the logit, within the caliper.</b> The caliper '+
+ 'is 0.2 times the pooled standard deviation of the logit: '+f(cal)+'. Taken in turn, '+
+ MT.map(i=>nm(i)+' with '+nm(pair[i])).join(', ')+'. '+UT.map(i=>nm(i)+' is unmatched: '+why(i)).join('. ')+
+ '. '+(edge.length?lst(edge)+' lies outside the overlap and is matched all the same: the caliper decides, not the '+
+ 'range. ':'')+'The match is greedy, so the order treated patients are taken in can change it; cm-match draws '+
+ 'that order at '+
+ 'random, fixed by SEED.','Lines join the matched pairs. Ringed: treated patients left unmatched. The bar is the '+
+ 'caliper.','The ten patients on the logit of the score, with the matched pairs joined.'],
+['Balance','<b>The standardized difference measures balance without the units.</b> It is the difference in means '+
+ 'over the square root of the average of the two groups\' variances. For x it is '+f(s0)+' before matching and '+
+ f(s1)+' in the matched set of '+MT.length+' pairs. dc-stddiff calls a variable imbalanced above 0.10. Balance is '+
+ 'checked on what was measured: a confounder that was never measured is in no table.',
+ 'The standardized difference in x, before matching and in the matched set. Dashed: 0.10.',
+ 'Two bars: the standardized difference in x before and after matching.'],
+['Effect','<b>The comparison is made in the matched set.</b> Crude, '+f(crude[0])+' of the treated and '+f(crude[1])+
+ ' of the controls died, a difference of '+f(crude[0]-crude[1])+'. In the '+MT.length+' matched pairs it is '+
+ f(matched[0])+' against '+f(matched[1])+', a difference of '+f(matched[0]-matched[1])+'. The matched estimate '+
+ 'describes the treated patients who found a match, not '+lst(UT)+'.','The share who died, crude and matched.',
+ 'Bars of the share who died by group, crude and in the matched set.']
+];
+let k=0;
+bar.innerHTML=S6.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+const col=i=>tr[i]?'var(--ct)':'var(--cc)',txt=(x,y,s,an,z)=>`<text x="${x}" y="${y}" text-anchor="${an||'middle'}" `+
+ `font-size="${z||13}" fill="currentColor">${s}</text>`;
+const ln=(x1,y1,x2,y2,e)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" ${e||''}/>`;
+// A label goes below its dot when an earlier patient in the same row sits within 30 pixels.
+const dot=(i,x,y,ring,low)=>(ring?`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="currentColor" stroke-width="3"/>`:'')+
+ `<circle cx="${x}" cy="${y}" r="11" fill="${col(i)}" opacity=".85"/>`+txt(x,low?y+36:y-24,nm(i),'middle',12);
+// Two rows, treated above control, on an axis X; v gives a patient's position and ringed the patients to ring.
+const rows=(X,ticks,label,v,ringed)=>{const Y=i=>tr[i]?150:290;let o='';
+ [['treated',150],['control',290]].forEach(r=>{o+=ln(X(ticks[0]),r[1],X(ticks[ticks.length-1]),r[1],'opacity=".2"')+
+  txt(X(ticks[0])-8,r[1]+5,r[0],'end',12)});
+ ticks.forEach(v=>{o+=txt(X(v),390,v)});o+=txt((X(ticks[0])+X(ticks[ticks.length-1]))/2,412,label);
+ const low=i=>idx.some(j=>j<i&&tr[j]===tr[i]&&Math.abs(X(v[j])-X(v[i]))<30);
+ return {o,d:()=>idx.map(i=>dot(i,X(v[i]),Y(i),ringed(i),low(i))).join('')}};
+const key=(y,c,s)=>`<rect x="560" y="${y-10}" width="14" height="14" fill="${c}"/>`+txt(582,y+2,s,'start');
+function draw(){
+ let o='';
+ if(k===0){const X=v=>90+v*57,r=rows(X,[0,2,4,6,8,10],'x',xs,()=>false);o+=r.o;
+  [[T,150],[C,290]].forEach(g=>{const m=X(mean(g[0].map(i=>xs[i])));o+=ln(m,g[1]+44,m,g[1]+56,'stroke-width="3"')+
+   txt(m,g[1]+72,'mean '+f(mean(g[0].map(i=>xs[i]))),'middle',12)});o+=r.d();
+ }else if(k===1){const X=v=>80+v*60,Y=p=>370-p*320,pts=[];
+  for(let v=0;v<=10+1e-9;v+=0.1)pts.push(X(v)+','+Y(1/(1+Math.exp(-(a+b*v)))));
+  o+=ln(X(0),Y(0),X(10),Y(0),'opacity=".4"')+ln(X(0),Y(0),X(0),Y(1),'opacity=".4"');
+  [0,2,4,6,8,10].forEach(v=>{o+=txt(X(v),Y(0)+20,v)});[0,0.5,1].forEach(p=>{o+=txt(X(0)-10,Y(p)+4,p,'end')});
+  o+=txt(X(5),Y(0)+42,'x')+txt(X(0)-50,Y(0.5)-14,'score','middle',12)+
+   `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  idx.forEach(i=>{o+=`<circle cx="${X(xs[i])}" cy="${Y(ps[i])}" r="9" fill="${col(i)}"/>`+
+   txt(X(xs[i]),Y(ps[i])+(tr[i]?-14:24),nm(i),'middle',11)});
+  o+=key(330,'var(--ct)','treated')+key(352,'var(--cc)','control');
+ }else if(k===2){const X=p=>90+p*570,r=rows(X,[0,0.25,0.5,0.75,1],'score',ps,i=>outS.includes(i));
+  o+=`<rect x="${X(lo)}" y="110" width="${X(hi)-X(lo)}" height="220" fill="var(--g)" fill-opacity=".14"/>`+r.o+r.d()+
+   txt((X(lo)+X(hi))/2,100,'both groups: '+f(lo)+' to '+f(hi),'middle',12);
+ }else if(k===3){const X=l=>90+(l+3)*95,r=rows(X,[-3,-2,-1,0,1,2,3],'logit of the score',lg,
+  i=>UT.includes(i));o+=r.o;
+  MT.forEach(i=>{o+=ln(X(lg[i]),163,X(lg[pair[i]]),277,'stroke-width="2"')});
+  o+=ln(X(-2.5),70,X(-2.5)+cal*95,70,'stroke-width="4"')+txt(X(-2.5)+cal*95+8,75,'caliper '+f(cal),'start',12)+r.d();
+ }else if(k===4){const X=v=>200+v*400,bs=[['before',s0,140],['matched',s1,250]];
+  o+=ln(X(0),90,X(0),320,'opacity=".5"')+ln(X(0.1),90,X(0.1),320,'stroke-dasharray="5 4"')+txt(X(0.1)+6,86,'0.10','start',12);
+  bs.forEach(s=>{o+=`<rect x="${X(0)}" y="${s[2]}" width="${Math.max(1,X(s[1])-X(0))}" height="50" fill="var(--g)" `+
+   `fill-opacity=".7"/>`+txt(X(0)-12,s[2]+30,s[0],'end')+txt(X(s[1])+8,s[2]+30,f(s[1]),'start')});
+  [0,0.5,1].forEach(v=>{o+=txt(X(v),345,v)});o+=txt(X(0.5),370,'standardized difference in x');
+ }else{const Y=p=>340-p*260,W=60,gs=[['crude',crude,140],['matched',matched,430]];
+  o+=ln(100,Y(0),660,Y(0),'opacity=".4"');[0,0.5,1].forEach(p=>{o+=txt(90,Y(p)+4,p,'end')});
+  o+=txt(60,Y(0.5)-14,'died','end',12);
+  gs.forEach(g=>{[0,1].forEach(j=>{const x=g[2]+j*(W+20);o+=`<rect x="${x}" y="${Y(g[1][j])}" width="${W}" `+
+   `height="${Y(0)-Y(g[1][j])}" fill="${j?'var(--cc)':'var(--ct)'}" opacity=".85"/>`+txt(x+W/2,Y(g[1][j])-8,f(g[1][j]))});
+   o+=txt(g[2]+W+10,Y(0)+24,g[0])});o+=key(40,'var(--ct)','treated')+key(62,'var(--cc)','control');
+ }
+ svg.innerHTML=o;say.innerHTML=S6[k][1];cap.textContent=S6[k][2];svg.setAttribute('aria-label',S6[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+The toy is an illustration, not the templates' computation. Three things differ, and two carry over:
+
+- **The order is random, fixed by `SEED`.** The toy takes treated patients as listed. `cm-match` passes `SEED` to
+  `hvtiRpropensity::ps_match()`, which shuffles the treated patients once and visits them in that order, so another
+  seed can give other pairs; a tie between equally close controls goes to the smaller ID. On the toy, about two seeds
+  in five take T4 before T3: T4 then takes C5, T3 goes unmatched, and the matched standardized difference is 0.07.
+- **The score comes from many covariates.** `lm-propensity_binary` fits `PREDICTORS`, and `SATURATED` beside them, and
+  saves the chosen model's score; `cm-match` takes its logit. With stacked imputations the job averages each patient's
+  probability across them, but `cm-match` stops on stacked data, so a score meant for matching is fitted on one row
+  per patient.
+- **The outcome is a hazard ratio, not a share.** `cm-cox` fits a Cox model on the matched set, with a variance
+  clustered on the pair, beside a crude and a weighted fit.
+- **The caliper and the standardized difference carry over.** `CALIPER_SD <- 0.2` applies 0.2 times
+  `sqrt((var_t + var_c) / 2)` of the logit, the variances taken within each group, and a pair is kept when its
+  distance is at most that. The standardized difference of a numeric variable is the toy's; a 0/1 variable takes the
+  binary form and a factor the categorical one of `ps_stddiff()`.
+- **One control per treated patient, without replacement,** as `RATIO <- 1L` gives. Above 1, controls are taken in
+  rounds and `match_wt` weighs each set's controls as one patient.
+
+## lm-propensity_binary: the score for a binary treatment
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The data read, and with `ANALYSIS_SET` its exclusions in order | The patients you meant |
+| Missing values | Missing values in the treatment and the saved model's covariates, within one imputation when imputed | Covariates whose missing values shrink the cohort the fit uses |
+| Parsimonious and saturated models | The C-statistic of each model on each imputation, with their mean and the patients each fit analyzed, and a callout when the two analyzed different patients | How much `SATURATED` adds; the same patients in both |
+| The score model | Which model's score is saved, or, with `SCORE_MODEL <- NULL`, where the draft stops | A choice made with the C-statistics in hand |
+| The fitted model | Fit status, coefficients, their covariance, standardized differences between the groups and patients in each group | Standardized differences: the imbalance before any adjustment |
+| `bl`'s list beside PREDICTORS | The screen's carried-forward list, with whether `PREDICTORS` holds each variable, and warnings when its pool was incomplete or it screened other data | Variables the screen carried that `PREDICTORS` leaves out |
+| How well the model fits | Fit statistics, the global and Type 3 tests (pooled across imputations), the C-statistic, Hosmer-Lemeshow with its partition, and observed against expected by decile | Deciles where observed and expected part |
+| Handoff | Code only: `lm-propensity_binary.rds`, the model and its scored patients under a study-keyed digest of each ID | Nothing to read |
+
+**A propensity model is judged by the balance it buys.** That is why the template fits two. The parsimonious model,
+`PREDICTORS`, holds the variables that predict treatment; the saturated model adds `SATURATED`, every other
+pre-treatment variable related to the outcome, whether or not it predicts treatment. The saturated C-statistic is
+almost always the higher on the data it was fitted to, so the comparison "measures how much the added variables tell
+the groups apart, not which model is better". `SCORE_MODEL` has no default: a draft renders up to the comparison and
+stops, and a final render refuses the job until it is set.
+
+**The C-statistic reads as overlap.** Near 0.5, the groups were comparable on the variables in the model before any
+adjustment. Near 1, some patients had no counterpart in the other group, which matching shows as patients left
+unmatched. A `SATURATED` covariate with missing values leaves the saturated model fewer patients, so its C-statistic
+compares another cohort too, and a saturated score would leave those patients unscored; the template's answer is to
+impute it in `mi` or leave it out.
+
+**The standardized differences here are before matching.** This job scores and stops. Balance after the match comes
+from `cm-match`'s short table and `dc-stddiff`'s full one. With imputed data the table describes the lowest-numbered
+imputation's covariates, not all of them.
+
+**Imputations are averaged, not pooled, for the score.** The coefficient tables and the global and Type 3 tests pool
+the imputations (the `pooled` row is the test to quote). The score itself is each patient's probability averaged
+across imputations, which `ps_logistic()`'s help calls the "across" approach of Leyrat et al. (2019), not Rubin's
+rules; in Leyrat et al.'s simulations of inverse probability weighting only the "within" approach, matching or
+weighting in each imputation and pooling the effects, was unbiased in every scenario they studied. `cm-match` needs
+one row per patient, so a propensity job read on stacked imputations makes it stop; the template's remedy is a
+patient-level input, such as one imputation.
+
+**Only pre-treatment variables belong in either model.** `PREDICTORS` is described as "pre-treatment covariates", and
+nothing in the job checks when a variable was measured.
+
+## lm-propensity_nominal and lm-propensity_ordinal: a treatment with more than two levels
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The data read, and with `ANALYSIS_SET` its exclusions in order | The patients you meant |
+| Missing values | Missing values in the treatment and `PREDICTORS` | Covariates that shrink the cohort |
+| The fitted model | Fit status; for an ordered treatment the cumulative direction; coefficients and their covariance | The direction before reading a sign |
+| Standardized differences | One row per covariate and level, each level against the reference (nominal) or the first level (ordinal) | The imbalance between levels before any adjustment |
+| Group counts | Patients in each level; for an ordered treatment, patients in each quintile and decile of the score | Small levels |
+| How well the model fits | Fit statistics and the global and Type 3 tests; for an ordered treatment the C-statistic and the score test of proportional odds | A small proportional-odds p-value |
+| Handoff | Code only: `lm-propensity_nominal.rds` or `lm-propensity_ordinal.rds` | Nothing to read |
+
+**The score is a set of probabilities, one per level.** The nominal model is a generalized logit (`nnet::multinom()`,
+SAS `link=glogit`) against `REFERENCE_LEVEL`, and gives each patient the probability of every level. The ordinal model
+is proportional odds (`MASS::polr()`) in the order `TREATMENT_LEVELS` gives, lowest first, and gives each patient the
+marginal probability of each level; its quintiles and deciles rank the probability of the highest level. For a nominal
+treatment, two patients with the same probability of one level need not share the others, so no single number places a
+patient the way the binary score does. Under proportional odds every level's probability follows from one linear
+predictor, so that predictor, or the probability of the highest level, which the quintiles and deciles rank, is a
+single score; with imputed data the averaged probabilities keep that only approximately.
+
+**Nothing downstream reads them.** `cm-match` takes a binary score only: "for an ordered or nominal treatment there is
+no pair to make, and `ps_weight()` is binary too". The bundle is saved for an analysis written by hand.
+
+**Read the direction before the signs.** A proportional-odds model's signs depend on which way it accumulates, and the
+report prints it. A small p-value in the proportional-odds test says the predictors do not shift every cumulative
+logit by the same amount, so one odds ratio per predictor misdescribes them.
+
+## lm-balancing_count and rm-balancing_continuous: a score for an exposure
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The data read, and with `ANALYSIS_SET` its exclusions in order | The patients you meant |
+| Missing values | Missing values in the exposure (on its modeled scale, for the continuous job) and `PREDICTORS` | Covariates that shrink the cohort |
+| The model's scale | Continuous only: the scale the exposure is modeled on, from `RESPONSE_SCALE` | An expected log exposure when the scale is log |
+| The fitted model | Fit status, coefficients and their covariance | Coefficients on the modeled scale: rate ratios for a count |
+| Strata | Patients in each of `N_STRATA` strata of the score | Strata of similar size |
+| Handoff | Code only: `lm-balancing_count.rds` or `rm-balancing_continuous.rds` | Nothing to read |
+
+**The score is the exposure each patient was expected to receive.** For a count, `bs_count()` fits a Poisson or
+negative-binomial model and the score is the linear predictor, the expected count on the log scale. For a continuous
+exposure, `bs_continuous()` fits least squares and the score is the fitted value, on the measured or the log scale as
+`RESPONSE_SCALE` says. With imputed data each patient's score is averaged across imputations. Patients are then ranked
+into `N_STRATA` strata, so a comparison within a stratum sets patients with a similar expected exposure side by side.
+The continuous template says it plainly: "This is a score for the exposure, not an analysis of an outcome".
+
+**The distribution is chosen in the plan.** `DISTRIBUTION` is `"poisson"` or `"negbin"`, and the template "never
+chooses it from the observed variance".
+
+**Neither report checks balance within the strata.** Each shows how many patients fall in each stratum, not whether
+the covariates are alike inside one, and no template reads the bundle; the within-stratum analysis is written by hand.
+
+## cm-match: the match and its weights
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The data the propensity job read, read again, checked against the bundle's rows, patients and IDs | The same cohort the score came from |
+| The match | Treated patients matched and unmatched, patients left out for having no score, the caliper applied and its scale, the seed, the weights' estimand and how many were trimmed; for `RATIO` above 1, the ratio and the sets left short of it | Unmatched treated patients, and the caliper in score units |
+| Balance | Standardized differences of the propensity formula's terms before matching and in the matched set, weighted by `match_wt` when `RATIO` is above 1 | Differences that fall in the matched set |
+| The written set | The SHA-256 of `match_set.rds`, or why this draft cannot serve as the review | The hash to register |
+| Registration | What was registered, or that nothing was | `match_set` registered only after this report was read |
+
+**The caliper is on the logit, in standard deviations.** `CALIPER_SD <- 0.2` is the group's usual caliper (Austin
+2011): 0.2 times the pooled standard deviation of the logit of the score, the pooled value being `sqrt((var_t + var_c)
+/ 2)`. `CALIPER` sets an absolute caliper on the probability scale instead, to reproduce an older job; set one, never
+both. A wider caliper matches more patients and leaves more imbalance.
+
+**An unmatched treated patient changes the question.** Every treated patient looks for a control, so a 1:1 match
+estimates the effect on the treated. A treated patient with no control within the caliper is dropped, and the estimate
+then describes the treated patients who could be matched. More than half the treated unmatched draws a warning that
+the matched set "no longer describes the treated population"; no treated patient matched stops the job. An unmatched
+treated patient is not always outside the overlap: under a greedy match the only close control may have gone to
+another patient first, as T4 shows in the steps.
+
+**The overlap shows up as unmatched patients.** None of these templates draws a common-support boundary
+(`vt-eligibility` computes one, for comparison). A treated patient whose score no control approaches cannot be
+matched, and `lp-mirror` draws the two groups' scores against each other. A score of exactly 0 or 1 stops the job: its
+logit is infinite, and the model separates those patients completely.
+
+**Balance covers what the model saw.** The table holds the terms of the propensity formula, and `dc-stddiff` the
+variables it is given. A confounder that was never measured, or never put in the model, is in neither, and balance on
+the rest says nothing about it.
+
+**The weights answer their own question.** `ESTIMAND <- "ATT"` keeps the weighted and matched analyses answering the
+same question. `"ATM"` gives the matching weights, the weighting analogue of a 1:1 match; `"ATO"` overlap weights;
+`"ATC"` the effect on the controls; `"ATE"` stabilized weights for the effect in every scored patient, treated and
+control, chosen "only when that is the question the study asks". `TRIM` caps the most extreme weights at quantiles and
+drops no patient, but it changes what the weighted estimate describes, so the report counts the weights capped.
+Patients the model could not score can be neither matched nor weighted and are left out of the written set, counted.
+
+**The match is settled before any outcome is fitted.** `cm-match` reads no outcome. `REGISTER <- TRUE` registers the
+file only if the draft report beside the job names its bytes, and a partial draft, or one whose checks did not run,
+cannot serve as the review, so the match registered is the match someone read.
+
+## cm-cox: the hazard ratio on the matched set
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | `match_set`, checked against the bundle by SHA-256 and score by score | Nothing stops: the match was made on this bundle |
+| Hazard ratios | Crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95% limits, p and the variance used, then unmatched treated patients and patients left out | The matched row, then how far crude and weighted sit from it |
+| Kaplan-Meier curves | By treatment on the matched patients (weighted by `match_wt` for a 1:k match) and on the weighted patients, each with unweighted numbers at risk | Curves that cross |
+| Proportional hazards | The scaled Schoenfeld test on the matched fit, a callout when p is below 0.05, and the residuals for treatment with a smooth | A flat smooth |
+| Handoff | Code only: `cm-cox-report.rds`, the tables and coefficients with no patient rows | Nothing to read |
+
+**The matched hazard ratio is marginal, with a variance clustered on the pair.** The matched model is
+`coxph(Surv(time, event) ~ arm, cluster = pair_id)` on the matched patients: the same kind of quantity, a marginal
+hazard ratio, as the crude and weighted models, each in its own population, with a robust variance for the correlation
+the match induces (Austin 2013). It is not stratified on the pair; `+ strata(pair_id)` would estimate a conditional
+hazard ratio, a different quantity, from within-pair comparisons alone. A legacy fit that ignored the pairing gives
+the same hazard ratio with a model-based interval; when the matched variables predict the outcome, that interval is
+usually wider than the clustered one, and its p-value too large. For a 1:k match each control is weighted by
+`match_wt` and the variance is clustered on the match set.
+
+**Three rows, read together.** The crude row (model variance, every patient with an outcome) shows what the match and
+the weights changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it
+describes every scored treated patient, the matched row only those the caliper kept, so a difference between the two
+may reflect that rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults
+to Breslow, so a legacy fit may differ, by little when few events share a time and by more when times are coarse
+(months or years).
+
+**It checks it was handed the right match.** Two propensity models can score the same patients, so patient IDs cannot
+show which made a match. The job compares the bundle's SHA-256 with the one `cm-match` recorded, then every score with
+`match_set$ps`, and stops on either difference. A match set that does not hold one treated patient and at least one
+control stops it too, as does a group with no events among the matched patients.
+
+**A missing outcome thins the matched set.** A patient with no `TIME` or `EVENT` is left out of every fit; the report
+counts them and the pairs left with one member. The robust variance still holds for such a pair.
+
+**Proportional hazards is a reading, not a gate.** A small p says the hazard ratio changes over follow-up, so the
+matched row is an average over it; the job warns and goes on. Read it beside the Kaplan-Meier curves.
+
+## Reading a new fit
+
+1. In `lm-propensity_binary`, the missing values and the patients each model analyzed.
+2. The two C-statistics, then `SCORE_MODEL`: near 1 warns of patients with no counterpart.
+3. The fit tables: Hosmer-Lemeshow and the deciles, then the standardized differences before adjustment.
+4. `lp-mirror`: where the two groups' scores overlap.
+5. In `cm-match`, treated patients matched and unmatched, and the caliper applied.
+6. The balance table before and matched, then `dc-stddiff`'s full table against its threshold.
+7. Register `match_set` only after reading that draft.
+8. In `cm-cox`, the counts beside the hazard ratios: unmatched treated patients and patients with no outcome.
+9. The matched hazard ratio beside the crude and weighted rows.
+10. The proportional hazards test, the residual smooth and the Kaplan-Meier curves.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship.
+
+### lm-propensity_binary
+
+```{r}
+#| label: settings-lm-propensity-binary
+knitr::kable(method_settings("lm", "propensity_binary"), row.names = FALSE)
+```
+
+### lm-propensity_nominal
+
+```{r}
+#| label: settings-lm-propensity-nominal
+knitr::kable(method_settings("lm", "propensity_nominal"), row.names = FALSE)
+```
+
+### lm-propensity_ordinal
+
+```{r}
+#| label: settings-lm-propensity-ordinal
+knitr::kable(method_settings("lm", "propensity_ordinal"), row.names = FALSE)
+```
+
+### lm-balancing_count
+
+```{r}
+#| label: settings-lm-balancing-count
+knitr::kable(method_settings("lm", "balancing_count"), row.names = FALSE)
+```
+
+### rm-balancing_continuous
+
+```{r}
+#| label: settings-rm-balancing-continuous
+knitr::kable(method_settings("rm", "balancing_continuous"), row.names = FALSE)
+```
+
+### cm-match
+
+```{r}
+#| label: settings-cm-match
+knitr::kable(method_settings("cm", "match"), row.names = FALSE)
+```
+
+### cm-cox
+
+```{r}
+#| label: settings-cm-cox
+knitr::kable(method_settings("cm", "cox"), row.names = FALSE)
+```

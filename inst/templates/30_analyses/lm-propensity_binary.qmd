@@ -44,6 +44,11 @@ find the saved score with no path to type:
 The match is a job of its own so it can be read before anything depends on it:
 `cm-match` registers `match_set` only after a draft report has been checked.
 
+**More.** The package site's article on the propensity templates steps through the score, its overlap, the caliper
+match and the standardized difference on a worked example, and says what each section of this report shows, including
+how to read the two models' C-statistics:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis
@@ -141,8 +146,8 @@ IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 BL_SET <- NULL
 # EDIT: the saturated model's covariates beyond PREDICTORS. PREDICTORS is the
 # parsimonious model: the variables that predict treatment, usually bl's list.
-# The saturated model adds every other pre-treatment variable that could
-# confound, whether or not it predicts treatment, because a propensity model is
+# The saturated model adds every other pre-treatment variable related to the
+# outcome, whether or not it predicts treatment, because a propensity model is
 # judged by the balance its score buys and not by its coefficients.
 # character() fits the parsimonious model alone.
 SATURATED <- character()
@@ -238,13 +243,13 @@ model_formula <- stats::reformulate(.model_covariates[[.fit_model]], response = 
 
 The parsimonious model holds `PREDICTORS`, the variables that predict
 treatment. The saturated model adds `SATURATED`, every other pre-treatment
-variable that could confound. Both are fitted on each imputation, and the table
+variable related to the outcome. Both are fitted on each imputation, and the table
 below gives each one's C-statistic, the share of treated and untreated pairs it
 orders correctly, with the mean over imputations, and the patients each fit
 analyzed. A fit leaves out a patient missing any of its covariates, so a
 `SATURATED` variable with missing values leaves the saturated model fewer
 patients, and the two C-statistics then compare cohorts as well as covariates. A C-statistic near 0.5 says
-the groups were comparable before any adjustment; one near 1 says some patients
+the groups were comparable on the variables in the model before any adjustment; one near 1 says some patients
 had no counterpart in the other group, which matching will show as patients
 left unmatched. The saturated model's C-statistic is almost always the higher on the data it
 was fitted to, so the comparison measures how much the added variables tell the

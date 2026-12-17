@@ -20,6 +20,11 @@ format:
 
 Fits a proportional-odds propensity model for an explicitly ordered treatment.
 
+**More.** The package site's article on the propensity templates says what the score for an ordered treatment
+estimates and what each section of this report shows, including the cumulative direction and the proportional-odds
+test:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis
