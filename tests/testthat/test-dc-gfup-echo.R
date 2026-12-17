@@ -499,6 +499,14 @@ manuscript_notice <- function(html) {
   gsub("\\s+", " ", paste(text, collapse = " "))
 }
 
+# The report's main notice alone: the first "Before this goes in a manuscript" callout, the identifiability chunk's,
+# which stands above the window table and is the one place a reader is told to look.
+main_notice <- function(html) {
+  divs <- xml2::xml_find_all(xml2::read_html(html), "//div[contains(concat(' ', normalize-space(@class), ' '), ' callout ')]")
+  text <- xml2::xml_text(divs)
+  gsub("\\s+", " ", text[grepl("Before this goes in a manuscript", text, fixed = TRUE)][1L])
+}
+
 # The second cell of the table row whose first cell reads `item`, whatever the table's markup around it.
 table_value <- function(html, item) {
   cells <- xml2::xml_find_all(xml2::read_html(html), sprintf("//tr[td[1][normalize-space(.) = '%s']]/td[2]", item))
@@ -548,7 +556,8 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
   run <- function(close_date) {
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                         echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL))
+                         echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL,
+                         close_date = fp$meta$close_date))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -664,7 +673,7 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   fp <- echo_panels(fx, "reop")
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL))
+                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
@@ -865,6 +874,13 @@ test_that("a small GROUP level, a year of one patient in a group's facet and the
   expect_match(notice, "first and last operation holds an exact date for 2 patients", fixed = TRUE)
   expect_match(notice, "Potential follow-up: max_possible, All deaths", fixed = TRUE)
   expect_match(notice, "Potential follow-up: max_recorded, fup (iv_fup)", fixed = TRUE)
+  # The cohort's findings and each group's facet are in the main notice itself, not a callout further down; so is the
+  # close date, estimated here from the latest operation and its follow-up, one patient's.
+  main <- main_notice(html)
+  expect_match(main, "iv_opyrs, all, arm: A", fixed = TRUE)
+  expect_match(main, "arm has 1 group of fewer than 5 patients", fixed = TRUE)
+  expect_match(main, "close date (estimated) holds an exact date for 1 patient", fixed = TRUE)
+  expect_equal(lengths(regmatches(notice, gregexpr("iv_opyrs, all, arm: A", notice, fixed = TRUE))), 1L)
   # Flagged, never suppressed: every table and the by-group figure still print.
   expect_true(nzchar(table_value(html, "first operation")))
   expect_true(nzchar(table_value(html, "last operation")))

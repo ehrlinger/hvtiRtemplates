@@ -637,6 +637,31 @@ if (figure_drawn) {
   close_date <- NA
   close_source <- paste("not drawn:", conditionMessage(fp))
 }
+# GROUP: every group's panels drawn on their own, against the cohort's close date and
+# origin so each facet's diagonal is the cohort's. The cohort call above already checked
+# every patient with an operation date against that origin, so a group is not asked to
+# derive it again, and a group whose operation dates are all missing still gets its facet.
+# A group the panel function refuses is left out of the facets and named under them; the
+# cohort figure is unaffected.
+group_panels <- list()
+group_refused <- character()
+if (figure_drawn && !is.null(GROUP)) {
+  for (.lv in levels(group_values)) {
+    # Only the group's own echoes, or every other group's would count as matching no patient.
+    .group_echo <- NULL
+    if (!is.null(echo_data)) {
+      .group_echo <- echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
+    }
+    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
+                                                  origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
+                                                  close_date = close_date,
+                                                  echo = .group_echo, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
+                                                  id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
+                                                  echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
+                    error = function(e) e)
+    if (inherits(.gp, "error")) group_refused <- c(group_refused, .lv) else group_panels[[.lv]] <- .gp
+  }
+}
 ```
 
 ```{r}
@@ -678,6 +703,18 @@ if (figure_drawn) {
   hvtiRtemplates:::.identifiability_counts(fp$meta$n_potential_over, "follow-up past the close date (patient-panels)",
                                            check = "count")
 }
+# Each by-group figure draws a group in a facet of its own, so a year the cohort fills can hold one patient of a
+# group: the same check, facet by facet, over the points each group's panels draw, which are the facets' points.
+.facets <- if (!is.null(GROUP)) lapply(names(group_panels), function(lv) {
+  .gfp <- group_panels[[lv]]
+  lapply(names(.gfp$tables$panels), function(nm) {
+    .panel <- .gfp$tables$panels[[nm]]
+    .drawn <- if (.gfp$data$type[match(nm, .gfp$data$panel)] == "event") .panel$tables$event_data else .panel$data
+    .op <- as.Date(paste0(.origin_year, "-01-01")) + (.drawn$operation_year - .origin_year) * 365.2425
+    .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(OPYRS, ", ", nm, ", ", GROUP, ": ", lv))
+    hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
+  })
+})
 # The GROUP table prints each group's size and its follow-up's minimum and maximum, with no value as a group of its own.
 .groups <- if (!is.null(GROUP)) {
   .gd <- dc_data
@@ -691,9 +728,15 @@ if (figure_drawn) {
                                                                                     fp$meta$study_end),
                                                      check.names = FALSE), dates = "first and last operation")
 }
+# With no CLOSE_DATE the close date it prints is estimated from the data, one patient's operation and follow-up
+# (or echo), and is flagged as that patient's date; one the analyst set is the study's.
+.close <- if (figure_drawn && is.null(CLOSE_DATE)) {
+  hvtiRtemplates:::.identifiability_check(data.frame(`close date (estimated)` = close_date, check.names = FALSE),
+                                          dates = "close date (estimated)")
+}
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  list(.groups), .positions, list(.window, .echo_close, .past_close)
+  list(.groups), .positions, unlist(.facets, recursive = FALSE), list(.window, .close, .echo_close, .past_close)
 ))))
 ```
 
@@ -925,31 +968,8 @@ if (!isTRUE(LEGEND) && !isFALSE(LEGEND)) stop("LEGEND must be TRUE or FALSE.", c
 .axes_and_legend <- c(.x_axis, .y_axis, .legend)
 # The y step is for follow-up years: the echo count and percent-of-potential figures leave it off.
 .x_axis_and_legend <- c(.x_axis, .legend)
-# GROUP: every group's panels drawn on their own, against the cohort's close date and
-# origin so each facet's diagonal is the cohort's. The cohort call above already checked
-# every patient with an operation date against that origin, so a group is not asked to
-# derive it again, and a group whose operation dates are all missing still gets its facet.
-# A group the panel function refuses is left out of the facets and named under them; the
-# cohort figure is unaffected.
-group_plots <- list()
-group_refused <- character()
-if (figure_drawn && !is.null(GROUP)) {
-  for (.lv in levels(group_values)) {
-    # Only the group's own echoes, or every other group's would count as matching no patient.
-    .group_echo <- NULL
-    if (!is.null(echo_data)) {
-      .group_echo <- echo_data[echo_data[[ID]] %in% dc_data[[ID]][group_values == .lv], , drop = FALSE]
-    }
-    .gp <- tryCatch(hvtiPlotR::hv_followup_panels(dc_data[group_values == .lv, , drop = FALSE], opyrs_col = OPYRS,
-                                                  origin_year = .origin_year, opdate_col = NULL, panels = PANELS, events = EVENTS,
-                                                  close_date = close_date,
-                                                  echo = .group_echo, echo_time_col = if (echo_given) ECHO_TIME else ECHO,
-                                                  id_col = if (echo_given) ID else NULL, echo_by = ECHO_BY,
-                                                  echo_count_col = if (is.null(echo_data)) ECHO_COUNT else NULL),
-                    error = function(e) e)
-    if (inherits(.gp, "error")) group_refused <- c(group_refused, .lv) else group_plots[[.lv]] <- plot(.gp, alpha = ALPHA)
-  }
-}
+# GROUP: each group's panels, worked out with the window above so the notice can check the points each facet draws.
+group_plots <- lapply(group_panels, plot, alpha = ALPHA)
 # The cohort figure `p` of panel `nm`, faceted by GROUP: it keeps p's scales, labels and
 # theme, and its data and every layer that carries its own, the diagonal included, become
 # the groups' own, stacked with the group they came from, so no facet shows another
@@ -1032,17 +1052,6 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
                   "each diagonal is the longest follow-up the cohort's close date allows."),
            "knitr::include_graphics(.link, error = FALSE)")
   }
-}
-# Each by-group figure draws a group in a facet of its own, so a year the cohort fills can hold one patient of a
-# group: the operation-year check of the cohort's figure, facet by facet, over the points each facet draws.
-if (length(group_plots)) {
-  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, unlist(lapply(names(group_plots), function(lv) {
-    lapply(fp$data$panel, function(nm) {
-      .op <- as.Date(paste0(.origin_year, "-01-01")) + (group_plots[[lv]][[nm]]$data$operation_year - .origin_year) * 365.2425
-      .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(OPYRS, ", ", nm, ", ", GROUP, ": ", lv))
-      hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
-    })
-  }), recursive = FALSE))))
 }
 if (length(group_refused)) {
   cat("No ", GROUP, " facet was drawn for ", toString(group_refused), ": the panel function refused ",
