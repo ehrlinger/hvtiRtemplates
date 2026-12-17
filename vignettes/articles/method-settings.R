@@ -95,11 +95,13 @@ method_settings <- function(prefix, qualifier) {
   }))
 }
 
-# Outside a code span, "<" and ">" are escaped, so "G<K>" or "<subject>" in a comment is not read as an HTML tag. Text
-# after an unpaired backtick counts as code and is left alone. dev/check-method-settings.R tests it.
+# Outside a code span, "<" and ">" are escaped, so "G<K>" or "<subject>" in a comment is not read as an HTML tag. An
+# unpaired backtick opens no span (pandoc prints it as is), so the text after it is prose and is escaped too.
+# dev/check-method-settings.R and tests/testthat/test-method-settings.R test it.
 method_settings_escape <- function(x) {
   parts <- strsplit(x, "`", fixed = TRUE)[[1L]]
   prose <- seq_along(parts) %% 2L == 1L
+  if (lengths(regmatches(x, gregexpr("`", x, fixed = TRUE))) %% 2L == 1L) prose[length(prose)] <- TRUE
   parts[prose] <- gsub(">", "&gt;", gsub("<", "&lt;", parts[prose], fixed = TRUE), fixed = TRUE)
   out <- paste(parts, collapse = "`")
   # strsplit() drops a trailing empty piece, so a closing backtick at the very end is put back.
