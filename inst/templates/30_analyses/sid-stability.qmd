@@ -41,12 +41,13 @@ repeats the refits without the named clustering variables, the check a
 reviewer asks for when a variable might build the groups it is then used to
 describe.
 
-**What this does not cover.** By default the patients are not resampled:
-this is the method's own randomness only. A group that comes back across many
-seeds is fixed by the data, not the draw; one that comes and goes depends on
-the forest's randomness. `BOOT_REPEATS` adds subsamples of patients, drawn
-without replacement; the imputation is never repeated. Other analyst choices
-(K, the variables, the imputation) are covered by sensitivity analyses.
+**What this does not cover.** By default the patients are not resampled,
+though each tree still samples them anew with each seed: this is the method's
+own randomness only. A group that comes back across many seeds is fixed by the
+data, not the draw; one that comes and goes depends on the forest's
+randomness. `BOOT_REPEATS` adds subsamples of patients, drawn without
+replacement; the imputation is never repeated. Other analyst choices (K, the
+variables, the imputation) are covered by sensitivity analyses.
 
 **More.** The package site's article on SID clustering says how to read the adjusted Rand index, each group's
 Jaccard index, the co-association matrix and PAC, the patient subsamples and the `DROP_VARS` comparison:
@@ -835,8 +836,9 @@ if (is.null(.lost)) cat("Every group was matched in every refit.\n") else knitr:
 The share of refits in which each pair of patients is in one cluster at K.
 It needs no labels, so it shows the structure without any matching rule. A
 dark block on the diagonal is a group the refits keep together; shading off
-the diagonal shows which groups exchange patients. PAC, printed below, is low
-when most pairs are almost always together or almost always apart.
+the diagonal shows which groups exchange patients. PAC, the proportion of
+ambiguous clustering, printed below, is low when most pairs are almost always
+together or almost always apart.
 
 ```{r}
 #| label: coassoc
