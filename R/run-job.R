@@ -165,6 +165,15 @@ install_hvti <- function(dir) {
   invisible(to)
 }
 
+# run_job(queue = TRUE) waits only when the study's render lock is the one check that failed.
+.only_lock_failed <- function(checks) {
+  failed <- vapply(Filter(function(ck) !ck$ok, checks), `[[`, "", "name")
+  identical(failed, "study_render")
+}
+
+# Seconds between looks at the study's render lock while run_job(queue = TRUE) waits.
+.queue_poll <- 60
+
 #' Check a job, run it in the background, and wait for its own checks
 #'
 #' @description
@@ -207,6 +216,15 @@ install_hvti <- function(dir) {
 #' The checks above apply to each run, and Quarto still renders one job at a
 #' time in a study.
 #'
+#' One job renders at a time in a study, so a job checked while another
+#' renders is refused on its `study_render` check. With `queue = TRUE` it waits
+#' instead: when that check is the only one to fail, `run_job()` looks at the
+#' study's render lock every minute until the job holding it ends, then runs
+#' every check again and submits. Any other failure is still refused at once,
+#' so a missing package is not waited on. A run submitted on another host that
+#' never started holds the lock until it is cleared as its check says, so
+#' interrupt the wait and do that rather than waiting on it.
+#'
 #' Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
 #' that apply to a plain R script are run: the R version, the study's packages
 #' (the always-needed set, since a runner has no setup chunk to read them from)
@@ -226,10 +244,14 @@ install_hvti <- function(dir) {
 #'   option `hvti.quiet`; an explicit value wins.
 #' @param params,output_file Passed to [render_job()] through
 #'   [submit_job()].
+#' @param queue Logical(1). `TRUE` waits for another job's render to end
+#'   when the study's render lock is the only check that failed, then checks
+#'   again and submits. `FALSE`, the default, refuses at once.
 #' @return Invisibly, the job's status, as [job_status()] returns it.
 #'   It does not name the job, so to wait for the render to end, give
 #'   [wait_job()] the same `path` (and `output_file`), not this result.
-#'   A job refused by the checks is an error and returns nothing.
+#'   A job refused by the checks is an error of class
+#'   `hvtiRtemplates_run_refused` and returns nothing.
 #' @seealso [submit_job()], [job_status()], [wait_job()],
 #'   [cancel_job()], [guard_memory()]
 #' @examples
@@ -243,13 +265,17 @@ install_hvti <- function(dir) {
 #' run_job(job)
 #' if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
 #'
+#' # Start a job as soon as the render now running in the study ends.
+#' run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd", queue = TRUE)
+#'
 #' # A parameterized job, one report per value: run the second once the first
 #' # has finished, since Quarto renders one job at a time in a study.
 #' run_job("job.qmd", params = list(fit_m = 1000), output_file = "job.M1000.html")
 #' job_status("job.qmd", output_file = "job.M1000.html")
 #' }
 #' @export
-run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("hvti.quiet")), params = NULL, output_file = NULL) {
+run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("hvti.quiet")), params = NULL, output_file = NULL,
+                    queue = FALSE) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("run_job(): `path` must be an existing job file.", call. = FALSE)
   }
@@ -263,6 +289,9 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   if (!is.logical(quiet) || length(quiet) != 1L || is.na(quiet)) {
     stop("run_job(): `quiet` must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!is.logical(queue) || length(queue) != 1L || is.na(queue)) {
+    stop("run_job(): `queue` must be TRUE or FALSE.", call. = FALSE)
+  }
   .warn_stale_hvti()
   path <- normalizePath(path, winslash = "/")
   root <- .find_study_root(dirname(path))
@@ -272,13 +301,26 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   # A runner is a plain R script: it needs no Quarto, takes no study render lock, records no provenance and has no
   # in-render checks to wait for. Its packages are read from no setup chunk, so the always-needed set is checked.
   runner <- .is_runner(path)
-  checks <- if (runner) {
-    list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root), .check_own_report(path, root))
-  } else {
-    list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
-         .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))
+  run_checks <- function() {
+    if (runner) {
+      list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root), .check_own_report(path, root))
+    } else {
+      list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
+           .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))
+    }
   }
-  if (!.report_checks(checks, quiet)) {
+  checks <- run_checks()
+  # queue = TRUE waits out another job's render, and nothing else: with the lock the only failure, it polls the lock
+  # alone, then runs every check again, since the study may have changed while it waited.
+  repeat {
+    ok <- .report_checks(checks, quiet)
+    if (ok || !queue || !.only_lock_failed(checks)) break
+    if (!quiet) cat("  waiting for the render named above to end; the lock is checked every ", .fmt_dur(.queue_poll), "\n", sep = "")
+    while (!.check_study_render(key, root)$ok) .wait_sleep(.queue_poll)
+    if (!quiet) cat("Checking ", basename(path), " again\n", sep = "")
+    checks <- run_checks()
+  }
+  if (!ok) {
     # Quiet printed nothing, so the error itself has to say what failed and how to fix it.
     failed <- if (quiet) {
       vapply(Filter(function(ck) !ck$ok, checks), function(ck) paste0("\n  ", ck$message, "\n  fix: ", ck$fix), "")

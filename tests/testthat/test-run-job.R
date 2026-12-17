@@ -50,8 +50,64 @@ test_that("run_job reports a study render in progress alongside the other checks
   job <- file.path(root, "analyses", "x.qmd")
   writeLines("---\ntitle: x\n---", job)
   ok_checks()
-  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."))
+  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+                                  .wait_sleep = function(seconds) stop("waited"))
   expect_error(expect_output(run_job(job), "study_render"), "refused")
+})
+
+test_that("queue = TRUE waits out another job's render lock, then checks again and submits", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  calls <- new.env()
+  calls$lock <- 0L
+  calls$slept <- 0L
+  calls$submitted <- 0L
+  # Busy for the first check and the first poll, clear from the second poll on.
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) {
+      calls$lock <- calls$lock + 1L
+      if (calls$lock <= 2L) .check("study_render", FALSE, "analyses/a.qmd is rendering.", "wait.") else .check("study_render", TRUE)
+    },
+    .wait_sleep = function(seconds) calls$slept <- calls$slept + 1L,
+    submit_job = function(...) calls$submitted <- calls$submitted + 1L,
+    job_status = function(path, quiet = FALSE) list(state = "running", pid = 1L, host = "h")
+  )
+  out <- paste(capture.output(st <- run_job(job, wait = 0, queue = TRUE)), collapse = "\n")
+  expect_identical(st$state, "running")
+  expect_identical(calls$submitted, 1L)
+  expect_identical(calls$slept, 1L)
+  expect_identical(calls$lock, 4L)  # the first check, two polls, then the second round of every check
+  expect_match(out, "analyses/a.qmd is rendering.", fixed = TRUE)
+  expect_match(out, "waiting for the render named above to end", fixed = TRUE)
+  expect_match(out, "Checking x.qmd again", fixed = TRUE)
+})
+
+test_that("queue = TRUE refuses at once when a check other than the render lock fails", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  # A sleep stops the test, so a wait that should not happen fails it rather than hanging.
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+    .check_packages = function(...) .check("packages", FALSE, "quarto missing.", "hvtiR::update()"),
+    .wait_sleep = function(seconds) stop("waited"),
+    submit_job = function(...) stop("submitted")
+  )
+  expect_error(run_job(job, queue = TRUE, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+})
+
+test_that("queue = FALSE, the default, refuses on the render lock without waiting", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+                                  .wait_sleep = function(seconds) stop("waited"))
+  expect_error(run_job(job, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_error(run_job(job, queue = NA), "`queue` must be TRUE or FALSE", fixed = TRUE)
 })
 
 test_that("render_r is expected where the job calls .job_setup(), memory where it calls guard_memory()", {
