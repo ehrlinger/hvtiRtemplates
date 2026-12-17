@@ -1,0 +1,1 @@
+* The `dc-gfup` test that a planted echo time never reaches the report no longer fails at random. It looked for the rounded value "7.8" anywhere in the page, and the page's run record carries the render's duration and every package version, so a render of 7.8 or 17.8 seconds matched. It now looks for the rounded values as whole numbers in the text a reader sees.
