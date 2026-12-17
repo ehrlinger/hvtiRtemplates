@@ -169,10 +169,18 @@ written. The split refuses when a <code>vt-eligibility</code> job of that name e
 <p>A job with a runner beside it, such as <code>bh</code> or <code>hm</code>, has its runner upgraded
 with it. A runner's choices are its top-level upper-case assignments, such as
 <code>N_BOOT &lt;- 20L</code>, and each is carried, left open or set aside under a marker
-as a job's is; every other line comes from the template's current runner. The
-old runner goes to <code>_archive</code> under the job's stamp, and the report gains a
-Runner section. A job with no runner gets the template's, as <code><a href="add_job.html">add_job()</a></code>
-gives it, and a runner the template no longer has is left as it is.</p>
+as a job's is. <code><a href="add_job.html">add_job()</a></code> stamps a runner as it stamps a job, on R comment
+lines at its top, so its other code is merged as a job's <code>edit-*</code> chunk is:
+the study's edits are kept, and where the template changed the same lines
+its version is commented out below them under a marker. A runner from
+before runners were stamped, or one whose stamp names a text the archive does
+not hold, has no known base, so every line other than its choices comes from
+the template's current runner, as before; for the latter the report gives the
+<code>git show</code> that reads that text. A runner gains a stamp only when the upgrade
+rewrites it. The old runner goes to <code>_archive</code>
+under the job's stamp, and the report gains a Runner section. A job with no
+runner gets the template's, as <code><a href="add_job.html">add_job()</a></code> gives it, and a runner the
+template no longer has is left as it is.</p>
 <p>A message says what happened and, after an upgrade, names the archived files.
 A job the upgrade would not change is left alone: the message says so, and no
 new pair is added to <code>_archive</code>. A pair an older upgrade left beside the job

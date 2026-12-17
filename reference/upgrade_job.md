@@ -131,8 +131,17 @@ the patients the old one did. A job that judged eligibility alone, with
 A job with a runner beside it, such as `bh` or `hm`, has its runner
 upgraded with it. A runner's choices are its top-level upper-case
 assignments, such as `N_BOOT <- 20L`, and each is carried, left open or
-set aside under a marker as a job's is; every other line comes from the
-template's current runner. The old runner goes to `_archive` under the
+set aside under a marker as a job's is.
+[`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
+stamps a runner as it stamps a job, on R comment lines at its top, so
+its other code is merged as a job's `edit-*` chunk is: the study's edits
+are kept, and where the template changed the same lines its version is
+commented out below them under a marker. A runner from before runners
+were stamped, or one whose stamp names a text the archive does not hold,
+has no known base, so every line other than its choices comes from the
+template's current runner, as before; for the latter the report gives
+the `git show` that reads that text. A runner gains a stamp only when
+the upgrade rewrites it. The old runner goes to `_archive` under the
 job's stamp, and the report gains a Runner section. A job with no runner
 gets the template's, as
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
