@@ -37,6 +37,8 @@
 - [Boosted multivariate trees: what nb-boostmtree_fit and
   nb-boostmtree_explain
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.md):
+- [SID clustering: what sid-fit, sid-clusters and sid-stability
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.md):
 
 ### Reference
 
