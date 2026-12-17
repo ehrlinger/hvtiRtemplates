@@ -6,6 +6,8 @@ test_that("the ESTIMAND comment tells the ATT weights' population from the match
   expect_no_match(txt, "answering the same question", fixed = TRUE)
   expect_match(txt, "every scored treated patient", fixed = TRUE)
   expect_match(txt, "the treated patients the caliper kept", fixed = TRUE)
+  expect_match(txt, "the populations differ when treated patients go unmatched", fixed = TRUE)
+  expect_match(txt, "both target the same treated patients", fixed = TRUE)
 })
 
 
