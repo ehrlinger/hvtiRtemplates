@@ -381,14 +381,14 @@ arm; a patient with no arm is judged against both and must pass both.
 
 The other methods catch other kinds of unusual. The isolation forest (`"isolation"`) flags an odd mix of
 values, and `"impute.ood"` values the arm never sees together, even when each value alone is common; both are
-cross-fitted in five folds, and their lines are `ISOLATION_CUTOFF` and `IMPUTE_OOD_CUTOFF`, quantiles of the
-arm's own scores. `impute.ood` leaves a missing value out of the score, and each flag's reason names the
-variables the score is highest on. `"outpro"` averages the distance over a patient's nearest patients in the
-arm, every variable standardized by the arm's spread, with its line at `OUTPRO_CUTOFF`. It needs every value,
-so a patient missing one stops the job; read a completed imputation for it. A variable that never varies
-within an arm drops out of that arm's outpro distance, so outpro does not see a level the arm never shows;
-impute.ood does, and the table of eligible patients outside the arm's range lists them. The method article
-compares the methods and their cutoffs.
+cross-fitted in five folds (fewer in an arm with under 5 patients; each method needs 3), and their lines are
+`ISOLATION_CUTOFF` and `IMPUTE_OOD_CUTOFF`, quantiles of the arm's own scores. `impute.ood` leaves a missing
+value out of the score, and each flag's reason names the variables the score is highest on. `"outpro"`
+averages the distance over a patient's nearest patients in the arm, every variable standardized by the arm's
+spread, with its line at `OUTPRO_CUTOFF`. It needs every value, so a patient missing one stops the job; read a
+completed imputation for it. A variable that never varies within an arm drops out of that arm's outpro
+distance, so outpro does not see a level the arm never shows; impute.ood does, and the table of eligible
+patients outside the arm's range lists them. The method article compares the methods and their cutoffs.
 
 Patients are **flagged, not dropped**. The flags are saved in this job's set, and
 the outcome jobs that read it carry them, so a report can show the effect with and
@@ -628,8 +628,9 @@ vt_cutoff_rows <- function(a, ids, own, score, cutoff, probs, label, why = "", f
 # scores a patient by how badly those forests reconstruct each of their values,
 # each variable calibrated against the arm's own out-of-bag errors, and combines
 # them into one score in [0, 1]. Higher is more unusual. Cross-fitted as the
-# isolation forest is, for the same reason: in five folds, each fold's forests
-# grown on the other four, a judged patient dealt one fold. The line is the
+# isolation forest is, for the same reason: in five folds, or as many as the arm
+# has patients if fewer, each fold's forests grown on the others, a judged
+# patient dealt one fold. The line is the
 # `cutoff` quantile of the arm's own cross-fitted scores. impute.ood() also returns
 # a percentile, against a reference of its own; the line here is drawn as the
 # isolation forest's is, so the two cutoffs mean the same thing.
