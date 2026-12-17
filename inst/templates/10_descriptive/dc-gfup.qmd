@@ -665,6 +665,77 @@ if (figure_drawn && !is.null(GROUP)) {
 ```
 
 ```{r}
+#| label: potential
+# unnumbered: computes the potential follow-up; the potential table shows it, and the main notice checks it
+# The operation date is the origin's 1 January plus OPYRS years of 365.2425
+# days, the arithmetic hv_followup() draws its diagonal with, so the table and
+# the diagonal agree.
+.potential_row <- function(title, status, time) {
+  op <- as.Date(paste0(.origin_year, "-01-01")) + dc_data[[OPYRS]] * 365.2425
+  calendar <- pmax(as.numeric(close_date - op) / 365.2425, 0)
+  st <- dc_data[[status]]
+  observed <- dc_data[[time]]
+  keep <- !is.na(st) & !is.na(observed) & !is.na(calendar)
+  st <- st[keep]
+  observed <- observed[keep]
+  calendar <- calendar[keep]
+  # Follow-up counts up to the close date, an event's included: one recorded
+  # after it is past the close like any other, and complete only up to it.
+  recorded <- pmin(observed, calendar)
+  possible <- ifelse(st == 1, recorded, calendar)
+  past_close <- sum(observed > calendar)
+  # No patient with all three columns leaves nothing to sum; the row says so.
+  if (!length(observed)) observed <- recorded <- possible <- NA_real_
+  row <- data.frame(panel = title, patients = sum(keep), recorded = sum(recorded), possible = sum(possible),
+                    percent = 100 * sum(recorded) / sum(possible), max_recorded = max(observed),
+                    max_possible = max(possible), past_close = past_close, row.names = NULL)
+  # The two maxima are each one patient's; the check below reads the values they are the largest of.
+  attr(row, "values") <- data.frame(max_recorded = observed, max_possible = possible)
+  row
+}
+.potential_rows <- if (figure_drawn) {
+  lapply(names(PANELS), function(nm) {
+    p <- PANELS[[nm]]
+    .potential_row(if (is.null(p$title)) nm else p$title, p$status, p$time)
+  })
+}
+potential_table <- if (figure_drawn) do.call(rbind, .potential_rows)
+```
+
+```{r}
+#| label: potential-identifiability
+# unnumbered: checks the potential follow-up table below; the findings go in the main notice that follows
+# The potential table prints, per panel, how many patients record follow-up past the close date. That is this
+# template's own count over PANELS, not hvtiPlotR's patient-panel count in the window table, so it is checked
+# here too, as a count.
+# Its max_recorded and max_possible are each panel's longest follow-up, in the panel's own time column, which need
+# not be FOLLOWUP, and the longest possible, which is the earliest operation's still alive: checked as extremes,
+# upper only, as only the maximum is shown. A panel of so few patients that the outlier rule cannot fire still
+# shows their own values, so each panel's patients are checked as well, flagged whether or not a maximum is.
+.potential_checks <- if (figure_drawn) {
+  .maxima <- lapply(seq_along(.potential_rows), function(k) {
+    .v <- attr(.potential_rows[[k]], "values")
+    .title <- potential_table$panel[[k]]
+    .name <- function(col) {
+      paste0("Potential follow-up: ", col, ", ", .title, if (col == "max_recorded") paste0(" (", PANELS[[k]]$time, ")"))
+    }
+    names(.v) <- vapply(names(.v), .name, "")
+    hvtiRtemplates:::.identifiability_check(.v, extremes = names(.v), upper_only = TRUE)
+  })
+  do.call(rbind, c(
+    list(hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close",
+                                                  check = "count")),
+    lapply(seq_along(potential_table$patients), function(k) {
+      hvtiRtemplates:::.identifiability_counts(potential_table$patients[[k]],
+                                               paste0("Potential follow-up, ", potential_table$panel[[k]]),
+                                               check = "quantile")
+    }),
+    .maxima
+  ))
+}
+```
+
+```{r}
 #| label: identifiability
 #| results: asis
 # unnumbered: a callout, with no figure or table of its own
@@ -718,7 +789,9 @@ if (figure_drawn && !is.null(GROUP)) {
 # The GROUP table prints each group's size and its follow-up's minimum and maximum, with no value as a group of its own.
 # A row of the follow-up and GROUP tables prints its own n, the patients with that interval, and its minimum,
 # maximum and percentiles are theirs alone; a group of many patients with few intervals shows those few patients'
-# own values. So each row is checked by the n it prints, not the size of its group.
+# own values. So each row is checked by the n it prints, not the size of its group. The missing, negative and zero
+# counts, here and in the window table, are left unchecked: they count patients with a data defect and print no
+# value, and a minimum one of them sits beside is under the extremes check already.
 .thin_rows <- function(n, rows) {
   lapply(seq_along(n), function(i) hvtiRtemplates:::.identifiability_counts(n[[i]], rows[[i]], check = "quantile"))
 }
@@ -745,7 +818,7 @@ if (figure_drawn && !is.null(GROUP)) {
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
   .followup_rows, list(.groups), .positions, unlist(.facets, recursive = FALSE),
-  list(.window, .close, .echo_close, .past_close)
+  list(.window, .close, .echo_close, .past_close, .potential_checks)
 ))))
 ```
 
@@ -785,83 +858,11 @@ a paper reports. Follow-up recorded past the close date counts only up to it,
 and the table says how many patients have any.
 
 ```{r}
-#| label: potential
-# unnumbered: computes the potential follow-up; the table chunk below shows it
-# The operation date is the origin's 1 January plus OPYRS years of 365.2425
-# days, the arithmetic hv_followup() draws its diagonal with, so the table and
-# the diagonal agree.
-.potential_row <- function(title, status, time) {
-  op <- as.Date(paste0(.origin_year, "-01-01")) + dc_data[[OPYRS]] * 365.2425
-  calendar <- pmax(as.numeric(close_date - op) / 365.2425, 0)
-  st <- dc_data[[status]]
-  observed <- dc_data[[time]]
-  keep <- !is.na(st) & !is.na(observed) & !is.na(calendar)
-  st <- st[keep]
-  observed <- observed[keep]
-  calendar <- calendar[keep]
-  # Follow-up counts up to the close date, an event's included: one recorded
-  # after it is past the close like any other, and complete only up to it.
-  recorded <- pmin(observed, calendar)
-  possible <- ifelse(st == 1, recorded, calendar)
-  past_close <- sum(observed > calendar)
-  # No patient with all three columns leaves nothing to sum; the row says so.
-  if (!length(observed)) observed <- recorded <- possible <- NA_real_
-  row <- data.frame(panel = title, patients = sum(keep), recorded = sum(recorded), possible = sum(possible),
-                    percent = 100 * sum(recorded) / sum(possible), max_recorded = max(observed),
-                    max_possible = max(possible), past_close = past_close, row.names = NULL)
-  # The two maxima are each one patient's; the check below reads the values they are the largest of.
-  attr(row, "values") <- data.frame(max_recorded = observed, max_possible = possible)
-  row
-}
-.potential_rows <- if (figure_drawn) {
-  lapply(names(PANELS), function(nm) {
-    p <- PANELS[[nm]]
-    .potential_row(if (is.null(p$title)) nm else p$title, p$status, p$time)
-  })
-}
-potential_table <- if (figure_drawn) do.call(rbind, .potential_rows)
-```
-
-```{r}
 #| label: tbl-potential
 #| tbl-cap: "Follow-up recorded against follow-up possible by the close date, per panel (patient-years)"
 #| eval: !expr figure_drawn
 #| include: !expr figure_drawn
 knitr::kable(potential_table, row.names = FALSE, digits = 1)
-```
-
-```{r}
-#| label: potential-identifiability
-#| results: asis
-# unnumbered: a callout, with no figure or table of its own
-# The table above prints, per panel, how many patients record follow-up past the close date. That is this
-# template's own count over PANELS, not hvtiPlotR's patient-panel count in the window table, so it is checked
-# here too, as a count.
-# Its max_recorded and max_possible are each panel's longest follow-up, in the panel's own time column, which need
-# not be FOLLOWUP, and the longest possible, which is the earliest operation's still alive: checked as extremes,
-# upper only, as only the maximum is shown. A panel of so few patients that the outlier rule cannot fire still
-# shows their own values, so each panel's patients are checked as well, flagged whether or not a maximum is.
-if (figure_drawn) {
-  .maxima <- lapply(seq_along(.potential_rows), function(k) {
-    .v <- attr(.potential_rows[[k]], "values")
-    .title <- potential_table$panel[[k]]
-    .name <- function(col) {
-      paste0("Potential follow-up: ", col, ", ", .title, if (col == "max_recorded") paste0(" (", PANELS[[k]]$time, ")"))
-    }
-    names(.v) <- vapply(names(.v), .name, "")
-    hvtiRtemplates:::.identifiability_check(.v, extremes = names(.v), upper_only = TRUE)
-  })
-  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
-    list(hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close",
-                                                  check = "count")),
-    lapply(seq_along(potential_table$patients), function(k) {
-      hvtiRtemplates:::.identifiability_counts(potential_table$patients[[k]],
-                                               paste0("Potential follow-up, ", potential_table$panel[[k]]),
-                                               check = "quantile")
-    }),
-    .maxima
-  ))))
-}
 ```
 
 ## Goodness of follow-up

@@ -560,7 +560,7 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
                          echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL,
-                         close_date = fp$meta$close_date, followup_table = no_followup_rows))
+                         close_date = fp$meta$close_date, followup_table = no_followup_rows, .potential_checks = NULL))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -677,7 +677,7 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
                        echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date,
-                       followup_table = no_followup_rows))
+                       followup_table = no_followup_rows, .potential_checks = NULL))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
@@ -748,12 +748,12 @@ test_that("per-patient route: a cohort with two rows for one ID stops, naming th
 test_that("the potential table's past_close counts reach the notice as counts, not patients in a cell", {
   env <- list2env(list(figure_drawn = TRUE, .potential_rows = list(),
                        potential_table = data.frame(panel = c("All deaths", "Repair"), past_close = c(2L, 0L))))
-  out <- paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
-  expect_match(out, "1 of the counts in `Potential follow-up: past_close` is under 5", fixed = TRUE)
-  expect_false(grepl("cell", out, fixed = TRUE))
+  eval(gfup_chunk("potential-identifiability"), env)
+  expect_identical(env$.potential_checks, data.frame(check = "count", column = "Potential follow-up: past_close",
+                                                     count = 1L))
   env$potential_table$past_close <- c(0L, 7L)
-  expect_false(grepl("past_close", paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)),
-                                         collapse = " "), fixed = TRUE))
+  eval(gfup_chunk("potential-identifiability"), env)
+  expect_identical(nrow(env$.potential_checks), 0L)
 })
 
 test_that("the echo summary checks echo counts as counts and patient counts as patients", {
@@ -902,13 +902,13 @@ test_that("the potential table's patients are checked per panel, so a panel of 2
   env <- list2env(list(figure_drawn = TRUE, .potential_rows = rows, PANELS = panels,
                        potential_table = data.frame(panel = c("All deaths", "Repair"), patients = c(30L, 2L),
                                                     past_close = c(0L, 0L))))
-  notice <- function() paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
-  out <- notice()
-  expect_match(out, "`Potential follow-up, Repair` is drawn from fewer than 5 patients", fixed = TRUE)
-  expect_false(grepl("Potential follow-up, All deaths", out, fixed = TRUE))
-  expect_false(grepl("far beyond", out, fixed = TRUE))
+  checks <- function() {
+    eval(gfup_chunk("potential-identifiability"), env)
+    env$.potential_checks
+  }
+  expect_identical(checks(), data.frame(check = "quantile", column = "Potential follow-up, Repair", count = 1L))
   env$potential_table$patients <- c(30L, 0L)
-  expect_false(grepl("Potential follow-up, Repair", notice(), fixed = TRUE))
+  expect_identical(nrow(checks()), 0L)
 })
 
 test_that("a group of many patients with few follow-ups, and a panel of 2, are flagged by the n the tables print", {
@@ -936,9 +936,29 @@ test_that("a group of many patients with few follow-ups, and a panel of 2, are f
   main <- main_notice(html)
   expect_match(main, "iv_dead, arm: B is drawn from fewer than 5 patients", fixed = TRUE)
   expect_false(grepl("arm has 1 group of fewer than 5", main, fixed = TRUE))
-  expect_match(manuscript_notice(html), "Potential follow-up, fup is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_match(main, "Potential follow-up, fup is drawn from fewer than 5 patients", fixed = TRUE)
   # Flagged, never suppressed: both tables still print the rows the notice names.
   expect_match(html, "Follow-up by interval within each GROUP", fixed = TRUE)
   expect_match(html, "max_recorded", fixed = TRUE)
   expect_match(html, "<td[^>]*>fup</td>")
+})
+
+test_that("a follow-up table row is checked by the n it prints, so an Event row of 2 is flagged in the main notice", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- outlying_echo()
+  fp <- echo_panels(fx, NULL)
+  rows <- data.frame(interval = "iv_dead", patients = c("All patients", "Event", "Censored"), n = c(40L, 2L, 38L))
+  run <- function(followup_table) {
+    env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
+                         EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = NULL,
+                         echo_data = NULL, CLOSE_DATE = as.Date("2030-01-01"), GROUP = NULL,
+                         close_date = as.Date("2030-01-01"), followup_table = followup_table, .potential_checks = NULL))
+    paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
+  }
+  out <- run(rows)
+  expect_match(out, "`iv_dead, Event` is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("iv_dead, All patients", out, fixed = TRUE))
+  expect_false(grepl("iv_dead, Censored", out, fixed = TRUE))
+  rows$n[[2L]] <- 0L
+  expect_false(grepl("iv_dead, Event", run(rows), fixed = TRUE))
 })
