@@ -218,7 +218,21 @@ folds, because a forest isolates a patient it was grown on more easily.
 **The methods catch different kinds of unusual,** and `COMBINE <- "any"`, the default, flags a patient any method
 flags. Where rules flag different patients, the effect estimated on the patients kept depends on which were chosen; the
 overlap table shows how much. Its two propensity rules, common support and the matching caliper (no one in the other
-arm within 0.2 pooled standard deviations of the logit of the score), are for comparison only and never enter the combined rule.
+arm within 0.2 pooled standard deviations of the logit of the score), are for comparison only and never enter the
+combined rule.
+
+**How the other methods score.** The isolation forest grows random trees on one arm, each split on one variable at a
+random cut, until a patient stands alone; a patient the arm rarely produces stands alone after few cuts and scores
+high. `impute.ood` grows, on one arm, a forest for each eligibility variable that predicts it from the rest
+(randomForestSRC's `impute.learn()`), and scores a patient by how far the predictions miss their values, each miss
+calibrated against the arm's own out-of-bag misses; a patient whose values the arm never sees together scores high
+even when each value alone is common, and a missing value is left out. `outpro` (varPro's `outpro()`) averages the
+distance to a patient's nearest patients in the arm, every variable standardized by the arm's spread; it needs every
+value, so a missing one stops the job, and it cannot see a level the arm never shows, which `impute.ood` can. The
+isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, each by a forest grown on
+the other four, and a judged patient is dealt a fold and scored the same way. An isolation forest isolates a patient
+it was grown on more easily, so an in-sample line would sit too high. Each line is the method's `*_CUTOFF`, a quantile
+of the arm's own scores.
 
 **One extreme value can hide in the distance,** which folds every eligibility variable into one number. Eligible
 patients with a value the arm never shows are counted for review; such a value is often a data error or a unit mix-up.
@@ -262,7 +276,9 @@ includes 0.5 makes its half of every contrast exploratory. The C-index says whet
 RMST difference is a difference of levels, which the calibration fifths check: a small arm can rank well and be far off.
 
 **What observed against expected can and cannot show.** The test is the one-sample log-rank (Breslow 1975;
-Finkelstein, Muzikansky and Schoenfeld 2003). Against the other arm's forest it is a proper test: the patients tested
+Finkelstein, Muzikansky and Schoenfeld 2003). A patient's expected deaths are the forest's cumulative hazard at that patient's own
+follow-up, and E is their sum. The test asks one thing of the reference: that it did not learn from the deaths it is
+tested against. Against the other arm's forest it is a proper test: the patients tested
 did not train it, so their deaths against what it expects are the twins' counterfactual comparison as a count. Against
 its own arm it is out of bag and its p-value is approximate, a calibration check, marked `tested, out of bag`. It
 counts patients in distribution only, follows them to `TAU` and no further (by default the shorter arm's longest
