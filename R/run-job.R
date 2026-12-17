@@ -173,16 +173,19 @@ install_hvti <- function(dir) {
 
 .run_submit_lock <- function(root) file.path(root, ".hvtiR", "run-job-submit.lock")
 
-# mkdir is atomic, so of two run_job() calls only one holds the claim. It is held for the seconds between the last
-# look at the study's renders and the submitted record, so another holder is waited on with `queue`, and refused
-# without. As for the render lock, a claim is never taken by age: one older than a minute is a crashed caller's and is
-# named for a person to delete. TRUE once held.
+# mkdir is atomic, so of two run_job() calls only one holds the claim. It is held from the last look at the study's
+# renders through submit_job(), which on a slow share can take over a minute, so another holder is waited on with
+# `queue`, and refused without. As for the render lock, a claim is never taken: one whose holder is gone is named for a
+# person to delete. TRUE once held.
 .claim_run_submit <- function(claim, queue) {
   dir.create(dirname(claim), recursive = TRUE, showWarnings = FALSE)
   repeat {
-    if (dir.create(claim, showWarnings = FALSE)) return(TRUE)
+    if (dir.create(claim, showWarnings = FALSE)) {
+      .write_submit_owner(claim)
+      return(TRUE)
+    }
     if (!dir.exists(claim)) stop("run_job(): cannot create ", claim, ".", call. = FALSE)
-    if (.claim_age_over(claim)) {
+    if (.submit_claim_left(claim)) {
       .abort("run_job(): refused; a run_job() that stopped while submitting left its claim behind (", claim, "). ",
              "Check that no run_job() is submitting a job in this study, then delete the directory ", claim,
              " and run again.", class = "run_refused")
@@ -195,8 +198,28 @@ install_hvti <- function(dir) {
   }
 }
 
-# Seconds between tries for the study's submit claim, which is held only for moments.
+# Seconds between tries for the study's submit claim.
 .claim_retry <- 2
+
+# The claim's holder, so a waiter can tell a slow submit from a crashed one.
+.write_submit_owner <- function(claim) {
+  me <- ps::ps_handle()
+  .write_status(file.path(claim, "owner.yml"), host = Sys.info()[["nodename"]], pid = ps::ps_pid(me),
+                created = sprintf("%.6f", as.numeric(ps::ps_create_time(me))))
+}
+
+# Left behind: its holder is gone from this host; or, on another host, whose processes cannot be looked at, it is older
+# than .submit_claim_far_secs. A claim with no holder recorded lost its caller between the mkdir and the write, so
+# a minute is ample there.
+.submit_claim_left <- function(claim) {
+  f <- file.path(claim, "owner.yml")
+  owner <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
+  if (!is.list(owner) || !is.character(owner$host)) return(.claim_age_over(claim))
+  if (identical(owner$host, Sys.info()[["nodename"]])) return(!.pid_alive(owner$pid, owner$created))
+  .claim_age_over(claim, .submit_claim_far_secs)
+}
+
+.submit_claim_far_secs <- 600
 
 # Seconds between looks at the study's render lock while run_job(queue = TRUE) waits.
 .queue_poll <- 60

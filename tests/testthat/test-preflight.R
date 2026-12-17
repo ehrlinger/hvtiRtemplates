@@ -711,6 +711,26 @@ test_that("study_render still refuses a live progress-only render, and a stale s
   expect_false(ck$waitable)  # stale on another host: it needs a person, not a wait
 })
 
+test_that("a submission on another host is waited on while young, and not once it is past the two minutes", {
+  root <- lock_study()
+  mine <- file.path(root, "analyses", "mine.qmd")
+  job <- file.path(root, "analyses", "far.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  # Seconds old on another host: it is still starting there, and will run and end.
+  .write_status(.run_files(job)$status, state = "submitted", submitted = .stamp(Sys.time() - 10),
+                marker = "PSHVTI1_1", host = "elsewhere.invalid")
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_true(ck$waitable)
+  # Past two minutes without starting, it cannot be looked for from here and does not clear itself.
+  .write_status(.run_files(job)$status, state = "submitted", submitted = .stamp(Sys.time() - 600),
+                marker = "PSHVTI1_1", host = "elsewhere.invalid")
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_false(ck$waitable)
+  expect_match(ck$fix, "has not started on elsewhere.invalid within two minutes", fixed = TRUE)
+})
+
 test_that("a stale other-host job without a marker is told to confirm once, not twice", {
   root <- lock_study()
   mine <- file.path(root, "analyses", "mine.qmd")

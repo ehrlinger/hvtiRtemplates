@@ -213,6 +213,40 @@ test_that("the study's submit claim: refused without queue, refused when left be
   expect_false(dir.exists(claim))
 })
 
+test_that("a submit claim held past a minute by a live run_job() is waited on, and is not called left behind", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  claim <- .run_submit_lock(normalizePath(root, winslash = "/"))
+  dir.create(claim, recursive = TRUE)
+  # This session stands in for a holder whose submit_job() is slow on the share.
+  .write_submit_owner(claim)
+  Sys.setFileTime(claim, Sys.time() - 90)
+  slept <- 0L
+  testthat::local_mocked_bindings(.wait_sleep = function(seconds) {
+    slept <<- slept + 1L
+    if (slept >= 2L) stop("still waiting for the claim")
+  }, submit_job = function(...) stop("submitted"))
+  err <- expect_error(run_job(job, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "another run_job() is submitting a job in this study", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
+  expect_error(run_job(job, quiet = TRUE, queue = TRUE), "still waiting for the claim", fixed = TRUE)
+  expect_identical(slept, 2L)
+  # Its holder gone from this host, it is left behind, however young.
+  yaml::write_yaml(list(host = Sys.info()[["nodename"]], pid = 999999L, created = "1.000000"), file.path(claim, "owner.yml"))
+  err <- expect_error(run_job(job, quiet = TRUE, queue = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
+  # A holder on another host cannot be looked for: waited on for ten minutes, then named left behind.
+  yaml::write_yaml(list(host = "elsewhere.invalid", pid = 1L, created = "1.000000"), file.path(claim, "owner.yml"))
+  Sys.setFileTime(claim, Sys.time() - 300)
+  slept <- 0L
+  expect_error(run_job(job, quiet = TRUE, queue = TRUE), "still waiting for the claim", fixed = TRUE)
+  Sys.setFileTime(claim, Sys.time() - 660)
+  err <- expect_error(run_job(job, quiet = TRUE, queue = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
+})
+
 test_that("render_r is expected where the job calls .job_setup(), memory where it calls guard_memory()", {
   root <- withr::local_tempdir()
   j <- file.path(root, "a.qmd")
