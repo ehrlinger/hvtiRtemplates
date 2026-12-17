@@ -93,4 +93,5 @@ job <- file.path(tempdir(), "example.qmd")
 writeLines("---\ntitle: example\n---", job)
 job_status(job)
 #> example.qmd: none
+unlink(job)
 ```

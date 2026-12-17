@@ -97,4 +97,5 @@ job <- file.path(tempdir(), "example.qmd")
 writeLines("---\ntitle: example\n---", job)
 if (.Platform$OS.type != "windows") cancel_job(job)
 #> example.qmd: none
+unlink(job)
 ```

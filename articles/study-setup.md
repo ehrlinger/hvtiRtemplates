@@ -147,10 +147,10 @@ study_setup(
   cleanup = FALSE,
   renv = FALSE
 )
-#> Study: /tmp/RtmpZw1EMY/file22695f5886ce/legacy-study
+#> Study: /tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study
 #> 
 #> [x] _study.yml — study: Synthetic legacy study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -201,10 +201,10 @@ register_data(
   population = "Synthetic full cohort",
   root = adopted_root
 )
-#> Study: /tmp/RtmpZw1EMY/file22695f5886ce/legacy-study
+#> Study: /tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study
 #> 
 #> [x] _study.yml — study: Synthetic legacy study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
 #> [x] dataset — built.csv, registered as built_20261217.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -329,16 +329,16 @@ study_jobs <- c(
   eda = add_job("dc", "cohort", "eda", adopted_root, "eda")
 )
 study_jobs
-#>                                                                               general 
-#> "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study/descriptive/dc.general.cohort.eda.qmd" 
-#>                                                                                tables 
-#>  "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study/descriptive/dc.tables.cohort.eda.qmd" 
-#>                                                                                  gfup 
-#>    "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study/descriptive/dc.gfup.cohort.eda.qmd" 
-#>                                                                                trends 
-#>  "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study/descriptive/dc.trends.cohort.eda.qmd" 
-#>                                                                                   eda 
-#>     "/tmp/RtmpZw1EMY/file22695f5886ce/legacy-study/descriptive/dc.eda.cohort.eda.qmd"
+#>                                                                                    general 
+#> "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study/descriptive/dc.general.cohort.eda.qmd" 
+#>                                                                                     tables 
+#>  "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study/descriptive/dc.tables.cohort.eda.qmd" 
+#>                                                                                       gfup 
+#>    "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study/descriptive/dc.gfup.cohort.eda.qmd" 
+#>                                                                                     trends 
+#>  "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study/descriptive/dc.trends.cohort.eda.qmd" 
+#>                                                                                        eda 
+#>     "/tmp/RtmpzThrvU/vignette-26d4448a48de/legacy-study/descriptive/dc.eda.cohort.eda.qmd"
 ```
 
 ## Work the jobs and generate output

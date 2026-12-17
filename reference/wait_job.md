@@ -66,7 +66,8 @@ its end.
 ## Examples
 
 ``` r
-# Not run by check: it waits on a real render.
+# Not run by check: it waits on a detached Quarto render in a study, which
+# would outlive the check and leave its process behind.
 if (FALSE) { # \dontrun{
 submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 wait_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")

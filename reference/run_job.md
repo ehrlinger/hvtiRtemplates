@@ -147,7 +147,8 @@ refused for a runner.
 ## Examples
 
 ``` r
-# Not run by check: it would start a real render.
+# Not run by check: it starts a detached Quarto render in a study, which
+# would outlive the check and leave its process behind.
 if (FALSE) { # \dontrun{
 run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 
