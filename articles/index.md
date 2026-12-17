@@ -39,6 +39,9 @@
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.md):
 - [SID clustering: what sid-fit, sid-clusters and sid-stability
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.md):
+- [Virtual twins: what vt-eligibility, vt-survival_fit and
+  vt-survival_explain
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.md):
 
 ### Reference
 
