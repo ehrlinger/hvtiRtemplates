@@ -238,8 +238,11 @@ merge, so the two can differ with no relabeling.
 
 **The co-association needs no labels.** It is the share of refits that
 put each pair together at K. PAC, the proportion of ambiguous
-clustering, is the share of pairs together in more than 10% and fewer
-than 90% of refits, the default `PAC_BAND`.
+clustering, is the share of pairs whose co-association falls strictly
+between the two `PAC_BAND` cutoffs: with the default band, pairs
+together in more than 10% and fewer than 90% of refits. With
+`PAC_BAND = c(0.4, 0.6)`, a pair together in 30% of refits does not
+count.
 
 **`DROP_VARS` answers circularity.** When a variable might build the
 groups it is then used to describe, it repeats the refits without it,
