@@ -129,9 +129,9 @@ SEED <- 20261130
 # scored patient where a caliper drops some. Choose it for the weighted
 # analysis the matched one is set beside. "ATO" gives overlap weights, which
 # describe the patients either treatment could have gone to. "ATC" asks for
-# the effect on the controls. "ATE" asks what
-# the effect would be had every patient been treated (its weights are
-# stabilized); choose it only when that is the question the study asks.
+# the effect on the controls. "ATE" asks for the effect in every scored
+# patient, treated and control (its weights are stabilized); choose it only
+# when that is the question the study asks.
 ESTIMAND <- "ATT"
 
 # EDIT: NULL, or a number below 0.5, such as 0.01. Trimming caps the most
