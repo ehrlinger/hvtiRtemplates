@@ -20,7 +20,7 @@ job to the next. The other four score an exposure that is not binary: `lm-propen
 `lm-propensity_ordinal` a treatment with three or more levels, `lm-balancing_count` a count and
 `rm-balancing_continuous` a continuous exposure. Each saves its bundle under the job's estimates and stops there; no
 template reads it, and `cm-match` refuses it. The template catalog marks `cm-match` and `cm-cox` **in flight**; the
-five scoring templates carry no status line. `vt-eligibility` sets the propensity common-support and caliper rules
+five scoring templates are marked shipped. `vt-eligibility` sets the propensity common-support and caliper rules
 beside its own for comparison ([virtual twins](method-vt.html)).
 
 ```{r}
@@ -33,10 +33,10 @@ source("method-settings.R")
 
 Treated and untreated patients differ in what led to their treatment, so a crude comparison of their outcomes mixes
 the treatment with those differences. A propensity score is each patient's probability of treatment given what was
-measured before it; patients with similar scores are comparable on those measurements, whichever arm they are in.
-Step through it on ten made-up patients, five treated (T1 to T5) and five controls (C1 to C5), measured on one
-confounder, `x`, with a made-up outcome, died or not. Every number in the steps is computed from those values by the
-page.
+measured before it. Among patients with similar scores, the measured covariates are distributed alike in both arms,
+though any two such patients may differ. Step through it on ten made-up patients, five treated (T1 to T5) and five
+controls (C1 to C5), measured on one confounder, `x`, with a made-up outcome, died or not. Every number in the steps
+is computed from those values by the page.
 
 ```{=html}
 <style>
@@ -119,7 +119,8 @@ const S6=[
  'mark each group\'s mean.','Treated and control patients by x, with each group\'s mean.'],
 ['Score','<b>The score is the probability of treatment given x.</b> A logistic regression of treatment on x gives '+
  'logit = '+f(a)+' + '+f(b)+' x, so the score runs from '+f(ps[0])+' for '+nm(0)+' to '+f(ps[9])+' for '+nm(9)+'. '+
- 'Patients with the same score are alike on x whatever arm they are in. The model is judged by the balance it buys, '+
+ 'With one covariate, patients with the same score have the same x; with many, a shared score balances the groups, '+
+ 'not each pair. The model is judged by the balance it buys, '+
  'not by its coefficients.','The fitted logistic curve, each patient at their score.',
  'The logistic curve of the score against x, with the ten patients on it.'],
 ['Overlap','<b>A comparison needs patients of both groups at the same score.</b> The treated reach scores from '+
@@ -138,7 +139,7 @@ const S6=[
 ['Balance','<b>The standardized difference measures balance without the units.</b> It is the difference in means '+
  'over the square root of the average of the two groups\' variances. For x it is '+f(s0)+' before matching and '+
  f(s1)+' in the matched set of '+MT.length+' pairs. dc-stddiff calls a variable imbalanced above 0.10. Balance is '+
- 'checked on what was measured: a confounder missing from the model is not in the table.',
+ 'checked on what was measured: a confounder that was never measured is in no table.',
  'The standardized difference in x, before matching and in the matched set. Dashed: 0.10.',
  'Two bars: the standardized difference in x before and after matching.'],
 ['Effect','<b>The comparison is made in the matched set.</b> Crude, '+f(crude[0])+' of the treated and '+f(crude[1])+
@@ -209,10 +210,12 @@ The toy is an illustration, not the templates' computation. Three things differ,
 
 - **The order is random, fixed by `SEED`.** The toy takes treated patients as listed. `cm-match` passes `SEED` to
   `hvtiRpropensity::ps_match()`, which shuffles the treated patients once and visits them in that order, so another
-  seed can give other pairs; a tie between equally close controls goes to the smaller ID.
-- **The score comes from many covariates and, with imputed data, is averaged.** `lm-propensity_binary` fits
-  `PREDICTORS`, and `SATURATED` beside them, on each imputation and averages each patient's probability across the
-  imputations, on the probability scale. `cm-match` takes the logit of that average.
+  seed can give other pairs; a tie between equally close controls goes to the smaller ID. On the toy, about two seeds
+  in five take T4 before T3: T4 then takes C5, T3 goes unmatched, and the matched standardized difference is 0.07.
+- **The score comes from many covariates.** `lm-propensity_binary` fits `PREDICTORS`, and `SATURATED` beside them, and
+  saves the chosen model's score; `cm-match` takes its logit. With stacked imputations the job averages each patient's
+  probability across them, but `cm-match` stops on stacked data, so a score meant for matching is fitted on one row
+  per patient.
 - **The outcome is a hazard ratio, not a share.** `cm-cox` fits a Cox model on the matched set, with a variance
   clustered on the pair, beside a crude and a weighted fit.
 - **The caliper and the standardized difference carry over.** `CALIPER_SD <- 0.2` applies 0.2 times
@@ -237,16 +240,16 @@ The toy is an illustration, not the templates' computation. Three things differ,
 
 **A propensity model is judged by the balance it buys.** That is why the template fits two. The parsimonious model,
 `PREDICTORS`, holds the variables that predict treatment; the saturated model adds `SATURATED`, every other
-pre-treatment variable that could confound, whether or not it predicts treatment. The saturated C-statistic is almost
-always the higher on the data it was fitted to, so the comparison "measures how much the added variables tell the
-groups apart, not which model is better". `SCORE_MODEL` has no default: a draft renders up to the comparison and
+pre-treatment variable related to the outcome, whether or not it predicts treatment. The saturated C-statistic is
+almost always the higher on the data it was fitted to, so the comparison "measures how much the added variables tell
+the groups apart, not which model is better". `SCORE_MODEL` has no default: a draft renders up to the comparison and
 stops, and a final render refuses the job until it is set.
 
-**The C-statistic reads as overlap.** Near 0.5, the groups were comparable before any adjustment. Near 1, some
-patients had no counterpart in the other group, which matching shows as patients left unmatched. A `SATURATED`
-covariate with missing values leaves the saturated model fewer patients, so its C-statistic compares another cohort
-too, and a saturated score would leave those patients unscored; the template's answer is to impute it in `mi` or
-leave it out.
+**The C-statistic reads as overlap.** Near 0.5, the groups were comparable on the variables in the model before any
+adjustment. Near 1, some patients had no counterpart in the other group, which matching shows as patients left
+unmatched. A `SATURATED` covariate with missing values leaves the saturated model fewer patients, so its C-statistic
+compares another cohort too, and a saturated score would leave those patients unscored; the template's answer is to
+impute it in `mi` or leave it out.
 
 **The standardized differences here are before matching.** This job scores and stops. Balance after the match comes
 from `cm-match`'s short table and `dc-stddiff`'s full one. With imputed data the table describes the lowest-numbered
@@ -255,8 +258,10 @@ imputation's covariates, not all of them.
 **Imputations are averaged, not pooled, for the score.** The coefficient tables and the global and Type 3 tests pool
 the imputations (the `pooled` row is the test to quote). The score itself is each patient's probability averaged
 across imputations, which `ps_logistic()`'s help calls the "across" approach of Leyrat et al. (2019), not Rubin's
-rules. `cm-match` needs one row per patient, so a propensity job read on stacked imputations makes it stop; the
-template's remedy is a patient-level input, such as one imputation.
+rules; in Leyrat et al.'s simulations of inverse probability weighting only the "within" approach, matching or
+weighting in each imputation and pooling the effects, was unbiased in every scenario they studied. `cm-match` needs
+one row per patient, so a propensity job read on stacked imputations makes it stop; the template's remedy is a
+patient-level input, such as one imputation.
 
 **Only pre-treatment variables belong in either model.** `PREDICTORS` is described as "pre-treatment covariates", and
 nothing in the job checks when a variable was measured.
@@ -276,9 +281,11 @@ nothing in the job checks when a variable was measured.
 **The score is a set of probabilities, one per level.** The nominal model is a generalized logit (`nnet::multinom()`,
 SAS `link=glogit`) against `REFERENCE_LEVEL`, and gives each patient the probability of every level. The ordinal model
 is proportional odds (`MASS::polr()`) in the order `TREATMENT_LEVELS` gives, lowest first, and gives each patient the
-marginal probability of each level; its quintiles and deciles rank the probability of the highest level. Two patients
-with the same probability of one level need not share the others, so no single number places a patient the way the
-binary score does.
+marginal probability of each level; its quintiles and deciles rank the probability of the highest level. For a nominal
+treatment, two patients with the same probability of one level need not share the others, so no single number places a
+patient the way the binary score does. Under proportional odds every level's probability follows from one linear
+predictor, so that predictor, or the probability of the highest level, which the quintiles and deciles rank, is a
+single score; with imputed data the averaged probabilities keep that only approximately.
 
 **Nothing downstream reads them.** `cm-match` takes a binary score only: "for an ordered or nominal treatment there is
 no pair to make, and `ps_weight()` is binary too". The bundle is saved for an analysis written by hand.
@@ -327,14 +334,16 @@ the covariates are alike inside one, and no template reads the bundle; the withi
 both. A wider caliper matches more patients and leaves more imbalance.
 
 **An unmatched treated patient changes the question.** Every treated patient looks for a control, so a 1:1 match
-estimates the effect on the treated. A treated patient with no control within the caliper is dropped, and the
-estimate then describes the treated patients who could be matched. More than half the treated unmatched draws a
-warning that the matched set "no longer describes the treated population"; no treated patient matched stops the job.
+estimates the effect on the treated. A treated patient with no control within the caliper is dropped, and the estimate
+then describes the treated patients who could be matched. More than half the treated unmatched draws a warning that
+the matched set "no longer describes the treated population"; no treated patient matched stops the job. An unmatched
+treated patient is not always outside the overlap: under a greedy match the only close control may have gone to
+another patient first, as T4 shows in the steps.
 
 **The overlap shows up as unmatched patients.** None of these templates draws a common-support boundary
-(`vt-eligibility` computes one, for comparison). A treated patient whose
-score no control approaches cannot be matched, and `lp-mirror` draws the two groups' scores against each other. A
-score of exactly 0 or 1 stops the job: its logit is infinite, and the model separates those patients completely.
+(`vt-eligibility` computes one, for comparison). A treated patient whose score no control approaches cannot be
+matched, and `lp-mirror` draws the two groups' scores against each other. A score of exactly 0 or 1 stops the job: its
+logit is infinite, and the model separates those patients completely.
 
 **Balance covers what the model saw.** The table holds the terms of the propensity formula, and `dc-stddiff` the
 variables it is given. A confounder that was never measured, or never put in the model, is in neither, and balance on
@@ -342,10 +351,10 @@ the rest says nothing about it.
 
 **The weights answer their own question.** `ESTIMAND <- "ATT"` keeps the weighted and matched analyses answering the
 same question. `"ATM"` gives the matching weights, the weighting analogue of a 1:1 match; `"ATO"` overlap weights;
-`"ATE"` stabilized weights for the effect had every patient been treated, chosen "only when that is the question the
-study asks". `TRIM` caps the most extreme weights at quantiles and drops no patient, but it changes what the weighted
-estimate describes, so the report counts the weights capped. Patients the model could not score can be neither
-matched nor weighted and are left out of the written set, counted.
+`"ATC"` the effect on the controls; `"ATE"` stabilized weights for the effect in every scored patient, treated and
+control, chosen "only when that is the question the study asks". `TRIM` caps the most extreme weights at quantiles and
+drops no patient, but it changes what the weighted estimate describes, so the report counts the weights capped.
+Patients the model could not score can be neither matched nor weighted and are left out of the written set, counted.
 
 **The match is settled before any outcome is fitted.** `cm-match` reads no outcome. `REGISTER <- TRUE` registers the
 file only if the draft report beside the job names its bytes, and a partial draft, or one whose checks did not run,
@@ -362,17 +371,20 @@ cannot serve as the review, so the match registered is the match someone read.
 | Handoff | Code only: `cm-cox-report.rds`, the tables and coefficients with no patient rows | Nothing to read |
 
 **The matched hazard ratio is marginal, with a variance clustered on the pair.** The matched model is
-`coxph(Surv(time, event) ~ arm, cluster = pair_id)` on the matched patients: the same marginal quantity the crude and
-weighted models estimate, with a robust variance for the correlation the match induces (Austin 2013). It is not
-stratified on the pair; `+ strata(pair_id)` would estimate a conditional hazard ratio, a different quantity, from
-within-pair comparisons alone. A legacy fit that ignored the pairing gives the same hazard ratio and a narrower
-interval. For a 1:k match each control is weighted by `match_wt` and the variance is clustered on the match set.
+`coxph(Surv(time, event) ~ arm, cluster = pair_id)` on the matched patients: the same kind of quantity, a marginal
+hazard ratio, as the crude and weighted models, each in its own population, with a robust variance for the correlation
+the match induces (Austin 2013). It is not stratified on the pair; `+ strata(pair_id)` would estimate a conditional
+hazard ratio, a different quantity, from within-pair comparisons alone. A legacy fit that ignored the pairing gives
+the same hazard ratio with a model-based interval; when the matched variables predict the outcome, that interval is
+usually wider than the clustered one, and its p-value too large. For a 1:k match each control is weighted by
+`match_wt` and the variance is clustered on the match set.
 
 **Three rows, read together.** The crude row (model variance, every patient with an outcome) shows what the match and
-the weights changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it describes
-every scored treated patient, the matched row only those the caliper kept, so a difference between the two may reflect
-that rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults to Breslow,
-so a legacy fit may differ in the third digit.
+the weights changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it
+describes every scored treated patient, the matched row only those the caliper kept, so a difference between the two
+may reflect that rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults
+to Breslow, so a legacy fit may differ, by little when few events share a time and by more when times are coarse
+(months or years).
 
 **It checks it was handed the right match.** Two propensity models can score the same patients, so patient IDs cannot
 show which made a match. The job compares the bundle's SHA-256 with the one `cm-match` recorded, then every score with

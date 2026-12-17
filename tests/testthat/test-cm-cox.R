@@ -3,7 +3,7 @@ test_that("the template explains each decision it carries (spec 2.7)", {
   txt <- paste(readLines(template_path("cm", "cox"), warn = FALSE), collapse = "\n")
   for (why in c("job of its own, after the match", "MARGINAL", "CONDITIONAL", "strata(pair_id)", "Austin",
                 "need not agree", "the caliper kept", "SHA-256", "match_set$ps", "Efron", "Breslow",
-                "narrower", "dc-stddiff")) {
+                "usually wider", "dc-stddiff")) {
     expect_match(txt, why, fixed = TRUE, info = why)
   }
 })

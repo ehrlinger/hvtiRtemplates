@@ -4,3 +4,8 @@
   `lm-propensity_binary`, `lm-propensity_nominal`, `lm-propensity_ordinal`, `lm-balancing_count`,
   `rm-balancing_continuous`, `cm-match` and `cm-cox` shows and how to read it, and lists their study choices. All
   seven templates link to it from their opening paragraphs.
+* `cm-cox`'s comments say the matched hazard ratio is a marginal one in its own population, that a legacy fit ignoring
+  the pairing usually gives a wider interval when the matched variables predict the outcome, and how far Efron and
+  Breslow ties can differ; `cm-match` lists `"ATC"` among its estimands, and `lm-propensity_binary` describes
+  `SATURATED` as the variables related to the outcome and reads a C-statistic near 0.5 as comparable on the variables
+  in the model. The README lists the virtual-twins method article.

@@ -128,7 +128,8 @@ SEED <- 20261130
 # the SAS mt_wt: the weighting analogue of a 1:1 match, which keeps every
 # scored patient where a caliper drops some. Choose it for the weighted
 # analysis the matched one is set beside. "ATO" gives overlap weights, which
-# describe the patients either treatment could have gone to. "ATE" asks what
+# describe the patients either treatment could have gone to. "ATC" asks for
+# the effect on the controls. "ATE" asks what
 # the effect would be had every patient been treated (its weights are
 # stabilized); choose it only when that is the question the study asks.
 ESTIMAND <- "ATT"
