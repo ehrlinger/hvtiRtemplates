@@ -210,6 +210,9 @@ registered dataset; a job that models one row per patient also sets
 | When a group is not found | Where a lost group’s patients went | Which groups exchange patients |
 | Co-association, The clusters before COLLAPSE | How often each pair is together, PAC, the mean within and between groups; with `COLLAPSE`, the clusters at K measured on their own | Dark diagonal blocks, a low PAC |
 | Across K, Patient subsamples, Without the dropped variables | Each cluster’s median Jaccard at every K; with `BOOT_REPEATS`, the same on subsamples of patients; with `DROP_VARS`, the refits without those variables | Lineages that hold; groups that survive the drop |
+| An alternative grouping, Groupings at another K | With `ALT_COLLAPSE`, another grouping of the clusters at K; with `ALT_K`, groupings of the clusters at `ALT_K_K`; each measured on the same refits and subsamples | Groups that hold as well as, or better than, the reported ones |
+| Size-adjusted refits | With `SIZE_FREE_N`, refits whose `SIZE_FREE_VARS` are adjusted for `SIZE_VAR`, beside their twins; the eta-squared of `SIZE_VAR` across the clusters | Clusters that hold under the adjustment; one that is lost depends on it |
+| Repeated imputation | With `IMPUTE_N`, refits on new imputations beside their twins; the ARI between twins against the ARI between seeds | Twins that agree about as well as two seeds do |
 | Save | Code only: the agreement results, saved with patients named by ID digest | Nothing to read |
 
 **This is the method’s own randomness only.** Each refit grows
@@ -219,9 +222,9 @@ seeds, and clusters them as `sid-clusters` did. The cohort is the same,
 but a new seed still changes which patients each tree samples and which
 splits it tries. A group that comes back across many seeds is fixed by
 the data, not the draw; one that comes and goes depends on the forest’s
-randomness. The imputation is never repeated, and other analyst choices,
-K, the variable list and the imputation, belong to sensitivity analyses.
-The optional subsamples (`BOOT_REPEATS`, 0 by default) also change which
+randomness. By default the imputation is not repeated, and other analyst
+choices, K and the variable list, belong to sensitivity analyses. The
+optional subsamples (`BOOT_REPEATS`, 0 by default) also change which
 patients reach the forest: each grows the forests on a share of the
 patients drawn without replacement, and measures each cluster on the
 patients that draw holds.
@@ -250,6 +253,26 @@ and the table compares the two. It doubles the run time. `TRACK` follows
 the share of one binary characteristic, or one level of a coded one, in
 each group; it need not be a clustering variable.
 
+**Four optional checks answer reviewers’ questions.** All are off by
+default. `ALT_COLLAPSE` names another grouping of the clusters at K, and
+`ALT_K` groupings of the clusters at another K, `ALT_K_K`. Both are
+measured on the refits and subsamples already made, matching a refit’s
+clusters to the letters first and then grouping them, so they grow
+nothing. `SIZE_FREE_N` asks how much the clusters depend on inputs
+indexed to body size: the first `SIZE_FREE_N` refit seeds are grown
+again with each `SIZE_FREE_VARS` input replaced by its residual from a
+linear fit of log(x) on log(`SIZE_VAR`), pooled over all patients, and
+each is compared with its twin, the refit from the same seed on the
+inputs as they are. The adjustment removes only that straight-line
+association on the log scale: zeros, a curved association and the other
+clustering variables can still carry size. So it measures sensitivity to
+the adjustment, and a cluster lost under it is not shown to be a
+body-size group. `IMPUTE_N` asks what the imputed values decide: each
+draw fills the missing values again with `sid-fit`’s own imputation
+call, M times as `sid-fit` does, changing only the seed, and is compared
+with its twin. The ARI between twins measures the imputation alone; the
+ARI between two refits on `sid-fit`’s imputations, the seed alone.
+
 **It is slow.** Each refit grows all of `sid-fit`’s forests again: the
 template records 50 refits of a 5000-tree forest on 774 patients taking
 about 5.5 hours. Refits are cached one per file, so a stopped run
@@ -276,6 +299,9 @@ again.
     co-association between the groups that trade them.
 9.  With `DROP_VARS`, whether the groups survive without the variables
     they are used to describe.
+10. With `SIZE_FREE_N` or `IMPUTE_N`, whether the clusters come back
+    under the size adjustment or on new imputations about as well as in
+    their twins.
 
 ## The settings
 
@@ -327,6 +353,15 @@ are the ones that ship.
 | `DROP_VARS` | `NULL` | Optionally, clustering variables to leave out in a second set of REPEATS refits, compared with the first. |
 | `BOOT_REPEATS` | `0` | Optionally, the number of patient subsamples. Each grows sid-fit’s forests on a random BOOT_FRACTION of the patients, drawn without replacement, and clusters them as sid-clusters does, so it asks whether the clusters come back from other patients, not only from other seeds. |
 | `BOOT_FRACTION` | `0.8` | The share of the patients in each subsample, a whole percentage such as 0.8 (the cache names carry it). |
+| `ALT_COLLAPSE` | `NULL` | Optionally, an alternative grouping of the clusters at K, measured beside the reported groups on the same refits and subsamples: a named list with one entry per group, naming the letters it joins, such as ALT_COLLAPSE \<- list(`C+E` = c(“C”, “E”), `D+F+G` = c(“D”, “F”, “G”)) Letters not named stay as they are. |
+| `ALT_K` | `NULL` | Optionally, groupings of the clusters at another K, ALT_K_K, each measured on the same refits and subsamples as ALT_COLLAPSE is at K: a named list of groupings, each written as ALT_COLLAPSE is, such as ALT_K \<- list(proposed = list(`E+I` = c(“E”, “I”), `D+F+G` = c(“D”, “F”, “G”))) No refit is grown again. |
+| `ALT_K_K` | `NULL` | The K at which ALT_K’s groupings are measured, one of the K sid-clusters drew. |
+| `SIZE_FREE_N` | `0` | Optionally, the number of size-adjusted refits. The first SIZE_FREE_N refit seeds are grown again with each SIZE_FREE_VARS input replaced by its residual from a linear fit of log(x) on log(SIZE_VAR), so each has a twin among the refits that differs only in that adjustment. |
+| `SIZE_VAR` | `NULL` | The body-size column the size-adjusted refits regress on, such as body surface area at the measurement. |
+| `SIZE_FREE_VARS` | `NULL` | The clustering variables to adjust for size, such as the measurements the build indexed to body size. |
+| `SIZE_FREE_K` | `NULL` | The K at which the size-adjusted refits are measured, one of the K sid-clusters drew, such as the K where a group of small patients splits off. |
+| `IMPUTE_N` | `0` | Optionally, the number of refits grown on new imputations. |
+| `IMPUTE_SEED_OFFSET` | `5000` | Where the new imputations’ seeds start. Draw j’s imputation m is seeded IMPUTE_SEED_OFFSET + (j - 1) \* M + m. |
 | `PAC_BAND` | `c(0.1, 0.9)` | The co-association band counted as ambiguous: a pair of patients clustered together in more than the first share of refits and fewer than the second (PAC, the proportion of ambiguous clustering). |
 | `SAVE_FIGURES`, `FIGURES` | `TRUE`, `NULL` | Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher); options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package. |
 | `REFIT` | `FALSE` | Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old result; TRUE recomputes only the caches that are out of date. |
