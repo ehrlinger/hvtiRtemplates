@@ -84,7 +84,7 @@
   content hashes show. It read every template on each call, and `migrate_job()` builds it three times, so a migration
   read about 170 files where it now reads about 30.
 * In the 30 slowest test files, only the cheap tests run in a CRAN-mode check, among them one end-to-end run of each SAS
-  converter; the rest run only with `NOT_CRAN=true` (CI, `devtools::test()`). `R CMD check --as-cran` in CRAN mode so
+  converter; the rest run only with `NOT_CRAN=true` (CI, `devtools::test()`). `R CMD check --as-cran` in CRAN mode
   keeps within CRAN's 10-minute budget. The full suite is unchanged.
 
 * A method article for the random forest templates, *Random forests: what rfs, rfc and rfr fit and explain do*, on the
@@ -158,7 +158,7 @@
 
 * `rhf-fit` and `rhf-explain` trim their prose to reading guidance and cautions. Most of the method explanation (the
   time grid, out-of-bag mechanics and the observed-against-expected derivations) lives in the random hazard forest method article
-  the templates link, and VarPro importance points to the VarPro method article. How partial dependence is computed stays in
+  that the templates link to, and VarPro importance points to the VarPro method article. How partial dependence is computed stays in
   `rhf-explain`, which the method article does not cover. Code, study choices and their comments are unchanged.
 
 * The prose of `rfs-fit`, `rfs-explain`, `rfc-fit` and `rfr-fit` is trimmed to reading guidance and cautions; the explanation of the
