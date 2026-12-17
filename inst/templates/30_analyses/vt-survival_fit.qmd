@@ -43,6 +43,13 @@ from patients who did. Where no such patients resemble them, the prediction
 says nothing. Which patients have comparable patients in the other arm is judged
 before this job, by a `vt-eligibility` job, and read here from its set
 (`ELIG_SET`).
+The arms are compared through the forests' predictors alone: a reason for
+treatment that is not among them is not accounted for.
+
+**More.** The package site's article on virtual twins steps through the arm curves, a patient's twin and the RMST
+difference on a worked example, and says what each section of this report shows, including how to read observed
+against expected:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
 
 This template is **in flight**: it is built from one study, and a second study
 running it through to `vt-survival_explain` is what moves it to shipped.
@@ -172,9 +179,10 @@ NO_ARM <- NULL
 # makes it treatment-blind, and this job checks it.
 VP_SET <- NULL
 PREDICTORS <- c("age", "sex")               # EDIT: used when VP_SET is NULL.
-# EDIT: anything measured after the treatment decision. A screen does not know
-# when a variable was measured, and a later procedure flag predicts the outcome
-# because it is part of the path to it.
+# EDIT: anything measured after the treatment decision. Only what is listed here
+# is dropped: neither a screen nor this job knows when a variable was measured,
+# and a later procedure flag predicts the outcome because it is part of the path
+# to it.
 EXCLUDE <- character()
 # EDIT: the vt-eligibility set ("<subject>-<type>") that judged these patients.
 # Render that job first. Every patient this job models must be in it, in the same
@@ -210,7 +218,7 @@ TEST_LEVEL <- 0.95
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 NTREE <- 1000                              # EDIT: trees per arm forest.
-NSPLIT <- 8
+NSPLIT <- 8                                # EDIT: random split points tried per variable; 0 tries every value.
 SEED <- 1024                                # EDIT: part of every cache key.
 # Set TRUE after changing a choice above. A cache whose inputs changed stops the
 # render instead of returning the old result; TRUE recomputes only the caches
@@ -881,8 +889,10 @@ Eight things to say beside the result:
   reference's rate. What it needs is a reference that did not learn from the deaths it is tested against.
 - **The other arm's forest is that kind of reference.** The patients of arm B are not among arm A's
   forest's training rows, which this job checks by ID (`in_fit`): the samples that trained the forest and
-  that test it are disjoint. Their deaths against what arm A's forest expects for them is the twins'
-  counterfactual comparison as a count.
+  that test it are disjoint, so no death is used twice. A departure can still come from arm A's forest
+  being miscalibrated for patients unlike its own, so the p-value alone does not establish a treatment effect.
+  When the `VP_SET` screen was trained on the outcomes being tested, the cross-arm p-value is exploratory;
+  prespecified `PREDICTORS`, or a screen that never saw those outcomes, avoid that reuse.
 - **A forest against its own arm is tested out of bag, and its p-value is approximate.** No patient is
   predicted by trees grown on them, so the cell is an honest calibration of the forest, and O/E near 1 is
   what a well-calibrated forest gives. But the arm's other patients grew those trees, and their deaths are

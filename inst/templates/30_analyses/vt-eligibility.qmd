@@ -43,6 +43,10 @@ ID file. It reads no outcome, so it can be settled before any outcome is analyze
 and judging on clinically chosen `ELIGIBILITY_VARS` rather than a screen's
 predictors keeps it apart from the outcome altogether.
 
+**More.** The package site's article on virtual twins steps through a twin, its RMST and the eligibility line on a
+worked example, says what each section of this report shows, and compares the eligibility methods and their cutoffs:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
+
 This template is **in flight**: it was split out of `vt-survival_fit`, where it ran in two
 studies, and becomes shipped with `vt-survival_fit`.
 
@@ -383,15 +387,16 @@ patient is judged against the other arm; a patient with no arm is judged against
 both and must pass both.
 
 The isolation forest (`"isolation"` in `ELIGIBILITY`) asks the same question
-by a different route. It grows random trees on one arm's patients, each split
-on one variable at a random cut, until a patient stands alone. A patient the
-arm rarely produces, an odd mix of values, stands alone after few cuts and
-scores high. The arm's own patients are scored cross-fitted, in five folds, each
-by the forest grown on the other four, because a forest isolates a patient it was
-grown on more easily and an in-sample reference would set the line too high. A
-judged patient is dealt one of the five folds too and scored by that fold's
-forest, so both sides are scored the same way: by one forest, grown on four
-fifths of the arm, that never saw them. The line is `ISOLATION_CUTOFF`, a quantile of the arm's own scores.
+by a different route. It grows random trees on one arm's patients, each split on
+one variable at a random cut, until a patient stands alone. A patient the arm
+rarely produces, an odd mix of values, stands alone after few cuts and scores
+high. The arm's own patients are scored cross-fitted, in five folds (as many as
+the arm has patients if fewer), each by the forest grown on the others, because
+a forest isolates a patient it was grown on more easily and an in-sample
+reference would set the line too high. A judged patient is dealt one of the
+folds too and scored by that fold's forest, so both sides are scored the same
+way: by one forest, grown on the rest of the arm, that never saw them. The line
+is `ISOLATION_CUTOFF`, a quantile of the arm's own scores.
 
 `"impute.ood"` asks whether the arm's patients predict this patient's values
 from one another. On one arm, randomForestSRC's `impute.learn()` grows a forest
@@ -399,9 +404,9 @@ for each eligibility variable that predicts it from the rest, and `impute.ood()`
 scores a patient by how far each forest's prediction misses their value, each
 miss calibrated against the arm's own out-of-bag misses, combined into one score
 between 0 and 1. A patient whose values the arm never sees together scores high,
-even when each value alone is common. It is cross-fitted in five folds, as the
-isolation forest is, and the line is `IMPUTE_OOD_CUTOFF`, a quantile of the arm's
-own cross-fitted scores. A missing value is left out of the score. The reason
+even when each value alone is common. It is cross-fitted the same way as
+the isolation forest, and the line is `IMPUTE_OOD_CUTOFF`, a quantile of the
+arm's own cross-fitted scores. A missing value is left out of the score. The reason
 for each flag names the variables the score is highest on.
 
 `"outpro"` measures distance, as Gower does, but averaged over a patient's
@@ -655,8 +660,9 @@ vt_cutoff_rows <- function(a, ids, own, score, cutoff, probs, label, why = "", f
 # scores a patient by how badly those forests reconstruct each of their values,
 # each variable calibrated against the arm's own out-of-bag errors, and combines
 # them into one score in [0, 1]. Higher is more unusual. Cross-fitted as the
-# isolation forest is, for the same reason: in five folds, each fold's forests
-# grown on the other four, a judged patient dealt one fold. The line is the
+# isolation forest is, for the same reason: in five folds, or as many as the arm
+# has patients if fewer, each fold's forests grown on the others, a judged
+# patient dealt one fold. The line is the
 # `cutoff` quantile of the arm's own cross-fitted scores. impute.ood() also returns
 # a percentile, against a reference of its own; the line here is drawn as the
 # isolation forest's is, so the two cutoffs mean the same thing.

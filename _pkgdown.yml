@@ -52,6 +52,7 @@ articles:
       - articles/method-hazard
       - articles/method-nb
       - articles/method-sid
+      - articles/method-vt
   - title: Reference
     contents:
       - template-catalog
