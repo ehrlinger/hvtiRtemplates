@@ -58,14 +58,14 @@ rather than only after the last.
 **Brier skill and C answer different questions.** The integrated Brier
 score is the mean squared difference between predicted survival and
 still-alive status, averaged over follow-up, with censored patients
-handled by weighting. The skill score is the share of the Kaplan-Meier
-curve’s error the forest removes: 1 is perfect, 0 is no better than
-giving everyone the cohort curve, and below 0 is worse. Harrell’s C
-measures only the order. A forest whose survival is off by the same
-amount for everyone keeps its C and loses its skill, so read the two
-together. C is close to, but not exactly, one minus the last point of
-the error curve: randomForestSRC 3.10.0 records a slightly different
-value there.
+handled by weighting the others by the Kaplan-Meier estimate of
+censoring. The skill score is the share of the Kaplan-Meier curve’s
+error the forest removes: 1 is perfect, 0 is no better than giving
+everyone the cohort curve, and below 0 is worse. Harrell’s C measures
+only the order. A forest whose survival is off by the same amount for
+everyone keeps its C and loses its skill, so read the two together. C is
+close to, but not exactly, one minus the last point of the error curve:
+randomForestSRC 3.10.0 records a slightly different value there.
 
 **Variance explained** is 1 - mean squared error / variance of the
 outcome, out of bag, so it is not inflated by scoring the patients the
