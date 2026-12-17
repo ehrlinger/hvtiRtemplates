@@ -445,6 +445,23 @@ test_that("K = NULL renders the metrics and skips what needs K; a final render o
   expect_error(sid_clusters_after(env, utils::modifyList(sid_clusters_choices, list(K = 9L))), "K_RANGE")
 })
 
+test_that("a K = NULL draft after a final render leaves the registered clusters unchanged", {
+  skip_on_cran()
+  rf_skip_unless_stack(unique(c(rf_template_packages("sid", "fit"), rf_template_packages("sid", "clusters"))))
+  env <- sid_fit_first()
+  # A final render at K = 3 with COLLAPSE registers C2..C5 and G3.
+  suppressWarnings(sid_clusters_after(env, utils::modifyList(sid_clusters_choices, list(COLLAPSE = list(Z = c("B", "C"))))))
+  out_file <- file.path(hvtiRutilities::study_dir("datasets", env$.root), "morphology-sid-clusters.rds")
+  before <- readRDS(out_file)
+  reg_before <- hvtiRutilities::study_config(start = env$.root, require_data = FALSE)$additional_datasets
+  expect_true("G3" %in% names(before))
+  no_k <- c(sid_clusters_choices[setdiff(names(sid_clusters_choices), "K")], list(K = NULL))
+  sid_clusters_after(env, no_k)
+  expect_identical(readRDS(out_file), before)
+  expect_identical(hvtiRutilities::study_config(start = env$.root, require_data = FALSE)$additional_datasets, reg_before)
+  expect_length(list.files(dirname(out_file), pattern = "^sid-clusters-"), 0L)
+})
+
 test_that("a small cohort caps the metrics at n - 1 and refuses a K_RANGE it cannot hold", {
   skip_on_cran()
   rf_skip_unless_stack(unique(c(rf_template_packages("sid", "fit"), rf_template_packages("sid", "clusters"))))
