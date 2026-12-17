@@ -44,6 +44,11 @@ find the saved score with no path to type:
 The match is a job of its own so it can be read before anything depends on it:
 `cm-match` registers `match_set` only after a draft report has been checked.
 
+**More.** The package site's article on the propensity templates steps through the score, its overlap, the caliper
+match and the standardized difference on a worked example, and says what each section of this report shows, including
+how to read the two models' C-statistics:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis

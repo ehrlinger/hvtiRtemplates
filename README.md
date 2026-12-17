@@ -263,6 +263,7 @@ The articles are on the [package site](https://ehrlinger.github.io/hvtiRtemplate
 | [Hazard: what the ac, hz, hm, hp and hs templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html) | the same for life tables, the parametric hazard chain and the patient-level predictions |
 | [Boosted multivariate trees: what nb-boostmtree_fit and nb-boostmtree_explain do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html) | the same for boosted multivariate trees |
 | [SID clustering: what sid-fit, sid-clusters and sid-stability do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html) | the same for SID clustering, choosing K and the stability of the clusters |
+| [Propensity scores: what the lm-propensity, balancing, cm-match and cm-cox templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html) | the same for propensity and balancing scores, the caliper match and the hazard ratio on the matched set |
 | [From vars.sas to R](https://ehrlinger.github.io/hvtiRtemplates/articles/vars-sas-to-r.html) | study-build and variable actions |
 
 `inst/templates/README.md` is the contract for the templates themselves: what each one does, its figures, and the rules every job follows.

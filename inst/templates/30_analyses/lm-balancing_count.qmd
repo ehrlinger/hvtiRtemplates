@@ -22,6 +22,10 @@ Fits a Poisson or negative-binomial balancing score for a count exposure. The
 distribution is a reviewed study choice; the template never chooses it from
 the observed variance.
 
+**More.** The package site's article on the propensity templates says what a balancing score for a count exposure
+estimates and what each section of this report shows:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis

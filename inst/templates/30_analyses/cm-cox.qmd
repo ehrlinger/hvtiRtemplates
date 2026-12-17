@@ -39,6 +39,10 @@ with `DATASET <- "match_set"`, `MATCH <- "match"` and `WEIGHT <- "weight"`, and
 One outcome per job. `SUBJECT` names the outcome, so a second outcome is a
 second job, scaffolded with that outcome as its subject.
 
+**More.** The package site's article on the propensity templates says what each section of this report shows,
+including what the matched hazard ratio estimates and why its variance is clustered on the pair:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 <!-- EDIT: scaffold this job with the outcome as its subject,
      add_job("cm.cox", "death", "matched"), and point MODEL_SET at the set of
      the lm-propensity_binary job the match was made on. -->

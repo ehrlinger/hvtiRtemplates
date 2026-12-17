@@ -21,6 +21,10 @@ format:
 Fits a generalized-logit propensity model for a nominal treatment with an
 explicit reference level.
 
+**More.** The package site's article on the propensity templates says what the score for a treatment with more than
+two levels estimates and what each section of this report shows:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 ```{r}
 #| label: setup
 #| results: asis
