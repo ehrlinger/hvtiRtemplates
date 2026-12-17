@@ -284,12 +284,14 @@ are the forest's cumulative hazard at that patient's own follow-up, and E is the
 forest, the patients tested did not train it, so no death is used twice, and the test asks whether one arm's deaths
 match what the other arm's forest predicts for them. A departure can come from a treatment difference or from that
 forest being miscalibrated for patients unlike the ones it learned from, so the p-value alone does not establish a
-treatment effect. Against its own arm it is out of bag and its p-value is approximate, a calibration check, marked
-`tested, out of bag`. It counts patients in distribution only, follows them to `TAU` and no further (by default the
-shorter arm's longest follow-up), and treats the forest's expectation as fixed, so the forest's own uncertainty is not
-in it. A large p-value is not evidence of agreement: an arm with few deaths rarely rejects even a poorly calibrated
-forest. The band around the expected curve is the 15th to 85th percentiles of the patients' predictions, not a
-confidence interval.
+treatment effect. With `VP_SET`, though, `vp-fit` chose the predictors from every patient's outcome, the tested arm's
+included, so the tested deaths have already shaped what the forest sees and the cross-arm p-value is exploratory;
+prespecified `PREDICTORS`, or a screen that never saw the tested outcomes, avoid that reuse. Against its own arm it is
+out of bag and its p-value is approximate, a calibration check, marked `tested, out of bag`. It counts patients in
+distribution only, follows them to `TAU` and no further (by default the shorter arm's longest follow-up), and treats
+the forest's expectation as fixed, so the forest's own uncertainty is not in it. A large p-value is not evidence of
+agreement: an arm with few deaths rarely rejects even a poorly calibrated forest. The band around the expected curve
+is the 15th to 85th percentiles of the patients' predictions, not a confidence interval.
 
 ## vt-survival_explain: what the difference says
 
