@@ -289,14 +289,17 @@ models one row per patient also sets `REDUCE` to keep the first record by the pa
 | When a group is not found | Where a lost group's patients went | Which groups exchange patients |
 | Co-association, The clusters before COLLAPSE | How often each pair is together, PAC, the mean within and between groups; with `COLLAPSE`, the clusters at K measured on their own | Dark diagonal blocks, a low PAC |
 | Across K, Patient subsamples, Without the dropped variables | Each cluster's median Jaccard at every K; with `BOOT_REPEATS`, the same on subsamples of patients; with `DROP_VARS`, the refits without those variables | Lineages that hold; groups that survive the drop |
+| An alternative grouping, Groupings at another K | With `ALT_COLLAPSE`, another grouping of the clusters at K; with `ALT_K`, groupings of the clusters at `ALT_K_K`; each measured on the same refits and subsamples | Groups that hold as well as, or better than, the reported ones |
+| Size-adjusted refits | With `SIZE_FREE_N`, refits whose `SIZE_FREE_VARS` are adjusted for `SIZE_VAR`, beside their twins; the eta-squared of `SIZE_VAR` across the clusters | Clusters that hold under the adjustment; one that is lost depends on it |
+| Repeated imputation | With `IMPUTE_N`, refits on new imputations beside their twins; the ARI between twins against the ARI between seeds | Twins that agree about as well as two seeds do |
 | Save | Code only: the agreement results, saved with patients named by ID digest | Nothing to read |
 
 **This is the method's own randomness only.** Each refit grows `sid-fit`'s forests again on the same patients and the
 same completed values, read from `sid-fit`'s caches and never imputed again, with new seeds, and clusters them as
 `sid-clusters` did. The cohort is the same, but a new seed still changes which patients each tree samples and which
 splits it tries. A group that comes back across many seeds is fixed by the data, not the draw; one that comes and goes
-depends on the forest's randomness. The imputation is never repeated, and other analyst choices, K, the variable list
-and the imputation, belong to sensitivity analyses. The optional subsamples (`BOOT_REPEATS`, 0 by default) also change
+depends on the forest's randomness. By default the imputation is not repeated, and other analyst choices, K and the
+variable list, belong to sensitivity analyses. The optional subsamples (`BOOT_REPEATS`, 0 by default) also change
 which patients reach the forest: each grows the forests on a share of the patients drawn without replacement, and
 measures each cluster on the patients that draw holds.
 
@@ -316,6 +319,19 @@ proportion of ambiguous clustering, is the share of pairs whose co-association f
 refits without it, and the table compares the two. It doubles the run time. `TRACK` follows the share of one binary
 characteristic, or one level of a coded one, in each group; it need not be a clustering variable.
 
+**Four optional checks answer reviewers' questions.** All are off by default. `ALT_COLLAPSE` names another grouping of
+the clusters at K, and `ALT_K` groupings of the clusters at another K, `ALT_K_K`. Both are measured on the refits and
+subsamples already made, matching a refit's clusters to the letters first and then grouping them, so they grow nothing.
+`SIZE_FREE_N` asks how much the clusters depend on inputs indexed to body size: the first `SIZE_FREE_N` refit seeds
+are grown again with each `SIZE_FREE_VARS` input replaced by its residual from a linear fit of log(x) on log(`SIZE_VAR`),
+pooled over all patients, and each is compared with its twin, the refit from the same seed on the inputs as they are.
+The adjustment removes only that straight-line association on the log scale: zeros, a curved association and the
+other clustering variables can still carry size. So it measures sensitivity to the adjustment, and a cluster lost under
+it is not shown to be a body-size group. `IMPUTE_N` asks what the
+imputed values decide: each draw fills the missing values again with `sid-fit`'s own imputation call, M times as
+`sid-fit` does, changing only the seed, and is compared with its twin. The ARI between twins measures the imputation
+alone; the ARI between two refits on `sid-fit`'s imputations, the seed alone.
+
 **It is slow.** Each refit grows all of `sid-fit`'s forests again: the template records 50 refits of a 5000-tree forest
 on 774 patients taking about 5.5 hours. Refits are cached one per file, so a stopped run resumes and more refits reuse
 the ones made. Each patient subsample costs about as much as a refit, so `BOOT_REPEATS <- 50` adds as much again.
@@ -331,6 +347,8 @@ the ones made. Each patient subsample costs about as much as a refit, so `BOOT_R
 7. In `sid-stability`, the ARI over refits, then each group's Jaccard and how often it was found.
 8. For a group often lost, where its patients go, and the co-association between the groups that trade them.
 9. With `DROP_VARS`, whether the groups survive without the variables they are used to describe.
+10. With `SIZE_FREE_N` or `IMPUTE_N`, whether the clusters come back under the size adjustment or on new imputations about as well as
+    in their twins.
 
 ## The settings
 
