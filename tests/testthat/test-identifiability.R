@@ -251,7 +251,8 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
                  b = list(data = data.frame(operation_year = rep(1991.5, 20L))))
   env <- list(dc_data = d, EVENT = "dead", FOLLOWUP = "fu", CHECKS = list(), OPYRS = "op", .origin_year = 1990,
               fp = list(data = data.frame(panel = c("a", "b"), type = "followup"), tables = list(panels = panels)),
-              figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL)
+              figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL, GROUP = NULL,
+              close_date = as.Date(NA))
   f <- identifiability_chunk(template_path("dc", "gfup"), env)
   expect_equal(f[["position op, a"]], 2L)
   expect_false("position op, b" %in% names(f))
@@ -265,6 +266,24 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
   expect_false("position op, b" %in% names(identifiability_chunk(template_path("dc", "gfup"), env)))
   env$figure_drawn <- FALSE
   expect_false(any(grepl("position", names(identifiability_chunk(template_path("dc", "gfup"), env)))))
+})
+
+test_that("dc-gfup flags the window's dates, and the close date only when it was estimated", {
+  d <- data.frame(fu = 1:22, dead = rep(0:1, 11L))
+  meta <- list(first_operation = as.Date("1991-03-04"), study_end = as.Date("1999-05-06"))
+  env <- list(dc_data = d, EVENT = "dead", FOLLOWUP = "fu", CHECKS = list(), OPYRS = "op", .origin_year = 1990,
+              fp = list(meta = meta, data = data.frame(panel = character(), type = character()),
+                        tables = list(panels = list())),
+              figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL, GROUP = NULL,
+              close_date = as.Date("2004-07-08"))
+  f <- identifiability_chunk(template_path("dc", "gfup"), env)
+  expect_equal(f[["date first and last operation"]], 2L)
+  expect_equal(f[["date close date (estimated)"]], 1L)
+  # A close date the analyst set is the study's, not a patient's.
+  env$CLOSE_DATE <- env$close_date
+  f <- identifiability_chunk(template_path("dc", "gfup"), env)
+  expect_equal(f[["date first and last operation"]], 2L)
+  expect_false(any(grepl("close date", names(f), fixed = TRUE)))
 })
 
 test_that("vt-survival_fit counts its arms, events, numbers at risk and eligible patients", {

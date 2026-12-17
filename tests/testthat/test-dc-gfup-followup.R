@@ -60,7 +60,8 @@ test_that("an event recorded after the close date is capped there and counted pa
 gfup_checks <- function(event, panels, events = list()) {
   env <- list2env(list(EVENT = event, PANELS = panels, EVENTS = events, COLORS = NULL, ALPHA = 0.5, GROUP = NULL,
                        X_TICK_BY = NULL, Y_TICK_BY = NULL, LEGEND = FALSE,
-                       figure_drawn = FALSE, fp = simpleError("not drawn"), panel_counts = list()))
+                       figure_drawn = FALSE, fp = simpleError("not drawn"), panel_counts = list(),
+                       group_panels = list(), group_refused = character()))
   out <- utils::capture.output(eval(gfup_chunk("figures"), env))
   paste(out, collapse = "\n")
 }
