@@ -964,23 +964,18 @@ summary(fit_det)
 ### Model Specifications
 
 The model as PROC HAZARD's listing states it, one row per parameter of each
-phase. `Specified` is the starting value `theta0` gives, or the one hazard()
-chooses when `theta0` is `NULL`, and `Used` the value
-Fit 1 started from. A fixed parameter is held at the value its phase declares,
-and Conservation of Events usually scales every rate so that the model predicts
-as many events as the data hold; a fit that restarted from a grid start, which
-it reports, began there instead. A `*` marks a value used that differs from the
-one specified. `Yes #` in `Estimated?` marks the rate Conservation of Events
-solves in closed form at every iteration, from the other parameters, rather
-than the optimizer estimating it. PROC HAZARD prints `#` only when its statement
-carries `CONSERVE`, which re-solves the rate at every iteration as Fit 1 does.
-Without it, PROC HAZARD conserves once, at the start, and its listing shows
-`Yes` on every rate. `Theta` names the parameter as the listing
-does, E for the early phase, C for the constant and L for the late, and for an
-estimated one the scale it is fitted on, which is the scale of `Starting Value`
-and of the Parameter Estimate Summary below. `RHO`, under `THALF`, is the early
-phase's time scale that SAS derives from `THALF`, `NU` and `M`. `DELTA` is
-always 0 here: TemporalHazard fits PROC HAZARD's model at `DELTA = 0`.
+phase. `Specified` is the start `theta0` gives, or hazard()'s own when `theta0`
+is `NULL`; `Used` is the value Fit 1 started from, after the fixed values are
+filled and Conservation of Events scales every rate so that the model predicts
+as many events as the data hold, or the grid start a restarted fit reports. A
+`*` marks a value used that differs from the one specified. `Yes #` in
+`Estimated?` marks the rate conservation solves from the others at every
+iteration. PROC HAZARD prints `#` only under `CONSERVE`. Without it, PROC HAZARD
+conserves once, at the start, and its listing shows `Yes` on every rate. `Theta` names the parameter as the listing
+does (E early, C constant, L late) and, for an estimated one, the scale it is
+fitted on. `RHO`, under `THALF`, is the time scale SAS derives from `THALF`,
+`NU` and `M`. `DELTA` is always 0: TemporalHazard fits PROC HAZARD's model at
+`DELTA = 0`.
 
 ```{r}
 #| label: tbl-model-spec
@@ -1096,12 +1091,10 @@ callout(if (.rise > 1e-3) "important" else "tip",
 
 The multiphase likelihood can have more than one optimum, and an optimizer
 stops at the one nearest where it starts. This check refits the model from three
-starting points and compares each log-likelihood with the reported fit's.
-
-As shipped, probe 1 starts exactly where the reported fit did, from `theta0`.
-Probe 2 moves every free parameter up by 0.5 on the scale the model fits it on,
-and probe 3 moves them down by 0.5. Fixed parameters never move, because a
-probe that moved one would fit a different model.
+starting points and compares each log-likelihood with the reported fit's. Probe 1 starts from `theta0`, as the
+reported fit did; probes 2 and 3 move every free parameter up and down by 0.5 on
+its fitted scale. Fixed parameters never move, because a probe that moved one
+would fit a different model.
 
 Read the `vs_reported` column. Zero, to within 0.001, means the probe found the
 same optimum, so the start did not matter. A positive value means the probe
@@ -1441,7 +1434,7 @@ confounds the two changes.
 
 Conservation of events makes the fitted model expect exactly as many events as
 were observed. This section refits the same model without that constraint, to
-show how much the constraint is doing.
+show how much the constraint is doing. The method article explains conservation.
 
 The table's `expected_minus_observed` column is what its name says: the events the fit expects, less those observed.
 For the conserved fit it is close to zero by design. For the unconserved fit it
@@ -1863,15 +1856,9 @@ if (nrow(theta_sas)) {
 ```
 
 **A caveat that must travel with these standard errors.** Under a near-singular
-Hessian (check `rcond` above) the marginal standard errors on weakly
-identified shape parameters are unstable while the fitted curve is not. The data
-can pin the survival function tightly and still leave individual shape
-parameters loose, because `se(S(t))² = gᵀVg` can be well determined when the
-diagonal of `V` is not.
-
-So report per-parameter standard errors with that caveat attached, and treat the
-survival curve and its band, computed in the companion `hp` job, as the
-quantity that actually reaches a clinician.
+Hessian (check `rcond` above) the standard errors of weakly identified shapes are
+unstable while the fitted curve is not. Report them with that caveat, and treat
+the survival curve and its band, from `hp`, as the quantity a clinician uses.
 
 ## Fit against the data
 

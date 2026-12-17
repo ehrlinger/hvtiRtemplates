@@ -783,11 +783,10 @@ a set of its own, whose `WHERE` keeps one level of the outer variable.
 
 Each figure below is drawn from the life tables above, so it shows exactly the
 patients they count. The first page is for reading, not for publication: the
-survival curve and four views of the cumulative hazard. A straight line in a
-view says the hazard has that shape there; a bend between an early and a late
-stretch is where an `hz` job's early and late phases meet. The last figure is
-the manuscript copy, in the house theme with the numbers at risk, and is saved
-to `graphs/`.
+survival curve and four views of the cumulative hazard. Read the bends in the
+views for where an `hz` job's early and late phases meet; the method article
+explains the views. The last figure is the manuscript copy, in the house theme
+with the numbers at risk, and is saved to `graphs/`.
 
 ```{r}
 #| label: km-figures
