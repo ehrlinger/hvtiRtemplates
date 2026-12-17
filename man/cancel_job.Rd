@@ -75,4 +75,5 @@ Not available on Windows.
 job <- file.path(tempdir(), "example.qmd")
 writeLines("---\ntitle: example\n---", job)
 if (.Platform$OS.type != "windows") cancel_job(job)
+unlink(job)
 }

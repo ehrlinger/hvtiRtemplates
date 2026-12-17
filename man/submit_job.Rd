@@ -62,7 +62,8 @@ log file and the \code{\link[=cancel_job]{cancel_job()}} call. \code{options(hvt
 that message.
 }
 \examples{
-# Not run by check: it would start a real render.
+# Not run by check: it starts a detached Quarto render in a study, which
+# would outlive the check and leave its process behind.
 \dontrun{
 submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 }

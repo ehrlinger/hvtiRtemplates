@@ -75,4 +75,5 @@ second copy is refused: one that died there is cleared with
 job <- file.path(tempdir(), "example.qmd")
 writeLines("---\ntitle: example\n---", job)
 job_status(job)
+unlink(job)
 }

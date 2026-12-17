@@ -201,6 +201,7 @@
 #' job <- file.path(tempdir(), "example.qmd")
 #' writeLines("---\ntitle: example\n---", job)
 #' job_status(job)
+#' unlink(job)
 #' @export
 job_status <- function(path, quiet = FALSE, output_file = NULL) {
   job <- basename(path)
@@ -390,7 +391,8 @@ job_status <- function(path, quiet = FALSE, output_file = NULL) {
 #' @return Invisibly, the run's status once it has ended, as [job_status()]
 #'   returns it.
 #' @examples
-#' # Not run by check: it waits on a real render.
+#' # Not run by check: it waits on a detached Quarto render in a study, which
+#' # would outlive the check and leave its process behind.
 #' \dontrun{
 #' submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 #' wait_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
@@ -635,7 +637,8 @@ wait_job <- function(path, poll = 15, timeout = Inf, quiet = FALSE, output_file 
 #' @param params,output_file Passed to [render_job()].
 #' @return Invisibly, the job's status, as [job_status()] returns it.
 #' @examples
-#' # Not run by check: it would start a real render.
+#' # Not run by check: it starts a detached Quarto render in a study, which
+#' # would outlive the check and leave its process behind.
 #' \dontrun{
 #' submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 #' }
@@ -814,6 +817,7 @@ submit_job <- function(path, final = FALSE, params = NULL, output_file = NULL) {
 #' job <- file.path(tempdir(), "example.qmd")
 #' writeLines("---\ntitle: example\n---", job)
 #' if (.Platform$OS.type != "windows") cancel_job(job)
+#' unlink(job)
 #' @export
 cancel_job <- function(path, grace = 30, other_host = c("refuse", "abandon"), quiet = isTRUE(getOption("hvti.quiet")),
                        output_file = NULL) {

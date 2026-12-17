@@ -51,7 +51,8 @@ describes.
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(hvtiRutilities)
 library(hvtiRtemplates)
-workspace <- withr::local_tempdir(.local_envir = environment())
+workspace <- tempfile("vignette-")
+dir.create(workspace)
 new_root <- file.path(workspace, "new-study")
 i <- seq_len(40L)
 delivered <- data.frame(
@@ -361,3 +362,9 @@ The other chains follow the same pattern: a fitting job saves a handoff that
 later jobs read. The random forest jobs (`rfc`, `rfr`, `rfs`) pair a `-fit`
 job with an `-explain` job; the logistic family (`lm`) fits and validates
 outcome and propensity models; `bh` reports bootstrap variable selection.
+
+```{r}
+#| label: cleanup
+#| include: false
+unlink(workspace, recursive = TRUE)
+```
