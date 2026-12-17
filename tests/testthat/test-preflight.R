@@ -365,6 +365,7 @@ test_that("study_render refuses another job running in the study and names it", 
   ck <- .check_study_render(mine, root)
   expect_false(ck$ok)
   expect_match(ck$message, "^study_render: another job is rendering in this study: analyses/nb.boostmtree.x.boost.qmd")
+  expect_true(ck$waitable)  # a live render ends by itself, so run_job(queue = TRUE) waits for it
   expect_match(ck$message, "on lri-r03", fixed = TRUE)
   expect_match(ck$message, "in stage fit (3 of 7)", fixed = TRUE)
   expect_match(ck$message, "about (2h00m|1h59m) left")
@@ -486,6 +487,7 @@ test_that("study_render names the jobs and user a lock holder outside run_job() 
                        file.path(lock, "about.json"), auto_unbox = TRUE)
   ck <- .check_study_render(mine, root)
   expect_false(ck$ok)
+  expect_true(ck$waitable)
   expect_match(ck$message, "(process 4242, rendering distributions/ac.dead.hz.qmd for jdoe), started outside run_job().",
                fixed = TRUE)
   expect_no_match(ck$message, "not known", fixed = TRUE)
@@ -506,6 +508,7 @@ test_that("study_render refuses a claim left behind in the render lock, and name
   Sys.setFileTime(lock, Sys.time() - 600)
   ck <- .check_study_render(mine, root)
   expect_false(ck$ok)
+  expect_false(ck$waitable)  # never clears by itself, so run_job(queue = TRUE) must not wait on it
   expect_match(ck$fix, paste("delete the directory", lock), fixed = TRUE)
   # A dead owner's lock with a takeover sentinel beside it.
   jsonlite::write_json(list(pid = 4242L, created = "1.000000"), file.path(lock, "owner.json"), auto_unbox = TRUE)
@@ -515,6 +518,7 @@ test_that("study_render refuses a claim left behind in the render lock, and name
   Sys.setFileTime(sentinel, Sys.time() - 600)
   ck <- .check_study_render(mine, root)
   expect_false(ck$ok)
+  expect_false(ck$waitable)
   expect_match(ck$fix, paste("delete the directory", sentinel), fixed = TRUE)
   # With no lock, a render creates one and never reads the sentinel.
   unlink(lock, recursive = TRUE)
@@ -696,11 +700,35 @@ test_that("study_render still refuses a live progress-only render, and a stale s
   root <- lock_study()
   mine <- file.path(root, "analyses", "mine.qmd")
   progress_only_job(root, age_min = 0)
-  expect_false(.check_study_render(mine, root)$ok)
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_true(ck$waitable)
   root <- lock_study()
   mine <- file.path(root, "analyses", "mine.qmd")
   other_running_job(root, age_min = 120)
-  expect_false(.check_study_render(mine, root)$ok)
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_false(ck$waitable)  # stale on another host: it needs a person, not a wait
+})
+
+test_that("a submission on another host is waited on while young, and not once it is past the two minutes", {
+  root <- lock_study()
+  mine <- file.path(root, "analyses", "mine.qmd")
+  job <- file.path(root, "analyses", "far.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  # Seconds old on another host: it is still starting there, and will run and end.
+  .write_status(.run_files(job)$status, state = "submitted", submitted = .stamp(Sys.time() - 10),
+                marker = "PSHVTI1_1", host = "elsewhere.invalid")
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_true(ck$waitable)
+  # Past two minutes without starting, it cannot be looked for from here and does not clear itself.
+  .write_status(.run_files(job)$status, state = "submitted", submitted = .stamp(Sys.time() - 600),
+                marker = "PSHVTI1_1", host = "elsewhere.invalid")
+  ck <- .check_study_render(mine, root)
+  expect_false(ck$ok)
+  expect_false(ck$waitable)
+  expect_match(ck$fix, "has not started on elsewhere.invalid within two minutes", fixed = TRUE)
 })
 
 test_that("a stale other-host job without a marker is told to confirm once, not twice", {

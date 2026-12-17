@@ -28,13 +28,18 @@
     if (st$state %in% c("finished", "failed", "vanished", "cancelled")) return(invisible(job_status(path, quiet = quiet)))
     if (all(expected %in% st$progress$checks) && identical(st$state, "running")) {
       if (!quiet) {
-        cat(sprintf("%s; running (process %s on %s). Follow it with hvtiRtemplates::job_status(%s).\n",
-                    if (length(expected)) "checks passed" else "started", st$pid, st$host, .run_arg(path, rel)))
+        cat(sprintf(paste0("%s; running (process %s on %s). Follow it with hvtiRtemplates::job_status(%s),\n",
+                           "or block until it ends with hvtiRtemplates::wait_job(%s).\n"),
+                    if (length(expected)) "checks passed" else "started", st$pid, st$host, .run_arg(path, rel),
+                    .run_arg(path, rel)))
       }
       return(invisible(st))
     }
     if (Sys.time() >= deadline) {
-      if (!quiet) cat(sprintf("still starting; follow it with hvtiRtemplates::job_status(%s).\n", .run_arg(path, rel)))
+      if (!quiet) {
+        cat(sprintf(paste0("still starting; follow it with hvtiRtemplates::job_status(%s),\n",
+                           "or block until it ends with hvtiRtemplates::wait_job(%s).\n"), .run_arg(path, rel), .run_arg(path, rel)))
+      }
       return(invisible(st))
     }
     Sys.sleep(poll)
@@ -160,6 +165,65 @@ install_hvti <- function(dir) {
   invisible(to)
 }
 
+# run_job(queue = TRUE) waits only when the study's render lock is the one check that failed, and it will clear by itself.
+.only_lock_failed <- function(checks) {
+  failed <- Filter(function(ck) !ck$ok, checks)
+  length(failed) == 1L && identical(failed[[1L]]$name, "study_render") && isTRUE(failed[[1L]]$waitable)
+}
+
+.run_submit_lock <- function(root) file.path(root, ".hvtiR", "run-job-submit.lock")
+
+# mkdir is atomic, so of two run_job() calls only one holds the claim. It is held from the last look at the study's
+# renders through submit_job(), which on a slow share can take over a minute, so another holder is waited on with
+# `queue`, and refused without. As for the render lock, a claim is never taken: one whose holder is gone is named for a
+# person to delete. TRUE once held.
+.claim_run_submit <- function(claim, queue) {
+  dir.create(dirname(claim), recursive = TRUE, showWarnings = FALSE)
+  repeat {
+    if (dir.create(claim, showWarnings = FALSE)) {
+      .write_submit_owner(claim)
+      return(TRUE)
+    }
+    if (!dir.exists(claim)) stop("run_job(): cannot create ", claim, ".", call. = FALSE)
+    if (.submit_claim_left(claim)) {
+      .abort("run_job(): refused; a run_job() that stopped while submitting left its claim behind (", claim, "). ",
+             "Check that no run_job() is submitting a job in this study, then delete the directory ", claim,
+             " and run again.", class = "run_refused")
+    }
+    if (!queue) {
+      .abort("run_job(): refused; another run_job() is submitting a job in this study. Run again in a moment, or ",
+             "with queue = TRUE to wait for that job's render.", class = "run_refused")
+    }
+    .wait_sleep(.claim_retry)
+  }
+}
+
+# Seconds between tries for the study's submit claim.
+.claim_retry <- 2
+
+# The claim's holder, so a waiter can tell a slow submit from a crashed one.
+.write_submit_owner <- function(claim) {
+  me <- ps::ps_handle()
+  .write_status(file.path(claim, "owner.yml"), host = Sys.info()[["nodename"]], pid = ps::ps_pid(me),
+                created = sprintf("%.6f", as.numeric(ps::ps_create_time(me))))
+}
+
+# Left behind: its holder is gone from this host; or, on another host, whose processes cannot be looked at, it is older
+# than .submit_claim_far_secs. A claim with no holder recorded lost its caller between the mkdir and the write, so
+# a minute is ample there.
+.submit_claim_left <- function(claim) {
+  f <- file.path(claim, "owner.yml")
+  owner <- if (file.exists(f)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
+  if (!is.list(owner) || !is.character(owner$host)) return(.claim_age_over(claim))
+  if (identical(owner$host, Sys.info()[["nodename"]])) return(!.pid_alive(owner$pid, owner$created))
+  .claim_age_over(claim, .submit_claim_far_secs)
+}
+
+.submit_claim_far_secs <- 600
+
+# Seconds between looks at the study's render lock while run_job(queue = TRUE) waits.
+.queue_poll <- 60
+
 #' Check a job, run it in the background, and wait for its own checks
 #'
 #' @description
@@ -202,6 +266,18 @@ install_hvti <- function(dir) {
 #' The checks above apply to each run, and Quarto still renders one job at a
 #' time in a study.
 #'
+#' One job renders at a time in a study, so a job checked while another
+#' renders is refused on its `study_render` check. With `queue = TRUE` it waits
+#' instead: when that check is the only one to fail, `run_job()` looks at the
+#' study's render lock every minute until the job holding it ends, then runs
+#' every check again and submits. Any other failure is still refused at once,
+#' so a missing package is not waited on, and so is a block that will not end
+#' by itself: a render on another host that has stopped reporting, a submission
+#' there that never started, or a claim a crashed render left behind. The wait
+#' stops when the job it waits on turns into one of those, and the refusal
+#' says how to clear it. Of several jobs queued in a study, the first to
+#' submit when the render ends goes, and the rest wait for it in turn.
+#'
 #' Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
 #' that apply to a plain R script are run: the R version, the study's packages
 #' (the always-needed set, since a runner has no setup chunk to read them from)
@@ -221,14 +297,29 @@ install_hvti <- function(dir) {
 #'   option `hvti.quiet`; an explicit value wins.
 #' @param params,output_file Passed to [render_job()] through
 #'   [submit_job()].
+#' @param queue Logical(1). `TRUE` waits for another job's render to end
+#'   when the study's render lock is the only check that failed, then checks
+#'   again and submits. `FALSE`, the default, refuses at once.
 #' @return Invisibly, the job's status, as [job_status()] returns it.
-#'   A job refused by the checks is an error and returns nothing.
-#' @seealso [submit_job()], [job_status()],
+#'   It does not name the job, so to wait for the render to end, give
+#'   [wait_job()] the same `path` (and `output_file`), not this result.
+#'   A job refused by the checks is an error of class
+#'   `hvtiRtemplates_run_refused` and returns nothing.
+#' @seealso [submit_job()], [job_status()], [wait_job()],
 #'   [cancel_job()], [guard_memory()]
 #' @examples
 #' # Not run by check: it would start a real render.
 #' \dontrun{
 #' run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+#'
+#' # Two jobs one after the other: wait on the first by its path, then start
+#' # the second, since Quarto renders one job at a time in a study.
+#' job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
+#' run_job(job)
+#' if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
+#'
+#' # Start a job as soon as the render now running in the study ends.
+#' run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd", queue = TRUE)
 #'
 #' # A parameterized job, one report per value: run the second once the first
 #' # has finished, since Quarto renders one job at a time in a study.
@@ -236,7 +327,8 @@ install_hvti <- function(dir) {
 #' job_status("job.qmd", output_file = "job.M1000.html")
 #' }
 #' @export
-run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("hvti.quiet")), params = NULL, output_file = NULL) {
+run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("hvti.quiet")), params = NULL, output_file = NULL,
+                    queue = FALSE) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !file.exists(path) || dir.exists(path)) {
     stop("run_job(): `path` must be an existing job file.", call. = FALSE)
   }
@@ -250,22 +342,60 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
   if (!is.logical(quiet) || length(quiet) != 1L || is.na(quiet)) {
     stop("run_job(): `quiet` must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!is.logical(queue) || length(queue) != 1L || is.na(queue)) {
+    stop("run_job(): `queue` must be TRUE or FALSE.", call. = FALSE)
+  }
   .warn_stale_hvti()
   path <- normalizePath(path, winslash = "/")
   root <- .find_study_root(dirname(path))
   key <- .run_key(path, output_file)
-  rel <- .study_rel(key, root)
+  # The job as the hints name it: from the study root, if that is where this session is, else in full, so the call
+  # printed can be pasted into this session.
+  rel <- if (identical(.norm_path(getwd()), .norm_path(root))) .study_rel(key, root) else key
   if (!quiet) cat("Checking ", basename(path), if (!is.null(output_file)) paste0(" for ", output_file), "\n", sep = "")
   # A runner is a plain R script: it needs no Quarto, takes no study render lock, records no provenance and has no
   # in-render checks to wait for. Its packages are read from no setup chunk, so the always-needed set is checked.
   runner <- .is_runner(path)
-  checks <- if (runner) {
-    list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root), .check_own_report(path, root))
-  } else {
-    list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
-         .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))
+  run_checks <- function() {
+    if (runner) {
+      list(.check_r_version(root), .check_packages(path, root), .check_run_state(key, root), .check_own_report(path, root))
+    } else {
+      list(.check_r_version(root), .check_packages(path, root), .check_quarto(root), .check_run_state(key, root),
+           .check_study_render(key, root), .check_own_runner(path, root), .check_provenance_hooks(path))
+    }
   }
-  if (!.report_checks(checks, quiet)) {
+  # Two run_job() calls whose checks pass together would both submit, and one would fail later on Quarto's lock. A
+  # report is therefore submitted holding the study's submit claim, after one last look at the study's renders.
+  claim <- .run_submit_lock(root)
+  held <- FALSE
+  on.exit(if (held) unlink(claim, recursive = TRUE), add = TRUE)
+  checks <- run_checks()
+  # queue = TRUE waits out another job's render, and nothing else: with the lock the only failure, it polls the lock
+  # alone, then runs every check again, since the study may have changed while it waited. A block that will not end
+  # by itself stops the wait, and the checks run again to report it.
+  repeat {
+    ok <- .report_checks(checks, quiet)
+    if (ok) {
+      if (runner) break
+      held <- .claim_run_submit(claim, queue)
+      if (.check_study_render(key, root)$ok) break
+      # Another job was submitted between the checks and the claim: report it, and wait for it or refuse.
+      unlink(claim, recursive = TRUE)
+      held <- FALSE
+      checks <- run_checks()
+      next
+    }
+    if (!queue || !.only_lock_failed(checks)) break
+    if (!quiet) cat("  waiting for the render named above to end; the lock is checked every ", .fmt_dur(.queue_poll), "\n", sep = "")
+    repeat {
+      lock <- .check_study_render(key, root)
+      if (lock$ok || !isTRUE(lock$waitable)) break
+      .wait_sleep(.queue_poll)
+    }
+    if (!quiet) cat("Checking ", basename(path), " again\n", sep = "")
+    checks <- run_checks()
+  }
+  if (!ok) {
     # Quiet printed nothing, so the error itself has to say what failed and how to fix it.
     failed <- if (quiet) {
       vapply(Filter(function(ck) !ck$ok, checks), function(ck) paste0("\n  ", ck$message, "\n  fix: ", ck$fix), "")
@@ -283,6 +413,9 @@ run_job <- function(path, final = FALSE, wait = 300, quiet = isTRUE(getOption("h
         "        are not checked inside the render. upgrade_job(\"", basename(path), "\") adds them.\n", sep = "")
   }
   submit_job(path, final = final, params = params, output_file = output_file)
+  # The submitted record is written, so a later caller's check sees this job.
+  unlink(claim, recursive = TRUE)
+  held <- FALSE
   if (wait == 0) return(invisible(job_status(key, quiet = TRUE)))
   .wait_for_checks(key, expected, wait, rel = rel, quiet = quiet)
 }

@@ -50,8 +50,201 @@ test_that("run_job reports a study render in progress alongside the other checks
   job <- file.path(root, "analyses", "x.qmd")
   writeLines("---\ntitle: x\n---", job)
   ok_checks()
-  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."))
+  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+                                  .wait_sleep = function(seconds) stop("waited"))
   expect_error(expect_output(run_job(job), "study_render"), "refused")
+})
+
+test_that("queue = TRUE waits out another job's render lock, then checks again and submits", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  calls <- new.env()
+  calls$lock <- 0L
+  calls$slept <- 0L
+  calls$submitted <- 0L
+  # Busy for the first check and the first poll, clear from the second poll on.
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) {
+      calls$lock <- calls$lock + 1L
+      if (calls$lock > 2L) return(.check("study_render", TRUE))
+      ck <- .check("study_render", FALSE, "analyses/a.qmd is rendering.", "wait.")
+      ck$waitable <- TRUE
+      ck
+    },
+    .wait_sleep = function(seconds) calls$slept <- calls$slept + 1L,
+    submit_job = function(...) calls$submitted <- calls$submitted + 1L,
+    job_status = function(path, quiet = FALSE) list(state = "running", pid = 1L, host = "h")
+  )
+  out <- paste(capture.output(st <- run_job(job, wait = 0, queue = TRUE)), collapse = "\n")
+  expect_identical(st$state, "running")
+  expect_identical(calls$submitted, 1L)
+  expect_identical(calls$slept, 1L)
+  expect_identical(calls$lock, 5L)  # the first check, two polls, the second round of every check, the claimed look
+  expect_match(out, "analyses/a.qmd is rendering.", fixed = TRUE)
+  expect_match(out, "waiting for the render named above to end", fixed = TRUE)
+  expect_match(out, "Checking x.qmd again", fixed = TRUE)
+})
+
+test_that("queue = TRUE refuses at once when a check other than the render lock fails", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  # A sleep stops the test, so a wait that should not happen fails it rather than hanging.
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+    .check_packages = function(...) .check("packages", FALSE, "quarto missing.", "hvtiR::update()"),
+    .wait_sleep = function(seconds) stop("waited"),
+    submit_job = function(...) stop("submitted")
+  )
+  expect_error(run_job(job, queue = TRUE, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+})
+
+test_that("queue = FALSE, the default, refuses on the render lock without waiting", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  testthat::local_mocked_bindings(.check_study_render = function(...) .check("study_render", FALSE, "busy.", "wait."),
+                                  .wait_sleep = function(seconds) stop("waited"))
+  expect_error(run_job(job, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_error(run_job(job, queue = NA), "`queue` must be TRUE or FALSE", fixed = TRUE)
+})
+
+test_that("queue = TRUE stops waiting when the render it waits on leaves a claim that will not clear by itself", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  n <- new.env()
+  n$lock <- 0L
+  n$slept <- 0L
+  # Live for the first check and the first poll; from the second poll on, a claim only a person can clear.
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) {
+      n$lock <- n$lock + 1L
+      ck <- if (n$lock <= 2L) {
+        .check("study_render", FALSE, "analyses/a.qmd is rendering.", "wait.")
+      } else {
+        .check("study_render", FALSE, "a render left its claim behind.", "delete the directory /s/.hvtiR/lock and run again.")
+      }
+      ck$waitable <- n$lock <= 2L
+      ck
+    },
+    .wait_sleep = function(seconds) {
+      n$slept <- n$slept + 1L
+      if (n$slept > 3L) stop("still waiting on a claim that will not clear")
+    },
+    submit_job = function(...) stop("submitted")
+  )
+  out <- capture.output(err <- expect_error(run_job(job, queue = TRUE), class = "hvtiRtemplates_run_refused"))
+  expect_identical(n$slept, 1L)
+  expect_match(paste(out, collapse = "\n"), "delete the directory /s/.hvtiR/lock", fixed = TRUE)
+  # Quiet prints nothing, so the refusal carries the current fix.
+  n$lock <- 0L
+  n$slept <- 0L
+  err <- expect_error(run_job(job, queue = TRUE, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "delete the directory /s/.hvtiR/lock", fixed = TRUE)
+})
+
+test_that("a queued job that loses the race to submit goes back to waiting instead of submitting too", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  claim <- .run_submit_lock(root)
+  # Another queued run_job() holds the study's submit claim when this one's checks pass.
+  dir.create(claim, recursive = TRUE)
+  st <- new.env()
+  st$other <- FALSE
+  st$slept <- 0L
+  st$submitted <- 0L
+  testthat::local_mocked_bindings(
+    .check_study_render = function(...) {
+      if (!st$other) return(.check("study_render", TRUE))
+      ck <- .check("study_render", FALSE, "analyses/b.qmd is about to render.", "wait.")
+      ck$waitable <- TRUE
+      ck
+    },
+    .wait_sleep = function(seconds) {
+      st$slept <- st$slept + 1L
+      # The other caller records its submit and lets go of the claim.
+      if (st$slept == 1L) {
+        st$other <- TRUE
+        unlink(claim, recursive = TRUE)
+      }
+      if (st$slept > 3L) stop("still waiting for b")
+    },
+    submit_job = function(...) st$submitted <- st$submitted + 1L
+  )
+  capture.output(expect_error(run_job(job, queue = TRUE, wait = 0), "still waiting for b", fixed = TRUE))
+  expect_identical(st$submitted, 0L)
+  expect_false(dir.exists(claim))  # released on the way out
+})
+
+test_that("the study's submit claim: refused without queue, refused when left behind, released after a submit", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  claim <- .run_submit_lock(normalizePath(root, winslash = "/"))
+  submitted <- 0L
+  held <- NA
+  testthat::local_mocked_bindings(.wait_sleep = function(seconds) stop("waited"),
+                                  submit_job = function(...) {
+                                    held <<- dir.exists(claim)
+                                    submitted <<- submitted + 1L
+                                  },
+                                  job_status = function(path, quiet = FALSE) list(state = "running"))
+  dir.create(claim, recursive = TRUE)
+  err <- expect_error(run_job(job, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "another run_job() is submitting a job in this study", fixed = TRUE)
+  # Older than a minute, it is a crashed caller's, named for a person to delete and not waited on.
+  Sys.setFileTime(claim, Sys.time() - 600)
+  err <- expect_error(run_job(job, queue = TRUE, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), paste("delete the directory", claim), fixed = TRUE)
+  expect_identical(submitted, 0L)
+  unlink(claim, recursive = TRUE)
+  capture.output(run_job(job, wait = 0))
+  expect_identical(submitted, 1L)
+  expect_true(held)  # held across the submit
+  expect_false(dir.exists(claim))
+})
+
+test_that("a submit claim held past a minute by a live run_job() is waited on, and is not called left behind", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines("---\ntitle: x\n---", job)
+  ok_checks()
+  claim <- .run_submit_lock(normalizePath(root, winslash = "/"))
+  dir.create(claim, recursive = TRUE)
+  # This session stands in for a holder whose submit_job() is slow on the share.
+  .write_submit_owner(claim)
+  Sys.setFileTime(claim, Sys.time() - 90)
+  slept <- 0L
+  testthat::local_mocked_bindings(.wait_sleep = function(seconds) {
+    slept <<- slept + 1L
+    if (slept >= 2L) stop("still waiting for the claim")
+  }, submit_job = function(...) stop("submitted"))
+  err <- expect_error(run_job(job, quiet = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "another run_job() is submitting a job in this study", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
+  expect_error(run_job(job, quiet = TRUE, queue = TRUE), "still waiting for the claim", fixed = TRUE)
+  expect_identical(slept, 2L)
+  # Its holder gone from this host, it is left behind, however young.
+  yaml::write_yaml(list(host = Sys.info()[["nodename"]], pid = 999999L, created = "1.000000"), file.path(claim, "owner.yml"))
+  err <- expect_error(run_job(job, quiet = TRUE, queue = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
+  # A holder on another host cannot be looked for: waited on for ten minutes, then named left behind.
+  yaml::write_yaml(list(host = "elsewhere.invalid", pid = 1L, created = "1.000000"), file.path(claim, "owner.yml"))
+  Sys.setFileTime(claim, Sys.time() - 300)
+  slept <- 0L
+  expect_error(run_job(job, quiet = TRUE, queue = TRUE), "still waiting for the claim", fixed = TRUE)
+  Sys.setFileTime(claim, Sys.time() - 660)
+  err <- expect_error(run_job(job, quiet = TRUE, queue = TRUE), class = "hvtiRtemplates_run_refused")
+  expect_match(conditionMessage(err), "left its claim behind", fixed = TRUE)
 })
 
 test_that("render_r is expected where the job calls .job_setup(), memory where it calls guard_memory()", {
@@ -136,9 +329,11 @@ test_that("the wait names the job by its path from the study root", {
   })
   out <- capture.output(.wait_for_checks("/s/analyses/x.qmd", "render_r", wait = 1, poll = 0, rel = "analyses/x.qmd"))
   expect_match(out, 'hvtiRtemplates::job_status("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+  expect_match(out, 'block until it ends with hvtiRtemplates::wait_job("analyses/x.qmd")', fixed = TRUE, all = FALSE)
   testthat::local_mocked_bindings(job_status = function(path, quiet = FALSE) list(state = "running", progress = list()))
   out <- capture.output(.wait_for_checks("/s/analyses/x.qmd", "render_r", wait = 0, poll = 0, rel = "analyses/x.qmd"))
   expect_match(out, 'still starting; follow it with hvtiRtemplates::job_status("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+  expect_match(out, 'block until it ends with hvtiRtemplates::wait_job("analyses/x.qmd")', fixed = TRUE, all = FALSE)
 })
 
 test_that("run_job prints the study-relative path in its wait line", {
@@ -150,8 +345,32 @@ test_that("run_job prints the study-relative path in its wait line", {
                                   job_status = function(path, quiet = FALSE) {
                                     list(state = "running", pid = 1L, host = "h", progress = list(checks = "render_r"))
                                   })
-  out <- capture.output(run_job(job, wait = 1))
+  withr::with_dir(root, out <- capture.output(run_job(job, wait = 1)))
   expect_match(out, 'hvtiRtemplates::job_status("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+  expect_match(out, 'hvtiRtemplates::wait_job("analyses/x.qmd")', fixed = TRUE, all = FALSE)
+})
+
+test_that("run_job prints the job's full path in its wait line when the session is outside the study root", {
+  root <- lock_study()
+  job <- file.path(root, "analyses", "x.qmd")
+  writeLines(".job <- hvtiRtemplates:::.job_setup(SUBJECT, TYPE)", job)
+  ok_checks()
+  testthat::local_mocked_bindings(submit_job = function(...) invisible(NULL),
+                                  job_status = function(path, quiet = FALSE) {
+                                    list(state = "running", pid = 1L, host = "h", progress = list(checks = "render_r"))
+                                  })
+  full <- normalizePath(job, winslash = "/")
+  # From a subfolder of the study, the study-relative path would name no file either.
+  for (dir in c(withr::local_tempdir(), file.path(root, "analyses"))) {
+    withr::with_dir(dir, out <- capture.output(run_job(job, wait = 1)))
+    expect_match(out, sprintf('hvtiRtemplates::wait_job("%s")', full), fixed = TRUE, all = FALSE)
+    expect_match(out, sprintf('hvtiRtemplates::job_status("%s")', full), fixed = TRUE, all = FALSE)
+  }
+  # The "still starting" line, when the wait runs out, too.
+  testthat::local_mocked_bindings(job_status = function(path, quiet = FALSE) list(state = "running", progress = list()))
+  withr::with_dir(withr::local_tempdir(), out <- capture.output(run_job(job, wait = 0.01)))
+  expect_match(out, sprintf('still starting; follow it with hvtiRtemplates::job_status("%s")', full), fixed = TRUE,
+               all = FALSE)
 })
 
 test_that("run_job(quiet = TRUE) prints nothing, and its refusal carries the failed checks", {
