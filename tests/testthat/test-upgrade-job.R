@@ -1252,3 +1252,40 @@ test_that("after the FINISHED reset, an unstamped runner's report gives the old 
   expect_true("- `OLD_KNOB`, old line 6" %in% report)
   expect_true("- `N_BOOT`, old line 4" %in% report)
 })
+
+test_that("a version bump alone leaves a job current: a stamp naming the same text keeps its version", {
+  # Review of 1.7.7: after the history rebuild a job whose template text was unchanged differed only on its
+  # stamp's version, so upgrade_job() rewrote every job and wrote an _archive pair for each. 1.7.5 stands in
+  # for any version but this install's.
+  root <- migration_study_fixture()
+  job <- add_job("dc", "cohort", "eda", root = root, qualifier = "general")
+  lines <- readLines(job)
+  at <- hvtiRtemplates:::.read_stamp(lines)$line
+  lines[[at]] <- sub(" [0-9.]+ sha256:", " 1.7.5 sha256:", lines[[at]])
+  writeLines(lines, job)
+  before <- readBin(job, "raw", file.size(job))
+  expect_message(upgrade_job(job, open = FALSE), "already current with its template; nothing changed", fixed = TRUE)
+  expect_identical(readBin(job, "raw", file.size(job)), before)
+  expect_false(dir.exists(file.path(dirname(job), "_archive")))
+  # A stamp naming another text is still out of date.
+  lines[[at]] <- sub("sha256:[0-9a-f]{64}", paste0("sha256:", strrep("0", 64L)), lines[[at]])
+  writeLines(lines, job)
+  suppressMessages(upgrade_job(job, open = FALSE))
+  expect_true(dir.exists(file.path(dirname(job), "_archive")))
+})
+
+test_that("a version bump alone leaves a runner current: its stamp keeps the version it names", {
+  root <- migration_study_fixture()
+  job <- add_job("bh", "dead", "hz", root = root, open = FALSE)
+  runner <- sub("[.]qmd$", ".runner.R", job)
+  lines <- readLines(runner)
+  at <- hvtiRtemplates:::.read_stamp(lines, r = TRUE)$line
+  lines[[at]] <- sub(" [0-9.]+ sha256:", " 1.7.5 sha256:", lines[[at]])
+  # The study's own code is kept as it is, too.
+  lines <- append(lines, "d <- d[d$keep, ]  # the study's own subset", after = grep("^d <- up[$]job_data", lines))
+  writeLines(lines, runner)
+  before <- readBin(runner, "raw", file.size(runner))
+  expect_message(upgrade_job(job, open = FALSE), "already current with its template; nothing changed", fixed = TRUE)
+  expect_identical(readBin(runner, "raw", file.size(runner)), before)
+  expect_false(dir.exists(file.path(dirname(job), "_archive")))
+})

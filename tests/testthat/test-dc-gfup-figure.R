@@ -147,7 +147,7 @@ window_table <- function(n_negative) {
   testthat::local_mocked_bindings(hv_followup_panels = function(...) list(meta = meta), .package = "hvtiPlotR")
   env <- list2env(list(dc_data = data.frame(), OPYRS = "iv_opyrs", OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = NULL,
                        PANELS = list(), EVENTS = list(), ID = "ccfid", ECHO = NULL, ECHO_TIME = NULL,
-                       ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE))
+                       ECHO_BY = NULL, ECHO_COUNT = NULL, echo_data = NULL, echo_given = FALSE, GROUP = NULL))
   eval(parse(text = chunk("window")), env)
   paste(utils::capture.output(eval(parse(text = chunk("tbl-window")), env)), collapse = "\n")
 }
@@ -177,7 +177,7 @@ test_dc_gfup_window <- function(close_date) {
   env <- list2env(list(dc_data = hvtiPlotR::sample_goodness_followup_data(n = 60, seed = 3), OPYRS = "iv_opyrs",
                        OPDATE = NULL, ORIGIN_YEAR = 1990, CLOSE_DATE = close_date, EVENTS = list(), ECHO = NULL,
                        ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
-                       echo_data = NULL, echo_given = FALSE,
+                       echo_data = NULL, echo_given = FALSE, GROUP = NULL,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env$close_source
@@ -195,7 +195,7 @@ gfup_origin_window <- function(origin_year) {
   env <- list2env(list(dc_data = d, OPYRS = "iv_opyrs", OPDATE = "dt_surg", ORIGIN_YEAR = origin_year,
                        CLOSE_DATE = NULL, EVENTS = list(), ECHO = NULL,
                        ID = "ccfid", ECHO_TIME = NULL, ECHO_KEY = NULL, ECHO_BY = NULL, ECHO_COUNT = NULL,
-                       echo_data = NULL, echo_given = FALSE,
+                       echo_data = NULL, echo_given = FALSE, GROUP = NULL,
                        PANELS = list(all = list(status = "dead", time = "iv_dead"))))
   suppressWarnings(eval(parse(text = lines[seq.int(start + 1L, end - 1L)]), env))
   env

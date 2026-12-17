@@ -499,6 +499,14 @@ manuscript_notice <- function(html) {
   gsub("\\s+", " ", paste(text, collapse = " "))
 }
 
+# The report's main notice alone: the first "Before this goes in a manuscript" callout, the identifiability chunk's,
+# which stands above the window table and is the one place a reader is told to look.
+main_notice <- function(html) {
+  divs <- xml2::xml_find_all(xml2::read_html(html), "//div[contains(concat(' ', normalize-space(@class), ' '), ' callout ')]")
+  text <- xml2::xml_text(divs)
+  gsub("\\s+", " ", text[grepl("Before this goes in a manuscript", text, fixed = TRUE)][1L])
+}
+
 # The second cell of the table row whose first cell reads `item`, whatever the table's markup around it.
 table_value <- function(html, item) {
   cells <- xml2::xml_find_all(xml2::read_html(html), sprintf("//tr[td[1][normalize-space(.) = '%s']]/td[2]", item))
@@ -535,6 +543,9 @@ test_that("the echo tables and figures feed the small-count notice, which names 
 })
 
 # An echo far beyond the rest: patient 11's at 30 years sets the estimated close date and is its own last echo.
+# The follow-up table's columns the identifiability chunk reads, with no rows to check.
+no_followup_rows <- data.frame(interval = character(), patients = character(), n = integer())
+
 outlying_echo <- function() {
   fx <- echo_fixture()
   fx$e <- rbind(fx$e, data.frame(id = 11L, iv_echo = 30))
@@ -548,7 +559,8 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
   run <- function(close_date) {
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                         echo_data = fx$e, CLOSE_DATE = close_date))
+                         echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL,
+                         close_date = fp$meta$close_date, followup_table = no_followup_rows, .potential_checks = NULL))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -664,7 +676,8 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   fp <- echo_panels(fx, "reop")
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                       echo_data = fx$e, CLOSE_DATE = NULL))
+                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date,
+                       followup_table = no_followup_rows, .potential_checks = NULL))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
@@ -733,14 +746,14 @@ test_that("per-patient route: a cohort with two rows for one ID stops, naming th
 })
 
 test_that("the potential table's past_close counts reach the notice as counts, not patients in a cell", {
-  env <- list2env(list(figure_drawn = TRUE,
+  env <- list2env(list(figure_drawn = TRUE, .potential_rows = list(),
                        potential_table = data.frame(panel = c("All deaths", "Repair"), past_close = c(2L, 0L))))
-  out <- paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
-  expect_match(out, "1 of the counts in `Potential follow-up: past_close` is under 5", fixed = TRUE)
-  expect_false(grepl("cell", out, fixed = TRUE))
+  eval(gfup_chunk("potential-identifiability"), env)
+  expect_identical(env$.potential_checks, data.frame(check = "count", column = "Potential follow-up: past_close",
+                                                     count = 1L))
   env$potential_table$past_close <- c(0L, 7L)
-  expect_false(grepl("past_close", paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)),
-                                         collapse = " "), fixed = TRUE))
+  eval(gfup_chunk("potential-identifiability"), env)
+  expect_identical(nrow(env$.potential_checks), 0L)
 })
 
 test_that("the echo summary checks echo counts as counts and patient counts as patients", {
@@ -831,4 +844,121 @@ test_that("each echo and potential figure counts its patients in a sparse calend
   out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
   expect_false(grepl("potential, echo", out, fixed = TRUE))
   expect_false(grepl("echo count", out, fixed = TRUE))
+})
+
+test_that("a small GROUP level, a year of one patient in a group's facet and the window's extremes are flagged", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  skip_if_not_installed("xml2")
+  # Group B holds 2 patients. Patient 21 is group A's one operation of 1991, a year the cohort fills with group C's
+  # five. Patient 1, alive, has the one operation of 1980, so the longest follow-up possible is theirs alone, and
+  # patient 5's 15 years of iv_fup, drawn by a second panel, is the longest recorded there.
+  cohort <- function(b) {
+    i <- seq_len(40L)
+    b$arm <- ifelse(i <= 21L, "A", ifelse(i <= 38L, "C", "B"))
+    b$iv_opyrs <- ifelse(i == 1L, 0.5, ifelse(i <= 11L, 10.5, ifelse(i <= 20L | i >= 27L, 12.5, 11.5)))
+    b$dead <- as.integer(i %in% 30:33)
+    b$iv_dead <- ifelse(b$dead == 1L, 2, 3 + (i %% 3L) / 10)
+    b$iv_fup <- ifelse(i == 5L, 15, b$iv_dead)
+    b
+  }
+  s <- gfup_echo_study(c(base_edits, list(
+    "^GROUP <- NULL$" = "GROUP <- \"arm\"",
+    "^  all = list\\(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"\\)$" =
+      "  all = list(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"), fup = list(status = \"dead\", time = \"iv_fup\")"
+  )), long = FALSE, edit_built = cohort)
+  suppressWarnings(quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE))
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  # The rendered notice sets each column name as code, so the text carries no backticks.
+  notice <- manuscript_notice(html)
+  expect_match(notice, "arm has 1 group of fewer than 5 patients", fixed = TRUE)
+  expect_match(notice, "iv_opyrs, all, arm: A", fixed = TRUE)
+  expect_match(notice, "first and last operation holds an exact date for 2 patients", fixed = TRUE)
+  expect_match(notice, "Potential follow-up: max_possible, All deaths", fixed = TRUE)
+  expect_match(notice, "Potential follow-up: max_recorded, fup (iv_fup)", fixed = TRUE)
+  # The cohort's findings and each group's facet are in the main notice itself, not a callout further down; so is the
+  # close date, estimated here from the latest operation and its follow-up, one patient's.
+  main <- main_notice(html)
+  expect_match(main, "iv_opyrs, all, arm: A", fixed = TRUE)
+  expect_match(main, "arm has 1 group of fewer than 5 patients", fixed = TRUE)
+  expect_match(main, "close date (estimated) holds an exact date for 1 patient", fixed = TRUE)
+  expect_equal(lengths(regmatches(notice, gregexpr("iv_opyrs, all, arm: A", notice, fixed = TRUE))), 1L)
+  # Flagged, never suppressed: every table and the by-group figure still print.
+  expect_true(nzchar(table_value(html, "first operation")))
+  expect_true(nzchar(table_value(html, "last operation")))
+  expect_match(html, "Follow-up by interval within each GROUP", fixed = TRUE)
+  expect_match(html, "max_possible", fixed = TRUE)
+  expect_true(file.exists(file.path(s$root, "graphs", "dc-gfup-all-by-group.pdf")) ||
+                length(list.files(s$root, "dc-gfup-all-by-group", recursive = TRUE)) > 0L)
+})
+
+test_that("the potential table's patients are checked per panel, so a panel of 2 is flagged with no outlier", {
+  # Two patients cannot place a value 3 IQR beyond the quartiles, so the maxima's check is silent here.
+  v <- data.frame(max_recorded = c(4, 5), max_possible = c(6, 7))
+  rows <- list(structure(data.frame(panel = "All deaths"), values = v), structure(data.frame(panel = "Repair"), values = v))
+  panels <- list(all = list(time = "iv_dead"), repair = list(time = "iv_fup"))
+  env <- list2env(list(figure_drawn = TRUE, .potential_rows = rows, PANELS = panels,
+                       potential_table = data.frame(panel = c("All deaths", "Repair"), patients = c(30L, 2L),
+                                                    past_close = c(0L, 0L))))
+  checks <- function() {
+    eval(gfup_chunk("potential-identifiability"), env)
+    env$.potential_checks
+  }
+  expect_identical(checks(), data.frame(check = "quantile", column = "Potential follow-up, Repair", count = 1L))
+  env$potential_table$patients <- c(30L, 0L)
+  expect_identical(nrow(checks()), 0L)
+})
+
+test_that("a group of many patients with few follow-ups, and a panel of 2, are flagged by the n the tables print", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  skip_if_not_installed("xml2")
+  # Group B holds 10 patients, 8 of them with no iv_dead: the GROUP table prints n = 2 and their own minimum and
+  # maximum, though the group is 10. The fup panel records iv_fup for 2 patients only.
+  cohort <- function(b) {
+    i <- seq_len(nrow(b))
+    b$arm <- ifelse(i <= 10L, "B", "A")
+    b$iv_dead[i <= 8L] <- NA
+    b$iv_fup <- ifelse(i %in% c(20L, 21L), b$iv_dead, NA)
+    b
+  }
+  s <- gfup_echo_study(c(base_edits, list(
+    "^GROUP <- NULL$" = "GROUP <- \"arm\"",
+    "^  all = list\\(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"\\)$" =
+      "  all = list(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"), fup = list(status = \"dead\", time = \"iv_fup\")"
+  )), long = FALSE, edit_built = cohort)
+  suppressWarnings(quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE))
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  main <- main_notice(html)
+  expect_match(main, "iv_dead, arm: B is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("arm has 1 group of fewer than 5", main, fixed = TRUE))
+  expect_match(main, "Potential follow-up, fup is drawn from fewer than 5 patients", fixed = TRUE)
+  # Flagged, never suppressed: both tables still print the rows the notice names.
+  expect_match(html, "Follow-up by interval within each GROUP", fixed = TRUE)
+  expect_match(html, "max_recorded", fixed = TRUE)
+  expect_match(html, "<td[^>]*>fup</td>")
+})
+
+test_that("a follow-up table row is checked by the n it prints, so an Event row of 2 is flagged in the main notice", {
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  fx <- outlying_echo()
+  fp <- echo_panels(fx, NULL)
+  rows <- data.frame(interval = "iv_dead", patients = c("All patients", "Event", "Censored"), n = c(40L, 2L, 38L))
+  run <- function(followup_table) {
+    env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
+                         EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = NULL,
+                         echo_data = NULL, CLOSE_DATE = as.Date("2030-01-01"), GROUP = NULL,
+                         close_date = as.Date("2030-01-01"), followup_table = followup_table, .potential_checks = NULL))
+    paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
+  }
+  out <- run(rows)
+  expect_match(out, "`iv_dead, Event` is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("iv_dead, All patients", out, fixed = TRUE))
+  expect_false(grepl("iv_dead, Censored", out, fixed = TRUE))
+  rows$n[[2L]] <- 0L
+  expect_false(grepl("iv_dead, Event", run(rows), fixed = TRUE))
 })
