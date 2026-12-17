@@ -179,9 +179,10 @@ NO_ARM <- NULL
 # makes it treatment-blind, and this job checks it.
 VP_SET <- NULL
 PREDICTORS <- c("age", "sex")               # EDIT: used when VP_SET is NULL.
-# EDIT: anything measured after the treatment decision. A screen does not know
-# when a variable was measured, and a later procedure flag predicts the outcome
-# because it is part of the path to it.
+# EDIT: anything measured after the treatment decision. Only what is listed here
+# is dropped: neither a screen nor this job knows when a variable was measured,
+# and a later procedure flag predicts the outcome because it is part of the path
+# to it.
 EXCLUDE <- character()
 # EDIT: the vt-eligibility set ("<subject>-<type>") that judged these patients.
 # Render that job first. Every patient this job models must be in it, in the same
@@ -877,9 +878,9 @@ the one-sample log-rank test (Breslow 1975; Finkelstein, Muzikansky and Schoenfe
 runs on hazard models, through the same helper. The method article says what it can and cannot show. Read it by
 these rules:
 
-- **Against the other arm's forest it is a proper test.** That forest never trained on the patients tested, which
-  this job checks by ID (`in_fit`), so their deaths against what it expects are the twins' counterfactual
-  comparison as a count.
+- **Against the other arm's forest, no death is used twice.** That forest never trained on the patients tested,
+  which this job checks by ID (`in_fit`). A departure can come from a treatment difference or from that forest
+  being miscalibrated for patients unlike its own, so the p-value alone does not establish a treatment effect.
 - **Against its own arm it is out of bag, and its p-value is approximate.** The arm's other patients grew the
   trees, so read the cell, marked `tested, out of bag`, as a calibration check: O/E near 1 is a well-calibrated
   forest.
