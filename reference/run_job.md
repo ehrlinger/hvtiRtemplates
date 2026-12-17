@@ -27,7 +27,8 @@ run_job(
   wait = 300,
   quiet = isTRUE(getOption("hvti.quiet")),
   params = NULL,
-  output_file = NULL
+  output_file = NULL,
+  queue = FALSE
 )
 ```
 
@@ -61,11 +62,22 @@ run_job(
   through
   [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md).
 
+- queue:
+
+  Logical(1). `TRUE` waits for another job's render to end when the
+  study's render lock is the only check that failed, then checks again
+  and submits. `FALSE`, the default, refuses at once.
+
 ## Value
 
 Invisibly, the job's status, as
 [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
-returns it. A job refused by the checks is an error and returns nothing.
+returns it. It does not name the job, so to wait for the render to end,
+give
+[`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+the same `path` (and `output_file`), not this result. A job refused by
+the checks is an error of class `hvtiRtemplates_run_refused` and returns
+nothing.
 
 ## Details
 
@@ -100,6 +112,19 @@ and
 the same `output_file` to follow or stop it. The checks above apply to
 each run, and Quarto still renders one job at a time in a study.
 
+One job renders at a time in a study, so a job checked while another
+renders is refused on its `study_render` check. With `queue = TRUE` it
+waits instead: when that check is the only one to fail, `run_job()`
+looks at the study's render lock every minute until the job holding it
+ends, then runs every check again and submits. Any other failure is
+still refused at once, so a missing package is not waited on, and so is
+a block that will not end by itself: a render on another host that has
+stopped reporting, a submission there that never started, or a claim a
+crashed render left behind. The wait stops when the job it waits on
+turns into one of those, and the refusal says how to clear it. Of
+several jobs queued in a study, the first to submit when the render ends
+goes, and the rest wait for it in turn.
+
 Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
 that apply to a plain R script are run: the R version, the study's
 packages (the always-needed set, since a runner has no setup chunk to
@@ -115,6 +140,7 @@ refused for a runner.
 
 [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md),
 [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md),
+[`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md),
 [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md),
 [`guard_memory()`](https://ehrlinger.github.io/hvtiRtemplates/reference/guard_memory.md)
 
@@ -124,6 +150,15 @@ refused for a runner.
 # Not run by check: it would start a real render.
 if (FALSE) { # \dontrun{
 run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
+
+# Two jobs one after the other: wait on the first by its path, then start
+# the second, since Quarto renders one job at a time in a study.
+job <- "analyses/nb.boostmtree_fit.lvef.boost.qmd"
+run_job(job)
+if (wait_job(job)$state == "finished") run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd")
+
+# Start a job as soon as the render now running in the study ends.
+run_job("analyses/nb.boostmtree_pred.lvef.boost.qmd", queue = TRUE)
 
 # A parameterized job, one report per value: run the second once the first
 # has finished, since Quarto renders one job at a time in a study.

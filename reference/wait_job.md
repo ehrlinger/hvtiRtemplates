@@ -20,7 +20,12 @@ wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)
 
 - path:
 
-  Character(1). The job's `.qmd` file, or a runner's `.runner.R`.
+  Character(1). The job's `.qmd` file, or a runner's `.runner.R`: the
+  same `path` given to
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  or
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md),
+  not the status they return.
 
 - poll:
 
@@ -48,7 +53,7 @@ wait_job(path, poll = 15, timeout = Inf, quiet = FALSE, output_file = NULL)
 
 Invisibly, the run's status once it has ended, as
 [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
-returns it.
+returns it. Its `state` is `"finished"` when the render succeeded.
 
 ## Details
 

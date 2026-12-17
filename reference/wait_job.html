@@ -67,7 +67,8 @@ rather than waited on.</p>
 
 
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Character(1). The job's <code>.qmd</code> file, or a runner's <code>.runner.R</code>.</p></dd>
+<dd><p>Character(1). The job's <code>.qmd</code> file, or a runner's <code>.runner.R</code>: the
+same <code>path</code> given to <code><a href="run_job.html">run_job()</a></code> or <code><a href="submit_job.html">submit_job()</a></code>, not the status they return.</p></dd>
 
 
 <dt id="arg-poll">poll<a class="anchor" aria-label="anchor" href="#arg-poll"></a></dt>
@@ -94,7 +95,7 @@ the job's own run.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly, the run's status once it has ended, as <code><a href="job_status.html">job_status()</a></code>
-returns it.</p>
+returns it. Its <code>state</code> is <code>"finished"</code> when the render succeeded.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

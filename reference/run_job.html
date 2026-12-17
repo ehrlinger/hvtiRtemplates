@@ -89,7 +89,8 @@ left in a log.</p>
 <span>  wait <span class="op">=</span> <span class="fl">300</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"hvti.quiet"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  params <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  output_file <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  output_file <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  queue <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -121,11 +122,20 @@ option <code>hvti.quiet</code>; an explicit value wins.</p></dd>
 <dd><p>Passed to <code><a href="render_job.html">render_job()</a></code> through
 <code><a href="submit_job.html">submit_job()</a></code>.</p></dd>
 
+
+<dt id="arg-queue">queue<a class="anchor" aria-label="anchor" href="#arg-queue"></a></dt>
+<dd><p>Logical(1). <code>TRUE</code> waits for another job's render to end
+when the study's render lock is the only check that failed, then checks
+again and submits. <code>FALSE</code>, the default, refuses at once.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly, the job's status, as <code><a href="job_status.html">job_status()</a></code> returns it.
-A job refused by the checks is an error and returns nothing.</p>
+It does not name the job, so to wait for the render to end, give
+<code><a href="wait_job.html">wait_job()</a></code> the same <code>path</code> (and <code>output_file</code>), not this result.
+A job refused by the checks is an error of class
+<code>hvtiRtemplates_run_refused</code> and returns nothing.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -149,6 +159,17 @@ each report and each run apart; give <code><a href="job_status.html">job_status(
 <code><a href="cancel_job.html">cancel_job()</a></code> the same <code>output_file</code> to follow or stop it.
 The checks above apply to each run, and Quarto still renders one job at a
 time in a study.</p>
+<p>One job renders at a time in a study, so a job checked while another
+renders is refused on its <code>study_render</code> check. With <code>queue = TRUE</code> it waits
+instead: when that check is the only one to fail, <code>run_job()</code> looks at the
+study's render lock every minute until the job holding it ends, then runs
+every check again and submits. Any other failure is still refused at once,
+so a missing package is not waited on, and so is a block that will not end
+by itself: a render on another host that has stopped reporting, a submission
+there that never started, or a claim a crashed render left behind. The wait
+stops when the job it waits on turns into one of those, and the refusal
+says how to clear it. Of several jobs queued in a study, the first to
+submit when the render ends goes, and the rest wait for it in turn.</p>
 <p>Given a runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, only the checks
 that apply to a plain R script are run: the R version, the study's packages
 (the always-needed set, since a runner has no setup chunk to read them from)
@@ -160,7 +181,7 @@ and <code>output_file</code> are refused for a runner.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="submit_job.html">submit_job()</a></code>, <code><a href="job_status.html">job_status()</a></code>,
+    <div class="dont-index"><p><code><a href="submit_job.html">submit_job()</a></code>, <code><a href="job_status.html">job_status()</a></code>, <code><a href="wait_job.html">wait_job()</a></code>,
 <code><a href="cancel_job.html">cancel_job()</a></code>, <code><a href="guard_memory.html">guard_memory()</a></code></p></div>
     </div>
 
@@ -169,6 +190,15 @@ and <code>output_file</code> are refused for a runner.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Not run by check: it would start a real render.</span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="fu">run_job</span><span class="op">(</span><span class="st">"analyses/nb.boostmtree_fit.lvef.boost.qmd"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Two jobs one after the other: wait on the first by its path, then start</span></span></span>
+<span class="r-in"><span><span class="co"># the second, since Quarto renders one job at a time in a study.</span></span></span>
+<span class="r-in"><span><span class="va">job</span> <span class="op">&lt;-</span> <span class="st">"analyses/nb.boostmtree_fit.lvef.boost.qmd"</span></span></span>
+<span class="r-in"><span><span class="fu">run_job</span><span class="op">(</span><span class="va">job</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="wait_job.html">wait_job</a></span><span class="op">(</span><span class="va">job</span><span class="op">)</span><span class="op">$</span><span class="va">state</span> <span class="op">==</span> <span class="st">"finished"</span><span class="op">)</span> <span class="fu">run_job</span><span class="op">(</span><span class="st">"analyses/nb.boostmtree_pred.lvef.boost.qmd"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Start a job as soon as the render now running in the study ends.</span></span></span>
+<span class="r-in"><span><span class="fu">run_job</span><span class="op">(</span><span class="st">"analyses/nb.boostmtree_pred.lvef.boost.qmd"</span>, queue <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A parameterized job, one report per value: run the second once the first</span></span></span>
 <span class="r-in"><span><span class="co"># has finished, since Quarto renders one job at a time in a study.</span></span></span>
