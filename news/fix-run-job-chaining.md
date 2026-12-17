@@ -3,4 +3,8 @@
   says so instead of reporting that `path` is not an existing job file.
 - `run_job(queue = TRUE)` waits for another job's render to end when the study's render lock is the only check that
   fails, then checks again and submits, so the next of several jobs can be started before the one rendering ends. Any
-  other failure is still refused at once. A refusal is an error of class `hvtiRtemplates_run_refused`.
+  other failure is still refused at once, as is a block that will not end by itself, such as a claim a crashed render
+  left behind. Of several jobs queued in a study, only the first submits when the render ends, and the rest wait in
+  turn. A refusal is an error of class `hvtiRtemplates_run_refused`.
+- `run_job()` names the job in full in the `job_status()` and `wait_job()` calls it prints, unless the session is in
+  the study root, so the call can be pasted into the session that ran it.

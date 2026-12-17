@@ -86,9 +86,12 @@ renders is refused on its \code{study_render} check. With \code{queue = TRUE} it
 instead: when that check is the only one to fail, \code{run_job()} looks at the
 study's render lock every minute until the job holding it ends, then runs
 every check again and submits. Any other failure is still refused at once,
-so a missing package is not waited on. A run submitted on another host that
-never started holds the lock until it is cleared as its check says, so
-interrupt the wait and do that rather than waiting on it.
+so a missing package is not waited on, and so is a block that will not end
+by itself: a render on another host that has stopped reporting, a submission
+there that never started, or a claim a crashed render left behind. The wait
+stops when the job it waits on turns into one of those, and the refusal
+says how to clear it. Of several jobs queued in a study, the first to
+submit when the render ends goes, and the rest wait for it in turn.
 
 Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, only the checks
 that apply to a plain R script are run: the R version, the study's packages

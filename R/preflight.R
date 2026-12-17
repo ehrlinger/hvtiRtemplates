@@ -378,6 +378,11 @@
   .check("own_report", TRUE)
 }
 
+.waitable <- function(ck, waitable) {
+  ck$waitable <- waitable
+  ck
+}
+
 # Quarto holds one render lock per study, so another job rendering there fails minutes in. This names it up front.
 # A runner takes no Quarto lock, so a running one is not counted here; .check_own_runner() holds its own report.
 .check_study_render <- function(path, root) {
@@ -463,11 +468,14 @@
                     "itself. Check it from a session on %s with hvtiRtemplates::job_status(%s). %s"),
               rel_of(j), st$host, st$host, .run_arg(j, rel_of(j)), .abandon_route(st, j, rel_of(j)))
     }, ""), routes)
-    return(.check("study_render", FALSE,
-                  sprintf("another job is %s in this study: %s. Quarto renders one job at a time in a study.",
-                          if (all(pending)) "about to render" else "rendering",
-                          paste(vapply(names(running), describe, ""), collapse = "; ")),
-                  paste(fix, collapse = " "), note))
+    ck <- .check("study_render", FALSE,
+                 sprintf("another job is %s in this study: %s. Quarto renders one job at a time in a study.",
+                         if (all(pending)) "about to render" else "rendering",
+                         paste(vapply(names(running), describe, ""), collapse = "; ")),
+                 paste(fix, collapse = " "), note)
+    # `waitable`: the block ends by itself, so run_job(queue = TRUE) may wait on it. A stale run on another host, or a
+    # submission there that never started, stays until a person clears it.
+    return(.waitable(ck, !any(is_stale) && !any(remote)))
   }
   lock <- .provenance_lock_path(root)
   owner_file <- file.path(lock, "owner.json")
@@ -475,12 +483,13 @@
   if (!is.null(owner) && .provenance_lock_held(owner, lock)) {
     # The holding render records its jobs and user beside its owner file; a render from before that records none.
     about <- .provenance_about(lock, owner)
-    return(.check("study_render", FALSE,
-                  sprintf("another Quarto render holds this study's render lock (%s%s), started outside run_job()%s",
-                          .provenance_owner_label(owner), .provenance_about_label(about),
-                          if (is.null(about)) ", so its job is not known." else "."),
-                  paste0("Wait for it to finish, then run again.", .provenance_lock_hint(owner, lock)),
-                  note))
+    ck <- .check("study_render", FALSE,
+                 sprintf("another Quarto render holds this study's render lock (%s%s), started outside run_job()%s",
+                         .provenance_owner_label(owner), .provenance_about_label(about),
+                         if (is.null(about)) ", so its job is not known." else "."),
+                 paste0("Wait for it to finish, then run again.", .provenance_lock_hint(owner, lock)),
+                 note)
+    return(.waitable(ck, TRUE))
   }
   # A claim a render left behind in the moment of claiming is never cleared by age (see .claim_stale_secs), so the
   # render would stop on it. A lock with no owner file blocks every render; a takeover sentinel blocks only the
@@ -490,10 +499,10 @@
     if (is.null(owner) && .claim_age_over(lock)) lock else if (!is.null(owner) && .claim_age_over(sentinel)) sentinel
   }
   if (!is.null(left)) {
-    return(.check("study_render", FALSE,
-                  paste("a Quarto render stopped while claiming this study's render lock and left its claim behind,",
-                        "which a render will not clear by itself."),
-                  trimws(.left_claim_fix(left)), note))
+    return(.waitable(.check("study_render", FALSE,
+                            paste("a Quarto render stopped while claiming this study's render lock and left its claim",
+                                  "behind, which a render will not clear by itself."),
+                            trimws(.left_claim_fix(left)), note), FALSE))
   }
   .check("study_render", TRUE, note = note)
 }
