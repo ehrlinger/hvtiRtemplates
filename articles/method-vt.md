@@ -129,15 +129,21 @@ misses; a patient whose values the arm never sees together scores high
 even when each value alone is common, and a missing value is left out.
 `outpro` (varPro’s `outpro()`) averages the distance to a patient’s
 nearest patients in the arm, every variable standardized by the arm’s
-spread; it needs every value, so a missing one stops the job, and it
-cannot see a level the arm never shows, which `impute.ood` can. The
-isolation forest and `impute.ood` score the arm’s own patients
-cross-fitted in five folds, or as many as the arm has patients if fewer,
-each by a forest grown on the others, and a judged patient is dealt a
-fold and scored the same way. An isolation forest isolates a patient it
-was grown on more easily, so an in-sample line would sit too high. Each
-of the three needs at least 3 patients in an arm. Each line is the
-method’s `*_CUTOFF`, a quantile of the arm’s own scores.
+spread; it needs every value, so a missing one stops the job. A patient
+with a level the arm never shows moves the score only through that
+variable’s columns that vary in the arm. When the arm shows only one of
+the variable’s levels, every one of its columns is constant there and
+the variable drops out entirely; that always happens to a two-level
+variable with an unseen level, which has one column, and can happen with
+three or more levels. `outpro` has no flag for an unseen level, which
+`impute.ood` scores and the table of values outside the arm’s range
+lists. The isolation forest and `impute.ood` score the arm’s own
+patients cross-fitted in five folds, or as many as the arm has patients
+if fewer, each by a forest grown on the others, and a judged patient is
+dealt a fold and scored the same way. An isolation forest isolates a
+patient it was grown on more easily, so an in-sample line would sit too
+high. Each of the three needs at least 3 patients in an arm. Each line
+is the method’s `*_CUTOFF`, a quantile of the arm’s own scores.
 
 **One extreme value can hide in the distance,** which folds every
 eligibility variable into one number. Eligible patients with a value the
@@ -202,8 +208,9 @@ one-sample log-rank (Breslow 1975; Finkelstein, Muzikansky and
 Schoenfeld 2003): observed deaths against a fixed benchmark. A patient’s
 expected deaths are the forest’s cumulative hazard at that patient’s own
 follow-up, and E is their sum. Against the other arm’s forest, the
-patients tested did not train it, so no death is used twice, and the
-test asks whether one arm’s deaths match what the other arm’s forest
+patients tested did not train it (its training rows are disjoint from
+them, though that cannot show their deaths were unused upstream), and
+the test asks whether one arm’s deaths match what the other arm’s forest
 predicts for them. A departure can come from a treatment difference or
 from that forest being miscalibrated for patients unlike the ones it
 learned from, so the p-value alone does not establish a treatment
@@ -290,7 +297,11 @@ what would have happened.
 5.  Events per feature in each arm, then each forest’s C-index interval
     and its calibration fifths.
 6.  Observed against expected: O/E near 1 for each forest on its own
-    arm, then the cross-arm cells.
+    arm, read beside its calibration fifths, since O/E is agreement in
+    aggregate and subgroup errors can cancel, and since the two count
+    different patients over different times (the fifths every training
+    patient with an out-of-bag prediction, at `HORIZON`; O/E patients in
+    distribution, to `TAU`); then the cross-arm cells.
 7.  In `vt-survival_explain`, the components figure, then the contrast
     and the ranking.
 8.  The eligibility rules table and the distance figure: a contrast that
