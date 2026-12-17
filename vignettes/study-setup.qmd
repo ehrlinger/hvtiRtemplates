@@ -105,7 +105,8 @@ replaces both, and `renv::init()` starts the library over.
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(hvtiRutilities)
 library(hvtiRtemplates)
-workspace <- withr::local_tempdir(.local_envir = environment())
+workspace <- tempfile("vignette-")
+dir.create(workspace)
 adopted_root <- file.path(workspace, "legacy-study")
 folders <- c("datasets", "descriptive", "distributions", "analyses",
              "graphs", "documents", "estimates")
@@ -363,3 +364,9 @@ review reads as expected, `hvtiRutilities::update_manifest(dataset = "study")`
 registers the rebuilt file as the next dated version, keeps every earlier
 version and records the change in `manifest.yaml`. Jobs read the new version
 from then on, so review dependent analysis sets and rerender their jobs.
+
+```{r}
+#| label: cleanup
+#| include: false
+unlink(workspace, recursive = TRUE)
+```

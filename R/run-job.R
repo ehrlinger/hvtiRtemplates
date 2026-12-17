@@ -308,7 +308,8 @@ install_hvti <- function(dir) {
 #' @seealso [submit_job()], [job_status()], [wait_job()],
 #'   [cancel_job()], [guard_memory()]
 #' @examples
-#' # Not run by check: it would start a real render.
+#' # Not run by check: it starts a detached Quarto render in a study, which
+#' # would outlive the check and leave its process behind.
 #' \dontrun{
 #' run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 #'

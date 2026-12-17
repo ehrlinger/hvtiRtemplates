@@ -41,7 +41,8 @@ recorded \code{running} on another host cannot be checked for a live process
 from this one, so the wait there ends only when that run records its end.
 }
 \examples{
-# Not run by check: it waits on a real render.
+# Not run by check: it waits on a detached Quarto render in a study, which
+# would outlive the check and leave its process behind.
 \dontrun{
 submit_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 wait_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")

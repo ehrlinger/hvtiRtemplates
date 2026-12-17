@@ -103,7 +103,8 @@ since a runner has no in-render checks to wait for. \code{final}, \code{params}
 and \code{output_file} are refused for a runner.
 }
 \examples{
-# Not run by check: it would start a real render.
+# Not run by check: it starts a detached Quarto render in a study, which
+# would outlive the check and leave its process behind.
 \dontrun{
 run_job("analyses/nb.boostmtree_fit.lvef.boost.qmd")
 

@@ -112,10 +112,13 @@ test_that("the tutorial adopts an existing study before analysis", {
   for (start in starts) {
     end <- start + match("```", lines[-seq_len(start)])
     chunk <- lines[seq.int(start + 1L, end - 1L)]
+    # The vignette's last chunk removes its workspace; it runs here after the checks instead.
+    if (any(chunk == "#| label: cleanup")) next
     code <- c(code, chunk)
   }
   env <- new.env(parent = environment())
-  # A single evaluation keeps the vignette's deferred cleanup after assertions.
+  on.exit(if (!is.null(env$workspace)) unlink(env$workspace, recursive = TRUE), add = TRUE)
+  # A single evaluation, so the checks see the workspace the vignette built.
   checks <- quote({
     expect_true(exists("adopted_root", envir = env, inherits = FALSE))
     expect_equal(nrow(env$study_data), 40L)
