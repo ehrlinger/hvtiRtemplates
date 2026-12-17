@@ -42,11 +42,11 @@ reviewer asks for when a variable might build the groups it is then used to
 describe.
 
 **What this does not cover.** By default the patients are not resampled:
-this is the method's own randomness only. Instability that survives averaging
-over many seeds belongs to the data, not the draw. `BOOT_REPEATS` adds
-subsamples of patients, drawn without replacement; the imputation is never
-repeated. Analyst choices (K, the variables, the imputation) are covered by
-sensitivity analyses.
+this is the method's own randomness only. A group that comes back across many
+seeds is fixed by the data, not the draw; one that comes and goes depends on
+the forest's randomness. `BOOT_REPEATS` adds subsamples of patients, drawn
+without replacement; the imputation is never repeated. Other analyst choices
+(K, the variables, the imputation) are covered by sensitivity analyses.
 
 **More.** The package site's article on SID clustering says how to read the adjusted Rand index, each group's
 Jaccard index, the co-association matrix and PAC, the patient subsamples and the `DROP_VARS` comparison:

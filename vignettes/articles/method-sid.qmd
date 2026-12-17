@@ -178,7 +178,7 @@ The toy is an illustration, not randomForestSRC's algorithm. Four things differ.
   default `sidClustering()` then applies a Euclidean distance to the forest distance (`dist.sharpen`), so the values
   `sid.rds` holds are not bounded by 0 and 1. Read them as relative.
 - **PAM searches, it does not try every set.** The toy tries every set of medoids, which only nine patients allow.
-  PAM's build and swap steps search for that minimum without trying every set.
+  PAM's build and swap steps search for a low objective without trying every set: usually, not always, the minimum.
 
 ## sid-fit: the dissimilarity
 
@@ -205,8 +205,9 @@ imputations agree; well below, the missing values are shaping the distance. With
 only by their seeds, and the table measures the forest's own noise, not the imputation.
 
 **The imputed values stay inside this job.** Whatever describes the clusters later reads the study data, so it
-describes what was measured, not what was imputed. `IMPUTE <- "none"` imputes nothing, for data completed upstream: the
-job stops if a clustering variable is missing anywhere, and it needs `M = 1`.
+describes what was measured, not what was imputed. `IMPUTE <- "none"` imputes nothing, for data completed upstream: a variable
+over `MAX_MISSING` is still dropped, the job stops if a kept clustering variable is missing anywhere, and it needs
+`M = 1`.
 
 **A seed reproduces a fit only on one thread and one randomForestSRC version.** The template pins one thread, because
 the forest changes with the thread count with every seed held fixed. From randomForestSRC 3.10.0 the same seed grows a
@@ -285,10 +286,11 @@ models one row per patient also sets `REDUCE` to keep the first record by the pa
 
 **This is the method's own randomness only.** Each refit grows `sid-fit`'s forests again on the same patients and the
 same completed values, read from `sid-fit`'s caches and never imputed again, with new seeds, and clusters them as
-`sid-clusters` did. Instability that survives many seeds belongs to the data, not the draw. The imputation is never
-repeated, and other analyst choices, K, the variable list and the imputation, belong to sensitivity analyses. The refits resample
-no patients; the optional subsamples (`BOOT_REPEATS`, 0 by default) grow the forests on a share of the patients drawn
-without replacement, and measure each cluster on the patients a draw holds.
+`sid-clusters` did. A group that comes back across many seeds is fixed by the data, not the draw; one that comes and
+goes depends on the forest's randomness. The imputation is never repeated, and other analyst choices, K, the variable
+list and the imputation, belong to sensitivity analyses. The refits resample no patients; the optional subsamples
+(`BOOT_REPEATS`, 0 by default) grow the forests on a share of the patients drawn without replacement, and measure each
+cluster on the patients a draw holds.
 
 **Matching first, then agreement.** Each refit cluster takes the letter of the reported cluster it overlaps most, so
 several refit clusters may take one letter and a group may be taken by none. A group no refit cluster matched counts as
