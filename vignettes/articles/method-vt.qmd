@@ -57,12 +57,13 @@ those values by the page.
 <svg id="vtx-plot" viewBox="0 0 720 420" role="img" aria-label="Ten made-up patients in two arms, by x."></svg>
 <figcaption id="vtx-cap"></figcaption>
 </figure>
-<noscript><p>The stepped diagram needs JavaScript. Its six steps are ten patients, A1 to A5 at x = 2 to 6 and B1 to B5 at
-x = 3.5, 4.5, 5.5, 6.5 and 9.5; one survival curve per arm, where at 5 years arm B is ahead at x = 3 (0.65 against
+<noscript><p>The stepped diagram needs JavaScript. Its six steps are ten patients, A1 to A5 at x = 2 to 6 and B1 to B5
+at x = 3.5, 4.5, 5.5, 6.5 and 9.5; one survival curve per arm, where at 5 years arm B is ahead at x = 3 (0.65 against
 0.61) and arm A at x = 8 (0.37 against 0.31); patient B4's own curve under B and twin curve under A; the RMST to 5
 years, the area under each curve, 3.23 under B and 3.37 under A, a difference of 0.14 favoring A; eligibility, where
-B5's nearest patient in A is 0.47 away against A's line of 0.13, so B5 is out of distribution; and the ranked
-differences, from -0.25 to 0.28, with a median of 0.00 over the nine patients in distribution and 0.02 with B5.</p>
+B5's nearest patient in A is 0.47 away against A's line of 0.13, so B5 is out of distribution, while B5 sets B's own
+line at 0.40, inside which A1, 0.20 from B1, falls; and the ranked differences, from -0.25 to 0.28, with a median of
+0.00 over the nine patients in distribution and 0.02 with B5.</p>
 </noscript>
 </div>
 <script>
@@ -106,7 +107,8 @@ const S6=[
  'the other arm is set against that arm\'s largest gap between its own patients and their nearest neighbors. On Gower, '+
  'the gap over the range of x, '+R+', arm A\'s line is '+f(line.A)+'. '+nm(o0)+'\'s nearest patient in A, '+nm(nn[o0])+
  ', is '+f(dn[o0])+' away, beyond it: out of distribution. Its twin under A is an extrapolation. '+nm(o0)+' also sets '+
- 'arm B\'s own line at '+f(line.B)+', so one isolated patient loosens the line for everyone judged against B.',
+ 'arm B\'s own line at '+f(line.B)+', so one isolated patient loosens the line for everyone judged against B: '+
+ nm(0)+', '+f(dn[0])+' from '+nm(nn[0])+', falls inside it.',
  'Each arm\'s patients, and '+nm(o0)+'\'s distance to arm A.','The two arms on x, '+nm(o0)+' far from arm A.'],
 ['Differences','<b>Every patient has a difference.</b> They run from '+f(Math.min(...diff))+' to '+f(Math.max(...diff))+
  '. The largest, '+f(diff[o0])+', is '+nm(o0)+'\'s, the extrapolation. Over the '+keep.length+' patients in distribution '+
@@ -167,7 +169,7 @@ draw();
 </script>
 ```
 
-The toy is an illustration, not the templates' computation. Four things differ:
+The toy is an illustration, not the templates' computation. Two things differ, and two carry over:
 
 - **The curves are forests, not formulas.** `vt-survival_fit` grows a survival forest on each arm's treated patients.
   A patient's own-arm curve is that forest's out-of-bag prediction; the other arm's comes from `predict()` on the
@@ -176,10 +178,11 @@ The toy is an illustration, not the templates' computation. Four things differ:
   It judges on `ELIGIBILITY_VARS`, which need not be the forests' predictors, by one or more methods: Gower distance,
   the default, a SID distance, an isolation forest, `impute.ood` or `outpro`. The toy's rule is the Gower rule with
   `GOWER_REFERENCE <- "max"`, on one variable.
-- **Flagged, not dropped.** Both forests learn from every treated patient, flagged or not. The flags decide which
-  patients the summaries describe, and the explain job shows the difference under each rule.
-- **The difference is taken one way.** `diff` is the RMST under `ARMS[1]` minus the RMST under `ARMS[2]`, whatever the
-  patient received, so a positive difference favors `ARMS[1]`, as A here.
+- **Flagged, not dropped.** Each forest learns from every patient in its arm, flagged or not, as the toy's curves
+  do. The flags decide which patients the summaries describe, and the explain job shows the difference under each
+  rule.
+- **The difference is taken one way, as in the toy.** `diff` is the RMST under `ARMS[1]` minus the RMST under
+  `ARMS[2]`, whatever the patient received, so a positive difference favors `ARMS[1]`, as A here.
 
 ## vt-eligibility: who has comparable patients in the other arm
 
@@ -187,7 +190,7 @@ The toy is an illustration, not the templates' computation. Four things differ:
 |---|---|---|
 | Cohort | The data read, and patients by arm, including those with no arm | The patients you meant, at least 2 in each arm |
 | The variables judged on | The eligibility variables, after `EXCLUDE`, and any ages capped by `AGE_CAP` | Variables chosen for what the treatment acts on, none measured after it |
-| Eligibility | Code only: each method's judgment and the comparison propensity rules | Nothing to read |
+| Eligibility | How each method judges, then the code: each method's judgment and the comparison propensity rules | Which methods ran, and on what |
 | Who is out of distribution | Counts by method and arm judged against, the ranked distance figure with each arm's line, and the cutoff sensitivity tables | Few patients past the line; counts that do not swing between the quantiles beside the cutoff |
 | Eligible, with a value the arm does not cover | Eligible patients with a value outside the range or levels of the arm judged against | Values to check against the chart |
 | How far the rules overlap | Patients by the exact set of rules that flag them, and each pair's agreement with Cohen's kappa | Rules that flag the same patients |
@@ -215,7 +218,7 @@ folds, because a forest isolates a patient it was grown on more easily.
 **The methods catch different kinds of unusual,** and `COMBINE <- "any"`, the default, flags a patient any method
 flags. Where rules flag different patients, the effect estimated on the patients kept depends on which were chosen; the
 overlap table shows how much. Its two propensity rules, common support and the matching caliper (no one in the other
-arm within 0.2 standard deviations of the logit score), are for comparison only and never enter the combined rule.
+arm within 0.2 pooled standard deviations of the logit of the score), are for comparison only and never enter the combined rule.
 
 **One extreme value can hide in the distance,** which folds every eligibility variable into one number. Eligible
 patients with a value the arm never shows are counted for review; such a value is often a data error or a unit mix-up.
@@ -289,15 +292,17 @@ forest gives almost everyone the same prediction, and the difference follows the
 **Check the twins before the subgroups.** Nothing in the report adjusts for how many strata, rules or characteristics
 are looked at. A stratifier, a column or a `sid-clusters` set, is never a model covariate, and a stratum median needs 5
 patients in its cell. `hvtiRpropensity::ps_rmst()`, a design-based contrast from the observed outcomes and the
-propensity score, does not depend on the forests: compare the overall difference with it "before reading more into a
-subgroup", as the template says.
+propensity score, does not depend on the forests. No template runs it: run it yourself and compare the overall
+difference with it "before reading more into a subgroup", as the template says.
 
-**The betas are associations, not causes.** Each characteristic is regressed one at a time on the standardized log
-relative risk, with overlap weights (Ishwaran and Blackstone, 2025; Li, Morgan and Zaslavsky 2018) from the fit's
-propensity forest on the predictors. A factor compares its most common non-reference level with its reference alone.
-The bootstrap, `BOOT` resamples, 1000 by default, resamples patients with the forests fixed, so the forests'
-uncertainty is not in the interval; an interval resting on many fewer than `BOOT` resamples is unreliable. A patient
-with a risk of 0 under an arm has no relative risk and is left out, counted.
+**The betas are associations, not causes.** The log relative risk is the log of the risk of the event by `HORIZON`
+under `ARMS[1]` over the risk under `ARMS[2]`. Scaled by its standard deviation, it is regressed on each
+characteristic one at a time, with overlap weights (Ishwaran and Blackstone, 2025; Li, Morgan and Zaslavsky 2018) from
+the fit's propensity forest on the predictors. A positive beta goes with a higher risk under `ARMS[1]`, so its sign
+runs opposite to `diff`'s, where a positive value favors `ARMS[1]`. A factor compares its most common non-reference
+level with its reference alone. The bootstrap, `BOOT` resamples, 1000 by default, resamples patients with the forests
+fixed, so the forests' uncertainty is not in the interval; an interval resting on many fewer than `BOOT` resamples is
+unreliable. A patient with a risk of 0 under an arm has no relative risk and is left out, counted.
 
 **"Might benefit" describes the model.** The count of twins favoring the other arm by more than `GAIN_MIN` says what
 the forests predict, not what would have happened.
@@ -312,7 +317,7 @@ the forests predict, not what would have happened.
 6. Observed against expected: O/E near 1 for each forest on its own arm, then the cross-arm cells.
 7. In `vt-survival_explain`, the components figure, then the contrast and the ranking.
 8. The eligibility rules table and the distance figure: a contrast that holds across rules and away from the line.
-9. The overall difference beside `ps_rmst()`, before any stratum, beta or "might benefit" count.
+9. The overall difference beside a `ps_rmst()` you run yourself, before any stratum, beta or "might benefit" count.
 
 ## The settings
 

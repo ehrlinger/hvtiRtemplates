@@ -43,6 +43,8 @@ from patients who did. Where no such patients resemble them, the prediction
 says nothing. Which patients have comparable patients in the other arm is judged
 before this job, by a `vt-eligibility` job, and read here from its set
 (`ELIG_SET`).
+The arms are compared through the forests' predictors alone: a reason for
+treatment that is not among them is not accounted for.
 
 **More.** The package site's article on virtual twins steps through the arm curves, a patient's twin and the RMST
 difference on a worked example, and says what each section of this report shows, including how to read observed
