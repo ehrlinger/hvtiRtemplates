@@ -1,3 +1,231 @@
+# hvtiRtemplates 1.7.7
+
+* `dc-gfup` reports echo follow-up. Seven study choices: `ECHO_DATA` reads a registered echo dataset, one row per
+  echo, in its own read so the cohort stays one row per patient; `ECHO_WHERE` filters it; `ECHO_TIME` names the
+  echo interval; `ECHO_KEY` names the columns that identify one echo, ID with `ECHO_TIME` by default, and echo rows
+  with a missing interval are left out before the read; `ECHO_COUNT` gives a per-patient count when there is no
+  echo dataset; `ECHO_BY` names an `EVENTS` entry whose outcome colors the echo figures and whose event ends echo
+  follow-up; `POTENTIAL` draws each patient's percentage of potential follow-up. That percentage counts living
+  patients: alive with no event for an event panel and for echo under `ECHO_BY`, and alive at last follow-up
+  otherwise. A new "Echo follow-up" section gives the patients with an echo, the last echo's median and 15th and
+  85th percentiles, patients by number of echoes overall and by outcome, and the echo triangle, echo count and
+  potential follow-up figures. A job that sets none of them gains no echo section.
+  A job that already sets `ECHO` changes under hvtiPlotR 2.8.29,
+  which this template now needs: the per-patient route builds the echo table (and can warn of echoes after death or
+  negative intervals), and with no `CLOSE_DATE` the latest echo extends the estimated close date, which moves the diagonal
+  and the window and potential tables. `POTENTIAL` draws the per-panel percentage of potential follow-up with or without
+  echo input, under its own heading.
+
+* `dc-gfup`'s "Before this goes in a manuscript" notice now checks the echo section and the potential follow-up figures
+  too: the echo summary's counts, the patients behind the last echo's median and percentiles, each cell of the
+  patients-by-echoes table overall and by outcome, the `ECHO_BY` outcomes the echo figures color by, and each echo or
+  potential figure drawn from fewer than 5 patients. With no `CLOSE_DATE`, an outlying echo interval is flagged beside
+  the follow-up one, and the window table says the latest echo can set the close date. A patient with an echo and no
+  `ECHO_COUNT` value is counted in a note under the patients-by-echoes table. Nothing is suppressed; the notice flags.
+  The echo summary gains a row for echoes with a negative interval, and the window table one for follow-up past the
+  close date, two counts hvtiPlotR only warned of; both reach the notice, as does the potential follow-up table's
+  own `past_close` column. A quantile row or figure drawn from few patients gets its own sentence there, not a table
+  cell's, and so does a count that is not of patients (echoes, patient-panels).
+
+* `dc-gfup`'s echo read is stricter and says more. From `ECHO_DATA`, an infinite echo interval is dropped with the
+  missing ones and counted with them; from a cohort column (no `ECHO_DATA`), it is set missing, so that patient
+  draws no echo, and the echo summary counts it. Either way it no longer makes the estimated close date infinite. A same-day duplicate echo stops naming `ECHO_KEY`, the choice to edit, not `KEY`. Echoes left
+  outside the cohort because the ID is text in one dataset and a number in the other say so, when one of them would
+  have matched as text. With no echo counted,
+  the summary prints a sentence in place of a quantile row of `NA`. On the per-patient route a cohort with two rows
+  for one ID stops. The panel headings say "echoes marked" when an echo dataset gives several to a patient. The
+  "Echoes matching no patient" row is gone: echoes outside the cohort are left out first, so it was always 0.
+
+* The floor on hvtiPlotR rises to 2.8.29, so every template that checks hvtiPlotR now asks for 2.8.29 and stops before
+  rendering on an older one: `ac`, `cm-cox`, `dc-eda`, `dc-stddiff`, `dc-tables`, `dc-trends`, `hp`, `hs-concordance`,
+  `lg`, `lp-mirror`, `rfs-explain`, `rfs-fit`, `rhf-explain`, `rhf-fit`, `sid-clusters`, `sid-stability`,
+  `vt-eligibility`, `vt-survival_explain` and `vt-survival_fit`. Only `dc-gfup` uses what 2.8.29 adds; the others
+  move because a template never checks for less than the package's own floor.
+
+* The `ac` job takes a case weight, `CASE_WEIGHT`, such as a matching weight from a `cm-match` set. Every
+  patient then counts as its weight, censored or not, as the SAS `%KAPLAN` jobs that set
+  `EVENT=dead*w` and `RCENSOR=(1-dead)*w` counted them. The life tables, the horizons' estimates and the
+  figures are weighted, and the confidence limits and the figure's band keep `%KAPLAN`'s arithmetic,
+  Greenwood's formula on the weighted counts, so a migrated job reproduces the SAS numbers. The strata are
+  not tested in a weighted job: those tests count patients, and `%KAPLAN`'s `PROC LIFETEST ... FREQ`
+  truncated each weight to an integer. The Methods paragraph names the weight. A number at risk, in the
+  horizons, the figure and the small-count check, still counts patients. The `ac.rds` hand-off records the
+  weight, and `hp` stops on a weighted life table rather than draw it over an unweighted model.
+* `life_table()`, `life_table_at()` and `life_table_tests()` take `weight_col`. `life_table_tests()` refuses
+  it with the reason, and a fractional event is now pointed at `weight_col` rather than only refused.
+* `migrate_job()`'s note on an `ac` job's `RCENSOR=` names `CASE_WEIGHT` for the matching-weight shape. It
+  does not guess the weight column, which the SAS source makes in a DATA step.
+* `survival` moves from Suggests to Imports, as `life_table()` now calls it for a weighted table.
+  `TemporalHazard` already imported it, so nothing new is installed.
+* With `CASE_WEIGHT`, a patient of weight zero counts for nothing: the life tables drop those rows before the
+  fit, so the hazard and density columns are those of the table without them, and the counts and Methods
+  leave them out. A cohort, or a stratum, with no positive weight stops by name. Fractional weights warn once a
+  session that the confidence limits read each weight as that many patients, so they depend on the weights'
+  scale: scaling every weight down widens them and up narrows them, but the weights' sum alone does not say which
+  way they move. The Methods sentence says the limits read each weight that way. The life tables' total
+  rows say "Weighted total", and a note says which numbers are weighted and which count patients. A fractional
+  event's advice is what `%KAPLAN` counted with `RCENSOR=` left at 0: w on event rows, 1 on censored.
+* With `CASE_WEIGHT`, the small-count check counts the patients of positive weight at risk, as the horizon
+  table and the figure print them. The weighted note says how many patients of weight 0 the analysis leaves out, while the cohort and
+  follow-up tables count every patient.
+
+- `hz`: with no SAS job to seed from, the starting values are now read off the cumulative hazard by default (`theta0 <- "curve"`), as the PROC HAZARD "Systematic Method of Proceedure" reads them with a straight edge: MUE where the line through the later points meets the axis, THALF where the curve reaches MUE / 2, and the later rate from its slope. The Starting values section draws the line it read and prints the `hz_theta()` line to paste and adjust. Where the curve cannot serve, a start/stop, weighted or interval-censored response or a curve too sparse or flat to read, the fits start from the neutral start `theta0 <- NULL` gives, and a warning in the report says why; a curve showing no early phase while `phases` declares one warns and starts that phase's rate at 0.1 (#832).
+
+* A new article, *Random hazard forests: what rhf-fit and rhf-explain do*, steps through the time grid, the right-end
+  rule and the observed-against-expected check on a worked example, says what each section of both reports answers
+  and the order to read them in, and lists every study choice with its default, read from the templates when the site
+  is built. `rhf-fit` and `rhf-explain` link it from their opening section, and `tools/check-article-links.sh`, run in
+  `lint.yaml`, fails a template linking an article the site does not build.
+* `rhf-explain`'s "Out of bag" note no longer says every number is out of bag: importance comes from VarPro rules on a
+  sample of `MAX_TREE` trees, compared on out-of-bag patients, and partial dependence from `predict()` on every tree.
+  A code comment no longer says the AUC marker is not the out-of-bag cumulative hazard.
+
+* `template_list()` keeps the list it builds until a template or the catalog file is added, removed or changed, as their
+  content hashes show. It read every template on each call, and `migrate_job()` builds it three times, so a migration
+  read about 170 files where it now reads about 30.
+* In the 30 slowest test files, only the cheap tests run in a CRAN-mode check, among them one end-to-end run of each SAS
+  converter; the rest run only with `NOT_CRAN=true` (CI, `devtools::test()`). `R CMD check --as-cran` in CRAN mode
+  keeps within CRAN's 10-minute budget. The full suite is unchanged.
+
+* A method article for the random forest templates, *Random forests: what rfs, rfc and rfr fit and explain do*, on the
+  package site under Methods. It steps through out-of-bag prediction, error and importance on a toy forest, says what
+  each section of the rfs and rfr reports answers, and lists their study choices. `rfs-fit`, `rfs-explain`, `rfr-fit` and
+  `rfr-explain` link to it from their opening paragraphs.
+* `rfs-explain` describes its VIMP as anti-split importance, which is what it computes, rather than as scrambling a
+  predictor, which is permutation importance.
+* `rfs-fit` and `rfr-fit` explain the learning curve's whole-cohort bootstrap correctly: it is there because refits of
+  the whole cohort without resampling would all be the same, and it is optimistic too, since two bootstrap draws share
+  about 63% of their patients.
+
+* A method article for the VarPro templates, *VarPro: what the vp templates do*, on the package site under Methods.
+  It steps through a rule, releasing a predictor and the noise bar on a toy cohort, says what each section of
+  `vp-fit`, `vp-explain`, `vp-individual` and `vp-dependence` shows and how to read it, and lists their study choices.
+  All four templates link to it from their opening paragraphs.
+* `vp-fit` says VarPro scores a variable by a winsorized mean of its tree scores, not a trimmed one, and its outcome
+  and `SELECT_SHARE` comments now say what each setting is. `vp-dependence` says `get.beta.entropy()` fits a lasso
+  per rule, against that rule's near-miss set, and averages over the rules.
+
+* The template archive's build reads `main`'s own commits when the bump branch has merged `main`, so a text `main`
+  served before the bump keeps that version. On the 1.7.6 branch, 8 texts in `ac`, `dc-tables`, `hp`,
+  `nb-boostmtree_explain`, `nb-boostmtree_fit`, `rhf-explain` and `rhf-fit` that `main` served at 1.7.5 were
+  indexed only as 1.7.6, so for a job stamped with the template and 1.7.5 but no hash, `upgrade_job()` tried the
+  other 1.7.5 texts as its base but not the one the job was copied from.
+  The archive is rebuilt with the corrected labels at the next bump.
+* The archive's `first` and `last` dates, and the order `upgrade_job()` tries a version's texts in, compare commit
+  times rather than their strings, which sort wrongly when a summer (-04:00) and a winter (-05:00) offset meet.
+* `hz`'s Shape B note says `hvtiRdatabuild::interval_censor()` needs hvtiRdatabuild 0.3.9 or later.
+
+* `add_job()` now records, on a second comment line under a job's stamp, the commit hvtiRtemplates was installed
+  from: `<!-- hvtiRtemplates-install: ehrlinger/hvtiRtemplates@<sha> -->`, or `unknown` for an install from a local
+  source or tarball. The stamp line itself is unchanged, so older installs read new jobs as before. When
+  `upgrade_job()` finds no base for a chunk because the stamp's template text is not in the archive, as for a job
+  scaffolded from a branch or pull-request install, the report's Code carried section names the commit its install line records and gives
+  the `git show <sha>:inst/templates/...` that reads the text. A job without the line upgrades as it did.
+  A job whose template text has not changed keeps its install line, or its lack of one, so reinstalling the
+  package from another commit does not make every job in a study out of date.
+
+* A method article for the boostmtree templates, *Boosted multivariate trees: what nb-boostmtree_fit and
+  nb-boostmtree_explain do*, on the package site under Methods. It steps through residuals, small boosting steps and
+  the held-out stopping point on a toy cohort, says what each section of `nb-boostmtree_fit` and
+  `nb-boostmtree_explain` shows and how to read it, and lists their study choices. Both templates link to it from
+  their opening paragraphs.
+* The random forest article covers the classification forest too: what each section of `rfc-fit` and `rfc-explain` shows, the imbalance switch to the quantile
+  classifier, the Brier table, which class the marginal and partial plots show, and their study choices. Both templates link to it
+  from their opening paragraphs.
+* `rfc-explain`'s partial-dependence captions say the curves are the first outcome level's probability, class 0 for a
+  0/1 outcome, and that a categorical predictor is drawn as box plots, not bars. Its marginal-dependence caption says
+  that with two outcome levels the plot shows the second level, class 1 for a 0/1 outcome, the opposite class to the
+  partial plots.
+* `nb-boostmtree_fit`'s comment on `IMPUTATION` now opens by saying what the setting chooses, and its fit-summary comment says an ordinal fit has one response component per threshold between levels.
+
+* A method article for the hazard templates, *Hazard: what the ac, hz, hm, hp and hs templates do*, on the package
+  site under Methods. It steps through a cumulative hazard built from an early and a late phase, and conservation of
+  events, on a toy cohort, says what each section of `ac`, `hz`, `hm`, `hp`, `hs-setup`, `hs-concordance` and
+  `hs-score` shows and how to read it, and lists their study choices. All seven templates link to it from their
+  opening paragraphs.
+* Six study-choice comments now sit directly above every setting they describe, so the article's settings tables can
+  read them: the blank line is gone between `TIME` and `EVENT` in `ac` and `hz`, between `SAS_JOB` and `SAS_MACRO`
+  and between `SLENTRY`, `SLSTAY` and `MAX_STEPS` in `hm`, and between `AGE_COL` and `MALE_COL` and between
+  `MALE_LEVEL`, `OTHER_COL` and `OTHER_LEVELS` in `hs-setup`. `hs-setup`'s `VINTAGE`, `TABLE` and `SCALE` each have
+  a comment of their own saying what they are.
+* `hz`'s note on the fit-against-the-data figures said every band belonged to the parametric fit. On the survival
+  figure the band is the Kaplan-Meier estimate's own; only the cumulative hazard figure draws the fit's band. The note
+  now says so.
+
+* `vp-fit`, `vp-dependence` and `vp-individual` keep their prose to reading guidance and short cautions. How VarPro
+  builds its rules, noise bar and dependence matrix, and the simulations behind the cautions, now live in the method
+  article only. The code is unchanged.
+
+* `rhf-fit` and `rhf-explain` trim their prose to reading guidance and cautions. Most of the method explanation (the
+  time grid, out-of-bag mechanics and the observed-against-expected derivations) lives in the random hazard forest method article
+  that the templates link to, and VarPro importance points to the VarPro method article. How partial dependence is computed stays in
+  `rhf-explain`, which the method article does not cover. Code, study choices and their comments are unchanged.
+
+* The prose of `rfs-fit`, `rfs-explain`, `rfc-fit` and `rfr-fit` is trimmed to reading guidance and cautions; the explanation of the
+  method lives in the random forest method article. Code is unchanged.
+
+* `dc-gfup`'s "Before this goes in a manuscript" notice counts the patients of each echo and potential follow-up
+  figure in a calendar year of fewer than 5, as it already did for the panel figures. These figures draw fewer
+  patients than the cohort, so a year crowded on the panels can hold one patient here, placed at their operation
+  year: the echo triangle, the echo count figures and each potential follow-up figure are each checked over the
+  patients they draw. Nothing is suppressed; the notice flags.
+
+* `add_job()` now stamps a job's runner, and `add_vars()` the study's `R/vars.R`, the way `add_job()` stamps a
+  job: two R comment lines at the top, after any shebang, name the file's template, the package version, a hash
+  of its text and the commit the package was installed from. `upgrade_job()` then merges a stamped runner with
+  the text it was copied from, as it merges a job's `edit-*` chunks: the study's edits to the runner's code are
+  kept, where they were dropped before, and where the template changed the same lines its version is commented
+  out below the study's under a marker, which the report's Runner section names. A runner from before runners
+  were stamped, or one whose stamp names a text the archive does not hold, is upgraded as before: its choices
+  carried, its other code the current runner's. For the latter the report gives the `git show` that reads the
+  text it was copied from. A runner gains a stamp only when the upgrade rewrites it, so a current runner,
+  stamped or not, is left alone. The archive of template texts `upgrade_job()` reads
+  now holds the runners' and `vars.R`'s texts too, by file name, so a runner stamped by this release has a base to
+  merge with. Nothing upgrades `R/vars.R` yet; its stamp records the text it was copied from.
+* `upgrade_job()`'s Runner section now gives a choice not placed, or a comment carried, at its line in the old
+  runner. After a finished runner's `FINISHED <- TRUE` was reset, every line below it was reported one short.
+
+* The test that no two files in `R/` define the same name skips where `R/` holds no source, as under `covr`, which
+  runs the tests beside the installed package's `R/`; it failed there and stopped the coverage run. It now also reads
+  a top-level `pkg::f()` call without stopping, and flags a name only when two files define it.
+
+* The hazard templates' prose (`ac`, `hz`, `hm`, `hp` and the `hs-setup` and `hs-concordance` jobs) is trimmed to reading
+  guidance and cautions. The explanation of the method lives in the method article on the package site. The code is unchanged.
+* `hm`'s `conserve` comment now says what the shipped `FALSE` does: it fits without conservation of events, as a
+  SAS model with `noconserve` does. Set it `TRUE` in both control lists when the SAS final model conserves events.
+
+* The `dc-gfup` test that a planted echo time never reaches the report no longer fails at random. It looked for the rounded value "7.8" anywhere in the page, and the page's run record carries the render's duration and every package version, so a render of 7.8 or 17.8 seconds matched. It now looks for the rounded values as whole numbers in the text a reader sees.
+
+* Documentation: the README's article table lists the five method articles, and the README and `DESCRIPTION` say
+  the templates are tested against Quarto 1.10.19. `inst/templates/README.md` says that `upgrade_job()` adds the
+  runner a job scaffolded before its runner shipped lacks, rather than that it must be copied by hand, and its `ac`
+  and `dc-gfup` rows name `CASE_WEIGHT` and the echo follow-up section, as the catalog's `dc-gfup` description, the
+  hazard method article and *From SAS descriptive jobs to R* now do. `?add_job` says what a job's stamp and install
+  line are, and that a runner is stamped too.
+
+* `dc-gfup` checks `GROUP` in its "Before this goes in a manuscript" notice: a group of fewer than 5 patients, an
+  outlying follow-up within a group, and, over the points each by-group figure's facets draw, an operation year of
+  fewer than 5 patients in a group, which the cohort's own check could not see. Every table and figure still prints.
+* `dc-gfup` also flags, in the same notice, the window table's first and last operation, each one patient's exact
+  date, and its close date when estimated from the data rather than set in `CLOSE_DATE`, and the potential table's
+  `max_recorded` and `max_possible` when either lies far beyond the rest, read in each panel's own time column.
+
+- `upgrade_job()` leaves a job or runner whose template text is unchanged as it is when only the version in its stamp
+  differs, as for every unchanged template once a release bumps the version. It rewrote every such job and wrote an
+  `_archive` pair for each.
+
+* A method article for the SID clustering templates, *SID clustering: what sid-fit, sid-clusters and sid-stability
+  do*, on the package site under Methods. It steps through shared terminal nodes, the distance they give, medoids and
+  the choice of K on nine made-up patients, says what each section of `sid-fit`, `sid-clusters` and `sid-stability`
+  shows and how to read it, and lists their study choices. All three templates link to it from their opening
+  paragraphs.
+
+* `dc-gfup` checks each row of the follow-up and GROUP tables by the `n` it prints, the patients with that interval,
+  not by the size of the group. A group of ten with two follow-ups prints those two patients' own minimum and
+  maximum, and is now flagged in the main notice. The potential follow-up table's patients are checked per panel
+  too, so a panel of two is flagged even where its maxima cannot be called outliers. The potential table's findings
+  now go in the main notice with the rest, not a callout of their own. Nothing is left out of any table.
+
 # hvtiRtemplates 1.7.6
 
 * `migrate_job()` converts legacy `dc.general` SAS jobs into `dc-general`. It reads the
