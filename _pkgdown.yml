@@ -54,6 +54,7 @@ articles:
       - articles/method-sid
       - articles/method-vt
       - articles/method-ps
+      - articles/method-regression
   - title: Reference
     contents:
       - template-catalog

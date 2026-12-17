@@ -21,6 +21,11 @@ format:
 Applies a saved `lm-binary` bundle to a declared validation cohort. This job
 never refits, updates, or overwrites the source model.
 
+**More.** The package site's article on the regression templates steps through a saved model scored on new patients
+and says what each section of this report shows, including how to read the observed-to-expected ratio beside the
+calibration groups:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html>
+
 ```{r}
 #| label: setup
 #| results: asis

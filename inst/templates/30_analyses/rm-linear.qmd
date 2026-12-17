@@ -23,6 +23,10 @@ the log scale, on one dataset or on stacked multiple imputations pooled with
 Rubin's rules. The report states the formula it fitted and how to read its
 coefficients on that scale.
 
+**More.** The package site's article on the regression templates says what each section of this report shows,
+including how to read a coefficient on the log scale and the residual figures:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html>
+
 ```{r}
 #| label: setup
 #| results: asis

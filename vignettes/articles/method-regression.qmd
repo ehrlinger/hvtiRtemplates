@@ -1,0 +1,374 @@
+---
+title: "Regression models: what the lm-binary, lm-nominal, lm-ordinal, lm-checkpred and rm-linear templates do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Five templates fit a declared regression model to one row per patient and save it. `lm-binary` fits a logistic
+model of a yes-or-no outcome, `lm-nominal` a generalized-logit model of an outcome with unordered levels, and
+`lm-ordinal` a proportional-odds model of an outcome with ordered levels; all three call
+`hvtiRpropensity::fit_logistic()` and print the tables SAS `PROC LOGISTIC` printed for a fit. `rm-linear` fits an
+ordinary least-squares model of a continuous outcome, as measured or on the log scale, with `fit_linear()`. Each saves
+its bundle under the job's estimates, as `lm-binary.rds`, `lm-nominal.rds`, `lm-ordinal.rds` or `rm-linear.rds`.
+`lm-checkpred` reads `lm-binary.rds` and scores a validation cohort with it, without refitting: it is the only
+template that reads one of these bundles, and it takes a binary model only. Every model is one the study declared:
+none of these jobs selects variables. All five are marked shipped in the template catalog.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The mechanism in five steps
+
+A logistic model describes how the log odds of an event change with each predictor. It is judged twice: by
+discrimination, how well its predicted probabilities rank the patients who had the event above those who did not, and
+by calibration, how close the events it predicts come to the events observed. On the data it was fitted to, both
+flatter it. Step through it on ten made-up patients (P1 to P10), with their age and whether they died, and six new ones
+(N1 to N6) scored by the saved model. Every number in the steps is computed from those values by the page.
+
+```{=html}
+<style>
+.rgx{--ev:#1d4ed8;--ne:#c2410c;--g:#00a862;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .rgx{--ev:#7aa2ff;--ne:#fb923c}
+@media(max-width:800px){.rgx{grid-template-columns:minmax(0,1fr)}}
+.rgx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.rgx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.rgx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.rgx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.rgx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.rgx svg{width:100%;height:auto;display:block}
+.rgx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="rgx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="rgx-plot" viewBox="0 0 720 420" role="img" aria-label="Ten made-up patients by age, died or lived."></svg>
+<figcaption id="rgx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its five steps are ten patients aged 45, 50, 55, 58, 62, 65, 68,
+72, 75 and 80, of whom those aged 55, 65, 72, 75 and 80 died; a logistic model fitted on age, logit = -10.02 + 0.159
+age, an odds ratio of 1.17 per year and 4.89 per ten years, with predicted probabilities from 0.05 at 45 to 0.94 at
+80; discrimination, where 21 of the 25 pairs of a patient who died and one who lived are ordered correctly, a
+c-statistic of 0.84; calibration on the fitted data, where the five lower-risk patients had 1 death against 1.14
+expected and the five higher-risk 4 against 3.86, the totals 5 and 5.00 agreeing by construction; and six new patients
+aged 48, 56, 60, 66, 70 and 78, of whom those aged 56, 66, 70 and 78 died, scored by the saved model without
+refitting: 4 deaths against 2.97 expected, an observed-to-expected ratio of 1.34, while 7 of their 8 pairs are ordered
+correctly, a c-statistic of 0.88.</p>
+</noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.rgx'),svg=document.getElementById('rgx-plot'),cap=document.getElementById('rgx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// Ten made-up patients who train the model, [age, died 1 or not 0], and six new ones who validate it.
+const P=[[45,0],[50,0],[55,1],[58,0],[62,0],[65,1],[68,0],[72,1],[75,1],[80,1]];
+const N=[[48,0],[56,1],[60,0],[66,1],[70,1],[78,1]];
+const f=(v,d)=>v.toFixed(d===undefined?2:d),sum=v=>v.reduce((s,q)=>s+q,0);
+// The model: logistic regression of death on age, fitted by Newton-Raphson, as glm() fits it.
+let a=0,b=0;
+for(let it=0;it<50;it++){let g0=0,g1=0,h00=0,h01=0,h11=0;
+ P.forEach(([x,y])=>{const p=1/(1+Math.exp(-(a+b*x))),w=p*(1-p),r=y-p;g0+=r;g1+=r*x;h00+=w;h01+=w*x;h11+=w*x*x});
+ const det=h00*h11-h01*h01;a+=(h11*g0-h01*g1)/det;b+=(h00*g1-h01*g0)/det}
+const pr=x=>1/(1+Math.exp(-(a+b*x))),pP=P.map(q=>pr(q[0])),pN=N.map(q=>pr(q[0]));
+// The c-statistic: of every pair of a patient who died and one who lived, the share whose probabilities are in the
+// right order, a tie counting half, as the association table counts them.
+const cstat=(S,p)=>{let c=0,n=0;S.forEach((q,i)=>{if(!q[1])return;S.forEach((r,j)=>{if(r[1])return;n++;
+ c+=p[i]>p[j]?1:p[i]===p[j]?0.5:0})});return [c,n]};
+const cP=cstat(P,pP),cN=cstat(N,pN);
+// Calibration: the patients split into two equal groups by predicted probability, observed against expected deaths.
+const halves=(S,p)=>{const o=S.map((_,i)=>i).sort((i,j)=>p[i]-p[j]),h=o.length/2;
+ return [o.slice(0,h),o.slice(h)].map(g=>[sum(g.map(i=>S[i][1])),sum(g.map(i=>p[i]))])};
+const hP=halves(P,pP),hN=halves(N,pN),oN=sum(N.map(q=>q[1])),eN=sum(pN);
+const nm=(S,i)=>(S===P?'P':'N')+(i+1);
+const S5=[
+['Data','<b>The outcome is yes or no.</b> Of ten patients, '+sum(P.map(q=>q[1]))+' died. Those who died are older '+
+ 'on the whole, but not every one: P3 died at '+P[2][0]+' while P7 lived at '+P[6][0]+'. lm-binary declares the two '+
+ 'values in OUTCOME_LEVELS and which is the event in EVENT_LEVEL, and stops on any other value.',
+ 'Each patient by age, those who died above, those who lived below.','Ten patients by age in two rows: died and lived.'],
+['Model','<b>The model is linear in the log odds.</b> Fitted by maximum likelihood, logit = '+f(a)+' + '+f(b,3)+
+ ' age, so each year multiplies the odds of death by '+f(Math.exp(b))+', and ten years by '+f(Math.exp(10*b))+'. '+
+ 'The estimates table gives that odds ratio per unit of the predictor as the data hold it. The predicted probability '+
+ 'runs from '+f(pP[0])+' for P1 to '+f(pP[9])+' for P10.','The fitted curve, each patient at their predicted '+
+ 'probability; the dots at 0 and 1 are what happened.','The logistic curve of the probability of death against age.'],
+['Discrimination','<b>The c-statistic asks whether the model ranks the patients.</b> There are '+cP[1]+' pairs of a '+
+ 'patient who died and one who lived; in '+cP[0]+' the one who died has the higher probability, so c = '+
+ f(cP[0]/cP[1])+'. 0.5 is a coin toss, 1 a perfect ranking. Lines join the pairs in the wrong order. On the data the '+
+ 'model was fitted to, c flatters it.','Predicted probabilities, died above and lived below; lines join the pairs '+
+ 'ranked wrongly.','Each patient\'s predicted probability by outcome, with the wrongly ranked pairs joined.'],
+['Calibration','<b>Calibration asks whether the predicted events happen.</b> Sorted by probability into two groups of '+
+ 'five, the lower-risk group had '+hP[0][0]+' death against '+f(hP[0][1])+' expected, the higher-risk '+hP[1][0]+
+ ' against '+f(hP[1][1])+'. Over all ten, '+sum(P.map(q=>q[1]))+' died and '+f(sum(pP))+' were expected: on its own '+
+ 'data a logistic model with an intercept predicts exactly the events observed, so only the groups can disagree. '+
+ 'The Hosmer-Lemeshow partition and the decile table are these groups, about ten of them.','Observed and expected '+
+ 'deaths in each group of five.','Bars of observed and expected deaths, lower- and higher-risk groups.'],
+['New patients','<b>New patients test the saved model honestly.</b> lm-checkpred scores six patients the model never '+
+ 'saw, with no refit: '+oN+' died against '+f(eN)+' expected, an observed-to-expected ratio of '+f(oN/eN)+'. The '+
+ 'model still ranks them well, c = '+f(cN[0]/cN[1])+' ('+cN[0]+' of '+cN[1]+' pairs), yet it predicts too few '+
+ 'deaths. Discrimination and calibration are separate questions, and a new cohort can answer them differently.',
+ 'The new patients\' probabilities from the saved model, and observed against expected deaths in each group of '+
+ 'three.','The six new patients by predicted probability, with bars of observed and expected deaths.']
+];
+let k=0;
+bar.innerHTML=S5.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+const col=y=>y?'var(--ev)':'var(--ne)',txt=(x,y,s,an,z)=>`<text x="${x}" y="${y}" text-anchor="${an||'middle'}" `+
+ `font-size="${z||13}" fill="currentColor">${s}</text>`;
+const ln=(x1,y1,x2,y2,e)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" ${e||''}/>`;
+const key=(y,c,s)=>`<rect x="560" y="${y-10}" width="14" height="14" fill="${c}"/>`+txt(582,y+2,s,'start');
+// Two rows, died above and lived below, on an axis X; v gives a patient's position. A label goes below its dot
+// when an earlier patient in the same row sits within 30 pixels.
+const rows=(S,X,ticks,label,v,ys)=>{const Y=i=>S[i][1]?ys[0]:ys[1];let o='';
+ [['died',ys[0]],['lived',ys[1]]].forEach(r=>{o+=ln(X(ticks[0]),r[1],X(ticks[ticks.length-1]),r[1],'opacity=".2"')+
+  txt(X(ticks[0])-8,r[1]+5,r[0],'end',12)});
+ ticks.forEach(t=>{o+=txt(X(t),ys[1]+60,t)});o+=txt((X(ticks[0])+X(ticks[ticks.length-1]))/2,ys[1]+82,label);
+ const low=i=>S.some((q,j)=>j<i&&q[1]===S[i][1]&&Math.abs(X(v[j])-X(v[i]))<30);
+ const d=()=>S.map((q,i)=>`<circle cx="${X(v[i])}" cy="${Y(i)}" r="11" fill="${col(q[1])}" opacity=".85"/>`+
+  txt(X(v[i]),low(i)?Y(i)+36:Y(i)-24,nm(S,i),'middle',12)).join('');
+ return {o,d,Y}};
+// Bars of observed and expected deaths for each group, in a band from x0 across.
+const bars=(H,x0,y0,h,lab)=>{const top=Math.max(...H.map(g=>Math.max(g[0],g[1]))),Y=v=>y0-v/top*h,W=46;let o='';
+ o+=ln(x0-10,y0,x0+H.length*150,y0,'opacity=".4"');
+ H.forEach((g,j)=>{[[g[0],'observed','var(--ev)'],[g[1],'expected','var(--g)']].forEach((r,m)=>{const x=x0+j*150+m*(W+8);
+  o+=`<rect x="${x}" y="${Y(r[0])}" width="${W}" height="${y0-Y(r[0])}" fill="${r[2]}" opacity=".8"/>`+
+   txt(x+W/2,Y(r[0])-6,m?f(r[0]):r[0],'middle',12)});o+=txt(x0+j*150+W+4,y0+20,lab[j],'middle',12)});return o};
+function draw(){
+ let o='';
+ if(k===0){const X=v=>110+(v-40)*13,r=rows(P,X,[40,50,60,70,80],'age',P.map(q=>q[0]),[150,290]);o+=r.o+r.d();
+ }else if(k===1){const X=v=>110+(v-40)*13,Y=p=>350-p*280,pts=[];
+  for(let v=40;v<=85+1e-9;v+=0.5)pts.push(X(v)+','+Y(pr(v)));
+  o+=ln(X(40),Y(0),X(85),Y(0),'opacity=".4"')+ln(X(40),Y(0),X(40),Y(1),'opacity=".4"');
+  [40,50,60,70,80].forEach(v=>{o+=txt(X(v),Y(0)+20,v)});[0,0.5,1].forEach(p=>{o+=txt(X(40)-10,Y(p)+4,p,'end')});
+  o+=txt(X(62.5),Y(0)+42,'age')+txt(X(40)-50,Y(0.5)-14,'P(died)','middle',12)+
+   `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  P.forEach((q,i)=>{o+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="6" fill="${col(q[1])}" opacity=".5"/>`+
+   `<circle cx="${X(q[0])}" cy="${Y(pP[i])}" r="9" fill="${col(q[1])}"/>`});
+  o+=key(330,'var(--ev)','died')+key(352,'var(--ne)','lived');
+ }else if(k===2){const X=p=>110+p*540,r=rows(P,X,[0,0.25,0.5,0.75,1],'predicted probability of death',pP,[150,290]);
+  o+=r.o;P.forEach((q,i)=>{if(!q[1])return;P.forEach((s,j)=>{if(s[1]||pP[i]>pP[j])return;
+   o+=ln(X(pP[i]),163,X(pP[j]),277,'stroke-width="2" stroke-dasharray="5 4"')})});o+=r.d();
+ }else if(k===3){o+=bars(hP,180,330,230,['lower risk','higher risk'])+key(60,'var(--ev)','observed')+
+  key(82,'var(--g)','expected');
+ }else{const X=p=>110+p*540,r=rows(N,X,[0,0.25,0.5,0.75,1],'predicted probability, saved model',pN,[90,170]);
+  o+=r.o+r.d()+bars(hN,180,390,110,['lower risk','higher risk'])+key(300,'var(--ev)','observed')+
+   key(322,'var(--g)','expected');
+ }
+ svg.innerHTML=o;say.innerHTML=S5[k][1];cap.textContent=S5[k][2];svg.setAttribute('aria-label',S5[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+The toy is an illustration, not the templates' computation. Four things differ, and two carry over:
+
+- **There are many predictors.** `PREDICTORS` lists the model's terms, and each coefficient is read with the others
+  held fixed. The jobs fit exactly the terms named: none adds, drops or tests a term to choose the model.
+- **The groups are about ten.** The Hosmer-Lemeshow test groups patients as `PROC LOGISTIC`'s `LACKFIT` option does,
+  about ten groups of equal size that never split patients with equal probabilities, and the decile table ranks them
+  as `PROC RANK GROUPS=10` does. `lm-checkpred` makes `GROUPS` groups of equal size.
+- **A row missing a model variable is dropped.** The fit uses the patients complete on the outcome and every
+  predictor; the missing-values table says how many that leaves.
+- **Imputed data give one model per imputation,** pooled as the lm-binary section below describes.
+- **The c-statistic carries over,** counted exactly over every pair, as SAS counts them with `BINWIDTH=0`. SAS's
+  default first rounds the probabilities into bins 0.002 wide, which moves its `c` in about the third decimal.
+- **Observed equals expected on the fitted data, overall.** The decile table's first row, the whole cohort, shows it
+  for every binary fit, and within each imputation when the data are imputed: the information is in the groups, and a
+  fair test of calibration needs new patients.
+
+## lm-binary: a yes-or-no outcome
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The data read, and with `ANALYSIS_SET` its exclusions in order | The patients you meant |
+| Missing values | Missing values in the outcome and each predictor, within one imputation when imputed | Predictors whose missing values shrink the cohort the fit uses |
+| Fit health and pooled inference | Fit status for each imputation (converged, patients in, analyzed and excluded), the coefficients with their odds ratios and Wald limits, and the coefficients' covariance | A fit that did not converge; the patients excluded; the odds ratios |
+| How well the model fits | Fit statistics, the global and Type 3 tests, the association table with the c-statistic, Hosmer-Lemeshow with its partition, and observed against expected by decile | The `pooled` rows under imputation; deciles where observed and expected part |
+| Handoff | Code only: `lm-binary.rds`, the model and its patients' predicted probabilities under a study-keyed digest of each ID | Nothing to read |
+
+**The levels are declared, not inferred.** `OUTCOME_LEVELS` lists both accepted values, the non-event first, and
+`EVENT_LEVEL` names the event. A value the data hold that the list does not stops the fit, rather than being read as
+one or the other. The predicted probability saved for each patient, the column `predicted`, is the probability of
+`EVENT_LEVEL`.
+
+**An odds ratio is per unit of the predictor as the data hold it.** Age in years gives the odds ratio per year; for a
+ratio per ten years, enter age in decades in the dataset build. A factor's odds ratio compares a level with its
+reference level. The Type 3 table tests each effect as a whole, all of a factor's levels at once, and is the table to
+read when deciding whether a variable stays in. That decision is the study's: the job fits the terms it is given.
+
+**The fit uses complete cases.** A patient missing the outcome or any predictor is dropped, and the missing-values
+table counts them before the fit. The fit status gives `n_input`, `n_analyzed` and `n_excluded` for each imputation.
+Nothing in the job counts events per predictor; a model with few events for its terms gives unstable estimates, and
+the coefficients' wide limits are where that shows.
+
+**Imputations: pooled coefficients, averaged predictions.** With `IMPUTATION` set, one model is fitted to each
+imputation. The coefficients and their covariance are pooled with Rubin's rules, and each pooled coefficient is tested
+on a t with Barnard and Rubin's degrees of freedom, as `mice::pool()` computes them. A single logistic fit is tested
+on the normal instead (`df` is `Inf`). SAS `PROC MIANALYZE` reports Rubin's original degrees of freedom unless given
+`EDF=` set to the complete-data value, so its intervals can be narrower. Each patient's predicted probability is the
+mean of the imputations' predictions on the probability scale. The global and Type 3 Wald tests add a `pooled` row,
+an F test that combines the imputations (`df_den` is its denominator degrees of freedom), which is the test to quote.
+The fit statistics, the likelihood-ratio test, the association table and Hosmer-Lemeshow have no pooled form and are
+reported for each imputation.
+
+**Fit statistics measure what the predictors buy.** The drop in -2 Log L, AIC or SC (the Schwarz criterion) from the
+intercept-only model to the fitted one is what the predictors add; `intercept_only` is blank where the package cannot
+compute it.
+
+**The c-statistic and the decile table describe the data the model was fitted to.** Both are optimistic there, the
+c-statistic most for a model with many terms on few events. A small Hosmer-Lemeshow p-value says the predicted
+probabilities miss the observed event rates somewhere; the partition and the deciles show where. With few events in a
+group, the groups' observed counts are noisy, and a large p-value is weak reassurance. For how the model does on other
+patients, run `lm-checkpred`.
+
+## lm-nominal and lm-ordinal: an outcome with more than two levels
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data and missing values | As `lm-binary` | As `lm-binary` |
+| Fit health and pooled inference | Fit status, the coefficients and the covariance. `lm-nominal` gives one coefficient per term for each level other than the reference; `lm-ordinal` one per term, plus a threshold between each pair of adjacent levels | Coefficients read against the reference level (nominal) or the order (ordinal) |
+| Cumulative direction | `lm-ordinal` only: the line `P(Y <= level) = logistic(threshold - linear predictor)` | Which way a positive coefficient moves the outcome |
+| How well the model fits | Fit statistics, the global and Type 3 tests; for `lm-ordinal` the association table and the score test of proportional odds | The `pooled` rows under imputation; the proportional-odds test |
+| Handoff | Code only: `lm-nominal.rds` or `lm-ordinal.rds` | Nothing to read |
+
+**A nominal model compares each level with the reference.** `lm-nominal` fits a generalized logit: for each level
+other than `REFERENCE_LEVEL`, a set of coefficients for the log odds of that level against the reference, so a term
+appears once per level, as `level_b:age`. Its odds ratio is for that level against the reference, not against the
+other levels. Choose the reference for the comparison the study makes; changing it changes every coefficient, not the
+fit. The Type 3 test takes a term across every level at once.
+
+**An ordinal model shifts every cut by the same amount.** `lm-ordinal` fits a proportional-odds model: one coefficient
+per term, and one threshold between each pair of adjacent levels in `OUTCOME_LEVELS`, lowest to highest. The direction
+line says the model is `P(Y <= level) = logistic(threshold - linear predictor)`, so a positive coefficient moves
+patients toward the higher levels, and its odds ratio is the odds of being above any cut against at or below it. A
+threshold has no odds ratio. The standard errors come from the expected information, the matrix SAS reports, so they
+match `PROC LOGISTIC` rather than `summary()` of the stored model, by a fraction of a percent.
+
+**The proportional-odds test asks whether one coefficient fits every cut.** A small p-value says a predictor moves
+some cuts more than others, so a single odds ratio misdescribes it; `lm-nominal`, which gives each level its own
+coefficients, is the template's alternative. A two-level response, or a model with no slopes, has nothing to test, and
+the report says so. The ordinal association table scores each patient by the predicted mean level.
+
+**Neither bundle is validated by a template.** `lm-checkpred` takes a binary model only; a nominal or ordinal bundle
+is saved for a later job of the study's own.
+
+## lm-checkpred: the saved model on new patients
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The validation data read, and with `ANALYSIS_SET` its exclusions in order | The validation cohort you meant |
+| The model and the training overlap | Code only: the saved `lm-binary.rds`, read from this job's estimates or `MODEL_SET`'s, and a check that no validation patient was in its training data | A stop here names the setting to change |
+| Performance | Patients analyzed, observed and expected events, their ratio (`oe_ratio`), the c-statistic (`auc`) and the Brier score | O/E near 1 and c beside the training c |
+| Calibration | Observed and expected events in `GROUPS` groups of equal size by predicted probability | Groups where observed and expected part |
+| Handoff | Code only: `lm-checkpred.rds`, written so it can never overwrite the model it read | Nothing to read |
+
+**The model is applied, never refitted.** The job scores each validation patient with every model the bundle holds,
+one per imputation when the training data were imputed, and averages their probabilities. A patient missing a
+predictor cannot be scored and is left out of the counts. The source bundle is read and left as it was.
+
+**A validation cohort must be new patients.** The saved model keeps a study-keyed digest of each training patient's
+ID, and the job digests the validation IDs with the same key to compare them. It stops if any patient is in both, and
+says how many, never which. It also stops when the two cohorts name patients by different columns, or when an ID is
+missing, since a missing ID would pass as a new patient. A model saved before the digest is compared on raw IDs, so it
+still validates.
+
+**Discrimination and calibration are separate.** The c-statistic says whether the model still ranks the patients who
+had the event above those who did not; compare it with the training c-statistic in `lm-binary`, which is the
+optimistic one. The observed-to-expected ratio says whether the model predicts as many events as happened: above 1 it
+predicts too few, below 1 too many, as when the new cohort's event rate differs from the training cohort's. A model
+can rank well and miss the rate, as the toy's new patients show. The Brier score, the mean squared difference between
+outcome and probability, folds both together. Read the calibration groups beside O/E, since an overall O/E near 1
+is agreement in aggregate: groups that miss in opposite directions can cancel.
+
+**`GROUPS` is a choice for the cohort's size.** The template ships 10. With few events, ten groups hold one or two
+events each and their observed counts are noise; fewer groups read more steadily.
+
+## rm-linear: a continuous outcome
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data and missing values | As `lm-binary`, with `OUTCOME` on the `RESPONSE_SCALE` fitted | As `lm-binary` |
+| The model fitted | The formula, and how to read a coefficient on its scale | `log(OUTCOME)` when `RESPONSE_SCALE` is `"log"` |
+| Fit status and quality | Fit status, then the residual standard error and R-squared of each fit | R-squared, blank under imputation |
+| Coefficients and covariance | The coefficients with their t tests and limits, and their covariance | Each coefficient in the outcome's units, or as a log |
+| Figures | Residuals against fitted values, and a normal Q-Q plot of the residuals, from the first imputation's fit when imputed | A funnel or a curve; heavy tails |
+| Handoff | Code only: `rm-linear.rds` | Nothing to read |
+
+**The scale decides how a coefficient reads.** With `RESPONSE_SCALE <- "identity"` a coefficient is the expected
+change in the outcome, in its own units, for a unit change in a numeric predictor, or against a factor's reference
+level, the others held fixed. With `"log"` the model fits `log(OUTCOME)`, the usual choice for a skewed outcome such as
+length of stay: a coefficient is a change in the log, and `exp()` of it a ratio of geometric means, not a difference.
+The report states the formula and the reading. An outcome with a value at or below zero has no log, and the job stops
+naming how many.
+
+**R-squared is blank for imputed data on purpose.** Rubin's rules pool the coefficients and their covariance; they
+define no pooled R-squared, and an average of the imputations' values would look authoritative without being so. A
+single fit is tested on the t with its residual degrees of freedom, as `PROC REG` reports it; imputed data on Barnard
+and Rubin's.
+
+**The figures check the assumptions the standard errors rest on.** A funnel in the residuals against fitted values
+says the variance grows with the outcome, and a curve says a term is not linear; either way the standard errors cannot
+be trusted as printed, and a log scale or another term is the usual remedy. Heavy tails in the Q-Q plot matter more for
+prediction intervals than for the coefficients, which are robust to non-normal residuals in a large enough cohort.
+Under imputation both figures show the first imputation's fit only.
+
+## Reading a new fit
+
+1. The data and missing-values tables: the patients the fit analyzed, and the fit status for each imputation.
+2. In `lm-binary`, `lm-nominal` and `lm-ordinal`, the declared levels: the event, the reference or the order.
+3. The coefficients and odds ratios, read per unit of each predictor; under imputation, the pooled rows.
+4. The Type 3 tests, effect by effect.
+5. For `lm-ordinal`, the cumulative direction and the proportional-odds test.
+6. For `lm-binary`, the c-statistic, then Hosmer-Lemeshow and the deciles, read as the training data's view.
+7. In `lm-checkpred`, that the validation cohort is new, then O/E beside its calibration groups, then c beside the
+   training c.
+8. For `rm-linear`, the scale fitted, then the residual and Q-Q figures before the standard errors.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship.
+
+### lm-binary
+
+```{r}
+#| label: settings-lm-binary
+knitr::kable(method_settings("lm", "binary"), row.names = FALSE)
+```
+
+### lm-nominal
+
+```{r}
+#| label: settings-lm-nominal
+knitr::kable(method_settings("lm", "nominal"), row.names = FALSE)
+```
+
+### lm-ordinal
+
+```{r}
+#| label: settings-lm-ordinal
+knitr::kable(method_settings("lm", "ordinal"), row.names = FALSE)
+```
+
+### lm-checkpred
+
+```{r}
+#| label: settings-lm-checkpred
+knitr::kable(method_settings("lm", "checkpred"), row.names = FALSE)
+```
+
+### rm-linear
+
+```{r}
+#| label: settings-rm-linear
+knitr::kable(method_settings("rm", "linear"), row.names = FALSE)
+```
