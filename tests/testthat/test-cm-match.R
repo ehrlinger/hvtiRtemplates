@@ -1,3 +1,13 @@
+test_that("the ESTIMAND comment tells the ATT weights' population from the match's", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  at <- grep("^ESTIMAND <- ", src)
+  start <- max(grep("^# EDIT: the question the weights answer", src[seq_len(at)]))
+  txt <- paste(sub("^#\\s*", "", src[start:at]), collapse = " ")
+  expect_no_match(txt, "answering the same question", fixed = TRUE)
+  expect_match(txt, "every scored treated patient", fixed = TRUE)
+  expect_match(txt, "the treated patients the caliper kept", fixed = TRUE)
+})
+
 
 test_that("the caliper takes its scale from the one choice set, and refuses both or neither", {
   src <- readLines(template_path("cm", "match"), warn = FALSE)

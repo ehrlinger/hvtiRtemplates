@@ -245,11 +245,12 @@ almost always the higher on the data it was fitted to, so the comparison "measur
 the groups apart, not which model is better". `SCORE_MODEL` has no default: a draft renders up to the comparison and
 stops, and a final render refuses the job until it is set.
 
-**The C-statistic reads as overlap.** Near 0.5, the groups were comparable on the variables in the model before any
-adjustment. Near 1, some patients had no counterpart in the other group, which matching shows as patients left
-unmatched. A `SATURATED` covariate with missing values leaves the saturated model fewer patients, so its C-statistic
-compares another cohort too, and a saturated score would leave those patients unscored; the template's answer is to
-impute it in `mi` or leave it out.
+**The C-statistic is the model's discrimination, not balance or overlap.** It says how well the model tells treated
+from untreated: near 0.5 barely, near 1 well. A high one can come with good overlap, and a low one with a group of
+patients the other treatment never reaches. Read overlap in the score distributions (`lp-mirror`) and the patients a
+match leaves unmatched, and balance in the standardized differences. A `SATURATED` covariate with missing values
+leaves the saturated model fewer patients, so its C-statistic compares another cohort too, and a saturated score would
+leave those patients unscored; the template's answer is to impute it in `mi` or leave it out.
 
 **The standardized differences here are before matching.** This job scores and stops. Balance after the match comes
 from `cm-match`'s short table and `dc-stddiff`'s full one. With imputed data the table describes the lowest-numbered
@@ -349,12 +350,14 @@ logit is infinite, and the model separates those patients completely.
 variables it is given. A confounder that was never measured, or never put in the model, is in neither, and balance on
 the rest says nothing about it.
 
-**The weights answer their own question.** `ESTIMAND <- "ATT"` keeps the weighted and matched analyses answering the
-same question. `"ATM"` gives the matching weights, the weighting analogue of a 1:1 match; `"ATO"` overlap weights;
-`"ATC"` the effect on the controls; `"ATE"` stabilized weights for the effect in every scored patient, treated and
-control, chosen "only when that is the question the study asks". `TRIM` caps the most extreme weights at quantiles and
-drops no patient, but it changes what the weighted estimate describes, so the report counts the weights capped.
-Patients the model could not score can be neither matched nor weighted and are left out of the written set, counted.
+**The weights answer their own question.** `ESTIMAND <- "ATT"` weights for the effect on the treated, as the match
+does, but not in the same patients: ATT weights describe every scored treated patient, the match only the treated
+patients the caliper kept, so the two can differ without bias. `"ATM"` gives the matching weights, the weighting
+analogue of a 1:1 match; `"ATO"` overlap weights; `"ATC"` the effect on the controls; `"ATE"` stabilized weights for
+the effect in every scored patient, treated and control, chosen "only when that is the question the study asks".
+`TRIM` caps the most extreme weights at quantiles and drops no patient, but it changes what the weighted estimate
+describes, so the report counts the weights capped. Patients the model could not score can be neither matched nor
+weighted and are left out of the written set, counted.
 
 **The match is settled before any outcome is fitted.** `cm-match` reads no outcome. `REGISTER <- TRUE` registers the
 file only if the draft report beside the job names its bytes, and a partial draft, or one whose checks did not run,
@@ -379,12 +382,12 @@ the same hazard ratio with a model-based interval; when the matched variables pr
 usually wider than the clustered one, and its p-value too large. For a 1:k match each control is weighted by
 `match_wt` and the variance is clustered on the match set.
 
-**Three rows, read together.** The crude row (model variance, every patient with an outcome) shows what the match and
-the weights changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it
-describes every scored treated patient, the matched row only those the caliper kept, so a difference between the two
-may reflect that rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults
-to Breslow, so a legacy fit may differ, by little when few events share a time and by more when times are coarse
-(months or years).
+**Three rows, read together.** The crude row (model variance; every scored patient in `match_set` with a time and an
+event, matched or not, while a patient the score never reached is in no row) shows what the match and the weights
+changed. The weighted row uses `match_set`'s `weight` and a robust variance. Under ATT weights it describes every
+scored treated patient, the matched row only those the caliper kept, so a difference between the two may reflect that
+rather than bias. Counts are patients, not weighted sums. Ties are Efron's, where SAS PHREG defaults to Breslow, so a
+legacy fit may differ, by little when few events share a time and by more when times are coarse (months or years).
 
 **It checks it was handed the right match.** Two propensity models can score the same patients, so patient IDs cannot
 show which made a match. The job compares the bundle's SHA-256 with the one `cm-match` recorded, then every score with
@@ -400,7 +403,7 @@ matched row is an average over it; the job warns and goes on. Read it beside the
 ## Reading a new fit
 
 1. In `lm-propensity_binary`, the missing values and the patients each model analyzed.
-2. The two C-statistics, then `SCORE_MODEL`: near 1 warns of patients with no counterpart.
+2. The two C-statistics, then `SCORE_MODEL`; overlap is read in the score distributions, not the C-statistic.
 3. The fit tables: Hosmer-Lemeshow and the deciles, then the standardized differences before adjustment.
 4. `lp-mirror`: where the two groups' scores overlap.
 5. In `cm-match`, treated patients matched and unmatched, and the caliper applied.
