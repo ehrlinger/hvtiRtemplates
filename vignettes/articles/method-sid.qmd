@@ -170,8 +170,10 @@ The toy is an illustration, not randomForestSRC's algorithm. Four things differ.
   staggered variables from the products. A variable that tells clusters apart varies systematically across the data,
   and splits on the products can separate that variation. The number of products grows with the square of the number
   of variables, and a factor adds more.
-- **A reduction step comes first.** With `SID_REDUCE <- TRUE`, the default, holdout variable importance drops staggered
-  variables that carry no structure before the main forest grows. It is slow.
+- **A screening step comes first, before the variables are stretched.** With `SID_REDUCE <- TRUE`, the default,
+  randomForestSRC scores each original variable by holdout importance, a forest telling the data from a copy with its
+  columns permuted, and keeps those with importance above 0; only then does it build the staggered variables. If fewer
+  than two pass, it keeps the top two anyway, so a variable kept that way is not evidence of structure. It is slow.
 - **The distance is the package's own, and sharpened.** The toy scores each tree 0 or 1: same terminal node or not.
   randomForestSRC's forest distance also scores, within a tree, how far apart two patients' terminal nodes sit, so
   neighboring nodes count as closer than distant ones; one tree gives values between 0 and 1, not only 0 and 1. By
@@ -239,9 +241,12 @@ job needs no seed and costs seconds.
 **K is a judgment, stated as one.** The elbow is the PAM objective, the mean distance from each patient to its medoid, relative to
 one cluster; under `"hclust"` it is the tree's height at K clusters, the widest cluster's diameter. It always falls, so
 K is read where the fall levels off. The metrics run past `K_RANGE` because an elbow is visible only with points on both
-sides of it. The silhouette maximum is one suggestion, not a rule. Leave `K <- NULL` for the first render: the sections
-that need K are skipped and say so. A final render needs K. A draft saves no clusters, so a `vt` job that reads them
-stops until K is set.
+sides of it. The silhouette maximum is one suggestion, not a rule. Leave `K <- NULL` for the first render: the
+sections that need K are skipped and say so. A final render needs K. The job hands on two things, and a draft treats
+them differently. The selected solution in `sid-clusters.rds` is NULL, so a `vt` job that reads it stops until K is
+set. The registered assignments, a letter column `C<K>` for every K in `K_RANGE`, are still written and registered,
+and they replace the file a `JOIN` job reads: without K, `REFERENCE` sets no letters and `COLLAPSE` writes no `G<K>`,
+so a draft rendered after a final one changes what a later `JOIN` job reads.
 
 **Letters are names, not ranks.** PAM numbers its clusters arbitrarily. At the first K the clusters take letters
 largest first; at each later K, every cluster's parent is the cluster at the K before that gives it most of its
@@ -252,10 +257,12 @@ their median of a numeric column, which gives an order to read; it changes no cl
 C at the next K. About 90% or more to its own letter is a cluster carried forward intact; about 50 to 70% is a split.
 
 **Pinning letters.** `OVERRIDES` pins a letter to a PAM cluster number at one K, a domain decision written down. The
-numbers come from `sid-fit`'s forest, so after a refit they go stale. `REFERENCE` names an earlier assignment, such as a
-published one: each cluster at K takes the letter of the reference group it shares most patients with, by Jaccard
-index, one to one, and a table reports each match. A cluster left over keeps the lineage rule's letter, and patients the
-reference does not assign are left out of the score, with a warning. Set `REFERENCE` or `OVERRIDES` at K, not both.
+numbers come from `sid-fit`'s forest, so after a refit they go stale. `REFERENCE` names an earlier assignment, such as
+a published one, and matches the clusters at K to its groups one to one by Jaccard index: the best remaining pair is
+matched, both are set aside, and so on, and a table reports each match. The matching is greedy, so a cluster can take
+its second-choice group's letter, or none: a cluster left over keeps the lineage rule's letter. Read the table before
+trusting a copied `COLLAPSE`. Patients the reference does not assign are left out of the score, with a warning. Set
+`REFERENCE` or `OVERRIDES` at K, not both.
 
 **A `COLLAPSE` copied from another analysis needs that analysis's letters.** Without `REFERENCE` or `OVERRIDES` at K,
 it merges this render's lineage letters, which need not be the clusters the other analysis named, and the job warns.
@@ -286,11 +293,12 @@ models one row per patient also sets `REDUCE` to keep the first record by the pa
 
 **This is the method's own randomness only.** Each refit grows `sid-fit`'s forests again on the same patients and the
 same completed values, read from `sid-fit`'s caches and never imputed again, with new seeds, and clusters them as
-`sid-clusters` did. A group that comes back across many seeds is fixed by the data, not the draw; one that comes and
-goes depends on the forest's randomness. The imputation is never repeated, and other analyst choices, K, the variable
-list and the imputation, belong to sensitivity analyses. The refits resample no patients; the optional subsamples
-(`BOOT_REPEATS`, 0 by default) grow the forests on a share of the patients drawn without replacement, and measure each
-cluster on the patients a draw holds.
+`sid-clusters` did. The cohort is the same, but a new seed still changes which patients each tree samples and which
+splits it tries. A group that comes back across many seeds is fixed by the data, not the draw; one that comes and goes
+depends on the forest's randomness. The imputation is never repeated, and other analyst choices, K, the variable list
+and the imputation, belong to sensitivity analyses. The optional subsamples (`BOOT_REPEATS`, 0 by default) also change
+which patients reach the forest: each grows the forests on a share of the patients drawn without replacement, and
+measures each cluster on the patients that draw holds.
 
 **Matching first, then agreement.** Each refit cluster takes the letter of the reported cluster it overlaps most, so
 several refit clusters may take one letter and a group may be taken by none. A group no refit cluster matched counts as
