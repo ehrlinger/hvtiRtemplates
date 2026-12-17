@@ -1,3 +1,15 @@
+test_that("the ESTIMAND comment tells the ATT weights' population from the match's", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  at <- grep("^ESTIMAND <- ", src)
+  start <- max(grep("^# EDIT: the question the weights answer", src[seq_len(at)]))
+  txt <- paste(sub("^#\\s*", "", src[start:at]), collapse = " ")
+  expect_no_match(txt, "answering the same question", fixed = TRUE)
+  expect_match(txt, "every scored treated patient", fixed = TRUE)
+  expect_match(txt, "the treated patients the caliper kept", fixed = TRUE)
+  expect_match(txt, "the populations differ when treated patients go unmatched", fixed = TRUE)
+  expect_match(txt, "both target the same treated patients", fixed = TRUE)
+})
+
 
 test_that("the caliper takes its scale from the one choice set, and refuses both or neither", {
   src <- readLines(template_path("cm", "match"), warn = FALSE)
@@ -21,7 +33,7 @@ test_that("the caliper takes its scale from the one choice set, and refuses both
 
 test_that("the template explains each decision it carries (spec 2.5)", {
   txt <- paste(readLines(template_path("cm", "match"), warn = FALSE), collapse = "\n")
-  for (why in c("before any outcome model", "registered", "same question", "pair_id", "two groups",
+  for (why in c("before any outcome model", "registered", "every scored treated patient", "pair_id", "two groups",
                 "Austin", "0.1", "probability scale", "ps_weight() is binary too", "left out of the written set")) {
     expect_match(txt, why, fixed = TRUE, info = why)
   }

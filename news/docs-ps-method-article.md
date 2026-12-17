@@ -7,5 +7,6 @@
 * `cm-cox`'s comments say the matched hazard ratio is a marginal one in its own population, that a legacy fit ignoring
   the pairing usually gives a wider interval when the matched variables predict the outcome, and how far Efron and
   Breslow ties can differ; `cm-match` lists `"ATC"` among its estimands, and `lm-propensity_binary` describes
-  `SATURATED` as the variables related to the outcome and reads a C-statistic near 0.5 as comparable on the variables
-  in the model. The README lists the virtual-twins method article.
+  `SATURATED` as the variables related to the outcome and reads the C-statistic as the model's discrimination,
+  pointing to the score distributions for overlap and the standardized differences for balance. The README lists
+  the virtual-twins method article.

@@ -22,3 +22,13 @@ test_that("< and > are escaped in prose, even after an unpaired backtick, and le
   expect_identical(method_settings_escape("ends in code `x<y`"), "ends in code `x<y`")
   expect_identical(method_settings_escape("a < b `c<d"), "a &lt; b `c&lt;d")
 })
+
+test_that("the cm-match ESTIMAND row keeps the ATT weights' population apart from the match's", {
+  path <- method_settings_path()
+  source(path, local = TRUE)
+  x <- withr::with_dir(dirname(path), method_settings("cm", "match"))
+  about <- x$About[x$Setting == "`ESTIMAND`"]
+  expect_length(about, 1L)
+  expect_match(about, "every scored treated patient", fixed = TRUE)
+  expect_match(about, "unmatched", fixed = TRUE)
+})

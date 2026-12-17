@@ -122,9 +122,13 @@ RATIO <- 1L
 # the seed makes this job's match the same every render.
 SEED <- 20261130
 
-# EDIT: the question the weights answer. A 1:1 match estimates the effect on
-# the treated, so "ATT" keeps the weighted and the matched analyses answering
-# the same question. "ATM" gives the matching weights (Li and Greene 2013),
+# EDIT: the question the weights answer. "ATT" weights for the effect on the
+# treated, as a 1:1 match does, but ATT weights describe
+# every scored treated patient and the match only the treated patients the caliper kept, so
+# the populations differ when treated patients go unmatched. If every scored treated
+# patient is matched, both target the same treated patients, though the control
+# sets and the estimates can still differ.
+# "ATM" gives the matching weights (Li and Greene 2013),
 # the SAS mt_wt: the weighting analogue of a 1:1 match, which keeps every
 # scored patient where a caliper drops some. Choose it for the weighted
 # analysis the matched one is set beside. "ATO" gives overlap weights, which
