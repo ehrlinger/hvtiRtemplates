@@ -43,6 +43,10 @@ ID file. It reads no outcome, so it can be settled before any outcome is analyze
 and judging on clinically chosen `ELIGIBILITY_VARS` rather than a screen's
 predictors keeps it apart from the outcome altogether.
 
+**More.** The package site's article on virtual twins steps through a twin, its RMST and the eligibility line on a
+worked example, says what each section of this report shows, and compares the eligibility methods and their cutoffs:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
+
 This template is **in flight**: it was split out of `vt-survival_fit`, where it ran in two
 studies, and becomes shipped with `vt-survival_fit`.
 
