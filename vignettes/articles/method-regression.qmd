@@ -174,17 +174,22 @@ The toy is an illustration, not the templates' computation. Four things differ, 
 
 - **There are many predictors.** `PREDICTORS` lists the model's terms, and each coefficient is read with the others
   held fixed. The jobs fit exactly the terms named: none adds, drops or tests a term to choose the model.
-- **The groups are about ten.** The Hosmer-Lemeshow test groups patients as `PROC LOGISTIC`'s `LACKFIT` option does,
-  about ten groups of equal size that never split patients with equal probabilities, and the decile table ranks them
-  as `PROC RANK GROUPS=10` does. `lm-checkpred` makes `GROUPS` groups of equal size.
+- **The groups follow three rules.** Hosmer-Lemeshow groups patients as `PROC LOGISTIC`'s `LACKFIT` option does, about
+  ten groups that never split patients with equal probabilities, so with many ties the groups are unequal in size, or
+  far fewer than ten, and with fewer than three there is no test. The decile table ranks patients as `PROC RANK
+  GROUPS=10 TIES=MEAN` does, which also keeps ties together. `lm-checkpred` sorts tied probabilities by their row in
+  the data and cuts `GROUPS` groups as near equal in size as it can, so it can split a tie across two groups: with
+  many ties, a difference between its groups can reflect the order of the rows.
 - **A row missing a model variable is dropped.** The fit uses the patients complete on the outcome and every
   predictor; the missing-values table says how many that leaves.
 - **Imputed data give one model per imputation,** pooled as the lm-binary section below describes.
 - **The c-statistic carries over,** counted exactly over every pair, as SAS counts them with `BINWIDTH=0`. SAS's
   default first rounds the probabilities into bins 0.002 wide, which moves its `c` in about the third decimal.
-- **Observed equals expected on the fitted data, overall.** The decile table's first row, the whole cohort, shows it
-  for every binary fit, and within each imputation when the data are imputed: the information is in the groups, and a
-  fair test of calibration needs new patients.
+- **Observed equals expected on the fitted data, overall, for a converged fit with an intercept.** The decile table's
+  first row, the whole cohort, shows it, within each imputation when the data are imputed: the information is in the
+  groups, and a fair test of calibration needs new patients. The intercept is there by default; an entry `"0"` in
+  `PREDICTORS` removes it, since the job writes the terms into the formula as given, and then, as for a fit the fit
+  status marks not converged, the totals need not agree.
 
 ## lm-binary: a yes-or-no outcome
 
@@ -269,7 +274,7 @@ is saved for a later job of the study's own.
 | The data | The validation data read, and with `ANALYSIS_SET` its exclusions in order | The validation cohort you meant |
 | The model and the training overlap | Code only: the saved `lm-binary.rds`, read from this job's estimates or `MODEL_SET`'s, and a check that no validation patient was in its training data | A stop here names the setting to change |
 | Performance | Patients analyzed, observed and expected events, their ratio (`oe_ratio`), the c-statistic (`auc`) and the Brier score | O/E near 1 and c beside the training c |
-| Calibration | Observed and expected events in `GROUPS` groups of equal size by predicted probability | Groups where observed and expected part |
+| Calibration | Observed and expected events in `GROUPS` groups of near-equal size by predicted probability | Groups where observed and expected part |
 | Handoff | Code only: `lm-checkpred.rds`, written so it can never overwrite the model it read | Nothing to read |
 
 **The model is applied, never refitted.** The job scores each validation patient with every model the bundle holds,
@@ -284,14 +289,20 @@ still validates.
 
 **Discrimination and calibration are separate.** The c-statistic says whether the model still ranks the patients who
 had the event above those who did not; compare it with the training c-statistic in `lm-binary`, which is the
-optimistic one. The observed-to-expected ratio says whether the model predicts as many events as happened: above 1 it
-predicts too few, below 1 too many, as when the new cohort's event rate differs from the training cohort's. A model
-can rank well and miss the rate, as the toy's new patients show. The Brier score, the mean squared difference between
-outcome and probability, folds both together. Read the calibration groups beside O/E, since an overall O/E near 1
-is agreement in aggregate: groups that miss in opposite directions can cancel.
+optimistic one. The two are like for like when `lm-binary` read one dataset, each the c-statistic of one model's
+probabilities. Under imputation they are not: `lm-binary` reports a c-statistic for each imputation's model on its own
+data, while this job computes one from the probability averaged across those models. The observed-to-expected ratio
+says whether the model predicts as many events as happened: above 1 it predicts too few, below 1 too many, as when the
+new cohort's event rate differs from the training cohort's. A model can rank well and miss the rate, as the toy's new
+patients show. The Brier score, the mean squared difference between outcome and probability, folds both together. Read
+the calibration groups beside O/E, since an overall O/E near 1 is agreement in aggregate: groups that miss in opposite
+directions can cancel.
 
-**`GROUPS` is a choice for the cohort's size.** The template ships 10. With few events, ten groups hold one or two
-events each and their observed counts are noise; fewer groups read more steadily.
+**`GROUPS` is a choice for the cohort's size, counted in analyzed rows.** The job analyzes the validation patients
+with an outcome and a prediction, and drops and counts a row missing either. It stops when `GROUPS` exceeds the
+analyzed rows, and when the analyzed patients do not include both outcome levels, the event and the non-event. The
+template ships 10. With few events, ten groups hold one or two events each and their observed counts are noise; fewer
+groups read more steadily.
 
 ## rm-linear: a continuous outcome
 
