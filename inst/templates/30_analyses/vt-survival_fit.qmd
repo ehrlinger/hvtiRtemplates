@@ -881,9 +881,8 @@ these rules:
 - **Against the other arm's forest, no death is used twice.** That forest never trained on the patients tested,
   which this job checks by ID (`in_fit`). A departure can come from a treatment difference or from that forest
   being miscalibrated for patients unlike its own, so the p-value alone does not establish a treatment effect.
-  With `VP_SET`, `vp-fit` chose the predictors from every patient's outcome, the tested arm's included, so
-  the cross-arm p-value is exploratory; prespecified `PREDICTORS`, or a screen that never saw the tested
-  outcomes, avoid that reuse.
+  When the `VP_SET` screen was trained on the outcomes being tested, the cross-arm p-value is exploratory;
+  prespecified `PREDICTORS`, or a screen that never saw those outcomes, avoid that reuse.
 - **Against its own arm it is out of bag, and its p-value is approximate.** The arm's other patients grew the
   trees, so read the cell, marked `tested, out of bag`, as a calibration check: O/E near 1 is a well-calibrated
   forest.

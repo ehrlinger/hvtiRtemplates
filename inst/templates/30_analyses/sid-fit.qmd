@@ -28,17 +28,23 @@ format:
     embed-resources: true
 ---
 
-This job builds the dissimilarity that `sid-clusters` turns into clusters.
-SID clustering (Mantero and Ishwaran, 2021) is unsupervised: there is no
-outcome. It stretches the clustering variables into staggered copies and
-their pairwise interactions, grows a multivariate random forest predicting
-the one from the other, and measures how often two patients fall in the same
-terminal nodes. Two patients the forest cannot tell apart are close.
+This job builds the dissimilarity that `sid-clusters` turns into clusters. SID
+clustering (Mantero and Ishwaran, 2021) is unsupervised: there is no outcome.
+It grows a random forest from the clustering variables and measures how close
+two patients' terminal nodes sit across the trees. Two patients the forest
+cannot tell apart are close. By default `sidClustering()` sharpens this
+distance (`dist.sharpen`), so the values `sid.rds` holds are not bounded by 0
+and 1: read them as relative.
 
 The forest needs complete data, so the job first drops variables that are
 mostly missing and fills the rest with one imputation, unless the data
 arrive complete. The imputed values stay inside this job. Whatever describes the clusters later reads the study
 data, so it describes what was measured, not what was imputed.
+
+**More.** The package site's article on SID clustering steps through shared terminal nodes, the distance they give
+and medoids on a worked example, and says what each section of this report shows, including how to read the
+imputation agreement table:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
 
 This template is **in flight**: no study has yet run it end to end.
 
@@ -299,14 +305,11 @@ knitr::kable(data.frame(variable = names(.miss), missing = sprintf("%.1f%%", 100
 
 ## Imputation
 
-The forest needs complete data. Each imputation fills the missing values
-once, by predictive mean matching (`"mice"`) or by randomForestSRC's forest
-imputation (`"forest"`). With one imputation the filled values are treated as
-known, so the cluster boundaries are conditional on one draw; with several,
-the forests' distances are averaged below. Either way, nothing later describes
-the clusters with imputed values. With `IMPUTE = "none"` this job imputes
-nothing: the data must be complete as supplied, for example imputed upstream,
-and the job stops if they are not.
+The forest needs complete data. With one imputation the filled values are
+treated as known, so the cluster boundaries are conditional on one draw; with
+several, the forests' distances are averaged below. With `IMPUTE = "none"` this
+job imputes nothing: the data must be complete as supplied, for example imputed
+upstream, and the job stops if they are not.
 
 ```{r}
 #| label: impute

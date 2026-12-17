@@ -27,12 +27,10 @@ format:
     df-print: default
     embed-resources: true
 ---
-This job turns a `sid-fit` dissimilarity into clusters. It runs PAM
-(partitioning around medoids) on the SID distance for each K in a range, or,
-by choice, cuts one complete-linkage tree of that distance at each K. It
-reports what the elbow and the silhouette say about K, and gives every
+This job turns a `sid-fit` dissimilarity into clusters for each K in a range.
+It reports what the elbow and the silhouette say about K, and gives every
 solution letters that keep their identity as K grows, so cluster A at K = 4
-is recognisably cluster A at K = 5. It never fits the forest: it reads
+is recognizably cluster A at K = 5. It never fits the forest: it reads
 `sid.rds`, so choosing K and pinning letters cost seconds and can be
 repeated freely.
 
@@ -40,6 +38,11 @@ The assignments are written to the study's datasets folder and registered,
 so a later job reads them with `JOIN`: a `dc-tables` job to describe the
 clusters, a `vp-fit` job with the cluster as its outcome to ask which
 variables separate them.
+
+**More.** The package site's article on SID clustering steps through the distance, medoids and the choice of K on a
+worked example, and says how to read the elbow, the silhouette, the letters carried across K, the lineage table and a
+`REFERENCE` match:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
 
 This template is **in flight**: no study has yet run it end to end.
 
@@ -122,7 +125,7 @@ K_RANGE <- 2:9
 # clusters (vt) stops until K is set.
 K <- NULL
 
-# EDIT: letters pinned by hand, by solution and PAM cluster number, such as
+# EDIT: letters pinned by hand, by solution and PAM cluster number. For example:
 #   OVERRIDES <- list(pm4 = c("1" = "B", "2" = "D", "3" = "C", "4" = "A"))
 # PAM numbers its clusters arbitrarily, so an override is a domain decision
 # written down (which cluster a paper calls A), not a fix. Read the cluster
@@ -143,9 +146,9 @@ OVERRIDES <- list()
 # It replaces OVERRIDES at K, so set one or the other. NULL matches nothing.
 REFERENCE <- NULL
 
-# EDIT: optionally, groups made of clusters at K, such as
+# EDIT: optionally, groups made of clusters at K, written as an extra column G<K>. For example:
 #   COLLAPSE <- list(Z = c("C", "D", "E"))
-# written as an extra column G<K>. Letters not named keep their own letter.
+# Letters not named keep their own letter.
 # NULL writes no group column. The letters are this render's: the lineage rule
 # chose them, so they need not be the clusters another analysis called C, D
 # and E. A COLLAPSE copied from one needs REFERENCE (or OVERRIDES at K) to
@@ -158,7 +161,7 @@ COLLAPSE <- NULL
 MIN_SIZE <- 20
 
 # EDIT: optionally, a numeric column of the clustered data whose median orders
-# the clusters for reading, such as
+# the clusters for reading. For example:
 #   ORDER_BY <- "lv_width"
 # At each K the tables and figures list the clusters by their median of it,
 # smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks
@@ -502,11 +505,11 @@ cat("Patients:", attr(D, "Size"), " Clustering variables:", toString(sid$vars), 
 
 ## Clustering over K
 
-PAM (partitioning around medoids), the default, chooses K patients as centers
-and assigns everyone to the nearest one, here by the SID distance itself. With
-`CLUSTER_METHOD = "hclust"` the job instead builds one complete-linkage tree of
-the distance and cuts it at each K. Either is deterministic given the
-distance, so this job needs no seed.
+PAM (partitioning around medoids), the default, picks K patients as centers,
+medoids, and puts everyone with the nearest, on the SID distance itself;
+`CLUSTER_METHOD = "hclust"` cuts one complete-linkage tree of the distance at
+each K instead. Either is deterministic given the distance, so this job needs
+no seed.
 
 ```{r}
 #| label: pam
@@ -555,15 +558,15 @@ sid_metrics$objective <- sid_metrics$objective / sid_metrics$objective[1]
 
 ## Choosing K
 
-The elbow is the PAM objective, each patient's distance to its medoid,
-relative to one cluster. With `CLUSTER_METHOD = "hclust"` it is the tree's
-height at K clusters instead, the widest cluster's diameter, relative to one
-cluster. It always falls as K grows; K is chosen where the
-fall levels off, which is read by eye and stated as a judgment. The average
-silhouette compares each patient's distance to its own cluster with its
-distance to the nearest other one: near 1 is well separated, near 0 is on a
-boundary. Its maximum is one suggestion, not a rule. Neither says whether
-the clusters mean anything clinically.
+The elbow is the PAM objective, the mean distance from each patient to its
+medoid (under `"hclust"`, the tree's height at K), relative to one cluster. It
+always falls as K grows; K is chosen where the fall levels off, which is read
+by eye and stated as a judgment. A patient's silhouette width compares its
+distance to its own cluster with its distance to the nearest other: near 1 is
+well separated, near 0 is on a boundary. The plot shows the mean of those
+widths at each K, and a mean near 0 can come from positive and negative widths
+offsetting each other. Its maximum is one suggestion, not a rule. Neither says
+whether the clusters mean anything clinically.
 
 ```{r}
 #| label: fig-metrics
@@ -728,16 +731,14 @@ A cluster that keeps its letter and most of its patients across several K
 is stable; one that forms and dissolves between neighboring K is not.
 
 **How to read the lineage table.** Each row follows one cluster letter across
-K. Letters are carried by lineage, so a row is the same cluster wherever it
-appears, and a blank cell is a K where it does not exist yet. A cell gives the
+K, and a blank cell is a K where it does not exist yet. A cell gives the
 cluster's patients at that K and where they go at the next: `120: 95% to C`
-means 120 patients, 95% of whom are together in one cluster at the next K,
-named C. About 90% or more to its own letter is a cluster carried forward
-intact; about 50 to 70% is a split, and a row that begins in the next column
-shows what formed. Read down, a column is the solution at that K; the last K
-drawn has no column, as there is no next K. The list under the table gives,
-for each cluster at the K it first appears, the clusters its patients came
-from.
+means 120 patients, 95% of whom are together in cluster C at the next K. About
+90% or more to its own letter is a cluster carried forward intact; about 50 to
+70% is a split, and a row that begins in the next column shows what formed.
+Read down, a column is the solution at that K; the last K drawn has no column,
+as there is no next K. The list under the table gives, for each new cluster,
+the clusters its patients came from.
 
 ```{r}
 #| label: tbl-lineage
