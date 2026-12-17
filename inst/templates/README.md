@@ -11,7 +11,7 @@ refuses to overwrite an existing job.
 |---|---|---|
 | `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) (in flight) | `00_datasets/` or `datasets/` |
 | `00_datasets/mi.qmd` | imputation after the study's vars pieces: mean fill (`imputed_mean`) or `M` chained-equations or random-forest draws (`imputed_mi`, stacked in `.imp`), outcome-informed and never imputing the outcome, registered after a draft is read (in flight) | `00_datasets/` or `datasets/` |
-| `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on | `20_distributions/` or `distributions/` |
+| `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on; `CASE_WEIGHT` weights every patient, as a matching weight does, and leaves the strata untested | `20_distributions/` or `distributions/` |
 | `20_distributions/hz.qmd` | multiphase parametric hazard fit | `20_distributions/` or `distributions/` |
 | `40_graphs/hp.qmd` | nomogram and hazard figures | `40_graphs/` or `graphs/` |
 | `40_graphs/hs-setup.qmd` | patient-level predictions and expected survival | `40_graphs/` or `graphs/` |
@@ -21,7 +21,7 @@ refuses to overwrite an existing job.
 | `30_analyses/cm-cox.qmd` | the Cox model on `match_set`: crude, matched (robust on the pair) and weighted hazard ratios, Kaplan-Meier curves and the proportional hazards check (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/cm-match.qmd` | the propensity match, 1:1 or 1:k (`RATIO`), and its weights, registered as the dataset `match_set` (in flight) | `30_analyses/` or `analyses/` |
 | `10_descriptive/dc-tables.qmd` | every `dc` template reads its cohort into `dc_data`. CORR Word tables and optional correlations: the statistician's formatted table, not the data check (that is `dc-eda`); its Exploration section tabulates a subset or a new grouping, ships switched off, and renders and saves nothing once turned on | `10_descriptive/` or `descriptive/` |
-| `10_descriptive/dc-gfup.qmd` | follow-up interval checks, potential follow-up and the goodness-of-follow-up figure, optionally summarized and drawn by a `GROUP` column | `10_descriptive/` or `descriptive/` |
+| `10_descriptive/dc-gfup.qmd` | follow-up interval checks, potential follow-up and the goodness-of-follow-up figure, optionally summarized and drawn by a `GROUP` column, and, when `ECHO_TIME` names an echo interval, an echo follow-up section | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-general.qmd` | general descriptive checks (base procedures); its Exploration section holds crosstabs and summaries by group for a subset, switched off and saved nowhere | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-stddiff.qmd` | balance table: standardized differences between two groups, unadjusted, matched and weighted | `10_descriptive/` or `descriptive/` |
 | `10_descriptive/dc-eda.qmd` | the whole EDA report: overview, follow-up, then the continuous, percent and count sections, each with its table; the data check the SAS ODS tables were. Its Exploration section draws a subset's pages, switched off and saved nowhere | `10_descriptive/` or `descriptive/` |
@@ -355,11 +355,13 @@ its result file in the set's estimates folder has a new time stamp.
 has a table of which to use when: the Render button or `render_job()` for a
 short report, `run_job()` for a long one, and `submit_job()` for a runner.
 
-**A job scaffolded before its runner shipped has no runner, and nothing adds one
-for it.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
-their templates, and `hm`'s in 1.7.0. `add_job()` refuses to overwrite the
-existing job and `upgrade_job()` does not add files, so copy the runner by hand,
-from the study's folder for that job:
+**A job scaffolded before its runner shipped has no runner; `upgrade_job()` adds
+one.** The `bh`, `bl`, `br` and `bc` runners first shipped in 1.2.4, after
+their templates, and `hm`'s in 1.7.0. Since 1.7.4, `upgrade_job()` on such a job
+writes the template's runner beside it, as `add_job()` would, with `SUBJECT` and
+`TYPE` set; its report's Runner section says so; work its `EDIT:` markers as for a
+new runner. With an install older than 1.7.4, which adds no runner, and as `add_job()`
+refuses to overwrite the job, copy the runner by hand, from the study's folder for that job:
 
 ```r
 file.copy(system.file("runners", "hm-runner.R", package = "hvtiRtemplates"),

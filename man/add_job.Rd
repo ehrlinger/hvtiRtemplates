@@ -100,6 +100,13 @@ death-hazard set and a death random-forest-survival set both begin from the
 same life table, so keyed on the subject alone both would be written to one
 filename.
 
+The job carries a stamp, an HTML comment under its front matter naming
+the template, the package version and a hash of the template's text, with
+the commit the package was installed from on the line below (\code{unknown} for an
+install not from GitHub, such as a local source, a tarball or a package
+repository). \code{\link[=upgrade_job]{upgrade_job()}} finds the text the job was copied
+from by it, so leave both lines in place.
+
 Scaffolding also installs the study's Quarto provenance hooks. Existing
 pre-render and post-render commands and unrelated project settings are
 preserved, while the provenance publisher is kept last. Repeated calls are
@@ -113,7 +120,7 @@ runs the covariate selection the report prints. The runner is named
 \verb{<prefix>[.<qualifier>].<subject>.<type>.runner.R}, gets the same \code{SUBJECT} and
 \code{TYPE} substitution, and is refused, like the job, if it already
 exists. Its study choices carry \verb{EDIT:} markers for the author to
-work.
+work. It is stamped as the job is, on two R comment lines at its top.
 
 \strong{Names before 2026-10.} Jobs were named
 \verb{<subject>-<type>-<prefix>[-<qualifier>].qmd} until 2026-10. They keep
