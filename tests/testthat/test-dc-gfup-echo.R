@@ -548,7 +548,7 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
   run <- function(close_date) {
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                         echo_data = fx$e, CLOSE_DATE = close_date))
+                         echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -664,7 +664,7 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   fp <- echo_panels(fx, "reop")
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                       echo_data = fx$e, CLOSE_DATE = NULL))
+                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
