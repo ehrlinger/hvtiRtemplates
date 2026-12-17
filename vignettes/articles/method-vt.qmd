@@ -228,15 +228,15 @@ high. `impute.ood` grows, on one arm, a forest for each eligibility variable tha
 calibrated against the arm's own out-of-bag misses; a patient whose values the arm never sees together scores high
 even when each value alone is common, and a missing value is left out. `outpro` (varPro's `outpro()`) averages the
 distance to a patient's nearest patients in the arm, every variable standardized by the arm's spread; it needs every
-value, so a missing one stops the job. For a variable of three or more levels, a level the arm never shows loses its
-own column, which is constant in the arm, but a patient with it still differs on the other levels' columns, so the
-score can move; a two-level variable has one column, so a level the arm never shows drops the variable out entirely,
-and `outpro` has no flag for an unseen level, which `impute.ood` scores and the table of values outside the arm's
-range lists. The isolation forest and `impute.ood` score the arm's own patients cross-fitted in five folds, or as many
-as the arm has patients if fewer, each by a forest grown on the others, and a judged patient is dealt a fold and
-scored the same way. An isolation forest isolates a patient it was grown on more easily, so an in-sample line would
-sit too high. Each of the three needs at least 3 patients in an arm. Each line is the method's `*_CUTOFF`, a quantile
-of the arm's own scores.
+value, so a missing one stops the job. A patient with a level the arm never shows moves the score only through that
+variable's columns that vary in the arm. When the arm shows only one of the variable's levels, every one of its
+columns is constant there and the variable drops out entirely; that always happens to a two-level variable with an
+unseen level, which has one column, and can happen with three or more levels. `outpro` has no flag for an unseen
+level, which `impute.ood` scores and the table of values outside the arm's range lists. The isolation forest and
+`impute.ood` score the arm's own patients cross-fitted in five folds, or as many as the arm has patients if fewer,
+each by a forest grown on the others, and a judged patient is dealt a fold and scored the same way. An isolation
+forest isolates a patient it was grown on more easily, so an in-sample line would sit too high. Each of the three
+needs at least 3 patients in an arm. Each line is the method's `*_CUTOFF`, a quantile of the arm's own scores.
 
 **One extreme value can hide in the distance,** which folds every eligibility variable into one number. Eligible
 patients with a value the arm never shows are counted for review; such a value is often a data error or a unit mix-up.
@@ -345,7 +345,9 @@ the forests predict, not what would have happened.
 4. In `vt-survival_fit`, the Kaplan-Meier at `HORIZON`: patients at risk in both arms.
 5. Events per feature in each arm, then each forest's C-index interval and its calibration fifths.
 6. Observed against expected: O/E near 1 for each forest on its own arm, read beside its calibration fifths, since
-   O/E is agreement in aggregate and subgroup errors can cancel; then the cross-arm cells.
+   O/E is agreement in aggregate and subgroup errors can cancel, and since the two count different patients over
+   different times (the fifths every training patient with an out-of-bag prediction, at `HORIZON`; O/E patients in
+   distribution, to `TAU`); then the cross-arm cells.
 7. In `vt-survival_explain`, the components figure, then the contrast and the ranking.
 8. The eligibility rules table and the distance figure: a contrast that holds across rules and away from the line.
 9. The overall difference beside a `ps_rmst()` you run yourself, before any stratum, beta or "might benefit" count.

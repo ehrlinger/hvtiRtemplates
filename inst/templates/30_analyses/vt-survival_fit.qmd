@@ -886,7 +886,10 @@ these rules:
   that never saw those outcomes, avoid that reuse.
 - **Against its own arm it is out of bag, and its p-value is approximate.** The arm's other patients grew the
   trees, so read the cell, marked `tested, out of bag`, as a calibration check. O/E near 1 is agreement in
-  aggregate: errors in subgroups can cancel, so read it beside the calibration fifths above.
+  aggregate: errors in subgroups can cancel, so read it beside the calibration fifths above. Those count other
+  patients over another time: every training patient with an out-of-bag prediction, at `HORIZON`, where this
+  cell counts patients in distribution, followed to `TAU`, so the two can differ by cohort or time window even
+  when no subgroup errors cancel.
 - **Patients in distribution only**: an out-of-distribution patient's other-arm prediction is an extrapolation.
 - **The forest's own uncertainty is not in the test.** E is treated as fixed.
 - **Follow-up stops at `TAU`.** Deaths and expectations are both counted to `TAU` and no further, and the

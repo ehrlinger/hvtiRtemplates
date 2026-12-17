@@ -387,11 +387,12 @@ value out of the score, and each flag's reason names the variables the score is 
 averages the distance over a patient's nearest patients in the arm, every variable standardized by the arm's
 spread, with its line at `OUTPRO_CUTOFF`. It needs every value, so a patient missing one stops the job; read a
 completed imputation for it. A column that never varies within an arm drops out of that arm's outpro distance.
-For a variable of three or more levels, a level the arm never shows loses its own column, though a patient
-with it still differs on the other levels' columns, so the score can move; a two-level variable has one
-column, so a level the arm never shows drops the variable out entirely. outpro has no flag for an unseen
-level; impute.ood scores one, and the table of eligible patients outside the arm's range lists them. The
-method article compares the methods and their cutoffs.
+A patient with a level the arm never shows moves the score only through that variable's columns that vary in
+the arm. When the arm shows only one of the variable's levels, every one of its columns is constant there and
+the variable drops out entirely; that always happens to a two-level variable with an unseen level, which has
+one column, and can happen with three or more levels. outpro has no flag for an unseen level; impute.ood
+scores one, and the table of eligible patients outside the arm's range lists them. The method article compares
+the methods and their cutoffs.
 
 Patients are **flagged, not dropped**. The flags are saved in this job's set, and
 the outcome jobs that read it carry them, so a report can show the effect with and
