@@ -46,6 +46,18 @@ mm_fit <- function(covariance, model = "  model ln_grad = in_t ln_t iv_echo age 
   c(head, "  class ccfid;", model, covariance, "run;")
 }
 
+test_that("a fit that names its time in REPEATED gets no confirm marker on TIME", {
+  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated iv_echo / type=ar(1) sub=ccfid;")))
+  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
+  expect_false(any(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
+  expect_false(any(grepl("needs confirming", out$report, fixed = TRUE)))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("a REPEATED type=cs job fills the subject, the logged response, the time terms and the structure", {
   out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated / type=cs sub=ccfid;")))
   env <- mm_choices(out$job)
@@ -79,13 +91,6 @@ test_that("a covariate entered raw and transformed is filled as TIME only behind
   expect_identical(mm_choices(out$job)$TIME_TERMS, c("bsa", "log(bsa)"))
   expect_identical(mm_choices(out$job)$PREDICTORS, "iv_echo")
   expect_true(all(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
-})
-
-test_that("a fit that names its time in REPEATED gets no confirm marker on TIME", {
-  out <- mm_migrate(c("* A synthetic mm job;", mm_data, mm_fit("  repeated iv_echo / type=ar(1) sub=ccfid;")))
-  expect_identical(mm_choices(out$job)$TIME, "iv_echo")
-  expect_false(any(c("TIME", "TIME_TERMS", "PREDICTORS") %in% mm_held(out$job)))
-  expect_false(any(grepl("needs confirming", out$report, fixed = TRUE)))
 })
 
 test_that("the time terms are formulas the template can fit", {

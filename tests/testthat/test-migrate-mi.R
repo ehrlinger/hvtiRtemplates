@@ -53,6 +53,19 @@ fcs_job <- function(...) {
              "    var age female bmi hx_chf iv_opyrs;", ...)
 }
 
+test_that("a job with no PROC MI step is refused", {
+  root <- migration_study_fixture()
+  path <- file.path(root, "datasets", "mult_imput.sas")
+  writeLines(c("data built; set built;", "run;"), path)
+  expect_error(suppressMessages(migrate_job(path, "study", "imputation", prefix = "mi", root = root)),
+               "requires a PROC MI step")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("an FCS step in %mult_imput fills the data, the columns and the method", {
   out <- mi_migrate(fcs_job())
   env <- mi_values(out)
@@ -287,12 +300,4 @@ test_that("a seed from a macro default, a %IF in the step, or an absent VAR colu
   # A VAR column the dataset lacks is named beside PREDICTORS too.
   out <- mi_migrate(mult_imput("    fcs;", "    var age female lvef_x;"))
   expect_true(any(grepl("lvef_x", mi_region(out$job, "mi-predictors"), fixed = TRUE)))
-})
-
-test_that("a job with no PROC MI step is refused", {
-  root <- migration_study_fixture()
-  path <- file.path(root, "datasets", "mult_imput.sas")
-  writeLines(c("data built; set built;", "run;"), path)
-  expect_error(suppressMessages(migrate_job(path, "study", "imputation", prefix = "mi", root = root)),
-               "requires a PROC MI step")
 })

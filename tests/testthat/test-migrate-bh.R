@@ -62,6 +62,16 @@ bh_migrated <- function(out, note, info = NULL) {
   testthat::expect_true(any(grepl(note, bh_model_note(out), fixed = TRUE)), info = info)
 }
 
+test_that("without the translator the screen is migrated and the candidates are not listed", {
+  local_mocked_bindings(.hz_translator = function() NULL)
+  bh_migrated(bh_migrate(bh_job()), "needs TemporalHazard 1.3.1")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("a %HAZBOOT call fills the runner's screen and the report's EXPECT_BOOT, and %HMMODEL is listed", {
   skip_if_not(!is.null(.hz_translator()))
   out <- bh_migrate(bh_job())
@@ -188,11 +198,6 @@ test_that("a study's own copy of %HAZBOOT, or a variant of the library's, is lef
   variant <- "%inc '/programs/apps/sas/macro.library/bootstrap.hazard_tvc.sas';"
   bh_refused(bh_migrate(bh_job(call, include = variant)), "defines %HAZBOOT itself")
   bh_refused(bh_migrate(bh_job(call, include = "%inc '/studies/x/bootstrap.hazard.sas';")), "defines %HAZBOOT itself")
-})
-
-test_that("without the translator the screen is migrated and the candidates are not listed", {
-  local_mocked_bindings(.hz_translator = function() NULL)
-  bh_migrated(bh_migrate(bh_job()), "needs TemporalHazard 1.3.1")
 })
 
 test_that("DATALINES are withheld and marked in the report's region", {

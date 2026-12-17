@@ -48,6 +48,26 @@ test_that("hand-written cases: inserts at one place, delete against edit, adjace
   expect_identical(nrow(merge3("x", character(), "y")$conflicts), 1L)
 })
 
+test_that("repeated lines: a delete at the end and an insert at the start both land", {
+  m <- merge3(c("a", "a"), c("a", "a", "a"), c("b", "a", "a", "a"))
+  expect_identical(m$lines, c("b", "a", "a"))
+  expect_identical(nrow(m$conflicts), 0L)
+})
+
+test_that("identical lines are indistinguishable: each side deleting one of a run reads as one deletion", {
+  # A limit of every line-based diff3, git's included, written down so a change
+  # to it is noticed. Each side deletes one `x` of three; the merge sees the
+  # same deletion twice and keeps two. See the design's decision 6.
+  m <- merge3(c("a", "x", "x", "z"), c("a", "x", "x", "x", "z"), c("a", "x", "x", "z"))
+  expect_identical(m$lines, c("a", "x", "x", "z"))
+  expect_identical(nrow(m$conflicts), 0L)
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("the merge obeys diff3's laws over generated texts", {
   withr::local_seed(20261022)
   alphabet <- c(letters[1:6], "", "```")
@@ -83,12 +103,6 @@ test_that("the merge obeys diff3's laws over generated texts", {
   }
 })
 
-test_that("repeated lines: a delete at the end and an insert at the start both land", {
-  m <- merge3(c("a", "a"), c("a", "a", "a"), c("b", "a", "a", "a"))
-  expect_identical(m$lines, c("b", "a", "a"))
-  expect_identical(nrow(m$conflicts), 0L)
-})
-
 test_that("edits with known provenance, separated by an untouched line, merge to the expected text", {
   # Tested against the edits themselves, not by re-diffing the result against
   # base: repeated lines let a fresh diff align one result as different hunks.
@@ -118,13 +132,4 @@ test_that("edits with known provenance, separated by an untouched line, merge to
     expect_identical(nrow(m$conflicts), 0L, info = paste("case", case))
     expect_identical(m$lines, apply_edits(c("job", "template")), info = paste("case", case))
   }
-})
-
-test_that("identical lines are indistinguishable: each side deleting one of a run reads as one deletion", {
-  # A limit of every line-based diff3, git's included, written down so a change
-  # to it is noticed. Each side deletes one `x` of three; the merge sees the
-  # same deletion twice and keeps two. See the design's decision 6.
-  m <- merge3(c("a", "x", "x", "z"), c("a", "x", "x", "x", "z"), c("a", "x", "x", "z"))
-  expect_identical(m$lines, c("a", "x", "x", "z"))
-  expect_identical(nrow(m$conflicts), 0L)
 })

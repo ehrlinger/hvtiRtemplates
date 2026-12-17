@@ -38,23 +38,6 @@ test_that("the data chunk keeps the model's columns and drops rows with no respo
   expect_true(any(grepl("Text predictors converted to factors: grp", out, fixed = TRUE)))
 })
 
-test_that("FACTORS fits a numeric code as a category, and names a non-predictor it is given", {
-  nb_skip_unless_stack()
-  root <- nb_study()
-  env <- nb_env(root)
-  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "female")))
-  expect_true(is.factor(env$d$female))
-  expect_true(is.numeric(env$d$age))
-  expect_true(any(grepl("Predictors fitted as categories (FACTORS): female", out, fixed = TRUE)))
-  env <- nb_env(root)
-  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
-                                                nb_choices(FACTORS = c("female", "lvef")))),
-               "FACTORS names a column that is not a predictor: lvef", fixed = TRUE)
-  env <- nb_env(root)
-  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "grp"))),
-               NA)
-})
-
 test_that("FACTORS refuses a date column, naming it", {
   nb_skip_unless_stack()
   data <- nb_data()
@@ -70,31 +53,6 @@ test_that("FACTORS refuses a date column, naming it", {
   env <- nb_env(root)
   expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "dt_op"))),
                "FACTORS is for numeric codes; not a number: dt_op", fixed = TRUE)
-})
-
-# Missing predictors are filled once, before the fit, on each patient's first visit.
-
-test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
-  nb_skip_unless_stack()
-  data <- nb_data_missing()
-  root <- nb_study(data)
-  run <- function() {
-    env <- nb_env(root)
-    out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices()))
-    list(env = env, out = out)
-  }
-  a <- run()
-  b <- run()
-  d <- a$env$d
-  expect_false(anyNA(d[c("age", "female")]))
-  expect_identical(d, b$env$d)
-  # Each patient keeps one value: the imputed one on every visit of an imputed patient.
-  expect_true(all(tapply(d$age, d$ccfid, function(x) length(unique(x)) == 1L)))
-  kept <- !data$ccfid %in% unique(data$ccfid)[1:5]
-  expect_equal(d$age[kept], data$age[kept])
-  expect_true(any(grepl("filled once by randomForestSRC::impute() (seed 7), for 5 of 40 patients: age 4, female 1",
-                        a$out, fixed = TRUE)))
-  expect_identical(a$env$.imputed_counts$predictor, c("age", "female"))
 })
 
 test_that("a patient with no predictor value is left out, and the others' values stay with their patient", {
@@ -164,6 +122,319 @@ test_that("a date predictor is imputed as a number and stays a date; an all-miss
   expect_identical(env$.imputed_counts$predictor, c("age", "female", "dt_surg"))
 })
 
+test_that("KEY defaults to ID and TIME, so a duplicated visit stops the read", {
+  nb_skip_unless_stack()
+  data <- nb_data()
+  data <- rbind(data, data[1, ])
+  root <- nb_study(data)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices())), "unique")
+})
+
+test_that("the default predictors leave out every KEY column", {
+  nb_skip_unless_stack()
+  data <- nb_data()
+  data$visit <- stats::ave(data$iv_echo, data$ccfid, FUN = seq_along)
+  root <- nb_study(data)
+  env <- nb_env(root)
+  utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(KEY = c("ccfid", "iv_echo", "visit"))))
+  expect_identical(sort(env$.predictors), sort(c("age", "female", "grp")))
+})
+
+test_that("the setup chunk passes when both packages meet their floors", {
+  nb_skip_unless_stack()
+  expect_no_error(nb_mocked_setup("neither", "0.0.0", template = "nb.boostmtree_fit"))
+})
+
+test_that("boostmtree older than 2.0.13 is refused with the fork's install line", {
+  nb_skip_unless_stack()
+  expect_error(nb_mocked_setup("boostmtree", "2.0.12", template = "nb.boostmtree_fit"), "ref = \"v2.0.15-ccf\"", fixed = TRUE)
+})
+
+test_that("ggBoostedTrees older than 0.10.3 is refused with its install line", {
+  nb_skip_unless_stack()
+  expect_error(nb_mocked_setup("ggBoostedTrees", "0.10.2", template = "nb.boostmtree_fit"),
+               "remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.3\")", fixed = TRUE)
+})
+
+test_that("a WHERE on the patient identifier stops before anything is fitted or saved", {
+  nb_skip_unless_stack()
+  # The data contract refuses it (#219):
+  # a WHERE is saved verbatim in the lineage, so an identifier filter would be too.
+  data <- nb_data(id = "MRN")
+  root <- nb_study(data)
+  expect_error(nb_fit_in(root, choices = nb_choices(WHERE = quote(MRN != 4730000001))),
+               class = "hvti_where_identifier")
+  expect_length(list.files(hvtiRutilities::study_dir("estimates", root), recursive = TRUE), 0L)
+})
+
+test_that("the saved fit carries the selection in its lineage", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  saved <- readRDS(nb_bundle_path(root))
+  sel <- attr(saved, "hvti_provenance")$selection
+  expect_identical(sel$id, "ccfid")
+  expect_identical(sel$key, c("ccfid", "iv_echo"))
+})
+test_that("the fit chunk refuses to start an uncached fit interactively, and names run_job()", {
+  nb_skip_unless_stack()
+  withr::local_options(rlang_interactive = TRUE, hvtiRtemplates.allow_interactive_fit = NULL)
+  withr::local_envvar(HVTI_ALLOW_LONG_FIT = NA)
+  env <- nb_env(nb_study())
+  env$guard_long_fit <- hvtiRtemplates::guard_long_fit
+  # Past 100 iterations: at M <= 100 the template lets a smoke test through (#795). It stops before fitting.
+  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
+                                                nb_choices(M = 101))),
+               "run_job(", fixed = TRUE)
+})
+
+test_that("the nb-boostmtree_fit fit chunk guards memory before cache_fit()", {
+  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
+  guards <- grep("guard_memory(", tpl, fixed = TRUE)
+  cache <- grep("cache_fit(", tpl, fixed = TRUE)
+  # One for the fit, one for the sensitivity grid, each ahead of the fits it guards.
+  expect_length(guards, 2L)
+  fit <- guards[[1L]]
+  expect_lt(fit, min(cache[cache > fit]))
+  # Not inside an if (): a cached rerender must still record the check run_job() waits for.
+  expect_match(tpl[fit], "^hvtiRtemplates::guard_memory\\(")
+  # The refusal names the counts the estimate was made from (spec section 5.2).
+  expect_match(paste(tpl[fit:(fit + 3L)], collapse = " "), "patients.*visits", perl = TRUE)
+  # The grid fits through .at_cell(i, fit = TRUE), not a literal cache_fit( call; require that call to be found,
+  # so a guard moved after it fails here rather than comparing against min(integer(0)) = Inf.
+  sens <- grep("label: sensitivity", tpl, fixed = TRUE)
+  expect_length(sens, 1L)
+  grid_fit <- grep(".at_cell(i, fit = TRUE)", tpl, fixed = TRUE)
+  expect_length(grid_fit, 1L)
+  expect_gt(guards[[2L]], sens)
+  expect_lt(guards[[2L]], grid_fit)
+})
+
+test_that("the saved lineage and the report provenance record the same tuning choices", {
+  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
+  # Each analysis = list(...) block, whole: its lines up to the one that closes its parentheses.
+  at <- grep("analysis = list(response = .response", tpl, fixed = TRUE)
+  expect_length(at, 2L)
+  count <- function(x, ch) lengths(regmatches(x, gregexpr(ch, x, fixed = TRUE)))
+  depth <- function(x) count(x, "(") - count(x, ")")
+  block <- function(i) {
+    j <- i
+    while (sum(depth(sub("^.*analysis = ", "", tpl[i:j]))) > 0L) j <- j + 1L
+    paste(trimws(tpl[i:j]), collapse = " ")
+  }
+  blocks <- vapply(at, block, "")
+  expect_identical(blocks[[1L]], blocks[[2L]])
+  expect_match(blocks[[1L]], 'mtry = if (is.null(MTRY)) "all" else MTRY', fixed = TRUE)
+  expect_match(blocks[[1L]], 'factors = if (length(FACTORS)) FACTORS else "none")', fixed = TRUE)
+})
+
+test_that("N_KNOTS at or above the number of visit times stops before anything is fitted", {
+  nb_skip_unless_stack()
+  d <- nb_data()
+  # Scheduled visits: each patient's k-th visit at time k - 1, so six distinct times in all.
+  d$iv_echo <- stats::ave(d$iv_echo, d$ccfid, FUN = seq_along) - 1
+  env <- nb_env(nb_study(d))
+  env$boostmtree <- function(...) stop("fitted")
+  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
+                                                nb_choices(N_KNOTS = 6))),
+               "N_KNOTS (6) must be below the number of distinct visit times (6)", fixed = TRUE)
+})
+
+test_that("SENSITIVITY refits over NU and K, reuses this fit for its own cell, and a re-render loads the grid", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  local_child_chunks()
+  root <- nb_study()
+  labels <- c("setup", "edit-study-choices", "tbl-data", "fit", "tbl-fit-summary", "sensitivity")
+  choices <- nb_choices(M = 4, SENSITIVITY = TRUE)
+  env <- nb_env(root)
+  out <- paste(utils::capture.output(nb_fit_run(labels, env, choices)), collapse = "\n")
+  s <- env$sensitivity
+  expect_identical(nrow(s), 6L)
+  expect_setequal(paste(s$nu, s$k), paste(rep(c(0.01, 0.05), 3L), rep(c(3, 5, 8), each = 2L)))
+  # M scaled to hold M * NU: 4 * 0.05 / 0.01 is 20, not the 21 floating point would give.
+  expect_identical(s$m[s$nu == 0.01], rep(20L, 3L))
+  expect_identical(s$m[s$nu == 0.05], rep(4L, 3L))
+  # This job's own cell is the fit above, not a refit, so its change is exactly zero.
+  expect_identical(s$change[s$nu == 0.05 & s$k == 5], 0)
+  expect_identical(s$best_m[s$nu == 0.05 & s$k == 5], as.integer(env$fit$m.opt))
+  set_dir <- file.path(hvtiRutilities::study_dir("estimates", root), "lvef-boost")
+  expect_length(list.files(set_dir, "^nb-boostmtree_fit-sensitivity-.*\\.rds$"), 5L)
+  expect_match(out, "Sensitivity to NU and K", fixed = TRUE)
+  expect_match(out, "moves by at most", fixed = TRUE)
+  # A re-render loads every cell from its cache, unchanged.
+  env2 <- nb_env(root)
+  utils::capture.output(nb_fit_run(labels, env2, choices))
+  expect_identical(env2$sensitivity, s)
+})
+
+test_that("every fit-side report chunk draws for every family, from a fresh fit and from the cache", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  labels <- c("setup", "edit-study-choices", "tbl-data", "fit", "tbl-fit", "tbl-fit-summary", "fit-checks", "fig-error",
+              "fig-path", "fig-calibration", "sensitivity", "tbl-versions", "save")
+  components <- list(continuous = "lvef", binary = "lvef_bin = 1 against 0",
+                     ordinal = c("lvef_ord threshold 1", "lvef_ord threshold 2"),
+                     nominal = c("lvef_nom = low against high", "lvef_nom = mid against high"))
+  for (family in names(nb_families)) {
+    root <- nb_study(nb_family_data())
+    choices <- nb_choices(RESPONSE = nb_families[[family]], FAMILY = family, PREDICTORS = c("age", "female", "grp"))
+    for (pass in 1:2) {
+      env <- nb_env(root)
+      utils::capture.output(nb_fit_run(labels, env, choices))
+      for (p in c("p_error", "p_path", "p_calibration")) {
+        expect_s3_class(env[[p]], "ggplot")
+        expect_no_error(ggplot2::ggplot_build(env[[p]]))
+      }
+      expect_identical(env$fit_summary$component, components[[family]], info = family)
+      expect_identical(env$fit_checks$component, components[[family]], info = family)
+      expect_null(env$sensitivity)
+      expect_length(nb_files_holding(root, unique(nb_family_data()$ccfid)), 0L)
+    }
+  }
+})
+
+test_that("the fit saves the bundle, with lineage on the outer list only", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  bundle <- readRDS(nb_bundle_path(root))
+  expect_identical(names(bundle), c("fit", "refits", "versions", "k_shadow", "seed"))
+  expect_s3_class(bundle$fit, "boostmtree")
+  expect_s3_class(bundle$fit, "grow")
+  expect_identical(bundle$refits, list())
+  expect_identical(bundle$k_shadow, 5)
+  expect_identical(bundle$seed, 7)
+  lineage <- attr(bundle, "hvti_provenance")
+  expect_true(hvtiRtemplates:::.complete_lineage_shape(lineage))
+  expect_gt(length(lineage$data), 0L)
+  expect_identical(lineage$analysis$k_shadow, 5)
+  expect_identical(lineage$analysis$n_refits, 0)
+  expect_null(attr(bundle$fit, "hvti_provenance"))
+  # The removed nb-boostmtree template's handoff name is never written.
+  expect_false(file.exists(file.path(nb_set_dir(root), "nb-boostmtree.rds")))
+  expect_false(file.exists(file.path(nb_set_dir(root), "nb-boostmtree-fit.rds")))
+})
+
+test_that("the bundle records the versions the fit was grown with", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  versions <- readRDS(nb_bundle_path(root))$versions
+  expect_identical(names(versions), c("boostmtree", "randomForestSRC", "ggBoostedTrees"))
+  expect_identical(unname(versions), vapply(names(versions), function(p) format(utils::packageVersion(p)), "",
+                                            USE.NAMES = FALSE))
+})
+
+test_that("a fit cached under another randomForestSRC is stale, so the recorded version is the one it was grown with", {
+  nb_skip_unless_stack()
+  root <- nb_fit_copy()
+  real <- utils::packageVersion
+  testthat::local_mocked_bindings(
+    packageVersion = function(p, ...) if (identical(p, "randomForestSRC")) package_version("0.0.1") else real(p, ...),
+    .package = "utils"
+  )
+  expect_error(nb_fit_in(root), "randomForestSRC", class = "hvtiRutilities_stale_cache")
+})
+
+test_that("the report provenance carries the versions and the shadow and refit choices", {
+  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
+  prov <- grep("label: provenance", tpl, fixed = TRUE)
+  expect_true(any(grepl("versions = as.list(.versions)", tpl[prov:length(tpl)], fixed = TRUE)))
+  expect_true(any(grepl("k_shadow = K_SHADOW, n_refits = N_REFITS", tpl[prov:length(tpl)], fixed = TRUE)))
+})
+
+test_that("nb-boostmtree_fit scaffolds and renders end to end, and the page holds no MRN", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  testthat::skip_if_not_installed("quarto")
+  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
+  data <- nb_data(id = "MRN")
+  root <- nb_study(data)
+  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
+  nb_set_choice(job, "^RESPONSE <- ", "RESPONSE <- \"lvef\"")
+  nb_set_choice(job, "^M  <- ", "M  <- 5")
+  nb_set_choice(job, "^MTRY <- ", "MTRY <- 2L")
+  nb_set_choice(job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
+  log <- nb_render(job)
+  html <- sub("[.]qmd$", ".html", job)
+  expect_true(file.exists(html))
+  expect_true(file.exists(nb_bundle_path(root)))
+  bytes <- nb_file_bytes(html)
+  expect_false(any(vapply(unique(data$MRN), function(v) nb_bytes_hold(bytes, v), logical(1L))))
+  page <- rawToChar(bytes)
+  banner <- "callout-title-container[^>]*>\\s*(<span[^>]*>[^<]*</span>)?\\s*DRAFT (--|–|&ndash;) this job is unfinished\\s*<"
+  expect_match(page, banner, useBytes = TRUE)
+  payload <- hvtiRtemplates:::.extract_provenance(page)
+  expect_identical(payload$analysis$response, "lvef")
+  expect_equal(payload$analysis$mtry, 2)
+  expect_equal(payload$analysis$k_shadow, 5)
+  expect_equal(payload$analysis$n_refits, 0)
+  expect_identical(payload$versions$boostmtree, format(utils::packageVersion("boostmtree")))
+  expect_identical(payload$cohort$n_patients, length(unique(data$MRN)))
+  prog <- yaml::read_yaml(sub("[.]qmd$", ".run.progress", job))
+  expect_true("fit" %in% vapply(prog$done, `[[`, "", "stage"))
+  expect_true(any(grepl("iteration 5/5", log, fixed = TRUE)))
+  expect_false(grepl("iteration [0-9]+/[0-9]+", page))
+})
+
+test_that("a failed render fails nb_render() with the error the job raised (#493)", {
+  skip_on_cran()
+  nb_skip_unless_stack()
+  testthat::skip_if_not_installed("quarto")
+  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
+  root <- nb_study()
+  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
+  # The failure is forced in the scaffolded job, never in the template.
+  nb_set_choice(job, "^N_REFITS <- ", "N_REFITS <- 0; stop(\"boom 493\")")
+  expect_failure(nb_render(job), "boom 493")
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("FACTORS fits a numeric code as a category, and names a non-predictor it is given", {
+  nb_skip_unless_stack()
+  root <- nb_study()
+  env <- nb_env(root)
+  out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "female")))
+  expect_true(is.factor(env$d$female))
+  expect_true(is.numeric(env$d$age))
+  expect_true(any(grepl("Predictors fitted as categories (FACTORS): female", out, fixed = TRUE)))
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
+                                                nb_choices(FACTORS = c("female", "lvef")))),
+               "FACTORS names a column that is not a predictor: lvef", fixed = TRUE)
+  env <- nb_env(root)
+  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(FACTORS = "grp"))),
+               NA)
+})
+
+# Missing predictors are filled once, before the fit, on each patient's first visit.
+
+test_that("missing predictors are filled once per patient, seeded, and observed values are kept", {
+  nb_skip_unless_stack()
+  data <- nb_data_missing()
+  root <- nb_study(data)
+  run <- function() {
+    env <- nb_env(root)
+    out <- utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices()))
+    list(env = env, out = out)
+  }
+  a <- run()
+  b <- run()
+  d <- a$env$d
+  expect_false(anyNA(d[c("age", "female")]))
+  expect_identical(d, b$env$d)
+  # Each patient keeps one value: the imputed one on every visit of an imputed patient.
+  expect_true(all(tapply(d$age, d$ccfid, function(x) length(unique(x)) == 1L)))
+  kept <- !data$ccfid %in% unique(data$ccfid)[1:5]
+  expect_equal(d$age[kept], data$age[kept])
+  expect_true(any(grepl("filled once by randomForestSRC::impute() (seed 7), for 5 of 40 patients: age 4, female 1",
+                        a$out, fixed = TRUE)))
+  expect_identical(a$env$.imputed_counts$predictor, c("age", "female"))
+})
+
 test_that("IMPUTATION fits one completed dataset of stacked imputations", {
   nb_skip_unless_stack()
   data <- nb_data()
@@ -180,15 +451,6 @@ test_that("IMPUTATION fits one completed dataset of stacked imputations", {
   expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
                                                 nb_choices(IMPUTATION = ".imp", IMPUTATION_USE = 3))),
                "IMPUTATION_USE = 3 is not an imputation")
-})
-
-test_that("KEY defaults to ID and TIME, so a duplicated visit stops the read", {
-  nb_skip_unless_stack()
-  data <- nb_data()
-  data <- rbind(data, data[1, ])
-  root <- nb_study(data)
-  env <- nb_env(root)
-  expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices())), "unique")
 })
 
 test_that("the ID and TIME cannot be predictors, nor the ID the response", {
@@ -238,16 +500,6 @@ test_that("no identifier column can be the response or the visit time, whatever 
   expect_length(nb_files_holding(root, unique(data$ccfid)), 0L)
 })
 
-test_that("the default predictors leave out every KEY column", {
-  nb_skip_unless_stack()
-  data <- nb_data()
-  data$visit <- stats::ave(data$iv_echo, data$ccfid, FUN = seq_along)
-  root <- nb_study(data)
-  env <- nb_env(root)
-  utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env, nb_choices(KEY = c("ccfid", "iv_echo", "visit"))))
-  expect_identical(sort(env$.predictors), sort(c("age", "female", "grp")))
-})
-
 test_that("named PREDICTORS may hold no identifier or KEY column, and no name twice", {
   nb_skip_unless_stack()
   root <- nb_study(nb_randid_data())
@@ -274,22 +526,6 @@ test_that("TIME and RESPONSE resolve against the data ignoring case", {
   expect_error(utils::capture.output(nb_fit_run(c("edit-study-choices", "tbl-data"), env,
                                                 nb_choices(TIME = "IV_ECHO", PREDICTORS = c("age", "IV_ECHO")))),
                "identifier, a KEY column or the visit time")
-})
-
-test_that("the setup chunk passes when both packages meet their floors", {
-  nb_skip_unless_stack()
-  expect_no_error(nb_mocked_setup("neither", "0.0.0", template = "nb.boostmtree_fit"))
-})
-
-test_that("boostmtree older than 2.0.13 is refused with the fork's install line", {
-  nb_skip_unless_stack()
-  expect_error(nb_mocked_setup("boostmtree", "2.0.12", template = "nb.boostmtree_fit"), "ref = \"v2.0.15-ccf\"", fixed = TRUE)
-})
-
-test_that("ggBoostedTrees older than 0.10.3 is refused with its install line", {
-  nb_skip_unless_stack()
-  expect_error(nb_mocked_setup("ggBoostedTrees", "0.10.2", template = "nb.boostmtree_fit"),
-               "remotes::install_github(\"ehrlinger/ggBoostedTrees@v0.10.3\")", fixed = TRUE)
 })
 
 test_that("the fit groups visits by the study-keyed digest, never the ID", {
@@ -332,26 +568,6 @@ test_that("no saved file holds an MRN, run in globalenv or outside it", {
     saveRDS(env$job_data$data, control)
     expect_true(nb_bytes_hold(nb_file_bytes(control), mrns[[1L]]))
   }
-})
-
-test_that("a WHERE on the patient identifier stops before anything is fitted or saved", {
-  nb_skip_unless_stack()
-  # The data contract refuses it (#219):
-  # a WHERE is saved verbatim in the lineage, so an identifier filter would be too.
-  data <- nb_data(id = "MRN")
-  root <- nb_study(data)
-  expect_error(nb_fit_in(root, choices = nb_choices(WHERE = quote(MRN != 4730000001))),
-               class = "hvti_where_identifier")
-  expect_length(list.files(hvtiRutilities::study_dir("estimates", root), recursive = TRUE), 0L)
-})
-
-test_that("the saved fit carries the selection in its lineage", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  saved <- readRDS(nb_bundle_path(root))
-  sel <- attr(saved, "hvti_provenance")$selection
-  expect_identical(sel$id, "ccfid")
-  expect_identical(sel$key, c("ccfid", "iv_echo"))
 })
 
 test_that("the saved fit's lineage records MTRY, as \"all\" for NULL and as given otherwise", {
@@ -480,17 +696,6 @@ test_that("the fit reports its steps, and progress is not in the cache key", {
   env2$.job$progress <- function(unit) NULL
   expect_no_error(utils::capture.output(nb_fit_run(labels, env2)))
 })
-test_that("the fit chunk refuses to start an uncached fit interactively, and names run_job()", {
-  nb_skip_unless_stack()
-  withr::local_options(rlang_interactive = TRUE, hvtiRtemplates.allow_interactive_fit = NULL)
-  withr::local_envvar(HVTI_ALLOW_LONG_FIT = NA)
-  env <- nb_env(nb_study())
-  env$guard_long_fit <- hvtiRtemplates::guard_long_fit
-  # Past 100 iterations: at M <= 100 the template lets a smoke test through (#795). It stops before fitting.
-  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
-                                                nb_choices(M = 101))),
-               "run_job(", fixed = TRUE)
-})
 
 test_that("the fit chunk calls a single fit at M <= 100 short, and a refit or M > 100 not (#795)", {
   nb_skip_unless_stack()
@@ -541,46 +746,6 @@ test_that("a cached fit with REFIT left TRUE guards no memory; a stale one with 
   expect_gt(needs[[2L]], 0)
 })
 
-test_that("the nb-boostmtree_fit fit chunk guards memory before cache_fit()", {
-  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
-  guards <- grep("guard_memory(", tpl, fixed = TRUE)
-  cache <- grep("cache_fit(", tpl, fixed = TRUE)
-  # One for the fit, one for the sensitivity grid, each ahead of the fits it guards.
-  expect_length(guards, 2L)
-  fit <- guards[[1L]]
-  expect_lt(fit, min(cache[cache > fit]))
-  # Not inside an if (): a cached rerender must still record the check run_job() waits for.
-  expect_match(tpl[fit], "^hvtiRtemplates::guard_memory\\(")
-  # The refusal names the counts the estimate was made from (spec section 5.2).
-  expect_match(paste(tpl[fit:(fit + 3L)], collapse = " "), "patients.*visits", perl = TRUE)
-  # The grid fits through .at_cell(i, fit = TRUE), not a literal cache_fit( call; require that call to be found,
-  # so a guard moved after it fails here rather than comparing against min(integer(0)) = Inf.
-  sens <- grep("label: sensitivity", tpl, fixed = TRUE)
-  expect_length(sens, 1L)
-  grid_fit <- grep(".at_cell(i, fit = TRUE)", tpl, fixed = TRUE)
-  expect_length(grid_fit, 1L)
-  expect_gt(guards[[2L]], sens)
-  expect_lt(guards[[2L]], grid_fit)
-})
-
-test_that("the saved lineage and the report provenance record the same tuning choices", {
-  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
-  # Each analysis = list(...) block, whole: its lines up to the one that closes its parentheses.
-  at <- grep("analysis = list(response = .response", tpl, fixed = TRUE)
-  expect_length(at, 2L)
-  count <- function(x, ch) lengths(regmatches(x, gregexpr(ch, x, fixed = TRUE)))
-  depth <- function(x) count(x, "(") - count(x, ")")
-  block <- function(i) {
-    j <- i
-    while (sum(depth(sub("^.*analysis = ", "", tpl[i:j]))) > 0L) j <- j + 1L
-    paste(trimws(tpl[i:j]), collapse = " ")
-  }
-  blocks <- vapply(at, block, "")
-  expect_identical(blocks[[1L]], blocks[[2L]])
-  expect_match(blocks[[1L]], 'mtry = if (is.null(MTRY)) "all" else MTRY', fixed = TRUE)
-  expect_match(blocks[[1L]], 'factors = if (length(FACTORS)) FACTORS else "none")', fixed = TRUE)
-})
-
 test_that("K and N_KNOTS reach boostmtree() as k and n.knots", {
   nb_skip_unless_stack()
   seen <- NULL
@@ -591,18 +756,6 @@ test_that("K and N_KNOTS reach boostmtree() as k and n.knots", {
   }
   utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env, nb_choices(K = 3, N_KNOTS = 4)))
   expect_identical(seen, list(k = 3, n.knots = 4))
-})
-
-test_that("N_KNOTS at or above the number of visit times stops before anything is fitted", {
-  nb_skip_unless_stack()
-  d <- nb_data()
-  # Scheduled visits: each patient's k-th visit at time k - 1, so six distinct times in all.
-  d$iv_echo <- stats::ave(d$iv_echo, d$ccfid, FUN = seq_along) - 1
-  env <- nb_env(nb_study(d))
-  env$boostmtree <- function(...) stop("fitted")
-  expect_error(utils::capture.output(nb_fit_run(c("setup", "edit-study-choices", "tbl-data", "fit"), env,
-                                                nb_choices(N_KNOTS = 6))),
-               "N_KNOTS (6) must be below the number of distinct visit times (6)", fixed = TRUE)
 })
 
 test_that("the report warns when Best M is at the edge of M, and when lambda reached its ceiling", {
@@ -639,90 +792,6 @@ test_that("the report warns when Best M is at the edge of M, and when lambda rea
   expect_true(env$fit_checks$lambda_at_max)
 })
 
-test_that("SENSITIVITY refits over NU and K, reuses this fit for its own cell, and a re-render loads the grid", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  local_child_chunks()
-  root <- nb_study()
-  labels <- c("setup", "edit-study-choices", "tbl-data", "fit", "tbl-fit-summary", "sensitivity")
-  choices <- nb_choices(M = 4, SENSITIVITY = TRUE)
-  env <- nb_env(root)
-  out <- paste(utils::capture.output(nb_fit_run(labels, env, choices)), collapse = "\n")
-  s <- env$sensitivity
-  expect_identical(nrow(s), 6L)
-  expect_setequal(paste(s$nu, s$k), paste(rep(c(0.01, 0.05), 3L), rep(c(3, 5, 8), each = 2L)))
-  # M scaled to hold M * NU: 4 * 0.05 / 0.01 is 20, not the 21 floating point would give.
-  expect_identical(s$m[s$nu == 0.01], rep(20L, 3L))
-  expect_identical(s$m[s$nu == 0.05], rep(4L, 3L))
-  # This job's own cell is the fit above, not a refit, so its change is exactly zero.
-  expect_identical(s$change[s$nu == 0.05 & s$k == 5], 0)
-  expect_identical(s$best_m[s$nu == 0.05 & s$k == 5], as.integer(env$fit$m.opt))
-  set_dir <- file.path(hvtiRutilities::study_dir("estimates", root), "lvef-boost")
-  expect_length(list.files(set_dir, "^nb-boostmtree_fit-sensitivity-.*\\.rds$"), 5L)
-  expect_match(out, "Sensitivity to NU and K", fixed = TRUE)
-  expect_match(out, "moves by at most", fixed = TRUE)
-  # A re-render loads every cell from its cache, unchanged.
-  env2 <- nb_env(root)
-  utils::capture.output(nb_fit_run(labels, env2, choices))
-  expect_identical(env2$sensitivity, s)
-})
-
-test_that("every fit-side report chunk draws for every family, from a fresh fit and from the cache", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  labels <- c("setup", "edit-study-choices", "tbl-data", "fit", "tbl-fit", "tbl-fit-summary", "fit-checks", "fig-error",
-              "fig-path", "fig-calibration", "sensitivity", "tbl-versions", "save")
-  components <- list(continuous = "lvef", binary = "lvef_bin = 1 against 0",
-                     ordinal = c("lvef_ord threshold 1", "lvef_ord threshold 2"),
-                     nominal = c("lvef_nom = low against high", "lvef_nom = mid against high"))
-  for (family in names(nb_families)) {
-    root <- nb_study(nb_family_data())
-    choices <- nb_choices(RESPONSE = nb_families[[family]], FAMILY = family, PREDICTORS = c("age", "female", "grp"))
-    for (pass in 1:2) {
-      env <- nb_env(root)
-      utils::capture.output(nb_fit_run(labels, env, choices))
-      for (p in c("p_error", "p_path", "p_calibration")) {
-        expect_s3_class(env[[p]], "ggplot")
-        expect_no_error(ggplot2::ggplot_build(env[[p]]))
-      }
-      expect_identical(env$fit_summary$component, components[[family]], info = family)
-      expect_identical(env$fit_checks$component, components[[family]], info = family)
-      expect_null(env$sensitivity)
-      expect_length(nb_files_holding(root, unique(nb_family_data()$ccfid)), 0L)
-    }
-  }
-})
-
-test_that("the fit saves the bundle, with lineage on the outer list only", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  bundle <- readRDS(nb_bundle_path(root))
-  expect_identical(names(bundle), c("fit", "refits", "versions", "k_shadow", "seed"))
-  expect_s3_class(bundle$fit, "boostmtree")
-  expect_s3_class(bundle$fit, "grow")
-  expect_identical(bundle$refits, list())
-  expect_identical(bundle$k_shadow, 5)
-  expect_identical(bundle$seed, 7)
-  lineage <- attr(bundle, "hvti_provenance")
-  expect_true(hvtiRtemplates:::.complete_lineage_shape(lineage))
-  expect_gt(length(lineage$data), 0L)
-  expect_identical(lineage$analysis$k_shadow, 5)
-  expect_identical(lineage$analysis$n_refits, 0)
-  expect_null(attr(bundle$fit, "hvti_provenance"))
-  # The removed nb-boostmtree template's handoff name is never written.
-  expect_false(file.exists(file.path(nb_set_dir(root), "nb-boostmtree.rds")))
-  expect_false(file.exists(file.path(nb_set_dir(root), "nb-boostmtree-fit.rds")))
-})
-
-test_that("the bundle records the versions the fit was grown with", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  versions <- readRDS(nb_bundle_path(root))$versions
-  expect_identical(names(versions), c("boostmtree", "randomForestSRC", "ggBoostedTrees"))
-  expect_identical(unname(versions), vapply(names(versions), function(p) format(utils::packageVersion(p)), "",
-                                            USE.NAMES = FALSE))
-})
-
 test_that("shadows reach the fit, and K_SHADOW is part of the cache key", {
   nb_skip_unless_stack()
   root <- nb_fit_copy()
@@ -756,17 +825,6 @@ test_that("a predictor that varies within a patient stops before any guard or fi
   expect_no_error(nb_fit_in(root, choices = nb_choices(K_SHADOW = 0)))
 })
 
-test_that("a fit cached under another randomForestSRC is stale, so the recorded version is the one it was grown with", {
-  nb_skip_unless_stack()
-  root <- nb_fit_copy()
-  real <- utils::packageVersion
-  testthat::local_mocked_bindings(
-    packageVersion = function(p, ...) if (identical(p, "randomForestSRC")) package_version("0.0.1") else real(p, ...),
-    .package = "utils"
-  )
-  expect_error(nb_fit_in(root), "randomForestSRC", class = "hvtiRutilities_stale_cache")
-})
-
 test_that("N_REFITS grows each refit under SEED + i, caches it, and the summary and error figure use them", {
   nb_skip_unless_stack()
   root <- nb_study()
@@ -798,57 +856,4 @@ test_that("the plateau spans the first to the last iteration within 1% of the lo
   expect_identical(env$fit_summary$plateau, paste0(min(p), " to ", max(p)))
   expect_equal(env$fit_summary$plateau_error, unname(e[min(p), "l2"]))
   expect_true(env$fit_summary$best_m >= min(p) && env$fit_summary$best_m <= max(p))
-})
-
-test_that("the report provenance carries the versions and the shadow and refit choices", {
-  tpl <- readLines(nb_template("nb.boostmtree_fit"), warn = FALSE)
-  prov <- grep("label: provenance", tpl, fixed = TRUE)
-  expect_true(any(grepl("versions = as.list(.versions)", tpl[prov:length(tpl)], fixed = TRUE)))
-  expect_true(any(grepl("k_shadow = K_SHADOW, n_refits = N_REFITS", tpl[prov:length(tpl)], fixed = TRUE)))
-})
-
-test_that("nb-boostmtree_fit scaffolds and renders end to end, and the page holds no MRN", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  testthat::skip_if_not_installed("quarto")
-  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
-  data <- nb_data(id = "MRN")
-  root <- nb_study(data)
-  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
-  nb_set_choice(job, "^RESPONSE <- ", "RESPONSE <- \"lvef\"")
-  nb_set_choice(job, "^M  <- ", "M  <- 5")
-  nb_set_choice(job, "^MTRY <- ", "MTRY <- 2L")
-  nb_set_choice(job, "^CORES <- ", paste0("CORES <- ", nb_cores, "L"))
-  log <- nb_render(job)
-  html <- sub("[.]qmd$", ".html", job)
-  expect_true(file.exists(html))
-  expect_true(file.exists(nb_bundle_path(root)))
-  bytes <- nb_file_bytes(html)
-  expect_false(any(vapply(unique(data$MRN), function(v) nb_bytes_hold(bytes, v), logical(1L))))
-  page <- rawToChar(bytes)
-  banner <- "callout-title-container[^>]*>\\s*(<span[^>]*>[^<]*</span>)?\\s*DRAFT (--|–|&ndash;) this job is unfinished\\s*<"
-  expect_match(page, banner, useBytes = TRUE)
-  payload <- hvtiRtemplates:::.extract_provenance(page)
-  expect_identical(payload$analysis$response, "lvef")
-  expect_equal(payload$analysis$mtry, 2)
-  expect_equal(payload$analysis$k_shadow, 5)
-  expect_equal(payload$analysis$n_refits, 0)
-  expect_identical(payload$versions$boostmtree, format(utils::packageVersion("boostmtree")))
-  expect_identical(payload$cohort$n_patients, length(unique(data$MRN)))
-  prog <- yaml::read_yaml(sub("[.]qmd$", ".run.progress", job))
-  expect_true("fit" %in% vapply(prog$done, `[[`, "", "stage"))
-  expect_true(any(grepl("iteration 5/5", log, fixed = TRUE)))
-  expect_false(grepl("iteration [0-9]+/[0-9]+", page))
-})
-
-test_that("a failed render fails nb_render() with the error the job raised (#493)", {
-  skip_on_cran()
-  nb_skip_unless_stack()
-  testthat::skip_if_not_installed("quarto")
-  testthat::skip_if_not(quarto::quarto_available(), "Quarto CLI is required for rendering")
-  root <- nb_study()
-  job <- add_job("nb", subject = "lvef", type = "boost", root = root, qualifier = "boostmtree_fit")
-  # The failure is forced in the scaffolded job, never in the template.
-  nb_set_choice(job, "^N_REFITS <- ", "N_REFITS <- 0; stop(\"boom 493\")")
-  expect_failure(nb_render(job), "boom 493")
 })

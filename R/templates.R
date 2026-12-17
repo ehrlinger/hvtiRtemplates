@@ -50,12 +50,32 @@
 #' # Find a template by its qualifier, then copy its call: the follow-up jobs.
 #' subset(tl, qualifier == "gfup", c(name, folder, call))
 template_list <- function() {
-  dir <- system.file("templates", package = "hvtiRtemplates")
+  .cached_template_list(system.file("templates", package = "hvtiRtemplates"),
+                        system.file("extdata", "templates.json", package = "hvtiRtemplates"))
+}
+
+# Building the list reads every template and the catalog, and migrate_job(), add_job() and template_path() each
+# build it, three times in one migrate_job(). The list is kept while no template or catalog file has been added,
+# removed or changed, which the key's paths and content hashes show: a hash, not a size and modification time, so
+# an edit that keeps both, as a copy with `cp -p` can, is seen too.
+.cached_template_list <- function(dir, catalog) {
   files <- if (nzchar(dir)) {
     list.files(dir, pattern = "[.]qmd$", full.names = TRUE, recursive = TRUE)
   } else {
     character(0)
   }
+  watched <- c(files, catalog[nzchar(catalog)])
+  key <- paste(watched, unname(tools::md5sum(watched)), collapse = "\n")
+  if (identical(.template_list_cache$key, key)) return(.template_list_cache$list)
+  tl <- .build_template_list(files)
+  .template_list_cache$key <- key
+  .template_list_cache$list <- tl
+  tl
+}
+
+.template_list_cache <- new.env(parent = emptyenv())
+
+.build_template_list <- function(files) {
   fields <- do.call(rbind, lapply(basename(files), .template_fields))
   if (is.null(fields)) {
     fields <- data.frame(prefix = character(0), qualifier = character(0),

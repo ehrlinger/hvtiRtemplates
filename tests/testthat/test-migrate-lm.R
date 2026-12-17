@@ -45,6 +45,24 @@ lm_job <- c(
   "run;"
 )
 
+test_that("the template's own PREDICTORS differ from every list a test expects migrated", {
+  # A held value equal to a migrated one would let a refusal pass as a migration.
+  template <- lm_choices(c("# MIGRATE-BEGIN: lm-model", lm_template_region("binary"), "# MIGRATE-END: lm-model"))
+  expect_false(identical(template$PREDICTORS, c("ef", "nyha")))
+  expect_false(identical(template$PREDICTORS, c("age", "female", "nyha")))
+})
+
+test_that("a job with no BY _IMPUTATION_ fits one dataset", {
+  out <- lm_migrate(c("proc logistic data=x;", "  model dead = age;", "run;"))
+  expect_null(lm_choices(out$job)$IMPUTATION)
+  expect_false(any(grepl("^# The SAS (MODEL|PROC)", lm_region(out$job))))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("lm migrates the response, plain predictors and BY _IMPUTATION_", {
   out <- lm_migrate(lm_job)
   env <- lm_choices(out$job)
@@ -64,23 +82,10 @@ test_that("lm migrates the response, plain predictors and BY _IMPUTATION_", {
   expect_true(all(c(2L, 5L, 6L) %in% lm_lines(lm_section(out$report, "Unresolved"))))
 })
 
-test_that("the template's own PREDICTORS differ from every list a test expects migrated", {
-  # A held value equal to a migrated one would let a refusal pass as a migration.
-  template <- lm_choices(c("# MIGRATE-BEGIN: lm-model", lm_template_region("binary"), "# MIGRATE-END: lm-model"))
-  expect_false(identical(template$PREDICTORS, c("ef", "nyha")))
-  expect_false(identical(template$PREDICTORS, c("age", "female", "nyha")))
-})
-
 test_that("SAS names are lowercased", {
   env <- lm_choices(lm_migrate(c("PROC LOGISTIC DATA=X;", "  MODEL DEAD = EF NYHA;", "RUN;"))$job)
   expect_identical(env$OUTCOME, "dead")
   expect_identical(env$PREDICTORS, c("ef", "nyha"))
-})
-
-test_that("a job with no BY _IMPUTATION_ fits one dataset", {
-  out <- lm_migrate(c("proc logistic data=x;", "  model dead = age;", "run;"))
-  expect_null(lm_choices(out$job)$IMPUTATION)
-  expect_false(any(grepl("^# The SAS (MODEL|PROC)", lm_region(out$job))))
 })
 
 test_that("each lm model template takes its own response choice and family", {

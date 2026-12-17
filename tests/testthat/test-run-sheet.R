@@ -104,20 +104,6 @@ test_that(".call_name() reads bare and namespaced calls", {
   expect_identical(.call_name(quote(g(1)(x))), NA_character_)
 })
 
-test_that("every shipped template parses, and the walk agrees with a text scan", {
-  files <- list.files(.templates_dir(), "[.]qmd$", recursive = TRUE, full.names = TRUE)
-  expect_gt(length(files), 40L)
-  for (f in files) {
-    facts <- .run_sheet_facts(f)
-    code <- facts$src[facts$layout$chunk > 0L & !grepl("^\\s*#", facts$src)]
-    fns <- vapply(facts$calls, `[[`, "", "fn")
-    for (fn in c(".read_handoff", ".read_bootstrap_artifact", "cache_fit", "guard_long_fit", "guard_memory")) {
-      in_text <- any(grepl(paste0(fn, "("), code, fixed = TRUE))
-      expect_identical(fn %in% fns, in_text, info = paste(basename(f), fn))
-    }
-  }
-})
-
 # Every shipped template's facts, named by template. Read once per file.
 .all_facts <- local({
   cache <- NULL
@@ -130,54 +116,6 @@ test_that("every shipped template parses, and the walk agrees with a text scan",
   }
 })
 
-test_that("the hand-off graph on the shipped templates", {
-  g <- .handoff_graph(.all_facts())
-  edge <- function(p, c) any(g$producer == p & g$consumer == c, na.rm = TRUE)
-  expect_true(edge("ac", "hp"))
-  expect_true(edge("hz", "hp"))
-  expect_true(edge("hz", "hm"))
-  expect_true(edge("bh", "hm"))
-  expect_true(edge("hm", "hs-setup"))
-  expect_true(edge("rfs-fit", "rfs-explain"))
-  expect_true(edge("sid-fit", "sid-clusters"))
-  expect_true(edge("vp-fit", "vp-individual"))
-  expect_true(edge("lm-propensity_binary", "lp-mirror"))
-  expect_true(edge("lm-propensity_binary", "cm-cox"))
-  expect_false(edge("lm-binary", "lp-mirror"))
-  expect_true(edge("lm-binary", "lm-checkpred"))
-  expect_true(edge("sid-clusters", "vt-survival_explain"))
-  expect_false(edge("hm", "hp"))
-  expect_false(any(g$producer == g$consumer, na.rm = TRUE))
-  # Which consumers take their producers from the catalog, because the
-  # template does not name the file. A new one is a decision, not an accident.
-  expect_setequal(unique(g$consumer[g$route == "catalog"]),
-                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "lm-propensity_binary", "mi",
-                    "vt-eligibility", "vt-survival_fit", "vt-survival_explain"))
-  # The one literal read no template writes: a companion runner does.
-  expect_identical(g$consumer[g$route == "none"], "hm")
-  expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")
-  # The reads a default run does not make: vt-eligibility's screen and SID distance (VP_SET and
-  # SID_SET are NULL), vt-survival_fit's screen, vt-survival_explain's SID strata (STRATIFY is NULL), hm's selection
-  # runner (the selection reports "not run" without it), bh's ranking, which only hm's check pass reads, and bl's
-  # carried-forward list, which mi and lm-propensity_binary print when BL_SET's set holds it. Every other read is
-  # required.
-  opt <- g[g$optional, , drop = FALSE]
-  expect_setequal(paste(opt$consumer, opt$route),
-                  c("vt-eligibility catalog", "vt-survival_fit catalog", "vt-survival_explain catalog", "hm none",
-                    "hm literal", "mi catalog", "lm-propensity_binary catalog"))
-  expect_identical(g$file[g$optional & g$consumer == "hm" & g$route == "literal"], "bh-ranking.rds")
-  # Both find bl's list through BL_SET, so the catalog names bl as their upstream.
-  for (consumer in c("mi", "lm-propensity_binary")) {
-    expect_identical(g$producer[g$optional & g$consumer == consumer], "bl")
-  }
-  # A catalog read whose rebuild text names one upstream job is that job's alone: vt-survival_fit's eligibility set is
-  # required, and does not make its optional screen, vp-fit, a prerequisite.
-  expect_identical(g$producer[!g$optional & g$consumer == "vt-survival_fit"], "vt-eligibility")
-  expect_identical(unique(g$producer[g$optional & g$consumer == "vt-survival_fit"]), "vp-fit")
-  expect_false(any(g$optional & g$consumer == "vt-survival_explain" & g$producer == "vt-survival_fit", na.rm = TRUE))
-  expect_false(any(g$optional & g$consumer == "hm" & g$producer == "hz", na.rm = TRUE))
-})
-
 test_that("a read inside an if or a function is optional, and one at top level is not", {
   f <- .sheet_fixture(.fx(
     "```{r}",
@@ -188,25 +126,6 @@ test_that("a read inside an if or a function is optional, and one at top level i
   ))
   rh <- Filter(function(e) identical(e$fn, ".read_handoff"), .run_sheet_facts(f)$calls)
   expect_identical(vapply(rh, `[[`, NA, "optional"), c(FALSE, TRUE, TRUE))
-})
-
-test_that("the shipped sheets say an optional read is optional, and never as a step to run first", {
-  sheets <- .run_sheets()
-  md <- function(n) sheets[[which(vapply(sheets, `[[`, "", "name") == n)]]$markdown
-  expect_match(md("vt-survival_fit"), "Render **vt-eligibility** first", fixed = TRUE)
-  expect_no_match(md("vt-survival_fit"), "Render **vp-fit**", fixed = TRUE)
-  expect_match(md("vt-survival_fit"),
-               "**Optional: the job it can read from.** Some of its choices read a saved result from **vp-fit**", fixed = TRUE)
-  expect_match(md("vt-eligibility"), "**Optional: the jobs it can read from.**", fixed = TRUE)
-  expect_no_match(md("vt-eligibility"), "it reads from.**", fixed = TRUE)
-  expect_match(md("vt-survival_explain"), "Render **vt-survival_fit** first", fixed = TRUE)
-  expect_match(md("vt-survival_explain"),
-               "**Optional: the job it can read from.** Some of its choices read a saved result from **sid-clusters**", fixed = TRUE)
-  expect_no_match(md("vt-survival_explain"), "Render **sid-clusters** first", fixed = TRUE)
-  # The runner is optional to the render but not to the result: hm's Selection reports "not run" without it.
-  expect_match(md("hm"), "**Run the companion hm selection runner before you render.**", fixed = TRUE)
-  expect_no_match(md("hm"), "Run the companion hm selection runner first", fixed = TRUE)
-  expect_match(md("hm"), "Render **hz** first", fixed = TRUE)
 })
 
 test_that("a non-literal read with no catalog upstream is an error naming the template", {
@@ -290,25 +209,6 @@ test_that("a deprecated template with a runner, a catalog-route read and a runne
   expect_snapshot(cat(.fixture_sheets()[["zz-boot"]]$markdown))
 })
 
-test_that("every shipped template's sheet has its sections, markers, packages and headings", {
-  facts <- .all_facts()
-  g <- .handoff_graph(facts)
-  cat <- template_catalog()
-  for (f in facts) {
-    md <- .run_sheet_md(f, g, cat)
-    info <- f$name
-    for (s in c("## What it does", "## Prerequisites", "## Outline", "## Run it")) expect_true(s %in% md, info = info)
-    expect_identical("## Where to go next" %in% md, f$name %in% g$producer, info = info)
-    counts <- as.integer(sub(" choices? marked.*$", "", regmatches(md, regexpr("[0-9]+ choices? marked", md))))
-    expect_identical(sum(counts), nrow(f$markers), info = info)
-    for (p in .template_packages(f$file)$package) expect_true(any(grepl(paste0("`", p, "`"), md, fixed = TRUE)), info = info)
-    outline <- md[grepl("^(1\\.|   -) \\*\\*", md)]
-    titles <- sub("^(1\\.|   -) \\*\\*(.*?)\\*\\*.*$", "\\2", outline)
-    titles <- setdiff(titles, c("Above the first section", "The whole job"))
-    expect_identical(titles, f$layout$headings$text, info = info)
-  }
-})
-
 test_that("a guarded template is run in the background, and others are rendered", {
   s <- .fixture_sheets()
   expect_match(s[["zz-fit"]]$markdown, 'hvtiRtemplates::run_job("30_analyses/zz.fit.<subject>.<type>.qmd")', fixed = TRUE)
@@ -333,6 +233,111 @@ test_that(".run_sheet_html() builds headings, paragraphs and nested lists", {
     "<ol>", "<li><strong>A</strong><ul><li><strong>B</strong></li></ul></li>", "<li>C</li>", "</ol>",
     "<ul>", "<li>d</li>", "</ul>"
   ))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
+test_that("every shipped template parses, and the walk agrees with a text scan", {
+  files <- list.files(.templates_dir(), "[.]qmd$", recursive = TRUE, full.names = TRUE)
+  expect_gt(length(files), 40L)
+  for (f in files) {
+    facts <- .run_sheet_facts(f)
+    code <- facts$src[facts$layout$chunk > 0L & !grepl("^\\s*#", facts$src)]
+    fns <- vapply(facts$calls, `[[`, "", "fn")
+    for (fn in c(".read_handoff", ".read_bootstrap_artifact", "cache_fit", "guard_long_fit", "guard_memory")) {
+      in_text <- any(grepl(paste0(fn, "("), code, fixed = TRUE))
+      expect_identical(fn %in% fns, in_text, info = paste(basename(f), fn))
+    }
+  }
+})
+
+test_that("the hand-off graph on the shipped templates", {
+  g <- .handoff_graph(.all_facts())
+  edge <- function(p, c) any(g$producer == p & g$consumer == c, na.rm = TRUE)
+  expect_true(edge("ac", "hp"))
+  expect_true(edge("hz", "hp"))
+  expect_true(edge("hz", "hm"))
+  expect_true(edge("bh", "hm"))
+  expect_true(edge("hm", "hs-setup"))
+  expect_true(edge("rfs-fit", "rfs-explain"))
+  expect_true(edge("sid-fit", "sid-clusters"))
+  expect_true(edge("vp-fit", "vp-individual"))
+  expect_true(edge("lm-propensity_binary", "lp-mirror"))
+  expect_true(edge("lm-propensity_binary", "cm-cox"))
+  expect_false(edge("lm-binary", "lp-mirror"))
+  expect_true(edge("lm-binary", "lm-checkpred"))
+  expect_true(edge("sid-clusters", "vt-survival_explain"))
+  expect_false(edge("hm", "hp"))
+  expect_false(any(g$producer == g$consumer, na.rm = TRUE))
+  # Which consumers take their producers from the catalog, because the
+  # template does not name the file. A new one is a decision, not an accident.
+  expect_setequal(unique(g$consumer[g$route == "catalog"]),
+                  c("cm-cox", "cm-match", "hs-concordance", "lm-checkpred", "lp-mirror", "lm-propensity_binary", "mi",
+                    "vt-eligibility", "vt-survival_fit", "vt-survival_explain"))
+  # The one literal read no template writes: a companion runner does.
+  expect_identical(g$consumer[g$route == "none"], "hm")
+  expect_identical(g$rebuild[g$route == "none"], "the companion hm selection runner")
+  # The reads a default run does not make: vt-eligibility's screen and SID distance (VP_SET and
+  # SID_SET are NULL), vt-survival_fit's screen, vt-survival_explain's SID strata (STRATIFY is NULL), hm's selection
+  # runner (the selection reports "not run" without it), bh's ranking, which only hm's check pass reads, and bl's
+  # carried-forward list, which mi and lm-propensity_binary print when BL_SET's set holds it. Every other read is
+  # required.
+  opt <- g[g$optional, , drop = FALSE]
+  expect_setequal(paste(opt$consumer, opt$route),
+                  c("vt-eligibility catalog", "vt-survival_fit catalog", "vt-survival_explain catalog", "hm none",
+                    "hm literal", "mi catalog", "lm-propensity_binary catalog"))
+  expect_identical(g$file[g$optional & g$consumer == "hm" & g$route == "literal"], "bh-ranking.rds")
+  # Both find bl's list through BL_SET, so the catalog names bl as their upstream.
+  for (consumer in c("mi", "lm-propensity_binary")) {
+    expect_identical(g$producer[g$optional & g$consumer == consumer], "bl")
+  }
+  # A catalog read whose rebuild text names one upstream job is that job's alone: vt-survival_fit's eligibility set is
+  # required, and does not make its optional screen, vp-fit, a prerequisite.
+  expect_identical(g$producer[!g$optional & g$consumer == "vt-survival_fit"], "vt-eligibility")
+  expect_identical(unique(g$producer[g$optional & g$consumer == "vt-survival_fit"]), "vp-fit")
+  expect_false(any(g$optional & g$consumer == "vt-survival_explain" & g$producer == "vt-survival_fit", na.rm = TRUE))
+  expect_false(any(g$optional & g$consumer == "hm" & g$producer == "hz", na.rm = TRUE))
+})
+
+test_that("the shipped sheets say an optional read is optional, and never as a step to run first", {
+  sheets <- .run_sheets()
+  md <- function(n) sheets[[which(vapply(sheets, `[[`, "", "name") == n)]]$markdown
+  expect_match(md("vt-survival_fit"), "Render **vt-eligibility** first", fixed = TRUE)
+  expect_no_match(md("vt-survival_fit"), "Render **vp-fit**", fixed = TRUE)
+  expect_match(md("vt-survival_fit"),
+               "**Optional: the job it can read from.** Some of its choices read a saved result from **vp-fit**", fixed = TRUE)
+  expect_match(md("vt-eligibility"), "**Optional: the jobs it can read from.**", fixed = TRUE)
+  expect_no_match(md("vt-eligibility"), "it reads from.**", fixed = TRUE)
+  expect_match(md("vt-survival_explain"), "Render **vt-survival_fit** first", fixed = TRUE)
+  expect_match(md("vt-survival_explain"),
+               "**Optional: the job it can read from.** Some of its choices read a saved result from **sid-clusters**", fixed = TRUE)
+  expect_no_match(md("vt-survival_explain"), "Render **sid-clusters** first", fixed = TRUE)
+  # The runner is optional to the render but not to the result: hm's Selection reports "not run" without it.
+  expect_match(md("hm"), "**Run the companion hm selection runner before you render.**", fixed = TRUE)
+  expect_no_match(md("hm"), "Run the companion hm selection runner first", fixed = TRUE)
+  expect_match(md("hm"), "Render **hz** first", fixed = TRUE)
+})
+
+test_that("every shipped template's sheet has its sections, markers, packages and headings", {
+  facts <- .all_facts()
+  g <- .handoff_graph(facts)
+  cat <- template_catalog()
+  for (f in facts) {
+    md <- .run_sheet_md(f, g, cat)
+    info <- f$name
+    for (s in c("## What it does", "## Prerequisites", "## Outline", "## Run it")) expect_true(s %in% md, info = info)
+    expect_identical("## Where to go next" %in% md, f$name %in% g$producer, info = info)
+    counts <- as.integer(sub(" choices? marked.*$", "", regmatches(md, regexpr("[0-9]+ choices? marked", md))))
+    expect_identical(sum(counts), nrow(f$markers), info = info)
+    for (p in .template_packages(f$file)$package) expect_true(any(grepl(paste0("`", p, "`"), md, fixed = TRUE)), info = info)
+    outline <- md[grepl("^(1\\.|   -) \\*\\*", md)]
+    titles <- sub("^(1\\.|   -) \\*\\*(.*?)\\*\\*.*$", "\\2", outline)
+    titles <- setdiff(titles, c("Above the first section", "The whole job"))
+    expect_identical(titles, f$layout$headings$text, info = info)
+  }
 })
 
 test_that("the sheets survive the JSON the gallery reads", {

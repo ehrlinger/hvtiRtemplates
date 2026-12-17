@@ -5,6 +5,112 @@ lm_qualifiers <- c(
   balancing_count = "bs_count"
 )
 
+test_that("the model-column check accepts the `.` all-columns term", {
+  d <- data.frame(age = 1, female = 0)
+  # `.` stands for every column, so it is never a missing one.
+  expect_identical(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = "."), d)
+  expect_identical(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = c(".", "age")), d)
+  # A real missing column beside it still stops.
+  expect_error(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = c(".", "nope")),
+               "^PREDICTORS names a column this dataset does not have: nope[.]")
+})
+
+test_that("lm-binary fits and saves a model bundle", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
+  env <- new.env(parent = globalenv())
+  env$d <- lm_data()
+  env$set_path <- function(kind, file) tempfile(fileext = file)
+  env$.root <- withr::local_tempdir("lm-root-")
+  choices <- list(OUTCOME = "outcome", PREDICTORS = c("age", "female"),
+                  OUTCOME_LEVELS = c("none", "event"), EVENT_LEVEL = "event",
+                  ID = "id", IMPUTATION = NULL)
+  lm_run("binary", c("edit-study-choices", "fit", "save"), env, choices)
+  expect_s3_class(env$fit, "lm_fit")
+  expect_identical(env$fit$meta$model_family, "binary")
+  expect_true(file.exists(env$MODEL_PATH))
+})
+
+test_that("lm-binary validates variables inside model terms", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
+  env <- new.env(parent = globalenv())
+  env$.root <- lm_study()
+  env$read_built <- hvtiRutilities::read_built
+  env$study_config <- hvtiRutilities::study_config
+  choices <- list(OUTCOME = "outcome", PREDICTORS = c("age", "I(age^2)"),
+                  OUTCOME_LEVELS = c("none", "event"), EVENT_LEVEL = "event",
+                  IMPUTATION = NULL)
+  utils::capture.output(lm_run("binary", c("edit-study-choices", "tbl-data", "fit"), env, choices))
+  expect_s3_class(env$fit, "lm_fit")
+  expect_true("I(age^2)" %in% names(stats::coef(env$fit$models[[1L]])))
+})
+
+test_that("every lm template scaffolds and runs end to end, and one renders through Quarto", {
+  skip_on_cran()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  # One job goes through Quarto end to end, hooks, provenance and all: checkpred,
+  # which reads the saved model and so exercises the most of the family's code.
+  # The other seven run every chunk but `provenance` in this session, which
+  # catches what a render of their own code would, in a tenth of the time;
+  # test-template-provenance.R evaluates each one's provenance chunk.
+  out <- lm_render_fixture("checkpred")
+  expect_true(file.exists(out$job))
+  expect_true(file.exists(out$output))
+  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
+    out <- lm_render_fixture(qualifier, render = FALSE)
+    expect_true(file.exists(out$job), info = qualifier)
+    # The job's product, saved by its last chunk before provenance.
+    expect_true(file.exists(out$env$MODEL_PATH), info = qualifier)
+  }
+})
+
+test_that("a rendered lm job reads stacked imputations and saves a bundle of both", {
+  skip_on_cran()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  # The data table's one-row-per-patient guard counts a patient within an imputation:
+  # 240 rows on 120 patients must read, and the model must be fit on both imputations.
+  out <- lm_render_fixture("binary", data = lm_mi_data(), choices = 'IMPUTATION <- "imp"')
+  expect_true(file.exists(out$output))
+  bundle <- list.files(out$root, pattern = "[.]rds$", recursive = TRUE, full.names = TRUE)
+  expect_length(bundle, 1L)
+  fit <- readRDS(bundle)
+  expect_s3_class(fit, "lm_fit")
+  expect_identical(fit$meta$n_imputations, 2L)
+  html <- paste(readLines(out$output, warn = FALSE), collapse = "\n")
+  expect_match(html, "240 rows on 120 patients, in 2 imputations", fixed = TRUE)
+})
+
+test_that("every lm template that takes IMPUTATION reads stacked imputations past its data table", {
+  skip_on_cran()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
+  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
+    out <- lm_render_fixture(qualifier, data = lm_mi_data(), render = FALSE, choices = 'IMPUTATION <- "imp"')
+    expect_identical(nrow(out$env$job_data$data), 240L, info = qualifier)
+    rows <- out$env$job_data$record
+    expect_identical(rows$value[rows$step == "Rows kept"], "240 rows on 120 patients, in 2 imputations", info = qualifier)
+    expect_identical(out$env$fit$meta$n_imputations, 2L, info = qualifier)
+  }
+})
+
+test_that("every lm template that takes IMPUTATION fits when the choice is spelled differently from the column", {
+  skip_on_cran()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
+  # read_job_data() matches the name ignoring case; the fit and the missing-case table need the data's own spelling.
+  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
+    out <- lm_render_fixture(qualifier, data = lm_mi_data(), render = FALSE, choices = 'IMPUTATION <- "IMP"')
+    expect_identical(out$env$IMPUTATION, "imp", info = qualifier)
+    expect_identical(out$env$fit$meta$n_imputations, 2L, info = qualifier)
+  }
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("the lm family ships eight engine-specific templates", {
   tl <- template_list()
   lm <- tl[tl$prefix == "lm", ]
@@ -73,16 +179,6 @@ test_that("every lm template stops on a column its study choices name and the da
   }
 })
 
-test_that("the model-column check accepts the `.` all-columns term", {
-  d <- data.frame(age = 1, female = 0)
-  # `.` stands for every column, so it is never a missing one.
-  expect_identical(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = "."), d)
-  expect_identical(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = c(".", "age")), d)
-  # A real missing column beside it still stops.
-  expect_error(hvtiRtemplates:::.check_job_columns(d, PREDICTORS = c(".", "nope")),
-               "^PREDICTORS names a column this dataset does not have: nope[.]")
-})
-
 test_that("LM set markers must agree with the rendered job filename", {
   qualifiers <- names(lm_qualifiers)
   expect_length(qualifiers, 8L)
@@ -99,35 +195,6 @@ test_that("LM set markers must agree with the rendered job filename", {
 
     expect_error(lm_run(qualifier, "set", env), "but declares SUBJECT", info = qualifier)
   }
-})
-
-test_that("lm-binary fits and saves a model bundle", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
-  env <- new.env(parent = globalenv())
-  env$d <- lm_data()
-  env$set_path <- function(kind, file) tempfile(fileext = file)
-  env$.root <- withr::local_tempdir("lm-root-")
-  choices <- list(OUTCOME = "outcome", PREDICTORS = c("age", "female"),
-                  OUTCOME_LEVELS = c("none", "event"), EVENT_LEVEL = "event",
-                  ID = "id", IMPUTATION = NULL)
-  lm_run("binary", c("edit-study-choices", "fit", "save"), env, choices)
-  expect_s3_class(env$fit, "lm_fit")
-  expect_identical(env$fit$meta$model_family, "binary")
-  expect_true(file.exists(env$MODEL_PATH))
-})
-
-test_that("lm-binary validates variables inside model terms", {
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
-  env <- new.env(parent = globalenv())
-  env$.root <- lm_study()
-  env$read_built <- hvtiRutilities::read_built
-  env$study_config <- hvtiRutilities::study_config
-  choices <- list(OUTCOME = "outcome", PREDICTORS = c("age", "I(age^2)"),
-                  OUTCOME_LEVELS = c("none", "event"), EVENT_LEVEL = "event",
-                  IMPUTATION = NULL)
-  utils::capture.output(lm_run("binary", c("edit-study-choices", "tbl-data", "fit"), env, choices))
-  expect_s3_class(env$fit, "lm_fit")
-  expect_true("I(age^2)" %in% names(stats::coef(env$fit$models[[1L]])))
 })
 
 test_that("lm outcome templates fit every declared family", {
@@ -423,27 +490,6 @@ test_that("each propensity template prints its balance table where the binary jo
   expect_match(out, "^Cumulative direction: P[(]Y <= level[)]")
 })
 
-test_that("every lm template scaffolds and runs end to end, and one renders through Quarto", {
-  skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.6")
-  skip_if_not_installed("quarto")
-  skip_if_not(quarto::quarto_available())
-  # One job goes through Quarto end to end, hooks, provenance and all: checkpred,
-  # which reads the saved model and so exercises the most of the family's code.
-  # The other seven run every chunk but `provenance` in this session, which
-  # catches what a render of their own code would, in a tenth of the time;
-  # test-template-provenance.R evaluates each one's provenance chunk.
-  out <- lm_render_fixture("checkpred")
-  expect_true(file.exists(out$job))
-  expect_true(file.exists(out$output))
-  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
-    out <- lm_render_fixture(qualifier, render = FALSE)
-    expect_true(file.exists(out$job), info = qualifier)
-    # The job's product, saved by its last chunk before provenance.
-    expect_true(file.exists(out$env$MODEL_PATH), info = qualifier)
-  }
-})
-
 test_that("an imputation column adds to KEY rather than replacing it", {
   # A study keyed on visits keeps its visit column when it also stacks imputations.
   for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
@@ -453,47 +499,6 @@ test_that("an imputation column adds to KEY rather than replacing it", {
     env <- new.env(parent = globalenv())
     eval(parse(text = lm_chunk(src, "edit-study-choices")), envir = env)
     expect_identical(env$KEY, c("ccfid", "visit", "imp"), info = qualifier)
-  }
-})
-
-test_that("a rendered lm job reads stacked imputations and saves a bundle of both", {
-  skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
-  skip_if_not_installed("quarto")
-  skip_if_not(quarto::quarto_available())
-  # The data table's one-row-per-patient guard counts a patient within an imputation:
-  # 240 rows on 120 patients must read, and the model must be fit on both imputations.
-  out <- lm_render_fixture("binary", data = lm_mi_data(), choices = 'IMPUTATION <- "imp"')
-  expect_true(file.exists(out$output))
-  bundle <- list.files(out$root, pattern = "[.]rds$", recursive = TRUE, full.names = TRUE)
-  expect_length(bundle, 1L)
-  fit <- readRDS(bundle)
-  expect_s3_class(fit, "lm_fit")
-  expect_identical(fit$meta$n_imputations, 2L)
-  html <- paste(readLines(out$output, warn = FALSE), collapse = "\n")
-  expect_match(html, "240 rows on 120 patients, in 2 imputations", fixed = TRUE)
-})
-
-test_that("every lm template that takes IMPUTATION reads stacked imputations past its data table", {
-  skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
-  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
-    out <- lm_render_fixture(qualifier, data = lm_mi_data(), render = FALSE, choices = 'IMPUTATION <- "imp"')
-    expect_identical(nrow(out$env$job_data$data), 240L, info = qualifier)
-    rows <- out$env$job_data$record
-    expect_identical(rows$value[rows$step == "Rows kept"], "240 rows on 120 patients, in 2 imputations", info = qualifier)
-    expect_identical(out$env$fit$meta$n_imputations, 2L, info = qualifier)
-  }
-})
-
-test_that("every lm template that takes IMPUTATION fits when the choice is spelled differently from the column", {
-  skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.1.10")
-  # read_job_data() matches the name ignoring case; the fit and the missing-case table need the data's own spelling.
-  for (qualifier in setdiff(names(lm_qualifiers), "checkpred")) {
-    out <- lm_render_fixture(qualifier, data = lm_mi_data(), render = FALSE, choices = 'IMPUTATION <- "IMP"')
-    expect_identical(out$env$IMPUTATION, "imp", info = qualifier)
-    expect_identical(out$env$fit$meta$n_imputations, 2L, info = qualifier)
   }
 })
 

@@ -33,6 +33,179 @@ test_that("the job's package guards ask for the versions DESCRIPTION suggests", 
   }
 })
 
+lp_scores <- function() {
+  i <- seq_len(40L)
+  data.frame(id = paste0("p", i), score = (i - 0.5) / 40, group = rep(c("treated", "control"), 20L),
+             weight = 0.25 + (i %% 4L) / 4, matched = as.integer(i %% 3L != 0L))
+}
+
+test_that("the weighted bars are the sum of the matching weights in each group and bin", {
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  h <- lp_helpers()
+  s <- lp_scores()
+  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
+  mh <- h$mirror_hist(s, "weighted", groups, 10)
+  bins <- cut(100 * s$score, seq(0, 100, 10), right = TRUE, include.lowest = TRUE)
+  for (g in groups$levels) {
+    label <- groups$labels[groups$levels == g]
+    want <- tapply(s$weight[s$group == g], bins[s$group == g], sum)
+    want[is.na(want)] <- 0
+    got <- mh$data$y[mh$data$layer == "Weighted" & mh$data$group == label]
+    expect_equal(abs(got), as.numeric(want), info = g)
+  }
+  counts <- h$mirror_counts(mh, "weighted")
+  expect_identical(counts$patients, c(20L, 20L))
+  expect_equal(counts$weighted, c(sum(s$weight[s$group == "treated"]), sum(s$weight[s$group == "control"])))
+})
+
+test_that("the match flag joins by ID digest, counts both kinds of miss, and stops on another cohort", {
+  h <- lp_helpers()
+  bundle_ids <- paste0("d", 1:10)
+  # Patients 9 and 10 have no flag; the dataset has two patients with no score.
+  out <- h$mirror_join(bundle_ids, c(paste0("d", 1:8), "x1", "x2"), c(1, 0, 1, 1, 0, 1, 1, 1, 1, 1))
+  expect_identical(out$matched, c(1L, 0L, 1L, 1L, 0L, 1L, 1L, 1L, 0L, 0L))
+  expect_identical(out$counts$patients, c(2L, 2L))
+  # Fewer than half the scored patients in the dataset: another cohort, or another identifier.
+  expect_error(h$mirror_join(bundle_ids, c("d1", "d2", paste0("x", 1:8)), rep(1, 10)),
+               "^Only 2 of the 10 patients the scores were computed for are in the dataset read for MATCH")
+  expect_error(h$mirror_join(bundle_ids, c("d1", "d1"), c(1, 1)), "holds a patient more than once")
+  # A dataset row with no score and no flag is not a flagged patient, so it is not counted as one.
+  out <- h$mirror_join(bundle_ids, c(paste0("d", 1:10), "x1", "x2"), c(rep(1, 10L), 1, NA))
+  expect_identical(out$counts$patients, c(0L, 1L))
+})
+
+test_that("a MATCH flag not coded 0 and 1, or with no 1 among the scored patients, stops naming MATCH", {
+  h <- lp_helpers()
+  bundle_ids <- paste0("d", 1:10)
+  ids <- paste0("d", 1:10)
+  e <- expect_error(h$mirror_join(bundle_ids, ids, rep(c("Y", "N"), 5L)), "^MATCH must be coded 0 and 1")
+  expect_error(h$mirror_join(bundle_ids, ids, rep(c(1, 2), 5L)), "^MATCH must be coded 0 and 1")
+  expect_error(h$mirror_join(bundle_ids, ids, rep(0, 10L)), "^MATCH flags no scored patient")
+  # The message counts distinct values and shows none of them.
+  expect_match(conditionMessage(e), "2 distinct values")
+  expect_false(grepl("Y", conditionMessage(e), fixed = TRUE))
+  # A logical column is 1 and 0, and blanks are not a value.
+  out <- h$mirror_join(bundle_ids, ids, c(rep(c(TRUE, FALSE), 4L), NA, TRUE))
+  expect_identical(out$matched, c(rep(c(1L, 0L), 4L), 0L, 1L))
+})
+
+test_that("an NA identifier on both sides of the join is not a pair", {
+  h <- lp_helpers()
+  out <- h$mirror_join(c(paste0("d", 1:9), NA), c(paste0("d", 1:9), NA, "x1"), rep(1, 11L))
+  expect_identical(out$matched, c(rep(1L, 9L), 0L))
+  expect_identical(out$counts$patients[1L], 1L)
+})
+
+test_that("a mirrored histogram whose hvtiPlotR draws the groups the other way up stops", {
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  h <- lp_helpers()
+  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
+  real <- hvtiPlotR::hv_mirror_hist
+  testthat::local_mocked_bindings(
+    hv_mirror_hist = function(...) {
+      mh <- real(...)
+      mh$data$y <- -mh$data$y
+      mh
+    },
+    .package = "hvtiPlotR"
+  )
+  expect_error(h$mirror_hist(lp_scores(), "unmatched", groups, 5), "hvtiPlotR.*orientation")
+})
+
+test_that("the job renders two figures without MATCH and three with it, naming no patient", {
+  skip_on_cran()
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  for (match in c(FALSE, TRUE)) {
+    s <- lp_fixture(if (match) "MATCH <- \"match\"" else character())
+    quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
+    html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+    figures <- c("lp-mirror-unmatched", "lp-mirror-weighted", if (match) "lp-mirror-matched")
+    graphs <- file.path(hvtiRutilities::study_dir("graphs", s$root), "outcome-analysis")
+    expect_setequal(sub("[.]png$", "", list.files(graphs, "[.]png$")), figures)
+    expect_setequal(sub("[.]pdf$", "", list.files(graphs, "[.]pdf$")), figures)
+    shown <- unique(regmatches(html, gregexpr("id=\"fig-mirror-[a-z]+\"", html))[[1L]])
+    expect_setequal(shown, paste0("id=\"fig-", sub("^lp-", "", figures), "\""))
+    # No patient identifier, raw or digested, appears in the report.
+    d <- lp_data()
+    key <- hvtiRtemplates:::.study_id_key(s$root)
+    # Embedded images and fonts are base64 data URIs, whose text can spell any short digit run by chance:
+    # on Linux one held "91000033", which contains a fixture ID. They carry no patient data, so they are
+    # dropped before the scan, and an ID counts only as a whole token. The provenance JSON is not a data
+    # URI, so it is still scanned.
+    text <- gsub("data:[A-Za-z0-9.+/-]+(;[^,\"')]*)?,[^\"') ]*", "", html, perl = TRUE)
+    for (id in c(as.character(d$ccfid), hvtiRtemplates:::.id_digest(d$ccfid, key))) {
+      at <- regexpr(paste0("(?<![A-Za-z0-9])", id, "(?![A-Za-z0-9])"), text, perl = TRUE)[[1L]]
+      # On a hit, show the text around it, so a CI failure says where it came from.
+      expect_false(at > 0L, info = if (at > 0L) substring(text, max(1L, at - 120L), at + 120L) else id)
+    }
+    payload <- hvtiRtemplates:::.extract_provenance(html, managed = TRUE)
+    expect_identical(payload$mirror$model_file, "lm-propensity_binary.rds")
+    expect_identical(payload$mirror$model_set, "outcome-analysis")
+    expect_false(is.null(payload$analysis))
+    if (match) {
+      expect_identical(payload$mirror$match, "match")
+      expect_identical(unlist(payload$mirror$join), c(no_flag = 0L, no_score = 0L))
+      expect_true("match" %in% vapply(payload$data, function(r) r$role, character(1L)))
+    }
+  }
+})
+
+test_that("a 1:k match's matched bars sum match_wt, so each set's controls count as one patient", {
+  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
+  h <- lp_helpers()
+  s <- lp_scores()
+  # Treated 1, controls 1/2 or 1/3: the weights of a 1:k match.
+  s$match_wt <- ifelse(s$group == "treated", 1, ifelse(seq_len(nrow(s)) %% 2L == 0L, 1 / 2, 1 / 3))
+  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
+  mh <- h$mirror_hist(s, "matched", groups, 10)
+  expect_true(mh$meta$match_weighted)
+  expect_setequal(unique(mh$data$layer), c("Before", "Matched"))
+  expect_true(all(grepl("^(before|matched)_g[01]$", mh$data$fill_key)))
+  bins <- cut(100 * s$score, seq(0, 100, 10), right = TRUE, include.lowest = TRUE)
+  for (g in groups$levels) {
+    label <- groups$labels[groups$levels == g]
+    keep <- s$group == g & s$matched == 1L
+    want <- tapply(s$match_wt[keep], bins[keep], sum)
+    want[is.na(want)] <- 0
+    got <- mh$data$y[mh$data$layer == "Matched" & mh$data$group == label]
+    expect_equal(abs(got), as.numeric(want), info = g)
+  }
+  counts <- h$mirror_counts(mh, "matched")
+  expect_named(counts, c("group", "patients", "matched", "match_wt"))
+  for (g in groups$levels) {
+    keep <- s$group == g & s$matched == 1L
+    expect_identical(counts$matched[counts$group == groups$labels[groups$levels == g]], sum(keep), info = g)
+    expect_equal(counts$match_wt[counts$group == groups$labels[groups$levels == g]], sum(s$match_wt[keep]), info = g)
+  }
+  # Without match_wt the matched figure is the unweighted one, as before.
+  s$match_wt <- NULL
+  plain <- h$mirror_hist(s, "matched", groups, 10)
+  expect_false(plain$meta$match_weighted)
+  expect_named(h$mirror_counts(plain, "matched"), c("group", "patients", "matched"))
+})
+
+test_that("the join carries match_wt and stops on one that is not a cm-match weight", {
+  h <- lp_helpers()
+  bundle_ids <- paste0("d", 1:10)
+  flag <- rep(c(1, 0), 5L)
+  out <- h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(0.5, 10L))
+  expect_identical(out$match_wt, rep(0.5, 10L))
+  expect_null(h$mirror_join(bundle_ids, bundle_ids, flag)$match_wt)
+  # An unmatched patient's weight is never read.
+  expect_silent(h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(c(1, NA), 5L)))
+  for (bad in list(rep(c(0, 1), 5L), rep(c(2, 1), 5L), rep(c(NA, 1), 5L))) {
+    expect_error(h$mirror_join(bundle_ids, bundle_ids, flag, weight = bad), "^MATCH_WEIGHT must be above 0 and at most 1")
+  }
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("the job reads the bundle from its own set, or another through MODEL_SET, and never refits", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
   skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
@@ -115,12 +288,6 @@ test_that("the groups are labeled by the bundle's declared levels, treated first
   expect_identical(env$groups, list(levels = c("treated", "control"), labels = c("Transcatheter", "Surgical")))
 })
 
-lp_scores <- function() {
-  i <- seq_len(40L)
-  data.frame(id = paste0("p", i), score = (i - 0.5) / 40, group = rep(c("treated", "control"), 20L),
-             weight = 0.25 + (i %% 4L) / 4, matched = as.integer(i %% 3L != 0L))
-}
-
 test_that("the treated bars are above the axis and the y-limits are symmetric, from the tallest bar", {
   skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
   h <- lp_helpers()
@@ -147,25 +314,6 @@ test_that("the treated bars are above the axis and the y-limits are symmetric, f
   expect_identical(limits, c(-h$mirror_limit(mh$data$y), h$mirror_limit(mh$data$y)))
 })
 
-test_that("the weighted bars are the sum of the matching weights in each group and bin", {
-  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
-  h <- lp_helpers()
-  s <- lp_scores()
-  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
-  mh <- h$mirror_hist(s, "weighted", groups, 10)
-  bins <- cut(100 * s$score, seq(0, 100, 10), right = TRUE, include.lowest = TRUE)
-  for (g in groups$levels) {
-    label <- groups$labels[groups$levels == g]
-    want <- tapply(s$weight[s$group == g], bins[s$group == g], sum)
-    want[is.na(want)] <- 0
-    got <- mh$data$y[mh$data$layer == "Weighted" & mh$data$group == label]
-    expect_equal(abs(got), as.numeric(want), info = g)
-  }
-  counts <- h$mirror_counts(mh, "weighted")
-  expect_identical(counts$patients, c(20L, 20L))
-  expect_equal(counts$weighted, c(sum(s$weight[s$group == "treated"]), sum(s$weight[s$group == "control"])))
-})
-
 test_that("the job saves the unmatched and weighted figures, with a count table under each", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
   skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
@@ -180,44 +328,6 @@ test_that("the job saves the unmatched and weighted figures, with a count table 
   expect_identical(env$mirror_counts(env$mh_unmatched, "unmatched")$patients, n)
   expect_identical(env$mirror_counts(env$mh_weighted, "weighted")$patients, n)
   expect_named(env$mirror_counts(env$mh_unmatched, "unmatched"), c("group", "patients"))
-})
-
-test_that("the match flag joins by ID digest, counts both kinds of miss, and stops on another cohort", {
-  h <- lp_helpers()
-  bundle_ids <- paste0("d", 1:10)
-  # Patients 9 and 10 have no flag; the dataset has two patients with no score.
-  out <- h$mirror_join(bundle_ids, c(paste0("d", 1:8), "x1", "x2"), c(1, 0, 1, 1, 0, 1, 1, 1, 1, 1))
-  expect_identical(out$matched, c(1L, 0L, 1L, 1L, 0L, 1L, 1L, 1L, 0L, 0L))
-  expect_identical(out$counts$patients, c(2L, 2L))
-  # Fewer than half the scored patients in the dataset: another cohort, or another identifier.
-  expect_error(h$mirror_join(bundle_ids, c("d1", "d2", paste0("x", 1:8)), rep(1, 10)),
-               "^Only 2 of the 10 patients the scores were computed for are in the dataset read for MATCH")
-  expect_error(h$mirror_join(bundle_ids, c("d1", "d1"), c(1, 1)), "holds a patient more than once")
-  # A dataset row with no score and no flag is not a flagged patient, so it is not counted as one.
-  out <- h$mirror_join(bundle_ids, c(paste0("d", 1:10), "x1", "x2"), c(rep(1, 10L), 1, NA))
-  expect_identical(out$counts$patients, c(0L, 1L))
-})
-
-test_that("a MATCH flag not coded 0 and 1, or with no 1 among the scored patients, stops naming MATCH", {
-  h <- lp_helpers()
-  bundle_ids <- paste0("d", 1:10)
-  ids <- paste0("d", 1:10)
-  e <- expect_error(h$mirror_join(bundle_ids, ids, rep(c("Y", "N"), 5L)), "^MATCH must be coded 0 and 1")
-  expect_error(h$mirror_join(bundle_ids, ids, rep(c(1, 2), 5L)), "^MATCH must be coded 0 and 1")
-  expect_error(h$mirror_join(bundle_ids, ids, rep(0, 10L)), "^MATCH flags no scored patient")
-  # The message counts distinct values and shows none of them.
-  expect_match(conditionMessage(e), "2 distinct values")
-  expect_false(grepl("Y", conditionMessage(e), fixed = TRUE))
-  # A logical column is 1 and 0, and blanks are not a value.
-  out <- h$mirror_join(bundle_ids, ids, c(rep(c(TRUE, FALSE), 4L), NA, TRUE))
-  expect_identical(out$matched, c(rep(c(1L, 0L), 4L), 0L, 1L))
-})
-
-test_that("an NA identifier on both sides of the join is not a pair", {
-  h <- lp_helpers()
-  out <- h$mirror_join(c(paste0("d", 1:9), NA), c(paste0("d", 1:9), NA, "x1"), rep(1, 11L))
-  expect_identical(out$matched, c(rep(1L, 9L), 0L))
-  expect_identical(out$counts$patients[1L], 1L)
 })
 
 test_that("MATCH must name a column of the dataset, not a formula term", {
@@ -247,22 +357,6 @@ test_that("a score, weight or group the figures cannot draw stops the job, with 
   bundle$data[[meta$treatment_col]][7:8] <- "other"
   saveRDS(bundle, s$bundle)
   expect_error(lm_eval_job(s$job), "2 patients in a group the bundle does not declare")
-})
-
-test_that("a mirrored histogram whose hvtiPlotR draws the groups the other way up stops", {
-  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
-  h <- lp_helpers()
-  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
-  real <- hvtiPlotR::hv_mirror_hist
-  testthat::local_mocked_bindings(
-    hv_mirror_hist = function(...) {
-      mh <- real(...)
-      mh$data$y <- -mh$data$y
-      mh
-    },
-    .package = "hvtiPlotR"
-  )
-  expect_error(h$mirror_hist(lp_scores(), "unmatched", groups, 5), "hvtiPlotR.*orientation")
 })
 
 test_that("with MATCH the job joins the flag through the study key and keeps no identifier", {
@@ -374,95 +468,6 @@ test_that("the join reports counts only: no identifier, raw or digested, is prin
                        character(1L)), collapse = " ")
   expect_false(grepl(id_token, text, perl = TRUE))
   expect_false(any(vapply(digests, function(x) grepl(x, text, fixed = TRUE), logical(1L))))
-})
-
-test_that("the job renders two figures without MATCH and three with it, naming no patient", {
-  skip_on_cran()
-  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.0")
-  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
-  skip_if_not_installed("quarto")
-  skip_if_not(quarto::quarto_available())
-  for (match in c(FALSE, TRUE)) {
-    s <- lp_fixture(if (match) "MATCH <- \"match\"" else character())
-    quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE)
-    html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
-    figures <- c("lp-mirror-unmatched", "lp-mirror-weighted", if (match) "lp-mirror-matched")
-    graphs <- file.path(hvtiRutilities::study_dir("graphs", s$root), "outcome-analysis")
-    expect_setequal(sub("[.]png$", "", list.files(graphs, "[.]png$")), figures)
-    expect_setequal(sub("[.]pdf$", "", list.files(graphs, "[.]pdf$")), figures)
-    shown <- unique(regmatches(html, gregexpr("id=\"fig-mirror-[a-z]+\"", html))[[1L]])
-    expect_setequal(shown, paste0("id=\"fig-", sub("^lp-", "", figures), "\""))
-    # No patient identifier, raw or digested, appears in the report.
-    d <- lp_data()
-    key <- hvtiRtemplates:::.study_id_key(s$root)
-    # Embedded images and fonts are base64 data URIs, whose text can spell any short digit run by chance:
-    # on Linux one held "91000033", which contains a fixture ID. They carry no patient data, so they are
-    # dropped before the scan, and an ID counts only as a whole token. The provenance JSON is not a data
-    # URI, so it is still scanned.
-    text <- gsub("data:[A-Za-z0-9.+/-]+(;[^,\"')]*)?,[^\"') ]*", "", html, perl = TRUE)
-    for (id in c(as.character(d$ccfid), hvtiRtemplates:::.id_digest(d$ccfid, key))) {
-      at <- regexpr(paste0("(?<![A-Za-z0-9])", id, "(?![A-Za-z0-9])"), text, perl = TRUE)[[1L]]
-      # On a hit, show the text around it, so a CI failure says where it came from.
-      expect_false(at > 0L, info = if (at > 0L) substring(text, max(1L, at - 120L), at + 120L) else id)
-    }
-    payload <- hvtiRtemplates:::.extract_provenance(html, managed = TRUE)
-    expect_identical(payload$mirror$model_file, "lm-propensity_binary.rds")
-    expect_identical(payload$mirror$model_set, "outcome-analysis")
-    expect_false(is.null(payload$analysis))
-    if (match) {
-      expect_identical(payload$mirror$match, "match")
-      expect_identical(unlist(payload$mirror$join), c(no_flag = 0L, no_score = 0L))
-      expect_true("match" %in% vapply(payload$data, function(r) r$role, character(1L)))
-    }
-  }
-})
-
-test_that("a 1:k match's matched bars sum match_wt, so each set's controls count as one patient", {
-  skip_if_not_installed("hvtiPlotR", minimum_version = "2.8.0")
-  h <- lp_helpers()
-  s <- lp_scores()
-  # Treated 1, controls 1/2 or 1/3: the weights of a 1:k match.
-  s$match_wt <- ifelse(s$group == "treated", 1, ifelse(seq_len(nrow(s)) %% 2L == 0L, 1 / 2, 1 / 3))
-  groups <- list(levels = c("treated", "control"), labels = c("Treated", "Control"))
-  mh <- h$mirror_hist(s, "matched", groups, 10)
-  expect_true(mh$meta$match_weighted)
-  expect_setequal(unique(mh$data$layer), c("Before", "Matched"))
-  expect_true(all(grepl("^(before|matched)_g[01]$", mh$data$fill_key)))
-  bins <- cut(100 * s$score, seq(0, 100, 10), right = TRUE, include.lowest = TRUE)
-  for (g in groups$levels) {
-    label <- groups$labels[groups$levels == g]
-    keep <- s$group == g & s$matched == 1L
-    want <- tapply(s$match_wt[keep], bins[keep], sum)
-    want[is.na(want)] <- 0
-    got <- mh$data$y[mh$data$layer == "Matched" & mh$data$group == label]
-    expect_equal(abs(got), as.numeric(want), info = g)
-  }
-  counts <- h$mirror_counts(mh, "matched")
-  expect_named(counts, c("group", "patients", "matched", "match_wt"))
-  for (g in groups$levels) {
-    keep <- s$group == g & s$matched == 1L
-    expect_identical(counts$matched[counts$group == groups$labels[groups$levels == g]], sum(keep), info = g)
-    expect_equal(counts$match_wt[counts$group == groups$labels[groups$levels == g]], sum(s$match_wt[keep]), info = g)
-  }
-  # Without match_wt the matched figure is the unweighted one, as before.
-  s$match_wt <- NULL
-  plain <- h$mirror_hist(s, "matched", groups, 10)
-  expect_false(plain$meta$match_weighted)
-  expect_named(h$mirror_counts(plain, "matched"), c("group", "patients", "matched"))
-})
-
-test_that("the join carries match_wt and stops on one that is not a cm-match weight", {
-  h <- lp_helpers()
-  bundle_ids <- paste0("d", 1:10)
-  flag <- rep(c(1, 0), 5L)
-  out <- h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(0.5, 10L))
-  expect_identical(out$match_wt, rep(0.5, 10L))
-  expect_null(h$mirror_join(bundle_ids, bundle_ids, flag)$match_wt)
-  # An unmatched patient's weight is never read.
-  expect_silent(h$mirror_join(bundle_ids, bundle_ids, flag, weight = rep(c(1, NA), 5L)))
-  for (bad in list(rep(c(0, 1), 5L), rep(c(2, 1), 5L), rep(c(NA, 1), 5L))) {
-    expect_error(h$mirror_join(bundle_ids, bundle_ids, flag, weight = bad), "^MATCH_WEIGHT must be above 0 and at most 1")
-  }
 })
 
 test_that("a MATCH dataset carrying match_wt stops without MATCH_WEIGHT, and draws weighted with it", {

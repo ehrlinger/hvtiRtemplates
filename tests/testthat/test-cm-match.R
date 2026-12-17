@@ -1,13 +1,3 @@
-test_that("cm-match is an analyses template that add_job() scaffolds with a qualifier or by its full name", {
-  expect_true(file.exists(template_path("cm", "match")))
-  root <- tempfile("cm-")
-  withr::defer(unlink(root, recursive = TRUE))
-  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, renv = FALSE))
-  job <- add_job("cm", "treatment", "propensity", root = root, qualifier = "match")
-  expect_match(basename(job), "^cm[.]match[.]treatment[.]propensity[.]qmd$")
-  job2 <- add_job("cm.match", "treatment", "other", root = root)
-  expect_match(basename(job2), "^cm[.]match[.]treatment[.]other[.]qmd$")
-})
 
 test_that("the caliper takes its scale from the one choice set, and refuses both or neither", {
   src <- readLines(template_path("cm", "match"), warn = FALSE)
@@ -35,6 +25,52 @@ test_that("the template explains each decision it carries (spec 2.5)", {
                 "Austin", "0.1", "probability scale", "ps_weight() is binary too", "left out of the written set")) {
     expect_match(txt, why, fixed = TRUE, info = why)
   }
+})
+
+test_that("the register chunk names a disabled check chunk rather than failing on a missing object", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  env <- new.env()
+  env$REGISTER <- TRUE
+  env$.in <- "job.qmd"          # a render's input, so the not-a-render stop does not fire first
+  env$.out <- "match_set.rds"
+  env$.out_sha256 <- "x"
+  env$.root <- tempdir()
+  env$job_data <- list(record = structure(data.frame(), selection = list(dataset = "study")))
+  # .partial_state comes from the package namespace, so the stop under test is the check gate.
+  expect_error(eval(parse(text = lm_chunk(src, "register")), envir = env), "these check chunks did not run: check-match")
+})
+
+test_that("RATIO must be one whole number of at least 1", {
+  src <- readLines(template_path("cm", "match"), warn = FALSE)
+  run <- function(ratio) {
+    env <- new.env()
+    env$CALIPER_SD <- 0.2
+    env$CALIPER <- NULL
+    env$ESTIMAND <- "ATT"
+    env$TRIM <- NULL
+    env$SEED <- 1L
+    env$RATIO <- ratio
+    env$REGISTER <- FALSE
+    eval(parse(text = lm_chunk(src, "check-choices")), envir = env)
+    env
+  }
+  for (bad in list(0, 1.5, NA, c(1, 2), "2")) expect_error(run(bad), "RATIO must be one whole number", info = deparse(bad))
+  expect_silent(run(1L))
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+test_that("cm-match is an analyses template that add_job() scaffolds with a qualifier or by its full name", {
+  expect_true(file.exists(template_path("cm", "match")))
+  root <- tempfile("cm-")
+  withr::defer(unlink(root, recursive = TRUE))
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic", study_tracker_id = 42L, renv = FALSE))
+  job <- add_job("cm", "treatment", "propensity", root = root, qualifier = "match")
+  expect_match(basename(job), "^cm[.]match[.]treatment[.]propensity[.]qmd$")
+  job2 <- add_job("cm.match", "treatment", "other", root = root)
+  expect_match(basename(job2), "^cm[.]match[.]treatment[.]other[.]qmd$")
 })
 
 test_that("the job matches on the saved score without refitting, and writes the three columns", {
@@ -186,19 +222,6 @@ test_that("REGISTER = TRUE with no draft report beside the job registers nothing
   expect_error(lm_eval_job(s$job), "^register: no draft report was found")
 })
 
-test_that("the register chunk names a disabled check chunk rather than failing on a missing object", {
-  src <- readLines(template_path("cm", "match"), warn = FALSE)
-  env <- new.env()
-  env$REGISTER <- TRUE
-  env$.in <- "job.qmd"          # a render's input, so the not-a-render stop does not fire first
-  env$.out <- "match_set.rds"
-  env$.out_sha256 <- "x"
-  env$.root <- tempdir()
-  env$job_data <- list(record = structure(data.frame(), selection = list(dataset = "study")))
-  # .partial_state comes from the package namespace, so the stop under test is the check gate.
-  expect_error(eval(parse(text = lm_chunk(src, "register")), envir = env), "these check chunks did not run: check-match")
-})
-
 test_that("a cohort with repeated patients stops with a count, naming no patient", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cm_fixture()
@@ -249,24 +272,6 @@ test_that("the registration parents come from the data selection the job read", 
   }
   expect_identical(parents_of(), "study")
   expect_identical(parents_of(list(dataset = "cohort2", join = "echo")), c("cohort2", "echo"))
-})
-
-test_that("RATIO must be one whole number of at least 1", {
-  src <- readLines(template_path("cm", "match"), warn = FALSE)
-  run <- function(ratio) {
-    env <- new.env()
-    env$CALIPER_SD <- 0.2
-    env$CALIPER <- NULL
-    env$ESTIMAND <- "ATT"
-    env$TRIM <- NULL
-    env$SEED <- 1L
-    env$RATIO <- ratio
-    env$REGISTER <- FALSE
-    eval(parse(text = lm_chunk(src, "check-choices")), envir = env)
-    env
-  }
-  for (bad in list(0, 1.5, NA, c(1, 2), "2")) expect_error(run(bad), "RATIO must be one whole number", info = deparse(bad))
-  expect_silent(run(1L))
 })
 
 test_that("RATIO = 1 writes no match_wt: a 1:1 matched set is as before", {

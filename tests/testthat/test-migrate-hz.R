@@ -45,6 +45,23 @@ three_phase <- c(
   ");"
 )
 
+test_that(".hz_read_weights() reads each shape the translator writes, and nothing else", {
+  read <- hvtiRtemplates:::.hz_read_weights
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD, 1))), list(event = "DEAD", weight = NULL, rcensor = FALSE))
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, 1))), list(event = "DEAD", weight = "WT", rcensor = FALSE))
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, RC)))$rcensor, TRUE)
+  # Another shape is not read as an unweighted job.
+  for (w in list(NULL, quote(DEAD), quote(ifelse(DEAD > 0, OTHER * WT, 1)), quote(ifelse(DEAD > 1, DEAD, 1)),
+                 quote(ifelse(DEAD > 0, DEAD * WT * 2, 1)))) {
+    expect_null(read(w)$event, info = paste(deparse(w), collapse = ""))
+  }
+})
+
+# The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
+# CRAN-mode check, so it runs only with NOT_CRAN=true, as on CI and in devtools::test(), to keep
+# R CMD check --as-cran under CRAN's 10-minute budget.
+testthat::skip_on_cran()
+
 test_that("hz migrates phases, fixed sets and log-scale starting values from PROC HAZARD", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hz_migrate(three_phase)
@@ -309,18 +326,6 @@ test_that("hz refuses RCENSOR, which the template's 0/1 response cannot carry, a
     unresolved <- hz_report_section(out$report, "Unresolved")
     expect_true(any(grepl("RCENSOR names a count", unresolved)), info = stmt)
     expect_false(any(grepl("could not be read", unresolved)), info = stmt)
-  }
-})
-
-test_that(".hz_read_weights() reads each shape the translator writes, and nothing else", {
-  read <- hvtiRtemplates:::.hz_read_weights
-  expect_identical(read(quote(ifelse(DEAD > 0, DEAD, 1))), list(event = "DEAD", weight = NULL, rcensor = FALSE))
-  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, 1))), list(event = "DEAD", weight = "WT", rcensor = FALSE))
-  expect_identical(read(quote(ifelse(DEAD > 0, DEAD * WT, RC)))$rcensor, TRUE)
-  # Another shape is not read as an unweighted job.
-  for (w in list(NULL, quote(DEAD), quote(ifelse(DEAD > 0, OTHER * WT, 1)), quote(ifelse(DEAD > 1, DEAD, 1)),
-                 quote(ifelse(DEAD > 0, DEAD * WT * 2, 1)))) {
-    expect_null(read(w)$event, info = paste(deparse(w), collapse = ""))
   }
 })
 
