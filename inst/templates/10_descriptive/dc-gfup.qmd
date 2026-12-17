@@ -678,9 +678,22 @@ if (figure_drawn) {
   hvtiRtemplates:::.identifiability_counts(fp$meta$n_potential_over, "follow-up past the close date (patient-panels)",
                                            check = "count")
 }
+# The GROUP table prints each group's size and its follow-up's minimum and maximum, with no value as a group of its own.
+.groups <- if (!is.null(GROUP)) {
+  .gd <- dc_data
+  .gd[[GROUP]] <- group_values
+  hvtiRtemplates:::.identifiability_check(.gd, by = GROUP, extremes = FOLLOWUP, within = GROUP)
+}
+# The window table prints the first and last operation as dates, and each is one patient's. The table keeps them, as
+# the span the figures' x-axis covers, and they are flagged here as the dates they are.
+.window <- if (figure_drawn) {
+  hvtiRtemplates:::.identifiability_check(data.frame(`first and last operation` = c(fp$meta$first_operation,
+                                                                                    fp$meta$study_end),
+                                                     check.names = FALSE), dates = "first and last operation")
+}
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  .positions, list(.echo_close, .past_close)
+  list(.groups), .positions, list(.window, .echo_close, .past_close)
 ))))
 ```
 
@@ -741,16 +754,20 @@ and the table says how many patients have any.
   past_close <- sum(observed > calendar)
   # No patient with all three columns leaves nothing to sum; the row says so.
   if (!length(observed)) observed <- recorded <- possible <- NA_real_
-  data.frame(panel = title, patients = sum(keep), recorded = sum(recorded), possible = sum(possible),
-             percent = 100 * sum(recorded) / sum(possible), max_recorded = max(observed),
-             max_possible = max(possible), past_close = past_close, row.names = NULL)
+  row <- data.frame(panel = title, patients = sum(keep), recorded = sum(recorded), possible = sum(possible),
+                    percent = 100 * sum(recorded) / sum(possible), max_recorded = max(observed),
+                    max_possible = max(possible), past_close = past_close, row.names = NULL)
+  # The two maxima are each one patient's; the check below reads the values they are the largest of.
+  attr(row, "values") <- data.frame(max_recorded = observed, max_possible = possible)
+  row
 }
-potential_table <- if (figure_drawn) {
-  do.call(rbind, lapply(names(PANELS), function(nm) {
+.potential_rows <- if (figure_drawn) {
+  lapply(names(PANELS), function(nm) {
     p <- PANELS[[nm]]
     .potential_row(if (is.null(p$title)) nm else p$title, p$status, p$time)
-  }))
+  })
 }
+potential_table <- if (figure_drawn) do.call(rbind, .potential_rows)
 ```
 
 ```{r}
@@ -768,10 +785,24 @@ knitr::kable(potential_table, row.names = FALSE, digits = 1)
 # The table above prints, per panel, how many patients record follow-up past the close date. That is this
 # template's own count over PANELS, not hvtiPlotR's patient-panel count in the window table, so it is checked
 # here too, as a count.
+# Its max_recorded and max_possible are each panel's longest follow-up, in the panel's own time column, which need
+# not be FOLLOWUP, and the longest possible, which is the earliest operation's still alive: checked as extremes,
+# upper only, as only the maximum is shown.
 if (figure_drawn) {
-  cat(hvtiRtemplates:::.identifiability_notice(
-    hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close", check = "count")
-  ))
+  .maxima <- lapply(seq_along(.potential_rows), function(k) {
+    .v <- attr(.potential_rows[[k]], "values")
+    .title <- potential_table$panel[[k]]
+    .name <- function(col) {
+      paste0("Potential follow-up: ", col, ", ", .title, if (col == "max_recorded") paste0(" (", PANELS[[k]]$time, ")"))
+    }
+    names(.v) <- vapply(names(.v), .name, "")
+    hvtiRtemplates:::.identifiability_check(.v, extremes = names(.v), upper_only = TRUE)
+  })
+  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
+    list(hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close",
+                                                  check = "count")),
+    .maxima
+  ))))
 }
 ```
 
@@ -1001,6 +1032,17 @@ for (i in seq_len(if (figure_drawn) nrow(fp$data) else 0L)) {
                   "each diagonal is the longest follow-up the cohort's close date allows."),
            "knitr::include_graphics(.link, error = FALSE)")
   }
+}
+# Each by-group figure draws a group in a facet of its own, so a year the cohort fills can hold one patient of a
+# group: the operation-year check of the cohort's figure, facet by facet, over the points each facet draws.
+if (length(group_plots)) {
+  cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, unlist(lapply(names(group_plots), function(lv) {
+    lapply(fp$data$panel, function(nm) {
+      .op <- as.Date(paste0(.origin_year, "-01-01")) + (group_plots[[lv]][[nm]]$data$operation_year - .origin_year) * 365.2425
+      .years <- stats::setNames(data.frame(as.numeric(format(.op, "%Y"))), paste0(OPYRS, ", ", nm, ", ", GROUP, ": ", lv))
+      hvtiRtemplates:::.identifiability_check(.years, sparse = names(.years))
+    })
+  }), recursive = FALSE))))
 }
 if (length(group_refused)) {
   cat("No ", GROUP, " facet was drawn for ", toString(group_refused), ": the panel function refused ",

@@ -733,7 +733,7 @@ test_that("per-patient route: a cohort with two rows for one ID stops, naming th
 })
 
 test_that("the potential table's past_close counts reach the notice as counts, not patients in a cell", {
-  env <- list2env(list(figure_drawn = TRUE,
+  env <- list2env(list(figure_drawn = TRUE, .potential_rows = list(),
                        potential_table = data.frame(panel = c("All deaths", "Repair"), past_close = c(2L, 0L))))
   out <- paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
   expect_match(out, "1 of the counts in `Potential follow-up: past_close` is under 5", fixed = TRUE)
@@ -831,4 +831,45 @@ test_that("each echo and potential figure counts its patients in a sparse calend
   out <- paste(utils::capture.output(eval(gfup_chunk("echo-identifiability"), env)), collapse = " ")
   expect_false(grepl("potential, echo", out, fixed = TRUE))
   expect_false(grepl("echo count", out, fixed = TRUE))
+})
+
+test_that("a small GROUP level, a year of one patient in a group's facet and the window's extremes are flagged", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  skip_if_not_installed("xml2")
+  # Group B holds 2 patients. Patient 21 is group A's one operation of 1991, a year the cohort fills with group C's
+  # five. Patient 1, alive, has the one operation of 1980, so the longest follow-up possible is theirs alone, and
+  # patient 5's 15 years of iv_fup, drawn by a second panel, is the longest recorded there.
+  cohort <- function(b) {
+    i <- seq_len(40L)
+    b$arm <- ifelse(i <= 21L, "A", ifelse(i <= 38L, "C", "B"))
+    b$iv_opyrs <- ifelse(i == 1L, 0.5, ifelse(i <= 11L, 10.5, ifelse(i <= 20L | i >= 27L, 12.5, 11.5)))
+    b$dead <- as.integer(i %in% 30:33)
+    b$iv_dead <- ifelse(b$dead == 1L, 2, 3 + (i %% 3L) / 10)
+    b$iv_fup <- ifelse(i == 5L, 15, b$iv_dead)
+    b
+  }
+  s <- gfup_echo_study(c(base_edits, list(
+    "^GROUP <- NULL$" = "GROUP <- \"arm\"",
+    "^  all = list\\(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"\\)$" =
+      "  all = list(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"), fup = list(status = \"dead\", time = \"iv_fup\")"
+  )), long = FALSE, edit_built = cohort)
+  suppressWarnings(quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE))
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  # The rendered notice sets each column name as code, so the text carries no backticks.
+  notice <- manuscript_notice(html)
+  expect_match(notice, "arm has 1 group of fewer than 5 patients", fixed = TRUE)
+  expect_match(notice, "iv_opyrs, all, arm: A", fixed = TRUE)
+  expect_match(notice, "first and last operation holds an exact date for 2 patients", fixed = TRUE)
+  expect_match(notice, "Potential follow-up: max_possible, All deaths", fixed = TRUE)
+  expect_match(notice, "Potential follow-up: max_recorded, fup (iv_fup)", fixed = TRUE)
+  # Flagged, never suppressed: every table and the by-group figure still print.
+  expect_true(nzchar(table_value(html, "first operation")))
+  expect_true(nzchar(table_value(html, "last operation")))
+  expect_match(html, "Follow-up by interval within each GROUP", fixed = TRUE)
+  expect_match(html, "max_possible", fixed = TRUE)
+  expect_true(file.exists(file.path(s$root, "graphs", "dc-gfup-all-by-group.pdf")) ||
+                length(list.files(s$root, "dc-gfup-all-by-group", recursive = TRUE)) > 0L)
 })

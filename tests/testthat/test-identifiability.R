@@ -251,7 +251,7 @@ test_that("dc-gfup warns of an operation year of few patients only when the figu
                  b = list(data = data.frame(operation_year = rep(1991.5, 20L))))
   env <- list(dc_data = d, EVENT = "dead", FOLLOWUP = "fu", CHECKS = list(), OPYRS = "op", .origin_year = 1990,
               fp = list(data = data.frame(panel = c("a", "b"), type = "followup"), tables = list(panels = panels)),
-              figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL)
+              figure_drawn = TRUE, ECHO = NULL, ECHO_TIME = NULL, echo_data = NULL, CLOSE_DATE = NULL, GROUP = NULL)
   f <- identifiability_chunk(template_path("dc", "gfup"), env)
   expect_equal(f[["position op, a"]], 2L)
   expect_false("position op, b" %in% names(f))
