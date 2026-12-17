@@ -118,6 +118,15 @@ share would otherwise collide. A death-hazard set and a death
 random-forest-survival set both begin from the same life table, so keyed
 on the subject alone both would be written to one filename.
 
+The job carries a stamp, an HTML comment under its front matter naming
+the template, the package version and a hash of the template's text,
+with the commit the package was installed from on the line below
+(`unknown` for an install not from GitHub, such as a local source, a
+tarball or a package repository).
+[`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+finds the text the job was copied from by it, so leave both lines in
+place.
+
 Scaffolding also installs the study's Quarto provenance hooks. Existing
 pre-render and post-render commands and unrelated project settings are
 preserved, while the provenance publisher is kept last. Repeated calls
@@ -131,7 +140,7 @@ covariate selection the report prints. The runner is named
 `<prefix>[.<qualifier>].<subject>.<type>.runner.R`, gets the same
 `SUBJECT` and `TYPE` substitution, and is refused, like the job, if it
 already exists. Its study choices carry `EDIT:` markers for the author
-to work.
+to work. It is stamped as the job is, on two R comment lines at its top.
 
 **Names before 2026-10.** Jobs were named
 `<subject>-<type>-<prefix>[-<qualifier>].qmd` until 2026-10. They keep
@@ -179,7 +188,7 @@ try(add_job("dp.trends", subject = "cohort", type = "eda", root = d))
 
 # A job accumulates a study's edits, so an existing one is never overwritten.
 try(add_job(prefix = "ac", subject = "death", type = "hz", root = d))
-#> Error : add_job(): '/tmp/RtmpluAKJq/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
+#> Error : add_job(): '/tmp/Rtmp8jIYA1/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
 
 list.files(d, pattern = "[.]qmd$", recursive = TRUE)
 #> [1] "10_descriptive/dc.gfup.reop.hz.qmd" "20_distributions/ac.death.hz.qmd"  

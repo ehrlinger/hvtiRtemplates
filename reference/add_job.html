@@ -162,6 +162,12 @@ several methods, and the jobs those chains share would otherwise collide. A
 death-hazard set and a death random-forest-survival set both begin from the
 same life table, so keyed on the subject alone both would be written to one
 filename.</p>
+<p>The job carries a stamp, an HTML comment under its front matter naming
+the template, the package version and a hash of the template's text, with
+the commit the package was installed from on the line below (<code>unknown</code> for an
+install not from GitHub, such as a local source, a tarball or a package
+repository). <code><a href="upgrade_job.html">upgrade_job()</a></code> finds the text the job was copied
+from by it, so leave both lines in place.</p>
 <p>Scaffolding also installs the study's Quarto provenance hooks. Existing
 pre-render and post-render commands and unrelated project settings are
 preserved, while the provenance publisher is kept last. Repeated calls are
@@ -174,7 +180,7 @@ runs the covariate selection the report prints. The runner is named
 <code>&lt;prefix&gt;[.&lt;qualifier&gt;].&lt;subject&gt;.&lt;type&gt;.runner.R</code>, gets the same <code>SUBJECT</code> and
 <code>TYPE</code> substitution, and is refused, like the job, if it already
 exists. Its study choices carry <code>EDIT:</code> markers for the author to
-work.</p>
+work. It is stamped as the job is, on two R comment lines at its top.</p>
 <p><strong>Names before 2026-10.</strong> Jobs were named
 <code>&lt;subject&gt;-&lt;type&gt;-&lt;prefix&gt;[-&lt;qualifier&gt;].qmd</code> until 2026-10. They keep
 that name and keep rendering; <code>add_job()</code> refuses to write a second
@@ -214,7 +220,7 @@ under the new name, and <code><a href="open_job.html">open_job()</a></code> open
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A job accumulates a study's edits, so an existing one is never overwritten.</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">add_job</span><span class="op">(</span>prefix <span class="op">=</span> <span class="st">"ac"</span>, subject <span class="op">=</span> <span class="st">"death"</span>, type <span class="op">=</span> <span class="st">"hz"</span>, root <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Error : add_job(): '/tmp/RtmpluAKJq/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Error : add_job(): '/tmp/Rtmp8jIYA1/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">d</span>, pattern <span class="op">=</span> <span class="st">"[.]qmd$"</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "10_descriptive/dc.gfup.reop.hz.qmd" "20_distributions/ac.death.hz.qmd"  </span>

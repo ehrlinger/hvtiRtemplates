@@ -53,7 +53,10 @@ life table it draws over counts each event once.
 `ac` is the counterpart of the SAS `%KAPLAN` macro: the product-limit
 life table, survival and patients at risk at the reporting horizons, the
 strata compared, and the figures. It saves `ac.rds`, the life table `hp`
-draws over the fit.
+draws over the fit. With `CASE_WEIGHT`, every patient counts as its
+weight in the life tables, the horizons’ estimates and the figures,
+while the numbers at risk still count patients, and the strata are not
+tested, since those tests count patients.
 
 | Section | What it shows | What to look for |
 |----|----|----|

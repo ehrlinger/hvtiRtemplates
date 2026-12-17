@@ -269,7 +269,8 @@ The SAS `proc means` and `proc univariate` calls become
 The R job reports follow-up distributions overall, by vital status, and
 among survivors. It deliberately omits the patient-level listing: a
 rendered report should answer the completeness question without exposing
-an identifier.
+an identifier. When `ECHO_TIME` names an echo interval, an echo
+follow-up section follows.
 
 ``` sas
 proc means data=built n mean std min max;
