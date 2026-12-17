@@ -7,7 +7,8 @@
   were stamped, or one whose stamp names a text the archive does not hold, is upgraded as before: its choices
   carried, its other code the current runner's. For the latter the report gives the `git show` that reads the
   text it was copied from. A runner gains a stamp only when the upgrade rewrites it, so a current runner,
-  stamped or not, is left alone. `dev/template-history/build.R` now archives the runners' and `vars.R`'s texts
-  with the templates', indexed by file name, so the next archive holds their bases.
+  stamped or not, is left alone. The archive of template texts `upgrade_job()` reads
+  now holds the runners' and `vars.R`'s texts too, by file name, so a runner stamped by this release has a base to
+  merge with. Nothing upgrades `R/vars.R` yet; its stamp records the text it was copied from.
 * `upgrade_job()`'s Runner section now gives a choice not placed, or a comment carried, at its line in the old
   runner. After a finished runner's `FINISHED <- TRUE` was reset, every line below it was reported one short.

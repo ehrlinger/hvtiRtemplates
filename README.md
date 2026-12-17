@@ -255,6 +255,11 @@ The articles are on the [package site](https://ehrlinger.github.io/hvtiRtemplate
 | [The propensity pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-propensity.html) | score, match, balance and outcome, job by job |
 | [The hazard pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-hazard.html) | life table, shape, risk factors and predictions |
 | [The fit and explain pipeline](https://ehrlinger.github.io/hvtiRtemplates/articles/pipeline-fit-explain.html) | grow a forest once, then explain what was checked |
+| [Random hazard forests: what rhf-fit and rhf-explain do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html) | how the random hazard forest templates work and how to read their reports |
+| [Random forests: what rfs, rfc and rfr fit and explain do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html) | the same for the survival, classification and regression forests |
+| [VarPro: what the vp templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html) | the same for VarPro selection, dependence and individual reports |
+| [Hazard: what the ac, hz, hm, hp and hs templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html) | the same for life tables, the parametric hazard chain and the hazard scores |
+| [Boosted multivariate trees: what nb-boostmtree_fit and nb-boostmtree_explain do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html) | the same for boosted multivariate trees |
 | [From vars.sas to R](https://ehrlinger.github.io/hvtiRtemplates/articles/vars-sas-to-r.html) | study-build and variable actions |
 
 `inst/templates/README.md` is the contract for the templates themselves: what each one does, its figures, and the rules every job follows.
