@@ -129,8 +129,10 @@ on a second comment line under the stamp, the commit hvtiRtemplates was
 installed from (<code>unknown</code> for a local source or tarball). A job scaffolded
 from a branch or pull request has a template text the archive never held;
 its report then names that commit and the <code>git show</code> that reads the text.
-A job whose template text has not changed keeps its install line, or its
-lack of one, so a reinstall alone leaves it current. Prose and the other
+A job whose template text has not changed keeps its stamp and its install
+line, or its lack of one, so neither a reinstall nor a version bump that left
+its template as it was makes it out of date; a runner's stamp is kept the
+same way. Prose and the other
 chunks come from the current template, and the report lists every chunk
 that may hold an edit.</p>
 <p>A study's own comment above a choice, such as the reasons for leaving
