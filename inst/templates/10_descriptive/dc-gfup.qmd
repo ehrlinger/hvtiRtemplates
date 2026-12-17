@@ -716,10 +716,18 @@ if (figure_drawn && !is.null(GROUP)) {
   })
 })
 # The GROUP table prints each group's size and its follow-up's minimum and maximum, with no value as a group of its own.
+# A row of the follow-up and GROUP tables prints its own n, the patients with that interval, and its minimum,
+# maximum and percentiles are theirs alone; a group of many patients with few intervals shows those few patients'
+# own values. So each row is checked by the n it prints, not the size of its group.
+.thin_rows <- function(n, rows) {
+  lapply(seq_along(n), function(i) hvtiRtemplates:::.identifiability_counts(n[[i]], rows[[i]], check = "quantile"))
+}
+.followup_rows <- .thin_rows(followup_table$n, paste0(followup_table$interval, ", ", followup_table$patients))
 .groups <- if (!is.null(GROUP)) {
   .gd <- dc_data
   .gd[[GROUP]] <- group_values
-  hvtiRtemplates:::.identifiability_check(.gd, by = GROUP, extremes = FOLLOWUP, within = GROUP)
+  do.call(rbind, c(list(hvtiRtemplates:::.identifiability_check(.gd, by = GROUP, extremes = FOLLOWUP, within = GROUP)),
+                   .thin_rows(group_table$n, paste0(group_table$interval, ", ", GROUP, ": ", group_table[[2L]]))))
 }
 # The window table prints the first and last operation as dates, and each is one patient's. The table keeps them, as
 # the span the figures' x-axis covers, and they are flagged here as the dates they are.
@@ -736,7 +744,8 @@ if (figure_drawn && !is.null(GROUP)) {
 }
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(dc_data, by = EVENT, extremes = FOLLOWUP, within = EVENT, tables = CHECKS)),
-  list(.groups), .positions, unlist(.facets, recursive = FALSE), list(.window, .close, .echo_close, .past_close)
+  .followup_rows, list(.groups), .positions, unlist(.facets, recursive = FALSE),
+  list(.window, .close, .echo_close, .past_close)
 ))))
 ```
 
@@ -830,7 +839,8 @@ knitr::kable(potential_table, row.names = FALSE, digits = 1)
 # here too, as a count.
 # Its max_recorded and max_possible are each panel's longest follow-up, in the panel's own time column, which need
 # not be FOLLOWUP, and the longest possible, which is the earliest operation's still alive: checked as extremes,
-# upper only, as only the maximum is shown.
+# upper only, as only the maximum is shown. A panel of so few patients that the outlier rule cannot fire still
+# shows their own values, so each panel's patients are checked as well, flagged whether or not a maximum is.
 if (figure_drawn) {
   .maxima <- lapply(seq_along(.potential_rows), function(k) {
     .v <- attr(.potential_rows[[k]], "values")
@@ -844,6 +854,11 @@ if (figure_drawn) {
   cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
     list(hvtiRtemplates:::.identifiability_counts(potential_table$past_close, "Potential follow-up: past_close",
                                                   check = "count")),
+    lapply(seq_along(potential_table$patients), function(k) {
+      hvtiRtemplates:::.identifiability_counts(potential_table$patients[[k]],
+                                               paste0("Potential follow-up, ", potential_table$panel[[k]]),
+                                               check = "quantile")
+    }),
     .maxima
   ))))
 }

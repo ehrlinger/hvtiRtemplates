@@ -543,6 +543,9 @@ test_that("the echo tables and figures feed the small-count notice, which names 
 })
 
 # An echo far beyond the rest: patient 11's at 30 years sets the estimated close date and is its own last echo.
+# The follow-up table's columns the identifiability chunk reads, with no rows to check.
+no_followup_rows <- data.frame(interval = character(), patients = character(), n = integer())
+
 outlying_echo <- function() {
   fx <- echo_fixture()
   fx$e <- rbind(fx$e, data.frame(id = 11L, iv_echo = 30))
@@ -557,7 +560,7 @@ test_that("with no CLOSE_DATE an outlying echo interval is flagged beside FOLLOW
     env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                          EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
                          echo_data = fx$e, CLOSE_DATE = close_date, GROUP = NULL,
-                         close_date = fp$meta$close_date))
+                         close_date = fp$meta$close_date, followup_table = no_followup_rows))
     paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   }
   expect_match(run(NULL), "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
@@ -673,7 +676,8 @@ test_that("the close-date check reads the echoes hvtiPlotR keeps, so dropped one
   fp <- echo_panels(fx, "reop")
   env <- list2env(list(figure_drawn = TRUE, fp = fp, .origin_year = 2000, OPYRS = "iv_opyrs", dc_data = fx$d,
                        EVENT = "dead", FOLLOWUP = "iv_dead", CHECKS = list(), ECHO = NULL, ECHO_TIME = "iv_echo",
-                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date))
+                       echo_data = fx$e, CLOSE_DATE = NULL, GROUP = NULL, close_date = fp$meta$close_date,
+                       followup_table = no_followup_rows))
   out <- paste(utils::capture.output(eval(gfup_chunk("identifiability"), env)), collapse = " ")
   expect_match(out, "largest value of `iv_echo`, and 1 patient lies far beyond", fixed = TRUE)
 })
@@ -888,4 +892,53 @@ test_that("a small GROUP level, a year of one patient in a group's facet and the
   expect_match(html, "max_possible", fixed = TRUE)
   expect_true(file.exists(file.path(s$root, "graphs", "dc-gfup-all-by-group.pdf")) ||
                 length(list.files(s$root, "dc-gfup-all-by-group", recursive = TRUE)) > 0L)
+})
+
+test_that("the potential table's patients are checked per panel, so a panel of 2 is flagged with no outlier", {
+  # Two patients cannot place a value 3 IQR beyond the quartiles, so the maxima's check is silent here.
+  v <- data.frame(max_recorded = c(4, 5), max_possible = c(6, 7))
+  rows <- list(structure(data.frame(panel = "All deaths"), values = v), structure(data.frame(panel = "Repair"), values = v))
+  panels <- list(all = list(time = "iv_dead"), repair = list(time = "iv_fup"))
+  env <- list2env(list(figure_drawn = TRUE, .potential_rows = rows, PANELS = panels,
+                       potential_table = data.frame(panel = c("All deaths", "Repair"), patients = c(30L, 2L),
+                                                    past_close = c(0L, 0L))))
+  notice <- function() paste(utils::capture.output(eval(gfup_chunk("potential-identifiability"), env)), collapse = " ")
+  out <- notice()
+  expect_match(out, "`Potential follow-up, Repair` is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("Potential follow-up, All deaths", out, fixed = TRUE))
+  expect_false(grepl("far beyond", out, fixed = TRUE))
+  env$potential_table$patients <- c(30L, 0L)
+  expect_false(grepl("Potential follow-up, Repair", notice(), fixed = TRUE))
+})
+
+test_that("a group of many patients with few follow-ups, and a panel of 2, are flagged by the n the tables print", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if_not(quarto::quarto_available())
+  skip_if_not_installed("hvtiPlotR", "2.8.29")
+  skip_if_not_installed("xml2")
+  # Group B holds 10 patients, 8 of them with no iv_dead: the GROUP table prints n = 2 and their own minimum and
+  # maximum, though the group is 10. The fup panel records iv_fup for 2 patients only.
+  cohort <- function(b) {
+    i <- seq_len(nrow(b))
+    b$arm <- ifelse(i <= 10L, "B", "A")
+    b$iv_dead[i <= 8L] <- NA
+    b$iv_fup <- ifelse(i %in% c(20L, 21L), b$iv_dead, NA)
+    b
+  }
+  s <- gfup_echo_study(c(base_edits, list(
+    "^GROUP <- NULL$" = "GROUP <- \"arm\"",
+    "^  all = list\\(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"\\)$" =
+      "  all = list(status = \"dead\", time = \"iv_dead\", title = \"All deaths\"), fup = list(status = \"dead\", time = \"iv_fup\")"
+  )), long = FALSE, edit_built = cohort)
+  suppressWarnings(quarto::quarto_render(s$job, execute_dir = dirname(s$job), quiet = TRUE))
+  html <- paste(readLines(sub("[.]qmd$", ".html", s$job), warn = FALSE), collapse = "\n")
+  main <- main_notice(html)
+  expect_match(main, "iv_dead, arm: B is drawn from fewer than 5 patients", fixed = TRUE)
+  expect_false(grepl("arm has 1 group of fewer than 5", main, fixed = TRUE))
+  expect_match(manuscript_notice(html), "Potential follow-up, fup is drawn from fewer than 5 patients", fixed = TRUE)
+  # Flagged, never suppressed: both tables still print the rows the notice names.
+  expect_match(html, "Follow-up by interval within each GROUP", fixed = TRUE)
+  expect_match(html, "max_recorded", fixed = TRUE)
+  expect_match(html, "<td[^>]*>fup</td>")
 })
