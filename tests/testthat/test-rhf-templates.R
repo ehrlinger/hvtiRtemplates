@@ -206,8 +206,21 @@ test_that("rhf-explain explains the saved forest without refitting", {
   expect_true(all(g$lo <= g$observed & g$observed <= g$hi))
   expect_true(all(g$scored <= g$patients))
   expect_gt(sum(g$scored), 0)
+  expect_true(all(g$scored_exposure <= g$exposure + 1e-8))
+  # The dashes are drawn only where at least 10 patients are scored.
+  expect_true(all(ggplot2::layer_data(env$.fig_grid, 1L)$xend %in% g$stop[g$scored >= 10L]))
   expect_true(all(is.finite(g$predicted[g$scored > 0]) & g$predicted[g$scored > 0] > 0))
   expect_s3_class(ggplot2::ggplot_build(env$.fig_grid), "ggplot_built")
+  # A step where one patient reaches the end, among many in it: the mean there is that patient's hazard, so it is
+  # flagged and not drawn.
+  k <- which.max(g$scored)
+  keep <- which(!is.na(env$forest$hazard.oob[, k]))
+  env$forest$hazard.oob[keep[-1L], k] <- NA
+  notice <- utils::capture.output(rf_run("rhf", "explain", c("tbl-grid", "identifiability-grid", "fig-forest-hazard"), env))
+  expect_identical(env$grid_steps$scored[[k]], 1L)
+  expect_gt(env$grid_steps$patients[[k]], 1L)
+  expect_true(any(grepl("`Scored`", notice, fixed = TRUE)))
+  expect_false(env$grid_steps$stop[[k]] %in% ggplot2::layer_data(env$.fig_grid, 1L)$xend)
   # It never regrows: the fit's forest cache is untouched by the explain run.
   expect_identical(file.mtime(forest_cache), grown_at)
 })
@@ -299,6 +312,13 @@ test_that("rhf-explain counts exposure in aggregate only, then draws partial dep
   expect_true(all(env$pd$n.risk >= max(all_pd$n.risk)))
   expect_identical(env$.fig$scales$get_scales("y")$trans$name, "log-10")
   expect_identical(env$.fig$labels$y, "Mean predicted hazard (log scale)")
+  # Above every point's count, nothing is left to draw: the render goes on, and names every point as left out.
+  env$PD_MIN_RISK <- max(all_pd$n.risk) + 1L
+  rm(".fig", envir = env)
+  utils::capture.output(rf_run("rhf", "explain", "fig-partial", env))
+  expect_identical(nrow(env$pd), 0L)
+  expect_setequal(env$.pd_dropped, unique(all_pd$time))
+  expect_false(exists(".fig", envir = env, inherits = FALSE))
   env$PD_MIN_RISK <- 1
   env$PD_LOG <- FALSE
   # predict() dispatches to randomForestRHF, so its version is part of the cache key.
