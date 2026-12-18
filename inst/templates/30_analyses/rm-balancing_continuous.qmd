@@ -233,8 +233,10 @@ knitr::kable(fit$tables$covariance)
 
 ## Strata
 
-Patients in each of the `N_STRATA` strata of the score. Strata of similar size are what a stratified comparison
-needs; a nearly empty stratum compares almost no one.
+Patients in each of the `N_STRATA` strata of the score. The strata are cut at ranks of the score, so their sizes are
+near-equal by construction, and a stratum with no patients is left out of the table (with fewer patients than
+strata, say). Read the table as a check of how many patients were scored and how they fell into strata, not of
+exposure support or balance within a stratum.
 
 ```{r}
 #| label: tbl-strata-counts

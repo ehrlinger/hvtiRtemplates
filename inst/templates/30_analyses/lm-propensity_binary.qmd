@@ -285,15 +285,18 @@ if (hvtiRtemplates:::.ps_models_differ_in_n(model_c)) {
 
 ## The score model
 
-Which model's score is saved. With `SCORE_MODEL <- NULL` the draft stops here, so the choice is made with the
-C-statistics above in hand.
+Which model's score is saved. With `SCORE_MODEL <- NULL` the draft stops here, so the choice is made with both
+models in hand. Do not choose on the C-statistic: a higher one can come from variables that predict treatment but not
+the outcome, which worsen overlap. Choose on the pre-treatment confounders each model includes, the patients it
+scores, and the overlap and balance its score gives, and report the C-statistic as description only.
 
 ```{r}
 #| label: score-model
 #| results: asis
 if (is.null(.score_model)) {
-  cat("`SCORE_MODEL` is not set, so this draft stops here. Read the C-statistics above, set `SCORE_MODEL` to ",
-      "\"saturated\" or \"parsimonious\", and render again.\n", sep = "")
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Compare the two models above by the confounders each ",
+      "includes and the patients it scores, not by C-statistic alone, set `SCORE_MODEL` to \"saturated\" or ",
+      "\"parsimonious\", and render again.\n", sep = "")
   # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
   # SCORE_MODEL is NULL, and a final render refuses it then.
   hvtiRtemplates::stop_here(envir = environment())
