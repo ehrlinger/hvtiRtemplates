@@ -215,7 +215,7 @@ draw();
 <tr class="odd">
 <td>Does the fit work?</td>
 <td>The fit’s settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against out-of-bag fitted values in time bins</td>
-<td>A flat error at the right edge; Best M not pressed against <code>M</code>; fitted means that follow the observed ones</td>
+<td>A flat error at the right edge; a Best M near <code>M</code> only where the error has flattened; fitted means that follow the observed ones</td>
 </tr>
 <tr class="even">
 <td>Sensitivity to NU and K</td>
@@ -263,12 +263,12 @@ draw();
 <tr class="odd">
 <td>Partial effects</td>
 <td>The fit’s prediction as one predictor moves, a line or point for each follow-up time; continuous and categorical predictors in figures of their own</td>
-<td>The shape, and whether it changes over follow-up</td>
+<td>The shape, and whether it changes over follow-up; the second importance panel, not these curves, measures the interaction with time</td>
 </tr>
 <tr class="even">
 <td>Trajectories</td>
 <td>Out-of-bag fitted trajectories at Best M for <code>N_TRACES</code> sampled patients, their observed values, and the cohort’s mean fitted value in ten time bins</td>
-<td>Fitted lines that pass through each patient’s points</td>
+<td>For a continuous response, fitted lines near each patient’s points; a descriptive check, not held-out prediction. A warning that a patient was never out of bag by Best M marks a line held at the cohort mean, not a fit; a flat line alone does not, since an intercept-only time design (<code>d = 0</code>) is flat by construction</td>
 </tr>
 </tbody>
 </table>
@@ -283,13 +283,13 @@ draw();
 <li>
 <em>Cohort</em>: the patients and visits used, and how many predictor values were imputed.</li>
 <li>The fit table: the settings you meant, and the patients and visits counted.</li>
-<li>No warning under the fit summary. If Best M sits at the edge, raise <code>M</code> and refit.</li>
+<li>No warning under the fit summary. If it says Best M sits at the edge with the error still falling, raise <code>M</code> and refit.</li>
 <li>The error path: flat at its right edge. Read the plateau, not Best M alone.</li>
 <li>Observed against fitted: out-of-bag fitted means at Best M that follow the observed ones in every time bin.</li>
 <li>With <code>SENSITIVITY</code>, an error that barely moves over <code>NU</code> and <code>K</code>.</li>
 <li>In the explain job, no version warning, then the share of runs each predictor cleared its band, in both panels.</li>
 <li>For each predictor that clears, ask whether a correlated predictor could be standing in for it.</li>
-<li>The partial effects, from the full model at Best M, for shape over follow-up, and the out-of-bag trajectories for fitted lines that pass through the data.</li>
+<li>The partial effects, from the full model at Best M, for shape over follow-up, and the out-of-bag trajectories for fitted lines near the data (for a continuous response).</li>
 </ol></section><section class="level2"><h2 id="the-settings">The settings<a class="anchor" aria-label="anchor" href="#the-settings"></a>
 </h2>
 <p>Read from the templates when this site was built, so the defaults here are the ones that ship.</p>
