@@ -140,14 +140,14 @@ What the round teaches the design:
 - **Per-arm boosting fits can carry the unadjusted arm difference.** Both arm fits stopped early,
   and their importance runs found few predictors above the noise band. A model that learns little
   predicts close to its arm's average for everyone, so the twin difference comes out near the crude
-  difference between the arms. On the first outcome the twins gave about +18 and -14 points (cross-fitted own
-  minus twin); the mixed model gave +17.6 unadjusted and about +10 adjusted for the two kept
-  predictors, with splines and the full predictor set agreeing. So the twin result was close to the
+  difference between the arms. On the first outcome the twins gave about +18 and -14 points
+  (cross-fitted own minus twin); the mixed model gave +17.6 unadjusted and about +10 adjusted for the
+  two kept predictors, with splines and the full predictor set agreeing. So the twin result was close to the
   unadjusted one. The template cannot show this from the twins alone.
-- **A pooled model can learn none of it.** The pooled fit, with the arm as a predictor, never split
-  on the arm: flipping it moved predictions by 0.3 points, and its fitted means by arm were 0.484 and
-  0.476 against observed 0.528 and 0.384. The two boosting designs bracket the adjusted estimate
-  rather than agreeing with it. Gate question 9 is answered below.
+- **A pooled model can learn none of it.** The pooled fit, with the arm as a predictor, left the arm
+  at the floor of its importance runs: flipping it moved predictions by 0.3 points, and its fitted
+  means by arm were 0.484 and 0.476 against observed 0.528 and 0.384. The two boosting designs bracket
+  the adjusted estimate rather than agreeing with it. Gate question 9 is answered below.
 - **Observed minus twin carries the twin model's calibration error.** On the second outcome both arm
   fits predicted about 5 points below their own arm's observed rate (fitted means 0.873 and 0.840
   against observed 0.921 and 0.896). Observed minus twin therefore started about 5 points high in both
@@ -157,7 +157,7 @@ What the round teaches the design:
 - **Colour is the arm, linetype the role.** The maintainer decided on 2026-12-17 that each arm keeps
   one colour in every figure, with a patient's own-arm curve solid and the twin dashed, so a reader
   never has to relearn which colour means which model between panels. The template's twin figures
-  follow this.
+  are to follow it.
 - **Composing from saved fits needs the fits pinned.** Once a study has a second outcome, a search for
   an arm's saved fit by set name alone finds one per outcome. A template that composes from
   `nb-boostmtree_fit` must find the fit by subject and type together, or take its path.
@@ -457,10 +457,11 @@ What the second exemplar should settle:
    from a model that saw them.
    *Exemplar 1b, second round (2026-12-18):* they disagree, the pooled differences far smaller: about
    0.3 points either way against the per-arm +18 and -14, with the adjusted mixed model at about +10
-   between them. The pooled fit never split on the arm. Neither boosting design gave the adjusted
-   estimate, so one model or two is not the whole question: the design should also decide whether the
-   report carries an adjusted parametric check beside the twins, as the study's did, and what it says
-   when the two disagree. That is for the second exemplar to confirm.
+   and -10 between them. The arm sat at the floor of the pooled fit's importance runs. Neither
+   boosting design gave the adjusted estimate, so one model or two is not the whole question: the
+   design should also decide whether the report carries an adjusted parametric check beside the twins,
+   as the study's did, and what it says when the two disagree. That is for the second exemplar to
+   confirm.
 
 ## Out of scope
 
