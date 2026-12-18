@@ -294,9 +294,10 @@ scores, and the overlap and balance its score gives, and report the C-statistic 
 #| label: score-model
 #| results: asis
 if (is.null(.score_model)) {
-  cat("`SCORE_MODEL` is not set, so this draft stops here. Compare the two models above by the confounders each ",
-      "includes and the patients it scores, not by C-statistic alone, set `SCORE_MODEL` to \"saturated\" or ",
-      "\"parsimonious\", and render again.\n", sep = "")
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Choose between the two models above on the pre-treatment ",
+      "confounders each includes, the patients it scores, and the overlap and balance its score gives; their ",
+      "C-statistics are description, not a criterion. Set `SCORE_MODEL` to \"saturated\" or \"parsimonious\", and ",
+      "render again.\n", sep = "")
   # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
   # SCORE_MODEL is NULL, and a final render refuses it then.
   hvtiRtemplates::stop_here(envir = environment())

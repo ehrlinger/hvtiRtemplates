@@ -595,7 +595,8 @@ test_that("lm-propensity_binary fits the parsimonious and saturated models and k
   out <- utils::capture.output(eval(parse(text = lm_chunk(src, "score-model")), envir = env))
   expect_match(paste(out, collapse = " "), "`SCORE_MODEL` is not set, so this draft stops here")
   # A higher C-statistic is not a reason to save a score, so the stop does not send the reader to choose on it.
-  expect_match(paste(out, collapse = " "), "not by C-statistic alone", fixed = TRUE)
+  expect_match(paste(out, collapse = " "), "overlap", fixed = TRUE)
+  expect_no_match(paste(out, collapse = " "), "C-statistic alone", fixed = TRUE)
 
   # No SATURATED: the parsimonious model alone.
   env <- run(c(base, list(SCORE_MODEL = "parsimonious")))
