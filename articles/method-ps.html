@@ -283,7 +283,7 @@ draw();
 <tr class="even">
 <td>The score model</td>
 <td>Which model’s score is saved, or, with <code>SCORE_MODEL &lt;- NULL</code>, where the draft stops</td>
-<td>A choice made with the C-statistics in hand</td>
+<td>A choice made on the confounders each model includes, the patients it scores, and its overlap and balance; the C-statistic is description only</td>
 </tr>
 <tr class="odd">
 <td>The fitted model</td>
@@ -407,8 +407,8 @@ draw();
 </tr>
 <tr class="odd">
 <td>Strata</td>
-<td>Patients in each of <code>N_STRATA</code> strata of the score</td>
-<td>Strata of similar size</td>
+<td>Patients in each of <code>N_STRATA</code> strata of the score, cut at ranks so their sizes are near-equal by construction; an empty stratum is left out</td>
+<td>How many patients were scored and how they fell into strata; not exposure support or balance within a stratum</td>
 </tr>
 <tr class="even">
 <td>Handoff</td>
@@ -492,7 +492,7 @@ draw();
 <tr class="even">
 <td>Hazard ratios</td>
 <td>Crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95% limits, p and the variance used, then unmatched treated patients and patients left out</td>
-<td>The matched row, then how far crude and weighted sit from it</td>
+<td>The matched row, then how far crude and weighted sit from it; the difference cannot say how much confounding the match removed</td>
 </tr>
 <tr class="odd">
 <td>Kaplan-Meier curves</td>
