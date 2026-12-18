@@ -60,7 +60,7 @@ every tree.
 | Observed against expected | Does the forest expect the deaths that happened, by risk group and band of follow-up? | Survival curves in group order; observed and expected tracking early; expected over observed near 1 where many are at risk. |
 | Hazard curves | What does the forest predict along a few patients’ paths? | Rises that follow a change in a predictor. Patients are numbered 1 to n, so no curve names anyone. |
 | Importance | Which predictors carry the ranking, at several points of follow-up? | A small top tier that holds in every window and across seeds. `NA` means no VarPro rule tested that predictor. |
-| Partial dependence | The shape of a named predictor’s effect on the predicted hazard. | Flat, a threshold, or a steady trend. Points with fewer than `PD_MIN_RISK` patients at risk are dropped; a few dozen deaths in a window is a rough floor, not a rule the code applies. Off by default: it is the slowest step. |
+| Partial dependence | The shape of a named predictor’s effect on the predicted hazard. | Flat, a threshold, or a steady trend. Points with fewer than `PD_MIN_RISK` patients at risk are dropped; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient’s other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. Off by default: it is the slowest step. |
 
 **There is no predicted survival curve, on purpose.** Laboratory values
 exist only while the patient is alive to be measured. For such internal
