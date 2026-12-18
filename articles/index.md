@@ -50,6 +50,8 @@
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.md):
 - [Mixed models: what the mm template
   does](https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.md):
+- [Bootstrap variable selection: what the bl, br, bc and bh templates
+  do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.md):
 
 ### Reference
 
