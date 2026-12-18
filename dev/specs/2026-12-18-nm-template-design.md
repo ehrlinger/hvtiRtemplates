@@ -8,6 +8,9 @@ one-line confirmation of `%decompos` from its source. No implementation until th
 (`2026-11-12-mm-template-design.md`) and the `mm` converter (`2026-12-03-mm-converter-design.md`), and
 repeats them only where `nm` differs.
 
+**Target version:** hvtiRtemplates 1.7.9, or a later 1.7.x patch (John Ehrlinger, 2026-12-18). Patch bumps
+only; the minor digit does not move for this work.
+
 ## 1. Objective
 
 Ship one template, `inst/templates/30_analyses/nm.qmd`, that fits the HVTI repeated-measures ordinal
@@ -241,7 +244,7 @@ without the column), `PREDICT_AT`, `PREDICT_TIMES` and `N_NODES`.
 When the template lands: `nm` row `status` to `built`, `spec` to this file, and `r_exemplars` counts the
 template. A method article (`vignettes/articles/`) follows the `mm` one: the model, the reduction to an
 offset, the aliasing, the sign, and how to read a ported job against its `.lst`. `NEWS.md` entry and a patch
-bump with the implementation PR only, not with this spec.
+bump with the implementation PR only, not with this spec, landing in 1.7.9 or a later 1.7.x patch.
 
 ## 10. Open inputs
 
