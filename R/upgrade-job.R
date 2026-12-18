@@ -549,8 +549,9 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
 .comment_key <- function(x) trimws(sub(paste0(.edit_token(), "\\s*"), "", x))
 
 # The comment lines in every archived text of a template's `edit-*` chunks, by
-# chunk label: the template's own prose above a choice, in any version. A
-# comment line above a choice that is in none of them is the study's. The
+# chunk label: the template's own prose above a choice, in any version, and the
+# comments it wrote at the end of a line. A comment above or after a choice that
+# is in none of them is the study's. The
 # archive indexes a text by its file's name then, so a renamed template's
 # texts from before the rename are read under each name it had.
 .template_prose <- function(template, history = .template_history()) {
@@ -565,11 +566,23 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
                      drop = FALSE]
     for (k in seq_len(nrow(chunks))) {
       code <- lines[(chunks$open[[k]] + 1L):(chunks$close[[k]] - 1L)]
-      code <- code[grepl("^\\s*#", code) & !grepl("^#\\|", code)]
-      out[[chunks$label[[k]]]] <- unique(c(out[[chunks$label[[k]]]], .comment_key(code)))
+      full <- code[grepl("^\\s*#", code) & !grepl("^#\\|", code)]
+      out[[chunks$label[[k]]]] <- unique(c(out[[chunks$label[[k]]]], .comment_key(c(full, .end_comments(code)))))
     }
   }
   out
+}
+
+# The comments that end a line of code, as the parser reads them, so a `#` in a
+# string is not one. Code that does not parse has none to offer.
+.end_comments <- function(code) {
+  pd <- tryCatch(utils::getParseData(parse(text = code, keep.source = TRUE)), error = function(e) NULL)
+  if (is.null(pd) || !nrow(pd)) return(character())
+  com <- pd[pd$token == "COMMENT", , drop = FALSE]
+  other <- pd[pd$terminal & pd$token != "COMMENT", , drop = FALSE]
+  com$text[vapply(seq_len(nrow(com)), function(i) {
+    any(other$line1 == com$line1[[i]] & other$col1 < com$col1[[i]])
+  }, logical(1L))]
 }
 
 # The upgraded job's lines and what happened to each choice. `prose` is the
@@ -623,13 +636,25 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       parts$after <- sub(paste0(token, "\\s*"), "", parts$after)
     }
     # A comment the study wrote after its choice, such as why it chose the
-    # value, is the study's: it replaces the template's, unless the template's
-    # line goes on with code, which is never dropped for a comment.
+    # value, is the study's, unless an archived text of the template wrote it:
+    # then the current template's wording stands. A `;` before it is a
+    # separator, not code. It replaces the template's comment there; where the
+    # template's line goes on with code, it goes on a line of its own above.
     old_parts <- .choice_parts(old, o)
-    if (grepl("^\\s*#", old_parts$after) && grepl("^\\s*(#.*)?$", parts$after)) parts$after <- old_parts$after
+    note <- if (grepl("^[;[:space:]]*#", old_parts$after)) sub("^[;[:space:]]*", "", old_parts$after) else ""
+    if (nzchar(note) && .comment_key(note) %in% prose[[o$chunk]]) note <- ""
+    moved <- character()
+    if (nzchar(note)) {
+      if (grepl("^\\s*(#.*)?$", parts$after)) {
+        parts$after <- paste0(if (grepl("^\\s*;", old_parts$after)) "  " else sub("#.*$", "", old_parts$after), note)
+      } else {
+        moved <- paste0(sub("^(\\s*).*$", "\\1", old[[o$start]]), note)
+      }
+    }
     carried <- old_parts$own
     carried[[1L]] <- paste0(parts$before, carried[[1L]])
     carried[[length(carried)]] <- paste0(carried[[length(carried)]], parts$after)
+    carried <- c(moved, carried)
     # Still open in the old job: it stays open, whether or not the current
     # template marks this choice.
     if (o$marker && !any(grepl(token, c(out[above], carried), fixed = TRUE))) {

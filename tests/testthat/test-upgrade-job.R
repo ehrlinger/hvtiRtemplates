@@ -138,8 +138,34 @@ test_that("a choice keeps the study's comment at the end of its line", {
   expect_identical(out[grep("^theta", out) + 0:1], c("theta <- c(a = 1,", "  b = 2)  # from the SAS fit"))
   # No study comment: the template's line stays, its resolved marker removed.
   expect_true("NTREE <- 500  # trees" %in% out)
-  # Code after the choice on the template's line is never replaced by a comment.
-  expect_true("MTRY <- 4; FRESH <- 0" %in% out)
+  # Code after the choice on the template's line is kept, and the study's note moves to a line of its own above.
+  i <- match("MTRY <- 4; FRESH <- 0", out)
+  expect_false(is.na(i))
+  expect_identical(out[[i - 1L]], "# study note")
+  # A `;` before the comment is a separator, not code.
+  u <- .upgrade_lines(c("```{r}", "#| label: edit-study-choices", "DEPTH <- 3; # depth note", "```"),
+                      c("```{r}", "#| label: edit-study-choices", "DEPTH <- NULL", "```"))$lines
+  expect_identical(u[[3L]], "DEPTH <- 3  # depth note")
+})
+
+test_that("an end-of-line comment an older template wrote gives way to the current template's", {
+  # The old template's inline guidance, its marker resolved by the study, is the template's wording, not the study's:
+  # a correction in the current template stands. The archive is a fake one, read as upgrade_job() reads the real one.
+  token <- paste0("ED", "IT", ":")
+  base <- c("```{r}", "#| label: edit-study-choices", paste("N_STRATA <- 5  #", token, "old guidance"),
+            "LABEL <- \"a # not a comment\"", "```")
+  history <- list(index = data.frame(template = "zz.fake", sha256 = "s1"), texts = list(s1 = paste(base, collapse = "\n")))
+  prose <- .template_prose("zz.fake", history)
+  expect_true("# old guidance" %in% prose[["edit-study-choices"]])
+  expect_false(any(grepl("not a comment", prose[["edit-study-choices"]], fixed = TRUE)))
+  old <- c("```{r}", "#| label: edit-study-choices", "N_STRATA <- 10  # old guidance", "SEED <- 7  # seed check", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", paste("N_STRATA <- 5  #", token, "corrected guidance"),
+           "SEED <- 1", "```")
+  out <- .upgrade_lines(old, new, prose)$lines
+  expect_true("N_STRATA <- 10  # corrected guidance" %in% out)
+  expect_false(any(grepl("old guidance", out, fixed = TRUE)))
+  # A comment no archived text wrote is still the study's.
+  expect_true("SEED <- 7  # seed check" %in% out)
 })
 
 test_that("a renamed template's prose takes in the texts archived under its old name", {
