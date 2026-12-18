@@ -4,3 +4,6 @@
   covariance structures and how to choose between them, the degrees of freedom behind the p-values and the dropout a
   mixed model cannot correct, and lists the study choices. The template links to it from its opening paragraphs, and
   the README lists it.
+* The `mm` report now has a heading over each section, with a short note on what to look for: the measurements per
+  patient, the time terms read through the course, a correlation near 1 or a slope variance near zero, the structure
+  comparison, and the dropout that pulls the late course toward the patients who stayed.

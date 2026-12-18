@@ -138,6 +138,11 @@ IMPUTATION <- NULL                          # EDIT: must stay NULL; this job doe
 # MIGRATE-END: mm-model
 ```
 
+## The data
+
+One row per measurement. Check that the patients and measurements are the ones meant; with `JOIN`, each joined
+record is a row.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -392,6 +397,12 @@ fit <- fits[[1L]]
 comparison <- NULL  # replaced by the tbl-compare chunk when STRUCTURE lists several
 ```
 
+## The model fitted
+
+The formula, how to read a coefficient on the response's scale, and the patients and measurements the fit used. A
+median of one or two measurements per patient leaves little to model within patients: the correlation and the time
+terms then rest on the few patients measured more often.
+
 ```{r}
 #| label: model-scale
 #| results: asis
@@ -413,6 +424,12 @@ if (identical(fit$structure, "slope")) {
 knitr::kable(.counts)
 ```
 
+## Fixed-effect estimates
+
+Each estimate is read with the other terms held fixed. With several time terms, or time in an interaction, one
+coefficient says little alone: read the course below. The p-values rest on `nlme`'s degrees of freedom and can differ
+from `PROC MIXED`'s in the later digits; the estimates and standard errors should agree.
+
 ```{r}
 #| label: tbl-estimates
 #| tbl-cap: "Fixed-effect estimates of the reported model"
@@ -421,6 +438,13 @@ estimates <- data.frame(term = rownames(.tt), estimate = .tt[, "Value"], std_err
                         p_value = .tt[, "p-value"], row.names = NULL)
 knitr::kable(estimates, digits = 4)
 ```
+
+## Covariance parameters
+
+How a patient's measurements are related, in the reported structure. A within-patient correlation near 1 says the
+patients differ far more than one patient's measurements do. A slope variance near zero says the patients' slopes do
+not spread, and `"random"` or `"cs"` fits as well. When `STRUCTURE` lists several, a comparison follows: lower AIC or
+BIC is better, and a difference of a point or two is no evidence, so report the simpler structure.
 
 ```{r}
 #| label: tbl-covariance
@@ -441,6 +465,13 @@ comparison <- data.frame(structure = names(fits),
                          BIC = vapply(fits, function(f) stats::BIC(f$model), numeric(1L)), row.names = NULL)
 knitr::kable(comparison, digits = 1)
 ```
+
+## Population-average course
+
+The response's course for each covariate profile, from the fixed effects alone, at its first and last times;
+`mm-predictions.csv` holds the whole course for a figure. The limits are for the average patient with that profile,
+not a range for patients. Patients who stop being measured because they died or were transplanted pull the late
+course toward those who stayed: read it beside a follow-up report such as `dc-gfup`.
 
 ```{r}
 #| label: tbl-predictions

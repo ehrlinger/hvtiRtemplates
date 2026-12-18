@@ -106,7 +106,8 @@ const S5=[
 ['Course','<b>The saved course is the average patient\'s.</b> From '+f(fit(0))+' at year 0 to '+f(fit(3))+
  ' at year 3, with 95% limits from the fixed effects\' covariance. The limits say where the average patient\'s '+
  'course lies, not where a patient\'s will: the patients spread about it with an SD of '+f(Math.sqrt(sb2),1)+'. '+
- 'tbl-predictions prints this course for each PREDICT_AT profile, and mm-predictions.csv holds it for a plot.',
+ 'tbl-predictions prints its ends for each PREDICT_AT profile, and mm-predictions.csv holds the whole course for a '+
+ 'plot.',
  'The population-average course and its 95% limits, with the patients behind it.','The fitted course with a band.']
 ];
 let k=0;
@@ -210,12 +211,13 @@ time | id)` and `nlme::corCAR1()` are the R forms a study needing one can use.
 the observed times: the first distinct time is visit 1, the second visit 2. A visit no patient attended closes up, so
 AR(1) reads visits 1 and 3 as neighbors. Naming a column of scheduled visit numbers in `VISIT` keeps the gap: AR(1)
 then counts visits 1 and 3 as two steps apart. A patient who misses a visit keeps their later visits in place either
-way, and two measurements of one patient at the same visit stop the job.
+way. Two measurements of one patient at the same visit stop the job: with `VISIT` set, a check names them; without it,
+the `"ar1"` or `"un"` fit fails on them.
 
 **A slope variance of zero reads differently in R.** Where SAS reports a slope variance of zero, with the note that
-the G matrix is not positive definite, `nlme` gives a tiny positive value or fails to converge. Either says the same
-thing: the patients' slopes do not spread beyond what the residual explains, and `"random"` or `"cs"` fits the data as
-well. A port read against its `.lst` should expect this rather than treat it as a mismatch.
+the G matrix is not positive definite, `nlme` gives a tiny positive value or fails to converge. Either usually says
+the same thing: the patients' slopes do not spread beyond what the residual explains, and `"random"` or `"cs"` fits
+the data as well. A port read against its `.lst` should expect this rather than treat it as a mismatch.
 
 **Structures are compared with the fixed effects held fixed.** With several entries in `STRUCTURE`, every fit has the
 same fixed effects, which is what makes AIC and BIC comparable under REML; the first entry is the one reported. Lower
