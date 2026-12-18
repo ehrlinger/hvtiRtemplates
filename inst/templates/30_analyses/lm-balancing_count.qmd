@@ -114,6 +114,11 @@ IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check that these are the patients you meant
+before reading any model below.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -154,6 +159,11 @@ if (!is.null(job_data$attrition)) {
 }
 ```
 
+## Missing values
+
+Missing values in the exposure and `PREDICTORS`. The fit leaves out a patient missing any of them, so a
+covariate with many missing values shrinks the cohort the score is estimated on.
+
 ```{r}
 #| label: tbl-missing
 #| tbl-cap: "Missing values in the model's variables"
@@ -174,6 +184,11 @@ fit <- hvtiRpropensity::bs_count(
 )
 ```
 
+## The fitted model
+
+Fit status, the coefficients and their covariance. The coefficients are on the model's log scale; the
+`rate_ratio` column gives each one exponentiated, as a ratio of the expected count.
+
 ```{r}
 #| label: tbl-fit-status
 #| tbl-cap: "Fit status of the model"
@@ -192,11 +207,22 @@ knitr::kable(fit$tables$estimates)
 knitr::kable(fit$tables$covariance)
 ```
 
+## Strata
+
+Patients in each of the `N_STRATA` strata of the score. The strata are cut at ranks of the score, so their sizes are
+near-equal by construction, and a stratum with no patients is left out of the table (with fewer patients than
+strata, say). Read the table as a check of how many patients were scored and how they fell into strata, not of
+exposure support or balance within a stratum.
+
 ```{r}
 #| label: tbl-strata-counts
 #| tbl-cap: "Patients in each stratum"
 knitr::kable(fit$tables$strata_counts)
 ```
+
+## Handoff
+
+Code only: the saved model, which the jobs downstream read. Nothing to read here.
 
 ```{r}
 #| label: save

@@ -181,6 +181,11 @@ if (!is.null(TRIM) && !(is.numeric(TRIM) && length(TRIM) == 1L && TRIM > 0 && TR
 if (!is.logical(REGISTER) || length(REGISTER) != 1L || is.na(REGISTER)) stop("REGISTER must be TRUE or FALSE.", call. = FALSE)
 ```
 
+## The data
+
+The data the propensity job read, read again and checked against the saved model's rows, patients and IDs, so the
+match is made on the cohort the score came from.
+
 ```{r}
 #| label: model
 # MODEL_FILE is a file name and MODEL_SET a set name, so neither can reach
@@ -269,6 +274,13 @@ if (.n_extreme > 0) {
 .predictors <- all.vars(stats::delete.response(stats::terms(.meta$formula)))
 ```
 
+## The match
+
+Treated patients matched and unmatched, patients left out for having no score, the caliper and its scale, the
+seed, and the weights' estimand and how many were trimmed; with `RATIO` above 1, the sets left short of it. Read the
+unmatched treated patients first: each one left out changes whom the match describes. Then read the caliper in score
+units.
+
 ```{r}
 #| label: match
 # Up to RATIO controls for each treated patient, the nearest within the
@@ -349,6 +361,12 @@ if (RATIO > 1) {
 knitr::kable(match_counts, col.names = c("", ""))
 ```
 
+## Balance
+
+Standardized differences of the propensity model's terms before matching and in the matched set, weighted by
+`match_wt` when `RATIO` is above 1. Look for differences that fall in the matched set; one that stays large is a
+covariate the match did not balance.
+
 ```{r}
 #| label: tbl-balance
 #| tbl-cap: "Standardized differences before and after matching, weighted by match_wt when RATIO > 1. The full table is dc-stddiff's"
@@ -358,6 +376,11 @@ knitr::kable(match_counts, col.names = c("", ""))
 )
 knitr::kable(.bal, digits = 3, col.names = c("Variable", "Before", "Matched"))
 ```
+
+## The written set
+
+The SHA-256 of `match_set.rds`, or why this draft cannot serve as the review. Registration later checks this hash,
+so the set registered is the set this report describes.
 
 ```{r}
 #| label: write
@@ -387,6 +410,11 @@ if (.unreviewable) {
   cat("The matched set was written with SHA-256 ", .out_sha256, ".\n", sep = "")
 }
 ```
+
+## Registration
+
+What was registered as `match_set`, or that nothing was. Register only after reading this report as a draft:
+the jobs downstream treat a registered set as one someone checked.
 
 ```{r}
 #| label: register

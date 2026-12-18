@@ -162,6 +162,11 @@ SCORE_MODEL <- NULL
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check that these are the patients you meant
+before reading any model below.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -202,6 +207,11 @@ if (!is.null(job_data$attrition)) {
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
 ```
+
+## Missing values
+
+Missing values in the treatment and the model's covariates. The fit leaves out a patient missing any of them, so a
+covariate with many missing values shrinks the cohort the score is estimated on.
 
 ```{r}
 #| label: tbl-missing
@@ -273,12 +283,21 @@ if (hvtiRtemplates:::.ps_models_differ_in_n(model_c)) {
 }
 ```
 
+## The score model
+
+Which model's score is saved. With `SCORE_MODEL <- NULL` the draft stops here, so the choice is made with both
+models in hand. Do not choose on the C-statistic: a higher one can come from variables that predict treatment but not
+the outcome, which worsen overlap. Choose on the pre-treatment confounders each model includes, the patients it
+scores, and the overlap and balance its score gives, and report the C-statistic as description only.
+
 ```{r}
 #| label: score-model
 #| results: asis
 if (is.null(.score_model)) {
-  cat("`SCORE_MODEL` is not set, so this draft stops here. Read the C-statistics above, set `SCORE_MODEL` to ",
-      "\"saturated\" or \"parsimonious\", and render again.\n", sep = "")
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Choose between the two models above on the pre-treatment ",
+      "confounders each includes, the patients it scores, and the overlap and balance its score gives; their ",
+      "C-statistics are description, not a criterion. Set `SCORE_MODEL` to \"saturated\" or \"parsimonious\", and ",
+      "render again.\n", sep = "")
   # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
   # SCORE_MODEL is NULL, and a final render refuses it then.
   hvtiRtemplates::stop_here(envir = environment())
@@ -287,6 +306,12 @@ if (is.null(.score_model)) {
       "from here to the end of the report describe that model.\n", sep = "")
 }
 ```
+
+## The fitted model
+
+Fit status, coefficients, their covariance, the standardized differences between the groups and the patients in
+each. The standardized differences are the imbalance before any adjustment: the ones the match or the weights have
+to remove.
 
 ```{r}
 #| label: tbl-fit-status
@@ -424,6 +449,10 @@ knitr::kable(fit$tables$hosmer_lemeshow_partition)
 # cohort; `p.value` compares a group's observed events with the sum of its predicted probabilities.
 knitr::kable(fit$tables$deciles)
 ```
+
+## Handoff
+
+Code only: the saved model and its scored patients, which the next job in the set reads. Nothing to read here.
 
 ```{r}
 #| label: save

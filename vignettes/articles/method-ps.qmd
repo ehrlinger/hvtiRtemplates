@@ -232,7 +232,7 @@ The toy is an illustration, not the templates' computation. Three things differ,
 | The data | The data read, and with `ANALYSIS_SET` its exclusions in order | The patients you meant |
 | Missing values | Missing values in the treatment and the saved model's covariates, within one imputation when imputed | Covariates whose missing values shrink the cohort the fit uses |
 | Parsimonious and saturated models | The C-statistic of each model on each imputation, with their mean and the patients each fit analyzed, and a callout when the two analyzed different patients | How much `SATURATED` adds; the same patients in both |
-| The score model | Which model's score is saved, or, with `SCORE_MODEL <- NULL`, where the draft stops | A choice made with the C-statistics in hand |
+| The score model | Which model's score is saved, or, with `SCORE_MODEL <- NULL`, where the draft stops | A choice made on the confounders each model includes, the patients it scores, and its overlap and balance; the C-statistic is description only |
 | The fitted model | Fit status, coefficients, their covariance, standardized differences between the groups and patients in each group | Standardized differences: the imbalance before any adjustment |
 | `bl`'s list beside PREDICTORS | The screen's carried-forward list, with whether `PREDICTORS` holds each variable, and warnings when its pool was incomplete or it screened other data | Variables the screen carried that `PREDICTORS` leaves out |
 | How well the model fits | Fit statistics, the global and Type 3 tests (pooled across imputations), the C-statistic, Hosmer-Lemeshow with its partition, and observed against expected by decile | Deciles where observed and expected part |
@@ -303,7 +303,7 @@ logit by the same amount, so one odds ratio per predictor misdescribes them.
 | Missing values | Missing values in the exposure (on its modeled scale, for the continuous job) and `PREDICTORS` | Covariates that shrink the cohort |
 | The model's scale | Continuous only: the scale the exposure is modeled on, from `RESPONSE_SCALE` | An expected log exposure when the scale is log |
 | The fitted model | Fit status, coefficients and their covariance | Coefficients on the modeled scale: rate ratios for a count |
-| Strata | Patients in each of `N_STRATA` strata of the score | Strata of similar size |
+| Strata | Patients in each of `N_STRATA` strata of the score, cut at ranks so their sizes are near-equal by construction; an empty stratum is left out | How many patients were scored and how they fell into strata; not exposure support or balance within a stratum |
 | Handoff | Code only: `lm-balancing_count.rds` or `rm-balancing_continuous.rds` | Nothing to read |
 
 **The score is the exposure each patient was expected to receive.** For a count, `bs_count()` fits a Poisson or
@@ -369,7 +369,7 @@ cannot serve as the review, so the match registered is the match someone read.
 | Section | What it shows | What to look for |
 |---|---|---|
 | The data | `match_set`, checked against the bundle by SHA-256 and score by score | Nothing stops: the match was made on this bundle |
-| Hazard ratios | Crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95% limits, p and the variance used, then unmatched treated patients and patients left out | The matched row, then how far crude and weighted sit from it |
+| Hazard ratios | Crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95% limits, p and the variance used, then unmatched treated patients and patients left out | The matched row, then how far crude and weighted sit from it; the difference cannot say how much confounding the match removed |
 | Kaplan-Meier curves | By treatment on the matched patients (weighted by `match_wt` for a 1:k match) and on the weighted patients, each with unweighted numbers at risk | Curves that cross |
 | Proportional hazards | The scaled Schoenfeld test on the matched fit, a callout when p is below 0.05, and the residuals for treatment with a smooth | A flat smooth |
 | Handoff | Code only: `cm-cox-report.rds`, the tables and coefficients with no patient rows | Nothing to read |

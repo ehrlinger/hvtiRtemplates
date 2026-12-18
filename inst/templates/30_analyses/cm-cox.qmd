@@ -153,6 +153,11 @@ if (!is.numeric(REPORT_TIMES) || !length(REPORT_TIMES) || anyNA(REPORT_TIMES) ||
 }
 ```
 
+## The data
+
+`match_set`, checked against the saved propensity model by SHA-256 and score by score. Nothing here should stop:
+the match was made on this model.
+
 ```{r}
 #| label: model
 # MODEL_FILE is a file name and MODEL_SET a set name, so neither can reach
@@ -308,6 +313,14 @@ for (.lev in levels(dm$arm)) {
 
 ## Hazard ratios
 
+The crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95%
+limits, p and the variance used, then the unmatched treated patients and the patients left out. The matched row is the
+primary result. Read it first, then how far the crude and weighted rows sit from it. A difference between the crude
+and matched rows may reflect covariate balance, the patients each row describes (the matched row leaves out the
+unmatched treated patients), the changed mix of patients at risk, and sampling variation. A hazard ratio is
+noncollapsible, so it moves with that mix even when nothing is confounded, and the difference cannot say how much
+confounding the match removed.
+
 ```{r}
 #| label: fit
 # The matched model estimates a MARGINAL hazard ratio, the same kind of quantity
@@ -405,6 +418,10 @@ cat("\n")
 
 ## Kaplan-Meier curves
 
+Survival by treatment on the matched patients, weighted by `match_wt` for a 1:k match, and on the weighted
+patients, each with unweighted numbers at risk. Curves that cross say the hazard ratio is not constant over follow-up,
+which the next section tests.
+
 ```{r}
 #| label: km-figure
 # unnumbered: defines the drawing; the two figures below call it
@@ -437,6 +454,10 @@ save_figure(.fig, "cm-cox-km-weighted", width = 6, height = 4)
 ```
 
 ## Proportional hazards
+
+The scaled Schoenfeld test on the matched fit, a callout when its p is below 0.05, and the residuals for treatment
+with a smooth. A flat smooth says the hazard ratio holds over follow-up; one that slopes says the matched row is an
+average over a ratio that changes.
 
 ```{r}
 #| label: tbl-ph
@@ -477,6 +498,10 @@ if (isTRUE(.ph_p < 0.05)) {
 save_figure(.fig, "cm-cox-schoenfeld", width = 6, height = 4)
 .fig
 ```
+
+## Handoff
+
+Code only: `cm-cox-report.rds`, the tables and coefficients with no patient rows. Nothing to read here.
 
 ```{r}
 #| label: save

@@ -123,6 +123,11 @@ IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check that these are the patients you meant
+before reading any model below.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -168,6 +173,11 @@ if (!is.null(job_data$attrition)) {
 }
 ```
 
+## Missing values
+
+Missing values in the exposure, on its modeled scale, and in `PREDICTORS`. The fit leaves out a patient missing
+any of them, so a covariate with many missing values shrinks the cohort the score is estimated on.
+
 ```{r}
 #| label: tbl-missing
 #| tbl-cap: "Missing values in the model's variables"
@@ -187,11 +197,20 @@ fit <- hvtiRpropensity::bs_continuous(
 )
 ```
 
+## The model's scale
+
+The scale the exposure is modeled on, from `RESPONSE_SCALE`. When it is the log, the score is an expected log
+exposure, and every coefficient below is on that scale.
+
 ```{r}
 #| label: model-scale
 #| results: asis
 cat(hvtiRtemplates:::.response_note(model_formula, RESPONSE_SCALE, "exposure"))
 ```
+
+## The fitted model
+
+Fit status, the coefficients and their covariance. Check that the fit converged before reading a coefficient.
 
 ```{r}
 #| label: tbl-fit-status
@@ -212,11 +231,22 @@ knitr::kable(fit$tables$estimates)
 knitr::kable(fit$tables$covariance)
 ```
 
+## Strata
+
+Patients in each of the `N_STRATA` strata of the score. The strata are cut at ranks of the score, so their sizes are
+near-equal by construction, and a stratum with no patients is left out of the table (with fewer patients than
+strata, say). Read the table as a check of how many patients were scored and how they fell into strata, not of
+exposure support or balance within a stratum.
+
 ```{r}
 #| label: tbl-strata-counts
 #| tbl-cap: "Patients in each stratum"
 knitr::kable(fit$tables$strata_counts)
 ```
+
+## Handoff
+
+Code only: the saved model, which the jobs downstream read. Nothing to read here.
 
 ```{r}
 #| label: save

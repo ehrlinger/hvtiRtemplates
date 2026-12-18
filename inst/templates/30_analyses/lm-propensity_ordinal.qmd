@@ -114,6 +114,11 @@ IMPUTATION <- NULL                          # EDIT: imputation column, or NULL.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check that these are the patients you meant
+before reading any model below.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -154,6 +159,11 @@ if (!is.null(job_data$attrition)) {
 }
 ```
 
+## Missing values
+
+Missing values in the treatment and the model's covariates. The fit leaves out a patient missing any of them, so a
+covariate with many missing values shrinks the cohort the score is estimated on.
+
 ```{r}
 #| label: tbl-missing
 #| tbl-cap: "Missing values in the model's variables"
@@ -173,6 +183,11 @@ fit <- hvtiRpropensity::ps_ordinal(
   treatment_levels = TREATMENT_LEVELS
 )
 ```
+
+## The fitted model
+
+Fit status, the coefficients and their covariance. For an ordered treatment the direction of the cumulative
+model comes first: read it before reading the sign of any coefficient.
 
 ```{r}
 #| label: direction
@@ -199,12 +214,21 @@ knitr::kable(fit$tables$estimates)
 knitr::kable(fit$tables$covariance)
 ```
 
+## Standardized differences
+
+One row per covariate and level, each level against the reference level. These are the imbalance
+between the levels before any adjustment.
+
 ```{r}
 #| label: tbl-smd
 #| tbl-cap: "Standardized mean differences, each treatment level against the reference level"
 # One row per covariate and level: `level` is compared with `versus`.
 knitr::kable(fit$tables$smd)
 ```
+
+## Group counts
+
+Patients in each level, then in each quintile and decile of the score. A small level gives the model little to estimate from.
 
 ```{r}
 #| label: tbl-group-counts
@@ -273,6 +297,10 @@ if (is.null(fit$tables$proportional_odds)) {
   knitr::kable(fit$tables$proportional_odds)
 }
 ```
+
+## Handoff
+
+Code only: the saved model, which the jobs downstream read. Nothing to read here.
 
 ```{r}
 #| label: save
