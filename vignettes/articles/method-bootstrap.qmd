@@ -62,7 +62,7 @@ drawn with replacement; the selection frequencies, hf 85.0% and cr 87.5%, well a
 40.0%, each within two Monte-Carlo errors of it (7.8 and 7.7 points), and noise 5.0%; the age concept, chosen in 95.0%
 of replicates by one form or the other and by both in only 2.5%, so the concept is reliable where neither form is; and
 the error a frequency carries, 7.8 points at 57.5% over 40 replicates against 2.2 over 500 and 1.6 over 1000, so from 250
-replicates on age sits clear of the cutoff.</p>
+replicates on, the band about a frequency of 57.5% sits clear of the cutoff; one nearer 50% needs more.</p>
 </noscript>
 </div>
 <script>
@@ -106,7 +106,8 @@ const S5=[
  'Bars for age, ln_age, either form, and both forms.'],
 ['Error','<b>More replicates shrink the noise, not the instability.</b> The error of a frequency p over n '+
  'replicates is about √(p(1 − p)/n). At age\'s '+f(pct[0])+'%, '+B+' replicates give '+f(err[0])+' points; '+
- '500 give '+f(mce(pct[0],500))+' and 1000 give '+f(mce(pct[0],1000))+'. From 250 on, the band clears the cutoff. '+
+ '500 give '+f(mce(pct[0],500))+' and 1000 give '+f(mce(pct[0],1000))+'. From 250 on, the band about this '+
+ f(pct[0])+'% clears the cutoff; a frequency nearer '+CUT+'% needs more. '+
  'A real screen runs 500 or 1000. More replicates make the frequency precise; they do not make a choice between two '+
  'forms any less split.','The band of two Monte-Carlo errors about age\'s frequency, by number of replicates.',
  'Error bands narrowing as replicates increase.']
@@ -168,7 +169,8 @@ The toy is an illustration, not a study's screen. Three things differ, and three
   page computes them: `near_threshold` marks a frequency within two Monte-Carlo errors of `RETAIN_PCT`.
 - **The concept row carries over.** It is counted from the replicates, never from the summary: two forms at 30% each
   are anywhere from 30% to 60% of replicates together, depending on how often one replicate took both.
-- **Replicates that fail are redrawn,** in the toy as in a study: `n_boot` counts valid models.
+- **Failed replicates.** `boot_select()` redraws a replicate whose fit fails, so in the toy, as in `bl`, `br` and `bc`,
+  `n_boot` counts valid models. `bh`'s engine does not redraw, as the cautions below say.
 
 ## The runner and the report
 
@@ -182,7 +184,8 @@ The runner's settings come from the SAS call it replaces, which the report asks 
 
 - **`POOL`** is every form offered, before any is dropped (`bl`, `br`, `bc`). `bh` takes its candidates, phase by
   phase, from `hm`'s selection runner (`hm-selection.rds`), and its rows and phase shapes from `hz.rds`.
-- **`N_REP`** (`N_BOOT` per chunk in `bh`) is `resampl=`, the number of valid models wanted.
+- **`N_REP`** is `resampl=`, the number of valid models wanted. In `bh`, `N_BOOT` is the replicates drawn per chunk, and
+  a failed one is lost rather than redrawn.
 - **`SLE` and `SLS`** are `sle=` and `sls=` (`SLENTRY` and `SLSTAY` in `bh`), the stepwise entry and stay levels.
   The logistic and linear fitters test entry and removal as their SAS procedures do; the Cox fitter differs on entry, as
   the last section says. `boot_select()` defaults to 1000, 0.10 and 0.05, but real jobs set their own: the two studies
@@ -192,7 +195,8 @@ The runner's settings come from the SAS call it replaces, which the report asks 
 
 `bh` is slow enough to run in chunks: the runner is launched once per chunk with its own `CHUNK`, and the report pools
 the chunks named by `BOOT_PREFIX`. `boot_pool_chunks()` refuses chunks that disagree on their settings or share a seed,
-since two chunks with one seed hold the same replicates and pooling them would halve the error the report shows.
+since two chunks with one seed hold the same replicates: pooling them would count each twice and report an error
+smaller, by a factor of √2, than the run has.
 
 **`EXPECT_BOOT` (and `EXPECT_CHUNKS` in `bh`) say what the run was launched as.** Nothing in the bag knows how many
 replicates were wanted, so a render against a run that stopped early computes every frequency correctly over the
@@ -220,8 +224,8 @@ The sections are those of `bl`; the others differ where noted.
 **A selection frequency is an estimate.** Its Monte-Carlo error is about `sqrt(p(1-p)/n_boot)`, largest at 50% and
 smallest near 0 and 100%, so the report gives it per candidate: a single figure for the table would overstate it at the
 top and understate it in the middle, where the retention decision is made. At 50% over 500 replicates it is about 2.2
-percentage points. `near_threshold` marks a candidate within two errors of the cutoff, whose retention would not
-survive a rerun with other seeds. A near-threshold candidate is not a weak risk factor; it is one whose selection is
+percentage points. `near_threshold` marks a candidate within two errors of the cutoff, whose retention a rerun
+with other seeds could reverse. A near-threshold candidate is not a weak risk factor; it is one whose selection is
 unstable, which is a different claim.
 
 **`RETAIN_PCT` is a reporting decision.** The entry and stay levels decided what each replicate selected; neither says
@@ -235,10 +239,13 @@ far too strict for the pool, or a `base_params` that names the whole model. A bo
 the same fit every time, so the first free base parameter has a standard deviation of exactly zero and every frequency
 reads 100%. `boot_health()` reports both, and the report stops on either rather than leaving them as a table cell.
 
-**The frequencies are conditional on estimability.** A replicate whose fit fails is redrawn and does not count, as
-`%bootreg` redraws on its return code, so the frequencies describe the replicates on which the model could be fitted.
-More than 5% failed draws gives a warning and a flag in the health table. A cap of ten draws per replicate wanted, in
-all, stops a model that fails everywhere, where `%bootreg` would loop forever.
+**The frequencies are conditional on estimability.** Either way, they describe the replicates on which the model
+could be fitted, and more than 5% failed draws is flagged in the health table. The two engines differ in what a failure
+costs. In `bl`, `br` and `bc`, `boot_select()` redraws a replicate whose fit fails, as `%bootreg` redraws on its return
+code, and warns above 5%; a cap of ten draws per replicate wanted, in all, stops a model that fails everywhere, where
+`%bootreg` would loop forever. In `bh`, TemporalHazard's `hzr_bootstrap()` counts a failed replicate in `n_failed` and
+does not redraw it, and the runner saves only the fits that succeeded. A 20-replicate chunk with two failures holds 18,
+so a pool with failures falls short of `EXPECT_BOOT` and the report marks it provisional.
 
 **The frequencies are conditional on the pool.** Every candidate competes with the others for a place in each
 replicate's model, so adding or removing candidates moves everyone's frequency. On the study `bl` came from, rerunning
@@ -246,7 +253,8 @@ with 226 candidates instead of 189 moved one variable from 26.6% to 95.2% and an
 data and the same seeds. Quote a frequency with the pool it came from.
 
 **Screen every form; group only when reading.** A pool that keeps `zexp`, `ln_zexp` and `in_zexp` splits the replicates
-among them, and the concept reads weaker than any one form suggests, as the toy's age does. Pruning the forms before
+among them, so each form's own frequency understates the concept's, as the toy's age does: 57.5% and 40.0% for the
+forms, 95.0% for the concept. Pruning the forms before
 screening is not the cure: on the hazard study this template family came from, 16 of the 57 forms pruning removed
 correlated with the form kept at |r| < 0.9, and `in_zexp`, which is `1/zexp`, correlated with `zexp` at only -0.195,
 because `zexp` spans a 4000-fold range. That study's published model uses `zexp` and `in_zexp` together. The report
@@ -319,9 +327,10 @@ the error is caught, and the step reports nothing accepted with `n_failed = 0`.
 - **Interactions.** `fit_logistic()` and `fit_cox()` drop terms by a Wald test that does not respect marginality, so a
   screen can keep an interaction without its main effects, which `PROC LOGISTIC`'s default `HIERARCHY=SINGLE` would not
   allow. `fit_linear()` respects it.
-- **Cox entry.** `PROC PHREG` enters a term on the score chi-square. R has no score test for a Cox model, so
-  `fit_cox()` enters on the likelihood-ratio test, which agrees with it in large samples.
-- **A model that fails everywhere** stops after ten draws per replicate wanted, where `%bootreg` loops forever.
+- **Cox entry.** `PROC PHREG` enters a term on its score chi-square. `fit_cox()` enters a term on the likelihood-ratio
+  test and removes one on the Wald test, a choice of the package; the two entry tests agree in large samples.
+- **A model that fails everywhere** stops `boot_select()` after ten draws per replicate wanted, where `%bootreg` loops
+  forever.
 - **No log-likelihood** is kept per replicate, so the summary table has no `-2 Log L` row.
 
 ## Reading a new screen
