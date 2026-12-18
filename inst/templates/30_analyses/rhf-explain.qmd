@@ -846,7 +846,7 @@ if (length(PD_VARS)) {
     ggplot2::geom_point(size = 1) +
     ggplot2::scale_x_discrete(labels = function(b) sub("^.*\r", "", b)) +
     ggplot2::facet_wrap(~variable, scales = "free_x") +
-    ggplot2::labs(x = "Value set on every interval", y = "Mean predicted hazard", color = "Time") +
+    ggplot2::labs(x = "Value held fixed across follow-up", y = "Mean predicted hazard", color = "Time") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12, legend.position = "top", legend.title = ggplot2::element_text())
   save_figure(.fig, "rhf-explain-partial")
   .fig
@@ -859,11 +859,18 @@ if (length(PD_VARS)) {
 at several points of follow-up.
 
 **What to look for.** The shape: flat, a threshold, or a steady rise or fall, and the window where it shows. A flat
-stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss.
+stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss. Each line
+is one point of follow-up: lines of the same shape at different heights say the effect holds over time, and a shape
+that changes from line to line says it changes with time.
 
 **Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
 correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
 before calling an effect absent. Windows with few deaths (the table above).
+
+**Method.** Each value on the axis is held fixed on every interval of a sample of `PD_N` patients, so it replaces each
+patient's own history for the whole of follow-up; every other predictor keeps its observed values. The forest predicts
+their hazard, and each point is the mean. For a laboratory value that changes within a patient, a value held flat for
+years is a profile no patient had: read the shape, not the height.
 :::
 ```
 
