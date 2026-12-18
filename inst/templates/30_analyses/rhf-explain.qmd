@@ -796,8 +796,8 @@ not a tested threshold, and it counts deaths, where `PD_MIN_RISK` counts patient
 
 ```{r}
 #| label: fig-partial
-#| fig-cap: "Partial dependence: the mean predicted hazard at each importance point, as each predictor is set to each
-#|   value on every interval of a sample of patients."
+#| fig-cap: "Partial dependence: the mean predicted hazard at each importance point among the sampled patients still at
+#|   risk there, with the predictor held at each value and every other predictor as observed."
 #| message: true
 if (length(PD_VARS)) {
   # Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted
@@ -867,10 +867,12 @@ that changes from line to line says it changes with time.
 correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
 before calling an effect absent. Windows with few deaths (the table above).
 
-**Method.** Each value on the axis is held fixed on every interval of a sample of `PD_N` patients, so it replaces each
-patient's own history for the whole of follow-up; every other predictor keeps its observed values. The forest predicts
-their hazard, and each point is the mean. For a laboratory value that changes within a patient, a value held flat for
-years is a profile no patient had: read the shape, not the height.
+**Method.** Each value on the axis is set on every interval of a sample of `PD_N` patients, and every other predictor
+keeps its observed values. The forest's hazard at a time reads only the interval covering it, so this is the value at
+that time, not a history. Each point is the mean predicted hazard over the sampled patients still at risk there. Read
+the shape more than the height: the value meets each patient's other predictors as they were at that time, a
+combination that may never occur, and the patients at risk are those who actually survived, not those who would have
+under that value.
 :::
 ```
 
