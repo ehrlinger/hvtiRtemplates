@@ -597,10 +597,11 @@ retained[, c("variable", "n", "pct", "mc_error", "near_threshold")]
 ⚠️ **Do not prune competing transformations from the pool before screening.**
 Screen every form; group only when reading, which is what this section does.
 
-Two forms of one variable can carry different information: over a wide enough
-range a value and its reciprocal correlate only weakly, and a published model
-has needed both. The package site's article gives the measurement behind this
-caution.
+Two forms of one variable can carry different information: the forms pruning
+would remove often correlate well below 0.9 with the form kept, over a wide
+enough range a value and its reciprocal correlate only weakly, and a published
+model has needed both. The package site's article gives the measurement behind
+this caution.
 
 The naming convention tells you two variables are RELATED. Only the data tells
 you whether they are REDUNDANT.
