@@ -612,8 +612,9 @@ both, and cross-validation is how the job chooses its best number of iterations.
 ## Does the fit work?
 
 The fit's settings and size, then Best M and its error for each response component, the error path, the fitted rho,
-phi and lambda, and observed against fitted values over follow-up. Look for an error curve that has flattened by its
-right edge, a Best M not pressed against `M`, and fitted means that follow the observed ones.
+phi and lambda, and observed against fitted values over follow-up. Look for an error curve that has flattened into a
+plateau by its right edge, and fitted means that follow the observed ones. A Best M near `M` is a concern only when the
+error is still falling there, which the warning below checks.
 
 ```{r}
 #| label: tbl-fit

@@ -160,7 +160,7 @@ needs the out-of-bag path it records.
 |---|---|---|
 | Cohort | The data read, any analysis set's exclusions, and the missing predictors filled before the fit | The visits and patients you meant; how many values were imputed |
 | Fit | Code only: the call to `boostmtree()`, the guards on knots, memory and run time | A smoke test with `M` at 100 or fewer before the real fit |
-| Does the fit work? | The fit's settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against out-of-bag fitted values in time bins | A flat error at the right edge; Best M not pressed against `M`; fitted means that follow the observed ones |
+| Does the fit work? | The fit's settings and size; Best M, its error and the plateau, by response component; the error path; rho, phi and lambda by iteration; observed against out-of-bag fitted values in time bins | A flat error at the right edge; a Best M near `M` only where the error has flattened; fitted means that follow the observed ones |
 | Sensitivity to NU and K | With `SENSITIVITY <- TRUE`, Best M and the error over `NU` 0.01 and 0.05 and `K` 3, 5 and 8 | An error that barely moves across the grid |
 | Package versions | The boostmtree, randomForestSRC and ggBoostedTrees versions the fit was grown with | The versions the explain job will run under |
 
@@ -198,8 +198,8 @@ grew the same fit under randomForestSRC 3.9.0 and 3.10.0, though the fits agreed
 |---|---|---|
 | The fit | Which saved fit, a warning if this session's boostmtree or randomForestSRC differs from the fit's, and the rows it was grown on | No version warning; a `WHERE`, `ID` or `KEY` that differs from the fit's stops the job |
 | Importance | Each predictor's importance, main effect and interaction with time, against its run's noise band; a table of how often each cleared it | Predictors that clear the band in most runs, in either panel |
-| Partial effects | The fit's prediction as one predictor moves, a line or point for each follow-up time; continuous and categorical predictors in figures of their own | The shape, and whether it changes over follow-up |
-| Trajectories | Out-of-bag fitted trajectories at Best M for `N_TRACES` sampled patients, their observed values, and the cohort's mean fitted value in ten time bins | Fitted lines that pass through each patient's points |
+| Partial effects | The fit's prediction as one predictor moves, a line or point for each follow-up time; continuous and categorical predictors in figures of their own | The shape, and whether it changes over follow-up; the second importance panel, not these curves, measures the interaction with time |
+| Trajectories | Out-of-bag fitted trajectories at Best M for `N_TRACES` sampled patients, their observed values, and the cohort's mean fitted value in ten time bins | For a continuous response, fitted lines near each patient's points; a descriptive check, not held-out prediction |
 
 **Importance is permutation importance on the out-of-bag path.** `vimp.boostmtree()` permutes a predictor and
 measures how much the out-of-bag prediction worsens. It reports the main effect and the interaction with time
@@ -230,14 +230,15 @@ deciles of the visit times, shows whether the effect grows or fades over follow-
 
 1. *Cohort*: the patients and visits used, and how many predictor values were imputed.
 2. The fit table: the settings you meant, and the patients and visits counted.
-3. No warning under the fit summary. If Best M sits at the edge, raise `M` and refit.
+3. No warning under the fit summary. If it says Best M sits at the edge with the error still falling, raise `M` and
+   refit.
 4. The error path: flat at its right edge. Read the plateau, not Best M alone.
 5. Observed against fitted: out-of-bag fitted means at Best M that follow the observed ones in every time bin.
 6. With `SENSITIVITY`, an error that barely moves over `NU` and `K`.
 7. In the explain job, no version warning, then the share of runs each predictor cleared its band, in both panels.
 8. For each predictor that clears, ask whether a correlated predictor could be standing in for it.
 9. The partial effects, from the full model at Best M, for shape over follow-up, and the out-of-bag trajectories for
-   fitted lines that pass through the data.
+   fitted lines near the data (for a continuous response).
 
 ## The settings
 
