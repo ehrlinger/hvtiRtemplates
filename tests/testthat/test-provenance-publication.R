@@ -1283,25 +1283,7 @@ test_that("a release whose folder a share holds open still frees the lock for th
   expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
 })
 
-test_that("an aged, empty takeover sentinel left at release does not leave the lock behind (#830)", {
-  # On lri a sentinel whose removal the share defeated stayed as an empty folder. Every later release found it held
-  # and skipped, so the next render's lock stayed, and the run after that was refused.
-  root <- withr::local_tempdir()
-  me <- list(pid = 101L, created = "1.000000")
-  lock <- .provenance_lock_path(root)
-  sentinel <- .provenance_takeover_path(lock)
-  local_mocked_bindings(.race_sleep = function(s) NULL, .provenance_render_owner = function() me)
-  .acquire_provenance_lock(root)
-  dir.create(sentinel)
-  Sys.setFileTime(sentinel, Sys.time() - 600)
-  .release_provenance_lock(root)
-  expect_false(dir.exists(lock))
-  expect_false(dir.exists(sentinel))
-  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
-  expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
-})
-
-test_that("a takeover sentinel is still never taken by age when its holder recorded itself (#830)", {
+test_that("a release never moves a sentinel it did not make, and names an old one with the lock (#830)", {
   root <- withr::local_tempdir()
   me <- list(pid = 101L, created = "1.000000")
   lock <- .provenance_lock_path(root)
@@ -1312,15 +1294,94 @@ test_that("a takeover sentinel is still never taken by age when its holder recor
   # Fresh and empty: a takeover may have claimed it a moment ago, so the release leaves the lock to it, quietly.
   expect_silent(.release_provenance_lock(root))
   expect_true(dir.exists(lock))
-  # Old, with a holder's token: that holder may be suspended mid-takeover, so it is named for a person, both paths.
-  writeLines("takeover-holder", file.path(sentinel, "token"))
-  Sys.setFileTime(sentinel, Sys.time() - 600)
-  w <- expect_warning(.release_provenance_lock(root), "could not release")
-  w <- conditionMessage(w)
-  expect_match(w, sentinel, fixed = TRUE)
-  expect_match(w, paste0("delete ", lock), fixed = TRUE)
-  expect_true(dir.exists(lock))
+  # Old and empty, or old with a holder's token: either holder may be suspended mid-takeover, so neither is moved, and
+  # both are named for a person to delete, with the lock.
+  for (token in list(NULL, "takeover-holder")) {
+    if (!is.null(token)) writeLines(token, file.path(sentinel, "token"))
+    Sys.setFileTime(sentinel, Sys.time() - 600)
+    w <- conditionMessage(expect_warning(.release_provenance_lock(root), "could not release"))
+    expect_match(w, sentinel, fixed = TRUE)
+    expect_match(w, paste0("delete ", lock), fixed = TRUE)
+    expect_true(dir.exists(lock))
+    expect_true(dir.exists(sentinel))
+    expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
+  }
   expect_identical(readLines(file.path(sentinel, "token")), "takeover-holder")
+})
+
+test_that("a takeover suspended before its token and after its last check of it keeps one owner (#830)", {
+  # The interleaving from #895's review: the takeover claims the sentinel and is suspended past its age before writing
+  # its token; the owner releases. Then it resumes, passes its last token check and is suspended again before writing
+  # its owner; the owner releases again and a third render tries to start. The lock must never be freed beneath it.
+  root <- withr::local_tempdir()
+  owner <- list(pid = 101L, created = "1.000000")
+  taker <- list(pid = 202L, created = "2.000000")
+  third <- list(pid = 303L, created = "3.000000")
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  .acquire_provenance_lock(root, owner = owner)
+  real_create <- .create_provenance_lock
+  real_write <- .write_provenance_owner
+  third_checks <- FALSE
+  paused <- character()
+  release_and_try_third <- function() {
+    .release_provenance_lock(root, owner)
+    expect_true(dir.exists(lock))
+    expect_identical(jsonlite::read_json(file.path(lock, "owner.json")), owner)
+    third_checks <<- TRUE
+    expect_error(.acquire_provenance_lock(root, owner = third), "Another Quarto render is in progress in this study")
+    third_checks <<- FALSE
+  }
+  local_mocked_bindings(
+    .race_sleep = function(s) NULL,
+    .provenance_owner_alive = function(o) !identical(o, owner) || third_checks,
+    .create_provenance_lock = function(path) {
+      made <- real_create(path)
+      if (made && identical(path, sentinel) && !"before-token" %in% paused) {
+        paused <<- c(paused, "before-token")
+        Sys.setFileTime(sentinel, Sys.time() - 600)
+        expect_warning(release_and_try_third(), "could not release")
+        expect_true(dir.exists(sentinel))
+        expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
+      }
+      made
+    },
+    .write_provenance_owner = function(o, path) {
+      if (identical(o, taker) && !"after-check" %in% paused) {
+        paused <<- c(paused, "after-check")
+        release_and_try_third()
+      }
+      real_write(o, path)
+    }
+  )
+  expect_true(.acquire_provenance_lock(root, owner = taker))
+  expect_identical(paused, c("before-token", "after-check"))
+  expect_identical(jsonlite::read_json(file.path(lock, "owner.json")), taker)
+  expect_false(dir.exists(sentinel))
+})
+
+test_that("a release whose sentinel a takeover writes into leaves the lock to the takeover (#830)", {
+  # A takeover that claimed the sentinel before a person deleted it writes its token into the release's, once it
+  # resumes. The release must see its token gone and leave the lock, not move it from under the takeover.
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  local_mocked_bindings(.race_sleep = function(s) NULL, .provenance_render_owner = function() me)
+  .acquire_provenance_lock(root)
+  real_owner <- .read_provenance_owner
+  resumed <- FALSE
+  local_mocked_bindings(.read_provenance_owner = function(path) {
+    if (!resumed && file.exists(file.path(sentinel, "token"))) {
+      resumed <<- TRUE
+      writeLines("takeover-resumed", file.path(sentinel, "token"))
+    }
+    real_owner(path)
+  })
+  .release_provenance_lock(root)
+  expect_true(resumed)
+  expect_identical(jsonlite::read_json(file.path(lock, "owner.json")), me)
+  expect_identical(readLines(file.path(sentinel, "token")), "takeover-resumed")
 })
 
 test_that("a sentinel the share holds open is still gone once its release is over (#830)", {
@@ -1362,24 +1423,35 @@ test_that("a sentinel the share holds open is still gone once its release is ove
   expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
 })
 
-test_that("a render run to completion past a sentinel left behind leaves neither lock nor sentinel (#830)", {
+test_that("renders run to completion on a share that holds the sentinel open leave neither lock nor sentinel (#830)", {
+  # ST1319: a render that finished normally left an empty sentinel, and the next one's release then left its lock.
   root <- make_hook_study(withr::local_tempdir())
   .install_provenance_hooks(root)
   lock <- .provenance_lock_path(root)
   sentinel <- .provenance_takeover_path(lock)
-  dir.create(dirname(lock), recursive = TRUE, showWarnings = FALSE)
-  dir.create(sentinel)
-  Sys.setFileTime(sentinel, Sys.time() - 600)
-  local_mocked_bindings(.race_sleep = function(s) NULL)
+  tried <- character()
+  local_mocked_bindings(.race_sleep = function(s) NULL,
+                        .unlink_dir = function(path) {
+                          held <- startsWith(basename(path), basename(sentinel)) && !path %in% tried
+                          if (startsWith(basename(path), basename(sentinel))) tried <<- c(tried, path)
+                          unlink(path, recursive = TRUE)
+                          if (held) {
+                            dir.create(path)
+                            writeLines("", file.path(path, ".nfs0000000000000001"))
+                          }
+                        })
   source <- file.path(root, "ordinary.qmd")
   output <- file.path(root, "ordinary.html")
   writeLines("ordinary source", source)
-  writeLines("ordinary html", output)
-  .provenance_pre_render(root, inputs = source)
-  expect_true(dir.exists(lock))
-  .provenance_post_render(root, outputs = output)
-  expect_false(dir.exists(lock))
-  expect_false(dir.exists(sentinel))
+  for (i in 1:2) {
+    writeLines("ordinary html", output)
+    .provenance_pre_render(root, inputs = source)
+    expect_true(dir.exists(lock))
+    .provenance_post_render(root, outputs = output)
+    expect_false(dir.exists(lock))
+    expect_false(dir.exists(sentinel))
+  }
+  expect_gt(length(tried), 0L)
 })
 
 test_that("a lock whose render has exited is taken over", {
