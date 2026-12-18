@@ -514,7 +514,8 @@ response the lines are probabilities and will not pass through observed 0s and 1
 fitted figure, by time bin, is the check of their level. Out of bag here is per boosting iteration, and a patient
 can have shaped earlier iterations, so these are not predictions for new patients. A patient never out of bag by Best
 M keeps the starting value, a flat line at the other patients' mean that is no fit at all; the extractor warns when
-the fit records one.
+the fit's out-of-bag record shows one. A flat line alone is not that sign: a fit with an intercept-only time design
+(`d = 0`) is flat by construction, so read the warning, not the shape.
 
 ```{r}
 #| label: fig-traces
