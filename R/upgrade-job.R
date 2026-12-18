@@ -622,7 +622,12 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       out[above] <- sub(paste0(token, "\\s*"), "", out[above])
       parts$after <- sub(paste0(token, "\\s*"), "", parts$after)
     }
-    carried <- .choice_parts(old, o)$own
+    # A comment the study wrote after its choice, such as why it chose the
+    # value, is the study's: it replaces the template's, unless the template's
+    # line goes on with code, which is never dropped for a comment.
+    old_parts <- .choice_parts(old, o)
+    if (grepl("^\\s*#", old_parts$after) && grepl("^\\s*(#.*)?$", parts$after)) parts$after <- old_parts$after
+    carried <- old_parts$own
     carried[[1L]] <- paste0(parts$before, carried[[1L]])
     carried[[length(carried)]] <- paste0(carried[[length(carried)]], parts$after)
     # Still open in the old job: it stays open, whether or not the current

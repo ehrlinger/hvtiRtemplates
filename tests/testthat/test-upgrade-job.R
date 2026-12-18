@@ -121,6 +121,27 @@ test_that("two statements on one line carry only the choice the template has", {
   expect_true(any(grepl(token, u$lines, fixed = TRUE)))
 })
 
+test_that("a choice keeps the study's comment at the end of its line", {
+  # Found 2026-12-18: upgrading the waitlist forest's fits dropped "# chosen by the search" and "# seed check".
+  token <- paste0("ED", "IT", ":")
+  old <- c("```{r}", "#| label: edit-study-choices", "TREESIZE <- 25  # chosen by the search, 2026-12-11",
+           "SEED  <- 20261212  # seed check", "NTREE <- 500", "MTRY <- 4  # study note",
+           "theta <- c(a = 1,", "  b = 2)  # from the SAS fit", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "TREESIZE <- NULL", "SEED  <- 1  # template note",
+           paste("NTREE <- 1000  #", token, "trees"), "MTRY <- NULL; FRESH <- 0",
+           "theta <- c(a = 0, b = 0)", "```")
+  out <- .upgrade_lines(old, new)$lines
+  # The study's comment comes across, in place of any the template has there.
+  expect_true("TREESIZE <- 25  # chosen by the search, 2026-12-11" %in% out)
+  expect_true("SEED  <- 20261212  # seed check" %in% out)
+  expect_false(any(grepl("template note", out, fixed = TRUE)))
+  expect_identical(out[grep("^theta", out) + 0:1], c("theta <- c(a = 1,", "  b = 2)  # from the SAS fit"))
+  # No study comment: the template's line stays, its resolved marker removed.
+  expect_true("NTREE <- 500  # trees" %in% out)
+  # Code after the choice on the template's line is never replaced by a comment.
+  expect_true("MTRY <- 4; FRESH <- 0" %in% out)
+})
+
 test_that("a renamed template's prose takes in the texts archived under its old name", {
   # The archive indexes each text by the name its file had then, so a job copied before a rename
   # has its template's comments under the old name. Unread, they would be reported as the study's.
