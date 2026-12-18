@@ -177,6 +177,10 @@ FIGURES <- NULL
 
 ## The fit
 
+Which saved fit this report explains, and the rows it was grown on. A warning here means this session's boostmtree or
+randomForestSRC differs from the fit's, so importance and effects are computed under other versions than the fit was;
+a `WHERE`, `ID` or `KEY` that differs from the fit's stops the job.
+
 ```{r}
 #| label: fit
 #| results: asis
@@ -257,6 +261,13 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
 ```
 
 ## Importance
+
+Each predictor's importance, as its main effect and as its interaction with time, against the noise band its shadow
+covariates set in that run. One run's verdict on a predictor near the band can fall on either side, so the runs are
+pooled. Read the share of runs in which a predictor cleared its band: predictors that clear it in most runs, in either
+panel, are the ones the fit relies on. A share says how stable a single run's verdict is, not whether an effect is
+real. A fit grown without shadows (`K_SHADOW` 0) has no band: importance runs once, and a predictor's place in that
+one run is not a verdict.
 
 ```{r}
 #| label: fig-importance
@@ -368,6 +379,12 @@ if (is.null(.pool)) {
 ```
 
 ## Partial effects
+
+The fit's prediction as one predictor moves, averaged over the other predictors and drawn for each follow-up time,
+continuous and categorical predictors in figures of their own. Read the shape, and whether it changes over follow-up.
+These are total predicted effects: curves at different heights over time can come from time's own effect, and on a
+probability scale a slope can change with the baseline alone. A change in shape across times suggests an interaction
+with time; the Importance section's second panel is what measures it.
 
 ```{r}
 #| label: effects
@@ -489,6 +506,16 @@ for (.i in seq_along(p_effects)) {
 ```
 
 ## Trajectories
+
+Fitted trajectories at Best M for a sample of patients, out of bag, with their observed values and the cohort's mean
+fitted value over time. This is a descriptive check of fit: for a continuous response, fitted lines near each
+patient's points say the fit follows individual patients, not only the cohort's mean. For a binary or ordinal
+response the lines are probabilities and will not pass through observed 0s and 1s; the fit report's observed against
+fitted figure, by time bin, is the check of their level. Out of bag here is per boosting iteration, and a patient
+can have shaped earlier iterations, so these are not predictions for new patients. A patient never out of bag by Best
+M keeps the starting value, a flat line at the other patients' mean that is no fit at all; the extractor warns when
+the fit's out-of-bag record shows one. A flat line alone is not that sign: a fit with an intercept-only time design
+(`d = 0`) is flat by construction, so read the warning, not the shape.
 
 ```{r}
 #| label: fig-traces
