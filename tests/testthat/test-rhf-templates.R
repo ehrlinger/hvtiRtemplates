@@ -275,6 +275,8 @@ test_that("rhf-explain counts exposure in aggregate only, then draws partial dep
   expect_setequal(unique(env$pd$variable), c("xtd", "xb", "xf", "xg"))
   expect_setequal(env$pd$level[env$pd$variable == "xb"], c("0", "1"))
   expect_setequal(env$pd$level[env$pd$variable == "xf"], c("a", "b", "c"))
+  # The axis names what the grid value is: one value held over the whole of each patient's follow-up.
+  expect_identical(env$.fig$labels$x, "Value held fixed across follow-up")
   expect_true(all(env$pd$n.risk >= 1L & env$pd$n.risk <= 60L))
   # The factor labeled 0 and 1 is set by level and stays a factor: each of its two predictions holds one level.
   set_xg <- Filter(function(x) is.factor(x) && length(unique(x)) == 1L, handed$xg)

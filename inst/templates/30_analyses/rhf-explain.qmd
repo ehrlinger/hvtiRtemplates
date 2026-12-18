@@ -796,8 +796,8 @@ not a tested threshold, and it counts deaths, where `PD_MIN_RISK` counts patient
 
 ```{r}
 #| label: fig-partial
-#| fig-cap: "Partial dependence: the mean predicted hazard at each importance point, as each predictor is set to each
-#|   value on every interval of a sample of patients."
+#| fig-cap: "Partial dependence: the mean predicted hazard at each importance point among the sampled patients still at
+#|   risk there, with the predictor held at each value and every other predictor as observed."
 #| message: true
 if (length(PD_VARS)) {
   # Quoted once, so the check below and cache_fit() read the same call; a cache_fit() of a quoted
@@ -846,7 +846,7 @@ if (length(PD_VARS)) {
     ggplot2::geom_point(size = 1) +
     ggplot2::scale_x_discrete(labels = function(b) sub("^.*\r", "", b)) +
     ggplot2::facet_wrap(~variable, scales = "free_x") +
-    ggplot2::labs(x = "Value set on every interval", y = "Mean predicted hazard", color = "Time") +
+    ggplot2::labs(x = "Value held fixed across follow-up", y = "Mean predicted hazard", color = "Time") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12, legend.position = "top", legend.title = ggplot2::element_text())
   save_figure(.fig, "rhf-explain-partial")
   .fig
@@ -859,11 +859,20 @@ if (length(PD_VARS)) {
 at several points of follow-up.
 
 **What to look for.** The shape: flat, a threshold, or a steady rise or fall, and the window where it shows. A flat
-stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss.
+stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss. Each line
+is one point of follow-up: lines of the same shape at different heights say the effect holds over time, and a shape
+that changes from line to line says it changes with time.
 
 **Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
 correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
 before calling an effect absent. Windows with few deaths (the table above).
+
+**Method.** Each value on the axis is set on every interval of a sample of `PD_N` patients, and every other predictor
+keeps its observed values. The forest's hazard at a time reads only the interval covering it, so this is the value at
+that time, not a history. Each point is the mean predicted hazard over the sampled patients still at risk there. Read
+the shape more than the height: the value meets each patient's other predictors as they were at that time, a
+combination that may never occur, and the patients at risk are those who actually survived, not those who would have
+under that value.
 :::
 ```
 
