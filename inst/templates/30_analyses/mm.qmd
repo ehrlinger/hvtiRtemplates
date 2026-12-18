@@ -22,6 +22,10 @@ Fits a linear mixed model to a continuous response measured repeatedly on each
 patient, as PROC MIXED did with a REPEATED or RANDOM statement, and saves the
 population-average course over time, with its confidence limits, for a plot.
 
+**More.** The package site's article on the mixed-model template steps through why a patient's repeated measurements
+change the standard errors, then says what each section of this report shows and how to choose a covariance structure:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html>
+
 ```{r}
 #| label: setup
 #| results: asis
