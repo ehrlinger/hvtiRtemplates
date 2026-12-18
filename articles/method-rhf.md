@@ -38,7 +38,7 @@ good; that is `rhf-explain`’s job.
 | Cleanup before the fit | Caps on implausible tails; overlap, empty-interval and missing-predictor checks. | A repair marks the report a draft, and a final render refuses it. Fix the dataset build instead. |
 | Cleanup: look-ahead screen | Do final intervals change predictors far more often among events than among censored patients? | A large excess suggests values recorded at the event were moved back onto a short last interval. Check when each value became available before calling it leakage. |
 | Forest | Grows the forest, searching tree sizes. | The call and the size chosen. |
-| Does the forest work? | Out-of-bag risk at each tree size the search tried. | A clear minimum. A curve still falling at the largest size means searching wider. |
+| Does the forest work? | Out-of-bag risk at each tree size the search tried. | A clear minimum. A curve still falling at the largest size means searching wider: the search’s own upper end is the events over 10, rounded down, or three times its default size, whichever is smaller (29 for 291 events, 45 for 799); under 60 events the search refuses to run. Events over 10 is an average of about 10 events a terminal node, not a floor in each. `TREESIZE_UPPER` sets the end in its place; above the default end, the nodes hold fewer events on average. |
 | Does the forest work?: save | Writes `rhf.rds`, the file `rhf-explain` reads. | It holds every training interval, so it is patient-level data even with recoded identifiers. Delete it once the set’s results are reported. |
 
 ## rhf-explain: rank first, then size, then drivers
@@ -172,6 +172,7 @@ are the ones that ship.
 | `PREDICTORS` | `c("age", "female", "bun_tc")` | The candidate predictors, baseline and time-varying alike. |
 | `NTREE`, `SEED` | `500`, `2026` | Forest size and seed. SEED makes the forest reproducible and is part of its cache key. |
 | `TREESIZE` | `NULL` | The number of terminal nodes in each tree. NULL chooses it by out-of-bag risk with tune.treesize.rhf(), and the report plots the search. |
+| `TREESIZE_UPPER` | `NULL` | The largest tree size the search tries, or NULL for the search’s own upper end. |
 | `REPAIR` | [`character()`](https://rdrr.io/r/base/character.html) | Needs no edit unless the dataset has a defect. Repairs this job makes to the counting-process rows while the dataset fix is in flight; each one marks the report a draft, and a final render refuses it, because the rows a final result rests on come from the dataset, so every job in the study agrees. |
 | `CAPS` | `NULL` | Caps on predictors with implausible tails, as c(column = cap), or NULL for none. |
 | `LOOKAHEAD_INTERVAL`, `LOOKAHEAD` | `NULL`, `"keep"` | The look-ahead check, a screen for timing problems, not proof of one. |

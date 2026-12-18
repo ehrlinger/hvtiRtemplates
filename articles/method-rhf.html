@@ -196,7 +196,7 @@ draw();
 <tr class="odd">
 <td>Does the forest work?</td>
 <td>Out-of-bag risk at each tree size the search tried.</td>
-<td>A clear minimum. A curve still falling at the largest size means searching wider.</td>
+<td>A clear minimum. A curve still falling at the largest size means searching wider: the search’s own upper end is the events over 10, rounded down, or three times its default size, whichever is smaller (29 for 291 events, 45 for 799); under 60 events the search refuses to run. Events over 10 is an average of about 10 events a terminal node, not a floor in each. <code>TREESIZE_UPPER</code> sets the end in its place; above the default end, the nodes hold fewer events on average.</td>
 </tr>
 <tr class="even">
 <td>Does the forest work?: save</td>
@@ -380,16 +380,21 @@ draw();
 <td style="text-align: left;">The number of terminal nodes in each tree. NULL chooses it by out-of-bag risk with tune.treesize.rhf(), and the report plots the search.</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"><code>TREESIZE_UPPER</code></td>
+<td style="text-align: left;"><code>NULL</code></td>
+<td style="text-align: left;">The largest tree size the search tries, or NULL for the search’s own upper end.</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;"><code>REPAIR</code></td>
 <td style="text-align: left;"><code><a href="https://rdrr.io/r/base/character.html" class="external-link">character()</a></code></td>
 <td style="text-align: left;">Needs no edit unless the dataset has a defect. Repairs this job makes to the counting-process rows while the dataset fix is in flight; each one marks the report a draft, and a final render refuses it, because the rows a final result rests on come from the dataset, so every job in the study agrees.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>CAPS</code></td>
 <td style="text-align: left;"><code>NULL</code></td>
 <td style="text-align: left;">Caps on predictors with implausible tails, as c(column = cap), or NULL for none.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">
 <code>LOOKAHEAD_INTERVAL</code>, <code>LOOKAHEAD</code>
 </td>
@@ -398,12 +403,12 @@ draw();
 </td>
 <td style="text-align: left;">The look-ahead check, a screen for timing problems, not proof of one.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>REFIT</code></td>
 <td style="text-align: left;"><code>FALSE</code></td>
 <td style="text-align: left;">Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old forest; TRUE recomputes only the caches that are out of date, so it is safe to leave on while iterating.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">
 <code>SAVE_FIGURES</code>, <code>FIGURES</code>
 </td>
