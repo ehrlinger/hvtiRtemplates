@@ -1197,7 +1197,10 @@ test_that("a released lock leaves nothing behind, its heartbeat stopped first (#
                         .unlink_dir = function(path) {
                           # The heartbeat's file is gone before any folder is removed, so its loop has ended.
                           expect_false(file.exists(.provenance_heartbeat_path(path, me)))
-                          removed <<- c(removed, path)
+                          # The takeover sentinel goes through the same seam (#830); this test is about the lock.
+                          if (!startsWith(basename(path), basename(.provenance_takeover_path(lock)))) {
+                            removed <<- c(removed, path)
+                          }
                           unlink(path, recursive = TRUE)
                         })
   .acquire_provenance_lock(root)
@@ -1278,6 +1281,105 @@ test_that("a release whose folder a share holds open still frees the lock for th
   }, .provenance_render_owner = function() me, .package = "hvtiRtemplates")
   expect_false(dir.exists(lock))
   expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+})
+
+test_that("an aged, empty takeover sentinel left at release does not leave the lock behind (#830)", {
+  # On lri a sentinel whose removal the share defeated stayed as an empty folder. Every later release found it held
+  # and skipped, so the next render's lock stayed, and the run after that was refused.
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  local_mocked_bindings(.race_sleep = function(s) NULL, .provenance_render_owner = function() me)
+  .acquire_provenance_lock(root)
+  dir.create(sentinel)
+  Sys.setFileTime(sentinel, Sys.time() - 600)
+  .release_provenance_lock(root)
+  expect_false(dir.exists(lock))
+  expect_false(dir.exists(sentinel))
+  expect_length(Sys.glob(paste0(lock, ".released-*")), 0L)
+  expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
+})
+
+test_that("a takeover sentinel is still never taken by age when its holder recorded itself (#830)", {
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  local_mocked_bindings(.race_sleep = function(s) NULL, .provenance_render_owner = function() me)
+  .acquire_provenance_lock(root)
+  dir.create(sentinel)
+  # Fresh and empty: a takeover may have claimed it a moment ago, so the release leaves the lock to it, quietly.
+  expect_silent(.release_provenance_lock(root))
+  expect_true(dir.exists(lock))
+  # Old, with a holder's token: that holder may be suspended mid-takeover, so it is named for a person, both paths.
+  writeLines("takeover-holder", file.path(sentinel, "token"))
+  Sys.setFileTime(sentinel, Sys.time() - 600)
+  w <- expect_warning(.release_provenance_lock(root), "could not release")
+  w <- conditionMessage(w)
+  expect_match(w, sentinel, fixed = TRUE)
+  expect_match(w, paste0("delete ", lock), fixed = TRUE)
+  expect_true(dir.exists(lock))
+  expect_identical(readLines(file.path(sentinel, "token")), "takeover-holder")
+})
+
+test_that("a sentinel the share holds open is still gone once its release is over (#830)", {
+  # The token file held open as .nfsXXXX kept the sentinel's folder, as it kept the lock's in #723.
+  root <- withr::local_tempdir()
+  me <- list(pid = 101L, created = "1.000000")
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  held <- 2L
+  tried <- character()
+  local_mocked_bindings(.race_sleep = function(s) NULL, .provenance_render_owner = function() me,
+                        .unlink_dir = function(path) {
+                          unlink(path, recursive = TRUE)
+                          if (startsWith(basename(path), basename(sentinel))) {
+                            tried <<- c(tried, path)
+                            if (held > 0L) {
+                              held <<- held - 1L
+                              dir.create(path)
+                              writeLines("", file.path(path, ".nfs0000000000000001"))
+                            }
+                          }
+                        })
+  .acquire_provenance_lock(root)
+  .release_provenance_lock(root)
+  expect_gt(length(tried), 2L)
+  expect_false(dir.exists(lock))
+  expect_false(dir.exists(sentinel))
+  expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
+  # A share that never lets go within the waits still frees the sentinel's name, and the next release clears the rest.
+  held <- 99L
+  .acquire_provenance_lock(root)
+  .release_provenance_lock(root)
+  expect_false(dir.exists(sentinel))
+  expect_length(Sys.glob(paste0(sentinel, ".released-*")), 1L)
+  held <- 0L
+  .acquire_provenance_lock(root)
+  .release_provenance_lock(root)
+  expect_false(dir.exists(lock))
+  expect_length(Sys.glob(paste0(sentinel, ".released-*")), 0L)
+})
+
+test_that("a render run to completion past a sentinel left behind leaves neither lock nor sentinel (#830)", {
+  root <- make_hook_study(withr::local_tempdir())
+  .install_provenance_hooks(root)
+  lock <- .provenance_lock_path(root)
+  sentinel <- .provenance_takeover_path(lock)
+  dir.create(dirname(lock), recursive = TRUE, showWarnings = FALSE)
+  dir.create(sentinel)
+  Sys.setFileTime(sentinel, Sys.time() - 600)
+  local_mocked_bindings(.race_sleep = function(s) NULL)
+  source <- file.path(root, "ordinary.qmd")
+  output <- file.path(root, "ordinary.html")
+  writeLines("ordinary source", source)
+  writeLines("ordinary html", output)
+  .provenance_pre_render(root, inputs = source)
+  expect_true(dir.exists(lock))
+  .provenance_post_render(root, outputs = output)
+  expect_false(dir.exists(lock))
+  expect_false(dir.exists(sentinel))
 })
 
 test_that("a lock whose render has exited is taken over", {
