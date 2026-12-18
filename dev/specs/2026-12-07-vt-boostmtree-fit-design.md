@@ -14,6 +14,10 @@ choices, and fixes the handoff.
 **Updated 2026-12-16** with exemplar 1b, the same study's boostmtree twin job (see "Exemplar 1b").
 It is the first exemplar of the method, not a second study, so the gate is unchanged.
 
+**Updated 2026-12-18** with the study's second round (see "Exemplar 1b, second round"): repeated
+cross-fitting, a second outcome, the pooled one-model comparison, and an adjusted parametric check
+beside the twins. Still the same study, so the gate is unchanged.
+
 ## Why now
 
 `vt-eligibility`, `vt-survival_fit` and `vt-survival_explain` ship in 1.7.1 and cover a time-to-event
@@ -86,8 +90,8 @@ What the twin job does, and where it departs from this design:
 | Training cohort | each arm's `WHERE` cohort, every patient | the arm's eligible patients only |
 | Eligibility | limits only who is sent through the other arm's model, from a CSV of IDs | read from a `vt-eligibility` set, and limits the fits too |
 | Own-arm values | first out of bag (`predict(use.cv.flag = TRUE)`); cross-fitted since 2026-12-16 | cross-fitted |
-| Cross-fits | `FOLDS = 5` refits per arm, grown from the training rows the saved fit keeps, shadows included, each cached on its own | `FOLDS` fits per arm from the data |
-| Missing predictors | left to `na.impute`, re-imputed at each `predict()` under a fixed seed | imputed once upstream (answered 2026-12-10, gate question 8) |
+| Cross-fits | `FOLDS = 5` refits per arm, grown from the training rows the saved fit keeps, shadows included, each cached on its own; repeated over `REPEATS = 3` fold splits and averaged since 2026-12-16 | `FOLDS` fits per arm from the data |
+| Missing predictors | left to `na.impute`, re-imputed at each `predict()` under a fixed seed; filled once since 2026-12-16 (see gate question 8) | imputed once upstream (answered 2026-12-10, gate question 8) |
 | Shadows | carried in from the fits; a patient sent through the other model brings their own arm's shuffled shadow values | none (`K_SHADOW` dropped) |
 | Horizon | default: the smaller of the two arms' 90th percentiles of visit time | inside both arms' visit times; no default |
 | Grid | 201 points over `[0, HORIZON]` | `GRID_STEP` |
@@ -113,6 +117,50 @@ Three things it teaches the design:
 The cross-fitted run finished on 2026-12-16; its cost and its stopping iterations are under gate
 question 5. Its own-arm values, cross-fitted, agreed with the observed outcomes to within about three
 percentage points in both arms, time-averaged.
+
+## Exemplar 1b, second round (2026-12-17 to 18)
+
+The study ran four more analyses on the same jobs. None of them is a second study.
+
+- **Repeated cross-fitting.** The twin job now draws `REPEATS = 3` fold splits of `FOLDS = 5` and
+  averages each patient's held-out predictions over them, 30 refits in all, to steady the erratic
+  stopping iterations gate question 5 records for the smaller arm. It triples the refit cost.
+- **A second outcome.** The same twin shape on a second binary response, symptomatic success at each
+  postoperative symptom score, with its own fit, explain, eligibility and twin jobs. Same family,
+  so `TARGET` and the log-scale caveat are still unexercised (gate question 3).
+- **The pooled one-model comparison** (gate question 9), cross-fitted as that question requires.
+- **An adjusted parametric check.** A logistic mixed model of the response on the arm, a natural
+  spline in time and a random intercept per patient, fitted without adjustment, with the predictors
+  the arm fits' importance runs found, and with all of them. Its risk difference is each patient's
+  prediction under their own arm minus under the other, with their own random intercept, averaged
+  over each arm's visits, which puts it on the twins' scale. It runs in minutes.
+
+What the round teaches the design:
+
+- **Per-arm boosting fits can carry the unadjusted arm difference.** Both arm fits stopped early,
+  and their importance runs found few predictors above the noise band. A model that learns little
+  predicts close to its arm's average for everyone, so the twin difference comes out near the crude
+  difference between the arms. On the first outcome the twins gave about +18 and -14 points (cross-fitted own
+  minus twin); the mixed model gave +17.6 unadjusted and about +10 adjusted for the two kept
+  predictors, with splines and the full predictor set agreeing. So the twin result was close to the
+  unadjusted one. The template cannot show this from the twins alone.
+- **A pooled model can learn none of it.** The pooled fit, with the arm as a predictor, never split
+  on the arm: flipping it moved predictions by 0.3 points, and its fitted means by arm were 0.484 and
+  0.476 against observed 0.528 and 0.384. The two boosting designs bracket the adjusted estimate
+  rather than agreeing with it. Gate question 9 is answered below.
+- **Observed minus twin carries the twin model's calibration error.** On the second outcome both arm
+  fits predicted about 5 points below their own arm's observed rate (fitted means 0.873 and 0.840
+  against observed 0.921 and 0.896). Observed minus twin therefore started about 5 points high in both
+  directions, and read +8.9 and -0.1 where own minus twin read +3.9 and -5.0 and the mixed model about
+  +3 and -3. The report should print each fit's fitted mean beside its arm's observed rate, as the
+  study's twin job does, and say which comparison to quote when they disagree.
+- **Colour is the arm, linetype the role.** The maintainer decided on 2026-12-17 that each arm keeps
+  one colour in every figure, with a patient's own-arm curve solid and the twin dashed, so a reader
+  never has to relearn which colour means which model between panels. The template's twin figures
+  follow this.
+- **Composing from saved fits needs the fits pinned.** Once a study has a second outcome, a search for
+  an arm's saved fit by set name alone finds one per outcome. A template that composes from
+  `nb-boostmtree_fit` must find the fit by subject and type together, or take its path.
 
 ## The shape of the job
 
@@ -365,6 +413,10 @@ What the second exemplar should settle:
    named times would add a column, not change the contract.
    *Exemplar 1b (2026-12-16):* the area and its mean over the window, and also observed minus twin at
    each visit, modeled over time. The second is the one to watch for in a second study.
+   *Exemplar 1b, second round (2026-12-18):* observed minus twin is only as good as the twin model's
+   calibration; on the second outcome both arm fits under-predicted by about 5 points and it read
+   one-sided where own minus twin did not. Offer it beside own minus twin, never alone, with each
+   fit's fitted mean against its arm's observed rate.
 3. **The family.** Exemplar 1 is binary. A continuous or ordinal second exemplar tests `TARGET` and the
    log-scale caveat, which nothing exercises yet.
 4. **The grid and the horizon.** Is a common grid to a horizon both arms cover what the second study
@@ -394,14 +446,21 @@ What the second exemplar should settle:
    `nb-boostmtree_fit`: fill missing baseline predictors once with `randomForestSRC::impute()`,
    seeded, with `mi.qmd` through `IMPUTATION` and `IMPUTATION_USE` as the opt-in. Do not leave them
    to the fit.
-   *Exemplar 1b (2026-12-16)* leaves them to `na.impute` with a fixed seed per `predict()` call, the
-   practice the answer above advises against.
+   *Exemplar 1b (2026-12-16)* left them to `na.impute` with a fixed seed per `predict()` call, the
+   practice the answer above advises against. Its fit jobs were upgraded the same day to the
+   `nb-boostmtree_fit` version that fills them once, and every run since fills once.
 9. **One model or two.** Exemplar 1b fits one model per arm, as this design assumes. The study plans
    to compare it with one pooled `nb-boostmtree_fit` with the arm as a predictor, each patient predicted
    with the arm flipped. Agreement would say the per-patient differences do not depend on the choice;
    disagreement, with the pooled model's differences smaller, would point to its shrinking the arm
    effect. The pooled version needs cross-fitting too, since both of a patient's predictions would come
    from a model that saw them.
+   *Exemplar 1b, second round (2026-12-18):* they disagree, the pooled differences far smaller: about
+   0.3 points either way against the per-arm +18 and -14, with the adjusted mixed model at about +10
+   between them. The pooled fit never split on the arm. Neither boosting design gave the adjusted
+   estimate, so one model or two is not the whole question: the design should also decide whether the
+   report carries an adjusted parametric check beside the twins, as the study's did, and what it says
+   when the two disagree. That is for the second exemplar to confirm.
 
 ## Out of scope
 
