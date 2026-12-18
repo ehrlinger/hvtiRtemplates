@@ -38,6 +38,11 @@ test_that("rhf-fit passes TREESIZE_UPPER to the search, and leaves the call alon
   expect_false("upper" %in% names(env$.tune_code))
   env <- rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = 7L)))
   expect_identical(unname(env$tuned$bounds[["upper"]]), 7L)
+  # The package would turn 5 into a search of 5 to 6 without a word, and a string would fail deep inside it.
+  for (bad in list(5L, "45", c(10L, 20L), 7.5)) {
+    expect_error(rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = bad))),
+                 "`TREESIZE_UPPER` must be NULL or one whole number above 5", fixed = TRUE)
+  }
 })
 
 test_that("a saved rhf forest holds no study id", {

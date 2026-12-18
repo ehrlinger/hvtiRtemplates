@@ -187,9 +187,11 @@ TREESIZE <- NULL
 
 # EDIT: the largest tree size the search tries, or NULL for the search's own
 # upper end. Set it when the tuning figure's minimum sits at its right edge. The
-# own end keeps about 10 events to a terminal node, so a larger one grows nodes
-# with fewer: compare the larger size's discrimination and calibration in
-# `rhf-explain` before keeping it. Ignored when TREESIZE is a number.
+# own end allows about 10 events for each terminal node on average, so a larger
+# one leaves fewer: compare the larger size's discrimination and calibration in
+# `rhf-explain` before keeping it. Changing it reruns the search and then the
+# forest, hours at study size, so render that once with REFIT <- TRUE. Ignored
+# when TREESIZE is a number.
 TREESIZE_UPPER <- NULL
 
 # Needs no edit unless the dataset has a defect. Repairs this job makes to the
@@ -485,7 +487,16 @@ if (is.null(TREESIZE)) {
   .tune_code <- quote(tune.treesize.rhf(model, .fit_data, ntree = NTREE, perf = "risk", seed = abs(SEED),
                                         verbose = FALSE, forest = FALSE))
   # Added only when set, so a search cached before TREESIZE_UPPER existed keeps its key and loads.
-  if (!is.null(TREESIZE_UPPER)) .tune_code$upper <- quote(TREESIZE_UPPER)
+  # Checked first: the search turns a bound at or below its lower end of 5 into 6, truncates a
+  # fraction and takes a vector's largest element, all without a word.
+  if (!is.null(TREESIZE_UPPER)) {
+    if (!is.numeric(TREESIZE_UPPER) || length(TREESIZE_UPPER) != 1L || !is.finite(TREESIZE_UPPER) ||
+          TREESIZE_UPPER != round(TREESIZE_UPPER) || TREESIZE_UPPER <= 5 || TREESIZE_UPPER > .Machine$integer.max) {
+      stop("`TREESIZE_UPPER` must be NULL or one whole number above 5, the search's lower end; it is ",
+           paste(format(TREESIZE_UPPER), collapse = ", "), ".", call. = FALSE)
+    }
+    .tune_code$upper <- quote(TREESIZE_UPPER)
+  }
   if (hvtiRutilities::cache_would_fit("rhf-treesize", .tune_code, seed = SEED, dir = CACHE_DIR, refit = REFIT)) {
     hvtiRtemplates::guard_long_fit("rhf-treesize", dir = CACHE_DIR,
                                    why = "the tree-size search grows a forest at each size it tries",
@@ -537,9 +548,11 @@ figure is the evidence for the size the forest was grown at.
 **What to look for.** A curve that falls to a clear minimum inside the range searched and rises or flattens after it.
 The chosen size sits at the minimum.
 
-**Warning signs.** A minimum at either end of the range. Unless `TREESIZE_UPPER` is set, the search stops at three times
-its default size (the larger of 15 and the events over 50) or at the events over 10, whichever is smaller: 29 for 291
-events. That end is often met. A minimum there may mean a larger tree would do better: set `TREESIZE_UPPER` higher and
+**Warning signs.** A minimum at either end of the range. Unless `TREESIZE_UPPER` is set, the search's upper end is the
+events over 10, rounded down, or three times its default size, whichever is smaller. The default size is the larger of
+15 and the events over 50, rounded down and never above the events over 10: the end is 29 for 291 events and 45 for 799.
+Events over 10 is the total divided by the number of terminal nodes, about 10 a node on average, not a floor in each
+node. That end is often met. A minimum there may mean a larger tree would do better: set `TREESIZE_UPPER` higher and
 compare, or grow at fixed `TREESIZE` values. A flat curve: tree size hardly matters here, and the forest may be finding
 little signal.
 
