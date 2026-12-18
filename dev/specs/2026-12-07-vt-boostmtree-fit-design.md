@@ -91,7 +91,7 @@ What the twin job does, and where it departs from this design:
 | Eligibility | limits only who is sent through the other arm's model, from a CSV of IDs | read from a `vt-eligibility` set, and limits the fits too |
 | Own-arm values | first out of bag (`predict(use.cv.flag = TRUE)`); cross-fitted since 2026-12-16 | cross-fitted |
 | Cross-fits | `FOLDS = 5` refits per arm, grown from the training rows the saved fit keeps, shadows included, each cached on its own; repeated over `REPEATS = 3` fold splits and averaged since 2026-12-16 | `FOLDS` fits per arm from the data |
-| Missing predictors | left to `na.impute`, re-imputed at each `predict()` under a fixed seed; filled once since 2026-12-16 (see gate question 8) | imputed once upstream (answered 2026-12-10, gate question 8) |
+| Missing predictors | filled once with `randomForestSRC::impute()`, seeded, before fitting; every run in the second round used this. Runs before 2026-12-16 left them to `na.impute` (see gate question 8) | imputed once upstream (answered 2026-12-10, gate question 8) |
 | Shadows | carried in from the fits; a patient sent through the other model brings their own arm's shuffled shadow values | none (`K_SHADOW` dropped) |
 | Horizon | default: the smaller of the two arms' 90th percentiles of visit time | inside both arms' visit times; no default |
 | Grid | 201 points over `[0, HORIZON]` | `GRID_STEP` |
@@ -118,9 +118,11 @@ The cross-fitted run finished on 2026-12-16; its cost and its stopping iteration
 question 5. Its own-arm values, cross-fitted, agreed with the observed outcomes to within about three
 percentage points in both arms, time-averaged.
 
-## Exemplar 1b, second round (2026-12-17 to 18)
+## Exemplar 1b, second round (2026-12-16 to 18)
 
-The study ran four more analyses on the same jobs. None of them is a second study.
+The study ran four more analyses on the same jobs. None of them is a second study. The repeated
+cross-fitting ran on the evening of 2026-12-16, after that day's first cross-fitted run; the other
+three ran on 2026-12-17 and 18.
 
 - **Repeated cross-fitting.** The twin job now draws `REPEATS = 3` fold splits of `FOLDS = 5` and
   averages each patient's held-out predictions over them, 30 refits in all, to steady the erratic
@@ -129,11 +131,12 @@ The study ran four more analyses on the same jobs. None of them is a second stud
   postoperative symptom score, with its own fit, explain, eligibility and twin jobs. Same family,
   so `TARGET` and the log-scale caveat are still unexercised (gate question 3).
 - **The pooled one-model comparison** (gate question 9), cross-fitted as that question requires.
-- **An adjusted parametric check.** A logistic mixed model of the response on the arm, a natural
-  spline in time and a random intercept per patient, fitted without adjustment, with the predictors
-  the arm fits' importance runs found, and with all of them. Its risk difference is each patient's
-  prediction under their own arm minus under the other, with their own random intercept, averaged
-  over each arm's visits, which puts it on the twins' scale. It runs in minutes.
+- **An adjusted parametric check.** Three separate logistic mixed models of the response, each with
+  the arm, a natural spline in time and a random intercept per patient: one with nothing else, one
+  adding the predictors the arm fits' importance runs found, and one adding every predictor. Each
+  model gives its own risk difference: each patient's prediction under their own arm minus under the
+  other, with their own random intercept, averaged over each arm's visits, which puts it on the
+  twins' scale. All three run in minutes.
 
 What the round teaches the design:
 
