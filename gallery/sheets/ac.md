@@ -27,7 +27,7 @@ on the gallery's synthetic study.
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
 - **Packages:** `hvtiRutilities`, `patchwork`, `TemporalHazard` (\>=
-  1.4.1), `hvtiPlotR` (\>= 2.8.26). The job checks each floor when it
+  1.4.1), `hvtiPlotR` (\>= 2.8.29). The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
 
@@ -73,5 +73,5 @@ and it records the job's provenance beside the report.
   it finds the file:
   `add_job("hp", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

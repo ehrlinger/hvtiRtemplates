@@ -2238,7 +2238,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:44</p>
+      <p class="date">2026-12-18 15:00</p>
     </div>
   </div>
   
@@ -2250,7 +2250,8 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: rfr.fit 1.7.6 sha256:fbfb307ac83189175401833a2b286a5dc8523739292fb58e1577534ef9ab6cb9 -->
+<!-- hvtiRtemplates: rfr.fit 1.7.7 sha256:67e487ec12fadfc4ef04d3f91ea193f2edf5b16ac315322cfefddb8cf1aa50e5 -->
+<!-- hvtiRtemplates-install: unknown -->
 <p>Gallery job on the synthetic cohort: postoperative length of stay, logged (log_los).</p>
 <!--
      continuous outcome), and say which outcome and candidate predictors it
@@ -2258,6 +2259,7 @@ vertical-align: -.125em;
 <p>An <code>rfr-fit</code> job grows a regression forest and checks that it learned something: out-of-bag error by number of trees, the out-of-bag predictions, and a learning curve that asks whether the cohort is large enough. <strong>Importance and dependence plots are not here.</strong> They are the <code>rfr-explain</code> job in this same set, which reads the forest this job saves instead of growing its own, so the explanations always describe this forest.</p>
 <p>Every regression exemplar tuned the forest (<code>tune.rfsrc()</code>) before fitting. This template does not: tuning is a study’s choice, added above the <code>fit</code> chunk when the error curve says the defaults are not enough.</p>
 <p>Old <code>rfsrc.*</code> and <code>rf.*</code> jobs map onto three prefixes by outcome, read from the job’s fit call and not from its name: a survival outcome is <code>rfs</code>, a classification or binary outcome <code>rfc</code>, a continuous outcome <code>rfr</code>.</p>
+<p><strong>More.</strong> The package site’s article on random forests steps through out-of-bag error and importance with a worked example, and gives the order to read the fit and explain reports in: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html</a></p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2339,7 +2341,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>built</code> <code>built_20261216.parquet</code>, dated 2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data <code>built</code> <code>built_20261218.parquet</code>, dated 2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2412,8 +2414,8 @@ vertical-align: -.125em;
 <span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># will split on a date that quietly encodes follow-up.</span></span>
 <span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a>PREDICTORS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;age&quot;</span>, <span class="st">&quot;female&quot;</span>, <span class="st">&quot;bmi&quot;</span>, <span class="st">&quot;hx_chf&quot;</span>, <span class="st">&quot;hx_dm&quot;</span>, <span class="st">&quot;nyha_pr&quot;</span>, <span class="st">&quot;lvef&quot;</span>, <span class="st">&quot;plvmassi&quot;</span>, <span class="st">&quot;creat_pr&quot;</span>)</span>
 <span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: forest size and seed. The error-by-trees plot below says whether NTREE</span></span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># was enough: a curve still falling at its right edge was not. SEED makes the</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: forest size and seed. The report&#39;s error-by-trees plot says whether</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># NTREE was enough: a curve still falling at its right edge was not. SEED makes the</span></span>
 <span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># forest reproducible and is part of its cache key. It is used twice, on</span></span>
 <span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># purpose: cache_fit() seeds R&#39;s generator with it, and rfsrc() is handed it</span></span>
 <span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># as `seed =`, negated as randomForestSRC documents. Without that</span></span>
@@ -2553,7 +2555,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>built</code> (built_20261216.parquet)</td>
+<td style="text-align: left;">dataset <code>built</code> (built_20261218.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2686,8 +2688,7 @@ No. of variables tried at each split: 3
    (OOB) Requested performance error: 0.11762027</code></pre>
 </div>
 </div>
-<p><code>importance = &quot;none&quot;</code> is deliberate. Importance is the explain job’s work, and cached there on its own, so it can be recomputed without regrowing the forest.</p>
-<p><code>block.size = 1</code> is deliberate too. With importance off, randomForestSRC records the out-of-bag error only at the last tree, and the error plot below would be one point. One block per tree gives the curve that shows whether <code>NTREE</code> was large enough.</p>
+<p><code>importance = &quot;none&quot;</code> and <code>block.size = 1</code> are deliberate: importance is the explain job’s work, and one block per tree records the error curve below after every tree rather than at the last. The method article explains both.</p>
 </section>
 <section id="does-the-forest-work" class="level2">
 <h2 class="anchored" data-anchor-id="does-the-forest-work">Does the forest work?</h2>
@@ -2726,7 +2727,7 @@ Figure 1: Out-of-bag error by number of trees. The black solid line is the out-
 <div id="fig-diagnostics-predicted" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-diagnostics-predicted-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/3487fea59192ea07c217635cff023eac.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/510b9b04843771acdb6310ea6c56d86e.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-diagnostics-predicted-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Out-of-bag predicted values. Black circles, jittered sideways, mark the individual predictions, and the unfilled notched box plot marks their median and quartiles.
@@ -2793,11 +2794,12 @@ Table 3: Variance explained. How many patients have an out-of-bag prediction, t
 </div>
 <p>The four rows, in order:</p>
 <ul>
-<li><strong>Patients with an out-of-bag prediction.</strong> A patient gets one only from a tree grown without them. Each tree leaves out about a third of the patients, so after <em>b</em> trees a patient has none with a chance of roughly 0.63 to the power <em>b</em>: most of the cohort after one tree, about 1 in 100 after ten. The error below is computed on these patients alone. When this row is short of the whole cohort, the forest has too few trees; raise <code>NTREE</code>.</li>
-<li><strong>Out-of-bag mean squared error.</strong> Each patient is predicted only by the trees grown without them, the out-of-bag trees, and the error is the mean of the squared differences between those predictions and the observed outcomes. It is in the outcome’s units squared. It is the last point of the error curve above, which is not an average of each tree’s error: the point at tree <em>b</em> is the error of the forest made of the first <em>b</em> trees. In the first few trees many patients have no out-of-bag prediction yet, so the curve’s left end is high and noisy. The table reads the last tree, and it is trustworthy once that curve has levelled off and the first row counts the whole cohort; if either falls short, raise <code>NTREE</code>.</li>
-<li><strong>Variance of the outcome.</strong> The sample variance of the observed outcome about its mean, in the same squared units, and the baseline the forest must beat. It divides by the number of patients less one, as randomForestSRC’s R squared does, so it is a shade larger than the mean squared error of the simplest prediction there is, the mean outcome for every patient, which divides by the number of patients.</li>
-<li><strong>Variance explained (R squared).</strong> One minus the second row over the third: the share of the outcome’s variance the forest’s predictions account for. It reads like the R squared of a linear model, 1 perfect and near 0 no better than the mean, but it is out of bag, so it is not inflated by fitting the same patients it scores. Because of the divisor above, predicting the mean for every patient scores 1 over the number of patients rather than exactly 0, so a score that small is no better than the mean. It can fall below 0, and when it does the forest predicts worse than the mean outcome.</li>
+<li><strong>Patients with an out-of-bag prediction.</strong> The error below rests on these patients alone. When this row is short of the whole cohort, the forest has too few trees; raise <code>NTREE</code>.</li>
+<li><strong>Out-of-bag mean squared error.</strong> The last point of the error curve above, in the outcome’s units squared. Trust it once that curve has leveled off and the first row counts the whole cohort.</li>
+<li><strong>Variance of the outcome.</strong> The baseline the forest must beat, in the same squared units.</li>
+<li><strong>Variance explained (R squared).</strong> One minus the second row over the third: 1 perfect, near 0 no better than the mean, below 0 worse. It is out of bag, so it is not inflated. Predicting the mean for every patient scores 1 over the number of patients rather than exactly 0, so a score that small is no better than the mean.</li>
 </ul>
+<p>The method article explains the out-of-bag error and the variance’s divisor.</p>
 <section id="is-the-cohort-large-enough" class="level3">
 <h3 class="anchored" data-anchor-id="is-the-cohort-large-enough">Is the cohort large enough?</h3>
 <div class="cell">
@@ -2903,10 +2905,10 @@ Table 3: Variance explained. How many patients have an out-of-bag prediction, t
 <span id="cb13-73"><a href="#cb13-73" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p><strong>What the agreement measures.</strong> Every refit ranks the predictors by importance, and each pair of refits at a fraction is compared on its top 5 variables. The table and figure show the mean over all pairs. Both measures are 1 when two refits agree exactly and share the figure’s axis, but they do not share a floor.</p>
+<p><strong>What the agreement measures.</strong> Each pair of refits at a fraction is compared on its top 5 variables, and the table and figure show the mean over all pairs. Both measures are 1 when two refits agree exactly, but they do not share a floor.</p>
 <ul>
-<li><strong>Jaccard</strong> asks whether two refits pick the same top variables, in any order: the number they share divided by the number in either. It runs from 0, no variable in common, to 1, the same set. With the top 5, a pair sharing 4 of them scores 0.67, 3 scores 0.43, 2 scores 0.25, 1 scores 0.11.</li>
-<li><strong>Kendall tau</strong> asks whether two refits put those variables in the same order. It is taken over every variable in either top set, ranked by each refit’s full importance, so a variable in one top set and not the other counts against it. It runs from -1, the order reversed, through 0, no relation, to 1, the same order. A tau of 0.6 means about 80% of pairs of variables fall in the same order in both refits; at or below 0 the order is no better than chance.</li>
+<li><strong>Jaccard</strong>: the same top variables, in any order, from 0 to 1. With the top 5, a pair sharing 4 of them scores 0.67, 3 scores 0.43, 2 scores 0.25, 1 scores 0.11.</li>
+<li><strong>Kendall tau</strong>: the same order, over every variable in either top set, from -1 to 1; at or below 0 the order is no better than chance.</li>
 </ul>
 <div class="cell">
 <details class="code-fold">
@@ -3043,7 +3045,7 @@ Figure 4: Out-of-bag mean squared error by the number of patients in each refit
 </div>
 </div>
 </div>
-<p><strong>Reading the curve.</strong> The error usually levels off long before the importance ranking does. A cohort whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. Read the agreement at the whole cohort, and whether the line is still rising there. How many patients a stable ranking needs depends on the signal: the weaker the predictors, the more patients it takes to reach an agreement of 0.8. That 0.8 is a reference point, not a threshold this job enforces. Agreement at a fraction above one half is optimistic, because refits that large share most of their patients, and the whole-cohort point is a bootstrap for that reason. Missing values were filled in once with the forest’s imputed values, which were estimated from the whole cohort, outcomes included. Every refit has therefore seen part of the patients it leaves out, so its error and agreement may be optimistic at every fraction, not only above one half. The agreement is between the top variables, so it needs predictors left out: with 5 or fewer predictors the job compares the top one fewer than there are.</p>
+<p><strong>Reading the curve.</strong> Read the agreement at the whole cohort, and whether the line is still rising there: a cohort whose error has flattened can still give a ranking that a second cohort of the same size would not reproduce. An agreement of 0.8 is a reference point for a stable ranking, not a threshold this job enforces. Agreement above one half, and at the whole-cohort bootstrap, is optimistic, because those refits share most of their patients. Missing values were filled in once with the forest’s imputed values, which were estimated from the whole cohort, outcomes included. Every refit has therefore seen part of the patients it leaves out, so its error and agreement may be optimistic at every fraction, not only above one half. With 5 or fewer predictors the job compares the top one fewer than there are.</p>
 <div class="callout callout-style-default callout-warning callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -3098,17 +3100,17 @@ Figure 4: Out-of-bag mean squared error by the number of patients in each refit
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:44:29 EST</td>
+<td style="text-align: left;">2026-12-18 15:00:08 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:44:40 EST</td>
+<td style="text-align: left;">2026-12-18 15:00:19 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">11 s</td>
+<td style="text-align: left;">10 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3148,17 +3150,17 @@ Figure 4: Out-of-bag mean squared error by the number of patients in each refit
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261216.parquet</td>
+<td style="text-align: left;">built_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3198,12 +3200,12 @@ Figure 4: Out-of-bag mean squared error by the number of patients in each refit
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33</td>
+<td style="text-align: left;">randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"rfr.fit.los.rf","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:44:40","job":"rfr.fit.los.rf","rendered":"2026-12-16T15:44:40Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261216.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-16T15:16:45Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"los","type":"rf","analysis":{"outcome":{"variable":"log_los","kind":"continuous"}},"cohort":{"n":800},"source_sha256":"c9674abf843e435eadc158ffbafa97a192c6c4f48900f12fb2613333626db541","run":{"start":"2026-12-16T10:44:29-0500","end":"2026-12-16T10:44:40-0500","time_zone":"EST","duration_seconds":10.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"rfr.fit.los.rf.qmd","template":"rfr.fit","prefix":"rfr","qualifier":"fit","subject":"los","type":"rf","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"built","version_file":"built_20261216.parquet","registered":"2026-12-16","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"randomForestSRC":"3.10.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"rfr.fit","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:44:29"}},"source":"30_analyses/rfr.fit.los.rf.qmd",".hvti_render_id":"6671ad515ba20d7c90be1c5d6a9534d90e4ee15896f8d8af15d65dcd426c1bbc",".hvti_source_sha256":"c9674abf843e435eadc158ffbafa97a192c6c4f48900f12fb2613333626db541"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"rfr.fit.los.rf","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 15:00:19","job":"rfr.fit.los.rf","rendered":"2026-12-18T20:00:19Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.1.0","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"los","type":"rf","analysis":{"outcome":{"variable":"log_los","kind":"continuous"}},"cohort":{"n":800},"source_sha256":"6152069c00a155148a5eabd8c522b599ef3d0e893444d378c5d2b261c290286e","run":{"start":"2026-12-18T15:00:08-0500","end":"2026-12-18T15:00:19-0500","time_zone":"EST","duration_seconds":10.4,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"rfr.fit.los.rf.qmd","template":"rfr.fit","prefix":"rfr","qualifier":"fit","subject":"los","type":"rf","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"randomForestSRC":"3.10.0","ggRandomForests":"4.1.0","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"rfr.fit","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 15:00:08"}},"source":"30_analyses/rfr.fit.los.rf.qmd",".hvti_render_id":"300b2399d2ab8ef97244117e735d45ce62ae8f6c6e3074becdf0dc998697c19a",".hvti_source_sha256":"6152069c00a155148a5eabd8c522b599ef3d0e893444d378c5d2b261c290286e"}</script>
 </section>
 
 </main>

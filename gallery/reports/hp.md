@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:34
+2026-12-18 14:52
 
 An `hp` job **reads** its inputs and does not recompute them: the
 actuarial life table from the `ac` job and the parametric fit from the
@@ -13,6 +13,10 @@ disagree with it.
 
 Neither the life table nor the fit belongs here, and **nor does SAS
 parity**, which is a job of its own.
+
+**More.** The package site’s article on the hazard templates says what
+each section of this report shows and why its limits are 68%:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 Code
 
@@ -27,8 +31,8 @@ suppressPackageStartupMessages({
 })
 # The survival and hazard figures draw with hvtiPlotR, which carries the dashed
 # limits, the bars at chosen times and the axes crossing at the origin.
-if (!requireNamespace("hvtiPlotR", quietly = TRUE) || utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_hazard(bars =) and hv_axes_origin().", call. = FALSE)
+if (!requireNamespace("hvtiPlotR", quietly = TRUE) || utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_hazard(bars =) and hv_axes_origin().", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
@@ -64,7 +68,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -197,8 +201,13 @@ if (!is.null(.hz_read$lineage$selection$weight)) {
 }
 if (!is.null(.hz_read$lineage$selection$case_weight)) {
   stop("The fit in hz.rds weights every patient by CASE_WEIGHT (\"", .hz_read$lineage$selection$case_weight,
-       "\"). The ac life table is not weighted, so it is not an estimate of that model; hz's own figures overlay ",
+       "\"), a weighted comparison's hazard, not a risk model for hp to check; hz's own figures overlay ",
        "the Kaplan-Meier and Nelson-Aalen estimates weighted as the fit is.", call. = FALSE)
+}
+if (!is.null(.ac_read$lineage$selection$case_weight)) {
+  stop("The life table in ac.rds weights every patient by CASE_WEIGHT (\"", .ac_read$lineage$selection$case_weight,
+       "\"). hp draws the unweighted life table over an unweighted model; rerun ac with CASE_WEIGHT <- NULL for hp.",
+       call. = FALSE)
 }
 # The life table and the fit must describe the same rows. The data chunk below
 # rebuilds hz's rows, so an ac that chose other rows is stopped here.
@@ -281,7 +290,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261218.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -363,31 +372,20 @@ cat(hvtiRtemplates:::.identifiability_notice(rbind(
 ## Predictions
 
 Two settings must be right or every number below is wrong. Both were
-decoded from the SAS `HAZPRED` source during parity work rather than
-guessed, and **neither errors when wrong**.
+decoded from the SAS `HAZPRED` source, and **neither errors when
+wrong**.
 
-- **`CLEVEL` defaults to `0.68268948`**, which is one standard
-  deviation, *not* 95%. It is exactly `pnorm(1) - pnorm(-1)`. The
-  published papers say so: *“Uncertainty is expressed by 68% confidence
-  limits equivalent to ±1 standard error.”*
+- **`CLEVEL` defaults to `0.68268948`**, one standard error,
+  `pnorm(1) - pnorm(-1)`, *not* 95%.
 - **Survival confidence limits are formed on the `logit` scale.**
-  `predict.hazard()` defaults to `"log-log"`, the `survfit` standard, so
-  `conf.type = "logit"` must be passed explicitly. Omitting it does not
-  error; it silently shifts every confidence limit.
+  `predict.hazard()` defaults to `"log-log"`, so `conf.type = "logit"`
+  must be passed explicitly.
 
-⚠️ **`%kaplan` uses the same ±1 SE convention**: its `T_ALPHA` is `1`,
-so the `CL_LOWER`/`CL_UPPER` in the `ac` life table are also a ~68%
-band. That matters most in *this* job, because this is where both bands
-are drawn on one figure.
+⚠️ **`%kaplan` uses the same ±1 SE convention** (`T_ALPHA` is `1`), so
+the `ac` life table’s limits are also a ~68% band. Both bands on the
+figure are ~68%; on the same fit a 95% band is **1.97× the width**.
 
-The figure is internally consistent: both bands are ~68%. But a reader
-who takes either for a 95% interval is reading one **roughly half as
-wide as they think**, and that is measured rather than rhetorical: on
-the same fit and the same grid, the 95% band is **1.97× the width** of
-the SAS-default band.
-
-**Label the coverage wherever these numbers are published.** A default
-that is right and unlabeled is one citation away from being wrong.
+**Label the coverage wherever these numbers are published.**
 
 Code
 
@@ -476,20 +474,10 @@ not 95%
 
 ### What these confidence limits are worth
 
-The `hz` fit runs against a **near-singular Hessian** (check its `rcond`
-in the `hz` report). That makes the *marginal* standard errors on weakly
-identified shape parameters unstable; in parity work they differed from
-SAS by 1.25× to 5.1×.
-
-The confidence limits here nevertheless agreed with SAS to within
-0.2%–5% across every grid point, computed from that same covariance
-matrix.
-
-Both hold at once because `se(S(t))² = gᵀVg` for the gradient `g` of
-survival with respect to the parameters. The marginal variances on the
-diagonal of `V` can differ substantially while that quadratic form
-agrees, if the two matrices carry compensating correlations, which is
-exactly what a near-singular problem produces.
+Under the `hz` fit’s **near-singular Hessian** (its `rcond` in the `hz`
+report), the shape standard errors differed from SAS by 1.25× to 5.1× in
+parity work, while the confidence limits here agreed to within 0.2%–5%
+at every grid point. The method article states this caution.
 
 **So the survival band is the trustworthy output of this pipeline, and
 the per-parameter standard errors in the `hz` report are not.** State
@@ -685,9 +673,9 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:33:58 EST |
-|  | Ended | 2026-12-16 10:34:00 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-18 14:52:31 EST |
+|  | Ended | 2026-12-18 14:52:32 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -695,22 +683,22 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 |  | Template | hp |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
-|  | Version date | 2026-12-16 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-16 10:20:15 -0500, data built_20261216.parquet |
-|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-16 10:20:50 -0500, data imputed_mean_20261216.parquet |
+| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-18 14:43:48 -0500, data built_20261218.parquet |
+|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-18 14:44:08 -0500, data imputed_mean_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:18
+2026-12-18 14:42
 
 A `dc-trends` job shows how the cohort changed over the years of
 operation: the share of patients with a characteristic, or the level of
@@ -39,8 +39,8 @@ suppressPackageStartupMessages({
 # and hv_trends() only counts them (meta$n_missing) from part-way through 2.7.6:
 # the field arrived without a version bump, so a package reporting 2.7.6 may or
 # may not have it. 2.7.7 is the first version that certainly does.
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor); ", utils::packageVersion("hvtiPlotR"),
        " is installed. Update it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -207,7 +207,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -534,9 +534,9 @@ against an older figure by its shape and not point by point.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:18:53 EST |
-|  | Ended | 2026-12-16 10:18:55 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-18 14:42:51 EST |
+|  | Ended | 2026-12-18 14:42:52 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -546,9 +546,9 @@ against an older figure by its shape and not point by point.
 |  | Template | dc.trends |
 |  | Subject | cohort |
 |  | Type | eda |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

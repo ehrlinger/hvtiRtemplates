@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:19
+2026-12-18 14:43
 
 A `dc-stddiff` job is the balance table: for each baseline variable, the
 standardized difference between two groups, before any adjustment and,
@@ -41,8 +41,8 @@ if (utils::packageVersion("hvtiRpropensity") < "0.2.8") {
   stop("This job needs hvtiRpropensity >= 0.2.8, the floor hvtiRtemplates declares; ",
        utils::packageVersion("hvtiRpropensity"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_balance() and theme_hv_manuscript(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_balance() and theme_hv_manuscript(); ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -67,8 +67,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -233,7 +233,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -777,9 +777,9 @@ the SD leaves out the uncertainty in the weights and can be too small.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:19:57 EST |
-|  | Ended | 2026-12-16 10:19:59 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-18 14:43:22 EST |
+|  | Ended | 2026-12-18 14:43:24 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -787,9 +787,9 @@ the SD leaves out the uncertainty in the weights and can be too small.
 |  | Template | dc.stddiff |
 |  | Subject | approach |
 |  | Type | balance |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

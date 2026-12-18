@@ -14,7 +14,8 @@ cohort, the event and censored subsets, and the missing, negative and
 zero intervals, then the goodness-of-follow-up figure, each patient's
 follow-up against operation year under the diagonal the close date
 allows. A GROUP column adds the interval summary by group and a figure
-faceted by group. [See the report it
+faceted by group. An echo interval, from an echo dataset or the cohort,
+adds an echo follow-up section. [See the report it
 produces](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/dc-gfup.md)
 on the gallery's synthetic study.
 
@@ -30,7 +31,7 @@ on the gallery's synthetic study.
   report then says it is a draft. A final render reads registered data
   only: register the build with `hvtiRutilities::update_manifest()`
   first.
-- **Packages:** `hvtiRutilities` (\>= 1.5.27), `hvtiPlotR` (\>= 2.8.26),
+- **Packages:** `hvtiRutilities` (\>= 1.5.27), `hvtiPlotR` (\>= 2.8.29),
   `ggplot2`. The job checks each floor when it starts, so an older
   library stops it at the top rather than partway through.
 
@@ -43,7 +44,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 20 choices marked `EDIT:`.
+2.  **Study choices**: 27 choices marked `EDIT:`.
 3.  **Data**: reads the study data.
 4.  **Follow-up checks**
 5.  **Operation years and the close date**
@@ -65,5 +66,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

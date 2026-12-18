@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:17
+2026-12-18 14:42
 
 This job fills the missing values of the columns named in `IMPUTE` and
 writes the completed data as a dataset of their own, which the analysis
@@ -73,8 +73,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -253,7 +253,7 @@ hvtiRtemplates:::.check_job_columns(d, IMPUTE = IMPUTE, TIME = TIME, EVENT = EVE
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -517,9 +517,9 @@ Registration: Registered as the named dataset imputed_mi.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:17:25 EST |
-|  | Ended | 2026-12-16 10:17:27 EST |
-|  | Duration | 2 s |
+| Run | Started | 2026-12-18 14:42:05 EST |
+|  | Ended | 2026-12-18 14:42:06 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -527,9 +527,9 @@ Registration: Registered as the named dataset imputed_mi.
 |  | Template | mi |
 |  | Subject | study |
 |  | Type | imputation |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

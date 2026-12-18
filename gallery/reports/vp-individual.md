@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:48
+2026-12-18 15:03
 
 Describes the `vp-fit` screen in this set patient by patient: each
 selected predictor’s local gradient.
@@ -18,6 +18,11 @@ fit job writes, so the gradients describe exactly the screen that report
 judged. A predictor with no gradient for any patient, or one the fit cut
 before any rule was built, is listed and not drawn. The gradients are
 the expensive step and are cached.
+
+**More.** The package site’s article on VarPro steps through rules,
+release and the noise bar with a worked example, and gives the order to
+read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
 
 This template is **in flight**, with `vp-fit`.
 
@@ -79,7 +84,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -95,8 +100,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# Demo: or name the variables yourself. NULL takes the screen's selected set.
-# A variable with no gradient for any patient is listed below and not drawn.
+# Demo: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable with no gradient for any patient is listed in the report and not
+# drawn.
 SHOW <- NULL
 
 # Demo: the gradient scale. "local" measures each slope over the spread of the
@@ -271,17 +278,16 @@ grad <- as.data.frame(ivp)
 )
 ```
 
-Every predictor the screen was given, and whether it has a gradient. A
-predictor is **removed before gradients** when the fit cut it before
-building any rule for it, by the split weights or `NVAR`; it has **none
-for any patient** when no rule released it. Neither is evidence of no
-effect. A predictor is removed before gradients chiefly under `vp-fit`’s
-parsimonious screen (`SPLIT_WEIGHT <- TRUE`); rerun `vp-fit` with its
-default exploration setting to give every candidate rules. The `state`
-column says what the screen found for each predictor: “selected”,
-“examined, not selected” or “not examined”, the last no verdict either
-way. When `vp-fit`’s refits made the selection, a predictor too few of
-them tested is not examined, even where the full fit tested it.
+Every predictor the screen was given, and whether it has a gradient.
+**Removed before gradients**: the fit built no rule for it, chiefly
+under `vp-fit`’s parsimonious screen (`SPLIT_WEIGHT <- TRUE`); rerun
+`vp-fit` with its default exploration setting to give every candidate
+rules. **None for any patient**: no rule released it. Neither is
+evidence of no effect. The `state` column says what the screen found for
+each predictor: “selected”, “examined, not selected” or “not examined”,
+the last no verdict either way. When `vp-fit`’s refits made the
+selection, a predictor too few of them tested is not examined, even
+where the full fit tested it.
 
 Code
 
@@ -488,17 +494,14 @@ dashed line is no change.
 
 ## Reading the result
 
-**A gradient is the slope of the prediction, not of the outcome.** It
-says how quickly the screen’s prediction changes with a predictor among
-the patients like this one. For a survival screen the prediction is
-varPro’s ensemble mortality, a relative risk score in units of expected
-events, not a probability, so a gradient is in expected events per unit
-of the predictor (or per spread of it, under `SCALE`).
+**A gradient is the slope of the prediction, not of the outcome.** For a
+survival screen the prediction is the ensemble mortality, in expected
+events and not a probability, so a gradient is in expected events per
+unit of the predictor (or per spread of it, under `SCALE`).
 
-**Its sign is a direction near that patient.** A positive gradient means
-the prediction rises with the predictor there; a negative one, that it
-falls. A predictor whose gradients change sign across patients does not
-act the same way on all of them.
+**Its sign is a direction near that patient.** A predictor whose
+gradients change sign across patients does not act the same way on all
+of them.
 
 **No gradient is no estimate, not no effect.** A patient without a point
 for a predictor had no rule that released it near them. A predictor
@@ -525,9 +528,9 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:48:21 EST |
-|  | Ended | 2026-12-16 10:48:28 EST |
-|  | Duration | 7 s |
+| Run | Started | 2026-12-18 15:03:09 EST |
+|  | Ended | 2026-12-18 15:03:15 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -535,13 +538,13 @@ saveRDS(vpi_handoff, set_path("estimates", "individual.rds"))
 |  | Template | vp.individual |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-16 10:45:05 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-18 15:00:38 -0500, data built_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |

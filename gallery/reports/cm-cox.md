@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:39
+2026-12-18 14:56
 
 Fits the treatment’s hazard ratio for one outcome on the dataset
 `match_set`, which a `cm-match` job registered: the propensity match,
@@ -41,9 +41,9 @@ suppressPackageStartupMessages({
   library(survival)
 })
 # The weighted Kaplan-Meier figure needs hv_survival()'s weights_col, new in hvtiPlotR 2.8.26.
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_survival()'s weights_col, which draws the weighted Kaplan-Meier ",
-       "curves; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_survival()'s weights_col, which draws the weighted ",
+       "Kaplan-Meier curves; ", utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
@@ -67,7 +67,7 @@ save_figure <- function(plot, name, width = 6, height = 4) {
 ```
 
 **final** · data `match_set.rds` · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -566,8 +566,8 @@ match_set.rds, which is not registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:39:27 EST |
-|  | Ended | 2026-12-16 10:39:29 EST |
+| Run | Started | 2026-12-18 14:56:22 EST |
+|  | Ended | 2026-12-18 14:56:25 EST |
 |  | Duration | 2 s |
 |  | Status | draft (it read match_set.rds, which is not registered) |
 |  | Rendered by | gallery |
@@ -576,17 +576,17 @@ match_set.rds, which is not registered.
 |  | Template | cm.cox |
 |  | Subject | death |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Dataset `match_set.rds` | Version file | match_set.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
-|  | sha256 | 7faa385ad25e |
+|  | sha256 | 1fa4ad0cd123 |
 |  | Manifest | not in the manifest |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-16 10:38:58 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-18 14:55:58 -0500, data built_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiRutilities 1.5.33, survival 3.8-13, hvtiPlotR 2.8.29 |

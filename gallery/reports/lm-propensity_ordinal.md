@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:39
+2026-12-18 14:56
 
 Fits a proportional-odds propensity model for an explicitly ordered
 treatment.
@@ -33,8 +33,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 Code
 
@@ -130,7 +130,7 @@ hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDI
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -424,8 +424,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:39:35 EST |
-|  | Ended | 2026-12-16 10:39:36 EST |
+| Run | Started | 2026-12-18 14:56:29 EST |
+|  | Ended | 2026-12-18 14:56:30 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -434,9 +434,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.propensity_ordinal |
 |  | Subject | valvesize |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

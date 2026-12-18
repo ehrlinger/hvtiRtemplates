@@ -4,12 +4,17 @@
 
 Published
 
-2026-12-16 10:34
+2026-12-18 14:52
 
 An `hs` job turns the risk-factor model an `hm` job fitted into
 **predictions for individual patients**, and sets those against the
 survival the general population would have had. The model is not
 refitted here; it is read.
+
+**More.** The package site’s article on the hazard templates says what
+each section of the `hs` reports shows and how to read the comparison
+with the general population:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 **This job is filed under `graphs/`, which reads oddly for something
 named “setup”.** That placement follows the corpus rather than the name:
@@ -93,7 +98,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -125,7 +130,6 @@ HORIZONS <- c(1, 5, 10)
 # MIGRATE-BEGIN: hs-setup-lifetable
 # Demo: population survival matching and life table settings.
 AGE_COL   <- "age"
-
 MALE_COL  <- "male"
 
 # Demo: the values of MALE_COL that mean male, and of OTHER_COL that mean
@@ -134,15 +138,19 @@ MALE_COL  <- "male"
 # factor every non-white level, OTHER_LEVELS <- c("Black", "Asian", "Other").
 # A race level left out counts as white: the cohort chunk shows the mapping.
 MALE_LEVEL <- 1
-
 OTHER_COL <- "nonwhite"
-
 OTHER_LEVELS <- 1
 
+# The US life table vintage. There is no default: us_lifetable_vintages()
+# lists the valid values, and the tbl-expected chunk explains the choice.
 VINTAGE   <- "table2023"
 
+# The strata the life table is built from: "sexrace", or "sex" when race
+# is not usable, or "overall" when neither is.
 TABLE     <- "sexrace"
 
+# The units of TIME and HORIZONS. Nothing can check this, so a mismatch
+# gives wrong expected survival with no error.
 SCALE     <- "years"
 # MIGRATE-END: hs-setup-lifetable
 
@@ -201,7 +209,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261218.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -299,20 +307,12 @@ if (any(HORIZONS > .max_obs)) {
 identify the patient and a `time` column names the horizon.
 
 ⚠️ **The confidence limits this job computes are about 68%, not 95%.**
-`CLEVEL` is `0.68268948`, which is `pnorm(1) - pnorm(-1)`: plus or minus
-one standard error. That is the SAS `HAZPRED` convention, recovered from
-its source during parity work rather than chosen here, and the published
-papers state it, so the limits are correct. What can go wrong is the
-reading of them. On the same fit and the same grid a 95% band is **1.97
-times the width**, so anyone who takes these for 95% limits is reading
-an interval roughly half as wide as they believe.
-
-It matters more here than in a job that only prints them, because this
-one does not draw them: `lower` and `upper` travel in the saved `pred`
-artifact and the plotting jobs read them from there. By the time the
-band reaches a figure, nothing beside it records which coverage it is.
-**State the coverage wherever these numbers appear**, in this report and
-in anything built from it.
+`CLEVEL` is `0.68268948`, one standard error, the SAS `HAZPRED`
+convention; a 95% band on the same fit is **1.97 times the width**.
+`lower` and `upper` travel in the saved `pred` artifact to the plotting
+jobs, where nothing records their coverage. **State the coverage
+wherever these numbers appear**, in this report and in anything built
+from it.
 
 Code
 
@@ -649,9 +649,9 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:34:15 EST |
-|  | Ended | 2026-12-16 10:34:17 EST |
-|  | Duration | 3 s |
+| Run | Started | 2026-12-18 14:52:42 EST |
+|  | Ended | 2026-12-18 14:52:44 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -659,20 +659,20 @@ saveRDS(hs_art, set_path("estimates", "hs.rds"))
 |  | Template | hs.setup |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Dataset `imputed_mi` | Version file | imputed_mi_20261216.parquet |
-|  | Version date | 2026-12-16 |
+| Dataset `imputed_mi` | Version file | imputed_mi_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | imputed_mi.rds |
 |  | sha256 | d1ff79f80c6e |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-16 10:32:00 -0500, data imputed_mean_20261216.parquet, imputed_mi_20261216.parquet |
+|  | Handoff | `dead-hz/hm.rds` (hazard-regression-model), rendered 2026-12-18 14:51:07 -0500, data imputed_mean_20261218.parquet, imputed_mi_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiRlifetables 0.1.8, hvtiPlotR 2.8.29 |

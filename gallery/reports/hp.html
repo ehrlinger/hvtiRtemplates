@@ -2244,7 +2244,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:34</p>
+      <p class="date">2026-12-18 14:52</p>
     </div>
   </div>
   
@@ -2256,7 +2256,8 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: hp 1.7.6 sha256:7293b6f46a3580cff04280e560eea30f0cbcd4cb35aac769356e2501b00b6762 -->
+<!-- hvtiRtemplates: hp 1.7.7 sha256:112dcf9c91cfd43d9549163a44b84b1aa81d7ee5084916866e3723f2137cb152 -->
+<!-- hvtiRtemplates-install: unknown -->
 <!-- Demo: name the SAS job this replaces, and say WHICH upstream fits it
      reads. A stratified hp job reads the per-stratum fits and never the
      overall one; getting that backwards produces a plausible figure. Then
@@ -2264,6 +2265,7 @@ vertical-align: -.125em;
      with that text. -->
 <p>An <code>hp</code> job <strong>reads</strong> its inputs and does not recompute them: the actuarial life table from the <code>ac</code> job and the parametric fit from the <code>hz</code> job, both by set. A job that recomputes its upstream can silently disagree with it.</p>
 <p>Neither the life table nor the fit belongs here, and <strong>nor does SAS parity</strong>, which is a job of its own.</p>
+<p><strong>More.</strong> The package site’s article on the hazard templates says what each section of this report shows and why its limits are 68%: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html</a></p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2291,8 +2293,8 @@ vertical-align: -.125em;
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># The survival and hazard figures draw with hvtiPlotR, which carries the dashed</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># limits, the bars at chosen times and the axes crossing at the origin.</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">requireNamespace</span>(<span class="st">&quot;hvtiPlotR&quot;</span>, <span class="at">quietly =</span> <span class="cn">TRUE</span>) <span class="sc">||</span> utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiPlotR&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;2.8.26&quot;</span>) {</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs hvtiPlotR &gt;= 2.8.26 for hv_hazard(bars =) and hv_axes_origin().&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">requireNamespace</span>(<span class="st">&quot;hvtiPlotR&quot;</span>, <span class="at">quietly =</span> <span class="cn">TRUE</span>) <span class="sc">||</span> utils<span class="sc">::</span><span class="fu">packageVersion</span>(<span class="st">&quot;hvtiPlotR&quot;</span>) <span class="sc">&lt;</span> <span class="st">&quot;2.8.29&quot;</span>) {</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;This job needs hvtiPlotR &gt;= 2.8.29 (the package floor) for hv_hazard(bars =) and hv_axes_origin().&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># The study root is the nearest directory above this file holding _study.yml,</span></span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># so the job renders the same from the Render button, quarto render, or</span></span>
@@ -2332,7 +2334,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2467,38 +2469,43 @@ vertical-align: -.125em;
 <span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight)) {</span>
 <span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The fit in hz.rds weights every patient by CASE_WEIGHT (</span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight,</span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">). The ac life table is not weighted, so it is not an estimate of that model; hz&#39;s own figures overlay &quot;</span>,</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">), a weighted comparison&#39;s hazard, not a risk model for hp to check; hz&#39;s own figures overlay &quot;</span>,</span>
 <span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;the Kaplan-Meier and Nelson-Aalen estimates weighted as the fit is.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="co"># The life table and the fit must describe the same rows. The data chunk below</span></span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="co"># rebuilds hz&#39;s rows, so an ac that chose other rows is stopped here.</span></span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span> <span class="fu">is.null</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection)) {</span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac job&#39;s saved output (ac.rds) carries no recorded data selection: it predates the data contract. &quot;</span>,</span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Rerun the ac job with the current template, then rerun this one.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span></span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">identical</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data),</span>
-<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>                 hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data))) {</span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same &quot;</span>,</span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>ac_art <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>value</span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>hz_art <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>value</span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data)</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>  .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.ac_read<span class="sc">$</span>record),</span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>  .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hz_read<span class="sc">$</span>record)</span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="co"># which fit and which life table this job plots.</span></span>
-<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="co"># ⚠️ A STRATIFIED hp job reads the PER-STRATUM fits and never the overall one.</span></span>
-<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting that backwards does not error -- it draws a plausible figure of the</span></span>
-<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="co"># wrong thing. Read the SAS job to see which `est.` datasets it opens.</span></span>
-<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hz_art[[FIT_NAME]]</span>
-<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>km  <span class="ot">&lt;-</span> ac_art[[KM_NAME]]</span>
-<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">is.null</span>(fit), <span class="sc">!</span><span class="fu">is.null</span>(km))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight)) {</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The life table in ac.rds weights every patient by CASE_WEIGHT (</span><span class="sc">\&quot;</span><span class="st">&quot;</span>, .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection<span class="sc">$</span>case_weight,</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;</span><span class="sc">\&quot;</span><span class="st">). hp draws the unweighted life table over an unweighted model; rerun ac with CASE_WEIGHT &lt;- NULL for hp.&quot;</span>,</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>       <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="co"># The life table and the fit must describe the same rows. The data chunk below</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="co"># rebuilds hz&#39;s rows, so an ac that chose other rows is stopped here.</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span> <span class="fu">is.null</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection)) {</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac job&#39;s saved output (ac.rds) carries no recorded data selection: it predates the data contract. &quot;</span>,</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;Rerun the ac job with the current template, then rerun this one.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection) <span class="sc">&amp;&amp;</span></span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">identical</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data),</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>                 hvtiRtemplates<span class="sc">:::</span><span class="fu">.hp_selection</span>(.hz_read<span class="sc">$</span>lineage<span class="sc">$</span>selection, .ac_hz_data))) {</span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>(<span class="st">&quot;The ac and hz handoffs read different data, rows, time, event or join. Rebuild both with the same &quot;</span>,</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>       <span class="st">&quot;DATASET, ANALYSIS_SET, WHERE, ID, KEY, TIME, EVENT, JOIN, JOIN_VARS, REDUCE and JOIN_KEY.&quot;</span>, <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>ac_art <span class="ot">&lt;-</span> .ac_read<span class="sc">$</span>value</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>hz_art <span class="ot">&lt;-</span> .hz_read<span class="sc">$</span>value</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>.provenance_data <span class="ot">&lt;-</span> <span class="fu">c</span>(.ac_read<span class="sc">$</span>lineage<span class="sc">$</span>data, .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>data)</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>.provenance_artifacts <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>  .ac_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.ac_read<span class="sc">$</span>record),</span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>  .hz_read<span class="sc">$</span>lineage<span class="sc">$</span>artifacts, <span class="fu">list</span>(.hz_read<span class="sc">$</span>record)</span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="co"># which fit and which life table this job plots.</span></span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a><span class="co"># ⚠️ A STRATIFIED hp job reads the PER-STRATUM fits and never the overall one.</span></span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting that backwards does not error -- it draws a plausible figure of the</span></span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a><span class="co"># wrong thing. Read the SAS job to see which `est.` datasets it opens.</span></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> hz_art[[FIT_NAME]]</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>km  <span class="ot">&lt;-</span> ac_art[[KM_NAME]]</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">is.null</span>(fit), <span class="sc">!</span><span class="fu">is.null</span>(km))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2569,7 +2576,7 @@ Table 1: The data this job read, as hz read it
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>imputed_mean</code> (imputed_mean_20261216.parquet)</td>
+<td style="text-align: left;">dataset <code>imputed_mean</code> (imputed_mean_20261218.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2725,14 +2732,13 @@ Table 2: End of follow-up against the longest horizon on each grid
 </section>
 <section id="predictions" class="level2">
 <h2 class="anchored" data-anchor-id="predictions">Predictions</h2>
-<p>Two settings must be right or every number below is wrong. Both were decoded from the SAS <code>HAZPRED</code> source during parity work rather than guessed, and <strong>neither errors when wrong</strong>.</p>
+<p>Two settings must be right or every number below is wrong. Both were decoded from the SAS <code>HAZPRED</code> source, and <strong>neither errors when wrong</strong>.</p>
 <ul>
-<li><strong><code>CLEVEL</code> defaults to <code>0.68268948</code></strong>, which is one standard deviation, <em>not</em> 95%. It is exactly <code>pnorm(1) - pnorm(-1)</code>. The published papers say so: <em>“Uncertainty is expressed by 68% confidence limits equivalent to ±1 standard error.”</em></li>
-<li><strong>Survival confidence limits are formed on the <code>logit</code> scale.</strong> <code>predict.hazard()</code> defaults to <code>&quot;log-log&quot;</code>, the <code>survfit</code> standard, so <code>conf.type = &quot;logit&quot;</code> must be passed explicitly. Omitting it does not error; it silently shifts every confidence limit.</li>
+<li><strong><code>CLEVEL</code> defaults to <code>0.68268948</code></strong>, one standard error, <code>pnorm(1) - pnorm(-1)</code>, <em>not</em> 95%.</li>
+<li><strong>Survival confidence limits are formed on the <code>logit</code> scale.</strong> <code>predict.hazard()</code> defaults to <code>&quot;log-log&quot;</code>, so <code>conf.type = &quot;logit&quot;</code> must be passed explicitly.</li>
 </ul>
-<p>⚠️ <strong><code>%kaplan</code> uses the same ±1 SE convention</strong>: its <code>T_ALPHA</code> is <code>1</code>, so the <code>CL_LOWER</code>/<code>CL_UPPER</code> in the <code>ac</code> life table are also a ~68% band. That matters most in <em>this</em> job, because this is where both bands are drawn on one figure.</p>
-<p>The figure is internally consistent: both bands are ~68%. But a reader who takes either for a 95% interval is reading one <strong>roughly half as wide as they think</strong>, and that is measured rather than rhetorical: on the same fit and the same grid, the 95% band is <strong>1.97× the width</strong> of the SAS-default band.</p>
-<p><strong>Label the coverage wherever these numbers are published.</strong> A default that is right and unlabeled is one citation away from being wrong.</p>
+<p>⚠️ <strong><code>%kaplan</code> uses the same ±1 SE convention</strong> (<code>T_ALPHA</code> is <code>1</code>), so the <code>ac</code> life table’s limits are also a ~68% band. Both bands on the figure are ~68%; on the same fit a 95% band is <strong>1.97× the width</strong>.</p>
+<p><strong>Label the coverage wherever these numbers are published.</strong></p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3026,9 +3032,7 @@ Table 4: Survival (%) with 68% confidence limits (plus or minus 1 SD), not 95%
 </div>
 <section id="what-these-confidence-limits-are-worth" class="level3">
 <h3 class="anchored" data-anchor-id="what-these-confidence-limits-are-worth">What these confidence limits are worth</h3>
-<p>The <code>hz</code> fit runs against a <strong>near-singular Hessian</strong> (check its <code>rcond</code> in the <code>hz</code> report). That makes the <em>marginal</em> standard errors on weakly identified shape parameters unstable; in parity work they differed from SAS by 1.25× to 5.1×.</p>
-<p>The confidence limits here nevertheless agreed with SAS to within 0.2%–5% across every grid point, computed from that same covariance matrix.</p>
-<p>Both hold at once because <code>se(S(t))² = gᵀVg</code> for the gradient <code>g</code> of survival with respect to the parameters. The marginal variances on the diagonal of <code>V</code> can differ substantially while that quadratic form agrees, if the two matrices carry compensating correlations, which is exactly what a near-singular problem produces.</p>
+<p>Under the <code>hz</code> fit’s <strong>near-singular Hessian</strong> (its <code>rcond</code> in the <code>hz</code> report), the shape standard errors differed from SAS by 1.25× to 5.1× in parity work, while the confidence limits here agreed to within 0.2%–5% at every grid point. The method article states this caution.</p>
 <p><strong>So the survival band is the trustworthy output of this pipeline, and the per-parameter standard errors in the <code>hz</code> report are not.</strong> State that wherever these numbers are used.</p>
 </section>
 </section>
@@ -3247,17 +3251,17 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:33:58 EST</td>
+<td style="text-align: left;">2026-12-18 14:52:31 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:34:00 EST</td>
+<td style="text-align: left;">2026-12-18 14:52:32 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">2 s</td>
+<td style="text-align: left;">1 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3297,17 +3301,17 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261216.parquet</td>
+<td style="text-align: left;">built_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3337,12 +3341,12 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="odd">
 <td style="text-align: left;">Dataset <code>imputed_mean</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">imputed_mean_20261216.parquet</td>
+<td style="text-align: left;">imputed_mean_20261218.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3372,12 +3376,12 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 <tr class="even">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-hz/ac.rds</code> (actuarial-estimate), rendered 2026-12-16 10:20:15 -0500, data built_20261216.parquet</td>
+<td style="text-align: left;"><code>dead-hz/ac.rds</code> (actuarial-estimate), rendered 2026-12-18 14:43:48 -0500, data built_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-hz/hz.rds</code> (hazard-model), rendered 2026-12-16 10:20:50 -0500, data imputed_mean_20261216.parquet</td>
+<td style="text-align: left;"><code>dead-hz/hz.rds</code> (hazard-model), rendered 2026-12-18 14:44:08 -0500, data imputed_mean_20261218.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -3392,7 +3396,7 @@ Figure 3: Phase decomposition of the cumulative hazard. The solid line is the t
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"hp.dead.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:34:00","job":"hp.dead.hz","rendered":"2026-12-16T15:34:00Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"png","version":"0.1.9","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261216.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-16T15:16:45Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261216.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-16T15:17:08Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261216.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-16T15:17:08Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"}],"artifacts":[{"path":"90_estimates/dead-hz/ac.rds","role":"actuarial-estimate","bytes":30537,"mtime":"2026-12-16T15:20:17Z","sha256":"15b769ab93785754d936389a2af301cf6d8dda21249009aa6fe9c572e233dc3c"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-model","bytes":8664,"mtime":"2026-12-16T15:21:28Z","sha256":"c15d8476949838d73d1f620889f46eabfcc5f663629839e5a312554d93888720"}],"subject":"dead","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"n_events":445,"n_censored":355},"source_sha256":"6f68a9049367c538be023ece6c586108c8dabf18a15c052239f20a56e6df5943","exhibits":[{"label":"fig-survival","kind":"figure","file":"40_graphs/dead-hz/hp-survival.png","sha256":"21e9620ceb8e43edb2b005881b90fef82c5a149d5dc6907b37e3550ad93216ab"},{"label":"fig-hazard","kind":"figure","file":"40_graphs/dead-hz/hp-hazard.png","sha256":"b1406ca4bf1ae3efe2e5f700c269a72f06947ea6e2229ba98bf7d94393ce72e9"}],"run":{"start":"2026-12-16T10:33:58-0500","end":"2026-12-16T10:34:00-0500","time_zone":"EST","duration_seconds":1.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hp.dead.hz.qmd","template":"hp","prefix":"hp","subject":"dead","type":"hz","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"built","version_file":"built_20261216.parquet","registered":"2026-12-16","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"},{"name":"imputed_mean","version_file":"imputed_mean_20261216.parquet","registered":"2026-12-16","source_file":"imputed_mean.rds","rows":800,"patients":800,"where":[],"sha256":"9e9d7197162e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-hz/ac.rds","set":"dead-hz","role":"actuarial-estimate","rendered_at":"2026-12-16T10:20:15-0500","dataset_version":"built_20261216.parquet"},{"file":"90_estimates/dead-hz/hz.rds","set":"dead-hz","role":"hazard-model","rendered_at":"2026-12-16T10:20:50-0500","dataset_version":"imputed_mean_20261216.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.2","hvtiRutilities":"1.5.33","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"hp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:33:58"}},"source":"40_graphs/hp.dead.hz.qmd",".hvti_render_id":"1813fb4aab86260c2ab36f02fc2eb575736c549cafc7d715dd1cb248b34a01f4",".hvti_source_sha256":"6f68a9049367c538be023ece6c586108c8dabf18a15c052239f20a56e6df5943"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"hp.dead.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:52:32","job":"hp.dead.hz","rendered":"2026-12-18T19:52:32Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"5de7c4231d45d4822ad39d427afdcfad6812efdd00e3ef330b433ed63e34cbaf"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"png","version":"0.1.9","source":"CRAN"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261218.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-18T19:41:55Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"},{"dataset":"imputed_mean","path":"00_datasets/imputed_mean_20261218.parquet","role":"analysis","bytes":61988,"mtime":"2026-12-18T19:41:55Z","sha256":"9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e"}],"artifacts":[{"path":"90_estimates/dead-hz/ac.rds","role":"actuarial-estimate","bytes":30536,"mtime":"2026-12-18T19:43:49Z","sha256":"46b64a9ef8603079965592e435202dcf2c4dccabba9d97ded2761ffbe515117a"},{"path":"90_estimates/dead-hz/hz.rds","role":"hazard-model","bytes":8665,"mtime":"2026-12-18T19:44:34Z","sha256":"3f7b281a000437cd2d1d0e756ce7fbcbe4f9ee246359eadc550a721035c2b2c5"}],"subject":"dead","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"n_events":445,"n_censored":355},"source_sha256":"4c609ee14f4f924f4d4f3813e67d39d84ebe5593f5ad63e7e9014621c38e3fa4","exhibits":[{"label":"fig-survival","kind":"figure","file":"40_graphs/dead-hz/hp-survival.png","sha256":"21e9620ceb8e43edb2b005881b90fef82c5a149d5dc6907b37e3550ad93216ab"},{"label":"fig-hazard","kind":"figure","file":"40_graphs/dead-hz/hp-hazard.png","sha256":"b1406ca4bf1ae3efe2e5f700c269a72f06947ea6e2229ba98bf7d94393ce72e9"}],"run":{"start":"2026-12-18T14:52:31-0500","end":"2026-12-18T14:52:32-0500","time_zone":"EST","duration_seconds":1.2,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hp.dead.hz.qmd","template":"hp","prefix":"hp","subject":"dead","type":"hz","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"},{"name":"imputed_mean","version_file":"imputed_mean_20261218.parquet","registered":"2026-12-18","source_file":"imputed_mean.rds","rows":800,"patients":800,"where":[],"sha256":"9e9d7197162e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-hz/ac.rds","set":"dead-hz","role":"actuarial-estimate","rendered_at":"2026-12-18T14:43:48-0500","dataset_version":"built_20261218.parquet"},{"file":"90_estimates/dead-hz/hz.rds","set":"dead-hz","role":"hazard-model","rendered_at":"2026-12-18T14:44:08-0500","dataset_version":"imputed_mean_20261218.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.2","hvtiRutilities":"1.5.33","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"hp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:52:31"}},"source":"40_graphs/hp.dead.hz.qmd",".hvti_render_id":"28a52332d97ff9a20c1223690aa2c6125ccadab6813da2f3310b255eb0182351",".hvti_source_sha256":"4c609ee14f4f924f4d4f3813e67d39d84ebe5593f5ad63e7e9014621c38e3fa4"}</script>
 </section>
 
 </main>

@@ -2236,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:48</p>
+      <p class="date">2026-12-18 15:03</p>
     </div>
   </div>
   
@@ -2248,12 +2248,14 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: vp.individual 1.7.6 sha256:922e9b121ca6b64e4d69781a0d17683fd74b737dfc856e33d3c28b042cd502c1 -->
+<!-- hvtiRtemplates: vp.individual 1.7.7 sha256:05a1666843dd85a3e344e82933b2361347e5c31883733ebdbe073d7e7e0768cb -->
+<!-- hvtiRtemplates-install: unknown -->
 <p>Describes the <code>vp-fit</code> screen in this set patient by patient: each selected predictor’s local gradient.</p>
 <!--
      what the patient-level view is meant to show. -->
 <p>Draws each patient’s VarPro gradient for each predictor the <code>vp-fit</code> job in this set selected: how steeply the screen’s prediction changes with that predictor near that patient (<code>varPro::ivarpro()</code>).</p>
 <p>A <code>vp-individual</code> job never fits VarPro. It reads <code>vp.rds</code>, which the fit job writes, so the gradients describe exactly the screen that report judged. A predictor with no gradient for any patient, or one the fit cut before any rule was built, is listed and not drawn. The gradients are the expensive step and are cached.</p>
+<p><strong>More.</strong> The package site’s article on VarPro steps through rules, release and the noise bar with a worked example, and gives the order to read the reports in: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html</a></p>
 <p>This template is <strong>in flight</strong>, with <code>vp-fit</code>.</p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
@@ -2323,7 +2325,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2339,34 +2341,36 @@ vertical-align: -.125em;
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>ID <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>KEY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: or name the variables yourself. NULL takes the screen&#39;s selected set.</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># A variable with no gradient for any patient is listed below and not drawn.</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>SHOW <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the gradient scale. &quot;local&quot; measures each slope over the spread of the</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="co"># patients near it; &quot;global&quot; over the predictor&#39;s spread in the whole cohort;</span></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;none&quot; per unit of the predictor.</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>SCALE <span class="ot">&lt;-</span> <span class="st">&quot;local&quot;</span></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: when the fit explains several targets (a multiclass outcome), the one</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="co"># to draw, by name. Ignored when there is one.</span></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>TARGET <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the seed. It is set before ivarpro() and is part of its cache key.</span></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old result; TRUE recomputes only the caches</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="co"># that are out of date.</span></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;vp-individual-beeswarm&quot;). The names are the</span></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the variables to draw, named in place of the selected set. NULL takes</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># the screen&#39;s selected set.</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># A variable with no gradient for any patient is listed in the report and not</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># drawn.</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>SHOW <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the gradient scale. &quot;local&quot; measures each slope over the spread of the</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># patients near it; &quot;global&quot; over the predictor&#39;s spread in the whole cohort;</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;none&quot; per unit of the predictor.</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>SCALE <span class="ot">&lt;-</span> <span class="st">&quot;local&quot;</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: when the fit explains several targets (a multiclass outcome), the one</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># to draw, by name. Ignored when there is one.</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>TARGET <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the seed. It is set before ivarpro() and is part of its cache key.</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old result; TRUE recomputes only the caches</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co"># that are out of date.</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;vp-individual-beeswarm&quot;). The names are the</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2546,7 +2550,7 @@ Table 1: The data the fit job read
 <span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>Every predictor the screen was given, and whether it has a gradient. A predictor is <strong>removed before gradients</strong> when the fit cut it before building any rule for it, by the split weights or <code>NVAR</code>; it has <strong>none for any patient</strong> when no rule released it. Neither is evidence of no effect. A predictor is removed before gradients chiefly under <code>vp-fit</code>’s parsimonious screen (<code>SPLIT_WEIGHT &lt;- TRUE</code>); rerun <code>vp-fit</code> with its default exploration setting to give every candidate rules. The <code>state</code> column says what the screen found for each predictor: “selected”, “examined, not selected” or “not examined”, the last no verdict either way. When <code>vp-fit</code>’s refits made the selection, a predictor too few of them tested is not examined, even where the full fit tested it.</p>
+<p>Every predictor the screen was given, and whether it has a gradient. <strong>Removed before gradients</strong>: the fit built no rule for it, chiefly under <code>vp-fit</code>’s parsimonious screen (<code>SPLIT_WEIGHT &lt;- TRUE</code>); rerun <code>vp-fit</code> with its default exploration setting to give every candidate rules. <strong>None for any patient</strong>: no rule released it. Neither is evidence of no effect. The <code>state</code> column says what the screen found for each predictor: “selected”, “examined, not selected” or “not examined”, the last no verdict either way. When <code>vp-fit</code>’s refits made the selection, a predictor too few of them tested is not examined, even where the full fit tested it.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A screen saved before selected_by existed handed on the full fit&#39;s selection or did not record which.</span></span>
@@ -3038,8 +3042,8 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 </section>
 <section id="reading-the-result" class="level2">
 <h2 class="anchored" data-anchor-id="reading-the-result">Reading the result</h2>
-<p><strong>A gradient is the slope of the prediction, not of the outcome.</strong> It says how quickly the screen’s prediction changes with a predictor among the patients like this one. For a survival screen the prediction is varPro’s ensemble mortality, a relative risk score in units of expected events, not a probability, so a gradient is in expected events per unit of the predictor (or per spread of it, under <code>SCALE</code>).</p>
-<p><strong>Its sign is a direction near that patient.</strong> A positive gradient means the prediction rises with the predictor there; a negative one, that it falls. A predictor whose gradients change sign across patients does not act the same way on all of them.</p>
+<p><strong>A gradient is the slope of the prediction, not of the outcome.</strong> For a survival screen the prediction is the ensemble mortality, in expected events and not a probability, so a gradient is in expected events per unit of the predictor (or per spread of it, under <code>SCALE</code>).</p>
+<p><strong>Its sign is a direction near that patient.</strong> A predictor whose gradients change sign across patients does not act the same way on all of them.</p>
 <p><strong>No gradient is no estimate, not no effect.</strong> A patient without a point for a predictor had no rule that released it near them. A predictor without gradients for anyone is listed in the table and not drawn.</p>
 <p><strong>Spread is where an interaction would show, not proof of one.</strong> Gradients that fan out with another variable’s value suggest the predictor’s effect depends on it. A model job is what tests that.</p>
 <div class="cell">
@@ -3075,17 +3079,17 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:48:21 EST</td>
+<td style="text-align: left;">2026-12-18 15:03:09 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:48:28 EST</td>
+<td style="text-align: left;">2026-12-18 15:03:15 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">7 s</td>
+<td style="text-align: left;">6 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3125,17 +3129,17 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261216.parquet</td>
+<td style="text-align: left;">built_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3155,7 +3159,7 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead-vp/vp.rds</code> (screen), rendered 2026-12-16 10:45:05 -0500, data built_20261216.parquet</td>
+<td style="text-align: left;"><code>dead-vp/vp.rds</code> (screen), rendered 2026-12-18 15:00:38 -0500, data built_20261218.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -3170,12 +3174,12 @@ Figure 2: Each patient’s local gradient against their value of the predictor,
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0</td>
+<td style="text-align: left;">varPro 3.4.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, randomForestSRC 3.10.0</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"vp.individual.dead.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:48:28","job":"vp.individual.dead.vp","rendered":"2026-12-16T15:48:28Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.0.1","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261216.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-16T15:16:45Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-vp/vp.rds","role":"screen","bytes":8091736,"mtime":"2026-12-16T15:46:41Z","sha256":"86c6be0059cd9eda58e1550fdc0755cc5a29b9260631aaf62e10f1a6b87c860e"}],"subject":"dead","type":"vp","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0,"n_events":445,"n_censored":355},"source_sha256":"1b14e6596b43df3c2680147cb783b856ec7901aca3ac55550fc646b1244ce4eb","run":{"start":"2026-12-16T10:48:21-0500","end":"2026-12-16T10:48:28-0500","time_zone":"EST","duration_seconds":7.4,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.individual.dead.vp.qmd","template":"vp.individual","prefix":"vp","qualifier":"individual","subject":"dead","type":"vp","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"built","version_file":"built_20261216.parquet","registered":"2026-12-16","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-vp/vp.rds","set":"dead-vp","role":"screen","rendered_at":"2026-12-16T10:45:05-0500","dataset_version":"built_20261216.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.4.0","ggRandomForests":"4.0.1","hvtiRutilities":"1.5.33","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"vp.individual","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:48:21"}},"source":"30_analyses/vp.individual.dead.vp.qmd",".hvti_render_id":"46e8bf598e7a7063d4f4f3abc8c90f8127ce9f527b455fe6d715d0e2e9033f8e",".hvti_source_sha256":"1b14e6596b43df3c2680147cb783b856ec7901aca3ac55550fc646b1244ce4eb"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"vp.individual.dead.vp","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 15:03:15","job":"vp.individual.dead.vp","rendered":"2026-12-18T20:03:15Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"BART","version":"2.9.10","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"codetools","version":"0.2.20","source":"CRAN"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"foreach","version":"1.5.2","source":"standard"},{"package":"gbm","version":"2.3.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggRandomForests","version":"4.1.0","source":null},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glmnet","version":"5.2","source":"CRAN"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"igraph","version":"2.3.4","source":"CRAN"},{"package":"iterators","version":"1.0.14","source":"standard"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForest","version":"4.7.1.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"shape","version":"1.4.6.1","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"stringr","version":"1.6.0","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"varPro","version":"3.4.0","source":"CRAN"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/dead-vp/vp.rds","role":"screen","bytes":8091731,"mtime":"2026-12-18T20:01:44Z","sha256":"95e4b58e5a39df7d79b2451af3c98edc207cbe4d91862b254afbc9c539f04fbe"}],"subject":"dead","type":"vp","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":800,"na_action":"na.impute","n_supplied":800,"n_outcome_missing":0,"n_imputed":[0,0,0,0,0,0,0,0,75],"n_dropped":0,"n_events":445,"n_censored":355},"source_sha256":"8ce4cc1d1bd42b7a466dc26c691a34abd319dcd1b752a7391269951d4d5bb2fa","run":{"start":"2026-12-18T15:03:09-0500","end":"2026-12-18T15:03:15-0500","time_zone":"EST","duration_seconds":5.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"vp.individual.dead.vp.qmd","template":"vp.individual","prefix":"vp","qualifier":"individual","subject":"dead","type":"vp","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/dead-vp/vp.rds","set":"dead-vp","role":"screen","rendered_at":"2026-12-18T15:00:38-0500","dataset_version":"built_20261218.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"varPro":"3.4.0","ggRandomForests":"4.1.0","hvtiRutilities":"1.5.33","randomForestSRC":"3.10.0"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"vp.individual","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 15:03:09"}},"source":"30_analyses/vp.individual.dead.vp.qmd",".hvti_render_id":"5065251f03faa09f71f53eee68287370cd85ad31e00e4ec086bf77b019edbce8",".hvti_source_sha256":"8ce4cc1d1bd42b7a466dc26c691a34abd319dcd1b752a7391269951d4d5bb2fa"}</script>
 </section>
 
 </main>

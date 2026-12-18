@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:24
+2026-12-18 15:24
 
 Gallery job on the synthetic cohort: which patients mitral repair and
 replacement can each speak for.
@@ -53,8 +53,8 @@ for (.floor in list(c("randomForestSRC", "3.7.0"), c("hvtiRpropensity", "0.2.8")
   }
 }
 # 2.8.20 for hv_group_palette(), which colors the arms in the figures.
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
@@ -84,8 +84,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -299,7 +299,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1811,9 +1811,9 @@ rm(.id_map)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:24:42 EST |
-|  | Ended | 2026-12-16 11:24:52 EST |
-|  | Duration | 10 s |
+| Run | Started | 2026-12-18 15:23:54 EST |
+|  | Ended | 2026-12-18 15:24:00 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1823,9 +1823,9 @@ rm(.id_map)
 |  | Template | vt.eligibility |
 |  | Subject | eligible |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

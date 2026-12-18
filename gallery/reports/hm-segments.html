@@ -2256,7 +2256,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:38</p>
+      <p class="date">2026-12-18 14:55</p>
     </div>
   </div>
   
@@ -2268,12 +2268,14 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: hm 1.7.6 sha256:f85315bc3e54851249058215f74489a2a50fec3d6584a7c586b9c4d3c03dd517 -->
+<!-- hvtiRtemplates: hm 1.7.7 sha256:2ba6767a80cb8fe597ce14df5296fa85feefe9e9b8c6d91971ded315ce228ff8 -->
+<!-- hvtiRtemplates-install: unknown -->
 <!-- Demo: name the SAS job this replaces, and say what its `selection`
      statement screened: which phases carried candidates, and at what
      entry/stay levels. Replace this comment with that text. -->
 <p>An <code>hm</code> job builds the risk-factor model <strong>on top of</strong> the shape parameters the <code>hz</code> job fitted. The shapes are not re-derived here; they are read. Patient-level predictions from this model are an <code>hs</code> job and the bootstrap of this screen is <code>bh</code>; neither belongs here, and <strong>nor does SAS parity</strong>, which is a job of its own.</p>
 <p><strong>The two jobs split the work.</strong> <code>hz</code> chooses the shape, holding one fixed only at a canonical value: <code>nu</code> or <code>m</code> at -1, 0 or 1, <code>eta</code> at 1. This job holds each shape at the estimate <code>hz</code> reached, whatever number that is, and spends its fits on the covariates: which transform of each candidate enters, and whether it is significant.</p>
+<p><strong>More.</strong> The package site’s article on the hazard templates says what each section of this report shows, why the fit has two stages, and how to read the calibration: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html</a></p>
 <p>⚠️ <strong>Before you render this job, run its selection runner.</strong> <code>add_job()</code> wrote <code>hm.&lt;subject&gt;.&lt;type&gt;.runner.R</code> beside this file. The order is:</p>
 <ol type="1">
 <li><code>ac</code>, then <code>hz</code>, which saves the <code>hz.rds</code> this job and its runner read.</li>
@@ -2359,7 +2361,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2402,48 +2404,45 @@ vertical-align: -.125em;
 <span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: SAS job and macro holding covariate blocks. NULL for a study with no</span></span>
 <span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="co"># SAS job, which then lists COVARIATES per phase in the edit-covariates chunk.</span></span>
 <span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>SAS_JOB   <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;analyses&quot;</span>, <span class="st">&quot;hm.dead.sas&quot;</span>)</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>SAS_MACRO <span class="ot">&lt;-</span> <span class="st">&quot;^</span><span class="sc">\\</span><span class="st">s*%macro</span><span class="sc">\\</span><span class="st">s+model</span><span class="sc">\\</span><span class="st">s*;&quot;</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-sas</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co"># Phase shape and scale parameters.</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-shape</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: phase shape and scale parameter names.</span></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>SHAPE_PARAMS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;early.log_mu&quot;</span>, <span class="st">&quot;early.log_t_half&quot;</span>, <span class="st">&quot;early.nu&quot;</span>, <span class="st">&quot;early.m&quot;</span>,</span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;late.log_mu&quot;</span>, <span class="st">&quot;late.log_tau&quot;</span>, <span class="st">&quot;late.gamma&quot;</span>, <span class="st">&quot;late.alpha&quot;</span>,</span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;late.eta&quot;</span>)</span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-shape</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="co"># Selection levels and maximum number of steps.</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-selection</span></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: selection settings from the SAS job.</span></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>SLENTRY   <span class="ot">&lt;-</span> <span class="fl">0.1</span>     <span class="co"># SAS sle=</span></span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>SLSTAY    <span class="ot">&lt;-</span> <span class="fl">0.07</span>    <span class="co"># SAS sls=</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>SAS_MACRO <span class="ot">&lt;-</span> <span class="st">&quot;^</span><span class="sc">\\</span><span class="st">s*%macro</span><span class="sc">\\</span><span class="st">s+model</span><span class="sc">\\</span><span class="st">s*;&quot;</span></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-sas</span></span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Phase shape and scale parameters.</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-shape</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: phase shape and scale parameter names.</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>SHAPE_PARAMS <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;early.log_mu&quot;</span>, <span class="st">&quot;early.log_t_half&quot;</span>, <span class="st">&quot;early.nu&quot;</span>, <span class="st">&quot;early.m&quot;</span>,</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;late.log_mu&quot;</span>, <span class="st">&quot;late.log_tau&quot;</span>, <span class="st">&quot;late.gamma&quot;</span>, <span class="st">&quot;late.alpha&quot;</span>,</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;late.eta&quot;</span>)</span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-shape</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="co"># Selection levels and maximum number of steps.</span></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-selection</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: selection settings from the SAS job.</span></span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>SLENTRY   <span class="ot">&lt;-</span> <span class="fl">0.1</span>     <span class="co"># SAS sle=</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>SLSTAY    <span class="ot">&lt;-</span> <span class="fl">0.07</span>    <span class="co"># SAS sls=</span></span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>MAX_STEPS <span class="ot">&lt;-</span> <span class="dv">50</span>      <span class="co"># SAS maxsteps=</span></span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-selection</span></span>
 <span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>MAX_STEPS <span class="ot">&lt;-</span> <span class="dv">50</span>      <span class="co"># SAS maxsteps=</span></span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-selection</span></span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="co"># Calibration horizon.</span></span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-deciles</span></span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: calibration horizon.</span></span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a>DECILE_TIME <span class="ot">&lt;-</span> <span class="dv">10</span></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-deciles</span></span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional: the variables the final model is checked against, as a SAS job&#39;s</span></span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># %check step scored them (selection forward with maxsteps=0, the model&#39;s</span></span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># variables forced in with /I). One entry per phase, as COVARIATES, e.g.</span></span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># list(early = c(&quot;age&quot;, &quot;hx_chf&quot;), late = c(&quot;age&quot;, &quot;creat_pr&quot;)). NULL offers</span></span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># every other column of the cohort to every phase, the screen for anything the</span></span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># model missed. A variable already in a phase is not scored in that phase.</span></span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a>CANDIDATES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;hm-calibration&quot;).</span></span>
-<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="co"># Calibration horizon.</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">BEGIN</span><span class="co">: hm-deciles</span></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: calibration horizon.</span></span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>DECILE_TIME <span class="ot">&lt;-</span> <span class="dv">10</span></span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: hm-deciles</span></span>
+<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional: the variables the final model is checked against, as a SAS job&#39;s</span></span>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># %check step scored them (selection forward with maxsteps=0, the model&#39;s</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># variables forced in with /I). One entry per phase, as COVARIATES, e.g.</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># list(early = c(&quot;age&quot;, &quot;hx_chf&quot;), late = c(&quot;age&quot;, &quot;creat_pr&quot;)). NULL offers</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># every other column of the cohort to every phase, the screen for anything the</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># model missed. A variable already in a phase is not scored in that phase.</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a>CANDIDATES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;hm-calibration&quot;).</span></span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <details class="code-fold">
@@ -2547,7 +2546,7 @@ Table 1: The data this job read, as hz read it
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>segments</code> (segments_20261216.parquet)</td>
+<td style="text-align: left;">dataset <code>segments</code> (segments_20261218.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2793,8 +2792,8 @@ Table 3: Number and names of the covariates in each phase, and where the lists 
 </div>
 <section id="what-these-columns-are-before-they-become-covariates" class="level3">
 <h3 class="anchored" data-anchor-id="what-these-columns-are-before-they-become-covariates">What these columns are, before they become covariates</h3>
-<p><code>vars.sas</code>, called as <code>%vars(missing=1, impute=1)</code>, fills a column’s missing values with the column mean and adds a paired <code>ms_*</code> flag marking the rows it filled. In R the <code>mi</code> job does the same in <code>imputed_mean</code>, with an <code>ms_*</code> column beside each variable it filled. Those <code>ms_*</code> flags are themselves covariates here. It also means a yes/no variable can show a third value: 0, 1, or the mean. One real column reads <code>0.714</code>, the share of the cohort with hypertension, not any one patient’s status. That is expected, not a data error.</p>
-<p>What changes in R is how these columns are read. In SAS they are numbers and enter the model as numbers. R can read them as factors instead, and it treats a factor as a set of categories (R calls this dummy-coding). That turns “this value was imputed” into its own category with its own coefficient, which is a different model from the SAS one, and nothing in the output would say so. The chunk below converts the model’s columns back to plain numbers, so the fit matches the SAS job.</p>
+<p><code>vars.sas</code>, called as <code>%vars(missing=1, impute=1)</code>, fills a column’s missing values with the column mean and adds a paired <code>ms_*</code> flag; the <code>mi</code> job does the same in <code>imputed_mean</code>. The <code>ms_*</code> flags are covariates here, and a yes/no column can read <code>0.714</code>, the cohort’s share, where a value was filled. That is expected, not a data error.</p>
+<p><strong>A factor here is a different model from the SAS one, silently.</strong> R would make “imputed” a category of its own, so the chunk below converts the model’s columns back to numbers, as SAS enters them.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2943,7 +2942,7 @@ Table 5: Candidate pairs at |r| &gt;= 0.90, in three tiers
 </figure>
 </div>
 </div>
-<p>An exact <code>complement</code> is a coding duplicate and one of the pair should simply not be a candidate. A high correlation between genuinely different measurements is a judgment call about what the model can identify — make it here, not after reading a coefficient. The <code>tier</code> says how close a pair is. At 0.99 or more the two are one variable as far as the model can tell. Below that the model can fit both, but the data say little about how to divide the effect between them, and a selection that keeps few covariates is the case where that matters most.</p>
+<p>An exact <code>complement</code> is a coding duplicate: drop one of the pair as a candidate. For a high correlation between different measurements, decide here, not after reading a coefficient. The <code>tier</code> says how close a pair is; at 0.99 or more the two are one variable as far as the model can tell. Below that the model can fit both, but the data say little about how to divide the effect between them, and a selection that keeps few covariates is where that matters most.</p>
 </section>
 </section>
 <section id="phases" class="level2">
@@ -3109,55 +3108,56 @@ Table 6: Shape parameters inherited from the hz job, as its Estimates for Model
 <span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a>  phases</span>
 <span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-43"><a href="#cb15-43" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: conserve = FALSE if the SAS final model carries `noconserve`.</span></span>
-<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a>ctl1 <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n_starts =</span> <span class="dv">5</span>, <span class="at">maxit =</span> <span class="dv">2000</span>, <span class="at">conserve =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a>ctl2 <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n_starts =</span> <span class="dv">1</span>, <span class="at">maxit =</span> <span class="dv">5000</span>, <span class="at">conserve =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a>ph1 <span class="ot">&lt;-</span> <span class="fu">with_covariates</span>(<span class="fu">make_phases</span>(<span class="cn">TRUE</span>))</span>
-<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a>ph2 <span class="ot">&lt;-</span> <span class="fu">with_covariates</span>(<span class="fu">make_phases</span>(<span class="cn">FALSE</span>))</span>
-<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a><span class="co"># The fits run in an environment holding only what they use. A saved fit keeps</span></span>
-<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a><span class="co"># the environment of its formula and of its call, and hm.rds would then carry</span></span>
-<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a><span class="co"># every object there, `d` and its patient IDs included, whenever these chunks</span></span>
-<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a><span class="co"># run anywhere but the global environment.</span></span>
-<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a><span class="co"># WEIGHT as hz applied it: an event row weighs its WEIGHT, a censored row 1. NULL</span></span>
-<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a><span class="co"># without one. d and dd hold the same rows in the same order.</span></span>
-<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a>wts <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.sas_event_weights</span>(d, EVENT, WEIGHT)</span>
-<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a>fit_env <span class="ot">&lt;-</span> <span class="fu">list2env</span>(<span class="fu">list</span>(<span class="at">dd =</span> dd, <span class="at">form =</span> form, <span class="at">ph1 =</span> ph1, <span class="at">ph2 =</span> ph2, <span class="at">ctl1 =</span> ctl1, <span class="at">ctl2 =</span> ctl2, <span class="at">wts =</span> wts),</span>
-<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a>                    <span class="at">parent =</span> <span class="fu">globalenv</span>())</span>
-<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a><span class="fu">environment</span>(fit_env<span class="sc">$</span>form) <span class="ot">&lt;-</span> fit_env</span>
-<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a><span class="co"># The phase formulas too: each would otherwise keep this chunk&#39;s environment.</span></span>
-<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.ph <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;ph1&quot;</span>, <span class="st">&quot;ph2&quot;</span>)) {</span>
-<span id="cb15-61"><a href="#cb15-61" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (p <span class="cf">in</span> <span class="fu">names</span>(fit_env[[.ph]])) <span class="fu">environment</span>(fit_env[[.ph]][[p]]<span class="sc">$</span>formula) <span class="ot">&lt;-</span> fit_env</span>
-<span id="cb15-62"><a href="#cb15-62" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-63"><a href="#cb15-63" aria-hidden="true" tabindex="-1"></a><span class="fu">local</span>({</span>
-<span id="cb15-64"><a href="#cb15-64" aria-hidden="true" tabindex="-1"></a>  stage1 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(</span>
-<span id="cb15-65"><a href="#cb15-65" aria-hidden="true" tabindex="-1"></a>    <span class="fu">hazard</span>(form,</span>
-<span id="cb15-66"><a href="#cb15-66" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> dd,</span>
-<span id="cb15-67"><a href="#cb15-67" aria-hidden="true" tabindex="-1"></a>           <span class="at">weights =</span> wts,</span>
-<span id="cb15-68"><a href="#cb15-68" aria-hidden="true" tabindex="-1"></a>           <span class="at">dist =</span> <span class="st">&quot;multiphase&quot;</span>,</span>
-<span id="cb15-69"><a href="#cb15-69" aria-hidden="true" tabindex="-1"></a>           <span class="at">phases =</span> ph1,</span>
-<span id="cb15-70"><a href="#cb15-70" aria-hidden="true" tabindex="-1"></a>           <span class="at">fit =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb15-71"><a href="#cb15-71" aria-hidden="true" tabindex="-1"></a>           <span class="at">control =</span> ctl1)</span>
-<span id="cb15-72"><a href="#cb15-72" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb15-73"><a href="#cb15-73" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-74"><a href="#cb15-74" aria-hidden="true" tabindex="-1"></a>  stage2 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(</span>
-<span id="cb15-75"><a href="#cb15-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">hazard</span>(form,</span>
-<span id="cb15-76"><a href="#cb15-76" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> dd,</span>
-<span id="cb15-77"><a href="#cb15-77" aria-hidden="true" tabindex="-1"></a>           <span class="at">weights =</span> wts,</span>
-<span id="cb15-78"><a href="#cb15-78" aria-hidden="true" tabindex="-1"></a>           <span class="at">dist =</span> <span class="st">&quot;multiphase&quot;</span>,</span>
-<span id="cb15-79"><a href="#cb15-79" aria-hidden="true" tabindex="-1"></a>           <span class="at">phases =</span> ph2,</span>
-<span id="cb15-80"><a href="#cb15-80" aria-hidden="true" tabindex="-1"></a>           <span class="at">theta =</span> stage1<span class="sc">$</span>fit<span class="sc">$</span>theta,</span>
-<span id="cb15-81"><a href="#cb15-81" aria-hidden="true" tabindex="-1"></a>           <span class="at">fit =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb15-82"><a href="#cb15-82" aria-hidden="true" tabindex="-1"></a>           <span class="at">control =</span> ctl2)</span>
-<span id="cb15-83"><a href="#cb15-83" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb15-84"><a href="#cb15-84" aria-hidden="true" tabindex="-1"></a>}, <span class="at">envir =</span> fit_env)</span>
-<span id="cb15-85"><a href="#cb15-85" aria-hidden="true" tabindex="-1"></a>stage1 <span class="ot">&lt;-</span> fit_env<span class="sc">$</span>stage1</span>
-<span id="cb15-86"><a href="#cb15-86" aria-hidden="true" tabindex="-1"></a>stage2 <span class="ot">&lt;-</span> fit_env<span class="sc">$</span>stage2</span>
-<span id="cb15-87"><a href="#cb15-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-88"><a href="#cb15-88" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(old_seed)) .GlobalEnv<span class="sc">$</span>.Random.seed <span class="ot">&lt;-</span> old_seed</span>
-<span id="cb15-89"><a href="#cb15-89" aria-hidden="true" tabindex="-1"></a><span class="co"># The final pass fills these in the Pooling section: a fit to each imputation, and their pool.</span></span>
-<span id="cb15-90"><a href="#cb15-90" aria-hidden="true" tabindex="-1"></a>imputation_fits <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb15-91"><a href="#cb15-91" aria-hidden="true" tabindex="-1"></a>pool <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb15-43"><a href="#cb15-43" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: conserve = FALSE fits without conservation of events, as a SAS final model</span></span>
+<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a><span class="co"># with `noconserve` does. Set it TRUE in both if the SAS final model conserves events.</span></span>
+<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a>ctl1 <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n_starts =</span> <span class="dv">5</span>, <span class="at">maxit =</span> <span class="dv">2000</span>, <span class="at">conserve =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a>ctl2 <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">n_starts =</span> <span class="dv">1</span>, <span class="at">maxit =</span> <span class="dv">5000</span>, <span class="at">conserve =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a>ph1 <span class="ot">&lt;-</span> <span class="fu">with_covariates</span>(<span class="fu">make_phases</span>(<span class="cn">TRUE</span>))</span>
+<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a>ph2 <span class="ot">&lt;-</span> <span class="fu">with_covariates</span>(<span class="fu">make_phases</span>(<span class="cn">FALSE</span>))</span>
+<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a><span class="co"># The fits run in an environment holding only what they use. A saved fit keeps</span></span>
+<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a><span class="co"># the environment of its formula and of its call, and hm.rds would then carry</span></span>
+<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a><span class="co"># every object there, `d` and its patient IDs included, whenever these chunks</span></span>
+<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a><span class="co"># run anywhere but the global environment.</span></span>
+<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a><span class="co"># WEIGHT as hz applied it: an event row weighs its WEIGHT, a censored row 1. NULL</span></span>
+<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a><span class="co"># without one. d and dd hold the same rows in the same order.</span></span>
+<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a>wts <span class="ot">&lt;-</span> hvtiRtemplates<span class="sc">:::</span><span class="fu">.sas_event_weights</span>(d, EVENT, WEIGHT)</span>
+<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a>fit_env <span class="ot">&lt;-</span> <span class="fu">list2env</span>(<span class="fu">list</span>(<span class="at">dd =</span> dd, <span class="at">form =</span> form, <span class="at">ph1 =</span> ph1, <span class="at">ph2 =</span> ph2, <span class="at">ctl1 =</span> ctl1, <span class="at">ctl2 =</span> ctl2, <span class="at">wts =</span> wts),</span>
+<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a>                    <span class="at">parent =</span> <span class="fu">globalenv</span>())</span>
+<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a><span class="fu">environment</span>(fit_env<span class="sc">$</span>form) <span class="ot">&lt;-</span> fit_env</span>
+<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a><span class="co"># The phase formulas too: each would otherwise keep this chunk&#39;s environment.</span></span>
+<span id="cb15-61"><a href="#cb15-61" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.ph <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;ph1&quot;</span>, <span class="st">&quot;ph2&quot;</span>)) {</span>
+<span id="cb15-62"><a href="#cb15-62" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (p <span class="cf">in</span> <span class="fu">names</span>(fit_env[[.ph]])) <span class="fu">environment</span>(fit_env[[.ph]][[p]]<span class="sc">$</span>formula) <span class="ot">&lt;-</span> fit_env</span>
+<span id="cb15-63"><a href="#cb15-63" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-64"><a href="#cb15-64" aria-hidden="true" tabindex="-1"></a><span class="fu">local</span>({</span>
+<span id="cb15-65"><a href="#cb15-65" aria-hidden="true" tabindex="-1"></a>  stage1 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(</span>
+<span id="cb15-66"><a href="#cb15-66" aria-hidden="true" tabindex="-1"></a>    <span class="fu">hazard</span>(form,</span>
+<span id="cb15-67"><a href="#cb15-67" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> dd,</span>
+<span id="cb15-68"><a href="#cb15-68" aria-hidden="true" tabindex="-1"></a>           <span class="at">weights =</span> wts,</span>
+<span id="cb15-69"><a href="#cb15-69" aria-hidden="true" tabindex="-1"></a>           <span class="at">dist =</span> <span class="st">&quot;multiphase&quot;</span>,</span>
+<span id="cb15-70"><a href="#cb15-70" aria-hidden="true" tabindex="-1"></a>           <span class="at">phases =</span> ph1,</span>
+<span id="cb15-71"><a href="#cb15-71" aria-hidden="true" tabindex="-1"></a>           <span class="at">fit =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb15-72"><a href="#cb15-72" aria-hidden="true" tabindex="-1"></a>           <span class="at">control =</span> ctl1)</span>
+<span id="cb15-73"><a href="#cb15-73" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-74"><a href="#cb15-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-75"><a href="#cb15-75" aria-hidden="true" tabindex="-1"></a>  stage2 <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(</span>
+<span id="cb15-76"><a href="#cb15-76" aria-hidden="true" tabindex="-1"></a>    <span class="fu">hazard</span>(form,</span>
+<span id="cb15-77"><a href="#cb15-77" aria-hidden="true" tabindex="-1"></a>           <span class="at">data =</span> dd,</span>
+<span id="cb15-78"><a href="#cb15-78" aria-hidden="true" tabindex="-1"></a>           <span class="at">weights =</span> wts,</span>
+<span id="cb15-79"><a href="#cb15-79" aria-hidden="true" tabindex="-1"></a>           <span class="at">dist =</span> <span class="st">&quot;multiphase&quot;</span>,</span>
+<span id="cb15-80"><a href="#cb15-80" aria-hidden="true" tabindex="-1"></a>           <span class="at">phases =</span> ph2,</span>
+<span id="cb15-81"><a href="#cb15-81" aria-hidden="true" tabindex="-1"></a>           <span class="at">theta =</span> stage1<span class="sc">$</span>fit<span class="sc">$</span>theta,</span>
+<span id="cb15-82"><a href="#cb15-82" aria-hidden="true" tabindex="-1"></a>           <span class="at">fit =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb15-83"><a href="#cb15-83" aria-hidden="true" tabindex="-1"></a>           <span class="at">control =</span> ctl2)</span>
+<span id="cb15-84"><a href="#cb15-84" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-85"><a href="#cb15-85" aria-hidden="true" tabindex="-1"></a>}, <span class="at">envir =</span> fit_env)</span>
+<span id="cb15-86"><a href="#cb15-86" aria-hidden="true" tabindex="-1"></a>stage1 <span class="ot">&lt;-</span> fit_env<span class="sc">$</span>stage1</span>
+<span id="cb15-87"><a href="#cb15-87" aria-hidden="true" tabindex="-1"></a>stage2 <span class="ot">&lt;-</span> fit_env<span class="sc">$</span>stage2</span>
+<span id="cb15-88"><a href="#cb15-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-89"><a href="#cb15-89" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(old_seed)) .GlobalEnv<span class="sc">$</span>.Random.seed <span class="ot">&lt;-</span> old_seed</span>
+<span id="cb15-90"><a href="#cb15-90" aria-hidden="true" tabindex="-1"></a><span class="co"># The final pass fills these in the Pooling section: a fit to each imputation, and their pool.</span></span>
+<span id="cb15-91"><a href="#cb15-91" aria-hidden="true" tabindex="-1"></a>imputation_fits <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb15-92"><a href="#cb15-92" aria-hidden="true" tabindex="-1"></a>pool <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -3315,10 +3315,10 @@ Table 8: Change in the covariate estimates when the shape parameters are freed
 </section>
 <section id="pooling-the-imputations" class="level2">
 <h2 class="anchored" data-anchor-id="pooling-the-imputations">Pooling the imputations</h2>
-<p>The final pass fits the model once to each copy in <code>IMPUTED</code>, the data an <code>mi</code> job filled M times, and pools the fits by Rubin’s rules. It is one model in every copy: the stage <code>reported</code> names above, started from that stage’s estimates. Stage 1 holds the shapes at the <code>hz</code> values, so only covariates and each phase’s mu are pooled; stage 2 frees the shapes, and they are pooled too. Only the covariates’ filled values differ between the copies, so the spread of an estimate across them is the uncertainty the filling adds, and the pooled standard error carries it. With <code>IMPUTED &lt;- NULL</code> nothing is pooled, this section is empty, and the reported stage fit is the final model.</p>
+<p>The final pass fits the model once to each copy in <code>IMPUTED</code>, the data an <code>mi</code> job filled M times, and pools the fits by Rubin’s rules. It is one model in every copy: the stage <code>reported</code> names above, started from that stage’s estimates. Stage 1 pools only the covariates and each phase’s mu; stage 2 pools the shapes too. With <code>IMPUTED &lt;- NULL</code> nothing is pooled, this section is empty, and the reported stage fit is the final model.</p>
 <p>Each copy must be <code>hz</code>’s cohort as <code>hz</code> read it: the same patients and outcome, made from the same registered datasets, and with every value the <code>mi</code> job did not flag as filled equal to <code>hz</code>’s. The render stops on any copy that is not.</p>
 <p>The pool is taken on the scale the parameters are estimated on, where each phase’s mu is a logarithm and each covariate a log hazard ratio. The pooled model replaces the reported fit above for everything that follows: the estimates, the calibration, and the <code>hm.rds</code> the <code>hs</code> jobs read. The stage fits above are on the data <code>hz</code> fitted and serve as the starting point.</p>
-<p><code>fmi</code>, the fraction of missing information, is the share of a parameter’s variance that the filling contributes. A large one is an estimate the imputation moves; read it beside the per-imputation table, where that movement shows.</p>
+<p>A large <code>fmi</code>, the fraction of missing information, is an estimate the imputation moves; read it beside the per-imputation table.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (PASS <span class="sc">!=</span> <span class="st">&quot;final&quot;</span>) {</span>
@@ -3432,7 +3432,7 @@ Table 8: Change in the covariate estimates when the shape parameters are freed
 <h2 class="anchored" data-anchor-id="estimates">Estimates</h2>
 <section id="model-specifications" class="level3">
 <h3 class="anchored" data-anchor-id="model-specifications">Model Specifications</h3>
-<p>The model as PROC HAZARD’s listing states it before the final fit, one row per shape and rate of each phase, laid out as the <code>hz</code> job’s table of the same name. <code>Specified</code> is the <code>hz</code> estimate this job takes, and <code>Used</code> the value the reported fit is started from, with a <code>*</code> where the two differ. Stage 1 is given no start: its shapes are held at the <code>hz</code> estimates, and TemporalHazard starts each rate at 0.1, so the rates carry a <code>*</code>. Stage 2 starts from stage 1’s estimates. The final pass refits the stage it pools on each imputation from that stage’s estimates, and <code>Used</code> shows them. <code>Estimated?</code> is <code>No</code> for a shape the reported fit holds at its <code>hz</code> value, as SAS’s <code>fixthalf fixnu fixm fixeta</code> do; each phase’s rate is always estimated. With <code>conserve = TRUE</code> in the fit’s control, Conservation of Events also rescales the rates inside the fit, which TemporalHazard does not report, so <code>Used</code> is the start before that, without the <code>#</code> SAS adds. Of <code>n_starts</code> restarts, <code>Used</code> is the first, the one not perturbed. The covariates are not listed here: they appear, each in its phase, in the Parameter Estimate Summary below.</p>
+<p>The model as PROC HAZARD’s listing states it before the final fit, laid out as the <code>hz</code> job’s table of the same name. <code>Specified</code> is the <code>hz</code> estimate this job takes, and <code>Used</code> the value the reported fit starts from, with a <code>*</code> where the two differ. Stage 1’s rates start at 0.1, so they carry a <code>*</code>; stage 2 starts from stage 1, and the final pass from the stage it pools. <code>Estimated?</code> is <code>No</code> for a shape held at its <code>hz</code> value, as SAS’s <code>fixthalf fixnu fixm fixeta</code> do. With <code>conserve = TRUE</code>, <code>Used</code> is the start before conservation rescales the rates, without the <code>#</code> SAS adds. Of <code>n_starts</code> restarts, <code>Used</code> is the first, the one not perturbed. The covariates appear in the Parameter Estimate Summary below.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3707,7 +3707,7 @@ Table 10: Covariate estimates with standard errors and hazard ratios per interq
 <section id="parameter-estimate-summary" class="level3">
 <h3 class="anchored" data-anchor-id="parameter-estimate-summary">Parameter Estimate Summary</h3>
 <p>The tables a <code>%final</code> step’s listing prints for the final model, in its layout: this summary, the Estimates for Model Parameters, then the asymptotic covariance and correlation matrices. They are how the fit is checked against the SAS one, parameter by parameter.</p>
-<p>One row per estimated parameter, each phase’s shapes and rate first, then its covariates. A shape or rate is named by its theta, as in the Model Specifications above, so <code>E0</code> is the logarithm of the early phase’s rate <code>MUE</code> and <code>L4</code> of the late phase’s <code>ETA</code>; a covariate by its column, with the column’s label where the data has one. <code>Estimate</code> and <code>Std error</code> are on that fitted scale, <code>Z</code> is their ratio, and <code>Prob&gt;|Z|</code> its two-sided Wald P value. For a covariate that tests its coefficient against zero. For a shape on a log scale it asks whether the size of the shape differs from 1, and says whether the data determine it. A shape held at the <code>hz</code> estimate is not estimated and does not appear.</p>
+<p>One row per estimated parameter, each phase’s shapes and rate first, then its covariates. A shape or rate is named by its theta, as in the Model Specifications above (<code>E0</code> is the log of <code>MUE</code>, <code>L4</code> of <code>ETA</code>); a covariate by its column and label. <code>Estimate</code> and <code>Std error</code> are on the fitted scale, and <code>Prob&gt;|Z|</code> is the two-sided Wald P value. For a covariate that tests its coefficient against zero. <strong>For a shape on a log scale it tests the shape’s size against 1</strong>, so read it for whether the data determine the shape. A shape held at the <code>hz</code> estimate does not appear.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -4979,17 +4979,17 @@ Table 17: Observed vs parametric, last ten event times
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:37:03 EST</td>
+<td style="text-align: left;">2026-12-18 14:54:38 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:38:14 EST</td>
+<td style="text-align: left;">2026-12-18 14:55:27 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">1 min 11 s</td>
+<td style="text-align: left;">48 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -5029,17 +5029,17 @@ Table 17: Observed vs parametric, last ten event times
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>segments</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">segments_20261216.parquet</td>
+<td style="text-align: left;">segments_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -5069,7 +5069,7 @@ Table 17: Observed vs parametric, last ten event times
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>dead_segments-hz/hz.rds</code> (hazard-shape-model), rendered 2026-12-16 10:36:03 -0500, data segments_20261216.parquet</td>
+<td style="text-align: left;"><code>dead_segments-hz/hz.rds</code> (hazard-shape-model), rendered 2026-12-18 14:53:58 -0500, data segments_20261218.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -5084,7 +5084,7 @@ Table 17: Observed vs parametric, last ten event times
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"hm.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:38:14","job":"hm.dead_segments.hz","rendered":"2026-12-16T15:38:14Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"ee77a211382c37f7c7e949e08f1ad861d6885c5dadec38c873515880dd68e445"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261216.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-16T15:36:00Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261216.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-16T15:36:00Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21362,"mtime":"2026-12-16T15:36:53Z","sha256":"0d7abf13d8f7ab6d6286535ab7b80ff4759d34a7954f24d4cb4be306ce719e5c"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"9873f05e9fc559c2f1f6997f9a214101e536de8f93b1c87f3674db1ae3cca3d8","run":{"start":"2026-12-16T10:37:03-0500","end":"2026-12-16T10:38:14-0500","time_zone":"EST","duration_seconds":71.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hm.dead_segments.hz.qmd","template":"hm","prefix":"hm","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"segments","version_file":"segments_20261216.parquet","registered":"2026-12-16","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model","rendered_at":"2026-12-16T10:36:03-0500","dataset_version":"segments_20261216.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.2","hvtiRutilities":"1.5.33","numDeriv":"2016.8-1.1","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"hm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:37:03"}},"source":"30_analyses/hm.dead_segments.hz.qmd",".hvti_render_id":"e2ec5dc75fb00dabf3b6bb7aaf0d809255b5fff1ea2cc07286d37e6b713cc702",".hvti_source_sha256":"9873f05e9fc559c2f1f6997f9a214101e536de8f93b1c87f3674db1ae3cca3d8"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"hm.dead_segments.hz","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:55:27","job":"hm.dead_segments.hz","rendered":"2026-12-18T19:55:27Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"numDeriv","version":"2016.8.1.1","source":"standard"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"TemporalHazard","version":"1.4.2","source":null},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"segments","path":"00_datasets/segments_20261218.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-18T19:53:56Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"},{"dataset":"segments","path":"00_datasets/segments_20261218.parquet","role":"analysis","bytes":25236,"mtime":"2026-12-18T19:53:56Z","sha256":"bdbfaba0795e1d4ac1c4e716ad42dc3eb58c4f4f7392846f7529f78ab86993f7"}],"artifacts":[{"path":"90_estimates/dead_segments-hz/hz.rds","role":"hazard-shape-model","bytes":21362,"mtime":"2026-12-18T19:54:31Z","sha256":"a449f942fe86b293c737c3746aa5f44c79d01fb0e83f604afeeccb327dae8b06"}],"subject":"dead_segments","type":"hz","analysis":{"time":{"variable":"iv_dead"},"event":{"variable":"dead","event":1,"censored":0}},"cohort":{"n":1823,"n_events":406,"n_censored":1417},"source_sha256":"f948ffa96f79ce8f317e45f8304f6db9c3be640bd554473a16cd3f8adf3b7cc5","run":{"start":"2026-12-18T14:54:38-0500","end":"2026-12-18T14:55:27-0500","time_zone":"EST","duration_seconds":48.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"hm.dead_segments.hz.qmd","template":"hm","prefix":"hm","subject":"dead_segments","type":"hz","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"segments","version_file":"segments_20261218.parquet","registered":"2026-12-18","source_file":"segments.rds","rows":1823,"patients":725,"where":"!is.na(creat_pr)","sha256":"bdbfaba0795e","manifest":"current"}],"upstream":[{"file":"90_estimates/dead_segments-hz/hz.rds","set":"dead_segments-hz","role":"hazard-shape-model","rendered_at":"2026-12-18T14:53:58-0500","dataset_version":"segments_20261218.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"TemporalHazard":"1.4.2","hvtiRutilities":"1.5.33","numDeriv":"2016.8-1.1","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"hm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:54:38"}},"source":"30_analyses/hm.dead_segments.hz.qmd",".hvti_render_id":"8f2b04854e9b82f054c8444ee1936ad780c32e165760eb8aaaf17f030829d401",".hvti_source_sha256":"f948ffa96f79ce8f317e45f8304f6db9c3be640bd554473a16cd3f8adf3b7cc5"}</script>
 </section>
 
 </main>

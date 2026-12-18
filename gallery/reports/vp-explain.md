@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:48
+2026-12-18 15:02
 
 Explains the `vp-fit` screen in this set: survival at five years along
 each selected predictor.
@@ -17,6 +17,11 @@ job writes, so the plots describe exactly the screen that report judged.
 A variable the screen did not test is never drawn: its partial would
 rest on almost no rules. The partials are the expensive step and are
 cached on their own.
+
+**More.** The package site’s article on VarPro steps through rules,
+release and the noise bar with a worked example, and gives the order to
+read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
 
 This template is **in flight**, with `vp-fit`.
 
@@ -76,7 +81,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -92,8 +97,10 @@ WHERE <- NULL
 ID <- NULL
 KEY <- NULL
 
-# Demo: or name the variables yourself. NULL takes the screen's selected set.
-# A variable the screen did not test is left out either way, and named below.
+# Demo: the variables to draw, named in place of the selected set. NULL takes
+# the screen's selected set.
+# A variable the screen did not test is left out either way, and the report
+# names it.
 PARTIAL_VARS <- NULL
 
 # Demo: for a survival screen, the scale and the horizon of the partials.
@@ -289,9 +296,9 @@ spread of the partial effect at each level.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:46:51 EST |
-|  | Ended | 2026-12-16 10:48:12 EST |
-|  | Duration | 1 min 21 s |
+| Run | Started | 2026-12-18 15:01:51 EST |
+|  | Ended | 2026-12-18 15:02:56 EST |
+|  | Duration | 1 min 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -299,13 +306,13 @@ spread of the partial effect at each level.
 |  | Template | vp.explain |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-16 10:45:05 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `dead-vp/vp.rds` (screen), rendered 2026-12-18 15:00:38 -0500, data built_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |

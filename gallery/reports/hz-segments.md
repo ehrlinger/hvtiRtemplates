@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:36
+2026-12-18 14:54
 
 An `hz` job produces a parametric fit and persists it. The life table it
 is read against is an `ac` job, the figures over it are `hp`, and the
@@ -15,6 +15,12 @@ belong here. **Nor does SAS parity**, which is a job of its own.
 canonical value only: `nu` or `m` at -1, 0 or 1, and `eta` at 1. The
 estimates it saves are what `hm` then holds the shapes at while it tests
 covariate transforms, so `hm` is where a fixed value can be any number.
+
+**More.** The package site’s article on the hazard templates steps
+through phases that add and conservation of events on a toy cohort, and
+says what each section of this report shows and the order to read them
+in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 **What comes next.** Once this job has rendered and saved `hz.rds`, the
 chain goes on in this order:
@@ -90,8 +96,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `segments` `segments_20261216.parquet`, dated
-2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `segments` `segments_20261218.parquet`, dated
+2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -180,18 +186,22 @@ phases <- list(
 # hz_theta() puts them in the order hazard() reads and takes the logs, so no
 # position is counted and no log() is written by hand. Two phases of one type
 # (early and early2, say) name each value with its phase: THALF.early2 = 3.
-# With no SAS fit to seed from, theta0 <- NULL lets hazard() choose: each shape
-# at its phase's value above and each rate at 0.1, not the 1 hz_theta() gives a
-# rate not named. The multi-start probes then say whether the start mattered.
-# Demo: starting values from the SAS estimates.
-theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 0.05, THALF = 0.04, NU = 1, M = 1,
-                                   MUL = 0.035, ETA = 1)
+# With no SAS fit to seed from, theta0 <- "curve" reads the rates off the
+# cumulative hazard, as the PROC HAZARD "Systematic Method" reads them with a
+# straight edge: MUE where the line through the later points meets the axis,
+# THALF where the curve reaches MUE / 2, and the later rate from that line's
+# slope. Shapes start at their phases' values above. Once the response is built,
+# the Response section draws the line it read and prints the hz_theta() line to
+# paste here and adjust.
+# theta0 <- NULL instead lets hazard() choose: each shape at its phase's value
+# and each rate at 0.1. Either way the multi-start probes say whether it mattered.
+# Demo: "curve", or the SAS job's estimates written with hz_theta().
+theta0 <- hvtiRtemplates::hz_theta(phases, MUE = 0.05, THALF = 0.04, NU = 1, M = 1, MUL = 0.035, ETA = 1)
 # MIGRATE-END: hz-model
 
 # MIGRATE-BEGIN: hz-response
 # Demo: time and event for the rows this job analyses.
 TIME   <- "iv_dead"
-
 EVENT  <- "dead"
 
 # Optional: the SAS job's WEIGHT variable, NULL for none. It is applied as PROC
@@ -206,8 +216,8 @@ WEIGHT <- NULL
 # every row weighs its weight, censored rows too: name that weight here, such
 # as "weight" in a cm-match set made with ESTIMAND <- "ATM", and fit one group
 # with WHERE to draw that group's weighted hazard. Set WEIGHT or CASE_WEIGHT,
-# not both. hp and hm stop on a case-weighted fit: ac's life table is not
-# weighted, and a weighted comparison is not a risk model.
+# not both. hp and hm stop on a case-weighted fit: a weighted comparison is not a
+# risk model. ac's CASE_WEIGHT gives the matching weighted life table.
 CASE_WEIGHT <- NULL
 
 # Demo: one day in TIME's unit: 1 / 365.2425 in years, 12 / 365.2425 in months,
@@ -284,7 +294,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                                |
 |:--------------------|:-----------------------------------------------|
-| Source              | dataset `segments` (segments_20261216.parquet) |
+| Source              | dataset `segments` (segments_20261218.parquet) |
 | Rows read           | 2,014                                          |
 | ID                  | `patient_id`                                   |
 | Identifiers dropped | none                                           |
@@ -558,6 +568,16 @@ Code
 #   note = "derived from the data; shapes start neutral at 1"))
 # MIGRATE-END: hz-seed-b
 
+# ---- Shape C: read off the cumulative hazard --------------------------------
+# No edit here: theta0 <- "curve" in the study choices turns it on. Until the
+# response is built, the start is the neutral one theta0 <- NULL gives. Once
+# the response hazard() will fit is known, the Response section reads the
+# curve and replaces this start with the reading, or keeps it, with a warning
+# saying why, wherever the curve cannot serve: a default never stops a job.
+start_from_curve <- identical(theta0, "curve")
+start_reading <- NULL
+if (start_from_curve) theta0 <- NULL
+
 # theta0 <- NULL: the start hazard() builds when given none, written out so that
 # every fit below starts from it and Model Specifications reports it.
 if (is.null(theta0)) theta0 <- hvtiRtemplates:::.hm_model_start(phases)[theta_names]
@@ -641,14 +661,15 @@ if (!is.null(START)) {
 # Expressed as Surv(type = "interval2"): an exact event is (t, t), a
 # right-censored row is (t, NA), an interval-censored row is (lo, hi).
 #
-# Build the bounds in the dataset, not here. hvtiRdatabuild::interval_censor(),
-# called in the study's derive_vars() callback, makes them from the dates: its
-# icensor, event, lower and upper columns are <flag>, <event>, <lower> and
-# <upper> below. Its times are in years, so keep ONE_DAY at 1 / 365.2425. Set
-# TIME to its upper column and EVENT to its found column in the study choices.
-# Its event column is 0 on every row, as PROC HAZARD reads an interval-censored
-# one, and it makes no exact event, so the <event> branch below never fires; with
-# EVENT set to event, the cohort counts would find no events.
+# Build the bounds in the dataset, not here. hvtiRdatabuild::interval_censor()
+# (hvtiRdatabuild 0.3.9 or later), called in the study's derive_vars()
+# callback, makes them from the dates: its icensor, event, lower and upper
+# columns are <flag>, <event>, <lower> and <upper> below. Its times are in
+# years, so keep ONE_DAY at 1 / 365.2425. Set TIME to its upper column and
+# EVENT to its found column in the study choices. Its event column is 0 on
+# every row, as PROC HAZARD reads an interval-censored one, and it makes no
+# exact event, so the <event> branch below never fires; with EVENT set to
+# event, the cohort counts would find no events.
 #
 # ⚠️ Do NOT pass the bounds through time_lower/time_upper. time_lower is an
 # ENTRY time for left truncation, not an interval bound, and using it that way
@@ -750,6 +771,129 @@ built
 Code
 
 ``` r
+# unnumbered: ships no output of its own; the figure and table below show what it read
+# Only with theta0 <- "curve". The curve is read off the response hazard() will
+# fit, so it is read only when that response is one row per patient with every
+# event exact: not start/stop rows, not weighted, not interval-censored, which
+# includes an event at a time of zero fitted on (0, ONE_DAY]. Reading the curve
+# and mapping it to the phases are one step, and two things send it to the
+# neutral start, with a warning saying which: a curve too sparse or flat to
+# read, and phases the reading cannot fill, such as two early phases, whose
+# values it cannot tell apart. Any other error, a malformed `phases` say, is a
+# mistake to fix and still stops.
+if (start_from_curve) {
+  .neutral <- " The fits start from the neutral start theta0 <- NULL gives instead; write theta0 with hz_theta() to choose one."
+  .why <- if (!is.null(START) || !is.null(WEIGHT) || !is.null(CASE_WEIGHT)) {
+    paste("theta0 <- \"curve\" reads an unweighted Nelson-Aalen curve, one row per patient, which a job with START,",
+          "WEIGHT or CASE_WEIGHT set does not have.")
+  } else if (any(c("lo", "hi") %in% names(resp)) || !"status" %in% names(resp)) {
+    paste("theta0 <- \"curve\" reads a Nelson-Aalen curve, which is not the cumulative hazard of the interval-censored",
+          "response fitted here (Shape B, or an event at a time of zero fitted on (0, ONE_DAY]).")
+  }
+  if (!is.null(.why)) {
+    warning(.why, .neutral, call. = FALSE)
+  } else {
+    .curve <- tryCatch({
+      .r <- hvtiRtemplates:::.hz_cumhaz_starts(resp$time, resp$status)
+      list(reading = .r, args = hvtiRtemplates:::.hz_curve_theta(.r, phases))
+    }, hz_curve_unreadable = function(e) {
+      warning(conditionMessage(e), .neutral, call. = FALSE)
+      NULL
+    })
+    if (!is.null(.curve)) {
+      .curve$theta <- do.call(hvtiRtemplates::hz_theta, c(list(phases), .curve$args))
+      start_reading <- .curve$reading
+      start_args <- .curve$args
+      theta0_specified <- .curve$theta
+      .filled <- fill_fixed(theta0_specified, phases)
+      theta0 <- .filled$theta
+      held_values <- .filled$held
+    }
+  }
+}
+```
+
+Code
+
+``` r
+# Only with theta0 <- "curve". The steps are Nelson-Aalen, the tail with under
+# 10% of the cohort at risk left out. A straight edge that misses the later
+# steps, or an MUE line far from where the steep early rise levels off, is a
+# start to write by hand from the hz_theta() line below rather than one to keep.
+if (!is.null(start_reading)) {
+  .v <- start_reading$values
+  .grid <- start_reading$grid
+  # The line drawn is the one the later rate is read from. With no early phase
+  # that is one line through the origin, whose slope is the rate, and there is
+  # no knot: the two-segment fit's break is past half the window or the bend is
+  # slight, and drawing it would show an early phase the reading rejected.
+  .no_early <- start_reading$shape == "no_early"
+  .grid$edge <- if (.no_early) .v[["slope"]] * .grid$time else .grid[[if (start_reading$shape == "rising") "three" else "two"]]
+  .fit <- start_reading[[if (start_reading$shape == "rising") "three" else "two"]]
+  # The label ends where the segment the slope is read from ends: the second
+  # knot of a rising reading, whose last segment is the late rise, else the edge's end.
+  .slope_end <- if (start_reading$shape == "rising") .fit$knots[[2L]] else max(.grid$time)
+  .slope_end_y <- stats::approx(.grid$time, .grid$edge, xout = .slope_end, rule = 2)$y
+  .fig <- ggplot2::ggplot(.grid, ggplot2::aes(x = .data$time)) +
+    ggplot2::geom_step(data = start_reading$curve, ggplot2::aes(y = .data$cumhaz)) +
+    ggplot2::geom_line(ggplot2::aes(y = .data$edge)) +
+    ggplot2::annotate("text", x = .slope_end, y = .slope_end_y, label = paste("slope", signif(.v[["slope"]], 3)),
+                      hjust = 1, vjust = -0.8)
+  if (!.no_early) {
+    # The knot after the early rise: the first, or for a rising reading the first of two.
+    .knot <- data.frame(time = .fit$knots[[1L]], cumhaz = .fit$knots[[1L]] * .fit$slopes[[1L]])
+    .fig <- .fig + ggplot2::geom_point(data = .knot, ggplot2::aes(y = .data$cumhaz), size = 2.5)
+  }
+  if (!is.na(.v[["MUE"]])) {
+    .fig <- .fig +
+      ggplot2::geom_hline(yintercept = .v[["MUE"]] * c(1, 0.5), linetype = "dashed") +
+      ggplot2::geom_vline(xintercept = .v[["THALF"]], linetype = "dotted")
+  }
+  print(.fig + ggplot2::labs(x = .time_lab, y = "Cumulative hazard") + hvtiPlotR::theme_hv_manuscript(base_size = 12))
+}
+```
+
+Code
+
+``` r
+# The values are the start itself, as hz_theta() takes them: what the fits use,
+# not the raw reading. A rate marked neutral had nothing to read and starts at
+# 0.1, the rate hazard() itself starts from. Shapes not listed start at their
+# phases' values.
+if (!is.null(start_reading)) {
+  .shape_note <- c(two = "an early phase and one later phase",
+                   rising = "an early phase, a later phase and a late rise at the end of follow-up",
+                   no_early = "no early phase: the curve barely bends, or its straight edge meets the axis at or below zero")
+  knitr::kable(data.frame(
+    value = c("shape read", names(start_args)),
+    start = c(.shape_note[[start_reading$shape]], signif(unlist(start_args), 4)),
+    from = c("", ifelse(names(start_args) %in% attr(start_args, "neutral"), "neutral, nothing to read", "the curve"))
+  ))
+}
+```
+
+Table 5: What the straight edge read off the cumulative hazard, and the
+starting values the fits take from it.
+
+Code
+
+``` r
+# The line to paste over theta0 in the study choices, to keep this start and
+# adjust it by hand. A reading of no early phase is a model question, not a start.
+if (!is.null(start_reading)) {
+  cat("Paste over `theta0` in the study choices to keep this start and adjust it:\n\n",
+      "```r\ntheta0 <- hvtiRtemplates::hz_theta(phases, ",
+      paste0(names(start_args), " = ", signif(unlist(start_args), 4), collapse = ", "), ")\n```\n\n", sep = "")
+  if (start_reading$shape == "no_early") {
+    cat("The curve shows **no early phase**. The notes' advice is to fit the late Weibull phase alone, every",
+        "shape free, to see the hazard's shape before choosing phases.\n\n")
+  }
+}
+```
+
+Code
+
+``` r
 # The objective is a log-likelihood. A positive one is impossible: it signals a
 # response that was mis-specified rather than a fit. Assert it, instead of
 # reporting a plateau as a result.
@@ -836,25 +980,20 @@ Code
 ### Model Specifications
 
 The model as PROC HAZARD’s listing states it, one row per parameter of
-each phase. `Specified` is the starting value `theta0` gives, or the one
-hazard() chooses when `theta0` is `NULL`, and `Used` the value Fit 1
-started from. A fixed parameter is held at the value its phase declares,
-and Conservation of Events usually scales every rate so that the model
-predicts as many events as the data hold; a fit that restarted from a
-grid start, which it reports, began there instead. A `*` marks a value
-used that differs from the one specified. `Yes #` in `Estimated?` marks
-the rate Conservation of Events solves in closed form at every
-iteration, from the other parameters, rather than the optimizer
-estimating it. PROC HAZARD prints `#` only when its statement carries
-`CONSERVE`, which re-solves the rate at every iteration as Fit 1 does.
-Without it, PROC HAZARD conserves once, at the start, and its listing
-shows `Yes` on every rate. `Theta` names the parameter as the listing
-does, E for the early phase, C for the constant and L for the late, and
-for an estimated one the scale it is fitted on, which is the scale of
-`Starting Value` and of the Parameter Estimate Summary below. `RHO`,
-under `THALF`, is the early phase’s time scale that SAS derives from
-`THALF`, `NU` and `M`. `DELTA` is always 0 here: TemporalHazard fits
-PROC HAZARD’s model at `DELTA = 0`.
+each phase. `Specified` is the start `theta0` gives, or hazard()’s own
+when `theta0` is `NULL`; `Used` is the value Fit 1 started from, after
+the fixed values are filled and Conservation of Events scales every rate
+so that the model predicts as many events as the data hold, or the grid
+start a restarted fit reports. A `*` marks a value used that differs
+from the one specified. `Yes #` in `Estimated?` marks the rate
+conservation solves from the others at every iteration. PROC HAZARD
+prints `#` only under `CONSERVE`. Without it, PROC HAZARD conserves
+once, at the start, and its listing shows `Yes` on every rate. `Theta`
+names the parameter as the listing does (E early, C constant, L late)
+and, for an estimated one, the scale it is fitted on. `RHO`, under
+`THALF`, is the time scale SAS derives from `THALF`, `NU` and `M`.
+`DELTA` is always 0: TemporalHazard fits PROC HAZARD’s model at
+`DELTA = 0`.
 
 Code
 
@@ -882,7 +1021,7 @@ knitr::kable(hvtiRtemplates:::.hz_model_spec_display(model_spec), align = "llrrl
 |  | ETA | 1 | 1 | L4 = Ln(Eta) | Yes | 0 |
 |  | MUL | 0.035 | 0.0516687 \* | L0 = Ln(muL) | Yes \# | -2.962902 |
 
-Table 5: Model Specifications. \* The value used is different from the
+Table 6: Model Specifications. \* The value used is different from the
 value specified. \# This MU parameter is estimated in closed form.
 
 Code
@@ -918,7 +1057,7 @@ knitr::kable(data.frame(
 | rcond                | 1.70357e-05  |
 | pd                   | TRUE         |
 
-Table 6: Convergence quantities of the reported fit
+Table 7: Convergence quantities of the reported fit
 
 Code
 
@@ -980,7 +1119,7 @@ knitr::kable(refit_table, digits = c(0, 6, 0, 0), row.names = FALSE)
 | theta0 (reported)      | -1503.288 | TRUE      | 6                    |
 | the reported estimates | -1503.288 | TRUE      | 6                    |
 
-Table 7: The reported fit, from theta0, against the same model refit
+Table 8: The reported fit, from theta0, against the same model refit
 from its estimates
 
 Code
@@ -1018,12 +1157,10 @@ theta0 <- hvtiRtemplates::hz_theta(phases, THALF = 0.004453797, NU = 2.693648, M
 The multiphase likelihood can have more than one optimum, and an
 optimizer stops at the one nearest where it starts. This check refits
 the model from three starting points and compares each log-likelihood
-with the reported fit’s.
-
-As shipped, probe 1 starts exactly where the reported fit did, from
-`theta0`. Probe 2 moves every free parameter up by 0.5 on the scale the
-model fits it on, and probe 3 moves them down by 0.5. Fixed parameters
-never move, because a probe that moved one would fit a different model.
+with the reported fit’s. Probe 1 starts from `theta0`, as the reported
+fit did; probes 2 and 3 move every free parameter up and down by 0.5 on
+its fitted scale. Fixed parameters never move, because a probe that
+moved one would fit a different model.
 
 Read the `vs_reported` column. Zero, to within 0.001, means the probe
 found the same optimum, so the start did not matter. A positive value
@@ -1117,7 +1254,7 @@ knitr::kable(probe_table, digits = 6)
 |     2 | -1503.288 |      -1e-06 | TRUE      |
 |     3 | -1503.288 |       0e+00 | TRUE      |
 
-Table 8: Log-likelihood of each single-start probe fit against the
+Table 9: Log-likelihood of each single-start probe fit against the
 reported fit
 
 Code
@@ -1227,7 +1364,7 @@ knitr::kable(phase_share[c("phase", "share")], digits = 4, row.names = FALSE)
 | early | 0.9820 |
 | late  | 0.9841 |
 
-Table 9: The largest share of the cumulative hazard each phase carries
+Table 10: The largest share of the cumulative hazard each phase carries
 at any observed time
 
 Code
@@ -1433,7 +1570,8 @@ same time, which confounds the two changes.
 
 Conservation of events makes the fitted model expect exactly as many
 events as were observed. This section refits the same model without that
-constraint, to show how much the constraint is doing.
+constraint, to show how much the constraint is doing. The method article
+explains conservation.
 
 The table’s `expected_minus_observed` column is what its name says: the
 events the fit expects, less those observed. For the conserved fit it is
@@ -1520,7 +1658,7 @@ if (!conservation$applied[[1L]]) {
 | TRUE     | TRUE    |  406.000 |      406 |                0.000000 |
 | FALSE    | FALSE   |  405.996 |      406 |               -0.004028 |
 
-Table 10: Sum of the cumulative hazard against the event count, with and
+Table 11: Sum of the cumulative hazard against the event count, with and
 without conservation
 
 **Is the log-likelihood difference the constraint, or a second
@@ -1626,7 +1764,7 @@ knitr::kable(cross_table, digits = 6, row.names = FALSE)
 | FALSE    | theta0                | -1503.288 |           0 | TRUE      |     0 |
 | FALSE    | conserved estimates   | -1503.288 |           0 | TRUE      |     0 |
 
-Table 11: The conserved and unconserved fits, each from theta0 and from
+Table 12: The conserved and unconserved fits, each from theta0 and from
 the other’s estimates
 
 Code
@@ -1845,7 +1983,7 @@ if (nrow(theta_sas)) {
 | Late:  | L4        | -0.127825 | 0.0645649 |  -1.980 |      0.0477 |
 |        | L0        | -2.566396 | 0.1712626 | -14.985 |     \<.0001 |
 
-Table 12: Parameter Estimate Summary
+Table 13: Parameter Estimate Summary
 
 ### Estimates for Model Parameters
 
@@ -1878,7 +2016,7 @@ knitr::kable(est_display, align = "lllr", row.names = FALSE)
 |        | ETA       | No     | 0.8800072 |
 |        | MUL       |        | 0.0768119 |
 
-Table 13: Estimates for Model Parameters
+Table 14: Estimates for Model Parameters
 
 ### Covariance and correlation
 
@@ -1914,7 +2052,7 @@ if (nrow(theta_sas)) {
 | L0  | -0.078156 | -0.288070 | -0.094547 | -0.123377 |  0.029331 | -0.010507 |
 | L4  |  0.028321 |  0.103799 |  0.033929 |  0.043852 | -0.010507 |  0.004169 |
 
-Table 14: Asymptotic variance-covariance matrix of the free parameters,
+Table 15: Asymptotic variance-covariance matrix of the free parameters,
 on the scale of the table above
 
 Code
@@ -1942,28 +2080,23 @@ if (nrow(theta_sas)) {
 | L0  | -0.7017 | -0.6826 | -0.6341 | -0.3372 |  1.0000 | -0.9502 |
 | L4  |  0.6745 |  0.6524 |  0.6036 |  0.3179 | -0.9502 |  1.0000 |
 
-Table 15: Asymptotic correlation matrix of the free parameters
+Table 16: Asymptotic correlation matrix of the free parameters
 
 **A caveat that must travel with these standard errors.** Under a
-near-singular Hessian (check `rcond` above) the marginal standard errors
-on weakly identified shape parameters are unstable while the fitted
-curve is not. The data can pin the survival function tightly and still
-leave individual shape parameters loose, because `se(S(t))² = gᵀVg` can
-be well determined when the diagonal of `V` is not.
-
-So report per-parameter standard errors with that caveat attached, and
-treat the survival curve and its band, computed in the companion `hp`
-job, as the quantity that actually reaches a clinician.
+near-singular Hessian (check `rcond` above) the standard errors of
+weakly identified shapes are unstable while the fitted curve is not.
+Report them with that caveat, and treat the survival curve and its band,
+from `hp`, as the quantity a clinician uses.
 
 ## Fit against the data
 
 These figures lay the reported fit over the nonparametric estimates.
 They are the checks to make before `hp` or `hm` reads this fit. The
-bands are 68%, one standard error either side, and they belong to the
-parametric fit, not to the Kaplan-Meier or Nelson-Aalen estimate. The
-fit is adequate where the steps stay near the solid curve and inside its
-band. Where they leave it, the phase whose share rises there is the one
-to look at.
+bands are 68%, one standard error either side. On the survival figure
+the band is the Kaplan-Meier estimate’s own; on the cumulative hazard it
+is the parametric fit’s. The fit is adequate where the steps stay near
+the solid curve and inside the band. Where they leave it, the phase
+whose share rises there is the one to look at.
 
 Code
 
@@ -2386,7 +2519,7 @@ knitr::kable(expected_events, digits = c(0, 2, 4), row.names = FALSE)
 | expected, early      |  19.54 | 0.0481 |
 | expected, late       | 386.46 | 0.9519 |
 
-Table 16: Observed events against the events the reported fit expects,
+Table 17: Observed events against the events the reported fit expects,
 in total and by phase
 
 Code
@@ -2538,7 +2671,7 @@ knitr::kable(nomogram, digits = c(4, 1, 1, 1, 2, 2, 2), row.names = FALSE)
 |  9.0000 |         57.2 |       55.5 |       58.9 |       5.20 |      4.89 |      5.52 |
 | 10.0000 |         54.3 |       52.6 |       56.0 |       5.13 |      4.82 |      5.46 |
 
-Table 17: Survival and hazard of the reported fit at each horizon, with
+Table 18: Survival and hazard of the reported fit at each horizon, with
 68% confidence limits (plus or minus 1 SD), not 95%
 
 Code
@@ -2627,9 +2760,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:36:03 EST |
-|  | Ended | 2026-12-16 10:36:53 EST |
-|  | Duration | 50 s |
+| Run | Started | 2026-12-18 14:53:58 EST |
+|  | Ended | 2026-12-18 14:54:31 EST |
+|  | Duration | 33 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2638,9 +2771,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | hz |
 |  | Subject | dead_segments |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `segments` | Version file | segments_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `segments` | Version file | segments_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | segments.rds |
 |  | Rows kept | 1,823 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |

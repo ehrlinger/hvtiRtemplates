@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:42
+2026-12-18 14:58
 
 Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV
 ejection fraction.
@@ -17,6 +17,11 @@ importance over repeated runs, partial effects over time and a sample of
 patients’ fitted trajectories, all of that saved fit and no other. Each
 importance run is cached on its own, so raising N_VIMP pays only for the
 new runs.
+
+**More.** The package site’s article on boosted multivariate trees
+explains the shadow noise band and what a share of runs means, and gives
+the order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html>
 
 Code
 
@@ -75,7 +80,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -302,7 +307,7 @@ save_figure(p_vimp, "nb-boostmtree_explain-importance", width = 6.5, height = 7)
 p_vimp
 ```
 
-![](assets/92c7feb2756a8bbc5aa898af8d65448a.png)
+![](assets/1ef51911c298517ec28ebe00f035a9c7.png)
 
 Figure 1: Importance of each predictor’s main effect and of its
 interaction with time, one panel for each. With shadow covariates, each
@@ -359,18 +364,18 @@ knitr::kable(importance_table, digits = 3, col.names = c('Predictor', 'Effect', 
 
 | Predictor | Effect | Response | Runs cleared | Runs | Share | Median importance | Margin, 25th percentile | Margin, 75th percentile |
 |:---|:---|:---|---:|---:|---:|---:|---:|---:|
-| age | main | response | 2 | 10 | 0.2 | 0.000 | -0.002 | 0.000 |
-| female | main | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
-| bmi | main | response | 0 | 10 | 0.0 | -0.003 | -0.005 | -0.003 |
-| hx_chf | main | response | 10 | 10 | 1.0 | 0.043 | 0.040 | 0.046 |
-| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
-| nyha_pr | main | response | 0 | 10 | 0.0 | -0.009 | -0.012 | -0.007 |
-| age | interaction | response | 10 | 10 | 1.0 | 0.006 | 0.004 | 0.007 |
-| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
-| bmi | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
-| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.027 | 0.024 | 0.028 |
-| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.005 | -0.004 |
-| nyha_pr | interaction | response | 10 | 10 | 1.0 | 0.009 | 0.005 | 0.009 |
+| age | main | response | 5 | 10 | 0.5 | 0.005 | -0.009 | 0.004 |
+| female | main | response | 0 | 10 | 0.0 | -0.004 | -0.015 | -0.009 |
+| bmi | main | response | 0 | 10 | 0.0 | -0.004 | -0.015 | -0.009 |
+| hx_chf | main | response | 10 | 10 | 1.0 | 0.043 | 0.034 | 0.039 |
+| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.014 | -0.008 |
+| nyha_pr | main | response | 7 | 10 | 0.7 | 0.012 | -0.001 | 0.008 |
+| age | interaction | response | 1 | 10 | 0.1 | 0.005 | -0.011 | 0.000 |
+| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.010 |
+| bmi | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.009 |
+| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.031 | 0.014 | 0.026 |
+| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.009 |
+| nyha_pr | interaction | response | 2 | 10 | 0.2 | 0.004 | -0.012 | -0.003 |
 
 Table 2: How often each predictor cleared its run’s noise band, by panel
 
@@ -501,7 +506,7 @@ Code
 .p
 ```
 
-![](assets/0eb664bc7c3b9dacb75d2f5ebbae6479.png)
+![](assets/5b74460ca942c48ba4bfb48c3f7b06e1.png)
 
 Figure 2: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
@@ -514,12 +519,12 @@ Code
 .p
 ```
 
-![](assets/aa5449770af0b37d7b3be2904b34ebcc.png)
+![](assets/a59d657dd5e740fe23ade74c27477c08.png)
 
 Figure 3: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-2 of 2: hx_dm, female.
+2 of 2: female, hx_dm.
 
 ## Trajectories
 
@@ -566,7 +571,7 @@ save_figure(p_traces, "nb-boostmtree_explain-traces")
 p_traces
 ```
 
-![](assets/6999160d9f58da7c9a451953459ee579.png)
+![](assets/51933b0d69481bc1250d35050505caa7.png)
 
 Figure 4: Fitted trajectories for a sample of patients, with the
 cohort’s mean fitted value over time. Thin translucent black lines trace
@@ -578,9 +583,9 @@ within ten time bins.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:41:48 EST |
-|  | Ended | 2026-12-16 10:42:54 EST |
-|  | Duration | 1 min 7 s |
+| Run | Started | 2026-12-18 14:57:54 EST |
+|  | Ended | 2026-12-18 14:58:48 EST |
+|  | Duration | 54 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -588,13 +593,13 @@ within ten time bins.
 |  | Template | nb.boostmtree_explain |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `echo` | Version file | echo_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `echo` | Version file | echo_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | echo.rds |
 |  | sha256 | 96a19e865571 |
 |  | Manifest | current |
-| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-16 10:40:03 -0500, data echo_20261216.parquet |
+| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-18 14:56:50 -0500, data echo_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33 |
+|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.6, hvtiRutilities 1.5.33 |

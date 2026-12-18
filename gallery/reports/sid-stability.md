@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:24
+2026-12-18 15:23
 
 This job asks which of the reported clusters the data fix and which they
 leave open. The forest behind SID clustering makes random choices, so
@@ -27,11 +27,16 @@ variables, the check a reviewer asks for when a variable might build the
 groups it is then used to describe.
 
 **What this does not cover.** The patients are not resampled and the
-imputation is not repeated: this is the method’s own randomness only.
-Instability that survives averaging over many seeds belongs to the data,
-not the draw. A bootstrap of patients is the next layer, and analyst
-choices (K, the variables, the imputation) are covered by sensitivity
-analyses.
+imputation is not repeated: this is the method’s own randomness only. A
+group that comes back across many seeds is fixed by the data, not the
+draw; one that comes and goes depends on the forest’s randomness. A
+bootstrap of patients is the next layer, and analyst choices (K, the
+variables, the imputation) are covered by sensitivity analyses.
+
+**More.** The package site’s article on SID clustering says how to read
+the adjusted Rand index, each group’s Jaccard index, the co-association
+matrix and PAC, the patient subsamples and the `DROP_VARS` comparison:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
 
 This template is **in flight**: one study has run its shape end to end.
 
@@ -55,8 +60,8 @@ if (utils::packageVersion("cluster") < "2.1.8") {
   stop("This job needs cluster >= 2.1.8; ", utils::packageVersion("cluster"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # To render a job you have not finished, leave a chunk out with the chunk
@@ -76,7 +81,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -1030,9 +1035,9 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:23:23 EST |
-|  | Ended | 2026-12-16 11:24:23 EST |
-|  | Duration | 1 min 0 s |
+| Run | Started | 2026-12-18 15:23:07 EST |
+|  | Ended | 2026-12-18 15:23:46 EST |
+|  | Duration | 40 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1040,15 +1045,15 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 |  | Template | sid.stability |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-16 11:22:43 -0500, data built_20261216.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-16 11:23:00 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-18 15:22:44 -0500, data built_20261218.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-18 15:22:55 -0500, data built_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | cluster 2.1.8.3, randomForestSRC 3.10.0, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

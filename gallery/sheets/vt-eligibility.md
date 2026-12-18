@@ -35,7 +35,7 @@ on the gallery's synthetic study.
   render them final too: a final render refuses a hand-off saved from
   unregistered data.
 - **Packages:** `randomForestSRC`, `cluster`, `hvtiRpropensity`,
-  `hvtiPlotR` (\>= 2.8.26), `hvtiRutilities`. The job checks each floor
+  `hvtiPlotR` (\>= 2.8.29), `hvtiRutilities`. The job checks each floor
   when it starts, so an older library stops it at the top rather than
   partway through.
 
@@ -80,5 +80,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_fit", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

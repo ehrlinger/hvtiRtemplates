@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:43
+2026-12-18 14:59
 
 Gallery job on the synthetic cohort: survival after operation (iv_dead,
 dead) on nine preoperative predictors.
@@ -21,6 +21,11 @@ Old `rfsrc.*` and `rf.*` jobs map onto three prefixes by outcome, read
 from the job’s fit call and not from its name: a survival outcome is
 `rfs`, a classification or binary outcome `rfc`, a continuous outcome
 `rfr`.
+
+**More.** The package site’s article on random forests steps through
+out-of-bag error and importance with a worked example, and gives the
+order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
 
 Code
 
@@ -53,9 +58,9 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the red and blue its captions name; ", utils::packageVersion("hvtiPlotR"),
-       " is installed.\nUpdate it, then re-render.", call. = FALSE)
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the red and blue its captions name; ",
+       utils::packageVersion("hvtiPlotR"), " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
 # so the job renders the same from the Render button, quarto render, or
@@ -88,8 +93,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -166,8 +171,8 @@ PREDICTORS <- c("age", "female", "bmi", "hx_chf", "hx_dm", "nyha_pr", "lvef", "p
 # this cohort.
 MIN_EVENTS_PER_FEATURE <- 20
 
-# Demo: forest size and seed. The error-by-trees plot below says whether NTREE
-# was enough: a curve still falling at its right edge was not. SEED makes the
+# Demo: forest size and seed. The report's error-by-trees plot says whether
+# NTREE was enough: a curve still falling at its right edge was not. SEED makes the
 # forest reproducible and is part of its cache key. It is used twice, on
 # purpose: cache_fit() seeds R's generator with it, and rfsrc() is handed it
 # as `seed =`, negated as randomForestSRC documents. Without that
@@ -321,7 +326,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -460,14 +465,10 @@ predictor carrying no signal can get a VIMP of 0 or below in
 `rfs-explain`. That is the expected reading for noise, not a defect;
 `rfs-explain` says how to read it.
 
-`importance = "none"` is deliberate. Importance is the explain job’s
-work, and cached there on its own, so it can be recomputed without
-regrowing the forest.
-
-`block.size = 1` is deliberate too. With importance off, randomForestSRC
-records the out-of-bag error only at the last tree, and the error plot
-below would be one point. One block per tree gives the curve that shows
-whether `NTREE` was large enough.
+`importance = "none"` and `block.size = 1` are deliberate: importance is
+the explain job’s work, and one block per tree records the error curve
+below after every tree rather than at the last. The method article
+explains both.
 
 ## Does the forest work?
 
@@ -568,43 +569,25 @@ out-of-bag Harrell’s C.
 
 The five rows, in order:
 
-- **Patients with an out-of-bag prediction.** A patient gets one only
-  from a tree grown without them. Each tree leaves out about a third of
-  the patients, so after *b* trees a patient has none with a chance of
-  roughly 0.63 to the power *b*. Both scores below rest on these
+- **Patients with an out-of-bag prediction.** Both scores rest on these
   patients alone. When this row is short of the whole cohort, the forest
   has too few trees; raise `NTREE`.
 - **Integrated out-of-bag Brier score.** The curve in the Brier figure
-  above, averaged over follow-up: the area under it divided by the
-  length of follow-up. At each time the Brier score is the mean squared
-  difference between a patient’s predicted survival and whether they
-  were still alive, with censored patients handled by weighting the
-  others by the chance of still being under observation (the
-  Kaplan-Meier estimate of censoring). 0 is perfect.
-- **Integrated Brier score of Kaplan-Meier.** The same score for the
-  simplest prediction there is: every patient given the cohort’s
-  Kaplan-Meier curve. It needs no predictors, so it is the baseline the
-  forest must beat. It is computed with the same function, censoring
-  weights, times and patients as the forest’s, so the two differ only in
-  the predictions.
-- **Integrated Brier skill score.** One minus the second row over the
-  third: the share of the Kaplan-Meier curve’s error the forest removes,
-  sometimes called R squared for survival. It reads like variance
-  explained, 1 perfect and 0 no better than Kaplan-Meier, and it is out
-  of bag, so it is not inflated by scoring the patients the forest was
-  fit to. It can fall below 0, and when it does the forest predicts
-  survival worse than the cohort’s curve. Late in follow-up few patients
-  remain at risk and the censoring weights grow large, so a long thin
-  tail can move this score; read it with the Brier figure.
-- **Harrell’s C.** Over every pair of patients whose order of events is
-  known, the share in which the forest gave the patient with the earlier
-  event the higher risk. 0.5 is a coin flip and 1 a perfect ordering. It
-  is computed from the out-of-bag predictions and is close to, though
-  not exactly, one minus the last point of the error curve above, which
-  randomForestSRC records its own way. C measures discrimination, the
-  order, and the rows above measure accuracy, the probabilities: a
-  forest whose predicted survival is off by the same amount for everyone
-  keeps its C and loses Brier skill. Read the two together.
+  above, averaged over follow-up. 0 is perfect.
+- **Integrated Brier score of Kaplan-Meier.** The baseline the forest
+  must beat: every patient given the cohort’s Kaplan-Meier curve, scored
+  on the same patients and times.
+- **Integrated Brier skill score.** The share of the Kaplan-Meier
+  curve’s error the forest removes: 1 perfect, 0 no better than
+  Kaplan-Meier, below 0 worse. It is out of bag, so it is not inflated.
+  A long thin tail of follow-up can move it; read it with the Brier
+  figure.
+- **Harrell’s C.** The order alone: 0.5 is a coin flip and 1 a perfect
+  ordering. A forest can keep its C and lose its Brier skill, so read
+  the two together.
+
+The method article explains the Brier score’s censoring weights and how
+C relates to the error curve.
 
 ### Is the cohort large enough?
 
@@ -709,24 +692,16 @@ if (.learning_filled) {
 )
 ```
 
-**What the agreement measures.** Every refit ranks the predictors by
-importance, and each pair of refits at a fraction is compared on its top
-5 variables. The table and figure show the mean over all pairs. Both
-measures are 1 when two refits agree exactly and share the figure’s
-axis, but they do not share a floor.
+**What the agreement measures.** Each pair of refits at a fraction is
+compared on its top 5 variables, and the table and figure show the mean
+over all pairs. Both measures are 1 when two refits agree exactly, but
+they do not share a floor.
 
-- **Jaccard** asks whether two refits pick the same top variables, in
-  any order: the number they share divided by the number in either. It
-  runs from 0, no variable in common, to 1, the same set. With the top
-  5, a pair sharing 4 of them scores 0.67, 3 scores 0.43, 2 scores 0.25,
-  1 scores 0.11.
-- **Kendall tau** asks whether two refits put those variables in the
-  same order. It is taken over every variable in either top set, ranked
-  by each refit’s full importance, so a variable in one top set and not
-  the other counts against it. It runs from -1, the order reversed,
-  through 0, no relation, to 1, the same order. A tau of 0.6 means about
-  80% of pairs of variables fall in the same order in both refits; at or
-  below 0 the order is no better than chance.
+- **Jaccard**: the same top variables, in any order, from 0 to 1. With
+  the top 5, a pair sharing 4 of them scores 0.67, 3 scores 0.43, 2
+  scores 0.25, 1 scores 0.11.
+- **Kendall tau**: the same order, over every variable in either top
+  set, from -1 to 1; at or below 0 the order is no better than chance.
 
 Code
 
@@ -806,19 +781,14 @@ in its fraction’s marker. Boxes span the 15th to 85th percentile of the
 refits, with a line at the median. Open markers have fewer than 50
 events, too few for their error to be trusted.
 
-**Reading the curve.** The error usually levels off long before the
-importance ranking does. A cohort whose error has flattened can still
-give a ranking that a second cohort of the same size would not
-reproduce. Read the agreement at the whole cohort, and whether the line
-is still rising there. How many events a stable ranking needs depends on
-the signal: the weaker the predictors, the more events it takes to reach
-an agreement of 0.8. That 0.8 is a reference point, not a threshold this
-job enforces. Agreement at a fraction above one half is optimistic,
-because refits that large share most of their patients, and the
-whole-cohort point is a bootstrap for that reason. Its events are the
-cohort’s: a bootstrap draws with replacement, so each draw has about
-that many, some more and some fewer. The agreement is between the top
-variables, so it needs predictors left out: with 5 or fewer predictors
+**Reading the curve.** Read the agreement at the whole cohort, and
+whether the line is still rising there: a cohort whose error has
+flattened can still give a ranking that a second cohort of the same size
+would not reproduce. An agreement of 0.8 is a reference point for a
+stable ranking, not a threshold this job enforces. Agreement above one
+half, and at the whole-cohort bootstrap, is optimistic, because those
+refits share most of their patients. The bootstrap’s events are the
+cohort’s, the number expected in each draw. With 5 or fewer predictors
 the job compares the top one fewer than there are.
 
 WarningRecommendation
@@ -867,9 +837,9 @@ saveRDS(forest, set_path("estimates", "rfs.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:43:03 EST |
-|  | Ended | 2026-12-16 10:43:33 EST |
-|  | Duration | 31 s |
+| Run | Started | 2026-12-18 14:58:54 EST |
+|  | Ended | 2026-12-18 14:59:22 EST |
+|  | Duration | 27 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -877,9 +847,9 @@ saveRDS(forest, set_path("estimates", "rfs.rds"))
 |  | Template | rfs.fit |
 |  | Subject | dead |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -887,4 +857,4 @@ saveRDS(forest, set_path("estimates", "rfs.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

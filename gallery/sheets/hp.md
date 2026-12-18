@@ -26,7 +26,7 @@ on the gallery's synthetic study.
   them final too: a final render refuses a hand-off saved from
   unregistered data.
 - **Packages:** `TemporalHazard`, `hvtiRutilities`, `hvtiPlotR` (\>=
-  2.8.26). The job checks each floor when it starts, so an older library
+  2.8.29). The job checks each floor when it starts, so an older library
   stops it at the top rather than partway through.
 
 ## Outline
@@ -63,5 +63,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

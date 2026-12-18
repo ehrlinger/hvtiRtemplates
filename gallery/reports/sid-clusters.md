@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:23
+2026-12-18 15:23
 
 This job turns a `sid-fit` dissimilarity into clusters. It runs PAM
 (partitioning around medoids) on the SID distance for each K in a range,
@@ -19,6 +19,12 @@ The assignments are written to the study’s datasets folder and
 registered, so a later job reads them with `JOIN`: a `dc-tables` job to
 describe the clusters, a `vp-fit` job with the cluster as its outcome to
 ask which variables separate them.
+
+**More.** The package site’s article on SID clustering steps through the
+distance, medoids and the choice of K on a worked example, and says how
+to read the elbow, the silhouette, the letters carried across K, the
+lineage table and a `REFERENCE` match:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
 
 This template is **in flight**: no study has yet run it end to end.
 
@@ -41,8 +47,8 @@ if (utils::packageVersion("cluster") < "2.1.8") {
   stop("This job needs cluster >= 2.1.8; ", utils::packageVersion("cluster"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # register_data() takes file = from 1.5.20 (built = before) and key_cols = from
@@ -74,7 +80,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -95,7 +101,7 @@ K_RANGE <- 2:6
 # clusters (vt) stops until K is set.
 K <- 3
 
-# Demo: letters pinned by hand, by solution and PAM cluster number, such as
+# Demo: letters pinned by hand, by solution and PAM cluster number. For example:
 #   OVERRIDES <- list(pm4 = c("1" = "B", "2" = "D", "3" = "C", "4" = "A"))
 # PAM numbers its clusters arbitrarily, so an override is a domain decision
 # written down (which cluster a paper calls A), not a fix. Read the cluster
@@ -116,9 +122,9 @@ OVERRIDES <- list()
 # It replaces OVERRIDES at K, so set one or the other. NULL matches nothing.
 REFERENCE <- NULL
 
-# Demo: optionally, groups made of clusters at K, such as
+# Demo: optionally, groups made of clusters at K, written as an extra column G<K>. For example:
 #   COLLAPSE <- list(Z = c("C", "D", "E"))
-# written as an extra column G<K>. Letters not named keep their own letter.
+# Letters not named keep their own letter.
 # NULL writes no group column. The letters are this render's: the lineage rule
 # chose them, so they need not be the clusters another analysis called C, D
 # and E. A COLLAPSE copied from one needs REFERENCE (or OVERRIDES at K) to
@@ -131,7 +137,7 @@ COLLAPSE <- NULL
 MIN_SIZE <- 20
 
 # Demo: optionally, a numeric column of the clustered data whose median orders
-# the clusters for reading, such as
+# the clusters for reading. For example:
 #   ORDER_BY <- "lv_width"
 # At each K the tables and figures list the clusters by their median of it,
 # smallest first, and the groups COLLAPSE makes likewise; the Sankey stacks
@@ -1084,9 +1090,9 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:23:00 EST |
-|  | Ended | 2026-12-16 11:23:08 EST |
-|  | Duration | 8 s |
+| Run | Started | 2026-12-18 15:22:55 EST |
+|  | Ended | 2026-12-18 15:23:00 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1097,14 +1103,14 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 |  | Template | sid.clusters |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-16 11:22:43 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-18 15:22:44 -0500, data built_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | cluster 2.1.8.3, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

@@ -84,5 +84,5 @@ and it records the job's provenance beside the report.
   pair is how it finds the file:
   `add_job("rfc.explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

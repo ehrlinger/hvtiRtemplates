@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:20
+2026-12-18 14:43
 
 An `ac` job is the first look at an outcome: the Kaplan-Meier life
 table, survival and patients at risk at the reporting horizons, the
@@ -13,6 +13,12 @@ model. Those are the survival curve, the cumulative-hazard views that
 suggest the phases an `hz` job fits, and a manuscript figure with the
 numbers at risk beneath it. The parametric fit is `hz`, and the figures
 that lay that fit over these estimates are `hp`.
+
+**More.** The package site’s article on the hazard templates steps
+through how the cumulative-hazard views suggest the phases an `hz` job
+fits, says what each section of this report shows, and lists the study
+choices:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 Code
 
@@ -26,8 +32,8 @@ if (utils::packageVersion("TemporalHazard") < "1.4.1") {
   stop("This job needs TemporalHazard >= 1.4.1 for hzr_kaplan(); ",
        utils::packageVersion("TemporalHazard"), " is installed.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_atrisk_compose() and hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_atrisk_compose() and hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
 }
 if (!requireNamespace("patchwork", quietly = TRUE)) {
@@ -57,8 +63,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -135,9 +141,17 @@ JOIN_KEY <- NULL
 # Demo: the follow-up time and its event indicator. The horizons in grid, PLOT_MAX,
 # RISK_TIMES and CI_TIMES below are all in TIME's units: years for iv_dead.
 TIME   <- "iv_dead"
-
 EVENT  <- "dead"
 # MIGRATE-END: ac-response
+
+# Optional: a case weight, NULL for none, such as "weight" in a cm-match set made
+# with ESTIMAND <- "ATM". Every patient then counts as its weight, censored or
+# not, as the SAS %KAPLAN jobs that set EVENT=dead*w and RCENSOR=(1-dead)*w
+# counted them; EVENT stays the 0/1 indicator. The limits keep %KAPLAN's
+# arithmetic on the weighted counts, which reads each weight as that many
+# patients: scaling every weight down widens them and up narrows them. The strata are not
+# tested: those tests count patients.
+CASE_WEIGHT <- NULL
 
 # MIGRATE-BEGIN: ac-strata
 # Demo: the stratification variables, or NULL for the whole cohort only. Each
@@ -350,7 +364,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -576,7 +590,8 @@ as_percent <- function(x) {
 }
 
 # A life table for print, each stratum's rows ending on a row that totals its
-# events, so the sum can be checked against the counts above. Only the events are
+# events, so the sum can be checked against the counts above; with CASE_WEIGHT the
+# total is of weighted events, labeled so, and cannot be. Only the events are
 # totalled: a total of n_censor would not match the censored count on a PEVENT=1
 # table, which leaves out patients censored after the last event. Cells become
 # text so the total row can say "Total"; kable() takes the "align" attribute.
@@ -597,7 +612,7 @@ with_event_totals <- function(x) {
     total <- shown[1, , drop = FALSE]
     total[] <- ""
     if ("stratum" %in% names(x)) total$stratum <- s
-    total$time <- "Total"
+    total$time <- if (is.null(CASE_WEIGHT)) "Total" else "Weighted total"
     total$n_event <- as.character(sum(x$n_event[by == s]))
     rbind(shown[by == s, , drop = FALSE], total)
   }))
@@ -615,18 +630,23 @@ Code
 # The life tables leave out a row missing its time or its event, so the counts here do too.
 # Numbers at risk are counted where the report states them as the deliverable, the horizon tables
 # and the figure's row. A life table's own rows are not: every table runs out to its last patient.
+# With CASE_WEIGHT they count the patients of positive weight, as the horizon table and the figure print them.
 .fu_rows <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
 .fu_end <- max(as.numeric(ac_data[[TIME]][.fu_rows]), 0)
 .at_risk <- function(strata, column) {
   .times <- sort(unique(c(grid, risk_times(if (is.null(PLOT_MAX)) .fu_end else PLOT_MAX))))
   hvtiRtemplates:::.identifiability_counts(
-    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+    hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = .times, strata_col = strata, weight_col = CASE_WEIGHT,
+                                  conf_level = CLEVEL)$n_risk,
     column, check = "at_risk"
   )
 }
+# The weighted note states how many patients a weight of 0 leaves out, a count as small as any other.
+.zero_w <- if (is.null(CASE_WEIGHT)) 0L else sum(ac_data[[CASE_WEIGHT]][.fu_rows] == 0)
 cat(hvtiRtemplates:::.identifiability_notice(do.call(rbind, c(
   list(hvtiRtemplates:::.identifiability_check(ac_data[.fu_rows, , drop = FALSE], STRATA, cells = STRATA, extremes = TIME,
                                                within = STRATA),
+       hvtiRtemplates:::.identifiability_counts(.zero_w, "patients with a weight of 0"),
        .at_risk(NULL, "all patients")),
   lapply(STRATA, function(v) .at_risk(v, v))
 ))))
@@ -653,9 +673,10 @@ publish it as it is, round or group it, or leave it out.
 Code
 
 ``` r
-km <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL)
+km <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, weight_col = CASE_WEIGHT, conf_level = CLEVEL)
 # hp reads the life table in TIME's own unit, whatever TIME_SCALE shows here.
-.km_read <- if (TIME_SCALE == 1) km else hvtiRtemplates::life_table(.d_read, TIME, EVENT, conf_level = CLEVEL)
+.km_read <- if (TIME_SCALE == 1) km else hvtiRtemplates::life_table(.d_read, TIME, EVENT,
+                                                                    weight_col = CASE_WEIGHT, conf_level = CLEVEL)
 ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
   list(overall = .km_read),
   data = .provenance_data,
@@ -665,11 +686,14 @@ ac_art <- hvtiRtemplates:::.attach_handoff_lineage(
   ),
   cohort = cc,
   # hp checks that ac and hz read the same rows with the same TIME and EVENT.
-  selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT))
+  # A weighted life table records its weight, so hp does not draw it over an unweighted model.
+  selection = c(attr(job_data$record, "selection"), list(time = TIME, event = EVENT),
+                if (!is.null(CASE_WEIGHT)) list(case_weight = CASE_WEIGHT))
 )
 saveRDS(ac_art, set_path("estimates", "ac.rds"))
 # The saved life table is always the event rows, the table hp draws over.
-.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(ac_data, TIME, EVENT, conf_level = CLEVEL, event_only = FALSE)
+.km_rows <- if (EVENT_ONLY) km else hvtiRtemplates::life_table(ac_data, TIME, EVENT,
+                                                               weight_col = CASE_WEIGHT, conf_level = CLEVEL, event_only = FALSE)
 .km_print <- with_event_totals(as_percent(.km_rows))
 knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
 ```
@@ -1113,6 +1137,21 @@ knitr::kable(.km_print, row.names = FALSE, align = attr(.km_print, "align"))
 
 Table 6: Overall life table
 
+Code
+
+``` r
+if (!is.null(CASE_WEIGHT)) {
+  .zero <- sum(ac_data[[CASE_WEIGHT]] == 0 & !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]]))
+  cat("Each patient is weighted by ", CASE_WEIGHT, ". In the life tables the numbers at risk, events and censorings ",
+      "are weighted sums, so each table's weighted total does not match the patient counts above. The numbers at ",
+      "risk at the horizons and under the figures count patients. The confidence limits read each weight as that ",
+      "many patients, as SAS's %KAPLAN did.",
+      if (.zero > 0) paste0(" The cohort and follow-up tables count every patient; the ", .zero, " with a weight of 0 ",
+                            "count for nothing, and the life tables, horizons, figures and Methods leave them out."),
+      "\n\n", sep = "")
+}
+```
+
 Survival at each horizon is the last estimate at or before it. The
 number at risk is the number of patients followed beyond the horizon,
 the count on the first row of a `PEVENT=0` life table after it: the
@@ -1123,7 +1162,7 @@ Code
 
 ``` r
 .horizons <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs,
-                                                      conf_level = CLEVEL))
+                                                      weight_col = CASE_WEIGHT, conf_level = CLEVEL))
 # Saved as a data frame for an ar analysis report; the report formats it.
 hvtiRtemplates:::.save_exhibit(as.data.frame(.horizons), "table", set_path("documents", "tbl-horizons.rds"))
 knitr::kable(.horizons, row.names = FALSE, digits = 4)
@@ -1168,7 +1207,7 @@ strata_fits <- list()
 .selection <- attr(job_data$record, "selection")
 hvtiRtemplates:::.refuse_display(STRATA, hvtiRtemplates:::.no_values(ac_data, .selection$id, .selection$key), "STRATA")
 for (v in STRATA) {
-  .lt <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL)
+  .lt <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, weight_col = CASE_WEIGHT, conf_level = CLEVEL)
   strata_fits[[v]] <- .lt
   .counts <- attr(.lt, "counts")
   .child(paste("tbl km counts", v), paste0("Patients, events and end of follow-up by ", v),
@@ -1179,10 +1218,13 @@ for (v in STRATA) {
            "knitr::kable(.dropped, row.names = FALSE)")
   }
   .at <- as_percent(hvtiRtemplates::life_table_at(ac_data, TIME, EVENT, times = grid, labels = labs, strata_col = v,
-                                                  conf_level = CLEVEL))
+                                                  weight_col = CASE_WEIGHT, conf_level = CLEVEL))
   .child(paste("tbl km horizons", v), paste0(.outcome, " (%) and patients at risk at the reporting horizons, by ", v),
          "knitr::kable(.at, row.names = FALSE, digits = 4)")
-  if (nrow(.counts) > 1L) {
+  if (nrow(.counts) > 1L && !is.null(CASE_WEIGHT)) {
+    cat("\n\nThe ", v, " strata are not tested: the log-rank, Wilcoxon and -2Log(LR) tests count patients, ",
+        "and these are weighted by ", CASE_WEIGHT, ".\n\n", sep = "")
+  } else if (nrow(.counts) > 1L) {
     .tests <- hvtiRtemplates::life_table_tests(ac_data, TIME, EVENT, strata_col = v)
     # P values print with no leading zero (.039, <.001), as the journals print them.
     .tests$p_value <- hvtiRtemplates:::.format_p(.tests$p_value)
@@ -1190,7 +1232,8 @@ for (v in STRATA) {
            "knitr::kable(.tests, row.names = FALSE, digits = 4)")
   }
   .rows <- .lt
-  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v, conf_level = CLEVEL, event_only = FALSE)
+  if (!EVENT_ONLY) .rows <- hvtiRtemplates::life_table(ac_data, TIME, EVENT, strata_col = v,
+                                                       weight_col = CASE_WEIGHT, conf_level = CLEVEL, event_only = FALSE)
   .rows <- with_event_totals(as_percent(.rows))
   .child(paste("tbl km life table", v), paste0("Life table by ", v),
          "knitr::kable(.rows, row.names = FALSE, align = attr(.rows, \"align\"))")
@@ -2247,10 +2290,10 @@ variable.
 Each figure below is drawn from the life tables above, so it shows
 exactly the patients they count. The first page is for reading, not for
 publication: the survival curve and four views of the cumulative hazard.
-A straight line in a view says the hazard has that shape there; a bend
-between an early and a late stretch is where an `hz` job’s early and
-late phases meet. The last figure is the manuscript copy, in the house
-theme with the numbers at risk, and is saved to `graphs/`.
+Read the bends in the views for where an `hz` job’s early and late
+phases meet; the method article explains the views. The last figure is
+the manuscript copy, in the house theme with the numbers at risk, and is
+saved to `graphs/`.
 
 Code
 
@@ -2464,22 +2507,42 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
     .levels <- attr(strata_fits[[strata]], "counts")$stratum
     .values <- unique(as.character(dd[[strata]]))
     if (is.null(.levels) || !all(.values[!is.na(.values)] %in% as.character(.levels))) {
-      .levels <- attr(hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata, conf_level = CLEVEL), "counts")$stratum
+      .levels <- attr(hvtiRtemplates::life_table(data, TIME, EVENT, strata_col = strata,
+                                                 weight_col = CASE_WEIGHT, conf_level = CLEVEL), "counts")$stratum
     }
     dd[[strata]] <- factor(as.character(dd[[strata]]), levels = .levels)
   }
   at <- risk_times(plot_max)
   ticks <- axis_times(plot_max)
-  # The numbers at risk are the tables' own, counted after each time, so the
-  # figure and the tables agree where a patient is followed to exactly that time.
-  risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata, conf_level = CLEVEL)
+  # The numbers at risk are the horizon table's own, patients counted after each time, so the figure
+  # and that table agree where a patient is followed to exactly that time. Weighted, the life tables'
+  # n_risk is a weighted sum and differs.
+  risk <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = at, strata_col = strata,
+                                        weight_col = CASE_WEIGHT, conf_level = CLEVEL)
   risk <- data.frame(strata = if (is.null(strata)) "All" else factor(risk$stratum, levels = levels(dd[[strata]])),
                      report_time = risk$time, n.risk = risk$n_risk)
   # The at-risk rows name the strata as the curves do.
   .lab <- if (!is.null(strata)) .strata_display(strata, levels(dd[[strata]]))
   if (!is.null(strata)) levels(risk$strata) <- unname(.lab$levels)
   hv <- hvtiPlotR::hv_survival(dd, time_col = TIME, event_col = EVENT, group_col = strata,
-                               conf_level = CLEVEL, report_times = at)
+                               weights_col = CASE_WEIGHT, conf_level = CLEVEL, report_times = at)
+  # Weighted, hv_survival() draws robust limits; the band takes the tables' own, %KAPLAN's, so the
+  # figure and the tables agree. Its rows are survfit()'s times on the same data, matched by stratum.
+  if (!is.null(CASE_WEIGHT)) {
+    .lt <- hvtiRtemplates::life_table(dd, TIME, EVENT, strata_col = strata, weight_col = CASE_WEIGHT,
+                                      conf_level = CLEVEL, event_only = FALSE)
+    .key <- function(s, t) paste(if (is.null(strata)) "All" else as.character(s), sprintf("%.15g", t))
+    .m <- match(.key(hv$data$strata, hv$data$time), .key(.lt$stratum, .lt$time))
+    if (anyNA(.m[hv$data$time > 0])) stop("km_figure(): the weighted band does not line up with the life table.", call. = FALSE)
+    # The curve's start, time 0 at survival 1, is before any event, so its limits are [1, 1]. The life table's
+    # time-0 row is after an event at time 0, and only the curve's time-0 event row takes its limits.
+    .start <- hv$data$time == 0 & hv$data$surv == 1
+    .has <- !is.na(.m) & !.start
+    hv$data$lower[.has] <- .lt$cl_lower[.m[.has]]
+    hv$data$upper[.has] <- .lt$cl_upper[.m[.has]]
+    hv$data$lower[.start] <- 1
+    hv$data$upper[.start] <- 1
+  }
   # The logit limits are undefined where survival reaches zero, and the band would
   # warn and drop that row; zero is known there, so the band closes on it.
   .zero <- hv$data$surv == 0
@@ -2569,7 +2632,8 @@ km_figure <- function(strata = NULL, data = ac_data, complement = COMPLEMENT, y_
   # bar and the table row for its time give the same limits.
   bars <- CI_TIMES[CI_TIMES <= plot_max]
   if (length(bars)) {
-    ci <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = bars, strata_col = strata, conf_level = CLEVEL)
+    ci <- hvtiRtemplates::life_table_at(data, TIME, EVENT, times = bars, strata_col = strata,
+                                        weight_col = CASE_WEIGHT, conf_level = CLEVEL)
     ci <- ci[!is.na(ci$cl_lower), , drop = FALSE]
     ci$strata <- if (is.null(strata)) rep("All", nrow(ci)) else factor(ci$stratum, levels = levels(dd[[strata]]))
     # The time asked for, which sets the bars' width below.
@@ -2677,7 +2741,8 @@ explore_check <- function(data, by = NULL) {
   .times <- sort(unique(c(grid, risk_times(plot_max))))
   .at_risk <- function(strata, column) {
     hvtiRtemplates:::.identifiability_counts(
-      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, conf_level = CLEVEL)$n_risk,
+      hvtiRtemplates::life_table_at(data, TIME, EVENT, times = .times, strata_col = strata, weight_col = CASE_WEIGHT,
+                                    conf_level = CLEVEL)$n_risk,
       column, check = "at_risk"
     )
   }
@@ -2799,7 +2864,8 @@ Code
 # The identifiability notice for the curve above, then its horizons, read from the same life table.
 cat(.note)
 knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+                                                      strata_col = .by,
+                                                      weight_col = CASE_WEIGHT, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 Code
@@ -2821,7 +2887,8 @@ Code
 # The identifiability notice for the curve above, then its horizons, read from the same life table.
 cat(.note)
 knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+                                                      strata_col = .by,
+                                                      weight_col = CASE_WEIGHT, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 Code
@@ -2843,7 +2910,8 @@ Code
 # The identifiability notice for the curve above, then its horizons, read from the same life table.
 cat(.note)
 knitr::kable(as_percent(hvtiRtemplates::life_table_at(.x, TIME, EVENT, times = grid, labels = labs,
-                                                      strata_col = .by, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
+                                                      strata_col = .by,
+                                                      weight_col = CASE_WEIGHT, conf_level = CLEVEL)), row.names = FALSE, digits = 4)
 ```
 
 Code
@@ -2854,12 +2922,17 @@ Code
 # Reword it here when the template's method changes, not in each study.
 # Counted over the rows analyzed: a row missing its time or event is not.
 .analyzed <- !is.na(ac_data[[TIME]]) & !is.na(ac_data[[EVENT]])
+# Weighted, a patient of weight zero counts for nothing, as in the life tables.
+if (!is.null(CASE_WEIGHT)) .analyzed <- .analyzed & ac_data[[CASE_WEIGHT]] > 0
 .n <- sum(.analyzed)
 .events <- sum(as.numeric(ac_data[[EVENT]][.analyzed]) == 1)
 hvtiRtemplates:::.save_exhibit(list(n = .n, events = .events), "value", set_path("estimates", "ac-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
-  "%s was estimated by the Kaplan-Meier method, with %s%% confidence limits, from %d patients with %d events.",
-  .outcome, format(round(100 * CLEVEL, 1)), .n, .events
+  "%s was estimated by the Kaplan-Meier method%s, with %s%% confidence limits, from %d patients with %d events.",
+  .outcome,
+  if (is.null(CASE_WEIGHT)) "" else sprintf(", each patient weighted by %s (the limits read each weight as that many patients)",
+                                            CASE_WEIGHT),
+  format(round(100 * CLEVEL, 1)), .n, .events
 ))
 ```
 
@@ -2867,9 +2940,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:20:15 EST |
-|  | Ended | 2026-12-16 10:20:26 EST |
-|  | Duration | 11 s |
+| Run | Started | 2026-12-18 14:43:48 EST |
+|  | Ended | 2026-12-18 14:43:54 EST |
+|  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2879,9 +2952,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | ac |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

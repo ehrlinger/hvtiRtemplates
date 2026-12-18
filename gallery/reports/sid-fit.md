@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:22
+2026-12-18 15:22
 
 This job builds the dissimilarity that `sid-clusters` turns into
 clusters. SID clustering (Mantero and Ishwaran, 2021) is unsupervised:
@@ -19,6 +19,12 @@ are mostly missing and fills the rest with one imputation, unless the
 data arrive complete. The imputed values stay inside this job. Whatever
 describes the clusters later reads the study data, so it describes what
 was measured, not what was imputed.
+
+**More.** The package site’s article on SID clustering steps through
+shared terminal nodes, the distance they give and medoids on a worked
+example, and says what each section of this report shows, including how
+to read the imputation agreement table:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-sid.html>
 
 This template is **in flight**: no study has yet run it end to end.
 
@@ -68,8 +74,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -246,7 +252,7 @@ cat("Patients with every clustering variable missing, dropped:", sum(.empty), "\
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -513,9 +519,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:22:43 EST |
-|  | Ended | 2026-12-16 11:22:50 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-18 15:22:44 EST |
+|  | Ended | 2026-12-18 15:22:49 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -523,9 +529,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Template | sid.fit |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

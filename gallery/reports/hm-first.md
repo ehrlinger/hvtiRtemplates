@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:23
+2026-12-18 14:45
 
 An `hm` job builds the risk-factor model **on top of** the shape
 parameters the `hz` job fitted. The shapes are not re-derived here; they
@@ -17,6 +17,11 @@ fixed only at a canonical value: `nu` or `m` at -1, 0 or 1, `eta` at 1.
 This job holds each shape at the estimate `hz` reached, whatever number
 that is, and spends its fits on the covariates: which transform of each
 candidate enters, and whether it is significant.
+
+**More.** The package site’s article on the hazard templates says what
+each section of this report shows, why the fit has two stages, and how
+to read the calibration:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 ⚠️ **Before you render this job, run its selection runner.** `add_job()`
 wrote `hm.<subject>.<type>.runner.R` beside this file. The order is:
@@ -112,7 +117,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -154,7 +159,6 @@ IMPUTED <- "imputed_mi"
 # Demo: SAS job and macro holding covariate blocks. NULL for a study with no
 # SAS job, which then lists COVARIATES per phase in the edit-covariates chunk.
 SAS_JOB   <- c("analyses", "hm.dead.sas")
-
 SAS_MACRO <- "^\\s*%macro\\s+model\\s*;"
 # MIGRATE-END: hm-sas
 
@@ -170,9 +174,7 @@ SHAPE_PARAMS <- c("early.log_mu", "early.log_t_half", "early.nu", "early.m",
 # MIGRATE-BEGIN: hm-selection
 # Demo: selection settings from the SAS job.
 SLENTRY   <- 0.1     # SAS sle=
-
 SLSTAY    <- 0.07    # SAS sls=
-
 MAX_STEPS <- 50      # SAS maxsteps=
 # MIGRATE-END: hm-selection
 
@@ -273,7 +275,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261216.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261218.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -457,21 +459,14 @@ lists came from
 ### What these columns are, before they become covariates
 
 `vars.sas`, called as `%vars(missing=1, impute=1)`, fills a column’s
-missing values with the column mean and adds a paired `ms_*` flag
-marking the rows it filled. In R the `mi` job does the same in
-`imputed_mean`, with an `ms_*` column beside each variable it filled.
-Those `ms_*` flags are themselves covariates here. It also means a
-yes/no variable can show a third value: 0, 1, or the mean. One real
-column reads `0.714`, the share of the cohort with hypertension, not any
-one patient’s status. That is expected, not a data error.
+missing values with the column mean and adds a paired `ms_*` flag; the
+`mi` job does the same in `imputed_mean`. The `ms_*` flags are
+covariates here, and a yes/no column can read `0.714`, the cohort’s
+share, where a value was filled. That is expected, not a data error.
 
-What changes in R is how these columns are read. In SAS they are numbers
-and enter the model as numbers. R can read them as factors instead, and
-it treats a factor as a set of categories (R calls this dummy-coding).
-That turns “this value was imputed” into its own category with its own
-coefficient, which is a different model from the SAS one, and nothing in
-the output would say so. The chunk below converts the model’s columns
-back to plain numbers, so the fit matches the SAS job.
+**A factor here is a different model from the SAS one, silently.** R
+would make “imputed” a category of its own, so the chunk below converts
+the model’s columns back to numbers, as SAS enters them.
 
 Code
 
@@ -550,14 +545,13 @@ if (nrow(collinear)) {
 
 Table 5: Candidate pairs at \|r\| \>= 0.90, in three tiers
 
-An exact `complement` is a coding duplicate and one of the pair should
-simply not be a candidate. A high correlation between genuinely
-different measurements is a judgment call about what the model can
-identify — make it here, not after reading a coefficient. The `tier`
-says how close a pair is. At 0.99 or more the two are one variable as
-far as the model can tell. Below that the model can fit both, but the
-data say little about how to divide the effect between them, and a
-selection that keeps few covariates is the case where that matters most.
+An exact `complement` is a coding duplicate: drop one of the pair as a
+candidate. For a high correlation between different measurements, decide
+here, not after reading a coefficient. The `tier` says how close a pair
+is; at 0.99 or more the two are one variable as far as the model can
+tell. Below that the model can fit both, but the data say little about
+how to divide the effect between them, and a selection that keeps few
+covariates is where that matters most.
 
 ## Phases
 
@@ -668,7 +662,8 @@ with_covariates <- function(phases) {
   phases
 }
 
-# Demo: conserve = FALSE if the SAS final model carries `noconserve`.
+# Demo: conserve = FALSE fits without conservation of events, as a SAS final model
+# with `noconserve` does. Set it TRUE in both if the SAS final model conserves events.
 ctl1 <- list(n_starts = 5, maxit = 2000, conserve = FALSE)
 ctl2 <- list(n_starts = 1, maxit = 5000, conserve = FALSE)
 ph1 <- with_covariates(make_phases(TRUE))
@@ -818,13 +813,10 @@ reported <- stage1   # Demo: stage2 if the table above favors it; the final pass
 The final pass fits the model once to each copy in `IMPUTED`, the data
 an `mi` job filled M times, and pools the fits by Rubin’s rules. It is
 one model in every copy: the stage `reported` names above, started from
-that stage’s estimates. Stage 1 holds the shapes at the `hz` values, so
-only covariates and each phase’s mu are pooled; stage 2 frees the
-shapes, and they are pooled too. Only the covariates’ filled values
-differ between the copies, so the spread of an estimate across them is
-the uncertainty the filling adds, and the pooled standard error carries
-it. With `IMPUTED <- NULL` nothing is pooled, this section is empty, and
-the reported stage fit is the final model.
+that stage’s estimates. Stage 1 pools only the covariates and each
+phase’s mu; stage 2 pools the shapes too. With `IMPUTED <- NULL` nothing
+is pooled, this section is empty, and the reported stage fit is the
+final model.
 
 Each copy must be `hz`’s cohort as `hz` read it: the same patients and
 outcome, made from the same registered datasets, and with every value
@@ -838,10 +830,8 @@ follows: the estimates, the calibration, and the `hm.rds` the `hs` jobs
 read. The stage fits above are on the data `hz` fitted and serve as the
 starting point.
 
-`fmi`, the fraction of missing information, is the share of a
-parameter’s variance that the filling contributes. A large one is an
-estimate the imputation moves; read it beside the per-imputation table,
-where that movement shows.
+A large `fmi`, the fraction of missing information, is an estimate the
+imputation moves; read it beside the per-imputation table.
 
 Code
 
@@ -961,23 +951,17 @@ if (length(.no_se)) {
 
 ### Model Specifications
 
-The model as PROC HAZARD’s listing states it before the final fit, one
-row per shape and rate of each phase, laid out as the `hz` job’s table
-of the same name. `Specified` is the `hz` estimate this job takes, and
-`Used` the value the reported fit is started from, with a `*` where the
-two differ. Stage 1 is given no start: its shapes are held at the `hz`
-estimates, and TemporalHazard starts each rate at 0.1, so the rates
-carry a `*`. Stage 2 starts from stage 1’s estimates. The final pass
-refits the stage it pools on each imputation from that stage’s
-estimates, and `Used` shows them. `Estimated?` is `No` for a shape the
-reported fit holds at its `hz` value, as SAS’s
-`fixthalf fixnu fixm fixeta` do; each phase’s rate is always estimated.
-With `conserve = TRUE` in the fit’s control, Conservation of Events also
-rescales the rates inside the fit, which TemporalHazard does not report,
-so `Used` is the start before that, without the `#` SAS adds. Of
-`n_starts` restarts, `Used` is the first, the one not perturbed. The
-covariates are not listed here: they appear, each in its phase, in the
-Parameter Estimate Summary below.
+The model as PROC HAZARD’s listing states it before the final fit, laid
+out as the `hz` job’s table of the same name. `Specified` is the `hz`
+estimate this job takes, and `Used` the value the reported fit starts
+from, with a `*` where the two differ. Stage 1’s rates start at 0.1, so
+they carry a `*`; stage 2 starts from stage 1, and the final pass from
+the stage it pools. `Estimated?` is `No` for a shape held at its `hz`
+value, as SAS’s `fixthalf fixnu fixm fixeta` do. With `conserve = TRUE`,
+`Used` is the start before conservation rescales the rates, without the
+`#` SAS adds. Of `n_starts` restarts, `Used` is the first, the one not
+perturbed. The covariates appear in the Parameter Estimate Summary
+below.
 
 Code
 
@@ -1084,14 +1068,12 @@ checked against the SAS one, parameter by parameter.
 
 One row per estimated parameter, each phase’s shapes and rate first,
 then its covariates. A shape or rate is named by its theta, as in the
-Model Specifications above, so `E0` is the logarithm of the early
-phase’s rate `MUE` and `L4` of the late phase’s `ETA`; a covariate by
-its column, with the column’s label where the data has one. `Estimate`
-and `Std error` are on that fitted scale, `Z` is their ratio, and
-`Prob>|Z|` its two-sided Wald P value. For a covariate that tests its
-coefficient against zero. For a shape on a log scale it asks whether the
-size of the shape differs from 1, and says whether the data determine
-it. A shape held at the `hz` estimate is not estimated and does not
+Model Specifications above (`E0` is the log of `MUE`, `L4` of `ETA`); a
+covariate by its column and label. `Estimate` and `Std error` are on the
+fitted scale, and `Prob>|Z|` is the two-sided Wald P value. For a
+covariate that tests its coefficient against zero. **For a shape on a
+log scale it tests the shape’s size against 1**, so read it for whether
+the data determine the shape. A shape held at the `hz` estimate does not
 appear.
 
 Code
@@ -2140,9 +2122,9 @@ if (PASS == "final") {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:22:41 EST |
-|  | Ended | 2026-12-16 10:23:15 EST |
-|  | Duration | 34 s |
+| Run | Started | 2026-12-18 14:45:22 EST |
+|  | Ended | 2026-12-18 14:45:43 EST |
+|  | Duration | 22 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2150,15 +2132,15 @@ if (PASS == "final") {
 |  | Template | hm |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-16 10:20:50 -0500, data imputed_mean_20261216.parquet |
-|  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded, data imputed_mean_20261216.parquet |
+| Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered 2026-12-18 14:44:08 -0500, data imputed_mean_20261218.parquet |
+|  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded, data imputed_mean_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, numDeriv 2016.8-1.1, hvtiPlotR 2.8.29 |

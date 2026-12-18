@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:41
+2026-12-18 14:57
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -18,6 +18,11 @@ SENSITIVITY is on, how much the fit moves with the learning rate and the
 size of the trees. It saves the fit for the `nb-boostmtree_explain` job
 in the same set, which reports importance, partial effects and patients’
 trajectories and never fits.
+
+**More.** The package site’s article on boosted multivariate trees steps
+through residuals, small steps and the stopping point with a worked
+example, and says what to look for in each section of this report:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html>
 
 Code
 
@@ -77,8 +82,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `echo` `echo_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -146,7 +151,8 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# Missing predictors. By default this job fills them once, before the fit, with
+# How missing predictors are filled. With IMPUTATION NULL, the default, this job
+# fills them once, before the fit, with
 # randomForestSRC::impute() on one row per patient (the row boostmtree uses),
 # seeded by SEED, and reports how many it filled. Left to the fit instead, each
 # tree would impute them at random and every prediction, partial effect and
@@ -201,8 +207,8 @@ PREDICTORS <- NULL
 # FACTORS is a different fit, so it is part of the cache key.
 FACTORS <- NULL
 
-# Demo: the learning rate and the most boosting iterations. NU is the main
-# lever: fix it, and let cross-validation choose how many of the M iterations to
+# Demo: the most boosting iterations, M, and the learning rate, NU. NU is the
+# main lever: fix it, and let cross-validation choose how many of the M iterations to
 # use (Best M, reported below). 0.05 is the reference; 0.01 suits small or
 # noisy data, and needs about five times the M. M is a ceiling: the fit stops
 # using iterations at Best M, but every one up to M is paid for. boostmtree's own
@@ -271,7 +277,7 @@ SEED <- 2026
 # model, so K_SHADOW is part of the cache key.
 K_SHADOW <- 5
 
-# Demo: extra fits, each grown like the fit above under seed SEED + i and cached
+# Demo: extra fits, each grown like the main fit under seed SEED + i and cached
 # on its own. Each costs one full fit. Refitting is how the job catches an
 # importance verdict that moves between seeds: in a 50-seed simulation
 # some predictors cleared the noise band in 14 to 46% of runs, and a refit moved
@@ -449,7 +455,7 @@ if (length(.fill)) {
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261216.parquet) |
+| Source              | dataset `echo` (echo_20261218.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -608,8 +614,9 @@ Table 2: The fit
 Code
 
 ``` r
-# A continuous or binary fit has one response component; an ordinal or nominal
-# fit has one per level after the first, each with its own cross-validated best
+# A continuous or binary fit has one response component; a nominal fit has one
+# per level after the first, and an ordinal fit one per threshold between
+# levels, each with its own cross-validated best
 # M and error path (fit$err.rate is then a list). Read the error at the best M
 # from the standardized l2 column, the scale gg_boost_error() plots.
 .err <- if (is.matrix(fit$err.rate)) list(fit$err.rate) else fit$err.rate
@@ -659,7 +666,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 85 | 0.9101509 | 36 to 200 | 0.9188802 |
+| l2 | lvef | 106 | 0.9086539 | 36 to 200 | 0.9177042 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -723,7 +730,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/b958866b87d9601e26ad2d29b91c231e.png)
+![](assets/e7d15c85c4145edee85a729c3069bffa.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -740,7 +747,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/eac52392234f52c6d5665d0fd716ee15.png)
+![](assets/8075c187f703af55cf8b3ce7213db5db.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -757,7 +764,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/4b029024047d0ec1b162ac8a631bafc2.png)
+![](assets/4f44fef70b9191de68a2d6541ebc168d.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -860,7 +867,7 @@ knitr::kable(data.frame(package = names(.versions), version = unname(.versions))
 |:----------------|:--------|
 | boostmtree      | 2.0.15  |
 | randomForestSRC | 3.10.0  |
-| ggBoostedTrees  | 0.10.5  |
+| ggBoostedTrees  | 0.10.6  |
 
 Table 4: Package versions the fit was grown with
 
@@ -888,9 +895,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:40:03 EST |
-|  | Ended | 2026-12-16 10:41:37 EST |
-|  | Duration | 1 min 34 s |
+| Run | Started | 2026-12-18 14:56:50 EST |
+|  | Ended | 2026-12-18 14:57:48 EST |
+|  | Duration | 58 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -898,9 +905,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Template | nb.boostmtree_fit |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `echo` | Version file | echo_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `echo` | Version file | echo_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | echo.rds |
 |  | Rows kept | 1,180 rows on 300 patients |
 |  | WHERE | none |
@@ -908,4 +915,4 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33 |
+|  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.6, hvtiRutilities 1.5.33 |

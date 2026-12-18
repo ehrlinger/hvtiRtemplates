@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:31
+2026-12-18 14:50
 
 This job **does not fit the final model**. It screens, and its ranking
 goes back to `hm`, which fits the multivariable model. The order is
@@ -86,7 +86,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -386,7 +386,7 @@ provenance
     7                                                                      800
     8                                                                        8
     9                                                                        0
-    10                                                                     0.5
+    10                                                                     0.3
     11                                                           version:1.4.2
     12 sha256:9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e
     13                                               4 distinct (listed below)
@@ -1021,9 +1021,9 @@ saveRDS(ranking, ranking_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:31:01 EST |
-|  | Ended | 2026-12-16 10:31:04 EST |
-|  | Duration | 3 s |
+| Run | Started | 2026-12-18 14:50:27 EST |
+|  | Ended | 2026-12-18 14:50:28 EST |
+|  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1031,9 +1031,9 @@ saveRDS(ranking, ranking_file)
 |  | Template | bh |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1041,9 +1041,9 @@ saveRDS(ranking, ranking_file)
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
 |  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded |
-|  | Handoff | `dead-hz/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261216.parquet |
-|  | Handoff | `dead-hz/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261216.parquet |
-|  | Handoff | `dead-hz/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261216.parquet |
-|  | Handoff | `dead-hz/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261216.parquet |
+|  | Handoff | `dead-hz/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
+|  | Handoff | `dead-hz/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
+|  | Handoff | `dead-hz/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
+|  | Handoff | `dead-hz/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.33, ggplot2 4.0.3 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:43
+2026-12-18 14:59
 
 Explains the forest the `rfs-fit` job in this set saved: which
 predictors drive it, and how.
@@ -15,6 +15,11 @@ describe that saved forest and no other. Each expensive step is cached
 on its own: changing how many variables get dependence plots recomputes
 the partials and nothing else. For a variable screen and VarPro
 partials, use the `vp-fit` and `vp-explain` jobs.
+
+**More.** The package site’s article on random forests steps through
+out-of-bag error and importance with a worked example, and gives the
+order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
 
 Code
 
@@ -45,8 +50,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the red and blue its captions name and hv_group_palette(); ",
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the red and blue its captions name and hv_group_palette(); ",
        utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
@@ -80,7 +85,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -102,7 +107,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 4
 
-# Demo: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# Demo: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # Demo: survival horizons for the partial plots, in the units of the fit job's
@@ -262,12 +268,10 @@ data.frame(variable = ranked,
 Table 2: VIMP (anti-split importance) and minimal depth of each
 predictor, in order of importance
 
-**A VIMP of 0 or below is expected for noise when events are few.** VIMP
-is how much the forest’s error grows when a predictor is scrambled. For
-a predictor the forest does not use, that change is chance, so at 60 or
-150 deaths it lands at 0, or below it about as often as above. Read such
-a value as “no evidence of an effect”, and set `BANDS_B` above 0 for
-`subsample()` intervals before ranking the predictors near the bottom.
+**A VIMP of 0 or below is expected for noise when events are few.** Read
+such a value as “no evidence of an effect”, and set `BANDS_B` above 0
+for `subsample()` intervals before ranking the predictors near the
+bottom. The method article explains how anti-split VIMP is computed.
 
 Code
 
@@ -357,7 +361,7 @@ Code
 
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/0dab0497f2cf1ba1475b405b149fdf4b.png)
+![](assets/eea1f083e9810d8b3b0b8fc10a3b83a0.png)
 
 Figure 2: Predicted survival against each selected predictor, as
 observed, one panel per predictor and follow-up time. Points are
@@ -424,7 +428,7 @@ Code
 .fig
 ```
 
-![](assets/70a3de75f18b872ae24f85e443eee219.png)
+![](assets/4d1c36c9408d616b47e2d5fb1f7812f6.png)
 
 Figure 4: Partial dependence of the forest’s prediction on each selected
 predictor, one panel per predictor. Lines trace the predicted survival
@@ -436,9 +440,9 @@ each level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:43:41 EST |
-|  | Ended | 2026-12-16 10:43:50 EST |
-|  | Duration | 10 s |
+| Run | Started | 2026-12-18 14:59:28 EST |
+|  | Ended | 2026-12-18 14:59:35 EST |
+|  | Duration | 8 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -446,13 +450,13 @@ each level of a categorical one.
 |  | Template | rfs.explain |
 |  | Subject | dead |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-12-16 10:43:03 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-12-18 14:58:54 -0500, data built_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

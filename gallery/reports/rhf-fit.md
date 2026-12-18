@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:21
+2026-12-18 15:22
 
 Gallery job on the synthetic intervals: the hazard of the simulated
 event, from one time-varying marker (xtd) and three baseline markers.
@@ -49,8 +49,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root is the nearest directory above this file holding _study.yml,
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `intervals` `intervals_20261216.parquet`, dated
-2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `intervals` `intervals_20261218.parquet`, dated
+2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -152,7 +152,7 @@ NTREE <- 300
 SEED  <- 2026
 
 # Demo: the number of terminal nodes in each tree. NULL chooses it by
-# out-of-bag risk with tune.treesize.rhf(), and the figure below shows the
+# out-of-bag risk with tune.treesize.rhf(), and the report plots the
 # search. Tree size is the setting a hazard forest is most sensitive to, which
 # is why this template tunes it by default, where `rfs-fit` tunes its leaf size
 # only on request; a number skips the search, which is slow on a large study.
@@ -264,7 +264,7 @@ if (length(.chr)) {
 
 | Data                |                                                  |
 |:--------------------|:-------------------------------------------------|
-| Source              | dataset `intervals` (intervals_20261216.parquet) |
+| Source              | dataset `intervals` (intervals_20261218.parquet) |
 | Rows read           | 471                                              |
 | ID                  | `patient_id`                                     |
 | Identifiers dropped | none                                             |
@@ -535,9 +535,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:21:49 EST |
-|  | Ended | 2026-12-16 11:21:55 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-18 15:22:12 EST |
+|  | Ended | 2026-12-18 15:22:15 EST |
+|  | Duration | 3 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -545,9 +545,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Template | rhf.fit |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `intervals` | Version file | intervals_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `intervals` | Version file | intervals_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | intervals.rds |
 |  | Rows kept | 471 rows on 150 patients |
 |  | WHERE | none |
@@ -555,4 +555,4 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

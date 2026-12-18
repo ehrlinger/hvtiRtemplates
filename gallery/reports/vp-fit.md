@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:46
+2026-12-18 15:01
 
 Gallery job on the synthetic cohort: a VarPro screen of survival after
 operation (iv_dead, dead) on the nine preoperative predictors rfs-fit
@@ -15,18 +15,18 @@ what it could and could not tell. It needs only the data and an outcome:
 VarPro grows its own forests, and no other job in the set has to run
 first.
 
-The report answers three questions VarPro’s own importance plot cannot.
-**Was each variable tested?** VarPro’s importance z is zero for a
-variable tested in fewer than about one tree in ten, so z = 0 means
-*untested*, not unimportant. **Does it beat noise?** Permuted copies of
-real candidates are added before the fit, and a variable is selected
-only when it beats every tested copy of its own kind. **Does the
-selection hold?** The screen is refitted on subsamples of the patients
-and the share of refits selecting each variable is reported.
+The report answers three questions VarPro’s own importance plot cannot:
+**was each variable tested**, **does it beat noise**, and **does the
+selection hold** across refits on subsamples of the patients.
 
 The selected set is saved for a later model job. `vp-explain` in this
 set draws VarPro’s partial dependence for it, and `vp-individual` its
 patient-level gradients.
+
+**More.** The package site’s article on VarPro steps through rules,
+release and the noise bar with a worked example, and gives the order to
+read the reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
 
 This template is **in flight**: it is built from one study’s screen, and
 a second study running it through to its stability section is what moves
@@ -104,8 +104,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -164,12 +164,10 @@ JOIN_VARS <- NULL
 REDUCE <- NULL
 JOIN_KEY <- NULL
 
-# Demo: the outcome, named one of two ways.
-#   A survival screen names TIME and EVENT (coded 1 = event, 0 = censored)
-#   and leaves RESPONSE NULL.
-#   A classification or regression screen sets TIME and EVENT to NULL and
-#   names RESPONSE. A factor, text or 0/1 column screens as classification;
-#   any other number as regression.
+# Demo: the outcome. A survival screen names TIME and EVENT (coded 1 = event,
+# 0 = censored) and leaves RESPONSE NULL; a classification or regression
+# screen sets TIME and EVENT to NULL and names RESPONSE. A factor, text or 0/1
+# column screens as classification; any other number as regression.
 TIME     <- "iv_dead"
 EVENT    <- "dead"
 RESPONSE <- NULL
@@ -265,8 +263,9 @@ NVAR <- 30
 # REPEATS times one fit.
 REPEATS <- 5
 SUBSAMPLE <- 0.632
-# Demo: the selection handed to vp-explain and vp-individual. With REPEATS above 0
-# it is every candidate selected in at least SELECT_SHARE of the refits that
+# Demo: the share of the refits that must select a variable for it to be handed
+# to vp-explain and vp-individual. With REPEATS above 0 the selection handed on
+# is every candidate selected in at least SELECT_SHARE of the refits that
 # tested it. A variable tested in fewer than MIN_TESTED_SHARE of the refits is
 # not examined, so it is neither handed on nor rejected. A single fit's bar is
 # the best of a few noise columns, so on a small cohort it moves from one noise
@@ -399,7 +398,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -496,11 +495,9 @@ Table 2: Patients supplied, missing values, and patients used
 Code
 
 ``` r
-# Each noise column is a permuted copy of a real candidate: it keeps that
-# candidate's values and loses any link to the outcome, so whatever importance
-# it earns is what chance alone earns. Half the copies come from categorical
-# candidates and half from continuous ones, as far as each kind allows,
-# because a variable is judged against noise of its own kind.
+# Each noise column is a permuted copy of a real candidate, half from
+# categorical candidates and half from continuous ones as far as each kind
+# allows, because a variable is judged against noise of its own kind.
 #
 # The kind rule is varpro_coverage()'s: a factor, text or logical column, or a
 # number with at most 5 distinct values, is categorical.
@@ -578,16 +575,9 @@ Code
 
 ``` r
 # The selection rule. A real variable is selected when it is tested and its z
-# beats every TESTED noise column of its kind. varPro's own cutoff (z > 0.79)
-# does not carry from one fit to another, because z shrinks as more variables
-# share each tree; noise in the same fit shrinks with it.
-#
-# The categorical bar needs care. Categorical noise is rarely tested, and when
-# it is it almost always scores z = 0 (in the repeats of the screen behind this template: none
-# tested in 20 of 40, all zero in 18). A bar of 0 lets any tested categorical
-# variable through, so a categorical bar of 0, or one with no categorical
-# noise tested, is replaced by the continuous bar. The continuous bar is the
-# stricter one, since continuous noise picks up split-point bias, so the rule
+# beats every TESTED noise column of its kind. A categorical bar of 0, or one
+# with no categorical noise tested, is replaced by the continuous bar, the
+# stricter one since continuous noise picks up split-point bias, so the rule
 # errs toward missing a real categorical effect rather than admitting a false
 # one. A continuous bar is never borrowed: when no continuous noise sets a bar
 # above 0, no continuous variable is selected, because nothing calibrates it.
@@ -687,13 +677,12 @@ fit <- cache_fit(
 
 ## Coverage
 
-Every candidate, and whether VarPro could test it. A variable is
-**eligible** when VarPro built release rules for it; one that is not was
-cut by the split weights or `NVAR` before any rule was built. It is
-**tested** when it was scored in at least `TRIM` of the trees, a factor
-by its best single level; below that its z is 0 by construction, which
-is no evidence of no effect. It is **selected** when it is tested and
-its z beats the bar named in the last columns.
+Every candidate, its VarPro importance z, and whether VarPro could test
+it. **Eligible**: VarPro built release rules for it; one that is not was
+cut by the split weights or `NVAR` before any rule was built.
+**Tested**: scored in at least `TRIM` of the trees, a factor by its best
+single level; below that its z is 0, which is no evidence of no effect.
+**Selected**: tested, and its z beats the bar named in the last columns.
 
 Code
 
@@ -848,15 +837,12 @@ selected; gray boxes did not.
 
 ## Stability
 
-The screen refitted `REPEATS` times, each on a subsample of the patients
-drawn without replacement and with a fresh noise draw. A variable
-selected in most refits holds up; one selected once in a while is the
-screen’s own noise. A refit that did not test a variable says nothing
-about it, so the share is taken over the refits that did test it. When
-`SELECT_SHARE` is set, the variables selected in at least that share of
-those refits are the set this job hands on, in place of the full fit’s.
-A variable tested in fewer than `MIN_TESTED_SHARE` of the refits has too
-few votes to count either way, so it is listed apart as not examined.
+The screen refitted `REPEATS` times on subsamples of the patients, each
+with fresh noise. A variable selected in most of the refits that tested
+it holds up; one selected once in a while is the screen’s own noise.
+When `SELECT_SHARE` is set, the variables selected in at least that
+share are the set this job hands on. A variable tested in fewer than
+`MIN_TESTED_SHARE` of the refits is listed apart as not examined.
 
 Code
 
@@ -944,34 +930,24 @@ values were imputed once by random forest (`randomForestSRC::impute()`,
 250 trees) from the other predictors, never from the outcome, before the
 noise columns were added and before the stability refits drew their
 patients. A predictor missing in more than `MAX_MISSING` of the patients
-is refused, not filled. Patients missing the outcome were excluded. With
-`"na.omit"`, every patient missing a predictor was excluded instead. The
-table of missing values above gives the counts either way.
+is refused. With `"na.omit"`, every patient missing a predictor was
+excluded. Patients missing the outcome were excluded either way, and the
+table of missing values above gives the counts.
 
-**Untested is not unimportant.** VarPro scores a variable by a trimmed
-mean of its importance in each tree, and a tree with no usable rule for
-the variable counts as zero. A variable tested in fewer than `TRIM` of
-the trees therefore scores exactly 0. A variable that is not eligible
-was never tested at all. Neither is evidence of no effect; the variable
-was not examined. Read z beside coverage: a z of 0 with low coverage
-means untested.
+**Untested is not unimportant.** A variable tested in fewer than `TRIM`
+of the trees scores exactly 0, and one that is not eligible was never
+tested. Neither is evidence of no effect. Read z beside coverage: a z of
+0 with low coverage means untested.
 
-**Tested is not the same as detectable.** With few events, a real effect
-can be tested and still score z of about 0. In a simulation with 60
-events in 1,900 patients, a binary predictor present in 10% of them,
-with a hazard ratio of 2.7, was tested in about 8% of trees with every
-candidate tried at each split and in 12% to 25% with 6 tried, and scored
-z below 0.3 in every such fit. Before reading a z of 0 for a rare binary
-predictor as no effect, count the events among the patients who have it:
-a handful of events cannot move a forest.
+**Tested is not the same as detectable.** With few events a real effect
+can be tested and still score z near 0. Before reading a z of 0 for a
+rare binary predictor as no effect, count the events among the patients
+who have it.
 
 **A stand-in scores like the real thing.** A variable correlated with a
-true signal shares its splits and earns importance it would not have on
-its own. In the same simulation, a noise variable correlated 0.7 with a
-signal scored z above 0 in 15 of 16 fits, and above the signal itself in
-2. The noise columns here are permuted, so they cannot catch this; check
-the correlations among the selected set before naming one of them the
-cause.
+true signal can earn its importance, and permuted noise cannot catch
+this. Check the correlations among the selected set before naming one of
+them the cause.
 
 **Selected means it beat chance in this fit.** The bar is the best score
 any tested noise column of the same kind reached. A categorical variable
@@ -979,19 +955,15 @@ is held to the continuous bar whenever categorical noise sets no bar of
 its own, which makes the rule strict for categorical variables.
 
 **This is a screen, not a selection.** It keeps everything it could not
-rule out, and its settings matter. The default here is the exploration
-setting: no guided split weights, so every candidate gets rules, and
-`MTRY` lowered so binary candidates are split. The parsimonious screen,
-varPro’s own defaults, lets guided split weights and `NVAR` decide which
-variables are examined at all. A selection would also need the two
-settings, the stability above, and ideally cross-validation to agree.
-Read the stability table before the coverage table: a variable selected
-in the full fit but rarely in the refits is a weak candidate, and by
-default it is not handed on. A variable the refits did not examine is
-listed separately: that is no evidence either way, not a rejection. The
-refits each see `SUBSAMPLE` of the patients, so they have less power
-than the full fit; a share near `SELECT_SHARE` is a vote on the edge,
-not a failure.
+rule out, and its settings matter: the default is the exploration
+setting, and the parsimonious one examines fewer variables. A selection
+would also need the two settings, the stability above, and ideally
+cross-validation to agree. Read the stability table before the coverage
+table: a variable selected in the full fit but rarely in the refits is a
+weak candidate, and by default it is not handed on. A variable the
+refits did not examine is no evidence either way, not a rejection. The
+refits each see `SUBSAMPLE` of the patients, so a share near
+`SELECT_SHARE` is a vote on the edge, not a failure.
 
 Code
 
@@ -1022,9 +994,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:45:05 EST |
-|  | Ended | 2026-12-16 10:46:41 EST |
-|  | Duration | 1 min 36 s |
+| Run | Started | 2026-12-18 15:00:38 EST |
+|  | Ended | 2026-12-18 15:01:44 EST |
+|  | Duration | 1 min 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1032,9 +1004,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 |  | Template | vp.fit |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1042,4 +1014,4 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, randomForestSRC 3.10.0 |

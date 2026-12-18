@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:21
+2026-12-18 15:22
 
 Gallery job on the synthetic cohort: how the nine preoperative
 predictors the rf fits grow on depend on each other, with no outcome
@@ -16,13 +16,16 @@ grows a forest on the variables alone, and each variable’s release rules
 ask which other variables separate the patients a rule picks out. No
 other job in the set has to run first.
 
-The job takes three steps. **The forest:** `uvarpro()` on the variables
-and on permuted noise copies of them. **The matrix:**
-`get.beta.entropy()` fits a lasso for every released variable, and its
-coefficients say how strongly each other variable separates that
-variable’s contrast. **The graph:** an edge is drawn only where that
-strength beats the largest any noise column reached, and the whole thing
-is refitted on subsamples to show which edges hold.
+The job grows the forest on the variables and permuted noise copies of
+them, builds a dependence matrix from its rules, and draws an edge only
+where a strength beats the largest any noise column reached; refits on
+subsamples show which edges hold. The method article explains how the
+matrix is built.
+
+**More.** The package site’s article on VarPro steps through rules,
+release and the noise bar with a worked example, and explains what this
+report’s matrix and edges show:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html>
 
 This template is **in flight**: it is built from one study’s dependence
 analysis, and a second study running it through to its stability section
@@ -92,8 +95,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -304,7 +307,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -390,11 +393,9 @@ Table 2: Patients supplied, missing values, and patients used
 
 ## Noise
 
-Each noise column is a permuted copy of a real variable. It keeps that
-variable’s values and loses every link to the other columns, not only to
-an outcome, so whatever dependence it shows is what chance alone shows.
-The largest weight any noise column reaches is the bar a real edge must
-clear.
+Each noise column is a permuted copy of a real variable, so whatever
+dependence it shows is chance. The largest weight any noise column
+reaches is the bar a real edge must clear.
 
 Code
 
@@ -595,10 +596,9 @@ beta_raw <- cache_fit("vp-dependence-beta", get.beta.entropy(fit, pre.filter = F
 ## Coverage
 
 A variable is **examined** when the forest built at least one release
-rule for it. One that was not examined has no contrast of its own in the
-matrix below, so no edge leaves it, and that is because it was not
-looked at, not because it is independent. It is still a predictor in
-every other variable’s lasso, so edges into it can still appear.
+rule for it. No edge leaves a variable that was not examined, because it
+was not looked at, not because it is independent; edges into it can
+still appear.
 
 Code
 
@@ -651,10 +651,10 @@ if (!is.null(MAX_UNTESTED) && length(.not_examined) > MIN_UNTESTED &&
 
 ## The dependence matrix
 
-Each row of the matrix is a variable VarPro released: its rules pick out
-a group of patients, and the lasso asks which other variables separate
-that group from the rest. Each entry is how strongly the column’s
-variable does.
+Each row of the matrix is a variable VarPro released: each of its rules
+picks out a group of patients and a near-miss set, and a lasso per rule
+asks which other variables separate the two. Each entry is how strongly
+the column’s variable does, averaged over the rules.
 
 Code
 
@@ -755,16 +755,12 @@ together. Outcome columns, if any, are outlined.
 
 ## Stability
 
-The graph refitted `REPEATS` times, each on a subsample of the patients
-drawn without replacement and with a fresh noise draw, and each judged
-against its own noise bar. An edge’s share is over the refits that
-examined the variable the edge leaves, the count beside it: a refit that
-examined it and drew no edge counts against the edge, and one that built
-no rule for it never looked, so it does not count. The share is NA when
-no refit examined that variable. A variable’s share in the signal set is
-counted the same way, over the refits that examined it. An edge drawn in
-most refits holds up; one drawn once in a while is the forest’s own
-noise.
+The graph refitted `REPEATS` times on subsamples of the patients, each
+with fresh noise and judged against its own bar. An edge’s share is over
+the refits that examined the variable the edge leaves, the count beside
+it, and is NA when none did; a variable’s share in the signal set is
+counted the same way. An edge drawn in most refits holds up; one drawn
+once in a while is the forest’s own noise.
 
 Code
 
@@ -870,36 +866,31 @@ the variables were imputed once by random forest
 (`randomForestSRC::impute()`, 250 trees) from the other variables, never
 from `OUTCOME`, before the noise columns were added and before the
 stability refits drew their patients. A variable missing in more than
-`MAX_MISSING` of the patients is refused, not filled. Patients missing
-`OUTCOME`, when it is set, were excluded. With `"na.omit"`, every
-patient missing a variable was excluded instead. The table of missing
-values above gives the counts either way.
+`MAX_MISSING` of the patients is refused. With `"na.omit"`, every
+patient missing a variable was excluded. Patients missing `OUTCOME`,
+when it is set, were excluded either way, and the table of missing
+values above gives the counts.
 
-**An edge is dependence in the data, not a cause.** It says that one
-variable helps tell apart the patients another variable’s rules pick
-out. Its arrow reads “the variable at the head helps separate the
-contrast of the variable at the tail”, which is a statement about how
-the data are arranged, not about which variable acts on which.
+**An edge is dependence in the data, not a cause.** Its arrow reads “the
+variable at the head helps separate the contrast of the variable at the
+tail”: a statement about how the data are arranged, not about which
+variable acts on which.
 
 **A variable the forest did not examine is not an independent one.** It
-has no rule of its own, so no edge leaves it in the graph: an edge it
-lacks is missing because it was not looked at, not because the variable
-is independent. Edges into it can still appear, because it is a
-predictor in every other variable’s lasso. The coverage table says which
-variables those are, and the render stops when their share passes
-`MAX_UNTESTED` and their count passes `MIN_UNTESTED`, unless
-`MAX_UNTESTED` is `NULL`.
+has no rule of its own, so no edge leaves it, though edges into it can
+still appear. The coverage table says which variables those are, and the
+render stops when their share passes `MAX_UNTESTED` and their count
+passes `MIN_UNTESTED`, unless `MAX_UNTESTED` is `NULL`.
 
 **A variable with no edge is not an independent one.** A variable with
 no edge at the bar has no link strong enough to beat the noise in this
 forest. It may still depend on others more weakly, and the heatmap shows
 every pair at any strength.
 
-**The bar is chance, measured in this fit.** It is the largest weight a
-permuted copy reached, so it moves with the data and the settings in a
-way varPro’s fixed 0.25 does not. Read the stability tables before the
-graph: an edge drawn in the full fit but rarely in the refits is a weak
-one.
+**The bar is chance, measured in this fit.** It moves with the data and
+the settings, as varPro’s fixed 0.25 does not. Read the stability tables
+before the graph: an edge drawn in the full fit but rarely in the refits
+is a weak one.
 
 **An outcome among the variables is shared structure.** When `OUTCOME`
 is set, an edge to an outcome column says that variable and the outcome
@@ -924,9 +915,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:48:36 EST |
-|  | Ended | 2026-12-16 11:21:34 EST |
-|  | Duration | 32 min 58 s |
+| Run | Started | 2026-12-18 15:03:22 EST |
+|  | Ended | 2026-12-18 15:22:03 EST |
+|  | Duration | 18 min 42 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -934,9 +925,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Template | vp.dependence |
 |  | Subject | preop |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -944,4 +935,4 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Manifest | current |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | varPro 3.4.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, ggraph 2.2.2, randomForestSRC 3.10.0 |
+|  | Packages | varPro 3.4.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, ggraph 2.2.2, randomForestSRC 3.10.0 |

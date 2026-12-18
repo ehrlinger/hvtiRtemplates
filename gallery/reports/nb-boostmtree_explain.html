@@ -2236,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:42</p>
+      <p class="date">2026-12-18 14:58</p>
     </div>
   </div>
   
@@ -2248,12 +2248,14 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: nb.boostmtree_explain 1.7.6 sha256:ef0e5ce73504cd2aec970855aa38372c4d58363245a1f1d405c138491815ada4 -->
+<!-- hvtiRtemplates: nb.boostmtree_explain 1.7.7 sha256:d0001e71dddafa430e9e2975156be88be62e0c71d4ed3e36b6991a6935e3c216 -->
+<!-- hvtiRtemplates-install: unknown -->
 <p>Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV ejection fraction.</p>
 <!--
      question the importance and effect plots are meant to answer. -->
 <p>Explains the fit the <code>nb-boostmtree_fit</code> job in this set saved.</p>
 <p>An <code>nb-boostmtree_explain</code> job never fits. It reads <code>nb-boostmtree_fit.rds</code>, which the fit job writes, and reports variable importance over repeated runs, partial effects over time and a sample of patients’ fitted trajectories, all of that saved fit and no other. Each importance run is cached on its own, so raising N_VIMP pays only for the new runs.</p>
+<p><strong>More.</strong> The package site’s article on boosted multivariate trees explains the shadow noise band and what a share of runs means, and gives the order to read the fit and explain reports in: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html</a></p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2329,7 +2331,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2586,7 +2588,7 @@ Table 1: The data the fit job read
 <div id="fig-importance" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/92c7feb2756a8bbc5aa898af8d65448a.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/1ef51911c298517ec28ebe00f035a9c7.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Importance of each predictor’s main effect and of its interaction with time, one panel for each. With shadow covariates, each box spans the 25th to 75th percentile of a predictor’s margin over its own run’s noise band across runs, the whiskers the 15th to 85th, each point is one run, the label k/N counts the runs in which it cleared the band, and the vertical line marks zero. Without shadows, horizontal dark gray bars give one run’s importance.
@@ -2667,12 +2669,12 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: left;">age</td>
 <td style="text-align: left;">main</td>
 <td style="text-align: left;">response</td>
-<td style="text-align: right;">2</td>
+<td style="text-align: right;">5</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">0.2</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">-0.002</td>
-<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">0.005</td>
+<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">0.004</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">female</td>
@@ -2682,8 +2684,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.015</td>
+<td style="text-align: right;">-0.009</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">bmi</td>
@@ -2692,9 +2694,9 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
-<td style="text-align: right;">-0.003</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.003</td>
+<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.015</td>
+<td style="text-align: right;">-0.009</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
@@ -2704,8 +2706,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">1.0</td>
 <td style="text-align: right;">0.043</td>
-<td style="text-align: right;">0.040</td>
-<td style="text-align: right;">0.046</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.039</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">hx_dm</td>
@@ -2715,30 +2717,30 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.014</td>
+<td style="text-align: right;">-0.008</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">nyha_pr</td>
 <td style="text-align: left;">main</td>
 <td style="text-align: left;">response</td>
-<td style="text-align: right;">0</td>
+<td style="text-align: right;">7</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">0.0</td>
-<td style="text-align: right;">-0.009</td>
-<td style="text-align: right;">-0.012</td>
-<td style="text-align: right;">-0.007</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">0.012</td>
+<td style="text-align: right;">-0.001</td>
+<td style="text-align: right;">0.008</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">age</td>
 <td style="text-align: left;">interaction</td>
 <td style="text-align: left;">response</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">10</td>
-<td style="text-align: right;">1.0</td>
-<td style="text-align: right;">0.006</td>
-<td style="text-align: right;">0.004</td>
-<td style="text-align: right;">0.007</td>
+<td style="text-align: right;">0.1</td>
+<td style="text-align: right;">0.005</td>
+<td style="text-align: right;">-0.011</td>
+<td style="text-align: right;">0.000</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">female</td>
@@ -2748,8 +2750,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.019</td>
+<td style="text-align: right;">-0.010</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">bmi</td>
@@ -2759,8 +2761,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.019</td>
+<td style="text-align: right;">-0.009</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
@@ -2769,9 +2771,9 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">1.0</td>
-<td style="text-align: right;">0.027</td>
-<td style="text-align: right;">0.024</td>
-<td style="text-align: right;">0.028</td>
+<td style="text-align: right;">0.031</td>
+<td style="text-align: right;">0.014</td>
+<td style="text-align: right;">0.026</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">hx_dm</td>
@@ -2781,19 +2783,19 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.005</td>
-<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.019</td>
+<td style="text-align: right;">-0.009</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">nyha_pr</td>
 <td style="text-align: left;">interaction</td>
 <td style="text-align: left;">response</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">10</td>
-<td style="text-align: right;">1.0</td>
-<td style="text-align: right;">0.009</td>
-<td style="text-align: right;">0.005</td>
-<td style="text-align: right;">0.009</td>
+<td style="text-align: right;">0.2</td>
+<td style="text-align: right;">0.004</td>
+<td style="text-align: right;">-0.012</td>
+<td style="text-align: right;">-0.003</td>
 </tr>
 </tbody>
 </table>
@@ -2931,7 +2933,7 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <div id="fig-effects-continuous-1" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-effects-continuous-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/0eb664bc7c3b9dacb75d2f5ebbae6479.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/5b74460ca942c48ba4bfb48c3f7b06e1.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-effects-continuous-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 1 of 2: hx_chf, nyha_pr, age, bmi.
@@ -2949,10 +2951,10 @@ Figure 2: Partial effects over follow-up, continuous predictors, one panel per 
 <div id="fig-effects-continuous-2" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-effects-continuous-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/aa5449770af0b37d7b3be2904b34ebcc.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/a59d657dd5e740fe23ade74c27477c08.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-effects-continuous-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 3: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 2 of 2: hx_dm, female.
+Figure 3: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 2 of 2: female, hx_dm.
 </figcaption>
 </figure>
 </div>
@@ -3006,7 +3008,7 @@ Figure 3: Partial effects over follow-up, continuous predictors, one panel per 
 <div id="fig-traces" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-traces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/6999160d9f58da7c9a451953459ee579.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/51933b0d69481bc1250d35050505caa7.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-traces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mean fitted value over time. Thin translucent black lines trace each sampled patient’s fitted values, translucent black circles their observed values, and the thick black line the cohort’s mean fitted value within ten time bins.
@@ -3035,17 +3037,17 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:41:48 EST</td>
+<td style="text-align: left;">2026-12-18 14:57:54 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:42:54 EST</td>
+<td style="text-align: left;">2026-12-18 14:58:48 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">1 min 7 s</td>
+<td style="text-align: left;">54 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3085,17 +3087,17 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>echo</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">echo_20261216.parquet</td>
+<td style="text-align: left;">echo_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3115,7 +3117,7 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>lvef-boost/nb-boostmtree_fit.rds</code> (fit), rendered 2026-12-16 10:40:03 -0500, data echo_20261216.parquet</td>
+<td style="text-align: left;"><code>lvef-boost/nb-boostmtree_fit.rds</code> (fit), rendered 2026-12-18 14:56:50 -0500, data echo_20261218.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -3130,12 +3132,12 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33</td>
+<td style="text-align: left;">boostmtree 2.0.15, ggBoostedTrees 0.10.6, hvtiRutilities 1.5.33</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"nb.boostmtree_explain.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:42:54","job":"nb.boostmtree_explain.lvef.boost","rendered":"2026-12-16T15:42:54Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.5","source":null},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261216.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-16T15:39:54Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[{"path":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","role":"fit","bytes":15869673,"mtime":"2026-12-16T15:41:37Z","sha256":"b384ba164d34a622bdc94e8cdac155ef1d4b22b07067a5f0f3efeeebfe7a207c"}],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none","n_vimp":10,"n_runs":10},"cohort":{"n_patients":300,"n_visits":1180},"source_sha256":"4d76ae24abfee2e23ab423ab591cd0605955d01c4cb42849a50e6ce3498dc341","run":{"start":"2026-12-16T10:41:48-0500","end":"2026-12-16T10:42:54-0500","time_zone":"EST","duration_seconds":66.6,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_explain.lvef.boost.qmd","template":"nb.boostmtree_explain","prefix":"nb","qualifier":"boostmtree_explain","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"echo","version_file":"echo_20261216.parquet","registered":"2026-12-16","source_file":"echo.rds","sha256":"96a19e865571","manifest":"current"}],"upstream":[{"file":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","set":"lvef-boost","role":"fit","rendered_at":"2026-12-16T10:40:03-0500","dataset_version":"echo_20261216.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.5","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"nb.boostmtree_explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:41:48"}},"source":"30_analyses/nb.boostmtree_explain.lvef.boost.qmd",".hvti_render_id":"7f4d63add9d1f37e09c8f7994faa5afc55f992a01229bb1d55b483316c314c05",".hvti_source_sha256":"4d76ae24abfee2e23ab423ab591cd0605955d01c4cb42849a50e6ce3498dc341"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"nb.boostmtree_explain.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:58:48","job":"nb.boostmtree_explain.lvef.boost","rendered":"2026-12-18T19:58:48Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.6","source":null},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261218.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-18T19:43:27Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[{"path":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","role":"fit","bytes":15709146,"mtime":"2026-12-18T19:57:48Z","sha256":"5e2a0d2276304059c02df6cda2c8212e1f051e5d3bee9861e016f53fed1ebbdc"}],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none","n_vimp":10,"n_runs":10},"cohort":{"n_patients":300,"n_visits":1180},"source_sha256":"08e617f0dddfe337052e73463f98cef467381fff209735af1e6a3d02a8fb7e81","run":{"start":"2026-12-18T14:57:54-0500","end":"2026-12-18T14:58:48-0500","time_zone":"EST","duration_seconds":54.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_explain.lvef.boost.qmd","template":"nb.boostmtree_explain","prefix":"nb","qualifier":"boostmtree_explain","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"echo","version_file":"echo_20261218.parquet","registered":"2026-12-18","source_file":"echo.rds","sha256":"96a19e865571","manifest":"current"}],"upstream":[{"file":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","set":"lvef-boost","role":"fit","rendered_at":"2026-12-18T14:56:50-0500","dataset_version":"echo_20261218.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.6","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"nb.boostmtree_explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:57:54"}},"source":"30_analyses/nb.boostmtree_explain.lvef.boost.qmd",".hvti_render_id":"efc1bed6513a764dd87bbdfca45bd8fc210bd2f3cfba5b59f7c6640c324c8b2d",".hvti_source_sha256":"08e617f0dddfe337052e73463f98cef467381fff209735af1e6a3d02a8fb7e81"}</script>
 </section>
 
 </main>

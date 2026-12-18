@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:44
+2026-12-18 15:00
 
 Explains the forest the `rfr-fit` job in this set saved: which
 predictors drive it, and how.
@@ -15,6 +15,11 @@ describe that saved forest and no other. Each expensive step is cached
 on its own: changing how many variables get dependence plots recomputes
 the partials and nothing else. For a variable screen and VarPro
 partials, use the `vp-fit` and `vp-explain` jobs.
+
+**More.** The package site’s article on random forests steps through
+out-of-bag error and importance with a worked example, and gives the
+order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
 
 Code
 
@@ -74,7 +79,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -96,7 +101,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 4
 
-# Demo: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# Demo: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # Demo: seed for VIMP and the partials. It is part of every cache key.
@@ -368,7 +374,7 @@ Code
 .fig
 ```
 
-![](assets/77dc9ba7936e9ab40dc32056c172a0f9.png)
+![](assets/7cc57b2818505a6f6b09377d14563305.png)
 
 Figure 3: Partial dependence of the forest’s prediction on each selected
 predictor, one panel per predictor. Black solid lines trace the partial
@@ -379,9 +385,9 @@ level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:44:52 EST |
-|  | Ended | 2026-12-16 10:44:58 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-18 15:00:25 EST |
+|  | Ended | 2026-12-18 15:00:30 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -389,13 +395,13 @@ level of a categorical one.
 |  | Template | rfr.explain |
 |  | Subject | los |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `los-rf/rfr.rds` (forest), rendered 2026-12-16 10:44:29 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `los-rf/rfr.rds` (forest), rendered 2026-12-18 15:00:08 -0500, data built_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33 |

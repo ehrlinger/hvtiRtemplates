@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:34
+2026-12-18 14:52
 
 Code
 
@@ -27,7 +27,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Question
 
@@ -100,8 +100,8 @@ As in Item 1.
 
 | Group           | Item           | Value                   |
 |:----------------|:---------------|:------------------------|
-| Run             | Started        | 2026-12-16 10:34:07 EST |
-|                 | Ended          | 2026-12-16 10:34:08 EST |
+| Run             | Started        | 2026-12-18 14:52:37 EST |
+|                 | Ended          | 2026-12-18 14:52:37 EST |
 |                 | Duration       | 0 s                     |
 |                 | Status         | final                   |
 |                 | Rendered by    | gallery                 |
@@ -110,6 +110,6 @@ As in Item 1.
 |                 | Template       | ar                      |
 |                 | Subject        | dead                    |
 |                 | Type           | question                |
-|                 | hvtiRtemplates | 1.7.6                   |
+|                 | hvtiRtemplates | 1.7.7                   |
 | Reproducibility | renv           | not active              |
 |                 | Packages       | hvtiRutilities 1.5.33   |

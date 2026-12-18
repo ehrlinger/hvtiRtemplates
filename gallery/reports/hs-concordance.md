@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:35
+2026-12-18 14:53
 
 An `hs-concordance` job predicts **every patient through every treatment
 group’s model**. Each group’s risk-factor model was fitted by its own
@@ -32,6 +32,11 @@ follow-up, the one-sample log-rank test. That is the p-value no pair of
 curves gives. With a single model it is the whole job: a cohort scored
 through a model fitted on another cohort, `GROUP` left `NULL`, and the
 decision section deleted.
+
+**More.** The package site’s article on the hazard templates says what
+each section of the `hs` reports shows, and when the observed against
+expected test can be read:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-hazard.html>
 
 The design, with the three studies it was drawn from and the failures
 each guard below exists for, is in
@@ -69,8 +74,8 @@ set_path <- .job$set_path
 # The figures draw with hvtiPlotR. Checked here, before any model is read, so a
 # missing package stops the render at once rather than after the predictions.
 if (!requireNamespace("hvtiPlotR", quietly = TRUE)) stop("This job needs hvtiPlotR for its figures.", call. = FALSE)
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for hv_group_palette(); ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # Saves a figure as <name>.png and .pdf in this set's graphs/ folder,
@@ -85,8 +90,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261216.parquet`, dated 2026-12-16 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.6
+**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -253,7 +258,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261216.parquet) |
+| Source              | dataset `built` (built_20261218.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -626,50 +631,35 @@ Table 5: Predicted survival at 5, by model and treatment received
 
 ## Observed against expected
 
-Two curves give no p-value. This section gives one: for each model and
-each group received, the **deaths observed** against the **deaths the
-model expects** for those same patients, each followed for as long as
-they actually were. A patient’s expected deaths are the model’s
-cumulative hazard at that patient’s own follow-up, and the group’s are
-their sum, E. The ratio O/E, its exact Poisson interval and the
-chi-squared test of O against E are the one-sample log-rank test
-(Breslow 1975; Finkelstein, Muzikansky and Schoenfeld 2003).
+For each model and each group received, the **deaths observed**, O,
+against the **deaths the model expects**, E, the sum of each patient’s
+cumulative hazard at their own follow-up: O/E, its exact Poisson
+interval and the one-sample log-rank test (Breslow 1975; Finkelstein,
+Muzikansky and Schoenfeld 2003). The method article says when the test
+can be read.
 
 Five things to say beside the result:
 
 - **A test needs a model fitted on other patients, and only you can
-  confirm that.** O and E are never independent: both run over each
-  patient’s own follow-up, which ends at their death when there is one.
-  The test rests instead on O - E against a fixed reference, and a model
-  estimated from the same deaths it is tested against is not fixed: it
-  has learned those deaths, E is pulled toward O, the fit looks better
-  than it is, and the p-value has no valid reference distribution. No
-  saved model carries a patient identifier, so this job cannot prove
-  which patients fitted it. A cell therefore gets an interval and a
+  confirm that.** A model fitted on the same deaths has learned them,
+  and its p-value has no valid reference. A cell gets an interval and a
   p-value only when its model is named in `INDEPENDENT`, your statement
   from the study’s own records that the patients who fitted it are not
   this group’s, AND no row of the group matches a row of the model’s
-  fitted data. Every other cell shows O, E and O/E as a description,
-  with no inference, and says why.
+  fitted data; every other cell shows O, E and O/E, with no inference,
+  and says why.
 - **Matching rows are a warning, not an identification.** `in_fit`
-  counts the group’s rows whose covariates, follow-up and event equal a
-  row the model was fitted on. Two patients can share those values, and
-  a re-extracted dataset can differ in a decimal, so a match is a reason
-  to withhold the test, never proof of who the patients are, and no
+  counts rows equal to a fitted row; a match withholds the test, and no
   match is no proof of independence.
 - **The model’s own uncertainty is not in the test.** E is treated as
-  fixed even for an independent model. When it was fitted on a cohort
-  much larger than this one that is a small omission; with cohorts of
-  similar size the p-value is optimistic. Adding it waits on
-  TemporalHazard#731.
+  fixed, so with cohorts of similar size the p-value is optimistic.
+  Adding it waits on TemporalHazard#731.
 - **Follow-up stops at `TAU`.** Past the last time a model has data for,
   its expectation is its parametric form running on, so deaths and
   expectations are both counted to `TAU` and no further, and the figures
   stop there too.
-- **A large p-value is not evidence of agreement.** The test asks
-  whether the deaths depart from the model’s expectation by more than
-  chance allows. It does not measure agreement. A small group, or one
-  with few deaths, rarely rejects even a poorly calibrated model, so
+- **A large p-value is not evidence of agreement.** A small group, or
+  one with few deaths, rarely rejects even a poorly calibrated model:
   read O/E and its interval for how close the model is, and a
   nonsignificant result only as no detected departure.
 
@@ -768,12 +758,12 @@ predicted survival, over a grid to `TAU`, set against the Kaplan-Meier
 estimate of the same patients, with the test above in each panel’s
 title. The band around the average curve is the one `BAND` names, and
 its label says what it is: neither choice is the confidence interval of
-the mean curve, which waits on TemporalHazard#731. The average of the
-patients’ limits is not a bound on that interval either: the limits are
-formed on the logit scale, and averaging them after transforming back
-can fall inside the mean curve’s own interval. ⚠️ With `limits_mean` the
-patients’ limits are `CLEVEL`’s **68%**; the Kaplan-Meier band is
-**95%**. Both curves stop at `TAU`, where the test stops counting.
+the mean curve, which waits on TemporalHazard#731, nor a bound on it:
+the limits are formed on the logit scale, and averaging them after
+transforming back can fall inside the mean curve’s own interval. ⚠️ With
+`limits_mean` the patients’ limits are `CLEVEL`’s **68%**; the
+Kaplan-Meier band is **95%**. Both curves stop at `TAU`, where the test
+stops counting.
 
 Code
 
@@ -1071,9 +1061,9 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:35:48 EST |
-|  | Ended | 2026-12-16 10:35:55 EST |
-|  | Duration | 7 s |
+| Run | Started | 2026-12-18 14:53:47 EST |
+|  | Ended | 2026-12-18 14:53:53 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1081,17 +1071,17 @@ saveRDS(art, set_path("estimates", "hs-concordance.rds"))
 |  | Template | hs.concordance |
 |  | Subject | dead |
 |  | Type | approach |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | Rows kept | 725 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Upstream | Handoff | `dead-surgical/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-16 10:34:47 -0500, data built_20261216.parquet |
+|  | Handoff | `dead-surgical/hm.rds` (hazard-regression-model), rendered 2026-12-18 14:53:05 -0500, data built_20261218.parquet |
 |  | Handoff | `dead-transcatheter/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-16 10:35:28 -0500, data built_20261216.parquet |
+|  | Handoff | `dead-transcatheter/hm.rds` (hazard-regression-model), rendered 2026-12-18 14:53:34 -0500, data built_20261218.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

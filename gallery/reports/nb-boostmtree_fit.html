@@ -2236,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-16 10:41</p>
+      <p class="date">2026-12-18 14:57</p>
     </div>
   </div>
   
@@ -2248,12 +2248,14 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: nb.boostmtree_fit 1.7.6 sha256:da2af301fa80dad5881615f103b165beaf71a7b3d9fc67ca7e780ec565b6f609 -->
+<!-- hvtiRtemplates: nb.boostmtree_fit 1.7.7 sha256:ac8a2a935f823efb0d9509c5e9dfb17977610b136672558b66e0ab6140928788 -->
+<!-- hvtiRtemplates-install: unknown -->
 <p>Gallery job on the synthetic echo series: LV ejection fraction over follow-up (iv_echo), six baseline predictors, with five shadow copies of each.</p>
 <!--
      say which response, visit time and predictors it used.
      Replace this comment with that text. -->
 <p>An <code>nb-boostmtree_fit</code> job fits boosted multivariate trees to a response measured repeatedly over follow-up, one row per visit, and reports how well it fits: the cross-validated error path, the fitted rho, phi and lambda, and observed against fitted values over time, and, when SENSITIVITY is on, how much the fit moves with the learning rate and the size of the trees. It saves the fit for the <code>nb-boostmtree_explain</code> job in the same set, which reports importance, partial effects and patients’ trajectories and never fits.</p>
+<p><strong>More.</strong> The package site’s article on boosted multivariate trees steps through residuals, small steps and the stopping point with a worked example, and says what to look for in each section of this report: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-nb.html</a></p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2331,7 +2333,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>echo</code> <code>echo_20261216.parquet</code>, dated 2026-12-16 · rendered by gallery on gallery · hvtiRtemplates 1.7.6</p>
+<p><strong>final</strong> · data <code>echo</code> <code>echo_20261218.parquet</code>, dated 2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
 </div>
 </div>
 </div>
@@ -2400,149 +2402,150 @@ vertical-align: -.125em;
 <span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a>REDUCE <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
 <span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a>JOIN_KEY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
 <span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># Missing predictors. By default this job fills them once, before the fit, with</span></span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># randomForestSRC::impute() on one row per patient (the row boostmtree uses),</span></span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># seeded by SEED, and reports how many it filled. Left to the fit instead, each</span></span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># tree would impute them at random and every prediction, partial effect and</span></span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># importance run would impute again, so a patient&#39;s fitted trajectory would</span></span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># change between calls. The imputation uses the predictors only, not the</span></span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># response, which pulls their associations with it toward zero.</span></span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># EDIT, opt in to multiple imputation: render 00_datasets/mi.qmd (METHOD &quot;rf&quot;</span></span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># or &quot;mice&quot;; it lets the outcome inform the draws), then set DATASET &lt;-</span></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;imputed_mi&quot; with the visits in JOIN, IMPUTATION &lt;- &quot;.imp&quot;, and the completed</span></span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># dataset to fit in IMPUTATION_USE. One completed dataset is fitted; fits are</span></span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a><span class="co"># not pooled across imputations. Any predictor mi.qmd left missing is filled</span></span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># as above.</span></span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>IMPUTATION <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>IMPUTATION_USE <span class="ot">&lt;-</span> <span class="dv">1</span></span>
-<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the response measured at each visit, and its kind: &quot;continuous&quot;,</span></span>
-<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;binary&quot;, &quot;ordinal&quot; or &quot;nominal&quot;.</span></span>
-<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a><span class="co"># A skewed continuous response (a gradient, a lab value) is a choice to make</span></span>
-<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a><span class="co"># here, not later. &quot;continuous&quot; is squared-error boosting, so a fit on the raw</span></span>
-<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a><span class="co"># scale is sensitive to its outliers. A fit on log(y) is less so, but it</span></span>
-<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a><span class="co"># estimates the conditional mean of log(y): exponentiated, its fitted values and</span></span>
-<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a><span class="co"># effects are geometric means on the raw scale, not arithmetic means. They are</span></span>
-<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a><span class="co"># medians only if, given the predictors and time, the log-scale error is</span></span>
-<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a><span class="co"># symmetric (its mean equals its median), as under a lognormal model; do not</span></span>
-<span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="co"># call them medians without saying so. Boosting has no forest weights to average</span></span>
-<span id="cb2-86"><a href="#cb2-86" aria-hidden="true" tabindex="-1"></a><span class="co"># raw y with, so getting back to arithmetic means needs a</span></span>
-<span id="cb2-87"><a href="#cb2-87" aria-hidden="true" tabindex="-1"></a><span class="co"># retransformation (Duan&#39;s smearing), whose factor usually has to change with</span></span>
-<span id="cb2-88"><a href="#cb2-88" aria-hidden="true" tabindex="-1"></a><span class="co"># time, because residual variance changes along the trajectory. This template</span></span>
-<span id="cb2-89"><a href="#cb2-89" aria-hidden="true" tabindex="-1"></a><span class="co"># does not retransform. Either fit the raw scale and accept the outlier</span></span>
-<span id="cb2-90"><a href="#cb2-90" aria-hidden="true" tabindex="-1"></a><span class="co"># sensitivity, or fit log(y) (build the column upstream) and report the</span></span>
-<span id="cb2-91"><a href="#cb2-91" aria-hidden="true" tabindex="-1"></a><span class="co"># effects as on the log scale. The method is Pande A, Li L, Rajeswaran J,</span></span>
-<span id="cb2-92"><a href="#cb2-92" aria-hidden="true" tabindex="-1"></a><span class="co"># Ehrlinger J, Kogalur UB, Blackstone EH, Ishwaran H. Boosted multivariate trees</span></span>
-<span id="cb2-93"><a href="#cb2-93" aria-hidden="true" tabindex="-1"></a><span class="co"># for longitudinal data. Machine Learning 2017;106:277-305,</span></span>
-<span id="cb2-94"><a href="#cb2-94" aria-hidden="true" tabindex="-1"></a><span class="co"># doi:10.1007/s10994-016-5597-1.</span></span>
-<span id="cb2-95"><a href="#cb2-95" aria-hidden="true" tabindex="-1"></a>RESPONSE <span class="ot">&lt;-</span> <span class="st">&quot;lvef&quot;</span></span>
-<span id="cb2-96"><a href="#cb2-96" aria-hidden="true" tabindex="-1"></a>FAMILY   <span class="ot">&lt;-</span> <span class="st">&quot;continuous&quot;</span></span>
-<span id="cb2-97"><a href="#cb2-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-98"><a href="#cb2-98" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the predictors, or NULL for every other column, which is what the</span></span>
-<span id="cb2-99"><a href="#cb2-99" aria-hidden="true" tabindex="-1"></a><span class="co"># studies this template came from all did. NULL leaves out the ID, every KEY</span></span>
-<span id="cb2-100"><a href="#cb2-100" aria-hidden="true" tabindex="-1"></a><span class="co"># column, the time, the response, and any ccfid, MRN or eMRN column; it takes</span></span>
-<span id="cb2-101"><a href="#cb2-101" aria-hidden="true" tabindex="-1"></a><span class="co"># everything else, dates included. Name the predictors when the built dataset</span></span>
-<span id="cb2-102"><a href="#cb2-102" aria-hidden="true" tabindex="-1"></a><span class="co"># carries dates or derived outcomes that should not drive the fit.</span></span>
-<span id="cb2-103"><a href="#cb2-103" aria-hidden="true" tabindex="-1"></a>PREDICTORS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-104"><a href="#cb2-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-105"><a href="#cb2-105" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: numeric predictors that are codes rather than quantities, to fit as</span></span>
-<span id="cb2-106"><a href="#cb2-106" aria-hidden="true" tabindex="-1"></a><span class="co"># categories, or NULL. A text column is always a category. A number is split as</span></span>
-<span id="cb2-107"><a href="#cb2-107" aria-hidden="true" tabindex="-1"></a><span class="co"># an ordered value, so a disease subtype coded 1, 2, 3 or a race code would be</span></span>
-<span id="cb2-108"><a href="#cb2-108" aria-hidden="true" tabindex="-1"></a><span class="co"># read as though 3 were more than 2; list such columns here. Leave a count or a</span></span>
-<span id="cb2-109"><a href="#cb2-109" aria-hidden="true" tabindex="-1"></a><span class="co"># score whose order means something (a symptom score, a grade) as a number.</span></span>
-<span id="cb2-110"><a href="#cb2-110" aria-hidden="true" tabindex="-1"></a><span class="co"># hvtiRutilities::r_data_types() is not run here, because it turns every numeric</span></span>
-<span id="cb2-111"><a href="#cb2-111" aria-hidden="true" tabindex="-1"></a><span class="co"># column with few distinct values into a category, scores included. A different</span></span>
-<span id="cb2-112"><a href="#cb2-112" aria-hidden="true" tabindex="-1"></a><span class="co"># FACTORS is a different fit, so it is part of the cache key.</span></span>
-<span id="cb2-113"><a href="#cb2-113" aria-hidden="true" tabindex="-1"></a>FACTORS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-114"><a href="#cb2-114" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-115"><a href="#cb2-115" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the learning rate and the most boosting iterations. NU is the main</span></span>
-<span id="cb2-116"><a href="#cb2-116" aria-hidden="true" tabindex="-1"></a><span class="co"># lever: fix it, and let cross-validation choose how many of the M iterations to</span></span>
-<span id="cb2-117"><a href="#cb2-117" aria-hidden="true" tabindex="-1"></a><span class="co"># use (Best M, reported below). 0.05 is the reference; 0.01 suits small or</span></span>
-<span id="cb2-118"><a href="#cb2-118" aria-hidden="true" tabindex="-1"></a><span class="co"># noisy data, and needs about five times the M. M is a ceiling: the fit stops</span></span>
-<span id="cb2-119"><a href="#cb2-119" aria-hidden="true" tabindex="-1"></a><span class="co"># using iterations at Best M, but every one up to M is paid for. boostmtree&#39;s own</span></span>
-<span id="cb2-120"><a href="#cb2-120" aria-hidden="true" tabindex="-1"></a><span class="co"># default of 200 is too low for clinical longitudinal data. The report says when</span></span>
-<span id="cb2-121"><a href="#cb2-121" aria-hidden="true" tabindex="-1"></a><span class="co"># the error was still falling at M by enough to matter.</span></span>
-<span id="cb2-122"><a href="#cb2-122" aria-hidden="true" tabindex="-1"></a>M  <span class="ot">&lt;-</span> <span class="dv">200</span></span>
-<span id="cb2-123"><a href="#cb2-123" aria-hidden="true" tabindex="-1"></a>NU <span class="ot">&lt;-</span> <span class="fl">0.05</span></span>
-<span id="cb2-124"><a href="#cb2-124" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-125"><a href="#cb2-125" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: terminal nodes per tree, and B-spline knots for the time effect. Both</span></span>
-<span id="cb2-126"><a href="#cb2-126" aria-hidden="true" tabindex="-1"></a><span class="co"># are boostmtree&#39;s defaults, written out so the report records them.</span></span>
-<span id="cb2-127"><a href="#cb2-127" aria-hidden="true" tabindex="-1"></a><span class="co"># K = 5 keeps the trees small, as in any boosting, allowing interactions up to</span></span>
-<span id="cb2-128"><a href="#cb2-128" aria-hidden="true" tabindex="-1"></a><span class="co"># about order 4. Vary it only as the sensitivity check below, not as a tuning</span></span>
-<span id="cb2-129"><a href="#cb2-129" aria-hidden="true" tabindex="-1"></a><span class="co"># dimension. The P-spline penalty (cubic, d = 3, third-order, pen.ord = 3, its</span></span>
-<span id="cb2-130"><a href="#cb2-130" aria-hidden="true" tabindex="-1"></a><span class="co"># lambda estimated at each iteration) does most of the smoothing, so N_KNOTS</span></span>
-<span id="cb2-131"><a href="#cb2-131" aria-hidden="true" tabindex="-1"></a><span class="co"># matters little once there are enough. The limit is the time grid: keep it well</span></span>
-<span id="cb2-132"><a href="#cb2-132" aria-hidden="true" tabindex="-1"></a><span class="co"># below the number of distinct visit times, 5 to 7 for sparse or scheduled</span></span>
-<span id="cb2-133"><a href="#cb2-133" aria-hidden="true" tabindex="-1"></a><span class="co"># visits. The fit stops if it is not below them.</span></span>
-<span id="cb2-134"><a href="#cb2-134" aria-hidden="true" tabindex="-1"></a>K       <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb2-135"><a href="#cb2-135" aria-hidden="true" tabindex="-1"></a>N_KNOTS <span class="ot">&lt;-</span> <span class="dv">10</span></span>
-<span id="cb2-136"><a href="#cb2-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-137"><a href="#cb2-137" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: TRUE refits over a grid of NU (0.01, 0.05) and K (3, 5, 8), each fit</span></span>
-<span id="cb2-138"><a href="#cb2-138" aria-hidden="true" tabindex="-1"></a><span class="co"># cross-validated with M scaled so M * NU is held fixed, and reports Best M and</span></span>
-<span id="cb2-139"><a href="#cb2-139" aria-hidden="true" tabindex="-1"></a><span class="co"># the cross-validated error for each. If they barely move, the defaults above</span></span>
-<span id="cb2-140"><a href="#cb2-140" aria-hidden="true" tabindex="-1"></a><span class="co"># are not what the result depends on; if they move, the report should say so.</span></span>
-<span id="cb2-141"><a href="#cb2-141" aria-hidden="true" tabindex="-1"></a><span class="co"># Off by default: it is five more fits, three of them five times as long.</span></span>
-<span id="cb2-142"><a href="#cb2-142" aria-hidden="true" tabindex="-1"></a>SENSITIVITY <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb2-143"><a href="#cb2-143" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-144"><a href="#cb2-144" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: predictors tried at each split of each tree, or NULL for every one of</span></span>
-<span id="cb2-145"><a href="#cb2-145" aria-hidden="true" tabindex="-1"></a><span class="co"># them, boostmtree&#39;s default. Fewer than all makes the trees less alike, as in a</span></span>
-<span id="cb2-146"><a href="#cb2-146" aria-hidden="true" tabindex="-1"></a><span class="co"># random forest, at the cost of a noisier single tree; set it to reproduce a</span></span>
-<span id="cb2-147"><a href="#cb2-147" aria-hidden="true" tabindex="-1"></a><span class="co"># study that fitted with a smaller mtry. NULL is the reference fit; about a</span></span>
-<span id="cb2-148"><a href="#cb2-148" aria-hidden="true" tabindex="-1"></a><span class="co"># third of the predictors adds stochastic-boosting decorrelation, which matters</span></span>
-<span id="cb2-149"><a href="#cb2-149" aria-hidden="true" tabindex="-1"></a><span class="co"># more when there are many predictors or they are highly correlated. A different</span></span>
-<span id="cb2-150"><a href="#cb2-150" aria-hidden="true" tabindex="-1"></a><span class="co"># MTRY is a different fit, so it is part of the cache key.</span></span>
-<span id="cb2-151"><a href="#cb2-151" aria-hidden="true" tabindex="-1"></a>MTRY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb2-152"><a href="#cb2-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-153"><a href="#cb2-153" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: cores for the cross-validated fit, whose cost grows with the square of</span></span>
-<span id="cb2-154"><a href="#cb2-154" aria-hidden="true" tabindex="-1"></a><span class="co"># the number of patients; about 80% of it runs in parallel, so speed levels off</span></span>
-<span id="cb2-155"><a href="#cb2-155" aria-hidden="true" tabindex="-1"></a><span class="co"># near 4 to 5 times however many cores you give it. Each core is a forked copy of</span></span>
-<span id="cb2-156"><a href="#cb2-156" aria-hidden="true" tabindex="-1"></a><span class="co"># R holding its own working data, and memory, not speed, is what limits CORES on</span></span>
-<span id="cb2-157"><a href="#cb2-157" aria-hidden="true" tabindex="-1"></a><span class="co"># a large study. The fit refuses to start, in the first minutes, when this session&#39;s</span></span>
-<span id="cb2-158"><a href="#cb2-158" aria-hidden="true" tabindex="-1"></a><span class="co"># memory cannot hold it at this CORES, and says which Workbench profile to start;</span></span>
-<span id="cb2-159"><a href="#cb2-159" aria-hidden="true" tabindex="-1"></a><span class="co"># the measurements behind that estimate are in R/fit-memory.R and ?guard_memory.</span></span>
-<span id="cb2-160"><a href="#cb2-160" aria-hidden="true" tabindex="-1"></a><span class="co"># Run times and peak memory at M = 500, NU = 0.05, K_SHADOW = 5, continuous (boostmtree 2.0.13, randomForestSRC</span></span>
-<span id="cb2-161"><a href="#cb2-161" aria-hidden="true" tabindex="-1"></a><span class="co"># 3.10.0, simulated data; the GiB are the fit and its workers together, and memory grows over the boosting steps,</span></span>
-<span id="cb2-162"><a href="#cb2-162" aria-hidden="true" tabindex="-1"></a><span class="co"># so a fit dies late rather than early). Measured, 2026-11-23, with 4 and with 24 real predictors: 0.5 to 0.8 h</span></span>
-<span id="cb2-163"><a href="#cb2-163" aria-hidden="true" tabindex="-1"></a><span class="co"># and 4 to 5 GiB at 1,000 patients on 4 cores, 1.1 to 1.6 h and 17 to 18 GiB at 2,000 on 8. Estimated from runs at</span></span>
-<span id="cb2-164"><a href="#cb2-164" aria-hidden="true" tabindex="-1"></a><span class="co"># M = 10 (2026-11-20): about 0.5 h at 1,000 on 8 and 7 h at 4,000 on 4.</span></span>
-<span id="cb2-165"><a href="#cb2-165" aria-hidden="true" tabindex="-1"></a><span class="co"># CORES should never exceed the session&#39;s CPUs; Windows cannot fork.</span></span>
-<span id="cb2-166"><a href="#cb2-166" aria-hidden="true" tabindex="-1"></a><span class="co"># Not part of the cache key: the fit is identical on any number of cores.</span></span>
-<span id="cb2-167"><a href="#cb2-167" aria-hidden="true" tabindex="-1"></a>CORES <span class="ot">&lt;-</span> <span class="cf">if</span> (.Platform<span class="sc">$</span>OS.type <span class="sc">==</span> <span class="st">&quot;windows&quot;</span>) <span class="dv">1</span> <span class="cf">else</span> <span class="dv">4</span></span>
-<span id="cb2-168"><a href="#cb2-168" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-169"><a href="#cb2-169" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: seeds the fit (and each refit, under SEED + i), so the report reproduces. Part of the cache key.</span></span>
-<span id="cb2-170"><a href="#cb2-170" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
-<span id="cb2-171"><a href="#cb2-171" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-172"><a href="#cb2-172" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: shadow copies of every predictor, fitted beside the real ones. Each copy</span></span>
-<span id="cb2-173"><a href="#cb2-173" aria-hidden="true" tabindex="-1"></a><span class="co"># shuffles the predictors&#39; values between patients, so it keeps their</span></span>
-<span id="cb2-174"><a href="#cb2-174" aria-hidden="true" tabindex="-1"></a><span class="co"># distribution and carries no signal; the explain job reads the largest shadow</span></span>
-<span id="cb2-175"><a href="#cb2-175" aria-hidden="true" tabindex="-1"></a><span class="co"># importance in each run as that run&#39;s noise band, and pools runs only when there</span></span>
-<span id="cb2-176"><a href="#cb2-176" aria-hidden="true" tabindex="-1"></a><span class="co"># are shadows. 0 turns them off: then no band can be drawn and the explain job</span></span>
-<span id="cb2-177"><a href="#cb2-177" aria-hidden="true" tabindex="-1"></a><span class="co"># runs importance once and cannot pool runs. Shadows need every predictor to be</span></span>
-<span id="cb2-178"><a href="#cb2-178" aria-hidden="true" tabindex="-1"></a><span class="co"># constant within a patient (a baseline value); the fit stops and names any that</span></span>
-<span id="cb2-179"><a href="#cb2-179" aria-hidden="true" tabindex="-1"></a><span class="co"># vary. Cost, measured 2026-11-20 on a laptop at 100 patients, M = 400, NU = 0.25:</span></span>
-<span id="cb2-180"><a href="#cb2-180" aria-hidden="true" tabindex="-1"></a><span class="co"># 5 shadows took the fit from 34.5 s to 40.5 s (about 17% more) and one importance</span></span>
-<span id="cb2-181"><a href="#cb2-181" aria-hidden="true" tabindex="-1"></a><span class="co"># run from 1.9 s to 6.8 s (about 3.6 times). A fit with shadows is a different</span></span>
-<span id="cb2-182"><a href="#cb2-182" aria-hidden="true" tabindex="-1"></a><span class="co"># model, so K_SHADOW is part of the cache key.</span></span>
-<span id="cb2-183"><a href="#cb2-183" aria-hidden="true" tabindex="-1"></a>K_SHADOW <span class="ot">&lt;-</span> <span class="dv">5</span></span>
-<span id="cb2-184"><a href="#cb2-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-185"><a href="#cb2-185" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: extra fits, each grown like the fit above under seed SEED + i and cached</span></span>
-<span id="cb2-186"><a href="#cb2-186" aria-hidden="true" tabindex="-1"></a><span class="co"># on its own. Each costs one full fit. Refitting is how the job catches an</span></span>
-<span id="cb2-187"><a href="#cb2-187" aria-hidden="true" tabindex="-1"></a><span class="co"># importance verdict that moves between seeds: in a 50-seed simulation</span></span>
-<span id="cb2-188"><a href="#cb2-188" aria-hidden="true" tabindex="-1"></a><span class="co"># some predictors cleared the noise band in 14 to 46% of runs, and a refit moved</span></span>
-<span id="cb2-189"><a href="#cb2-189" aria-hidden="true" tabindex="-1"></a><span class="co"># it as much as a rerun of importance did. 0 fits once.</span></span>
-<span id="cb2-190"><a href="#cb2-190" aria-hidden="true" tabindex="-1"></a>N_REFITS <span class="ot">&lt;-</span> <span class="dv">0</span></span>
-<span id="cb2-191"><a href="#cb2-191" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-192"><a href="#cb2-192" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
-<span id="cb2-193"><a href="#cb2-193" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old fit; TRUE recomputes it.</span></span>
-<span id="cb2-194"><a href="#cb2-194" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb2-195"><a href="#cb2-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-196"><a href="#cb2-196" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
-<span id="cb2-197"><a href="#cb2-197" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
-<span id="cb2-198"><a href="#cb2-198" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
-<span id="cb2-199"><a href="#cb2-199" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;nb-boostmtree_fit-error&quot;). The names are the</span></span>
-<span id="cb2-200"><a href="#cb2-200" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
-<span id="cb2-201"><a href="#cb2-201" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb2-202"><a href="#cb2-202" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a><span class="co"># How missing predictors are filled. With IMPUTATION NULL, the default, this job</span></span>
+<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a><span class="co"># fills them once, before the fit, with</span></span>
+<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="co"># randomForestSRC::impute() on one row per patient (the row boostmtree uses),</span></span>
+<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a><span class="co"># seeded by SEED, and reports how many it filled. Left to the fit instead, each</span></span>
+<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a><span class="co"># tree would impute them at random and every prediction, partial effect and</span></span>
+<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a><span class="co"># importance run would impute again, so a patient&#39;s fitted trajectory would</span></span>
+<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a><span class="co"># change between calls. The imputation uses the predictors only, not the</span></span>
+<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a><span class="co"># response, which pulls their associations with it toward zero.</span></span>
+<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a><span class="co"># EDIT, opt in to multiple imputation: render 00_datasets/mi.qmd (METHOD &quot;rf&quot;</span></span>
+<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a><span class="co"># or &quot;mice&quot;; it lets the outcome inform the draws), then set DATASET &lt;-</span></span>
+<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;imputed_mi&quot; with the visits in JOIN, IMPUTATION &lt;- &quot;.imp&quot;, and the completed</span></span>
+<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a><span class="co"># dataset to fit in IMPUTATION_USE. One completed dataset is fitted; fits are</span></span>
+<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a><span class="co"># not pooled across imputations. Any predictor mi.qmd left missing is filled</span></span>
+<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a><span class="co"># as above.</span></span>
+<span id="cb2-74"><a href="#cb2-74" aria-hidden="true" tabindex="-1"></a>IMPUTATION <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-75"><a href="#cb2-75" aria-hidden="true" tabindex="-1"></a>IMPUTATION_USE <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb2-76"><a href="#cb2-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-77"><a href="#cb2-77" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the response measured at each visit, and its kind: &quot;continuous&quot;,</span></span>
+<span id="cb2-78"><a href="#cb2-78" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;binary&quot;, &quot;ordinal&quot; or &quot;nominal&quot;.</span></span>
+<span id="cb2-79"><a href="#cb2-79" aria-hidden="true" tabindex="-1"></a><span class="co"># A skewed continuous response (a gradient, a lab value) is a choice to make</span></span>
+<span id="cb2-80"><a href="#cb2-80" aria-hidden="true" tabindex="-1"></a><span class="co"># here, not later. &quot;continuous&quot; is squared-error boosting, so a fit on the raw</span></span>
+<span id="cb2-81"><a href="#cb2-81" aria-hidden="true" tabindex="-1"></a><span class="co"># scale is sensitive to its outliers. A fit on log(y) is less so, but it</span></span>
+<span id="cb2-82"><a href="#cb2-82" aria-hidden="true" tabindex="-1"></a><span class="co"># estimates the conditional mean of log(y): exponentiated, its fitted values and</span></span>
+<span id="cb2-83"><a href="#cb2-83" aria-hidden="true" tabindex="-1"></a><span class="co"># effects are geometric means on the raw scale, not arithmetic means. They are</span></span>
+<span id="cb2-84"><a href="#cb2-84" aria-hidden="true" tabindex="-1"></a><span class="co"># medians only if, given the predictors and time, the log-scale error is</span></span>
+<span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="co"># symmetric (its mean equals its median), as under a lognormal model; do not</span></span>
+<span id="cb2-86"><a href="#cb2-86" aria-hidden="true" tabindex="-1"></a><span class="co"># call them medians without saying so. Boosting has no forest weights to average</span></span>
+<span id="cb2-87"><a href="#cb2-87" aria-hidden="true" tabindex="-1"></a><span class="co"># raw y with, so getting back to arithmetic means needs a</span></span>
+<span id="cb2-88"><a href="#cb2-88" aria-hidden="true" tabindex="-1"></a><span class="co"># retransformation (Duan&#39;s smearing), whose factor usually has to change with</span></span>
+<span id="cb2-89"><a href="#cb2-89" aria-hidden="true" tabindex="-1"></a><span class="co"># time, because residual variance changes along the trajectory. This template</span></span>
+<span id="cb2-90"><a href="#cb2-90" aria-hidden="true" tabindex="-1"></a><span class="co"># does not retransform. Either fit the raw scale and accept the outlier</span></span>
+<span id="cb2-91"><a href="#cb2-91" aria-hidden="true" tabindex="-1"></a><span class="co"># sensitivity, or fit log(y) (build the column upstream) and report the</span></span>
+<span id="cb2-92"><a href="#cb2-92" aria-hidden="true" tabindex="-1"></a><span class="co"># effects as on the log scale. The method is Pande A, Li L, Rajeswaran J,</span></span>
+<span id="cb2-93"><a href="#cb2-93" aria-hidden="true" tabindex="-1"></a><span class="co"># Ehrlinger J, Kogalur UB, Blackstone EH, Ishwaran H. Boosted multivariate trees</span></span>
+<span id="cb2-94"><a href="#cb2-94" aria-hidden="true" tabindex="-1"></a><span class="co"># for longitudinal data. Machine Learning 2017;106:277-305,</span></span>
+<span id="cb2-95"><a href="#cb2-95" aria-hidden="true" tabindex="-1"></a><span class="co"># doi:10.1007/s10994-016-5597-1.</span></span>
+<span id="cb2-96"><a href="#cb2-96" aria-hidden="true" tabindex="-1"></a>RESPONSE <span class="ot">&lt;-</span> <span class="st">&quot;lvef&quot;</span></span>
+<span id="cb2-97"><a href="#cb2-97" aria-hidden="true" tabindex="-1"></a>FAMILY   <span class="ot">&lt;-</span> <span class="st">&quot;continuous&quot;</span></span>
+<span id="cb2-98"><a href="#cb2-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-99"><a href="#cb2-99" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the predictors, or NULL for every other column, which is what the</span></span>
+<span id="cb2-100"><a href="#cb2-100" aria-hidden="true" tabindex="-1"></a><span class="co"># studies this template came from all did. NULL leaves out the ID, every KEY</span></span>
+<span id="cb2-101"><a href="#cb2-101" aria-hidden="true" tabindex="-1"></a><span class="co"># column, the time, the response, and any ccfid, MRN or eMRN column; it takes</span></span>
+<span id="cb2-102"><a href="#cb2-102" aria-hidden="true" tabindex="-1"></a><span class="co"># everything else, dates included. Name the predictors when the built dataset</span></span>
+<span id="cb2-103"><a href="#cb2-103" aria-hidden="true" tabindex="-1"></a><span class="co"># carries dates or derived outcomes that should not drive the fit.</span></span>
+<span id="cb2-104"><a href="#cb2-104" aria-hidden="true" tabindex="-1"></a>PREDICTORS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-105"><a href="#cb2-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-106"><a href="#cb2-106" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: numeric predictors that are codes rather than quantities, to fit as</span></span>
+<span id="cb2-107"><a href="#cb2-107" aria-hidden="true" tabindex="-1"></a><span class="co"># categories, or NULL. A text column is always a category. A number is split as</span></span>
+<span id="cb2-108"><a href="#cb2-108" aria-hidden="true" tabindex="-1"></a><span class="co"># an ordered value, so a disease subtype coded 1, 2, 3 or a race code would be</span></span>
+<span id="cb2-109"><a href="#cb2-109" aria-hidden="true" tabindex="-1"></a><span class="co"># read as though 3 were more than 2; list such columns here. Leave a count or a</span></span>
+<span id="cb2-110"><a href="#cb2-110" aria-hidden="true" tabindex="-1"></a><span class="co"># score whose order means something (a symptom score, a grade) as a number.</span></span>
+<span id="cb2-111"><a href="#cb2-111" aria-hidden="true" tabindex="-1"></a><span class="co"># hvtiRutilities::r_data_types() is not run here, because it turns every numeric</span></span>
+<span id="cb2-112"><a href="#cb2-112" aria-hidden="true" tabindex="-1"></a><span class="co"># column with few distinct values into a category, scores included. A different</span></span>
+<span id="cb2-113"><a href="#cb2-113" aria-hidden="true" tabindex="-1"></a><span class="co"># FACTORS is a different fit, so it is part of the cache key.</span></span>
+<span id="cb2-114"><a href="#cb2-114" aria-hidden="true" tabindex="-1"></a>FACTORS <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-115"><a href="#cb2-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-116"><a href="#cb2-116" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: the most boosting iterations, M, and the learning rate, NU. NU is the</span></span>
+<span id="cb2-117"><a href="#cb2-117" aria-hidden="true" tabindex="-1"></a><span class="co"># main lever: fix it, and let cross-validation choose how many of the M iterations to</span></span>
+<span id="cb2-118"><a href="#cb2-118" aria-hidden="true" tabindex="-1"></a><span class="co"># use (Best M, reported below). 0.05 is the reference; 0.01 suits small or</span></span>
+<span id="cb2-119"><a href="#cb2-119" aria-hidden="true" tabindex="-1"></a><span class="co"># noisy data, and needs about five times the M. M is a ceiling: the fit stops</span></span>
+<span id="cb2-120"><a href="#cb2-120" aria-hidden="true" tabindex="-1"></a><span class="co"># using iterations at Best M, but every one up to M is paid for. boostmtree&#39;s own</span></span>
+<span id="cb2-121"><a href="#cb2-121" aria-hidden="true" tabindex="-1"></a><span class="co"># default of 200 is too low for clinical longitudinal data. The report says when</span></span>
+<span id="cb2-122"><a href="#cb2-122" aria-hidden="true" tabindex="-1"></a><span class="co"># the error was still falling at M by enough to matter.</span></span>
+<span id="cb2-123"><a href="#cb2-123" aria-hidden="true" tabindex="-1"></a>M  <span class="ot">&lt;-</span> <span class="dv">200</span></span>
+<span id="cb2-124"><a href="#cb2-124" aria-hidden="true" tabindex="-1"></a>NU <span class="ot">&lt;-</span> <span class="fl">0.05</span></span>
+<span id="cb2-125"><a href="#cb2-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-126"><a href="#cb2-126" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: terminal nodes per tree, and B-spline knots for the time effect. Both</span></span>
+<span id="cb2-127"><a href="#cb2-127" aria-hidden="true" tabindex="-1"></a><span class="co"># are boostmtree&#39;s defaults, written out so the report records them.</span></span>
+<span id="cb2-128"><a href="#cb2-128" aria-hidden="true" tabindex="-1"></a><span class="co"># K = 5 keeps the trees small, as in any boosting, allowing interactions up to</span></span>
+<span id="cb2-129"><a href="#cb2-129" aria-hidden="true" tabindex="-1"></a><span class="co"># about order 4. Vary it only as the sensitivity check below, not as a tuning</span></span>
+<span id="cb2-130"><a href="#cb2-130" aria-hidden="true" tabindex="-1"></a><span class="co"># dimension. The P-spline penalty (cubic, d = 3, third-order, pen.ord = 3, its</span></span>
+<span id="cb2-131"><a href="#cb2-131" aria-hidden="true" tabindex="-1"></a><span class="co"># lambda estimated at each iteration) does most of the smoothing, so N_KNOTS</span></span>
+<span id="cb2-132"><a href="#cb2-132" aria-hidden="true" tabindex="-1"></a><span class="co"># matters little once there are enough. The limit is the time grid: keep it well</span></span>
+<span id="cb2-133"><a href="#cb2-133" aria-hidden="true" tabindex="-1"></a><span class="co"># below the number of distinct visit times, 5 to 7 for sparse or scheduled</span></span>
+<span id="cb2-134"><a href="#cb2-134" aria-hidden="true" tabindex="-1"></a><span class="co"># visits. The fit stops if it is not below them.</span></span>
+<span id="cb2-135"><a href="#cb2-135" aria-hidden="true" tabindex="-1"></a>K       <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb2-136"><a href="#cb2-136" aria-hidden="true" tabindex="-1"></a>N_KNOTS <span class="ot">&lt;-</span> <span class="dv">10</span></span>
+<span id="cb2-137"><a href="#cb2-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-138"><a href="#cb2-138" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: TRUE refits over a grid of NU (0.01, 0.05) and K (3, 5, 8), each fit</span></span>
+<span id="cb2-139"><a href="#cb2-139" aria-hidden="true" tabindex="-1"></a><span class="co"># cross-validated with M scaled so M * NU is held fixed, and reports Best M and</span></span>
+<span id="cb2-140"><a href="#cb2-140" aria-hidden="true" tabindex="-1"></a><span class="co"># the cross-validated error for each. If they barely move, the defaults above</span></span>
+<span id="cb2-141"><a href="#cb2-141" aria-hidden="true" tabindex="-1"></a><span class="co"># are not what the result depends on; if they move, the report should say so.</span></span>
+<span id="cb2-142"><a href="#cb2-142" aria-hidden="true" tabindex="-1"></a><span class="co"># Off by default: it is five more fits, three of them five times as long.</span></span>
+<span id="cb2-143"><a href="#cb2-143" aria-hidden="true" tabindex="-1"></a>SENSITIVITY <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb2-144"><a href="#cb2-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-145"><a href="#cb2-145" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: predictors tried at each split of each tree, or NULL for every one of</span></span>
+<span id="cb2-146"><a href="#cb2-146" aria-hidden="true" tabindex="-1"></a><span class="co"># them, boostmtree&#39;s default. Fewer than all makes the trees less alike, as in a</span></span>
+<span id="cb2-147"><a href="#cb2-147" aria-hidden="true" tabindex="-1"></a><span class="co"># random forest, at the cost of a noisier single tree; set it to reproduce a</span></span>
+<span id="cb2-148"><a href="#cb2-148" aria-hidden="true" tabindex="-1"></a><span class="co"># study that fitted with a smaller mtry. NULL is the reference fit; about a</span></span>
+<span id="cb2-149"><a href="#cb2-149" aria-hidden="true" tabindex="-1"></a><span class="co"># third of the predictors adds stochastic-boosting decorrelation, which matters</span></span>
+<span id="cb2-150"><a href="#cb2-150" aria-hidden="true" tabindex="-1"></a><span class="co"># more when there are many predictors or they are highly correlated. A different</span></span>
+<span id="cb2-151"><a href="#cb2-151" aria-hidden="true" tabindex="-1"></a><span class="co"># MTRY is a different fit, so it is part of the cache key.</span></span>
+<span id="cb2-152"><a href="#cb2-152" aria-hidden="true" tabindex="-1"></a>MTRY <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb2-153"><a href="#cb2-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-154"><a href="#cb2-154" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: cores for the cross-validated fit, whose cost grows with the square of</span></span>
+<span id="cb2-155"><a href="#cb2-155" aria-hidden="true" tabindex="-1"></a><span class="co"># the number of patients; about 80% of it runs in parallel, so speed levels off</span></span>
+<span id="cb2-156"><a href="#cb2-156" aria-hidden="true" tabindex="-1"></a><span class="co"># near 4 to 5 times however many cores you give it. Each core is a forked copy of</span></span>
+<span id="cb2-157"><a href="#cb2-157" aria-hidden="true" tabindex="-1"></a><span class="co"># R holding its own working data, and memory, not speed, is what limits CORES on</span></span>
+<span id="cb2-158"><a href="#cb2-158" aria-hidden="true" tabindex="-1"></a><span class="co"># a large study. The fit refuses to start, in the first minutes, when this session&#39;s</span></span>
+<span id="cb2-159"><a href="#cb2-159" aria-hidden="true" tabindex="-1"></a><span class="co"># memory cannot hold it at this CORES, and says which Workbench profile to start;</span></span>
+<span id="cb2-160"><a href="#cb2-160" aria-hidden="true" tabindex="-1"></a><span class="co"># the measurements behind that estimate are in R/fit-memory.R and ?guard_memory.</span></span>
+<span id="cb2-161"><a href="#cb2-161" aria-hidden="true" tabindex="-1"></a><span class="co"># Run times and peak memory at M = 500, NU = 0.05, K_SHADOW = 5, continuous (boostmtree 2.0.13, randomForestSRC</span></span>
+<span id="cb2-162"><a href="#cb2-162" aria-hidden="true" tabindex="-1"></a><span class="co"># 3.10.0, simulated data; the GiB are the fit and its workers together, and memory grows over the boosting steps,</span></span>
+<span id="cb2-163"><a href="#cb2-163" aria-hidden="true" tabindex="-1"></a><span class="co"># so a fit dies late rather than early). Measured, 2026-11-23, with 4 and with 24 real predictors: 0.5 to 0.8 h</span></span>
+<span id="cb2-164"><a href="#cb2-164" aria-hidden="true" tabindex="-1"></a><span class="co"># and 4 to 5 GiB at 1,000 patients on 4 cores, 1.1 to 1.6 h and 17 to 18 GiB at 2,000 on 8. Estimated from runs at</span></span>
+<span id="cb2-165"><a href="#cb2-165" aria-hidden="true" tabindex="-1"></a><span class="co"># M = 10 (2026-11-20): about 0.5 h at 1,000 on 8 and 7 h at 4,000 on 4.</span></span>
+<span id="cb2-166"><a href="#cb2-166" aria-hidden="true" tabindex="-1"></a><span class="co"># CORES should never exceed the session&#39;s CPUs; Windows cannot fork.</span></span>
+<span id="cb2-167"><a href="#cb2-167" aria-hidden="true" tabindex="-1"></a><span class="co"># Not part of the cache key: the fit is identical on any number of cores.</span></span>
+<span id="cb2-168"><a href="#cb2-168" aria-hidden="true" tabindex="-1"></a>CORES <span class="ot">&lt;-</span> <span class="cf">if</span> (.Platform<span class="sc">$</span>OS.type <span class="sc">==</span> <span class="st">&quot;windows&quot;</span>) <span class="dv">1</span> <span class="cf">else</span> <span class="dv">4</span></span>
+<span id="cb2-169"><a href="#cb2-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-170"><a href="#cb2-170" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: seeds the fit (and each refit, under SEED + i), so the report reproduces. Part of the cache key.</span></span>
+<span id="cb2-171"><a href="#cb2-171" aria-hidden="true" tabindex="-1"></a>SEED <span class="ot">&lt;-</span> <span class="dv">2026</span></span>
+<span id="cb2-172"><a href="#cb2-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-173"><a href="#cb2-173" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: shadow copies of every predictor, fitted beside the real ones. Each copy</span></span>
+<span id="cb2-174"><a href="#cb2-174" aria-hidden="true" tabindex="-1"></a><span class="co"># shuffles the predictors&#39; values between patients, so it keeps their</span></span>
+<span id="cb2-175"><a href="#cb2-175" aria-hidden="true" tabindex="-1"></a><span class="co"># distribution and carries no signal; the explain job reads the largest shadow</span></span>
+<span id="cb2-176"><a href="#cb2-176" aria-hidden="true" tabindex="-1"></a><span class="co"># importance in each run as that run&#39;s noise band, and pools runs only when there</span></span>
+<span id="cb2-177"><a href="#cb2-177" aria-hidden="true" tabindex="-1"></a><span class="co"># are shadows. 0 turns them off: then no band can be drawn and the explain job</span></span>
+<span id="cb2-178"><a href="#cb2-178" aria-hidden="true" tabindex="-1"></a><span class="co"># runs importance once and cannot pool runs. Shadows need every predictor to be</span></span>
+<span id="cb2-179"><a href="#cb2-179" aria-hidden="true" tabindex="-1"></a><span class="co"># constant within a patient (a baseline value); the fit stops and names any that</span></span>
+<span id="cb2-180"><a href="#cb2-180" aria-hidden="true" tabindex="-1"></a><span class="co"># vary. Cost, measured 2026-11-20 on a laptop at 100 patients, M = 400, NU = 0.25:</span></span>
+<span id="cb2-181"><a href="#cb2-181" aria-hidden="true" tabindex="-1"></a><span class="co"># 5 shadows took the fit from 34.5 s to 40.5 s (about 17% more) and one importance</span></span>
+<span id="cb2-182"><a href="#cb2-182" aria-hidden="true" tabindex="-1"></a><span class="co"># run from 1.9 s to 6.8 s (about 3.6 times). A fit with shadows is a different</span></span>
+<span id="cb2-183"><a href="#cb2-183" aria-hidden="true" tabindex="-1"></a><span class="co"># model, so K_SHADOW is part of the cache key.</span></span>
+<span id="cb2-184"><a href="#cb2-184" aria-hidden="true" tabindex="-1"></a>K_SHADOW <span class="ot">&lt;-</span> <span class="dv">5</span></span>
+<span id="cb2-185"><a href="#cb2-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-186"><a href="#cb2-186" aria-hidden="true" tabindex="-1"></a><span class="co"># Demo: extra fits, each grown like the main fit under seed SEED + i and cached</span></span>
+<span id="cb2-187"><a href="#cb2-187" aria-hidden="true" tabindex="-1"></a><span class="co"># on its own. Each costs one full fit. Refitting is how the job catches an</span></span>
+<span id="cb2-188"><a href="#cb2-188" aria-hidden="true" tabindex="-1"></a><span class="co"># importance verdict that moves between seeds: in a 50-seed simulation</span></span>
+<span id="cb2-189"><a href="#cb2-189" aria-hidden="true" tabindex="-1"></a><span class="co"># some predictors cleared the noise band in 14 to 46% of runs, and a refit moved</span></span>
+<span id="cb2-190"><a href="#cb2-190" aria-hidden="true" tabindex="-1"></a><span class="co"># it as much as a rerun of importance did. 0 fits once.</span></span>
+<span id="cb2-191"><a href="#cb2-191" aria-hidden="true" tabindex="-1"></a>N_REFITS <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb2-192"><a href="#cb2-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-193"><a href="#cb2-193" aria-hidden="true" tabindex="-1"></a><span class="co"># Set TRUE after changing a choice above. A cache whose inputs changed stops the</span></span>
+<span id="cb2-194"><a href="#cb2-194" aria-hidden="true" tabindex="-1"></a><span class="co"># render instead of returning the old fit; TRUE recomputes it.</span></span>
+<span id="cb2-195"><a href="#cb2-195" aria-hidden="true" tabindex="-1"></a>REFIT <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb2-196"><a href="#cb2-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-197"><a href="#cb2-197" aria-hidden="true" tabindex="-1"></a><span class="co"># Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher);</span></span>
+<span id="cb2-198"><a href="#cb2-198" aria-hidden="true" tabindex="-1"></a><span class="co"># options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package.</span></span>
+<span id="cb2-199"><a href="#cb2-199" aria-hidden="true" tabindex="-1"></a><span class="co"># SAVE_FIGURES &lt;- FALSE saves none; FIGURES keeps only the figures whose names</span></span>
+<span id="cb2-200"><a href="#cb2-200" aria-hidden="true" tabindex="-1"></a><span class="co"># start with one of its entries, e.g. FIGURES &lt;- c(&quot;nb-boostmtree_fit-error&quot;). The names are the</span></span>
+<span id="cb2-201"><a href="#cb2-201" aria-hidden="true" tabindex="-1"></a><span class="co"># file names, listed for each template in the templates README.</span></span>
+<span id="cb2-202"><a href="#cb2-202" aria-hidden="true" tabindex="-1"></a>SAVE_FIGURES <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb2-203"><a href="#cb2-203" aria-hidden="true" tabindex="-1"></a>FIGURES <span class="ot">&lt;-</span> <span class="cn">NULL</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2718,7 +2721,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>echo</code> (echo_20261216.parquet)</td>
+<td style="text-align: left;">dataset <code>echo</code> (echo_20261218.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2934,53 +2937,54 @@ Table 2: The fit
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A continuous or binary fit has one response component; an ordinal or nominal</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># fit has one per level after the first, each with its own cross-validated best</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># M and error path (fit$err.rate is then a list). Read the error at the best M</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># from the standardized l2 column, the scale gg_boost_error() plots.</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>.err <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.matrix</span>(fit<span class="sc">$</span>err.rate)) <span class="fu">list</span>(fit<span class="sc">$</span>err.rate) <span class="cf">else</span> fit<span class="sc">$</span>err.rate</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Each component is named by the level that defines it, which boostmtree keeps</span></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># in fit$q.set: a threshold for an ordinal fit, a class compared against the</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="co"># reference class for a binary or nominal one. The explain job selects a</span></span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="co"># component by the same label (&quot;response&quot; for a continuous fit).</span></span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>.labels <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">identical</span>(fit<span class="sc">$</span>family, <span class="st">&quot;continuous&quot;</span>)) <span class="st">&quot;response&quot;</span> <span class="cf">else</span> <span class="fu">as.character</span>(fit<span class="sc">$</span>q.set)</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>.reference <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">as.character</span>(fit<span class="sc">$</span>y.levels), .labels)</span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co"># An ordinal component is a cumulative logit at its threshold, but boostmtree&#39;s</span></span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># documentation does not say which side of the threshold it models, so the</span></span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co"># label names the threshold only. (Its 2.0.2 source codes P(y &lt;= k); read the</span></span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co"># installed package before relying on that.)</span></span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>.components <span class="ot">&lt;-</span> <span class="cf">switch</span>(fit<span class="sc">$</span>family,</span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">continuous =</span> .response,</span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">binary =</span> ,</span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">nominal =</span> <span class="fu">paste</span>(.response, <span class="st">&quot;=&quot;</span>, .labels, <span class="st">&quot;against&quot;</span>, <span class="fu">paste</span>(.reference, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>)),</span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">ordinal =</span> <span class="fu">paste</span>(.response, <span class="st">&quot;threshold&quot;</span>, .labels)</span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="co"># The plateau: the first to the last iteration whose cross-validated error is within 1% of the</span></span>
-<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="co"># lowest (a curve that leaves the band and returns is spanned, not split). Best M is one draw</span></span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="co"># on it: across 50 seeds at nu = 0.25 and M = 400 it</span></span>
-<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="co"># ran from 156 to 400. Prediction stays at Best M; the 1% is for display and</span></span>
-<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="co"># changes no fitted value. A rule that picks an iteration on the plateau waits</span></span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="co"># until predictions at its two ends are compared and found to differ.</span></span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>.plateau <span class="ot">&lt;-</span> <span class="fu">lapply</span>(.err, <span class="cf">function</span>(e) <span class="fu">which</span>(e[, <span class="st">&quot;l2&quot;</span>] <span class="sc">&lt;=</span> <span class="fl">1.01</span> <span class="sc">*</span> <span class="fu">min</span>(e[, <span class="st">&quot;l2&quot;</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>)))</span>
-<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>fit_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">component =</span> .components,</span>
-<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">best_m =</span> <span class="fu">as.integer</span>(fit<span class="sc">$</span>m.opt),</span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">cv_error =</span> <span class="fu">mapply</span>(<span class="cf">function</span>(e, m) e[m, <span class="st">&quot;l2&quot;</span>], .err, fit<span class="sc">$</span>m.opt),</span>
-<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>  <span class="at">plateau =</span> <span class="fu">vapply</span>(.plateau, <span class="cf">function</span>(p) <span class="fu">paste0</span>(<span class="fu">min</span>(p), <span class="st">&quot; to &quot;</span>, <span class="fu">max</span>(p)), <span class="fu">character</span>(<span class="dv">1</span>L)),</span>
-<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">plateau_error =</span> <span class="fu">mapply</span>(<span class="cf">function</span>(e, p) e[<span class="fu">min</span>(p), <span class="st">&quot;l2&quot;</span>], .err, .plateau)</span>
-<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>.cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Response component&quot;</span>, <span class="st">&quot;Best M (cross-validated)&quot;</span>, <span class="st">&quot;Cross-validated error there (standardized)&quot;</span>,</span>
-<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>           <span class="st">&quot;Plateau (first to last iteration within 1% of the lowest error)&quot;</span>, <span class="st">&quot;Error where the plateau starts&quot;</span>)</span>
-<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="co"># With refits, the spread of Best M across fits, one column per component&#39;s row.</span></span>
-<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="co"># Their mean is not reported: Best M piles up at M on a flat curve, so its mean</span></span>
-<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a><span class="co"># depends on M rather than the data, and no fit was grown at it.</span></span>
-<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(refits)) {</span>
-<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>  .m_all <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">vapply</span>(<span class="fu">c</span>(<span class="fu">list</span>(fit), refits), <span class="cf">function</span>(f) <span class="fu">as.integer</span>(f<span class="sc">$</span>m.opt), <span class="fu">integer</span>(<span class="fu">length</span>(.components))),</span>
-<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>                   <span class="at">nrow =</span> <span class="fu">length</span>(.components))</span>
-<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>  fit_summary<span class="sc">$</span>best_m_range <span class="ot">&lt;-</span> <span class="fu">apply</span>(.m_all, <span class="dv">1</span>L, <span class="cf">function</span>(m) <span class="fu">paste0</span>(<span class="fu">min</span>(m), <span class="st">&quot; to &quot;</span>, <span class="fu">max</span>(m)))</span>
-<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>  .cols <span class="ot">&lt;-</span> <span class="fu">c</span>(.cols, <span class="fu">sprintf</span>(<span class="st">&quot;Best M across the %d fits&quot;</span>, <span class="fu">ncol</span>(.m_all)))</span>
-<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit_summary, <span class="at">col.names =</span> .cols)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A continuous or binary fit has one response component; a nominal fit has one</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># per level after the first, and an ordinal fit one per threshold between</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># levels, each with its own cross-validated best</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># M and error path (fit$err.rate is then a list). Read the error at the best M</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co"># from the standardized l2 column, the scale gg_boost_error() plots.</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>.err <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.matrix</span>(fit<span class="sc">$</span>err.rate)) <span class="fu">list</span>(fit<span class="sc">$</span>err.rate) <span class="cf">else</span> fit<span class="sc">$</span>err.rate</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Each component is named by the level that defines it, which boostmtree keeps</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="co"># in fit$q.set: a threshold for an ordinal fit, a class compared against the</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="co"># reference class for a binary or nominal one. The explain job selects a</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co"># component by the same label (&quot;response&quot; for a continuous fit).</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>.labels <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">identical</span>(fit<span class="sc">$</span>family, <span class="st">&quot;continuous&quot;</span>)) <span class="st">&quot;response&quot;</span> <span class="cf">else</span> <span class="fu">as.character</span>(fit<span class="sc">$</span>q.set)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>.reference <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">as.character</span>(fit<span class="sc">$</span>y.levels), .labels)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># An ordinal component is a cumulative logit at its threshold, but boostmtree&#39;s</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co"># documentation does not say which side of the threshold it models, so the</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co"># label names the threshold only. (Its 2.0.2 source codes P(y &lt;= k); read the</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="co"># installed package before relying on that.)</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>.components <span class="ot">&lt;-</span> <span class="cf">switch</span>(fit<span class="sc">$</span>family,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">continuous =</span> .response,</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">binary =</span> ,</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">nominal =</span> <span class="fu">paste</span>(.response, <span class="st">&quot;=&quot;</span>, .labels, <span class="st">&quot;against&quot;</span>, <span class="fu">paste</span>(.reference, <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>)),</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">ordinal =</span> <span class="fu">paste</span>(.response, <span class="st">&quot;threshold&quot;</span>, .labels)</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="co"># The plateau: the first to the last iteration whose cross-validated error is within 1% of the</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="co"># lowest (a curve that leaves the band and returns is spanned, not split). Best M is one draw</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="co"># on it: across 50 seeds at nu = 0.25 and M = 400 it</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="co"># ran from 156 to 400. Prediction stays at Best M; the 1% is for display and</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="co"># changes no fitted value. A rule that picks an iteration on the plateau waits</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="co"># until predictions at its two ends are compared and found to differ.</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>.plateau <span class="ot">&lt;-</span> <span class="fu">lapply</span>(.err, <span class="cf">function</span>(e) <span class="fu">which</span>(e[, <span class="st">&quot;l2&quot;</span>] <span class="sc">&lt;=</span> <span class="fl">1.01</span> <span class="sc">*</span> <span class="fu">min</span>(e[, <span class="st">&quot;l2&quot;</span>], <span class="at">na.rm =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>fit_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">component =</span> .components,</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">best_m =</span> <span class="fu">as.integer</span>(fit<span class="sc">$</span>m.opt),</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>  <span class="at">cv_error =</span> <span class="fu">mapply</span>(<span class="cf">function</span>(e, m) e[m, <span class="st">&quot;l2&quot;</span>], .err, fit<span class="sc">$</span>m.opt),</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">plateau =</span> <span class="fu">vapply</span>(.plateau, <span class="cf">function</span>(p) <span class="fu">paste0</span>(<span class="fu">min</span>(p), <span class="st">&quot; to &quot;</span>, <span class="fu">max</span>(p)), <span class="fu">character</span>(<span class="dv">1</span>L)),</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>  <span class="at">plateau_error =</span> <span class="fu">mapply</span>(<span class="cf">function</span>(e, p) e[<span class="fu">min</span>(p), <span class="st">&quot;l2&quot;</span>], .err, .plateau)</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>.cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Response component&quot;</span>, <span class="st">&quot;Best M (cross-validated)&quot;</span>, <span class="st">&quot;Cross-validated error there (standardized)&quot;</span>,</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>           <span class="st">&quot;Plateau (first to last iteration within 1% of the lowest error)&quot;</span>, <span class="st">&quot;Error where the plateau starts&quot;</span>)</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="co"># With refits, the spread of Best M across fits, one column per component&#39;s row.</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a><span class="co"># Their mean is not reported: Best M piles up at M on a flat curve, so its mean</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="co"># depends on M rather than the data, and no fit was grown at it.</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(refits)) {</span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>  .m_all <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">vapply</span>(<span class="fu">c</span>(<span class="fu">list</span>(fit), refits), <span class="cf">function</span>(f) <span class="fu">as.integer</span>(f<span class="sc">$</span>m.opt), <span class="fu">integer</span>(<span class="fu">length</span>(.components))),</span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>                   <span class="at">nrow =</span> <span class="fu">length</span>(.components))</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>  fit_summary<span class="sc">$</span>best_m_range <span class="ot">&lt;-</span> <span class="fu">apply</span>(.m_all, <span class="dv">1</span>L, <span class="cf">function</span>(m) <span class="fu">paste0</span>(<span class="fu">min</span>(m), <span class="st">&quot; to &quot;</span>, <span class="fu">max</span>(m)))</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>  .cols <span class="ot">&lt;-</span> <span class="fu">c</span>(.cols, <span class="fu">sprintf</span>(<span class="st">&quot;Best M across the %d fits&quot;</span>, <span class="fu">ncol</span>(.m_all)))</span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(fit_summary, <span class="at">col.names =</span> .cols)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-fit-summary" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -3012,10 +3016,10 @@ Table 3: Cross-validated fit, by response component
 <tr class="odd">
 <td style="text-align: left;">l2</td>
 <td style="text-align: left;">lvef</td>
-<td style="text-align: right;">85</td>
-<td style="text-align: right;">0.9101509</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">0.9086539</td>
 <td style="text-align: left;">36 to 200</td>
-<td style="text-align: right;">0.9188802</td>
+<td style="text-align: right;">0.9177042</td>
 </tr>
 </tbody>
 </table>
@@ -3080,7 +3084,7 @@ Table 3: Cross-validated fit, by response component
 <div id="fig-error" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-error-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/b958866b87d9601e26ad2d29b91c231e.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/e7d15c85c4145edee85a729c3069bffa.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-error-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Cross-validated error by boosting iteration. The black solid line is the error after each iteration, and the black dashed vertical line marks the iteration with the lowest error, Best M. When the job refits, a black dotted line gives the mean error across fits at each iteration.
@@ -3101,7 +3105,7 @@ Figure 1: Cross-validated error by boosting iteration. The black solid line is 
 <div id="fig-path" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-path-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/eac52392234f52c6d5665d0fd716ee15.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/8075c187f703af55cf8b3ce7213db5db.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-path-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel per parameter. Each black solid line is the parameter’s fitted value after each iteration.
@@ -3124,7 +3128,7 @@ Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel per param
 <div id="fig-calibration" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-calibration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/4b029024047d0ec1b162ac8a631bafc2.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/4f44fef70b9191de68a2d6541ebc168d.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-calibration-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 3: Observed against fitted values over follow-up, in time bins. Each gray horizontal segment spans a time bin at its observed mean, with a vertical black bar for the interval around it; black circles mark the observed means, black triangles the fitted means, and the black dashed line joins the fitted means over time.
@@ -3242,7 +3246,7 @@ Table 4: Package versions the fit was grown with
 </tr>
 <tr class="odd">
 <td style="text-align: left;">ggBoostedTrees</td>
-<td style="text-align: left;">0.10.5</td>
+<td style="text-align: left;">0.10.6</td>
 </tr>
 </tbody>
 </table>
@@ -3291,17 +3295,17 @@ Table 4: Package versions the fit was grown with
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-16 10:40:03 EST</td>
+<td style="text-align: left;">2026-12-18 14:56:50 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-16 10:41:37 EST</td>
+<td style="text-align: left;">2026-12-18 14:57:48 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">1 min 34 s</td>
+<td style="text-align: left;">58 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3341,17 +3345,17 @@ Table 4: Package versions the fit was grown with
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.6</td>
+<td style="text-align: left;">1.7.7</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>echo</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">echo_20261216.parquet</td>
+<td style="text-align: left;">echo_20261218.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-16</td>
+<td style="text-align: left;">2026-12-18</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3391,12 +3395,12 @@ Table 4: Package versions the fit was grown with
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Packages</td>
-<td style="text-align: left;">boostmtree 2.0.15, ggBoostedTrees 0.10.5, hvtiRutilities 1.5.33</td>
+<td style="text-align: left;">boostmtree 2.0.15, ggBoostedTrees 0.10.6, hvtiRutilities 1.5.33</td>
 </tr>
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"nb.boostmtree_fit.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:41:37","job":"nb.boostmtree_fit.lvef.boost","rendered":"2026-12-16T15:41:37Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"00c67c873d1d8c1279359289722133e54828030ffc931ba867985e15979bba48"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.5","source":null},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.6","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"RhpcBLASctl","version":"0.23.42","source":"CRAN"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261216.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-16T15:39:54Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none"},"cohort":{"n_patients":300,"n_visits":1180},"versions":{"boostmtree":"2.0.15","randomForestSRC":"3.10.0","ggBoostedTrees":"0.10.5"},"source_sha256":"6a8126216acc294e79a5286fe48b938a3ae0ae591a0d014d93a291c071345a43","run":{"start":"2026-12-16T10:40:03-0500","end":"2026-12-16T10:41:37-0500","time_zone":"EST","duration_seconds":93.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_fit.lvef.boost.qmd","template":"nb.boostmtree_fit","prefix":"nb","qualifier":"boostmtree_fit","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.6"},"datasets":[{"name":"echo","version_file":"echo_20261216.parquet","registered":"2026-12-16","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.5","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.6","sha":null,"method":"nb.boostmtree_fit","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-16 10:40:03"}},"source":"30_analyses/nb.boostmtree_fit.lvef.boost.qmd",".hvti_render_id":"ccceffe6142b53a98ae072bc6ff1d5e58810dd274747f8bda1c4f964a7237751",".hvti_source_sha256":"6a8126216acc294e79a5286fe48b938a3ae0ae591a0d014d93a291c071345a43"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"nb.boostmtree_fit.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:57:48","job":"nb.boostmtree_fit.lvef.boost","rendered":"2026-12-18T19:57:48Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.6","source":null},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"RhpcBLASctl","version":"0.23.42","source":"CRAN"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261218.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-18T19:43:27Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none"},"cohort":{"n_patients":300,"n_visits":1180},"versions":{"boostmtree":"2.0.15","randomForestSRC":"3.10.0","ggBoostedTrees":"0.10.6"},"source_sha256":"402a0deca0925d85b448e028816c47fe7a7a746ff83c48dc84279470005ddbf5","run":{"start":"2026-12-18T14:56:50-0500","end":"2026-12-18T14:57:48-0500","time_zone":"EST","duration_seconds":58,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_fit.lvef.boost.qmd","template":"nb.boostmtree_fit","prefix":"nb","qualifier":"boostmtree_fit","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"echo","version_file":"echo_20261218.parquet","registered":"2026-12-18","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.6","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"nb.boostmtree_fit","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:50"}},"source":"30_analyses/nb.boostmtree_fit.lvef.boost.qmd",".hvti_render_id":"9dc7fa4691e318e45c9bc760fe3fb127212759a28c2f5b45ae5cbe1ec99ea431",".hvti_source_sha256":"402a0deca0925d85b448e028816c47fe7a7a746ff83c48dc84279470005ddbf5"}</script>
 </section>
 
 </main>

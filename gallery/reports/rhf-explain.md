@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 11:22
+2026-12-18 15:22
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -42,8 +42,8 @@ if (utils::packageVersion("ggRandomForests") < "4.0.1") {
   stop("This job needs ggRandomForests >= 4.0.1; ", utils::packageVersion("ggRandomForests"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
-if (utils::packageVersion("hvtiPlotR") < "2.8.26") {
-  stop("This job needs hvtiPlotR >= 2.8.26 for the house theme; ", utils::packageVersion("hvtiPlotR"),
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house theme; ", utils::packageVersion("hvtiPlotR"),
        " is installed.\nUpdate it, then re-render.", call. = FALSE)
 }
 # The study root, the guards and the run record come from .job_setup(); see rhf-fit.
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -207,9 +207,9 @@ Table 1: The data the fit job read
 Code
 
 ``` r
-# The marker here is a cumulative hazard the trees aggregate on the full time
-# grid, not the out-of-bag path chf.oob drawn under Hazard curves, so the AUC and
-# those curves are not the same estimate.
+# The marker here is the out-of-bag cumulative hazard, chf.oob, which auct.rhf()
+# reads from the forest, so the AUC rests on the same out-of-bag estimate the
+# hazard curves draw.
 auc_cum <- hvtiRtemplates:::.owner_only(.cache_file("rhf-auc-cumulative"), cache_fit(
   "rhf-auc-cumulative",
   auct.rhf(forest, marker = "cumhaz", method = "cumulative", tau = TAU, verbose = FALSE),
@@ -266,11 +266,12 @@ Table 2: Integrated AUC over follow-up
 
 Discrimination says whether the forest ranks patients well. This section
 says whether the hazard it predicts is the right size, and where in
-follow-up it is not. The forest’s expected deaths for a patient are its
-out-of-bag hazard times the time the patient was at risk, summed over
-the grid. Summed over a group of patients, that is set beside the deaths
-the group had. The comparison uses only follow-up that happened, so it
-needs no predictor values from the future.
+follow-up it is not. Expected deaths, out-of-bag hazard times time at
+risk, are set beside the deaths each group had. The comparison uses only
+follow-up that happened, so it needs no predictor values from the
+future; the [method
+article](https://ehrlinger.github.io/hvtiRtemplates/articles/method-rhf.html)
+gives the check rule by rule.
 
 Code
 
@@ -308,23 +309,21 @@ oe <- hvtiRtemplates:::.rhf_observed_expected(forest, landmark = OE_LANDMARK, gr
 }
 ```
 
-**The stretch each patient leaves in.** Follow-up runs to death or
-censoring, but the forest predicts a segment’s hazard from the predictor
-values at the segment’s right end, so it gives no hazard for the segment
-a patient dies or is censored in before that end. Every death falls in
-such a stretch, and scoring it as zero risk would make expected deaths
-read low. This report scores it with the patient’s out-of-bag hazard in
-the segment before: 19.8% of the ranked patients’ time at risk after the
-landmark is scored that way. Time the forest left without a hazard is
-0.0% and adds nothing to the expected deaths. Counting starts at the
-forest’s first grid time, not at `OE_LANDMARK`. The forest gives a
-patient a hazard for the first segment only if they reach its end, so
-every patient ranked there has survived to it, and counting their
-expected deaths before it would add time in which none of them could
-die. 10 deaths at or before the first grid time are left out of the
-check. The tables and figures start at `OE_LANDMARK`; nothing is counted
-between it and the first grid time. All 136 patients at risk at the
-landmark were ranked.
+**The stretch each patient leaves in.** The forest predicts a segment’s
+hazard from the predictor values at the segment’s right end, so it gives
+no hazard for the stretch a patient dies or is censored in before that
+end. Scoring it zero would make expected deaths read low, so this report
+scores it with the patient’s out-of-bag hazard in the segment before:
+19.8% of the ranked patients’ time at risk after the landmark is scored
+that way. Time the forest left without a hazard is 0.0% and adds nothing
+to the expected deaths. Counting starts at the forest’s first grid time,
+not at `OE_LANDMARK`. The forest gives a patient a hazard for the first
+segment only if they reach its end, so every patient ranked there has
+survived to it, and counting their expected deaths before it would add
+time in which none of them could die. 10 deaths at or before the first
+grid time are left out of the check. The tables and figures start at
+`OE_LANDMARK`; nothing is counted between it and the first grid time.
+All 136 patients at risk at the landmark were ranked.
 
 Code
 
@@ -499,24 +498,17 @@ save_figure(.fig, "rhf-explain-chf")
 Figure 7: Out-of-bag predicted cumulative hazard over follow-up for the
 same patients, one line per patient.
 
-**These paths are not calibrated probabilities.** A calibration check on
-a real waitlist forest (randomForestRHF 2.1.0, the default time grid of
-10 deaths per segment, a tuned tree size) compared out-of-bag expected
-deaths with observed deaths, scoring the stretch each patient leaves in
-as *Observed against expected* does. The two agreed within about 10%
-over the first year. After it, where segments are wide and deaths
-sparse, the forest expected 1.7 times the deaths observed in the second
-year and 2.5 times after. In mid follow-up a few patients with extreme
-spikes in predicted hazard carried much of the excess. Coarser late
-segments or smaller trees, checked before that stretch was scored, fixed
-the late years only by under-predicting early follow-up or by lowering
-time-dependent AUC. Ranking held up throughout (out-of-bag iAUC stayed
-good), so use the forest for ranking and importance. To check this
-forest, read *Observed against expected* above: it sums hazard times
-time at risk over the patients in fixed follow-up bands and sets each
-sum beside the deaths observed. Read a path as relative risk along
-follow-up, higher or lower than another patient’s and when, and do not
-quote a survival probability from it.
+**These paths are not calibrated probabilities.** On a real waitlist
+forest, expected deaths agreed with observed within about 10% over the
+first year, then ran 1.7 times observed in the second year and 2.5 times
+after, while the ranking held throughout. In mid follow-up a few
+patients with extreme spikes in predicted hazard carried much of the
+excess. Coarser late segments or smaller trees fixed the late years only
+by under-predicting early follow-up or by lowering AUC. Use the forest
+for ranking and importance, and check this one under *Observed against
+expected* above. Read a path as relative risk along follow-up, higher or
+lower than another patient’s and when, and do not quote a survival
+probability from it.
 
 ## Importance
 
@@ -612,11 +604,9 @@ in the cache split on it, and a larger cache (`MAX_RULES_TREE`,
 effect. Which predictors go untested depends on the seed, so an NA is no
 evidence either way.
 
-**Rank the top tier only once it holds across seeds.** One seed fixes
-one cache, and the order below the first predictor or two can move with
-it. Before a ranking goes into a report, render this job again with two
-or three other `SEED` values and keep the predictors that stay near the
-top in every run.
+**Rank the top tier only once it holds across seeds.** Before a ranking
+goes into a report, render this job again with two or three other `SEED`
+values and keep the predictors that stay near the top in every run.
 
 ## Partial dependence
 
@@ -630,19 +620,15 @@ interval covering that time, so setting the whole path is the same as
 setting the one interval. The curves are marginal: they say nothing
 about two predictors acting together.
 
-**Count the exposure before reading a curve.** The table below gives, at
-each importance point, the patients at risk, the patient-time and the
-deaths, and for a 0/1 or factor predictor each of those for every value.
-Patient-time is in the units of the fit’s interval columns, years if
-they are in years. A curve at a point with little exposure is decided by
-a handful of deaths. On the first real study a rare time-varying 0/1
-predictor, intubation, had a hazard ratio between its two values that
-flipped from point to point: 13, 0.59, 74, 0.57. It was not look-ahead,
-since a refit with the final intervals reset showed the same pattern.
-Each point held 0.12 to 0.33 intubated patient-years, with 2, 0, 4 and 0
-intubated deaths, and those deaths drew the curve. The direction of such
-a predictor should come from a pooled model, such as a `hz` job, not
-from these curves.
+**Count the exposure before reading a curve.** The table below gives the
+patients at risk, patient-time and deaths at each importance point, and
+a 0/1 or factor predictor gets each count per value. Patient-time is in
+the units of the fit’s interval columns, years if they are in years. A
+curve at a point with little exposure is decided by a handful of deaths:
+on the first real study a rare time-varying 0/1 predictor’s hazard ratio
+flipped from point to point, 13, 0.59, 74, 0.57, on 0 to 4 deaths a
+point. The direction of such a predictor should come from a pooled
+model, such as a `hz` job, not from these curves.
 
 Code
 
@@ -744,9 +730,9 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 11:22:04 EST |
-|  | Ended | 2026-12-16 11:22:10 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-18 15:22:21 EST |
+|  | Ended | 2026-12-18 15:22:25 EST |
+|  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -755,13 +741,13 @@ if (length(PD_VARS)) {
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `intervals` | Version file | intervals_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `intervals` | Version file | intervals_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-16 11:21:49 -0500, data intervals_20261216.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-18 15:22:12 -0500, data intervals_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |
+|  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

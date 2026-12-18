@@ -30,7 +30,7 @@ on the gallery's synthetic study.
   the same `subject` and `type` as this job, which is how it finds what
   that job saved (`sid.rds`). For a final render, render it final too: a
   final render refuses a hand-off saved from unregistered data.
-- **Packages:** `cluster` (\>= 2.1.8), `hvtiPlotR` (\>= 2.8.26),
+- **Packages:** `cluster` (\>= 2.1.8), `hvtiPlotR` (\>= 2.8.29),
   `hvtiRutilities` (\>= 1.5.27). The job checks each floor when it
   starts, so an older library stops it at the top rather than partway
   through.
@@ -77,5 +77,5 @@ and it records the job's provenance beside the report.
   marked `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

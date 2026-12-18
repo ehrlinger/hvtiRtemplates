@@ -81,5 +81,5 @@ and it records the job's provenance beside the report.
   the file and its set. Add it with
   `add_job("mi", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.6 · built 2026-12-16.
+Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
 The template holds the details; this sheet is its outline.

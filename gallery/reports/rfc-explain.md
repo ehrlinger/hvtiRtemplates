@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-16 10:44
+2026-12-18 15:00
 
 Explains the forest the `rfc-fit` job in this set saved: which
 predictors drive it, and how.
@@ -15,6 +15,11 @@ describe that saved forest and no other. Each expensive step is cached
 on its own: changing how many variables get dependence plots recomputes
 the partials and nothing else. For a variable screen and VarPro
 partials, use the `vp-fit` and `vp-explain` jobs.
+
+**More.** The package site’s article on random forests explains
+importance with a worked example, which class the partial plots show,
+and the order to read the fit and explain reports in:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-rf.html>
 
 Code
 
@@ -74,7 +79,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.6
+hvtiRtemplates 1.7.7
 
 ## Study choices
 
@@ -96,7 +101,8 @@ KEY <- NULL
 # still regrows all BANDS_B subsample forests to do it.
 TOP_K <- 4
 
-# Demo: or name the variables yourself. NULL takes the top TOP_K by VIMP.
+# Demo: the variables to draw, named in place of the TOP_K ranking. NULL takes
+# the top TOP_K by VIMP.
 PARTIAL_VARS <- NULL
 
 # Demo: seed for VIMP and the partials. It is part of every cache key.
@@ -314,7 +320,9 @@ Code
 # The manuscript theme hides the legend and its title, and the caption reads the points from the legend.
 # One legend for the stack: every panel shares the same outcome levels.
 .cap <- paste("Predicted class probability against each selected predictor, as observed, one panel per",
-              "predictor. Points are individual patients, one color and shape per observed outcome level as",
+              "predictor. With two outcome levels it is the second level's probability, class 1 for a 0/1",
+              "outcome, the opposite class to the partial plots below. Points are individual patients, one",
+              "color and shape per observed outcome level as",
               "in the legend; the blue line is a loess smooth with its gray band, drawn for predictors with",
               "more than five distinct values, and for a categorical predictor the points are jittered over",
               "a gray box plot.")
@@ -367,13 +375,15 @@ Code
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/818b72c6b490dc364f1fcea63c3a9517.png)
+![](assets/5367c47f60feef29da2a91198ba2fc0f.png)
 
 Figure 2: Predicted class probability against each selected predictor,
-as observed, one panel per predictor. Points are individual patients,
-one color and shape per observed outcome level as in the legend; the
-blue line is a loess smooth with its gray band, drawn for predictors
-with more than five distinct values, and for a categorical predictor the
+as observed, one panel per predictor. With two outcome levels it is the
+second level’s probability, class 1 for a 0/1 outcome, the opposite
+class to the partial plots below. Points are individual patients, one
+color and shape per observed outcome level as in the legend; the blue
+line is a loess smooth with its gray band, drawn for predictors with
+more than five distinct values, and for a categorical predictor the
 points are jittered over a gray box plot.
 
 Code
@@ -386,8 +396,9 @@ pd <- cache_fit("rfc-partial", gg_partial_rfsrc(forest, xvar.names = sel),
                 seed = SEED, dir = CACHE_DIR, refit = REFIT,
                 packages = "randomForestSRC")
 .cap <- paste("Partial dependence of the forest's prediction on each selected predictor, one panel per",
-              "predictor. Black solid lines trace the partial effect across a continuous predictor, and",
-              "dark gray bars give it at each level of a categorical one.")
+              "predictor. Lines trace the predicted probability of the first outcome level, class 0 for a",
+              "0/1 outcome, across a continuous predictor, and box plots give it at each level of a",
+              "categorical one.")
 # Free size, paged: one facet per predictor, two by two.
 .pages <- hvtiRtemplates:::.figure_pages(length(sel), panel_width = 3.25, panel_height = 3, page_height = 6)
 for (.i in seq_along(.pages)) {
@@ -406,19 +417,20 @@ Code
 .fig
 ```
 
-![](assets/769d622a91516a80a8c465948d296dc0.png)
+![](assets/9f6348ef0982554ac8956a623171cf0a.png)
 
 Figure 3: Partial dependence of the forest’s prediction on each selected
-predictor, one panel per predictor. Black solid lines trace the partial
-effect across a continuous predictor, and dark gray bars give it at each
-level of a categorical one.
+predictor, one panel per predictor. Lines trace the predicted
+probability of the first outcome level, class 0 for a 0/1 outcome,
+across a continuous predictor, and box plots give it at each level of a
+categorical one.
 
 ## About this run
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-16 10:44:17 EST |
-|  | Ended | 2026-12-16 10:44:23 EST |
+| Run | Started | 2026-12-18 14:59:57 EST |
+|  | Ended | 2026-12-18 15:00:03 EST |
 |  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -427,13 +439,13 @@ level of a categorical one.
 |  | Template | rfc.explain |
 |  | Subject | complication |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.6 |
-| Dataset `built` | Version file | built_20261216.parquet |
-|  | Version date | 2026-12-16 |
+|  | hvtiRtemplates | 1.7.7 |
+| Dataset `built` | Version file | built_20261218.parquet |
+|  | Version date | 2026-12-18 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-16 10:43:57 -0500, data built_20261216.parquet |
+| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-18 14:59:41 -0500, data built_20261218.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
-|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.0.1, hvtiRutilities 1.5.33 |
+|  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33 |
