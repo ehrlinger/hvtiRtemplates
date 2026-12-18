@@ -331,6 +331,10 @@ FIGURES <- NULL
 
 ## Cohort
 
+The data read, any analysis set's exclusions, and the predictors' missing values filled before the fit. Check that
+the visits and patients are the ones you meant, and how many values were imputed: boosting fits every row it is given,
+so a filled value is fitted as though it had been measured.
+
 ```{r}
 #| label: tbl-data
 #| tbl-cap: "The data this job read"
@@ -501,6 +505,10 @@ if (!is.null(job_data$attrition)) {
 
 ## Fit
 
+Code only: the call to `boostmtree()` and the guards that stop a fit that cannot finish, on spline knots, memory and
+run time. Before the real fit, render once as a smoke test, with `M` at 100 or fewer and no refits, to check the data
+and predictors in minutes rather than hours.
+
 ```{r}
 #| label: fit
 #| message: true
@@ -602,6 +610,10 @@ refits <- lapply(seq_len(N_REFITS), function(i) {
 both, and cross-validation is how the job chooses its best number of iterations.
 
 ## Does the fit work?
+
+The fit's settings and size, then Best M and its error for each response component, the error path, the fitted rho,
+phi and lambda, and observed against fitted values over follow-up. Look for an error curve that has flattened by its
+right edge, a Best M not pressed against `M`, and fitted means that follow the observed ones.
 
 ```{r}
 #| label: tbl-fit

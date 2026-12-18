@@ -177,6 +177,10 @@ FIGURES <- NULL
 
 ## The fit
 
+Which saved fit this report explains, and the rows it was grown on. A warning here means this session's boostmtree or
+randomForestSRC differs from the fit's, so importance and effects are computed under other versions than the fit was;
+a `WHERE`, `ID` or `KEY` that differs from the fit's stops the job.
+
 ```{r}
 #| label: fit
 #| results: asis
@@ -257,6 +261,12 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
 ```
 
 ## Importance
+
+Each predictor's importance, as its main effect and as its interaction with time, against the noise band its shadow
+covariates set in that run. One run's verdict on a predictor near the band can fall on either side, so the runs are
+pooled. Read the share of runs in which a predictor cleared its band: predictors that clear it in most runs, in either
+panel, are the ones the fit relies on. A share says how stable a single run's verdict is, not whether an effect is
+real.
 
 ```{r}
 #| label: fig-importance
@@ -368,6 +378,10 @@ if (is.null(.pool)) {
 ```
 
 ## Partial effects
+
+The fit's prediction as one predictor moves, averaged over the other predictors and drawn for each follow-up time,
+continuous and categorical predictors in figures of their own. Read the shape, and whether it changes over follow-up: curves that
+differ across times are the interaction with time that the Importance section measured.
 
 ```{r}
 #| label: effects
@@ -489,6 +503,10 @@ for (.i in seq_along(p_effects)) {
 ```
 
 ## Trajectories
+
+Fitted trajectories at Best M for a sample of patients, out of bag, with their observed values and the cohort's mean
+fitted value over time. Fitted lines that pass through each patient's points say the fit follows individual patients,
+not only the cohort's mean.
 
 ```{r}
 #| label: fig-traces
