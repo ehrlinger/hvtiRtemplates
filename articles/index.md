@@ -48,6 +48,8 @@
 - [Regression models: what the lm-binary, lm-nominal, lm-ordinal,
   lm-checkpred and rm-linear templates
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.md):
+- [Mixed models: what the mm template
+  does](https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.md):
 
 ### Reference
 

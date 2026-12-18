@@ -279,6 +279,7 @@ site](https://ehrlinger.github.io/hvtiRtemplates/).
 | [Virtual twins: what vt-eligibility, vt-survival_fit and vt-survival_explain do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html) | the same for virtual twins: eligibility, each arm’s forest and the RMST difference |
 | [Propensity scores: what the lm-propensity, balancing, cm-match and cm-cox templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html) | the same for propensity and balancing scores, the caliper match and the hazard ratio on the matched set |
 | [Regression models: what the lm-binary, lm-nominal, lm-ordinal, lm-checkpred and rm-linear templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html) | the same for the logistic, generalized-logit, proportional-odds and least-squares models, and a saved logistic model on new patients |
+| [Mixed models: what the mm template does](https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html) | the same for the linear mixed model of a repeated measurement, its covariance structures and its population-average course |
 | [From vars.sas to R](https://ehrlinger.github.io/hvtiRtemplates/articles/vars-sas-to-r.html) | study-build and variable actions |
 
 `inst/templates/README.md` is the contract for the templates themselves:
@@ -409,6 +410,8 @@ layout and registered data, imported), and `hvtiPlotR`, `hvtiRtables`,
 - [Regression models: what the lm-binary, lm-nominal, lm-ordinal,
   lm-checkpred and rm-linear templates
   do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.md):
+- [Mixed models: what the mm template
+  does](https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.md):
 
 ### Reference
 
