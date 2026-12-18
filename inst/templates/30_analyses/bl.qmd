@@ -603,15 +603,10 @@ retained[, c("variable", "n", "pct", "mc_error", "near_threshold")]
 ⚠️ **Do not prune competing transformations from the pool before screening.**
 Screen every form; group only when reading, which is what this section does.
 
-Measured, on the study this template came from: of the 57 forms pruning removed,
-**16 correlated at |r| < 0.9** with the form kept and five below 0.5. `in_zexp`
-**is** `1/zexp` — r = 0.9997 against the reciprocal — yet correlates with
-`zexp` at only **-0.195**, because `zexp` spans 0.038 to 151.9. Over a 4000-fold
-range a value and its reciprocal are different information. That study's
-published model uses `zexp` and `in_zexp` **together and both significant**, a
-two-parameter flexible form pruning forbids. The measurement is from a hazard
-study, and it is quoted here because the argument is about variable NAMES and
-correlation, which a logistic screen shares.
+Two forms of one variable can carry different information: over a wide enough
+range a value and its reciprocal correlate only weakly, and a published model
+has needed both. The package site's article gives the measurement behind this
+caution.
 
 The naming convention tells you two variables are RELATED. Only the data tells
 you whether they are REDUNDANT.
@@ -676,10 +671,9 @@ concept_union[, c("concept", "n_forms", "pct_any", "best_form_pct",
 ```
 
 ⚠️ **A selection frequency is conditional on the candidate pool**, and no column
-here removes that. On the study this template came from, re-running with 226
-candidates instead of 189 moved one variable from 26.6% to 95.2% and another
-from 93.8% to 20.2% — same data, same seeds. Quote a reliability figure with
-the pool it came from.
+here removes that: adding or removing candidates can move any frequency, by
+tens of points on the same data and seeds. Quote a reliability figure with the
+pool it came from.
 
 ```{r}
 #| label: concept-counts
@@ -787,8 +781,7 @@ if (!nrow(collinear)) {
 
 ⚠️ **A collinear pair is not a license to prune.** It says two candidates are
 indistinguishable *in this cohort at this threshold* — a statement about the
-pool, not about the concepts. The no-pruning argument above stands: the same
-measurement that found 57 prunable forms found 16 of them correlating below 0.9.
+pool, not about the concepts. The no-pruning argument above stands.
 
 `pool_collinear_pairs()` sees only NUMERIC, non-constant columns, so
 factor-coded binaries are invisible to it. This report has no coercion table of
