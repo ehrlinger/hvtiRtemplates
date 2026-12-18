@@ -186,8 +186,8 @@ fit <- hvtiRpropensity::bs_count(
 
 ## The fitted model
 
-Fit status, the coefficients and their covariance. The coefficients are on the model's log scale, so their
-exponents are rate ratios of the count.
+Fit status, the coefficients and their covariance. The coefficients are on the model's log scale; the
+`rate_ratio` column gives each one exponentiated, as a ratio of the expected count.
 
 ```{r}
 #| label: tbl-fit-status

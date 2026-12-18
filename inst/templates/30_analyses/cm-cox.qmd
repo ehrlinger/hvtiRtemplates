@@ -315,8 +315,9 @@ for (.lev in levels(dm$arm)) {
 
 The crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95%
 limits, p and the variance used, then the unmatched treated patients and the patients left out. The matched row is the
-primary result. Read it first, then how far the crude and weighted rows sit from it: a crude row far from the matched
-one is the confounding the match removed.
+primary result. Read it first, then how far the crude and weighted rows sit from it. A gap between the crude and
+matched rows is partly the confounding the match removed and partly a change in whom the ratio describes, since the
+matched row leaves out the unmatched treated patients.
 
 ```{r}
 #| label: fit
