@@ -3142,7 +3142,7 @@
   into R.
 - The background-job tests that start a bystander carrying a marker no
   longer fail at random on Linux. Their wait ended on the first
-  [`ps::ps_find_tree()`](https://ps.r-lib.org/reference/ps_kill_tree.html)
+  [`ps::ps_find_tree()`](https://rdrr.io/pkg/ps/man/ps_kill_tree.html)
   hit, often while the bystander was still `sh`, so a later read could
   land in one of its execs and miss the marker; and a bystander killed
   mid-startup left the `uname` children R’s startup runs still carrying
@@ -3298,7 +3298,7 @@
   marker, the failure now also says whether the marker is in that
   process’s environment and when it started against the time the marker
   encodes, the two reasons
-  [`ps::ps_find_tree()`](https://ps.r-lib.org/reference/ps_kill_tree.html)
+  [`ps::ps_find_tree()`](https://rdrr.io/pkg/ps/man/ps_kill_tree.html)
   can miss it
   ([\#587](https://github.com/ehrlinger/hvtiRtemplates/issues/587)).
 

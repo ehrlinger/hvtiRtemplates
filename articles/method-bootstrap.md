@@ -189,8 +189,10 @@ does: 57.5% and 40.0% for the forms, 95.0% for the concept. Pruning the
 forms before screening is not the cure: on the hazard study this
 template family came from, 16 of the 57 forms pruning removed correlated
 with the form kept at \|r\| \< 0.9, and `in_zexp`, which is `1/zexp`,
-correlated with `zexp` at only -0.195, because `zexp` spans a 4000-fold
-range. That study’s published model uses `zexp` and `in_zexp` together.
+correlated with `zexp` at only -0.195 in a cohort where `zexp` spans a
+4000-fold range; how weakly a value and its reciprocal correlate depends
+on how the value is distributed, and the two give a model different
+shapes. That study’s published model uses `zexp` and `in_zexp` together.
 The report reads the forms three ways: by name (the Concepts section,
 from the naming convention’s affixes), by declaration (`CLUSTERS`, the
 clinician’s grouping, such as creatinine, GFR and dialysis as Renal,
