@@ -1139,7 +1139,7 @@
   # it, so this render never removes another's.
   token <- basename(tempfile(pattern = "takeover-"))
   writeLines(token, file.path(sentinel, "token"))
-  on.exit(if (identical(.read_takeover_token(sentinel), token)) unlink(sentinel, recursive = TRUE), add = TRUE)
+  on.exit(.drop_takeover_sentinel(sentinel, token), add = TRUE)
   owner_path <- file.path(lock, "owner.json")
   if (!dir.exists(lock)) return(FALSE)
   now <- .read_provenance_owner(owner_path)
@@ -1161,6 +1161,17 @@
 
 .read_takeover_token <- function(sentinel) {
   tryCatch(readLines(file.path(sentinel, "token"), warn = FALSE)[[1L]], error = function(e) NULL)
+}
+
+# Removing the sentinel in place left an empty folder behind on the lri share (#830), as it had left the lock (#723):
+# its token file, still held open, stayed as .nfsXXXX. So it is renamed aside, which frees its name at once, and the
+# folder set aside is removed with the same waits as a released lock. Only this render's own sentinel is removed.
+.drop_takeover_sentinel <- function(sentinel, token) {
+  if (!identical(.read_takeover_token(sentinel), token)) return(invisible(FALSE))
+  aside <- paste0(sentinel, .released_lock_infix, basename(tempfile("")))
+  # Removed in place only once if it cannot be moved: a retry could remove a sentinel another render claimed meanwhile.
+  if (!file.rename(sentinel, aside)) return(invisible(.unlink_dir(sentinel)))
+  .clear_released_locks(sentinel, aside)
 }
 
 .acquire_provenance_lock <- function(root, owner = .provenance_render_owner()) {
@@ -1214,6 +1225,15 @@
   # fresh render could claim it and have its owner overwritten. If the sentinel is held, the lock is left to the
   # render holding it, which records itself as owner.
   aside <- .set_aside_provenance_lock(lock, me)
+  # A sentinel this render did not make is never moved, whatever its age or content: a takeover suspended before it
+  # writes its token, or after its last check of it, would resume and act on a claim it no longer had (see
+  # .claim_stale_secs). One held long past a takeover's moments is named, with the lock, not skipped in silence (#830).
+  if (is.null(aside) && identical(.read_provenance_owner(owner_path), me) &&
+        .claim_age_over(.provenance_takeover_path(lock))) {
+    warning("The render could not release this study's render lock: a takeover claim older than a minute holds it. ",
+            "Check that no Quarto render is running in this study, on this node or any other, then delete ", lock,
+            " and ", .provenance_takeover_path(lock), ".", call. = FALSE)
+  }
   # Outside the sentinel: the lock's name is already free, and a wait here on a share must not hold off the takeover
   # or the release of the render that claims it next.
   if (!is.null(aside)) .clear_released_locks(lock, aside)
@@ -1232,8 +1252,11 @@
   if (!.create_provenance_lock(sentinel)) return(NULL)
   token <- basename(tempfile(pattern = "release-"))
   writeLines(token, file.path(sentinel, "token"))
-  on.exit(if (identical(.read_takeover_token(sentinel), token)) unlink(sentinel, recursive = TRUE), add = TRUE)
+  on.exit(.drop_takeover_sentinel(sentinel, token), add = TRUE)
   if (!identical(.read_provenance_owner(file.path(lock, "owner.json")), me)) return(NULL)
+  # A takeover that claimed the sentinel before a person deleted it writes its token here once it resumes; the lock is
+  # then its to take over, as it is when the release finds the sentinel held.
+  if (!identical(.read_takeover_token(sentinel), token)) return(NULL)
   unlink(.provenance_heartbeat_path(lock, me))
   aside <- paste0(lock, .released_lock_infix, basename(tempfile("")))
   if (file.rename(lock, aside)) return(aside)
