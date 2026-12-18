@@ -148,6 +148,31 @@ test_that("a choice keeps the study's comment at the end of its line", {
   expect_identical(u[[3L]], "DEPTH <- 3  # depth note")
 })
 
+test_that("an end-of-line comment upgrade_job() replaces or keeps on its own judgment is named in the report", {
+  token <- paste0("ED", "IT", ":")
+  wrap <- function(...) c("```{r}", "#| label: edit-study-choices", ..., "```")
+  # The study's note wins over the current template's; the template's wording it replaced is named for review.
+  u <- .upgrade_lines(wrap("SEED <- 7  # seed check"), wrap("SEED <- 1  # must be odd since v3"))
+  expect_true("SEED <- 7  # seed check" %in% u$lines)
+  expect_identical(u$endnotes$SEED, 3L)
+  expect_identical(u$endnote_text$SEED, "# must be odd since v3")
+  expect_true(any(grepl("must be odd since v3", .choice_notes(u), fixed = TRUE)))
+  # An old comment still carrying the marker is template wording, archived or not: the current wording stands.
+  u <- .upgrade_lines(wrap(paste("X <- 1  #", token, "choose")), wrap(paste("X <- NULL  #", token, "choose, in days")))
+  expect_true(paste("X <- 1  #", token, "choose, in days") %in% u$lines)
+  expect_false(any(grepl("choose$", u$lines)))
+  expect_length(u$endnotes, 0L)
+  # A `;` before the template's comment is a separator on the template's side too.
+  u <- .upgrade_lines(wrap("X <- 1 # mine"), wrap("X <- NULL; # tmpl"))
+  expect_true("X <- 1 # mine" %in% u$lines)
+  expect_false(any(u$lines == "# mine"))
+  expect_identical(u$endnote_text$X, "# tmpl")
+  # Code after the choice on the old line does not hide the study's comment at its end.
+  u <- .upgrade_lines(wrap("X <- 1; foo() # mine"), wrap("X <- NULL"))
+  expect_true("X <- 1  # mine" %in% u$lines)
+  expect_length(u$endnotes, 0L)
+})
+
 test_that("an end-of-line comment an older template wrote gives way to the current template's", {
   # The old template's inline guidance, its marker resolved by the study, is the template's wording, not the study's:
   # a correction in the current template stands. The archive is a fake one, read as upgrade_job() reads the real one.

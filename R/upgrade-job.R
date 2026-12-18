@@ -83,6 +83,15 @@
 #' the template's earlier wording is left behind. The report names the old
 #' lines carried, so they can be checked against the new comment above them.
 #'
+#' A comment at the end of a choice's line, such as `TREESIZE <- 25  # chosen
+#' by the search`, is the study's too, unless it is the template's wording: a
+#' version of the template wrote it there, or it still carries an `EDIT:`
+#' marker. The study's comment takes the place of the current template's
+#' comment at the end of that line, and the report names the template's
+#' wording it replaced. Where the current template's line goes on with code
+#' after the choice, the study's comment goes on a line of its own above the
+#' choice. A `;` before a comment is read as a separator, not code.
+#'
 #' The one exception is the job's description. Where the template opens with
 #' an `EDIT:` comment asking for it, the text the old job has in that
 #' place is carried instead, once the study has deleted the comment's marker.
@@ -607,6 +616,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   token <- .edit_token()
   out <- new
   comments <- list()
+  endnotes <- list()
+  endnote_text <- list()
   # Bottom up, so each replacement leaves the earlier line numbers valid.
   for (i in rev(seq_len(nrow(carry)))) {
     o <- oc[oc$name == carry$name[[i]], , drop = FALSE][1L, ]
@@ -635,18 +646,28 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       out[above] <- sub(paste0(token, "\\s*"), "", out[above])
       parts$after <- sub(paste0(token, "\\s*"), "", parts$after)
     }
-    # A comment the study wrote after its choice, such as why it chose the
-    # value, is the study's, unless an archived text of the template wrote it:
-    # then the current template's wording stands. A `;` before it is a
-    # separator, not code. It replaces the template's comment there; where the
-    # template's line goes on with code, it goes on a line of its own above.
+    # A comment the study wrote at the end of its choice's line, such as why it
+    # chose the value, is the study's, unless it is the template's wording: an
+    # archived text of the template wrote it, or it still carries the marker,
+    # which a study resolves away. Then the current template's wording stands.
+    # A `;` before a comment is a separator on either side, not code. The
+    # study's comment replaces the template's comment there, and the report
+    # names the template's wording it replaced; where the template's line goes
+    # on with code, the study's comment goes on a line of its own above.
     old_parts <- .choice_parts(old, o)
-    note <- if (grepl("^[;[:space:]]*#", old_parts$after)) sub("^[;[:space:]]*", "", old_parts$after) else ""
-    if (nzchar(note) && .comment_key(note) %in% prose[[o$chunk]]) note <- ""
+    old_rest <- sub("^[;[:space:]]*", "", old_parts$after)
+    note <- if (startsWith(old_rest, "#")) old_rest else utils::tail(c("", .end_comments(old_rest)), 1L)
+    if (nzchar(note) && (.comment_key(note) %in% prose[[o$chunk]] || grepl(token, note, fixed = TRUE))) note <- ""
     moved <- character()
     if (nzchar(note)) {
-      if (grepl("^\\s*(#.*)?$", parts$after)) {
-        parts$after <- paste0(if (grepl("^\\s*;", old_parts$after)) "  " else sub("#.*$", "", old_parts$after), note)
+      tmpl_rest <- sub("^[;[:space:]]*", "", parts$after)
+      if (!nzchar(tmpl_rest) || startsWith(tmpl_rest, "#")) {
+        if (nzchar(tmpl_rest) && .comment_key(tmpl_rest) != .comment_key(note)) {
+          endnotes[[carry$name[[i]]]] <- o$end
+          endnote_text[[carry$name[[i]]]] <- tmpl_rest
+        }
+        gap <- sub("#.*$", "", old_parts$after)
+        parts$after <- paste0(if (grepl("^[[:space:]]+$", gap)) gap else "  ", note)
       } else {
         moved <- paste0(sub("^(\\s*).*$", "\\1", old[[o$start]]), note)
       }
@@ -675,7 +696,8 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
     out <- append(out, note, after = at - 1L)
   }
   desc <- .carry_description(old, out)
-  list(lines = desc$lines, carried = carry$name, comments = comments, unplaced = unplaced, new = setdiff(nc$name, oc$name),
+  list(lines = desc$lines, carried = carry$name, comments = comments, endnotes = endnotes, endnote_text = endnote_text,
+       unplaced = unplaced, new = setdiff(nc$name, oc$name),
        old_chunks = .qmd_chunks(old), new_chunks = .qmd_chunks(new), old_choices = oc, new_choices = nc,
        new_lines = new, description = desc[c("status", "from", "to")])
 }
@@ -783,6 +805,11 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       notes <- c(notes, paste0("`", name, "`, old line", if (length(at) > 1L) "s", " ", paste(at, collapse = ", "),
                                ": comment above it that no version of the template has, carried"))
     }
+    at <- u$endnotes[[name]]
+    if (length(at)) {
+      notes <- c(notes, paste0("`", name, "`, old line ", at, ": the comment at the end of its line was kept in place ",
+                               "of the current template's `", u$endnote_text[[name]], "`; keep whichever is right"))
+    }
   }
   notes
 }
@@ -863,6 +890,7 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
   kept <- .strip_r_stamp(carry)$kept
   u$unplaced$start <- kept[u$unplaced$start - 2L]
   u$comments <- lapply(u$comments, function(at) kept[at - 2L] + 2L)
+  u$endnotes <- lapply(u$endnotes, function(at) kept[at - 2L] + 2L)
   # A runner's code kept whole is the runner's, not a chunk of a job's.
   u$lines[u$lines == paste("#", .edit_token(), .why_no_base)] <- paste("#", .edit_token(), .why_runner_kept)
   u$merge <- merged$regions
@@ -914,10 +942,12 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
       u <- .upgrade_runner_lines(s$lines, .strip_r_stamp(new)$lines)
       u$unplaced$start <- s$kept[u$unplaced$start]
       u$comments <- lapply(u$comments, function(at) s$kept[at - 2L] + 2L)
+      u$endnotes <- lapply(u$endnotes, function(at) s$kept[at - 2L] + 2L)
     }
     at <- which(!drop)
     u$unplaced$start <- at[u$unplaced$start]
     u$comments <- lapply(u$comments, function(i) at[i - 2L] + 2L)
+    u$endnotes <- lapply(u$endnotes, function(i) at[i - 2L] + 2L)
     u
   }
   head <- function(u) {
@@ -1033,7 +1063,12 @@ upgrade_job <- function(path, root = NULL, dir, open = TRUE) {
         lst(unlist(lapply(names(u$comments), function(n) {
           at <- u$comments[[n]] - 2L
           if (length(at)) paste0("`", n, "`, old line", if (length(at) > 1L) "s", " ", paste(at, collapse = ", "))
-        }))), "")
+        }))), "",
+        if (length(u$endnotes)) {
+          c(paste0("- `", names(u$endnotes), "`, old line ", unlist(u$endnotes) - 2L, ": the comment at the end of its ",
+                   "line was kept in place of the current runner's `", unlist(u$endnote_text), "`; keep whichever is right"),
+            "")
+        })
     }
   )
 }
