@@ -331,9 +331,9 @@ FIGURES <- NULL
 
 ## Cohort
 
-The data read, any analysis set's exclusions, and the predictors' missing values filled before the fit. Check that
-the visits and patients are the ones you meant, and how many values were imputed: boosting fits every row it is given,
-so a filled value is fitted as though it had been measured.
+The data read, any analysis set's exclusions, and, with `IMPUTATION` left `NULL`, the predictors' missing values this
+job filled before the fit. Check that the visits and patients are the ones you meant, and how many values were filled:
+boosting fits every row it is given, so a filled value is fitted as though it had been measured.
 
 ```{r}
 #| label: tbl-data
