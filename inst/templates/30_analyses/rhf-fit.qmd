@@ -191,7 +191,8 @@ TREESIZE <- NULL
 # one leaves fewer: compare the larger size's discrimination and calibration in
 # `rhf-explain` before keeping it. Changing it reruns the search and then the
 # forest, hours at study size, so render that once with REFIT <- TRUE. Ignored
-# when TREESIZE is a number.
+# when TREESIZE is a number. Setting it also lifts the search's refusal to run
+# under 60 events, so a small study can search sizes with few events a node.
 TREESIZE_UPPER <- NULL
 
 # Needs no edit unless the dataset has a defect. Repairs this job makes to the
@@ -493,7 +494,7 @@ if (is.null(TREESIZE)) {
     if (!is.numeric(TREESIZE_UPPER) || length(TREESIZE_UPPER) != 1L || !is.finite(TREESIZE_UPPER) ||
           TREESIZE_UPPER != round(TREESIZE_UPPER) || TREESIZE_UPPER <= 5 || TREESIZE_UPPER > .Machine$integer.max) {
       stop("`TREESIZE_UPPER` must be NULL or one whole number above 5, the search's lower end; it is ",
-           paste(format(TREESIZE_UPPER), collapse = ", "), ".", call. = FALSE)
+           paste(deparse(TREESIZE_UPPER), collapse = ""), ".", call. = FALSE)
     }
     .tune_code$upper <- quote(TREESIZE_UPPER)
   }
@@ -551,7 +552,7 @@ The chosen size sits at the minimum.
 **Warning signs.** A minimum at either end of the range. Unless `TREESIZE_UPPER` is set, the search's upper end is the
 events over 10, rounded down, or three times its default size, whichever is smaller. The default size is the larger of
 15 and the events over 50, rounded down and never above the events over 10: the end is 29 for 291 events and 45 for 799.
-Events over 10 is the total divided by the number of terminal nodes, about 10 a node on average, not a floor in each
+Events over 10 is the size at which the terminal nodes hold about 10 events each on average, not a floor in each
 node. That end is often met. A minimum there may mean a larger tree would do better: set `TREESIZE_UPPER` higher and
 compare, or grow at fixed `TREESIZE` values. A flat curve: tree size hardly matters here, and the forest may be finding
 little signal.
