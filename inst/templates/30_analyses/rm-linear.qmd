@@ -227,7 +227,8 @@ knitr::kable(fit$tables$fit_quality)
 #| label: tbl-estimates
 #| tbl-cap: "Coefficient estimates of the fitted model"
 # A single dataset is inferred on the t with the residual degrees of freedom, as
-# PROC REG reports it; imputed data on Rubin's degrees of freedom.
+# PROC REG reports it; imputed data on Barnard and Rubin's degrees of freedom, as
+# mice::pool() computes them, which PROC MIANALYZE gives only with EDF= set.
 knitr::kable(fit$tables$estimates)
 ```
 
