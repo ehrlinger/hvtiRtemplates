@@ -185,8 +185,8 @@ The runner's settings come from the SAS call it replaces, which the report asks 
 - **`N_REP`** (`N_BOOT` per chunk in `bh`) is `resampl=`, the number of valid models wanted.
 - **`SLE` and `SLS`** are `sle=` and `sls=` (`SLENTRY` and `SLSTAY` in `bh`), the stepwise entry and stay levels.
   The logistic and linear fitters test entry and removal as their SAS procedures do; the Cox fitter differs on entry, as
-  the last section says. `%bootreg` documents `resampl=1000, sle=0.10, sls=0.05`, but real jobs override them: the two studies `bh` was
-  extracted from used 500, 0.07, 0.05 and 1000, 0.12, 0.10.
+  the last section says. `boot_select()` defaults to 1000, 0.10 and 0.05, but real jobs set their own: the two studies
+  `bh` was extracted from used 500, 0.07, 0.05 and 1000, 0.12, 0.10.
 - **`SEED`** makes the run reproducible. `bh`'s runner adds the chunk number to it, so every chunk draws its own
   replicates.
 
@@ -213,7 +213,7 @@ The sections are those of `bl`; the others differ where noted.
 | What a selection frequency is | Each candidate's frequency, Monte-Carlo error and near-threshold flag, then the retained set | Retained candidates flagged near the threshold |
 | Concepts | Forms grouped by name into concepts: each concept's frequency of keeping any form beside its best single form, and concepts with several forms retained | A concept far above its best form |
 | Correlation clusters | `%cluster`'s table for each declared cluster (`CLUSTERS`), then candidate pairs correlated at `COLLINEAR_R` or above | A cluster kept in most replicates whose members are each unreliable |
-| Carried forward (`bl` only) | What goes forward to `mi` and `lm-propensity_binary`, with each variable's reason | A cluster the screen kept that `CARRY` leaves out |
+| Carried forward (`bl` only) | What goes forward to `mi` and `lm-propensity_binary`, with each variable's reason | A warning naming a cluster the screen kept that `CARRY` leaves out |
 | Figure | Each candidate's frequency with ±1 Monte-Carlo error against `RETAIN_PCT` | Candidates whose bar crosses the line |
 | Save | Code only: the frequencies and, in `bl`, `bl-selection.rds` | Nothing to read |
 
@@ -278,8 +278,8 @@ here reads 100.
 same set print it beside the columns they impute and model. The list informs those jobs and does not set them: each
 fits what its own study choices name, and its report says where the two differ. The screen says how often a replicate
 kept any of a cluster's forms, not which form the model should carry, so `CARRY` is the study's choice, and a cluster
-the screen kept that `CARRY` leaves out is listed. A member chosen from a cluster can sit below the cutoff on its own;
-its reason then gives the cluster's frequency, which is what carried it.
+the screen kept that `CARRY` leaves out is named in a warning when the report renders. A member chosen from a cluster
+can sit below the cutoff on its own; its reason then gives the cluster's frequency, which is what carried it.
 
 ## br: linear
 
@@ -332,7 +332,7 @@ the error is caught, and the step reports nothing accepted with `n_failed = 0`.
 4. The health table: failures, and that the screen selected something.
 5. The frequencies with their errors and near-threshold flags, then the retained set.
 6. Concepts and clusters: a concept or cluster reliable where its forms are not.
-7. In `bl`, the carried-forward list, and every cluster `CARRY` leaves out.
+7. In `bl`, the carried-forward list, and any warning naming a cluster `CARRY` leaves out.
 8. The figure, for the candidates whose error bar crosses the cutoff.
 
 ## The settings
