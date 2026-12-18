@@ -56,8 +56,9 @@ measured once a year for four years. Every number in the steps is computed from 
 P1 at 53, 49, 50 and 45, P2 at 43, 44, 39 and 40, P3 at 57, 58, 53 and 55, P4 at 48, 43, 45 and 40, and P5 at 54, 53,
 50 and 48; one straight line through all twenty measurements, falling 1.82 a year with a standard error of 1.11, as
 though they were twenty patients; the spread split into a variance of 31.77 between patients and 2.75 within them, a
-within-patient correlation of 0.92; the standard errors that follow, 2.55 for the average level against the line's
-1.24, and 0.33 for the yearly change against 1.11, so the decline is clear where the line could not tell it from none;
+within-patient correlation of 0.92, which the covariance table under "cs" prints with their total, 34.52; the
+standard errors that follow, 2.55 for the average level at year 1.5 against the line's 1.24, and 0.33 for the
+yearly change against 1.11, so the decline is clear where the line could not tell it from none;
 and the population-average course, 51.08 at year 0 falling to 45.62 at year 3, with 95% limits for the average
 patient that are narrower than the spread of the patients around it.</p>
 </noscript>
@@ -94,15 +95,18 @@ const S5=[
 ['Patients differ','<b>The spread splits into two parts.</b> Between patients, a variance of '+f(sb2)+' (SD '+
  f(Math.sqrt(sb2),1)+'); within a patient, about their own line, '+f(se2)+' (SD '+f(Math.sqrt(se2),1)+'). So two '+
  'measurements of one patient have a correlation of '+f(rho)+'. That is compound symmetry, STRUCTURE "cs": one '+
- 'correlation between any two of a patient\'s measurements. The covariance table reports these numbers.',
+ 'correlation between any two of a patient\'s measurements. Under "cs" the covariance table prints the total, '+
+ f(sb2+se2)+', and the correlation; the two parts are the total times '+f(rho)+' and times 1 &minus; '+f(rho)+'. '+
+ 'Under "random" it prints the parts themselves.',
  'Each patient\'s own level, the line moved up or down; the dashes are the line for the average patient.',
  'Five parallel lines, one per patient, about the average line.'],
 ['Standard errors','<b>The correlation moves the standard errors both ways.</b> The average level rests on five '+
- 'patients, not twenty measurements: its standard error rises from '+f(seL0)+' to '+f(seL)+'. The yearly change is '+
+ 'patients, not twenty measurements: its standard error at year '+f(tb,1)+', the middle of follow-up, rises from '+
+ f(seL0)+' to '+f(seL)+'. The yearly change is '+
  'measured within each patient, where the between-patient spread cancels: its standard error falls from '+f(seB0)+
- ' to '+f(seB)+', and the decline is now clear. The estimates are the same '+f(a)+' and '+f(b)+'; only what they are '+
- 'sure of changed.','Standard errors ignoring the patients and from the mixed model, for the level and the yearly '+
- 'change.','Bars comparing the standard errors of the level and the slope.'],
+ ' to '+f(seB)+', and the decline is now clear. The estimates are the same '+f(fit(tb))+' and '+f(b)+'; only what '+
+ 'they are sure of changed.','Standard errors ignoring the patients and from the mixed model, for the level at '+
+ 'year '+f(tb,1)+' and the yearly change.','Bars comparing the standard errors of the level and the slope.'],
 ['Course','<b>The saved course is the average patient\'s.</b> From '+f(fit(0))+' at year 0 to '+f(fit(3))+
  ' at year 3, with 95% limits from the fixed effects\' covariance. The limits say where the average patient\'s '+
  'course lies, not where a patient\'s will: the patients spread about it with an SD of '+f(Math.sqrt(sb2),1)+'. '+
@@ -136,7 +140,7 @@ function draw(){
   o+=line('currentColor',2,'stroke-dasharray="6 5"');
  }else if(k===3){const top=Math.max(seL0,seL,seB0,seB),H=v=>v/top*230,y0=340,W=60;
   o+=ln(110,y0,650,y0,'opacity=".4"');
-  [['average level',seL0,seL],['yearly change',seB0,seB]].forEach((g,j)=>{const x0=150+j*270;
+  [['level at year '+f(tb,1),seL0,seL],['yearly change',seB0,seB]].forEach((g,j)=>{const x0=150+j*270;
    [[g[1],'ignoring patients','var(--ne)'],[g[2],'mixed model','var(--g)']].forEach((r,q)=>{const x=x0+q*(W+14);
     o+=`<rect x="${x}" y="${y0-H(r[0])}" width="${W}" height="${H(r[0])}" fill="${r[2]}" opacity=".85"/>`+
      txt(x+W/2,y0-H(r[0])-8,f(r[0]),'middle',12)});o+=txt(x0+W+7,y0+22,g[0])});
@@ -214,10 +218,12 @@ then counts visits 1 and 3 as two steps apart. A patient who misses a visit keep
 way. Two measurements of one patient at the same visit stop the job: with `VISIT` set, a check names them; without it,
 the `"ar1"` or `"un"` fit fails on them.
 
-**A slope variance of zero reads differently in R.** Where SAS reports a slope variance of zero, with the note that
-the G matrix is not positive definite, `nlme` gives a tiny positive value or fails to converge. Either usually says
-the same thing: the patients' slopes do not spread beyond what the residual explains, and `"random"` or `"cs"` fits
-the data as well. A port read against its `.lst` should expect this rather than treat it as a mismatch.
+**A slope variance at the boundary reads differently in R.** Where SAS reports a slope variance of zero, with the
+note that the G matrix is not positive definite, `nlme` gives a tiny positive value or fails to converge. A port read
+against its `.lst` should expect this rather than treat it as a mismatch. Neither is evidence that the patients' slopes
+do not vary: a fit that failed to converge is a failed fit to investigate, and how small a variance is depends on the
+units of time and of the response. Read the structure comparison and the diagnostics before reporting `"random"` or
+`"cs"` in its place.
 
 **Structures are compared with the fixed effects held fixed.** With several entries in `STRUCTURE`, every fit has the
 same fixed effects, which is what makes AIC and BIC comparable under REML; the first entry is the one reported. Lower
@@ -234,8 +240,10 @@ the counts and a follow-up report such as `dc-gfup`.
 **The p-values rest on `nlme`'s degrees of freedom.** `"cs"`, `"ar1"` and `"un"` are fitted by `gls()`, which tests
 each term on the measurements less the fixed effects; `"random"` and `"slope"` by `lme()`, which counts patients for a
 term fixed within each patient, such as sex, and measurements for one that changes within them. `PROC MIXED` chooses
-its own (the `DDFM=` option). The estimates and standard errors should agree; the p-values can differ in the later
-digits. In the toy, the same yearly change and the same standard error give a p-value of 0.00003 from `gls()` and
+its own (the `DDFM=` option), and `DDFM=KR` adjusts the standard errors too. R and SAS agree only when the model and
+these conventions match, and otherwise the inference can differ materially: at t = 2.5 the p-value is 0.067 on 4
+degrees of freedom and 0.014 on 98, so with few patients one effect can fall on either side of 0.05 between `gls()`,
+`lme()` and `PROC MIXED`. In the toy, the same yearly change and the same standard error give a p-value of 0.00003 from `gls()` and
 0.00008 from `lme()`.
 
 **The scale decides how a coefficient and the course read.** With `RESPONSE_SCALE <- "identity"` a coefficient is a

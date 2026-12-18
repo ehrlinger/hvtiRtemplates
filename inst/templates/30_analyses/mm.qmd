@@ -427,8 +427,9 @@ knitr::kable(.counts)
 ## Fixed-effect estimates
 
 Each estimate is read with the other terms held fixed. With several time terms, or time in an interaction, one
-coefficient says little alone: read the course below. The p-values rest on `nlme`'s degrees of freedom and can differ
-from `PROC MIXED`'s in the later digits; the estimates and standard errors should agree.
+coefficient says little alone: read the course below. The p-values rest on `nlme`'s degrees of freedom, which differ
+from `PROC MIXED`'s `DDFM=` choice (`KR` also adjusts the standard errors); with few patients that alone can move a
+p-value across 0.05, so compare a port's inference with the conventions matched.
 
 ```{r}
 #| label: tbl-estimates
@@ -442,9 +443,10 @@ knitr::kable(estimates, digits = 4)
 ## Covariance parameters
 
 How a patient's measurements are related, in the reported structure. A within-patient correlation near 1 says the
-patients differ far more than one patient's measurements do. A slope variance near zero says the patients' slopes do
-not spread, and `"random"` or `"cs"` fits as well. When `STRUCTURE` lists several, a comparison follows: lower AIC or
-BIC is better, and a difference of a point or two is no evidence, so report the simpler structure.
+patients differ far more than one patient's measurements do. A slope variance at or near zero, or a fit that failed to
+converge, is not evidence that the slopes do not vary: check the structure comparison and the diagnostics before
+reporting `"random"` or `"cs"`. When `STRUCTURE` lists several, that comparison follows: lower AIC or BIC is better,
+and a difference of a point or two is no evidence, so report the simpler structure.
 
 ```{r}
 #| label: tbl-covariance
