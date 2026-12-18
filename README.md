@@ -267,6 +267,7 @@ The articles are on the [package site](https://ehrlinger.github.io/hvtiRtemplate
 | [Propensity scores: what the lm-propensity, balancing, cm-match and cm-cox templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html) | the same for propensity and balancing scores, the caliper match and the hazard ratio on the matched set |
 | [Regression models: what the lm-binary, lm-nominal, lm-ordinal, lm-checkpred and rm-linear templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html) | the same for the logistic, generalized-logit, proportional-odds and least-squares models, and a saved logistic model on new patients |
 | [Mixed models: what the mm template does](https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html) | the same for the linear mixed model of a repeated measurement, its covariance structures and its population-average course |
+| [Bootstrap variable selection: what the bl, br, bc and bh templates do](https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html) | the same for the bootstrap screens over logistic, linear, Cox and multiphase hazard models: selection frequencies, their error and competing forms |
 | [From vars.sas to R](https://ehrlinger.github.io/hvtiRtemplates/articles/vars-sas-to-r.html) | study-build and variable actions |
 
 `inst/templates/README.md` is the contract for the templates themselves: what each one does, its figures, and the rules every job follows.
