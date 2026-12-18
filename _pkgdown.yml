@@ -55,6 +55,7 @@ articles:
       - articles/method-vt
       - articles/method-ps
       - articles/method-regression
+      - articles/method-bootstrap
   - title: Reference
     contents:
       - template-catalog

@@ -53,6 +53,10 @@ table below is built to keep that visible, because the decision this job exists
 to support is which side of a retention threshold a variable falls on, and that
 is the part resampling noise moves.
 
+**More.** The package site's article on the bootstrap screens says what each section of this report shows,
+including how to read a selection frequency, its Monte-Carlo error and a concept split between forms:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html>
+
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the

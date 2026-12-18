@@ -1,0 +1,369 @@
+---
+title: "Bootstrap variable selection: what the bl, br, bc and bh templates do"
+author: "John Ehrlinger"
+format:
+  html:
+    toc: true
+    toc-location: left
+---
+
+Four templates report a bootstrap variable selection screen, the R port of SAS `%bootreg` and `%hazboot` with the
+`%sumboot` and `%cluster` summaries. `bl` screens over a logistic model, `br` a linear one, `bc` a Cox model and `bh`
+the multiphase hazard model of the `hm` workflow. Each screen draws the cohort's patients with replacement many times,
+runs stepwise selection on every draw, and counts how often each candidate was kept. **None of the four reports runs
+the screen, and none fits the final model.** A companion runner, `<prefix>.<subject>.<type>.runner.R`, which
+`add_job()` writes beside the report, runs the screen with `hvtiRbootstrap::boot_select()` (or TemporalHazard's
+`hzr_bootstrap()` for `bh`) and saves a bag of replicates; the report reads the bag. All four are marked shipped in the
+template catalog.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(echo = FALSE)
+source("method-settings.R")
+```
+
+## The mechanism in five steps
+
+One stepwise fit on the cohort gives one answer: each candidate is in or out. Draw the patients again with replacement
+and the answer can change, because which candidates clear the entry and stay levels depends on which patients happen to
+be in the sample. The bootstrap repeats the draw and the selection many times, and the share of draws that kept a
+candidate is its selection frequency: how reliably the data choose it. Step through a real screen on 200 made-up
+patients, with five candidates, `age`, `ln_age` (the log of age), heart failure `hf`, a laboratory value `cr` and a
+column of pure `noise`. The replicate grid is the output of `boot_select()` with `fit_logistic()`, 40 replicates,
+`sle = 0.10` and `sls = 0.05`; every frequency and error in the steps is computed from that grid by the page.
+
+```{=html}
+<style>
+.btx{--ev:#1d4ed8;--ne:#c2410c;--g:#00a862;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start;margin:1rem 0 2rem}
+[data-bs-theme=dark] .btx{--ev:#7aa2ff;--ne:#fb923c}
+@media(max-width:800px){.btx{grid-template-columns:minmax(0,1fr)}}
+.btx .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btx button{font-weight:600;min-height:44px;padding:0 12px;border-radius:8px;border:2px solid currentColor;
+  background:transparent;color:inherit;cursor:pointer}
+.btx button[aria-pressed=true]{background:var(--bs-body-color);color:var(--bs-body-bg)}
+.btx button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.btx .say{min-height:10em;border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.btx svg{width:100%;height:auto;display:block}
+.btx figcaption{font-size:.9em;opacity:.8;margin-top:6px}
+</style>
+<div class="btx">
+<div>
+<div class="steps" role="group" aria-label="Steps"></div>
+<div class="say" aria-live="polite"></div>
+</div>
+<figure>
+<svg id="btx-plot" viewBox="0 0 720 420" role="img" aria-label="Five candidates selected or not by one stepwise fit."></svg>
+<figcaption id="btx-cap"></figcaption>
+</figure>
+<noscript><p>The stepped diagram needs JavaScript. Its five steps are one stepwise logistic fit on the 200 patients,
+which keeps age, hf and cr and leaves out ln_age and noise; 40 bootstrap replicates, each a stepwise fit on the patients
+drawn with replacement; the selection frequencies, hf 85.0% and cr 87.5%, well above a 50% cutoff, age 57.5% and ln_age
+40.0%, each within two Monte-Carlo errors of it (7.8 and 7.7 points), and noise 5.0%; the age concept, chosen in 95.0%
+of replicates by one form or the other and by both in only 2.5%, so the concept is reliable where neither form is; and
+the error a frequency carries, 7.8 points at 57.5% over 40 replicates against 2.2 over 500 and 1.6 over 1000, so from 250
+replicates on age sits clear of the cutoff.</p>
+</noscript>
+</div>
+<script>
+{
+const root=document.querySelector('.btx'),svg=document.getElementById('btx-plot'),cap=document.getElementById('btx-cap');
+const say=root.querySelector('.say'),bar=root.querySelector('.steps');
+// The 40 replicates of boot_select(d, y ~ age + ln_age + hf + cr + noise, fit_logistic, n_boot = 40, sle = 0.10,
+// sls = 0.05, seed = 7), one string per replicate: 1 where it kept the candidate, in the order of V.
+const V=['age','ln_age','hf','cr','noise'];
+const R=('01110 10110 01111 10110 10110 01110 01110 10110 11110 10110 10110 10000 01110 10110 01111 00100 10010 '+
+ '10110 10010 10100 10110 01110 10110 10110 01110 10010 01110 10110 10110 10110 00010 10100 01110 10100 10110 01110 '+
+ '01110 01110 01110 01010').split(' ').map(s=>s.split('').map(Number));
+// The single stepwise fit_logistic() on all 200 patients kept age, hf and cr.
+const ONE=[1,0,1,1,0];
+const B=R.length,CUT=50,f=(v,d)=>v.toFixed(d===undefined?1:d);
+const pct=V.map((_,j)=>100*R.filter(r=>r[j]).length/B);
+// The Monte-Carlo error of a frequency, in percentage points, as boot_frequencies() reports it.
+const mce=(p,n)=>100*Math.sqrt(p/100*(1-p/100)/n),err=pct.map(p=>mce(p,B));
+const near=pct.map((p,j)=>Math.abs(p-CUT)<2*err[j]);
+const any=100*R.filter(r=>r[0]||r[1]).length/B,both=100*R.filter(r=>r[0]&&r[1]).length/B;
+const S5=[
+['One fit','<b>One stepwise fit gives one answer.</b> On all 200 patients, entering at p &lt; 0.10 and staying at '+
+ 'p &lt; 0.05, the fit keeps age, hf and cr and leaves ln_age and noise out. That says nothing about how close each '+
+ 'call was: a slightly different cohort could have taken ln_age in place of age.',
+ 'In or out, from one stepwise fit on the whole cohort.','Five candidates, three kept by one stepwise fit.'],
+['Replicates','<b>The bootstrap asks the question again, '+B+' times.</b> Each replicate draws 200 patients with '+
+ 'replacement, so some patients appear twice and others not at all, and runs the same stepwise fit. A filled cell is '+
+ 'a candidate that replicate kept. The runner does this; the report reads the grid, which the runner saves as the '+
+ 'bag.','Each column one replicate, each row one candidate; filled where the replicate kept it.',
+ 'A grid of 40 replicates by five candidates.'],
+['Frequencies','<b>A selection frequency is the share of replicates that kept a candidate.</b> hf '+f(pct[2])+'% and cr '+
+ f(pct[3])+'% clear the '+CUT+'% cutoff easily; noise is at '+f(pct[4])+'%. age at '+f(pct[0])+'% and ln_age at '+
+ f(pct[1])+'% sit within two Monte-Carlo errors of the cutoff ('+f(err[0])+' and '+f(err[1])+' points), so a rerun '+
+ 'with other seeds could put either on the other side. The report flags them as near the threshold.',
+ 'Each candidate\'s frequency with ±1 Monte-Carlo error; the dashed line is the 50% cutoff.',
+ 'Dots with error bars for five candidates against a 50% cutoff.'],
+['Concepts','<b>Two forms of one thing split the replicates between them.</b> age and ln_age carry almost the same '+
+ 'information, so a replicate usually takes one or the other: one of them in '+f(any)+'% of replicates, both in only '+
+ f(both)+'%. Read form by form, neither is reliable; read as a concept, age is one of the screen\'s surest findings. '+
+ 'The Concepts section of the report adds this row.','Replicates keeping age, ln_age, either and both.',
+ 'Bars for age, ln_age, either form, and both forms.'],
+['Error','<b>More replicates shrink the noise, not the instability.</b> The error of a frequency p over n '+
+ 'replicates is about √(p(1 − p)/n). At age\'s '+f(pct[0])+'%, '+B+' replicates give '+f(err[0])+' points; '+
+ '500 give '+f(mce(pct[0],500))+' and 1000 give '+f(mce(pct[0],1000))+'. From 250 on, the band clears the cutoff. '+
+ 'A real screen runs 500 or 1000. More replicates make the frequency precise; they do not make a choice between two '+
+ 'forms any less split.','The band of two Monte-Carlo errors about age\'s frequency, by number of replicates.',
+ 'Error bands narrowing as replicates increase.']
+];
+let k=0;
+bar.innerHTML=S5.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${i+1}. ${s[0]}</button>`).join('');
+const txt=(x,y,s,an,z)=>`<text x="${x}" y="${y}" text-anchor="${an||'middle'}" font-size="${z||13}" `+
+ `fill="currentColor">${s}</text>`;
+// The extra attributes go first: of two stroke attributes, the browser keeps the first.
+const ln=(x1,y1,x2,y2,e)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${e||''} stroke="currentColor"/>`;
+const rowY=j=>80+j*62,lab=()=>V.map((v,j)=>txt(110,rowY(j)+5,v,'end')).join('');
+function draw(){
+ let o='';
+ if(k===0){o+=lab();V.forEach((v,j)=>{const on=ONE[j];
+  o+=`<rect x="140" y="${rowY(j)-18}" width="120" height="36" rx="6" fill="${on?'var(--g)':'none'}" `+
+   `stroke="currentColor" opacity="${on?0.85:0.5}"/>`+txt(200,rowY(j)+5,on?'in':'out')});
+ }else if(k===1){o+=lab();const w=13;
+  R.forEach((r,i)=>r.forEach((c,j)=>{o+=`<rect x="${130+i*w}" y="${rowY(j)-14}" width="${w-2}" height="28" `+
+   `fill="${c?'var(--ev)':'none'}" stroke="currentColor" stroke-opacity=".25"/>`}));
+  o+=txt(130+B*w/2,rowY(4)+50,B+' replicates');
+ }else if(k===2){const X=p=>140+p*5;o+=lab();
+  [0,25,50,75,100].forEach(p=>{o+=txt(X(p),rowY(4)+50,p+'%')});
+  o+=ln(X(CUT),rowY(0)-30,X(CUT),rowY(4)+30,'stroke-dasharray="6 5" opacity=".7"');
+  V.forEach((v,j)=>{const c=near[j]?'var(--ne)':'var(--ev)';
+   o+=ln(X(pct[j]-err[j]),rowY(j),X(pct[j]+err[j]),rowY(j),`stroke="${c}" stroke-width="3"`)+
+    `<circle cx="${X(pct[j])}" cy="${rowY(j)}" r="8" fill="${c}"/>`+
+    txt(X(pct[j])+(pct[j]>80?-14:14),rowY(j)-14,f(pct[j])+'%'+(near[j]?' near':''),pct[j]>80?'end':'start',12)});
+ }else if(k===3){const H=v=>v*2.6,y0=360,W=90;
+  o+=ln(100,y0,660,y0,'opacity=".4"');
+  [['age',pct[0],'var(--ev)'],['ln_age',pct[1],'var(--ev)'],['either form',any,'var(--g)'],['both',both,'var(--ne)']]
+   .forEach((b,i)=>{const x=130+i*135;o+=`<rect x="${x}" y="${y0-H(b[1])}" width="${W}" height="${H(b[1])}" `+
+    `fill="${b[2]}" opacity=".85"/>`+txt(x+W/2,y0-H(b[1])-8,f(b[1])+'%')+txt(x+W/2,y0+22,b[0])});
+  o+=ln(100,y0-H(CUT),660,y0-H(CUT),'stroke-dasharray="6 5" opacity=".7"')+txt(665,y0-H(CUT)+4,CUT+'%','start',12);
+ }else{const X=p=>140+p*5,ns=[40,100,250,500,1000];
+  [0,25,50,75,100].forEach(p=>{o+=txt(X(p),rowY(4)+50,p+'%')});
+  o+=ln(X(CUT),rowY(0)-30,X(CUT),rowY(4)+30,'stroke-dasharray="6 5" opacity=".7"');
+  ns.forEach((n,j)=>{const e=mce(pct[0],n),c=Math.abs(pct[0]-CUT)<2*e?'var(--ne)':'var(--g)';
+   o+=txt(110,rowY(j)+5,n+' reps','end')+`<rect x="${X(pct[0]-2*e)}" y="${rowY(j)-10}" width="${X(pct[0]+2*e)-
+    X(pct[0]-2*e)}" height="20" fill="${c}" opacity=".35"/>`+`<circle cx="${X(pct[0])}" cy="${rowY(j)}" r="7" `+
+    `fill="${c}"/>`+txt(X(pct[0]+2*e)+8,rowY(j)+5,'±'+f(2*e),'start',12)});
+ }
+ svg.innerHTML=o;say.innerHTML=S5[k][1];cap.textContent=S5[k][2];svg.setAttribute('aria-label',S5[k][3]);
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+}
+bar.addEventListener('click',e=>{const q=e.target.closest('button');if(q){k=+q.dataset.i;draw()}});
+draw();
+}
+</script>
+```
+
+The toy is an illustration, not a study's screen. Three things differ, and three carry over:
+
+- **A real pool is large.** A study offers tens or hundreds of candidates, every transformed form included, and a real
+  screen runs 500 or 1000 replicates. The near-threshold band is narrower; the splitting between forms is not.
+- **`bh` screens each phase.** A multiphase hazard model offers a candidate to each phase separately, so `early.age`
+  and `const.age` are two screening decisions, reported on two rows.
+- **`bc` has no intercept to anchor the base model,** as its section below says.
+- **The frequencies carry over.** `boot_frequencies()` reports `pct`, `mc_error` and `near_threshold` exactly as the
+  page computes them: `near_threshold` marks a frequency within two Monte-Carlo errors of `RETAIN_PCT`.
+- **The concept row carries over.** It is counted from the replicates, never from the summary: two forms at 30% each
+  are anywhere from 30% to 60% of replicates together, depending on how often one replicate took both.
+- **Replicates that fail are redrawn,** in the toy as in a study: `n_boot` counts valid models.
+
+## The runner and the report
+
+The runner reads its rows with `hvtiRtemplates::read_job_data()`, as any job does, screens, and saves the bag under
+the set's estimates as `<prefix>.rds`, with the selection that call recorded. The report reads only the bag, prints
+that selection, and stops on a bag that carries none: a bag written before the data contract has none, and its runner
+must be rerun. Setting `WHERE`, `ID` or `KEY` in the report only confirms the runner's choice, and a difference stops
+the render.
+
+The runner's settings come from the SAS call it replaces, which the report asks to have pasted at its top:
+
+- **`POOL`** is every form offered, before any is dropped (`bl`, `br`, `bc`). `bh` takes its candidates, phase by
+  phase, from `hm`'s selection runner (`hm-selection.rds`), and its rows and phase shapes from `hz.rds`.
+- **`N_REP`** (`N_BOOT` per chunk in `bh`) is `resampl=`, the number of valid models wanted.
+- **`SLE` and `SLS`** are `sle=` and `sls=` (`SLENTRY` and `SLSTAY` in `bh`), the stepwise entry and stay levels.
+  The logistic and linear fitters test entry and removal as their SAS procedures do; the Cox fitter differs on entry, as
+  the last section says. `%bootreg` documents `resampl=1000, sle=0.10, sls=0.05`, but real jobs override them: the two studies `bh` was
+  extracted from used 500, 0.07, 0.05 and 1000, 0.12, 0.10.
+- **`SEED`** makes the run reproducible. `bh`'s runner adds the chunk number to it, so every chunk draws its own
+  replicates.
+
+`bh` is slow enough to run in chunks: the runner is launched once per chunk with its own `CHUNK`, and the report pools
+the chunks named by `BOOT_PREFIX`. `boot_pool_chunks()` refuses chunks that disagree on their settings or share a seed,
+since two chunks with one seed hold the same replicates and pooling them would halve the error the report shows.
+
+**`EXPECT_BOOT` (and `EXPECT_CHUNKS` in `bh`) say what the run was launched as.** Nothing in the bag knows how many
+replicates were wanted, so a render against a run that stopped early computes every frequency correctly over the
+wrong denominator. When fewer replicates or chunks are present than expected, the report opens with a callout saying
+the pool is provisional, and the run record marks the render a draft.
+
+## What each section shows
+
+The sections are those of `bl`; the others differ where noted.
+
+| Section | What it shows | What to look for |
+|---|---|---|
+| The data | The rows the runner screened, as its `read_job_data()` call recorded them | The patients you meant |
+| Provenance | The bag's settings checked by `boot_validate()`, the run's settings, version, commit and CPU time, and the seed of each chunk | The entry and stay levels; a seed shared by two chunks |
+| Candidates that were never screened | Counts by reason, then the list, of candidates offered that no replicate could consider | A whole class of variable missing |
+| Did the screen actually run? | `boot_health()`: replicates wanted, kept and failed, the distinct candidates ever selected, and the spread of a base parameter | A failure rate over 5%; the report stops on the two silent failures |
+| Summary of results | `%sumboot`'s table: each candidate selected at least once, with N, PCT and its coefficient's MIN, MAX, MEAN and STD over the replicates that kept it | A coefficient that changes sign, or a STD as large as its MEAN |
+| What a selection frequency is | Each candidate's frequency, Monte-Carlo error and near-threshold flag, then the retained set | Retained candidates flagged near the threshold |
+| Concepts | Forms grouped by name into concepts: each concept's frequency of keeping any form beside its best single form, and concepts with several forms retained | A concept far above its best form |
+| Correlation clusters | `%cluster`'s table for each declared cluster (`CLUSTERS`), then candidate pairs correlated at `COLLINEAR_R` or above | A cluster kept in most replicates whose members are each unreliable |
+| Carried forward (`bl` only) | What goes forward to `mi` and `lm-propensity_binary`, with each variable's reason | A cluster the screen kept that `CARRY` leaves out |
+| Figure | Each candidate's frequency with ±1 Monte-Carlo error against `RETAIN_PCT` | Candidates whose bar crosses the line |
+| Save | Code only: the frequencies and, in `bl`, `bl-selection.rds` | Nothing to read |
+
+**A selection frequency is an estimate.** Its Monte-Carlo error is about `sqrt(p(1-p)/n_boot)`, largest at 50% and
+smallest near 0 and 100%, so the report gives it per candidate: a single figure for the table would overstate it at the
+top and understate it in the middle, where the retention decision is made. At 50% over 500 replicates it is about 2.2
+percentage points. `near_threshold` marks a candidate within two errors of the cutoff, whose retention would not
+survive a rerun with other seeds. A near-threshold candidate is not a weak risk factor; it is one whose selection is
+unstable, which is a different claim.
+
+**`RETAIN_PCT` is a reporting decision.** The entry and stay levels decided what each replicate selected; neither says
+how often a candidate must survive to be carried forward. 50% is the usual cutoff, and the report applies whatever the
+study sets. The base model, the terms every replicate carries by construction such as the intercept, is left out of
+every frequency, since reporting it at 100% would invite reading it as the screen's surest finding.
+
+**The two failures that look healthy stop the render.** A screen that selected nothing has every replicate counted a
+success and a frequency table that reads as no risk factors; the usual causes are `select = "none"`, an entry level
+far too strict for the pool, or a `base_params` that names the whole model. A bootstrap that resampled nothing returns
+the same fit every time, so the first free base parameter has a standard deviation of exactly zero and every frequency
+reads 100%. `boot_health()` reports both, and the report stops on either rather than leaving them as a table cell.
+
+**The frequencies are conditional on estimability.** A replicate whose fit fails is redrawn and does not count, as
+`%bootreg` redraws on its return code, so the frequencies describe the replicates on which the model could be fitted.
+More than 5% failed draws gives a warning and a flag in the health table. A cap of ten draws per replicate wanted, in
+all, stops a model that fails everywhere, where `%bootreg` would loop forever.
+
+**The frequencies are conditional on the pool.** Every candidate competes with the others for a place in each
+replicate's model, so adding or removing candidates moves everyone's frequency. On the study `bl` came from, rerunning
+with 226 candidates instead of 189 moved one variable from 26.6% to 95.2% and another from 93.8% to 20.2%, with the same
+data and the same seeds. Quote a frequency with the pool it came from.
+
+**Screen every form; group only when reading.** A pool that keeps `zexp`, `ln_zexp` and `in_zexp` splits the replicates
+among them, and the concept reads weaker than any one form suggests, as the toy's age does. Pruning the forms before
+screening is not the cure: on the hazard study this template family came from, 16 of the 57 forms pruning removed
+correlated with the form kept at |r| < 0.9, and `in_zexp`, which is `1/zexp`, correlated with `zexp` at only -0.195,
+because `zexp` spans a 4000-fold range. That study's published model uses `zexp` and `in_zexp` together. The report
+reads the forms three ways: by name (the Concepts section, from the naming convention's affixes), by declaration
+(`CLUSTERS`, the clinician's grouping, such as creatinine, GFR and dialysis as Renal, which share no stem) and by the
+data (`COLLINEAR_R`). A name says two variables are related, a declaration that a clinician treats them as one thing,
+and a correlation that the pool cannot tell them apart.
+
+**A collinear pair is not a license to prune.** It says two candidates are indistinguishable in this cohort at this
+threshold, not that the concepts are one. `pool_collinear_pairs()` sees numeric, non-constant columns only, so a binary
+coded as a factor is invisible to it. The correlations are computed from the rows read at render time; when those are
+not the rows the screen ran on, the report warns, since only that table is then stale.
+
+**The summary table follows `%sumboot`.** N is the replicates that kept the candidate and PCT that as a percent of all
+of them. MIN, MAX, MEAN and STD summarize its coefficient over the replicates that kept it, so a coefficient that
+changes sign, or a STD as large as its MEAN, marks a term the screen took for different reasons in different
+replicates. `%sumboot` also printed the model's log-likelihood, which the R screen does not record per replicate.
+
+**The cluster table follows `%cluster`.** For each declared cluster, it counts the replicates that kept none of its
+members, one, two and so on. `pctclust`, on each cluster's first row, is the percent that kept at least one, the
+cluster's own frequency: SAS printed it only on the none row, so a cluster every replicate reached showed a blank, and
+here reads 100.
+
+## bl: logistic, and what it carries forward
+
+`bl` is the first step of the propensity matching path. Its Carried forward section lists every candidate retained at
+`RETAIN_PCT` that belongs to no declared cluster, the members `CARRY` chooses for each cluster, and the variables
+`FORCE` carries regardless, and saves the list as `bl-selection.rds`. The `mi` and `lm-propensity_binary` jobs in the
+same set print it beside the columns they impute and model. The list informs those jobs and does not set them: each
+fits what its own study choices name, and its report says where the two differ. The screen says how often a replicate
+kept any of a cluster's forms, not which form the model should carry, so `CARRY` is the study's choice, and a cluster
+the screen kept that `CARRY` leaves out is listed. A member chosen from a cluster can sit below the cutoff on its own;
+its reason then gives the cluster's frequency, which is what carried it.
+
+## br: linear
+
+`br` and the `rm` model job are **parallel analyses, not a pipeline**, as `%bootreg` and the model job were in SAS: do
+not describe its retained set as what `rm` fits. A linear screen's frequencies depend on the outcome's transform, not
+its units: a p-value is unchanged when the outcome is rescaled, but the log of an outcome changes the residuals and the
+linearity the tests see. A screen on a raw outcome and one on its log are different screens.
+
+## bc: Cox
+
+The taxonomy has no Cox-model prefix (`cm` is Cox *matching*), so `bc` names no companion, and whatever job fits the
+final model is a parallel analysis, not a downstream step. A Cox model has no intercept, so the base model is whatever
+the runner names in `BASE`; `boot_bag()` refuses `"(Intercept)"` copied from a logistic runner, which would exclude
+nothing. Neither `boot_select()` nor `fit_cox()` can force a term into a Cox model, so the runner names one screened
+candidate, `age` by default, as `BASE`: the stepwise fit still chooses it or drops it, but it leaves every frequency
+table, and the standard-deviation check watches it. Pick a candidate whose frequency you do not need. With `BASE`
+empty, the check reports `NA` and is not running.
+
+## bh: the multiphase hazard screen
+
+`bh` is a step of the hazard workflow: `ac`, `hz`, then `hm`'s first pass on the mean-imputed data with its selection
+runner; then `bh` on the same data and `hz`'s phase shapes; then `hm`'s check pass on the covariates the analyst chose
+with this ranking in hand; then multiple imputation and `hm`'s final pass. The ranking informs that choice and does not
+make it: do not describe the retained set as the model `hm` fits unless `hm`'s `COVARIATES` are that set.
+
+Each candidate is offered to each phase, and terms are named `<phase>.<variable>`, so `PHASE_OF` splits a term at its
+first dot and every table carries a phase column. The phase shapes are held at `hz`'s estimates, and only the
+covariates are selected. `CLUSTERS` is empty by default, because a cluster may name only terms some replicate carried;
+declare them, as `<phase>.<variable>`, once the frequency table shows which appeared. A `bh` screen that selected
+nothing is usually a formula that did not survive `hzr_bootstrap()`'s rewrite for each replicate: the refit errors,
+the error is caught, and the step reports nothing accepted with `n_failed = 0`.
+
+## Where R and SAS differ
+
+- **`fraction`** is applied. `%bootreg` documents `fraction=` but always draws the whole cohort; `fraction = 1`, the
+  default, matches it.
+- **Interactions.** `fit_logistic()` and `fit_cox()` drop terms by a Wald test that does not respect marginality, so a
+  screen can keep an interaction without its main effects, which `PROC LOGISTIC`'s default `HIERARCHY=SINGLE` would not
+  allow. `fit_linear()` respects it.
+- **Cox entry.** `PROC PHREG` enters a term on the score chi-square. R has no score test for a Cox model, so
+  `fit_cox()` enters on the likelihood-ratio test, which agrees with it in large samples.
+- **A model that fails everywhere** stops after ten draws per replicate wanted, where `%bootreg` loops forever.
+- **No log-likelihood** is kept per replicate, so the summary table has no `-2 Log L` row.
+
+## Reading a new screen
+
+1. The callout at the top: a provisional pool is a draft.
+2. The data and provenance: the rows, the entry and stay levels, the replicates and the seeds.
+3. The candidates never screened, before any frequency is read.
+4. The health table: failures, and that the screen selected something.
+5. The frequencies with their errors and near-threshold flags, then the retained set.
+6. Concepts and clusters: a concept or cluster reliable where its forms are not.
+7. In `bl`, the carried-forward list, and every cluster `CARRY` leaves out.
+8. The figure, for the candidates whose error bar crosses the cutoff.
+
+## The settings
+
+Read from the templates when this site was built, so the defaults here are the ones that ship. The runners' settings
+(`POOL`, `N_REP`, `SLE`, `SLS`, `SEED`) are in each runner, described above.
+
+### bl
+
+```{r}
+#| label: settings-bl
+knitr::kable(method_settings("bl", NULL), row.names = FALSE)
+```
+
+### br
+
+```{r}
+#| label: settings-br
+knitr::kable(method_settings("br", NULL), row.names = FALSE)
+```
+
+### bc
+
+```{r}
+#| label: settings-bc
+knitr::kable(method_settings("bc", NULL), row.names = FALSE)
+```
+
+### bh
+
+```{r}
+#| label: settings-bh
+knitr::kable(method_settings("bh", NULL), row.names = FALSE)
+```
