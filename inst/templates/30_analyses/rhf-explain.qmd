@@ -161,8 +161,9 @@ PD_GRID <- 9
 # A point of follow-up is left out of the partial dependence when fewer than
 # this many of the PD_N patients are still at risk there.
 PD_MIN_RISK <- 20
-# TRUE draws the partial dependence on a log scale, where a hazard model's linear
-# term in a predictor is a straight line, so the curves can be set beside one.
+# TRUE draws the partial dependence on a log scale, where equal gaps between two
+# lines say a hazard ratio that holds over follow-up. The values sit at grid
+# points in order, not to scale, so do not read straightness off it.
 PD_LOG <- FALSE
 
 # EDIT: seed for the sample of curves, the VarPro cache and the partial
@@ -269,9 +270,11 @@ Render the fit job again before reading on.
 
 The forest works on a grid of times taken from the death times. randomForestRHF aims for about 50 grid times
 (`ntime`), with at least 10 deaths a step (`min.events.per.gap`), so a step holds 10 deaths or the deaths over 50,
-whichever is more: 10 for 291 deaths, about 50 for 2,500. Its hazard is constant within a step, and every point of follow-up in this
-report, for importance and for partial dependence, is one of these grid times. The steps are cut by deaths, not by
-time, so they are short where deaths come often and long where they are rare.
+whichever is more: 10 for 291 deaths, about 50 for 2,500. Tied death times, and the last step, which takes in any
+deaths left over, can hold more. Its hazard is constant within a step on the forest's internal time scale, and nearly
+so in follow-up time, and every point of follow-up in this report, for importance and for partial dependence, is one
+of these grid times. The steps are cut by deaths, not by time, so they are short where deaths come often and long
+where they are rare.
 
 ```{r}
 #| label: tbl-grid
@@ -302,7 +305,8 @@ grid_steps <- do.call(rbind, lapply(seq_along(.grid), function(k) {
   ok <- !is.na(h)
   data.frame(step = k, start = a, stop = b, deaths = sum(.y$event[at] == 1 & .y$stop[at] <= b),
              patients = length(e), exposure = sum(e), scored = sum(ok), scored_exposure = sum(e[ok]),
-             predicted = if (any(ok)) sum(h[ok] * e[ok]) / sum(e[ok]) else NA_real_)
+             predicted = if (any(ok)) sum(h[ok] * e[ok]) / sum(e[ok]) else NA_real_,
+             median = if (any(ok)) stats::median(h[ok]) else NA_real_)
 }))
 grid_steps$observed <- grid_steps$deaths / grid_steps$exposure
 grid_steps$lo <- stats::qchisq(0.025, 2 * grid_steps$deaths) / 2 / grid_steps$exposure
@@ -344,15 +348,17 @@ patients, and every later figure is least certain there.
 
 ```{r}
 #| label: fig-forest-hazard
-#| fig-cap: "The forest's mean out-of-bag hazard in each step of its grid (dashed), among the patients it scores there,
-#|   beside the death rate among all patients in the step (points, with approximate 95% intervals). The two rest on
-#|   different patients. Log scale."
+#| fig-cap: "The forest's out-of-bag hazard in each step of its grid among the patients it scores there, the mean
+#|   weighted by time at risk (dashed) and the median (dotted), beside the death rate among all patients in the step
+#|   (points, with approximate 95% intervals). The two rest on different patients. Log scale."
 # The dashes rest on the scored patients only, those who reach the step's end. Under 10 scored, the mean is close to
 # one patient's hazard, so it is not drawn; 10 is the floor the observed-against-expected groups keep too.
 .fig_grid <- ggplot2::ggplot(grid_steps) +
   ggplot2::geom_segment(data = grid_steps[!is.na(grid_steps$predicted) & grid_steps$scored >= 10L, ],
                         ggplot2::aes(x = start, xend = stop, y = predicted, yend = predicted),
                         linetype = 2, linewidth = 0.8) +
+  ggplot2::geom_segment(data = grid_steps[!is.na(grid_steps$median) & grid_steps$scored >= 10L, ],
+                        ggplot2::aes(x = start, xend = stop, y = median, yend = median), linetype = 3, linewidth = 0.8) +
   ggplot2::geom_pointrange(data = grid_steps[grid_steps$deaths > 0, ],
                            ggplot2::aes(x = (start + stop) / 2, y = observed, ymin = lo, ymax = hi), size = 0.3) +
   ggplot2::scale_y_log10() +
@@ -368,13 +374,14 @@ save_figure(.fig_grid, "rhf-explain-grid-hazard", width = 6.5, height = 4.5)
 in follow-up at each step, beside the rate at which they died. The shape over follow-up, such as an early peak falling
 to a constant level, can be set beside a parametric model's phases.
 
-**What to look for.** The shape: where the hazard is high, where it falls and where it levels off, in the dashes and
-in the points.
+**What to look for.** The shape: where the hazard is high, where it falls and where it levels off, in the lines and
+in the points. The mean sits well above the median where a few patients have very high predicted hazard; the
+calibration warning below the hazard curves describes the same thing.
 
-**Warning signs.** Reading a gap between dashes and points as miscalibration. The dashes leave out the patients who
-die or leave inside the step, the points count them, so the two can differ for a well-calibrated forest. Calibration
-is *Observed against expected* below, which scores those patients. The intervals treat the grid as fixed, though it
-was cut at the death times, so they are approximate. A step with under 10 scored patients has no dashes.
+**Warning signs.** Reading a gap between the lines and the points as miscalibration. The lines leave out the
+patients who die or leave inside the step, the points count them, so the two can differ for a well-calibrated forest.
+Calibration is *Observed against expected* below, which scores those patients. The intervals treat the grid as fixed,
+though it was cut at the death times, so they are approximate. A step with under 10 scored patients has no lines.
 :::
 ```
 
@@ -964,7 +971,7 @@ if (length(PD_VARS)) {
   .pd_dropped <- sort(unique(pd$time[pd$n.risk < PD_MIN_RISK]))
   if (length(.pd_dropped)) {
     message("Partial dependence leaves out ", length(.pd_dropped), " point", if (length(.pd_dropped) > 1L) "s",
-            " of follow-up, at ", paste(format(signif(.pd_dropped, 3)), collapse = ", "), ": fewer than PD_MIN_RISK = ",
+            " of follow-up, at ", paste(sprintf("%.2f", .pd_dropped), collapse = ", "), ": fewer than PD_MIN_RISK = ",
             PD_MIN_RISK, " of the ", .pd_n, " sampled patients were still at risk there.")
   }
   pd <- pd[pd$n.risk >= PD_MIN_RISK, ]

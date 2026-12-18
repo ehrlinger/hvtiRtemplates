@@ -209,6 +209,10 @@ test_that("rhf-explain explains the saved forest without refitting", {
   expect_true(all(g$scored_exposure <= g$exposure + 1e-8))
   # The dashes are drawn only where at least 10 patients are scored.
   expect_true(all(ggplot2::layer_data(env$.fig_grid, 1L)$xend %in% g$stop[g$scored >= 10L]))
+  # The median beside the mean, which a few patients with very high hazard can pull up; drawn under the same floor.
+  expect_true(all(is.finite(g$median[g$scored > 0]) & g$median[g$scored > 0] > 0))
+  expect_true(all(ggplot2::layer_data(env$.fig_grid, 2L)$xend %in% g$stop[g$scored >= 10L]))
+  expect_gt(NROW(ggplot2::layer_data(env$.fig_grid, 2L)), 0L)
   expect_true(all(is.finite(g$predicted[g$scored > 0]) & g$predicted[g$scored > 0] > 0))
   expect_s3_class(ggplot2::ggplot_build(env$.fig_grid), "ggplot_built")
   # A step where one patient reaches the end, among many in it: the mean there is that patient's hazard, so it is
@@ -221,6 +225,7 @@ test_that("rhf-explain explains the saved forest without refitting", {
   expect_gt(env$grid_steps$patients[[k]], 1L)
   expect_true(any(grepl("`Scored`", notice, fixed = TRUE)))
   expect_false(env$grid_steps$stop[[k]] %in% ggplot2::layer_data(env$.fig_grid, 1L)$xend)
+  expect_false(env$grid_steps$stop[[k]] %in% ggplot2::layer_data(env$.fig_grid, 2L)$xend)
   # It never regrows: the fit's forest cache is untouched by the explain run.
   expect_identical(file.mtime(forest_cache), grown_at)
 })
