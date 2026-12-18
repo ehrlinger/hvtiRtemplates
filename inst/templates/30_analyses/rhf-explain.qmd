@@ -141,9 +141,10 @@ OE_BANDS <- 5
 MAX_RULES_TREE <- 150
 MAX_TREE <- 150
 
-# EDIT: importance at this many evenly spaced points of follow-up. A hazard
-# forest's importance changes with time, so one number per predictor would hide
-# when it matters.
+# EDIT: importance at this many points of follow-up. A hazard forest's
+# importance changes with time, so one number per predictor would hide when it
+# matters. The points are evenly spaced in the forest's grid steps, so in deaths
+# rather than in time.
 N_TIMES <- 5
 
 # EDIT: partial dependence for these predictors, at the importance points above.
@@ -160,6 +161,9 @@ PD_GRID <- 9
 # A point of follow-up is left out of the partial dependence when fewer than
 # this many of the PD_N patients are still at risk there.
 PD_MIN_RISK <- 20
+# TRUE draws the partial dependence on a log scale, where a hazard model's linear
+# term in a predictor is a straight line, so the curves can be set beside one.
+PD_LOG <- FALSE
 
 # EDIT: seed for the sample of curves, the VarPro cache and the partial
 # dependence sample. It is part of every cache key.
@@ -258,6 +262,109 @@ read, before its checks repaired or dropped any; compare it with that report's r
 
 **Warning signs.** Any difference from the fit job's report: the forest on disk is not the one you think it is.
 Render the fit job again before reading on.
+:::
+```
+
+## The forest's time grid
+
+The forest works on a grid of times taken from the death times, each step holding at least 10 deaths where it can
+(randomForestRHF's `min.events.per.gap`). Its hazard is constant within a step, and every point of follow-up in this
+report, for importance and for partial dependence, is one of these grid times. The steps are cut by deaths, not by
+time, so they are short where deaths come often and long where they are rare.
+
+```{r}
+#| label: tbl-grid
+#| tbl-cap: "The forest's time grid: each step's deaths, patients and patient-time (in the units of the fit's interval
+#|   columns), and the steps importance is computed at"
+# Counted on every row the forest was grown on. A step runs from the grid time before it (0 for the first) to its own
+# grid time; a death counts in the step it falls in. The forest's hazard in a step is the mean of its out-of-bag hazard
+# over the patients it scores there, weighted by their time at risk in the step. It scores a patient in a step only if
+# the patient reaches the step's end, so one who dies or leaves partway through is counted in the observed rate but not
+# in that mean: the method article's right-end rule.
+.grid <- forest$time.interest
+.y <- data.frame(id = forest$id, forest$yvar)
+# hazard.oob's rows follow ensemble.id, which holds as.integer() of the forest's id; a row that pairs with no patient
+# would drop that patient's hazard from the mean without a word, so it stops instead.
+.y$row <- match(as.integer(as.character(.y$id)), forest$ensemble.id)
+if (anyNA(.y$row)) {
+  stop("The forest's ids do not match its ensemble.id as integers, so its hazard cannot be paired with its patients.",
+       call. = FALSE)
+}
+grid_steps <- do.call(rbind, lapply(seq_along(.grid), function(k) {
+  a <- if (k == 1L) 0 else .grid[k - 1L]
+  b <- .grid[k]
+  overlap <- pmax(0, pmin(.y$stop, b) - pmax(.y$start, a))
+  at <- overlap > 0
+  e <- tapply(overlap[at], .y$row[at], sum)
+  h <- forest$hazard.oob[as.integer(names(e)), k]
+  ok <- !is.na(h)
+  data.frame(step = k, start = a, stop = b, deaths = sum(.y$event[at] == 1 & .y$stop[at] <= b),
+             patients = length(e), exposure = sum(e), scored = sum(ok),
+             predicted = if (any(ok)) sum(h[ok] * e[ok]) / sum(e[ok]) else NA_real_)
+}))
+grid_steps$observed <- grid_steps$deaths / grid_steps$exposure
+grid_steps$lo <- stats::qchisq(0.025, 2 * grid_steps$deaths) / 2 / grid_steps$exposure
+grid_steps$hi <- stats::qchisq(0.975, 2 * (grid_steps$deaths + 1)) / 2 / grid_steps$exposure
+# The same points the importance section takes, evenly spaced in steps.
+grid_steps$importance <- grid_steps$step %in% unique(as.integer(round(seq.int(1L, length(.grid), length.out = N_TIMES))))
+knitr::kable(transform(grid_steps[, c("step", "start", "stop", "deaths", "patients", "exposure")],
+                       importance = ifelse(grid_steps$importance, "yes", "")),
+             digits = c(0, 3, 3, 0, 0, 2, 0),
+             col.names = c("Step", "From", "To", "Deaths", "Patients", "Patient-time", "Importance point"))
+```
+
+```{r}
+#| label: identifiability-grid
+#| results: asis
+# Flags counts small enough to point to one patient. It changes no number.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(grid_steps$deaths, "Deaths"),
+  hvtiRtemplates:::.identifiability_counts(grid_steps$patients, "Patients", check = "at_risk")
+)))
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It shows the time scale everything below is on: how many steps the forest has, where they fall,
+and which of them the importance and partial dependence sections use.
+
+**What to look for.** About 10 deaths a step, so about one step for every 10 deaths. The importance points, marked
+here, are evenly spaced in steps, which is why their times are uneven in years.
+
+**Warning signs.** Late steps with few patients: the forest's hazard there rests on the step's deaths among few
+patients, and every later figure is least certain there.
+:::
+```
+
+```{r}
+#| label: fig-forest-hazard
+#| fig-cap: "The forest's mean out-of-bag hazard in each step of its grid (dashed) against the observed death rate there
+#|   (points, with exact 95% intervals), over all patients. Log scale."
+.fig_grid <- ggplot2::ggplot(grid_steps) +
+  ggplot2::geom_segment(data = grid_steps[!is.na(grid_steps$predicted), ],
+                        ggplot2::aes(x = start, xend = stop, y = predicted, yend = predicted),
+                        linetype = 2, linewidth = 0.8) +
+  ggplot2::geom_pointrange(data = grid_steps[grid_steps$deaths > 0, ],
+                           ggplot2::aes(x = (start + stop) / 2, y = observed, ymin = lo, ymax = hi), size = 0.3) +
+  ggplot2::scale_y_log10() +
+  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig_grid, "rhf-explain-grid-hazard", width = 6.5, height = 4.5)
+.fig_grid
+```
+
+```{asis, echo = isTRUE(.job$show_guide)}
+::: {.callout-tip collapse="true" title="How to read this"}
+**Why it's here.** It is the nearest thing a forest has to a baseline hazard: the hazard it predicts for the patients
+in follow-up at each step, beside the rate at which they died. The shape over follow-up, such as an early peak falling
+to a constant level, can be set beside a parametric model's phases.
+
+**What to look for.** The dashed steps running through the points. The shape: where the hazard is high, where it falls
+and where it levels off.
+
+**Warning signs.** Steps where the dashes sit outside the points' intervals, most often late, where few patients
+remain. This compares all patients together; whether the forest is right for patients of high and low risk is
+*Observed against expected* below.
 :::
 ```
 
@@ -651,7 +758,7 @@ from it.
 
 ```{r}
 #| label: fig-importance
-#| fig-cap: "VarPro importance of each predictor at points across follow-up."
+#| fig-cap: "VarPro importance of each predictor at points of follow-up evenly spaced in the forest's grid steps."
 #| fig-height: 10.5
 #| message: true
 # The cache is the slow step, and its name is fixed on purpose: later VarPro
@@ -691,7 +798,10 @@ fades, or the reverse, is a finding about timing.
 **Warning signs.** Reading the order below the first predictor or two; it moves with the seed. Reading a missing value
 as unimportant; see the note on NA below the table.
 
-**Method.** VarPro importance, computed separately at each point of follow-up. The
+**Method.** VarPro importance, computed separately at each point of follow-up, among the rows in follow-up in that
+grid step. Each value is an average absolute Welch t statistic over the forest's rules: about how many standard errors
+of separation in the hazard the predictor's condition makes. It has no direction, and it grows with the number of
+patients, so compare it within a forest, or between forests grown on the same rows. The
 [VarPro method article](https://ehrlinger.github.io/hvtiRtemplates/articles/method-vp.html) explains how it is built.
 :::
 ```
@@ -835,6 +945,14 @@ if (length(PD_VARS)) {
   pd <- hvtiRtemplates:::.owner_only(.cache_file("rhf-partial"),
                                      cache_fit("rhf-partial", .pd_code, seed = SEED, dir = CACHE_DIR, refit = REFIT,
                                                packages = "randomForestRHF"))
+  # n.risk depends on the point of follow-up only, so a point is kept or left out whole, and the report names it.
+  .pd_all <- pd
+  .pd_dropped <- sort(unique(pd$time[pd$n.risk < PD_MIN_RISK]))
+  if (length(.pd_dropped)) {
+    message("Partial dependence leaves out ", length(.pd_dropped), " point", if (length(.pd_dropped) > 1L) "s",
+            " of follow-up, at ", paste(format(signif(.pd_dropped, 3)), collapse = ", "), ": fewer than PD_MIN_RISK = ",
+            PD_MIN_RISK, " of the ", PD_N, " sampled patients were still at risk there.")
+  }
   pd <- pd[pd$n.risk >= PD_MIN_RISK, ]
   pd$point <- factor(sprintf("%.2f", pd$time), levels = sprintf("%.2f", sort(unique(pd$time))))
   # Each predictor's values in grid order on a discrete axis, keyed by predictor so two predictors sharing a
@@ -846,8 +964,10 @@ if (length(PD_VARS)) {
     ggplot2::geom_point(size = 1) +
     ggplot2::scale_x_discrete(labels = function(b) sub("^.*\r", "", b)) +
     ggplot2::facet_wrap(~variable, scales = "free_x") +
-    ggplot2::labs(x = "Value held fixed across follow-up", y = "Mean predicted hazard", color = "Time") +
+    ggplot2::labs(x = "Value held fixed across follow-up",
+                  y = if (isTRUE(PD_LOG)) "Mean predicted hazard (log scale)" else "Mean predicted hazard", color = "Time") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12, legend.position = "top", legend.title = ggplot2::element_text())
+  if (isTRUE(PD_LOG)) .fig <- .fig + ggplot2::scale_y_log10()
   save_figure(.fig, "rhf-explain-partial")
   .fig
 }
@@ -861,7 +981,9 @@ at several points of follow-up.
 **What to look for.** The shape: flat, a threshold, or a steady rise or fall, and the window where it shows. A flat
 stretch followed by a sharp rise is a threshold, which a single linear term in a parametric model will miss. Each line
 is one point of follow-up: lines of the same shape at different heights say the effect holds over time, and a shape
-that changes from line to line says it changes with time.
+that changes from line to line says it changes with time. On a log scale (`PD_LOG <- TRUE`), straight parallel lines
+are what a single linear term in a hazard model assumes, so a bend or a threshold there is what it would miss. A point
+of follow-up left out for too few patients at risk is named in a note above the figure.
 
 **Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
 correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit

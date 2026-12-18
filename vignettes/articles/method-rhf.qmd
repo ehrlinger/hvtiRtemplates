@@ -129,13 +129,15 @@ from VarPro rules on a sample of `MAX_TREE` trees, compared on out-of-bag patien
 
 | Section | Question | What good looks like |
 |---|---|---|
+| Time grid | Where are the forest's grid times, and which does importance use? | About 10 deaths a step. The importance points are evenly spaced in steps, so in deaths rather than time, which is why their times are uneven. Late steps with few patients are where every later figure is least certain. |
+| Forest hazard on its grid | What hazard does the forest predict for the patients in follow-up at each step, beside the observed death rate? | The dashed steps running through the observed rates' exact intervals. The step's mean is weighted by time at risk and covers only patients the forest scores there, those who reach the step's end. It is the nearest thing a forest has to a baseline hazard, and its shape can be set beside a parametric model's phases. |
 | Cumulative AUC(t) | Are patients who have had the event by time t ranked above those who have not? | Well above 0.5 throughout. It runs high late, when the high-risk patients have long had their event. |
 | Incident AUC(t) | Among those still at risk at t, is the one who has the event then ranked higher? | Above 0.5, usually below the cumulative curve. The sharper test of usefulness. |
 | Integrated AUC | One number per curve, for comparing forests. | Read beside the curves, not in place of them. Uno's iAUC is reported, because `iAUC.std` in randomForestRHF 2.1.0 reads low when an AUC(t) is missing. |
 | Observed against expected | Does the forest expect the deaths that happened, by risk group and band of follow-up? | Survival curves in group order; observed and expected tracking early; expected over observed near 1 where many are at risk. |
 | Hazard curves | What does the forest predict along a few patients' paths? | Rises that follow a change in a predictor. Patients are numbered 1 to n, so no curve names anyone. |
-| Importance | Which predictors carry the ranking, at several points of follow-up? | A small top tier that holds in every window and across seeds. `NA` means no VarPro rule tested that predictor. |
-| Partial dependence | The shape of a named predictor's effect on the predicted hazard. | Flat, a threshold, or a steady trend. Points with fewer than `PD_MIN_RISK` patients at risk are dropped; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient's other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. Off by default: it is the slowest step. |
+| Importance | Which predictors carry the ranking, at several points of follow-up? | A small top tier that holds in every window and across seeds. `NA` means no VarPro rule tested that predictor. A value is an average absolute Welch t over the rules, about how many standard errors of separation in the hazard a predictor's condition makes: it has no direction, and it grows with the number of patients, so compare it within a forest or between forests grown on the same rows. |
+| Partial dependence | The shape of a named predictor's effect on the predicted hazard. | Flat, a threshold, or a steady trend. A point of follow-up with fewer than `PD_MIN_RISK` sampled patients at risk is dropped, and the report names it; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient's other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. `PD_LOG <- TRUE` draws it on a log scale, where a hazard model's linear term is a straight line. Off by default: it is the slowest step. |
 
 **There is no predicted survival curve, on purpose.** Laboratory values exist only while the patient is
 alive to be measured. For such internal predictors, the exponential of minus the cumulative hazard is not
@@ -192,13 +194,14 @@ The four outputs read together:
 1. `rhf-fit`, *Cohort*: the right patients and rows, and no repair banner.
 2. The look-ahead table: a small excess among events.
 3. The tuning figure: a real minimum.
-4. Incident AUC(t): above 0.5 across follow-up, not only early.
-5. Observed survival by group: curves in order, and apart.
-6. Cumulative deaths: where, if anywhere, expected leaves observed.
-7. The table: a ratio near 1 in the well-populated bands, and the deaths left out before the first grid time.
-8. Importance: the top tier, and whether it shifts over follow-up.
-9. Importance again with another `SEED`, before quoting a ranking.
-10. The "Before this goes in a manuscript" box, before anything leaves the team.
+4. The forest hazard on its grid: the shape over follow-up, and late steps where the dashes leave the points.
+5. Incident AUC(t): above 0.5 across follow-up, not only early.
+6. Observed survival by group: curves in order, and apart.
+7. Cumulative deaths: where, if anywhere, expected leaves observed.
+8. The table: a ratio near 1 in the well-populated bands, and the deaths left out before the first grid time.
+9. Importance: the top tier, and whether it shifts over follow-up.
+10. Importance again with another `SEED`, before quoting a ranking.
+11. The "Before this goes in a manuscript" box, before anything leaves the team.
 
 ## The settings
 
