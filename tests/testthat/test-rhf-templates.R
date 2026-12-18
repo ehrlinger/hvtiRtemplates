@@ -30,6 +30,16 @@ test_that("rhf-fit skips the search when TREESIZE is a number", {
   expect_false(file.exists(file.path(env$CACHE_DIR, "rhf-treesize.rds")))
 })
 
+test_that("rhf-fit passes TREESIZE_UPPER to the search, and leaves the call alone when NULL", {
+  skip_on_cran()
+  rf_skip_unless_stack(rf_template_packages("rhf", "fit"))
+  # NULL keeps the search's own upper bound and the call a cache was keyed on before the setting existed.
+  env <- rhf_fit_first()
+  expect_false("upper" %in% names(env$.tune_code))
+  env <- rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = 7L)))
+  expect_identical(unname(env$tuned$bounds[["upper"]]), 7L)
+})
+
 test_that("a saved rhf forest holds no study id", {
   skip_on_cran()
   rf_skip_unless_stack(rf_template_packages("rhf", "fit"))
