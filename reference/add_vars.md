@@ -51,10 +51,10 @@ stamps a job, so the text it was copied from can be found later.
 root <- file.path(tempdir(), "add-vars-example")
 dir.create(root)
 hvtiRutilities::study_setup(root, "Example", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
-#> Study: /tmp/RtmptZsx2F/add-vars-example
+#> Study: /tmp/Rtmp3VUtIe/add-vars-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmptZsx2F/add-vars-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp3VUtIe/add-vars-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -62,7 +62,7 @@ hvtiRutilities::study_setup(root, "Example", 1L, adopt = TRUE, cleanup = FALSE, 
 #> 0 .R  |  0 .qmd/.Rmd  |  0 .sas  |  0 provenance sidecars
 path <- add_vars(root)
 cat(readLines(path, n = 3), sep = "\n")
-#> # hvtiRtemplates: vars.R 1.7.7 sha256:a597fcf678ea95a6a8d93419a77a29cbc322764fc2b58ee0b9030e4729e89d5f
+#> # hvtiRtemplates: vars.R 1.7.8 sha256:a597fcf678ea95a6a8d93419a77a29cbc322764fc2b58ee0b9030e4729e89d5f
 #> # hvtiRtemplates-install: unknown
 #> # The study's vars pieces: what SAS's vars.sas did, as small named functions.
 unlink(root, recursive = TRUE)

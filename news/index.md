@@ -1,5 +1,335 @@
 # Changelog
 
+## hvtiRtemplates 1.7.8
+
+- The SID templates’ prose (`sid-fit`, `sid-clusters` and
+  `sid-stability`) is trimmed to reading guidance and cautions, and
+  points to the method article on the package site for how the method
+  works. The code is unchanged. Two statements are corrected: `sid-fit`
+  now says the forest distance measures how close two patients’ terminal
+  nodes sit across the trees, not only whether they share one, and
+  `sid-stability` now says that `BOOT_REPEATS` adds subsamples of
+  patients (off by default) and that the imputation is never repeated.
+  `sid-fit` now says that `sid.rds` holds a sharpened distance, not
+  bounded by 0 and 1, and `sid-clusters` spells “recognizably” the US
+  way. `sid-stability` now says that with `M > 1` a refit averages the
+  distance matrices of M forests, one per completed dataset, and defines
+  PAC by the `PAC_BAND` cutoffs rather than by the default band;
+  `sid-clusters` now says the K plot shows the mean silhouette width,
+  which can sit near 0 when positive and negative widths offset.
+
+- A method article for the virtual-twins templates, *Virtual twins: what
+  vt-eligibility, vt-survival_fit and vt-survival_explain do*, on the
+  package site under Methods. It steps through each arm’s curve, a
+  patient’s twin, the RMST difference to the horizon and the eligibility
+  line on ten made-up patients, says what each section of
+  `vt-eligibility`, `vt-survival_fit` and `vt-survival_explain` shows
+  and how to read it, and lists their study choices. All three templates
+  link to it from their opening paragraphs.
+
+- `vt-survival_fit` describes `NSPLIT` beside its value, and its
+  narration says the arms are compared through the forests’ predictors
+  alone, so a reason for treatment that is not among them is not
+  accounted for.
+
+- The virtual-twins templates’ prose (`vt-eligibility`,
+  `vt-survival_fit` and `vt-survival_explain`) is trimmed to reading
+  guidance and cautions. The explanation of the method lives in the
+  method article on the package site. The code is unchanged.
+
+- `vt-survival_explain`’s “Reading the result” no longer points to a
+  design note that does not ship; it points to the method article’s
+  account of what observed against expected can and cannot show.
+
+- [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  names
+  [`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+  beside
+  [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+  in the line it ends on, and its help shows how to run two jobs one
+  after the other.
+  [`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+  takes the job’s path, not the status
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  returns; given that status, it now says so instead of reporting that
+  `path` is not an existing job file.
+
+- `run_job(queue = TRUE)` waits for another job’s render to end when the
+  study’s render lock is the only check that fails, then checks again
+  and submits, so the next of several jobs can be started before the one
+  rendering ends. Any other failure is still refused at once, as is a
+  block that will not end by itself, such as a claim a crashed render
+  left behind. Of several jobs queued in a study, only the first submits
+  when the render ends, and the rest wait in turn. Two
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  calls on reports whose checks pass together no longer both submit: the
+  second waits with `queue = TRUE` and is otherwise refused. A claim
+  whose
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  stopped while submitting is named for deletion; one from another node
+  is only judged left behind by its age, so check that node first. A
+  runner takes no claim. A refusal by
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)’s
+  own checks is an error of class `hvtiRtemplates_run_refused`; two
+  calls on the same job can both pass them, and the second is then
+  refused by
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  as already running.
+
+- The line
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  ends on names the job in full in its
+  [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+  and
+  [`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+  calls, unless the session is in the study root, so the call can be
+  pasted into the session that ran it. The calls suggested beside a
+  failed check still name the job from the study root.
+
+- `sid-stability` has four more checks, each off by default, first run
+  end to end in a study answering journal reviewers. `ALT_COLLAPSE`
+  measures another grouping of the clusters at K, and `ALT_K` groupings
+  of the clusters at another K, `ALT_K_K`, on the refits and subsamples
+  already made. `SIZE_FREE_N` grows refits with the inputs in
+  `SIZE_FREE_VARS` replaced by their residuals from a linear fit of
+  their log on log body size (`SIZE_VAR`), each beside its twin from the
+  same seed, reported as sensitivity to that adjustment, with the
+  eta-squared of `SIZE_VAR` across the clusters; `SIZE_FREE_K` sets the
+  K they are measured at. `IMPUTE_N` grows refits on new imputations
+  made with `sid-fit`’s own call, mice or forest and M per draw,
+  changing only the seed (`IMPUTE_SEED_OFFSET`), each beside its twin;
+  mice’s logged-events warnings are reported as one line. Each choice is
+  checked before any refit grows, and each check saves its table for an
+  `ar` report and its results to `sid-stability.rds`.
+
+- A method article for the propensity templates, *Propensity scores:
+  what the lm-propensity, balancing, cm-match and cm-cox templates do*,
+  on the package site under Methods. It steps through the score, its
+  overlap, the caliper match, the standardized difference and the
+  matched comparison on ten made-up patients, says what each section of
+  `lm-propensity_binary`, `lm-propensity_nominal`,
+  `lm-propensity_ordinal`, `lm-balancing_count`,
+  `rm-balancing_continuous`, `cm-match` and `cm-cox` shows and how to
+  read it, and lists their study choices. All seven templates link to it
+  from their opening paragraphs.
+
+- `cm-cox`’s comments say the matched hazard ratio is a marginal one in
+  its own population, that a legacy fit ignoring the pairing usually
+  gives a wider interval when the matched variables predict the outcome,
+  and how far Efron and Breslow ties can differ; `cm-match` lists
+  `"ATC"` among its estimands, and `lm-propensity_binary` describes
+  `SATURATED` as the variables related to the outcome and reads the
+  C-statistic as the model’s discrimination, pointing to the score
+  distributions for overlap and the standardized differences for
+  balance. The README lists the virtual-twins method article.
+
+- The
+  [`job_status()`](https://ehrlinger.github.io/hvtiRtemplates/reference/job_status.md)
+  and
+  [`cancel_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/cancel_job.md)
+  examples delete the example file they write. The
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md),
+  [`submit_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/submit_job.md)
+  and
+  [`wait_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/wait_job.md)
+  examples say why check does not run them: each starts or waits on a
+  detached Quarto render that would outlive the check. The “Start a new
+  study from a delivered dataset” and “Adopt an existing study”
+  vignettes no longer need withr to build.
+
+- `dc-gfup` checks the data-defect counts it prints as small counts, in
+  the main notice: each interval’s missing, negative and zero counts in
+  the follow-up table, the missing counts in the GROUP table, and the
+  window table’s patients, operation year missing, origin not checked
+  and operation before origin. A count under 5 narrows a reader who
+  knows one patient’s details to the few records behind it. Every count
+  still prints.
+
+- `sid-clusters` no longer overwrites registered clusters on a draft
+  render with `K <- NULL`. Without K, `REFERENCE` sets no letters and
+  `COLLAPSE` writes no `G<K>`, so such a render used to replace the file
+  a later `JOIN` job reads and register it again. It now writes and
+  registers the letters only when K is set, and says so when it is not;
+  the `C<K>` and `G<K>` an earlier final render registered stay as they
+  were.
+
+- `vt-survival_fit` and the virtual-twins method article now say that
+  the other arm’s forest has training rows disjoint from the patients
+  tested, which cannot show their deaths went unused upstream, and that
+  O/E near 1 is agreement in aggregate, to be read beside the
+  calibration fifths, which count every training patient with an
+  out-of-bag prediction at `HORIZON` where O/E counts patients in
+  distribution to `TAU`. `vt-eligibility` and the article now say that a
+  patient with a level the arm never shows moves the `outpro` score only
+  through that variable’s columns that vary in the arm, so the variable
+  drops out entirely when the arm shows only one of its levels, always
+  for a two-level variable and possibly for more, and that `outpro` has
+  no flag for an unseen level.
+
+- `cm-match`’s `ESTIMAND` comment and the propensity method article now
+  say that ATT weights describe every scored treated patient and the
+  match only the treated patients the caliper kept, so the populations
+  differ when treated patients go unmatched, and that when every one is
+  matched both target the same treated patients, though the control sets
+  and the estimates can still differ. The article’s crude hazard-ratio
+  row is now described as every scored patient in `match_set` with
+  `TIME` and `EVENT` recorded, matched or not; it separates the
+  population each adjusted row targets from the rows each Cox fit uses,
+  since `cm-cox` drops a missing time or event before any fit; and it
+  describes the C-statistic as the treatment model’s discrimination
+  rather than a reading of balance or overlap.
+
+- A method article for the regression templates, *Regression models:
+  what the lm-binary, lm-nominal, lm-ordinal, lm-checkpred and rm-linear
+  templates do*, on the package site under Methods. It steps through a
+  logistic model, its c-statistic, its calibration on the data it was
+  fitted to and on new patients, on ten made-up patients and six new
+  ones, says what each section of the five reports shows and how to read
+  it, and lists their study choices. All five templates link to it from
+  their opening paragraphs, and the README lists it.
+
+- A method article for the mixed-model template, *Mixed models: what the
+  mm template does*, on the package site under Methods. Five made-up
+  patients measured four times show why a patient’s repeated
+  measurements raise the standard error of a level and lower that of a
+  change over time; it then says what each section of the report shows,
+  the five covariance structures and how to choose between them, the
+  degrees of freedom behind the p-values and the dropout a mixed model
+  cannot correct, and lists the study choices. The template links to it
+  from its opening paragraphs, and the README lists it.
+
+- The `mm` report now has a heading over each section, with a short note
+  on what to look for: the measurements per patient, the time terms read
+  through the course, a correlation near 1, a slope variance at the
+  boundary (not by itself evidence that the slopes do not vary), the
+  structure comparison, degrees of freedom that can move a p-value
+  across 0.05 against `PROC MIXED`, and the dropout that pulls the late
+  course toward the patients who stayed.
+
+- `rm-linear`’s note on its estimates table said imputed data are tested
+  on Rubin’s degrees of freedom. They are tested on Barnard and Rubin’s,
+  as [`mice::pool()`](https://amices.org/mice/reference/pool.html)
+  computes them, which `PROC MIANALYZE` gives only with `EDF=` set; the
+  note now says so, as the regression method article does.
+
+- A method article for the bootstrap selection templates, `bl`, `br`,
+  `bc` and `bh`, joins the package site under Methods. A stepped example
+  runs a real `boot_select()` screen and shows how a selection
+  frequency, its Monte-Carlo error and a concept split between two forms
+  are read. Each of the four templates links to it.
+
+- The `bl`, `br`, `bc` and `bh` reports keep their cautions about
+  pruning competing forms and about the candidate pool as short rules,
+  and leave the study measurements behind them to the bootstrap method
+  article.
+
+- A render no longer leaves an empty `provenance-render.lock.takeover`
+  directory beside the study’s render lock, which made every later
+  render leave the lock behind, so that the next
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  was refused on the study’s render lock
+  ([\#830](https://github.com/ehrlinger/hvtiRtemplates/issues/830)). On
+  a network share, removing that directory in place could leave it
+  empty, its last file still held open. It is now renamed aside before
+  it is removed, as the lock is. A release that finds such a directory
+  it did not make still leaves the lock, since a render taking it over
+  may be paused there, but no longer silently: once the directory is
+  over a minute old, it warns, naming both directories to delete once no
+  render is running in the study. Delete any such directory an earlier
+  version left.
+
+- The `nb-boostmtree_fit` and `nb-boostmtree_explain` reports now open
+  each section with a short note on what it shows and what to look for:
+  the imputed values in the cohort, a smoke test before the real fit, an
+  error that has flattened by the right edge, the share of runs that
+  cleared the noise band, partial effects as total predicted effects,
+  and fitted trajectories as a descriptive check of fit, with the
+  warning for a patient never out of bag.
+
+- The propensity and balancing reports, `lm-propensity_binary`,
+  `lm-propensity_nominal`, `lm-propensity_ordinal`,
+  `lm-balancing_count`, `rm-balancing_continuous`, `cm-match` and
+  `cm-cox`, now have a heading over each section with a short note on
+  what it shows and what to look for: the cohort, the missing values
+  that shrink it, a score model chosen on confounders, coverage, overlap
+  and balance rather than the C-statistic, the imbalance before
+  adjustment, the unmatched treated patients and the caliper, balance in
+  the matched set, registration only after a draft is read, strata whose
+  near-equal sizes come from how they are cut, and the matched hazard
+  ratio beside its curves and the proportional hazards check, with no
+  reading of the crude-to-matched difference as confounding removed.
+
+- `rhf-fit` has a new setting, `TREESIZE_UPPER`, the largest tree size
+  the search tries, for a tuning figure whose minimum sits at its right
+  edge. It must be one whole number above 5, the search’s lower end.
+  Left `NULL`, the search keeps its own upper end and a cached search
+  still loads. The figure’s warning now states that end correctly: the
+  events over 10, rounded down, or three times the default size,
+  whichever is smaller, 29 for 291 events. It had said three times the
+  smaller of 30 and a fifth of the patients.
+
+- The `rhf-explain` partial dependence figure’s axis now reads “Value
+  held fixed across follow-up”, and its caption and reading note say
+  what each point is: the mean predicted hazard, among the sampled
+  patients still at risk, with the predictor set to that value and the
+  others as observed. Read the shape more than the height, because the
+  value meets each patient’s other predictors as they were, and the
+  patients at risk are those who actually survived.
+
+- `rhf-fit`’s tree-size warning now says what the events over 10 is:
+  about one terminal node asked for per 10 events in the cohort. Each
+  tree grows on about 63% of the patients, so at full size its nodes
+  average about 6 events; a tree that stops short of that size has
+  fewer, larger nodes. The `TREESIZE_UPPER` setting and the method
+  article say that setting it lifts the search’s refusal to run under 60
+  events, and its error shows a text value in quotes and an empty one as
+  `numeric(0)`.
+
+- `rhf-explain` opens with the forest’s time grid: a table of each
+  step’s deaths, patients and patient-time that marks the steps
+  importance uses, and a figure of the forest’s mean out-of-bag hazard
+  on each step beside the observed death rate, the nearest thing a
+  forest has to a baseline hazard. The table shows the patients the
+  forest scores in each step, the figure draws their median beside the
+  mean, which a few very high hazards can pull up, and it draws neither
+  for a step with fewer than 10 of them. Captions say the importance
+  points are evenly spaced in grid steps, and the importance reading
+  note says what its number is: an average absolute Welch t, with no
+  direction.
+
+- `rhf-explain`’s partial dependence names any point of follow-up it
+  leaves out for fewer than `PD_MIN_RISK` sampled patients at risk, and
+  a new setting, `PD_LOG`, draws it on a log scale for comparison with a
+  hazard model. When no point keeps `PD_MIN_RISK`, the report says so
+  and goes on rather than stopping.
+
+- [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  keeps a comment written at the end of a choice’s line, such as
+  `TREESIZE <- 25 # chosen by the search`, in place of any comment the
+  template has there, and the upgrade report names the template’s
+  wording it replaced. It used to keep the value and drop the comment,
+  losing the record of why the value was chosen. Where the template’s
+  line goes on with code, the comment moves to a line of its own above
+  the choice. A comment an older version of the template wrote there, or
+  one still carrying an `EDIT:` marker, gives way to the current
+  template’s.
+
+- The documentation is brought up to date with this release’s changes.
+  “Running a job that takes hours” and “Work a job” describe
+  `run_job(queue = TRUE)` and the claim
+  [`run_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/run_job.md)
+  holds while it submits, and “Work a job” says that
+  [`upgrade_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/upgrade_job.md)
+  carries a comment written at the end of a choice’s line. The template
+  catalog describes the `rhf-explain` time grid, `sid-stability`’s
+  optional checks, `vt-eligibility`’s five methods and `cm-match`’s 1:k
+  match. `rhf-explain` and the random hazard forest article say that the
+  partial dependence axis holds the values a predictor is set to, not
+  the forest’s time grid.
+
+- A test comment no longer names a study; it names the network share
+  where the behavior was seen. Nothing a user runs changes.
+
 ## hvtiRtemplates 1.7.7
 
 - `dc-gfup` reports echo follow-up. Seven study choices: `ECHO_DATA`
