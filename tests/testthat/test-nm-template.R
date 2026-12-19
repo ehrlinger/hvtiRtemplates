@@ -1,0 +1,236 @@
+# nm: the repeated ordinal template (dev/specs/2026-12-18-nm-template-design.md). Every dataset here is
+# synthetic, drawn by nm_data() in helper-nm.R; the parity runs against SAS (section 11.1 and 11.3) run on the
+# server with the study, not here.
+
+nm_x <- c("x1", "x2")
+
+test_that("nm scaffolds with its study choices and EDIT: markers", {
+  root <- withr::local_tempdir("nm-scaffold-")
+  suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic nm study", study_tracker_id = 42L,
+                                               adopt = TRUE, cleanup = FALSE, renv = FALSE))
+  job <- add_job("nm", "outcome", "prevalence", root = root)
+  src <- readLines(job, warn = FALSE)
+  src <- src[seq_len(grep("label: tbl-data", src, fixed = TRUE) - 1L)]
+  for (field in c("DATASET", "ANALYSIS_SET", "WHERE", "ID", "OUTCOME", "TIME", "KEY", "T_MAX", "PREDICTORS", "EARLY",
+                  "RANDOM", "START", "N_NODES", "PREDICT_AT", "PREDICT_TIMES")) {
+    expect_length(grep(paste0("^", field, " <- "), src), 1L)
+  }
+  expect_true(any(src == "RANDOM <- TRUE"))
+  expect_true(any(src == "N_NODES <- NULL"))
+  expect_true(any(src == "START <- NULL"))
+  expect_true(any(src == "T_MAX <- NULL"))
+  expect_gt(sum(grepl("EDIT:", src, fixed = TRUE)), 10L)
+})
+
+test_that("the Gauss-Hermite rule integrates polynomials exactly", {
+  h <- nm_helpers()
+  for (n in c(1L, 5L, 21L)) {
+    gh <- h$nm_gh(n)
+    expect_length(gh$x, n)
+    expect_equal(sum(gh$w), sqrt(pi))
+  }
+  gh <- h$nm_gh(5L)
+  expect_equal(sum(gh$w * gh$x^2), sqrt(pi) / 2)
+  expect_equal(sum(gh$w * gh$x^8), 105 * sqrt(pi) / 16)
+})
+
+test_that("the shape is hzr_decompos()'s density g, not its hazard or CDF", {
+  h <- nm_helpers()
+  t <- c(0.1, 1, 5)
+  shape <- c(thalf_log = log(1.5), nu = 1, m = 0)
+  expect_equal(h$nm_log_shape(t, shape), log(TemporalHazard::hzr_decompos(t, 1.5, 1, 0)$g))
+})
+
+test_that("nm_prepare stops on an outcome that is not whole grades 0..K with every grade seen", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  shifted <- d
+  shifted$grade <- shifted$grade + 1L
+  expect_error(h$nm_prepare(shifted, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "starting at 0")
+  gap <- d
+  gap$grade[gap$grade == 1L] <- 2L
+  expect_error(h$nm_prepare(gap, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "no row at grade 1")
+  one <- d
+  one$grade <- 0L
+  expect_error(h$nm_prepare(one, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "single grade")
+  half <- d
+  half$grade <- half$grade + 0.5
+  expect_error(h$nm_prepare(half, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "whole grades")
+})
+
+test_that("nm_prepare stops on a non-numeric predictor and a time at or below zero", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  chr <- d
+  chr$x2 <- ifelse(chr$x2 == 1L, "yes", "no")
+  expect_error(h$nm_prepare(chr, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "not numeric")
+  zero <- d
+  zero$time[[3L]] <- 0
+  expect_error(h$nm_prepare(zero, "ccfid", "grade", "time", nm_x, NULL, nm_early()), "at or below zero")
+})
+
+test_that("nm_prepare drops incomplete rows and visits after T_MAX, and counts them", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  d$x1[1:3] <- NA
+  d$grade[4L] <- NA
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  expect_identical(p$n_dropped_incomplete, 4L)
+  expect_identical(length(p$y), nrow(d) - 4L)
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, 4, nm_early())
+  expect_identical(p$n_dropped_tmax, sum(d$time > 4))
+  expect_true(all(p$t <= 4))
+})
+
+test_that("nm_prepare checks EARLY and stops on a shape that cannot be computed", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, list(thalf_log = 0, nu = 1)), "EARLY must be")
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early("rho")), "may name only")
+  # m < 0 with nu < 0 is undefined in hzr_decompos().
+  bad <- nm_early()
+  bad$nu <- -1
+  bad$m <- -1
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, bad), "cannot be computed")
+})
+
+test_that("START must name every SAS parameter, and a0 + e0 becomes theta_0", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 60L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  start <- list(a0 = -2, a1 = 1.5, a2 = 1.5, e0 = 1, e1 = 0.5, e2 = -0.8, logsigu = log(2))
+  par <- h$nm_start(p, TRUE, start)
+  expect_named(par, c("theta_0", "log_a1", "log_a2", "e1", "e2", "logsigu"))
+  expect_equal(par[["theta_0"]], -1)
+  expect_equal(par[["log_a1"]], log(1.5))
+  expect_error(h$nm_start(p, TRUE, start[-7L]), "lacks logsigu")
+  expect_error(h$nm_start(p, TRUE, c(start, e3 = 0)), "has e3")
+  neg <- start
+  neg$a2 <- -0.1
+  expect_error(h$nm_start(p, TRUE, neg), "at or below zero")
+  # A selection step's START may carry the final step's logsigu; it is not a parameter here.
+  expect_false("logsigu" %in% names(h$nm_start(p, FALSE, start)))
+})
+
+test_that("with a fixed shape, the fit matches ordinal::clmm() given log g1(t) as an offset, with the sign flipped", {
+  skip_if_not_installed("ordinal")
+  h <- nm_helpers()
+  d <- nm_data(n = 200L)
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  fit <- h$nm_fit(p, TRUE, n_nodes = 21L)
+  d$off <- p$log_g
+  d$g <- factor(d$grade, ordered = TRUE)
+  d$id <- factor(d$ccfid)
+  # clmm's linear predictor enters as theta_k - x'b, so the offset is passed negated and its b are minus ours.
+  m <- ordinal::clmm(g ~ x1 + x2 + offset(-off) + (1 | id), data = d, nAGQ = 21L)
+  expect_equal(fit$neg2ll, -2 * as.numeric(stats::logLik(m)), tolerance = 1e-5)
+  est <- h$nm_estimates(fit)
+  expect_equal(est$estimate[est$parameter %in% c("e1", "e2")], -unname(m$beta), tolerance = 1e-3)
+  theta <- cumsum(est$estimate[est$parameter %in% c("a0 + e0", "a1", "a2")])
+  expect_equal(theta, as.numeric(m$Theta), tolerance = 1e-3)
+  expect_equal(exp(est$estimate[est$parameter == "logsigu"]), unname(attr(ordinal::VarCorr(m)$id, "stddev")),
+               tolerance = 1e-3)
+})
+
+test_that("a fixed shape with a random intercept recovers the parameters it was drawn with", {
+  skip_on_cran()
+  h <- nm_helpers()
+  # Section 11.2 of the design note at a small size: 20 replicates here, 200 offline.
+  z <- t(vapply(seq_len(20L), function(r) {
+    p <- h$nm_prepare(nm_data(n = 150L, seed = 100L + r), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+    fit <- h$nm_fit(p, TRUE, n_nodes = 11L)
+    truth <- c(nm_truth$theta[[1L]], diff(nm_truth$theta), nm_truth$e, log(nm_truth$sigma))
+    est <- h$nm_estimates(fit)
+    (est$estimate - truth) / est$std_error
+  }, numeric(6L)))
+  # Each parameter's estimates are centered on the truth, and about 95% fall within 2 SE.
+  expect_true(all(abs(colMeans(z)) < 0.8))
+  expect_gt(mean(abs(z) < 2), 0.85)
+})
+
+test_that("adaptive quadrature agrees with 121 fixed points at an intercept SD of 2, and the SAS search chooses a count", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 200L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  par <- h$nm_start(p, TRUE, list(a0 = -1, a1 = 1.5, a2 = 1.5, e0 = 0, e1 = 0.5, e2 = -0.8, logsigu = log(2)))
+  fixed <- h$nm_loglik(par, p, TRUE, 121L, adaptive = FALSE)
+  expect_equal(h$nm_loglik(par, p, TRUE, 21L), fixed, tolerance = 1e-6)
+  # One point is the Laplace approximation, which is well off at this SD.
+  expect_gt(abs(h$nm_loglik(par, p, TRUE, 1L) - fixed), 1)
+  q <- h$nm_choose_nodes(par, p)
+  expect_true(q %in% c(1L, 3L, 5L, 7L, 9L, 11L, 21L, 31L))
+  expect_gt(q, 1L)
+})
+
+test_that("a selection step frees the shape without a random intercept, and recovers it", {
+  h <- nm_helpers()
+  early <- nm_early(c("thalf_log", "nu"))
+  early$thalf_log <- 0
+  early$nu <- 1.5
+  p <- h$nm_prepare(nm_data(n = 500L, sigma = 0, seed = 3L), "ccfid", "grade", "time", nm_x, NULL, early)
+  fit <- h$nm_fit(p, FALSE)
+  expect_true(is.na(fit$n_nodes))
+  est <- h$nm_estimates(fit)
+  expect_false("logsigu" %in% est$parameter)
+  for (s in c("thalf_log", "nu")) {
+    row <- est[est$parameter == s, ]
+    expect_lt(abs(row$estimate - nm_truth$shape[[s]]), 3 * row$std_error)
+  }
+  expect_null(fit$neg2ll_double)
+})
+
+test_that("a parameter the data cannot fix stops the job rather than reporting standard errors", {
+  h <- nm_helpers()
+  d <- nm_data(n = 80L)
+  d$x2 <- 0
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  expect_error(h$nm_fit(p, FALSE), "not positive definite")
+})
+
+test_that("the predictions average over the random intercept and order the grades", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 150L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  fit <- h$nm_fit(p, TRUE, n_nodes = 11L)
+  grid <- h$nm_grid(p, list(list(x1 = 0, x2 = 0), list(x1 = 0, x2 = 1)), c(0.5, 1, 3))
+  pr <- h$nm_predict(fit, grid)
+  expect_identical(nrow(pr), 6L)
+  expect_true(all(pr$p_ge_1 >= pr$p_ge_2 & pr$p_ge_2 >= pr$p_ge_3))
+  expect_true(all(pr$p_ge_1 <= 1 & pr$p_ge_3 >= 0))
+  # Averaging over u pulls a probability toward 1/2 relative to the patient at u = 0.
+  q <- h$nm_unpack(fit$par, p, TRUE)
+  at_zero <- 1 - stats::plogis(q$theta[[1L]] + drop(as.matrix(grid[nm_x]) %*% q$e) + h$nm_log_shape(grid$time, q$shape))
+  expect_true(all(abs(pr$p_ge_1 - 0.5) <= abs(at_zero - 0.5)))
+  expect_error(h$nm_grid(p, list(list(x1 = 0)), 1), "no value for x2")
+  expect_error(h$nm_grid(p, NULL, c(0, 1)), "above zero")
+})
+
+test_that("an nm job renders on a synthetic cohort and saves nm.rds with digested IDs", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
+  out <- nm_render_fixture(c("N_NODES <- 11", "PREDICT_TIMES <- c(0.5, 1, 2, 4)"))
+  expect_true(file.exists(out$output))
+  html <- paste(readLines(out$output, warn = FALSE), collapse = "\n")
+  expect_match(html, "a positive coefficient means less of the outcome", fixed = TRUE)
+  expect_match(html, "a0 + e0", fixed = TRUE)
+  rds <- list.files(out$root, pattern = "^nm[.]rds$", recursive = TRUE, full.names = TRUE)
+  expect_length(rds, 1L)
+  b <- readRDS(rds)
+  expect_true(b$meta$id_digest)
+  expect_identical(b$meta$n_nodes, 11L)
+  expect_true(all(c("a0 + e0", "a1", "a2", "e1", "e2", "logsigu") %in% b$estimates$parameter))
+  expect_false(any(as.character(b$random_effects$ccfid) %in% as.character(1:120)))
+  expect_setequal(unique(b$predictions$time), c(0.5, 1, 2, 4))
+})
+
+test_that("a selection-step nm job, with the shape freed and no random intercept, renders", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
+  out <- nm_render_fixture(c("RANDOM <- FALSE",
+                             "EARLY <- list(thalf_log = 0, nu = 1, m = 0, estimate = c(\"thalf_log\"))"),
+                           data = nm_data(n = 200L, sigma = 0))
+  rds <- list.files(out$root, pattern = "^nm[.]rds$", recursive = TRUE, full.names = TRUE)
+  b <- readRDS(rds)
+  expect_false(b$meta$random)
+  expect_null(b$random_effects)
+  expect_true("thalf_log" %in% b$estimates$parameter)
+})

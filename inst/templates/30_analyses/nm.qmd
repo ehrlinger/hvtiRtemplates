@@ -1,0 +1,686 @@
+---
+title: "Non-linear model for a repeated ordinal grade"
+date: now
+date-format: "YYYY-MM-DD HH:mm"
+format:
+  html:
+    fig-width: 9
+    fig-height: 6
+    theme: cosmo
+    toc: true
+    toc-location: left
+    page-layout: full
+    grid:
+      body-width: 2000px
+      sidebar-width: 250px
+    code-fold: true
+    df-print: default
+    embed-resources: true
+---
+
+Fits the HVTI repeated-measures ordinal "multiphase prevalence" model that SAS jobs fit with
+`PROC NLMIXED ... general(ll)`: a cumulative logit for a grade `0..K` measured at each visit, with a patient
+random intercept and time entering through the early-phase shape of `%decompos`. It saves the predicted
+probability of each grade or worse over time for a plot.
+
+The model, for a grade `Y` at time `t`:
+
+```
+logit P(Y <= k) = theta_k + x'e + log g1(t) + u,      k = 0..K-1,   u ~ N(0, exp(logsigu)^2)
+theta_0 = a0 + e0,   theta_k = theta_0 + a1 + ... + ak,   a1..a(K-1) > 0
+g1(t)   = the density g of %decompos(_complet=0, _thalf=exp(thalf_log), _nu=nu, _m=m)
+```
+
+A selection step (`RANDOM <- FALSE`) drops `u`, and may free the shape. `a0` and `e0` are aliased: only their sum
+is identified, so this job estimates and reports `theta_0`, labeled `a0 + e0`, and never either alone.
+
+```{r}
+#| label: setup
+#| results: asis
+SUBJECT  <- "outcome"
+TYPE     <- "prevalence"
+.in <- knitr::current_input(dir = TRUE)
+suppressPackageStartupMessages({
+  library(TemporalHazard)
+  library(hvtiRutilities)
+})
+# g1(t) is TemporalHazard::hzr_decompos()'s density g, which carries the six cases of nu and m (the floor is the
+# package's Imports floor).
+if (utils::packageVersion("TemporalHazard") < "1.4.1") {
+  stop("This job needs TemporalHazard >= 1.4.1 for hzr_decompos(); ", utils::packageVersion("TemporalHazard"),
+       " is installed.", call. = FALSE)
+}
+# To render a job you have not finished, leave a chunk out with the chunk
+# option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
+# in a chunk to leave out everything below it. A draft lists each one in a
+# callout; a final render refuses them, as it refuses an unresolved marker.
+# ?stop_here has more.
+.job <- hvtiRtemplates:::.job_setup(SUBJECT, TYPE, envir = environment())
+.root <- .job$root
+set_path <- .job$set_path
+.provenance_data <- list()
+# The draft banners, if any, and the box under the title, after all the code above.
+.job$notice
+```
+
+```{r}
+#| label: edit-study-choices
+# EDIT: the dataset this job reads, by the name _study.yml registers it under.
+# "built" is the study's built dataset, whatever its file is called. A file name
+# with its extension, such as "grades.rds", reads an unregistered file from
+# the study's datasets folder, and marks the report a draft.
+DATASET <- "built"
+# EDIT: a named subset of the study dataset, saved by hvtiRdatabuild::write_analysis_set(),
+# or NULL to read DATASET whole. Only the study dataset has analysis sets.
+ANALYSIS_SET <- NULL
+# EDIT: a filter on the rows, or NULL. A SAS job's WHERE carries over here, except
+# <time> le <number>, which is T_MAX below. Visits at time zero must be filtered here,
+# e.g. WHERE <- quote(time > 0), as the SAS jobs do: g1(0) is zero or infinite, and
+# this job stops on a time at or below zero rather than dropping it on its own.
+WHERE <- NULL
+# EDIT: the subject the random intercept is on, one column: RANDOM ... SUBJECT= in the SAS.
+ID <- "ccfid"
+# EDIT: the ordinal grade, one integer column holding 0..K with every level seen: the
+# MODEL <y> ~ general(ll) response. A grade coded 1..4 must be recoded to 0..3.
+OUTCOME <- "grade"
+# EDIT: the visit time, the _time= of the %decompos call, in the units its half-life is in.
+TIME <- "time"
+# EDIT: what makes a row unique: one grade per patient and time. Add a sequence
+# column if a patient can be graded twice at one time.
+KEY <- c(ID, TIME)
+# EDIT: visits after this time are dropped, a SAS WHERE <time> le <number>; NULL keeps every visit.
+T_MAX <- NULL
+# EDIT: the numeric columns in x'e, in the SAS's order: mue = exp(e0 + e1*x1 + e2*x2 ...)
+# makes PREDICTORS <- c("x1", "x2"), so e1 is the first. A positive coefficient raises
+# P(Y <= k): it means LESS of the outcome.
+PREDICTORS <- c("age", "female")
+# EDIT: the early-phase shape, %decompos(_complet=0, _thalf=exp(thalf_log), _nu=nu, _m=m).
+# thalf_log is the log of the half-life. estimate names the shape parameters this fit
+# frees, from "thalf_log", "nu" and "m": c() holds the shape fixed, as a final step does,
+# which makes log g1(t) a known offset; a selection step that put thalf1l and nu1 in its
+# PARMS frees them with estimate = c("thalf_log", "nu"). A freed value is its start.
+EARLY <- list(thalf_log = 0, nu = 1, m = 0, estimate = c())
+# EDIT: TRUE for the final step, with its RANDOM u ~ normal(0, exp(2*logsigu)) statement;
+# FALSE for a selection step, whose RANDOM statement is commented out.
+RANDOM <- TRUE
+# EDIT: starting values on SAS's scale, as the job's PARMS statement gives them, or NULL
+# for starting values from the data. When given, name every one: a0, a1, ..., a(K-1),
+# e0, e1, ... (one per predictor) and, with RANDOM, logsigu, e.g.
+# list(a0 = -1, a1 = 1.5, a2 = 1, e0 = 0.5, e1 = 0.02, e2 = -0.3, logsigu = 0.8).
+# a0 and e0 are summed into theta_0. The PARMS values are the job's record of where it
+# converged; with a freed shape the likelihood can have several modes, so they matter.
+START <- NULL
+# EDIT: the quadrature points for the random intercept, or NULL to choose them as SAS does
+# when QPOINTS= is absent. A port read against its .lst sets the count the .lst prints
+# as "Quadrature Points".
+N_NODES <- NULL
+# EDIT: the covariate profiles the predicted course is drawn for, as a list of named
+# lists, e.g. list(list(age = 60, female = 0), list(age = 60, female = 1)). NULL draws
+# one profile: the median of each predictor.
+PREDICT_AT <- NULL
+# EDIT: the times to predict at, or NULL for 50 points over the observed range.
+PREDICT_TIMES <- NULL
+```
+
+## The data
+
+One row per graded visit. Check that the patients and visits are the ones meant.
+
+```{r}
+#| label: tbl-data
+#| tbl-cap: "The data this job read"
+# The checksum of every dataset in manifest.yaml is checked before anything is
+# read, so a result can name the data that produced it. It stops on a mismatch.
+hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
+.cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
+job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE,
+                                          id_col = ID, key_cols = KEY, one_row_per_patient = FALSE)
+job_data$provenance$role <- "training"
+d <- job_data$data
+.provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance))
+# The identifier column read_job_data() used: MRN or eMRN when there is no ccfid.
+.id <- attr(job_data$record, "selection")$id
+knitr::kable(job_data$record, col.names = c("Data", ""))
+# A column the study choices name that the data lack stops here, naming the setting to change.
+hvtiRtemplates:::.check_job_columns(d, OUTCOME = OUTCOME, TIME = TIME, PREDICTORS = PREDICTORS)
+```
+
+```{r}
+#| label: nm-helpers
+# The likelihood lives here rather than in a package until a second caller (np, or a
+# late-phase variant) shows what a package function should be; see the design note,
+# dev/specs/2026-12-18-nm-template-design.md.
+
+.nm_shape_names <- c("thalf_log", "nu", "m")
+.nm_floor <- 1e-300       # a cell probability is floored here for numerical safety
+.nm_sas_floor <- 1e-8     # SAS sets ll = -1e100 at or below this; counted, not applied
+# SAS's adaptive search when QPOINTS= is absent (METHOD=GAUSS): these counts in turn, until two
+# successive log likelihoods at the starting values differ by less than QTOL = 1e-4 relatively;
+# the lesser count is used. QMAX = 31 ends the search.
+.nm_qsearch <- c(1L, 3L, 5L, 7L, 9L, 11L, 21L, 31L)
+.nm_qtol <- 1e-4
+
+# Gauss-Hermite nodes and weights for the weight exp(-x^2), by the Golub-Welsch eigenproblem.
+nm_gh <- function(n) {
+  if (n == 1L) return(list(x = 0, w = sqrt(pi)))
+  j <- matrix(0, n, n)
+  off <- sqrt(seq_len(n - 1L) / 2)
+  j[cbind(seq_len(n - 1L), 2:n)] <- off
+  j[cbind(2:n, seq_len(n - 1L))] <- off
+  e <- eigen(j, symmetric = TRUE)
+  o <- order(e$values)
+  list(x = e$values[o], w = sqrt(pi) * e$vectors[1L, o]^2)
+}
+
+# log g1(t): the density g of hzr_decompos(), which is what %decompos returns as _hazard when _complet=0.
+nm_log_shape <- function(t, shape) {
+  g <- TemporalHazard::hzr_decompos(t, t_half = exp(shape[["thalf_log"]]), nu = shape[["nu"]], m = shape[["m"]])$g
+  log(g)
+}
+
+# Each check stops on data the fit would accept and then get wrong without saying so. Rows NLMIXED would drop
+# (a missing value in any column the model reads) are dropped and counted, as SAS does.
+nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
+  bad <- setdiff(c("thalf_log", "nu", "m", "estimate"), names(early))
+  if (length(bad) || length(setdiff(names(early), c(.nm_shape_names, "estimate")))) {
+    stop("EARLY must be list(thalf_log = , nu = , m = , estimate = c()), with nothing else. ",
+         "Change it in edit-study-choices.", call. = FALSE)
+  }
+  for (p in .nm_shape_names) {
+    if (!is.numeric(early[[p]]) || length(early[[p]]) != 1L || !is.finite(early[[p]])) {
+      stop("EARLY$", p, " must be one number.", call. = FALSE)
+    }
+  }
+  free <- as.character(early$estimate)
+  if (length(setdiff(free, .nm_shape_names)) || anyDuplicated(free)) {
+    stop("EARLY$estimate names ", paste(dQuote(free, FALSE), collapse = ", "), "; it may name only \"thalf_log\", ",
+         "\"nu\" and \"m\", once each.", call. = FALSE)
+  }
+  for (p in predictors) {
+    if (!is.numeric(d[[p]])) {
+      stop("PREDICTORS column ", p, " is not numeric. The SAS model multiplies it by a coefficient, so code it ",
+           "as a number (a 0/1 indicator for a category).", call. = FALSE)
+    }
+  }
+  n_read <- nrow(d)
+  if (!is.null(t_max)) d <- d[is.na(d[[time]]) | d[[time]] <= t_max, , drop = FALSE]
+  n_after_tmax <- nrow(d)
+  keep <- stats::complete.cases(d[c(id, outcome, time, predictors)])
+  d <- d[keep, , drop = FALSE]
+  if (!nrow(d)) stop("No row has every column the model reads.", call. = FALSE)
+  y <- d[[outcome]]
+  if (!is.numeric(y) || any(y != round(y)) || min(y) != 0) {
+    stop("OUTCOME (", outcome, ") must hold whole grades 0..K, starting at 0. Recode it in the data step.",
+         call. = FALSE)
+  }
+  k <- max(y)
+  if (k < 1L) stop("OUTCOME (", outcome, ") holds a single grade; an ordinal model needs two or more.", call. = FALSE)
+  unseen <- setdiff(0:k, y)
+  if (length(unseen)) {
+    stop("OUTCOME (", outcome, ") has no row at grade ", paste(unseen, collapse = ", "), " of 0..", k,
+         ". Every grade must be seen; recode the grades to close the gap.", call. = FALSE)
+  }
+  t <- d[[time]]
+  if (any(t <= 0)) {
+    stop("TIME (", time, ") has ", sum(t <= 0), " values at or below zero after WHERE. g1(t) is not defined there: ",
+         "filter them in WHERE, e.g. quote(", time, " > 0), as the SAS job does.", call. = FALSE)
+  }
+  lg <- tryCatch(nm_log_shape(t, unlist(early[.nm_shape_names])), error = function(e) {
+    stop("The shape in EARLY cannot be computed: ", conditionMessage(e), call. = FALSE)
+  })
+  if (!all(is.finite(lg))) {
+    stop("log g1(t) is not finite at ", sum(!is.finite(lg)), " visits at the EARLY values. Check EARLY and TIME's ",
+         "units against the SAS's %decompos call.", call. = FALSE)
+  }
+  ids <- d[[id]]
+  list(data = d, y = as.integer(y), K = as.integer(k), t = t, log_g = lg,
+       x = matrix(as.numeric(unlist(d[predictors])), nrow(d), length(predictors), dimnames = list(NULL, predictors)),
+       group = match(as.character(ids), unique(as.character(ids))), ids = unique(ids), id = id,
+       predictors = predictors, early = early, free = .nm_shape_names[.nm_shape_names %in% free],
+       n_read = n_read, n_dropped_tmax = n_read - n_after_tmax, n_dropped_incomplete = sum(!keep))
+}
+
+# The fitting-scale parameter vector's names: theta_0, log a1..log a(K-1), e1.., logsigu, then the freed shape.
+nm_par_names <- function(prep, random) {
+  c("theta_0", if (prep$K > 1L) paste0("log_a", seq_len(prep$K - 1L)),
+    if (length(prep$predictors)) paste0("e", seq_along(prep$predictors)), if (random) "logsigu", prep$free)
+}
+
+nm_unpack <- function(par, prep, random) {
+  k <- prep$K
+  p <- length(prep$predictors)
+  a <- if (k > 1L) exp(par[1L + seq_len(k - 1L)]) else numeric()
+  shape <- unlist(prep$early[.nm_shape_names])
+  if (length(prep$free)) shape[prep$free] <- par[prep$free]
+  list(theta = par[[1L]] + c(0, cumsum(a)), e = par[k + seq_len(p)],
+       sigma = if (random) exp(par[["logsigu"]]) else 0, shape = shape)
+}
+
+# Starting values on the fitting scale. From the data: each theta_k at the logit of the share of grades at or
+# below k, less the mean offset; e at zero; logsigu at zero. From START: the SAS-scale PARMS values.
+nm_start <- function(prep, random, start = NULL) {
+  k <- prep$K
+  p <- length(prep$predictors)
+  nm <- nm_par_names(prep, random)
+  par <- stats::setNames(numeric(length(nm)), nm)
+  if (is.null(start)) {
+    off <- mean(nm_log_shape(prep$t, unlist(prep$early[.nm_shape_names])))
+    cum <- vapply(seq_len(k) - 1L, function(j) mean(prep$y <= j), numeric(1L))
+    theta <- stats::qlogis(cum) - off
+    par[["theta_0"]] <- theta[[1L]]
+    if (k > 1L) par[paste0("log_a", seq_len(k - 1L))] <- log(diff(theta))
+  } else {
+    want <- c(paste0("a", seq_len(k) - 1L), paste0("e", 0:p), if (random) "logsigu")
+    start <- unlist(start)
+    missing_names <- setdiff(want, names(start))
+    extra <- setdiff(names(start), c(want, "logsigu"))
+    if (length(missing_names) || length(extra)) {
+      stop("START must name ", paste(want, collapse = ", "), " and nothing else",
+           if (length(missing_names)) paste0("; it lacks ", paste(missing_names, collapse = ", ")),
+           if (length(extra)) paste0("; it has ", paste(extra, collapse = ", "), ", which this model does not"),
+           ". With ", k + 1L, " grades there are ", k, " cut-points a0..a", k - 1L, ", and one e per PREDICTORS ",
+           "column. Change START in edit-study-choices.", call. = FALSE)
+    }
+    par[["theta_0"]] <- start[["a0"]] + start[["e0"]]
+    if (k > 1L) {
+      a <- start[paste0("a", seq_len(k - 1L))]
+      if (any(a <= 0)) {
+        stop("START gives a cut-point step a1..a", k - 1L, " at or below zero; SAS's BOUNDS keep them positive.",
+             call. = FALSE)
+      }
+      par[paste0("log_a", seq_len(k - 1L))] <- log(a)
+    }
+    if (p) par[paste0("e", seq_len(p))] <- start[paste0("e", seq_len(p))]
+    if (random) par[["logsigu"]] <- start[["logsigu"]]
+  }
+  for (s in prep$free) par[[s]] <- prep$early[[s]]
+  par
+}
+
+# Cell probabilities P(Y = y) for each row (and each column of lin, a matrix of linear predictors without theta).
+nm_cells <- function(theta, lin, y, k) {
+  up <- stats::plogis(theta[pmin(y, k - 1L) + 1L] + lin)
+  lo <- stats::plogis(theta[pmax(y - 1L, 0L) + 1L] + lin)
+  up[y == k] <- 1
+  lo[y == 0L] <- 0
+  list(p = up - lo, up = up, lo = lo)
+}
+
+# Each patient's mode of log integrand f(u) = sum_j log P(Y_ij | u) - u^2 / (2 sigma^2), and the curvature there,
+# by Newton steps with step-halving. f is concave (the logistic is log-concave), so this converges from anywhere.
+nm_modes <- function(theta, lin, prep, sigma, u = NULL) {
+  n <- length(prep$ids)
+  if (is.null(u)) u <- numeric(n)
+  f <- function(u) {
+    p <- pmax(nm_cells(theta, lin + u[prep$group], prep$y, prep$K)$p, .nm_floor)
+    drop(rowsum(log(p), prep$group, reorder = TRUE)) - u^2 / (2 * sigma^2)
+  }
+  fu <- f(u)
+  for (iter in seq_len(100L)) {
+    c0 <- nm_cells(theta, lin + u[prep$group], prep$y, prep$K)
+    p <- pmax(c0$p, .nm_floor)
+    a_up <- c0$up * (1 - c0$up)
+    a_lo <- c0$lo * (1 - c0$lo)
+    d1 <- (a_up - a_lo) / p
+    d2 <- (a_up * (1 - 2 * c0$up) - a_lo * (1 - 2 * c0$lo)) / p - d1^2
+    s1 <- drop(rowsum(d1, prep$group, reorder = TRUE)) - u / sigma^2
+    s2 <- drop(rowsum(d2, prep$group, reorder = TRUE)) - 1 / sigma^2
+    step <- -s1 / s2
+    if (max(abs(step)) < 1e-10) break
+    new <- u + step
+    fn <- f(new)
+    for (h in seq_len(30L)) {
+      worse <- fn < fu - 1e-12
+      if (!any(worse)) break
+      step[worse] <- step[worse] / 2
+      new[worse] <- u[worse] + step[worse]
+      fn[worse] <- f(new)[worse]
+    }
+    u <- new
+    fu <- fn
+  }
+  c0 <- nm_cells(theta, lin + u[prep$group], prep$y, prep$K)
+  p <- pmax(c0$p, .nm_floor)
+  a_up <- c0$up * (1 - c0$up)
+  a_lo <- c0$lo * (1 - c0$lo)
+  d1 <- (a_up - a_lo) / p
+  d2 <- (a_up * (1 - 2 * c0$up) - a_lo * (1 - 2 * c0$lo)) / p - d1^2
+  s2 <- drop(rowsum(d2, prep$group, reorder = TRUE)) - 1 / sigma^2
+  list(u = u, scale = 1 / sqrt(-s2))
+}
+
+# The log likelihood. With a random intercept, each patient's integral is by Gauss-Hermite quadrature at n_nodes
+# points, centered and scaled at that patient's mode (adaptive) or at zero and sigma (adaptive = FALSE, for checks).
+# detail = TRUE also returns the cells at or below SAS's floor and each patient's mode and its standard error.
+nm_loglik <- function(par, prep, random, n_nodes = 1L, adaptive = TRUE, detail = FALSE, env = NULL) {
+  q <- nm_unpack(par, prep, random)
+  lg <- if (length(prep$free)) {
+    tryCatch(nm_log_shape(prep$t, q$shape), error = function(e) rep(NaN, length(prep$t)))
+  } else {
+    prep$log_g
+  }
+  if (!all(is.finite(lg))) return(-Inf)
+  lin <- drop(prep$x %*% q$e) + lg
+  if (!random) {
+    p <- nm_cells(q$theta, lin, prep$y, prep$K)$p
+    ll <- sum(log(pmax(p, .nm_floor)))
+    if (detail) return(list(ll = ll, n_low = sum(p <= .nm_sas_floor)))
+    return(ll)
+  }
+  gh <- nm_gh(as.integer(n_nodes))
+  if (adaptive) {
+    m <- nm_modes(q$theta, lin, prep, q$sigma, if (!is.null(env)) env$u)
+    if (!is.null(env)) env$u <- m$u
+    center <- m$u
+    scale <- m$scale
+  } else {
+    center <- numeric(length(prep$ids))
+    scale <- rep(q$sigma, length(prep$ids))
+  }
+  # u at each patient's nodes, one column per node.
+  u <- center + sqrt(2) * outer(scale, gh$x)
+  p <- nm_cells(q$theta, lin + u[prep$group, , drop = FALSE], prep$y, prep$K)$p
+  lp <- rowsum(log(pmax(p, .nm_floor)), prep$group, reorder = TRUE)
+  lp <- lp + stats::dnorm(u, 0, q$sigma, log = TRUE) + rep(log(gh$w) + gh$x^2, each = nrow(u))
+  top <- apply(lp, 1L, max)
+  li <- log(sqrt(2) * scale) + top + log(rowSums(exp(lp - top)))
+  ll <- sum(li)
+  if (!is.finite(ll)) ll <- -Inf
+  if (detail) {
+    return(list(ll = ll, n_low = sum(apply(p <= .nm_sas_floor, 1L, any)), u = center, u_se = scale))
+  }
+  ll
+}
+
+# The quadrature points as SAS chooses them when QPOINTS= is absent: from the search sequence at the starting
+# values, the lesser count of the first successive pair whose log likelihoods differ by less than QTOL relatively.
+nm_choose_nodes <- function(par, prep) {
+  prev <- NULL
+  for (q in .nm_qsearch) {
+    ll <- nm_loglik(par, prep, TRUE, q)
+    if (!is.null(prev) && is.finite(ll) && abs(ll - prev$ll) / abs(prev$ll) < .nm_qtol) return(prev$q)
+    prev <- list(q = q, ll = ll)
+  }
+  prev$q
+}
+
+nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
+  par0 <- nm_start(prep, random, start)
+  if (!is.finite(nm_loglik(par0, prep, random, 1L))) {
+    stop("The log likelihood is not finite at the starting values. Give START from the SAS job's PARMS.",
+         call. = FALSE)
+  }
+  if (random) {
+    if (is.null(n_nodes)) {
+      n_nodes <- nm_choose_nodes(par0, prep)
+    } else if (!is.numeric(n_nodes) || length(n_nodes) != 1L || n_nodes < 1 || n_nodes != round(n_nodes)) {
+      stop("N_NODES must be a whole number of points, 1 or more, or NULL.", call. = FALSE)
+    }
+    n_nodes <- as.integer(n_nodes)
+  } else {
+    n_nodes <- NA_integer_
+  }
+  env <- new.env()
+  obj <- function(par) {
+    names(par) <- names(par0)
+    ll <- nm_loglik(par, prep, random, n_nodes, env = env)
+    if (is.finite(ll)) -ll else 1e100
+  }
+  opt <- stats::nlminb(par0, obj, control = list(eval.max = 5000L, iter.max = 2000L))
+  if (opt$convergence != 0L) {
+    stop("The fit did not converge: ", opt$message, ". Give START from the SAS job's PARMS, or hold more of the ",
+         "shape fixed.", call. = FALSE)
+  }
+  par <- stats::setNames(opt$par, names(par0))
+  h <- stats::optimHess(par, obj)
+  ev <- eigen(h, symmetric = TRUE, only.values = TRUE)$values
+  if (!all(is.finite(ev)) || min(ev) <= max(abs(ev)) * 1e-10) {
+    stop("The Hessian at the solution is not positive definite, so the standard errors are not results. SAS warns ",
+         "and carries on; this job stops. A freed shape parameter that the data cannot fix is the usual cause: ",
+         "take it out of EARLY$estimate.", call. = FALSE)
+  }
+  vcov <- solve(h)
+  dimnames(vcov) <- list(names(par), names(par))
+  at <- nm_loglik(par, prep, random, if (random) n_nodes else 1L, detail = TRUE)
+  list(par = par, vcov = vcov, prep = prep, random = random, n_nodes = n_nodes, start = par0,
+       neg2ll = -2 * at$ll, n_low = at$n_low, u = at$u, u_se = at$u_se,
+       neg2ll_double = if (random) -2 * nm_loglik(par, prep, TRUE, 2L * n_nodes),
+       iterations = opt$iterations, evaluations = opt$evaluations[["function"]])
+}
+
+# The estimates on SAS's scale with delta-method standard errors: theta_0 as a0 + e0, a_k = exp(log a_k).
+nm_estimates <- function(fit) {
+  par <- fit$par
+  nm <- names(par)
+  is_log_a <- startsWith(nm, "log_a")
+  est <- ifelse(is_log_a, exp(par), par)
+  jac <- diag(ifelse(is_log_a, exp(par), 1), length(par))
+  v <- jac %*% fit$vcov %*% t(jac)
+  label <- nm
+  label[nm == "theta_0"] <- "a0 + e0"
+  label[is_log_a] <- sub("^log_", "", nm[is_log_a])
+  term <- rep("", length(nm))
+  e_at <- grep("^e[0-9]+$", nm)
+  term[e_at] <- fit$prep$predictors[as.integer(sub("^e", "", nm[e_at]))]
+  term[nm == "theta_0"] <- "cut-point 0, with the intercept"
+  term[is_log_a] <- paste0("step to cut-point ", sub("^log_a", "", nm[is_log_a]))
+  term[nm == "logsigu"] <- "log SD of the random intercept"
+  shape_terms <- c(thalf_log = "log half-life", nu = "time exponent", m = "shape exponent")
+  term[nm %in% .nm_shape_names] <- shape_terms[nm[nm %in% .nm_shape_names]]
+  se <- sqrt(diag(v))
+  z <- est / se
+  out <- data.frame(parameter = label, term = term, estimate = unname(est), std_error = se, z = z,
+                    p_value = 2 * stats::pnorm(-abs(z)), row.names = NULL)
+  attr(out, "vcov") <- stats::setNames(as.data.frame(v), label)
+  rownames(attr(out, "vcov")) <- label
+  out
+}
+
+# The covariate profiles crossed with the prediction times.
+nm_grid <- function(prep, predict_at, predict_times) {
+  times <- if (is.null(predict_times)) seq(min(prep$t), max(prep$t), length.out = 50L) else predict_times
+  if (any(times <= 0)) stop("PREDICT_TIMES must all be above zero, where g1(t) is defined.", call. = FALSE)
+  if (is.null(predict_at)) {
+    predict_at <- list(as.list(apply(prep$x, 2L, stats::median)))
+  }
+  grid <- do.call(rbind, lapply(seq_along(predict_at), function(i) {
+    row <- as.data.frame(predict_at[[i]])
+    absent <- setdiff(prep$predictors, names(row))
+    if (length(absent)) {
+      stop("PREDICT_AT profile ", i, " gives no value for ", paste(absent, collapse = ", "), ".", call. = FALSE)
+    }
+    out <- row[rep(1L, length(times)), prep$predictors, drop = FALSE]
+    out$time <- times
+    out$profile <- i
+    out
+  }))
+  rownames(grid) <- NULL
+  grid
+}
+
+# Population-average P(Y >= k | t) for k = 1..K: each patient's probability integrated over u ~ N(0, sigma^2) by
+# Gauss-Hermite quadrature at nodes points, not the curve of a patient at u = 0.
+nm_predict <- function(fit, grid, nodes = 101L) {
+  q <- nm_unpack(fit$par, fit$prep, fit$random)
+  lin <- drop(as.matrix(grid[fit$prep$predictors]) %*% q$e) + nm_log_shape(grid$time, q$shape)
+  gh <- if (fit$random) nm_gh(nodes) else list(x = 0, w = sqrt(pi))
+  u <- sqrt(2) * q$sigma * gh$x
+  out <- lapply(seq_len(fit$prep$K), function(k) {
+    le <- stats::plogis(outer(q$theta[[k]] + lin, u, `+`))  # P(Y <= k - 1 | u)
+    1 - drop(le %*% (gh$w / sqrt(pi)))
+  })
+  names(out) <- paste0("p_ge_", seq_len(fit$prep$K))
+  cbind(grid, as.data.frame(out))
+}
+```
+
+```{r}
+#| label: fit
+prep <- nm_prepare(d, .id, OUTCOME, TIME, PREDICTORS, T_MAX, EARLY)
+fit <- nm_fit(prep, RANDOM, START, N_NODES)
+estimates <- nm_estimates(fit)
+# The prevalence figure's caption says how the probabilities were integrated over the random intercept.
+.cap_prevalence <- if (RANDOM) {
+  "Population-average P(grade >= k) over time, integrated over the random intercept by 101-point Gauss-Hermite quadrature"
+} else {
+  "P(grade >= k) over time; the model has no random intercept"
+}
+```
+
+## The model fitted
+
+The patients and visits the fit used, the rows dropped and why, and the likelihood. Read these against the
+`.lst`'s "Dimensions" and "Fit Statistics" tables.
+
+```{r}
+#| label: tbl-counts
+#| tbl-cap: "Patients, visits and fit statistics"
+.k_par <- length(fit$par)
+.counts <- data.frame(
+  quantity = c("rows read", "rows dropped by T_MAX", "rows dropped as incomplete", "subjects", "observations used",
+               "grades", "random intercept", "quadrature points", "parameters estimated", "-2 log likelihood", "AIC",
+               "-2 log likelihood at twice the quadrature points", "cells at or below 1e-8"),
+  value = c(prep$n_read, prep$n_dropped_tmax, prep$n_dropped_incomplete, length(prep$ids), length(prep$y),
+            paste0("0..", prep$K), if (RANDOM) "yes" else "no (a selection step)",
+            if (RANDOM) paste0(fit$n_nodes, if (is.null(N_NODES)) " (chosen as SAS does)" else " (N_NODES)") else "none",
+            .k_par, format(round(fit$neg2ll, 2), nsmall = 2), format(round(fit$neg2ll + 2 * .k_par, 2), nsmall = 2),
+            if (RANDOM) format(round(fit$neg2ll_double, 2), nsmall = 2) else "no integral", fit$n_low)
+)
+knitr::kable(.counts)
+```
+
+```{r}
+#| label: fit-notes
+#| results: asis
+cat("\nThe AIC counts ", .k_par, " parameters. SAS counts `a0` and `e0` separately, so the `.lst`'s AIC is 2 higher ",
+    "for the same fit.\n", sep = "")
+if (RANDOM && abs(fit$neg2ll_double - fit$neg2ll) > 0.01) {
+  cat("\n**The quadrature has not settled:** doubling the points moves -2 log L by ",
+      format(round(fit$neg2ll_double - fit$neg2ll, 3), nsmall = 3), ". Raise `N_NODES` before reading the ",
+      "estimates as final.\n", sep = "")
+}
+if (fit$n_low > 0L) {
+  cat("\n**", fit$n_low, " observations have a cell probability at or below 1e-8** at the solution. SAS scores such ",
+      "a cell as impossible (`ll = -1e100`), so a ported job's estimates may differ from its `.lst` here.\n", sep = "")
+}
+```
+
+## Estimates
+
+On SAS's scale, row for row as the `.lst` prints them, except that `a0` and `e0` are one row, their sum, since
+only the sum is identified (SAS reports their correlation as 1). To compare that row with a `.lst`, add the two
+estimates. The cut-point steps `a1..` are estimated on the log scale, so they stay positive, and are reported here with
+delta-method standard errors. SAS's `.lst` gives `t` on as many degrees of freedom as subjects; this table gives `z` and its normal
+p-value, which differ little from SAS's with more than a hundred subjects.
+
+**Sign: a positive coefficient means less of the outcome.** A positive `e` raises `P(Y <= k)`, the probability
+of a grade at or below each cut-point. That is the opposite of `ordinal::clm()` and `MASS::polr()`.
+
+```{r}
+#| label: tbl-estimates
+#| tbl-cap: "Parameter estimates on SAS's scale"
+.shown <- estimates
+.shown$p_value <- hvtiRtemplates:::.format_p(.shown$p_value)
+knitr::kable(.shown, digits = 4)
+```
+
+## The shape
+
+`g1(t)`, the early-phase density each patient's odds are multiplied by, over the visit times. It is held at
+`EARLY` unless the fit freed part of it.
+
+```{r}
+#| label: fig-shape
+#| fig-cap: "The early-phase shape g1(t) over the visit times"
+.q <- nm_unpack(fit$par, prep, RANDOM)
+.tt <- seq(min(prep$t), max(prep$t), length.out = 200L)
+.shape <- data.frame(time = .tt, g = exp(nm_log_shape(.tt, .q$shape)))
+ggplot2::ggplot(.shape, ggplot2::aes(.data$time, .data$g)) +
+  ggplot2::geom_line() +
+  ggplot2::labs(x = TIME, y = "g1(t)") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+```
+
+## Random intercepts
+
+Each patient's empirical Bayes intercept, the mode of its posterior, with its standard error from the curvature there:
+SAS's `RANDOM ... out=` dataset. They are saved in `nm.rds`. A spread much narrower than `exp(logsigu)` says most
+patients have too few visits to place their own level.
+
+```{r}
+#| label: tbl-random
+#| tbl-cap: "Empirical Bayes random intercepts"
+#| eval: !expr RANDOM
+#| include: !expr RANDOM
+random_effects <- stats::setNames(data.frame(prep$ids, fit$u, fit$u_se), c(.id, "u", "std_error"))
+knitr::kable(data.frame(statistic = c("subjects", "SD of the intercepts", "estimated SD, exp(logsigu)",
+                                      "minimum", "median", "maximum"),
+                        value = c(nrow(random_effects), stats::sd(fit$u), .q$sigma, min(fit$u),
+                                  stats::median(fit$u), max(fit$u))), digits = 3)
+```
+
+## Population-average prevalence
+
+The probability of each grade or worse over time for each covariate profile, averaged over the random intercept:
+what a population with that profile shows, not a patient at `u = 0`, whose curve is steeper. `nm-predictions.csv`
+holds the whole course for the `np` plot.
+
+```{r}
+#| label: fig-prevalence
+#| fig-cap: !expr .cap_prevalence
+predictions <- nm_predict(fit, nm_grid(prep, PREDICT_AT, PREDICT_TIMES))
+.long <- do.call(rbind, lapply(seq_len(prep$K), function(k) {
+  data.frame(time = predictions$time, profile = paste("profile", predictions$profile),
+             grade = paste0("grade >= ", k), p = predictions[[paste0("p_ge_", k)]])
+}))
+.grades <- unique(.long$grade)
+ggplot2::ggplot(.long, ggplot2::aes(.data$time, .data$p, color = .data$grade, linetype = .data$grade)) +
+  ggplot2::geom_line() +
+  ggplot2::facet_wrap(~ profile) +
+  ggplot2::scale_color_manual(values = hvtiRtemplates:::.group_colors(.grades)) +
+  ggplot2::scale_linetype_manual(values = hvtiRtemplates:::.group_linetypes(.grades)) +
+  ggplot2::coord_cartesian(ylim = c(0, 1)) +
+  ggplot2::labs(x = TIME, y = "Probability", color = NULL, linetype = NULL) +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12) +
+  ggplot2::theme(legend.position = "top")
+```
+
+```{r}
+#| label: save
+MODEL_PATH <- set_path("estimates", "nm.rds")
+PREDICTIONS_PATH <- set_path("estimates", "nm-predictions.csv")
+utils::write.csv(predictions, PREDICTIONS_PATH, row.names = FALSE)
+bundle <- list(
+  meta = list(id_col = .id, outcome = OUTCOME, grades = prep$K, time = TIME, t_max = T_MAX, predictors = PREDICTORS,
+              early = EARLY, shape = .q$shape, random = RANDOM, n_nodes = fit$n_nodes, n_subjects = length(prep$ids),
+              n_observations = length(prep$y), neg2ll = fit$neg2ll, n_parameters = .k_par,
+              sign = "a positive coefficient raises P(Y <= k): less of the outcome",
+              prediction = if (RANDOM) "population average over u, 101-point Gauss-Hermite" else "no random intercept"),
+  estimates = estimates,
+  vcov = attr(estimates, "vcov"),
+  fitting_scale = list(par = fit$par, vcov = fit$vcov),
+  random_effects = if (RANDOM) random_effects,
+  predictions = predictions
+)
+.analysis <- list(outcome = list(variable = OUTCOME, grades = prep$K),
+                  model = list(engine = "nlminb", likelihood = "cumulative logit, %decompos early phase",
+                               random = RANDOM, n_nodes = fit$n_nodes))
+.cohort <- list(patients = length(prep$ids), observations = length(prep$y))
+bundle <- hvtiRtemplates:::.attach_handoff_lineage(
+  bundle, data = if (exists(".provenance_data")) .provenance_data else list(),
+  analysis = .analysis, cohort = .cohort, selection = attr(job_data$record, "selection")
+)
+saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
+```
+
+```{r}
+#| label: provenance
+#| echo: false
+#| results: asis
+cat(hvtiRtemplates:::.embed_provenance(
+  .in,
+  data = .provenance_data,
+  run = .job$run,
+  extra = list(subject = SUBJECT, type = TYPE, analysis = .analysis, cohort = .cohort)
+))
+```
