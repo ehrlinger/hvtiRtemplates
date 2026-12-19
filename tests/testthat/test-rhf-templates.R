@@ -43,6 +43,11 @@ test_that("rhf-fit passes TREESIZE_UPPER to the search, and leaves the call alon
     expect_error(rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = bad))),
                  "`TREESIZE_UPPER` must be NULL or one whole number above 5", fixed = TRUE)
   }
+  # The message shows the value as R would write it, so text and an empty vector are visible as such.
+  expect_error(rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = "45"))),
+               "it is \"45\".", fixed = TRUE)
+  expect_error(rhf_fit_first(choices = utils::modifyList(rhf_choices, list(TREESIZE_UPPER = numeric(0)))),
+               "it is numeric(0).", fixed = TRUE)
 })
 
 test_that("a saved rhf forest holds no study id", {
