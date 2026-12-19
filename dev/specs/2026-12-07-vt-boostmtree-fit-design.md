@@ -158,13 +158,13 @@ What the round teaches the design:
   all-predictor versions cannot establish exchangeability or a correct specification. The template
   cannot show this from the twins alone.
 - **A pooled model can learn none of it.** The pooled fit, with the arm as a predictor, left the arm
-  at the floor of its importance runs: flipping it moved predictions by well under a point, and its
+  at the floor of its importance runs: flipping it barely moved predictions, and its
   fitted means by arm were nearly equal where the observed rates differed clearly. Descriptively, the two boosting
   designs bracket the mixed models' adjusted estimate rather than agreeing with it; for the reasons
   above that is not evidence of which is right. Gate question 9 is answered below.
 - **Observed minus twin includes the own-arm model's residual.** On the same visits and weights,
   observed minus twin = (own minus twin) + (observed minus own). On the second outcome the held-out
-  own-arm fits predicted a few points below their arm's observed rate, so the second term shifted
+  own-arm fits predicted below their arm's observed rate, so the second term shifted
   observed minus twin by the same amount in both directions, enough to change how the two arms'
   differences read. That residual is the own-arm
   model's; it says nothing about the twin model's calibration, which the unobserved alternative
@@ -434,7 +434,7 @@ What the second exemplar should settle:
    *Exemplar 1b, second round (2026-12-18):* observed minus twin = (own minus twin) + (observed minus
    own) on the same visits and weights, so it moves with the held-out own-arm model's residual, not
    with the twin model's calibration, which no observed outcome can check. On the second outcome that
-   residual was a few points in the same direction in both arms, and observed minus twin read one-sided where own minus
+   residual ran in the same direction in both arms, and observed minus twin read one-sided where own minus
    twin did not. Offer observed minus twin beside own minus twin, never alone, with the residual term
    computed on the same held-out patients, visits and weights.
 3. **The family.** Exemplar 1 is binary. A continuous or ordinal second exemplar tests `TARGET` and the
