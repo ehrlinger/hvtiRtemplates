@@ -115,8 +115,12 @@ No new dependency: TemporalHazard, already in `Imports`, gives `hzr_decompos()`.
   macro defines except Case 3 (`m > 0`, `nu < 0`) with `m != 1`, where the two use different scalings (§10.2).
   The first cut fits only the shapes where they agree: the template stops on a Case 3 shape with `m != 1`,
   and on a shape the macro leaves undefined (`nu = 0` with `m >= 0`, or `m < 0` with `nu < 0`). With the
-  shape estimated, `nu` and `m` keep the sign of their start, so the fit never crosses into another case;
-  a fit that ends on a boundary of that constraint is reported, not trusted.
+  shape estimated, the case is fixed by the starts and the fit stays inside it:
+  - a free `nu` or `m` keeps the sign of its start (estimated on the log scale of its absolute value), so
+    the fit never crosses into another case;
+  - a parameter whose start is 0 selects a limiting case and is fixed; asking to estimate it is refused;
+  - in Case 3, `m` must be fixed at exactly 1; asking to estimate it is refused even when it starts at 1,
+    because any trial step off 1 leaves the shapes where the two scalings agree. `nu` and `thalf` may be free.
 
 - **Parameters on the fitting scale:** `theta_0`, then `log a_k` for k = 1..K-1 (so `a_k > 0` needs no
   bounds), `e`, `logsigu`, and, when estimated, `thalf1l`, `nu1`, `m1`. Reported on SAS's scale with
@@ -170,6 +174,7 @@ The template stops, and says why, when:
 - a `PREDICTORS` column is not numeric, or a row is incomplete (NLMIXED drops it; the template reports how
   many and drops them, as SAS does);
 - the shape is one §4 does not fit: Case 3 with `m != 1`, or a sign pair the macro leaves undefined;
+- `ESTIMATE` frees a parameter §4 keeps fixed: one whose start is 0, or `m` in Case 3;
 - a time at or below zero remains after `WHERE`, or `log g1(t)` is not finite. Times at zero must be
   filtered by `WHERE`, as the SAS jobs do; the template does not drop them on its own;
 - the fit did not converge, or the Hessian is not positive definite. SAS prints a warning and carries on;
@@ -266,6 +271,8 @@ or a second live `%decompos` migrates nothing.
 - the `MODEL` is not `general(...)`, or the likelihood is not recognized (§8.2);
 - the `%decompos` shape is one §4 does not fit (Case 3 with `_m` other than 1, or a sign pair the macro
   leaves undefined), read from the fixed values or from the `PARMS` starts when estimated;
+- `PARMS` frees a shape parameter §4 keeps fixed: one whose start is 0, or `_m` in a Case 3 shape
+  (`_nu` < 0), even when its start is 1;
 - `%decompos` is called live with `_complet=` other than 0, or its arguments are expressions in data columns
   (a covariate-dependent shape);
 - the step has a `BY` or `REPLICATE` statement, or more than one `RANDOM` effect;
@@ -359,7 +366,9 @@ own Case 3 formulas in the engine, with a synthetic oracle built from them (§11
 6. **Shared macro helper:** `hm`'s converter tests pass unchanged after the move (§8.1).
 7. **Shape oracle:** for each sign case §4 fits, `hzr_decompos()`'s G and g match the macro's formulas,
    transcribed into the test, to 1e-8 on a grid of times; and a Case 3 shape with `m != 1` stops the
-   template and migrates nothing. The macro formulas are the test's oracle, not the engine's code.
+   template and migrates nothing. Synthetic engine and converter cases with the parameter free: `m`
+   free in Case 3 starting at 1, `nu` free starting at 0, and `m` free starting at 0 are each refused; `nu`
+   free in Case 3 with `m` fixed at 1 fits, and its `nu` stays negative. The macro formulas are the test's oracle, not the engine's code.
 
 ## 12. Build order
 
