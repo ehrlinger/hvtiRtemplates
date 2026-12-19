@@ -196,7 +196,7 @@ draw();
 <tr class="odd">
 <td>Does the forest work?</td>
 <td>Out-of-bag risk at each tree size the search tried.</td>
-<td>A clear minimum. A curve still falling at the largest size means searching wider: the search’s own upper end is the events over 10, rounded down, or three times its default size, whichever is smaller (29 for 291 events, 45 for 799); under 60 events the search refuses to run. Events over 10 is an average of about 10 events a terminal node, not a floor in each. <code>TREESIZE_UPPER</code> sets the end in its place; above the default end, the nodes hold fewer events on average.</td>
+<td>A clear minimum. A curve still falling at the largest size means searching wider: the search’s own upper end is the events over 10, rounded down, or three times its default size, whichever is smaller (29 for 291 events, 45 for 799); under 60 events the search refuses to run, unless <code>TREESIZE_UPPER</code> is set. Events over 10 asks for about one terminal node per 10 events in the cohort. It is not a count in each node: each tree is grown on about 63% of the patients (randomForestRHF’s default, sampling without replacement), so at full size its nodes average about 6 events; a tree that stops short of the size asked for has fewer, larger nodes. <code>TREESIZE_UPPER</code> sets the end in its place; above the default end, the nodes hold fewer events still.</td>
 </tr>
 <tr class="even">
 <td>Does the forest work?: save</td>
