@@ -162,8 +162,8 @@ PD_GRID <- 9
 # this many of the PD_N patients are still at risk there.
 PD_MIN_RISK <- 20
 # TRUE draws the partial dependence on a log scale, where equal gaps between two
-# lines say a hazard ratio that holds over follow-up. The values sit at grid
-# points in order, not to scale, so do not read straightness off it.
+# lines say a hazard ratio that holds over follow-up. The values a predictor is
+# held at sit in order, not to scale, so do not read straightness off it.
 PD_LOG <- FALSE
 
 # EDIT: seed for the sample of curves, the VarPro cache and the partial
@@ -1010,13 +1010,13 @@ stretch followed by a sharp rise is a threshold, which a single linear term in a
 is one point of follow-up: lines of the same shape at different heights say the effect holds over time, and a shape
 that changes from line to line may mean it changes with time, though the patients still at risk change too, so a
 marginal curve can change with an effect that does not. On a log scale (`PD_LOG <- TRUE`), equal gaps between two lines
-at every value say a hazard ratio that holds over follow-up. The values sit at grid points in order, evenly spaced
-whatever their numbers, so do not judge a straight line by eye: a linear term can bend here, and a bend can look
+at every value say a hazard ratio that holds over follow-up. The values a predictor is held at sit in order, evenly
+spaced whatever their numbers, so do not judge a straight line by eye: a linear term can bend here, and a bend can look
 straight. A point of follow-up left out for too few patients at risk is named in a note above the figure.
 
-**Warning signs.** Shape at the ends of the grid, where few patients have such values. A predictor that is strongly
-correlated with another in the forest: its curve can understate that predictor's effect, so drop one and refit
-before calling an effect absent. Windows with few deaths (the table above).
+**Warning signs.** Shape at a predictor's lowest and highest values, where few patients have such values. A
+predictor that is strongly correlated with another in the forest: its curve can understate that predictor's effect,
+so drop one and refit before calling an effect absent. Windows with few deaths (the table above).
 
 **Method.** Each value on the axis is set on every interval of a sample of `PD_N` patients, and every other predictor
 keeps its observed values. The forest's hazard at a time reads only the interval covering it, so this is the value at

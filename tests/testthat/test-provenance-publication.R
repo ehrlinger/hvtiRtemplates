@@ -1424,7 +1424,7 @@ test_that("a sentinel the share holds open is still gone once its release is ove
 })
 
 test_that("renders run to completion on a share that holds the sentinel open leave neither lock nor sentinel (#830)", {
-  # ST1319: a render that finished normally left an empty sentinel, and the next one's release then left its lock.
+  # On the lri share: a render that finished normally left an empty sentinel, and the next one's release then left its lock.
   root <- make_hook_study(withr::local_tempdir())
   .install_provenance_hooks(root)
   lock <- .provenance_lock_path(root)

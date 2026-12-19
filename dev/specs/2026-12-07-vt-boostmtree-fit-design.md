@@ -151,22 +151,22 @@ What the round teaches the design:
 - **Per-arm boosting fits may carry much of the unadjusted arm difference.** Both arm fits stopped
   early, and their importance runs found few predictors above the noise band. A model that learns
   little predicts close to its arm's average for everyone, so the twin difference can come out near
-  the crude difference between the arms. On the first outcome the twins gave about +18 and -14 points
-  (cross-fitted own minus twin); the mixed models gave +17.6 unadjusted and about +10 with the two
-  kept predictors, the spline and all-predictor versions agreeing. That is descriptive, not a finding
+  the crude difference between the arms. On the first outcome the twin differences came out close to
+  the mixed models' unadjusted estimate and well above their adjusted one, the spline and
+  all-predictor versions agreeing. That is descriptive, not a finding
   that the twins under-adjust: the estimands differ (above), and agreement between the selected and
   all-predictor versions cannot establish exchangeability or a correct specification. The template
   cannot show this from the twins alone.
 - **A pooled model can learn none of it.** The pooled fit, with the arm as a predictor, left the arm
-  at the floor of its importance runs: flipping it moved predictions by 0.3 points, and its fitted
-  means by arm were 0.484 and 0.476 against observed 0.528 and 0.384. Descriptively, the two boosting
+  at the floor of its importance runs: flipping it barely moved predictions, and its
+  fitted means by arm were nearly equal where the observed rates differed clearly. Descriptively, the two boosting
   designs bracket the mixed models' adjusted estimate rather than agreeing with it; for the reasons
   above that is not evidence of which is right. Gate question 9 is answered below.
 - **Observed minus twin includes the own-arm model's residual.** On the same visits and weights,
   observed minus twin = (own minus twin) + (observed minus own). On the second outcome the held-out
-  own-arm fits predicted about 5 points below their arm's observed rate (fitted means 0.873 and 0.840
-  against observed 0.921 and 0.896), so the second term was about +5 in both directions: observed
-  minus twin read +8.9 and -0.1 where own minus twin read +3.9 and -5.0. That residual is the own-arm
+  own-arm fits predicted below their arm's observed rate, so the second term shifted
+  observed minus twin by the same amount in both directions, enough to change how the two arms'
+  differences read. That residual is the own-arm
   model's; it says nothing about the twin model's calibration, which the unobserved alternative
   outcome cannot establish. The study's fitted and observed means were taken over every patient's
   visits, while the contrast covered eligible patients within the horizon, so the identity held only
@@ -434,7 +434,7 @@ What the second exemplar should settle:
    *Exemplar 1b, second round (2026-12-18):* observed minus twin = (own minus twin) + (observed minus
    own) on the same visits and weights, so it moves with the held-out own-arm model's residual, not
    with the twin model's calibration, which no observed outcome can check. On the second outcome that
-   residual was about +5 points in both arms, and observed minus twin read one-sided where own minus
+   residual ran in the same direction in both arms, and observed minus twin read one-sided where own minus
    twin did not. Offer observed minus twin beside own minus twin, never alone, with the residual term
    computed on the same held-out patients, visits and weights.
 3. **The family.** Exemplar 1 is binary. A continuous or ordinal second exemplar tests `TARGET` and the
@@ -475,10 +475,9 @@ What the second exemplar should settle:
    disagreement, with the pooled model's differences smaller, would point to its shrinking the arm
    effect. The pooled version needs cross-fitting too, since both of a patient's predictions would come
    from a model that saw them.
-   *Exemplar 1b, second round (2026-12-18):* they disagree, the pooled differences far smaller: about 0.3
-   points either way against the per-arm +18 and -14. The arm sat at the floor of the pooled fit's
-   importance runs. The study's mixed models put an adjusted estimate at about +10 and -10, between
-   the two, but that is a descriptive bracket: the mixed models are an outcome-conditioned,
+   *Exemplar 1b, second round (2026-12-18):* they disagree, the pooled differences far smaller than
+   the per-arm ones. The arm sat at the floor of the pooled fit's importance runs. The study's mixed
+   models put an adjusted estimate between the two, but that is a descriptive bracket: the mixed models are an outcome-conditioned,
    visit-weighted sensitivity analysis, not an adjudicator of the arm effect. Their adjustment set
    came from within-arm importance runs, which do not establish a confounder set, and an additive arm
    term with a common time spline imposes one arm log-odds ratio even where the arms' trajectories

@@ -1,8 +1,9 @@
 # Non-linear model template: `nm`, and its `migrate_job()` converter
 
 **Date:** 2026-12-18
-**Status:** Draft for John Ehrlinger's review. Two inputs are open (§10): the corpus census and a
-one-line confirmation of `%decompos` from its source. No implementation until the spec is approved.
+**Status:** Approved by John Ehrlinger, 2026-12-19. §10.2 is answered from the macro source; the census
+(§10.1) is still open and fixes the converter's scope only, so the template and engine (§12 steps 2 and 3) can
+start without it.
 **Parent:** `2026-08-29-template-conversion-roadmap-design.md`, the `nm` row of the models family
 (batch 6, `queued`, 121 SAS jobs by prefix). Follows the `mm` design
 (`2026-11-12-mm-template-design.md`) and the `mm` converter (`2026-12-03-mm-converter-design.md`), and
@@ -60,8 +61,8 @@ the same rows as SAS: the row and subject counts matched the `.lst` exactly.
 - **Estimates** with `g`: every one within 0.017 (absolute) of SAS, at most 0.5% of the parameter's
   size where it is not near zero, and every SE within 0.007.
 - **Quadrature.** The refit used 61 fixed Gauss-Hermite points. At the same estimates, 121 points moved
-  -2 log L by 0.077, against the refit's own target of well under 0.01. The random-intercept SD is about 2.2,
-  wide enough that fixed points centered at zero under-sample each patient's mode. §4 takes adaptive
+  -2 log L by 0.077, against the refit's own target of well under 0.01. The random-intercept SD is large
+  enough that fixed points centered at zero under-sample each patient's mode. §4 takes adaptive
   quadrature from this.
 - **The 0.44 gap is unexplained.** SAS used adaptive quadrature with the point count its `.lst` reports;
   the refit used 61 fixed points and floors cell probabilities differently (§4). Which of these accounts for
@@ -109,6 +110,17 @@ not the level. That is outside the first cut (§7) until the census shows a live
 
 The template's own likelihood, minimized with `stats::nlminb()`, with the Hessian from `stats::optimHess()`.
 No new dependency: TemporalHazard, already in `Imports`, gives `hzr_decompos()`.
+
+- **Which shapes:** `hzr_decompos()` agrees with the SAS macro's `capgt` and `gt` to 1e-8 in every case the
+  macro defines except Case 3 (`m > 0`, `nu < 0`) with `m != 1`, where the two use different scalings (§10.2).
+  The first cut fits only the shapes where they agree: the template stops on a Case 3 shape with `m != 1`,
+  and on a shape the macro leaves undefined (`nu = 0` with `m >= 0`, or `m < 0` with `nu < 0`). With the
+  shape estimated, the case is fixed by the starts and the fit stays inside it:
+  - a free `nu` or `m` keeps the sign of its start (estimated on the log scale of its absolute value), so
+    the fit never crosses into another case;
+  - a parameter whose start is 0 selects a limiting case and is fixed; asking to estimate it is refused;
+  - in Case 3, `m` must be fixed at exactly 1; asking to estimate it is refused even when it starts at 1,
+    because any trial step off 1 leaves the shapes where the two scalings agree. `nu` and `thalf` may be free.
 
 - **Parameters on the fitting scale:** `theta_0`, then `log a_k` for k = 1..K-1 (so `a_k > 0` needs no
   bounds), `e`, `logsigu`, and, when estimated, `thalf1l`, `nu1`, `m1`. Reported on SAS's scale with
@@ -161,6 +173,8 @@ The template stops, and says why, when:
 - `OUTCOME` is not integer `0..K` with every level seen, or `K < 1`;
 - a `PREDICTORS` column is not numeric, or a row is incomplete (NLMIXED drops it; the template reports how
   many and drops them, as SAS does);
+- the shape is one §4 does not fit: Case 3 with `m != 1`, or a sign pair the macro leaves undefined;
+- `EARLY$estimate` frees a parameter §4 keeps fixed: one whose start is 0, or `m` in Case 3;
 - a time at or below zero remains after `WHERE`, or `log g1(t)` is not finite. Times at zero must be
   filtered by `WHERE`, as the SAS jobs do; the template does not drop them on its own;
 - the fit did not converge, or the Hessian is not positive definite. SAS prints a warning and carries on;
@@ -255,6 +269,10 @@ or a second live `%decompos` migrates nothing.
 
 - there is no live `PROC NLMIXED`, or a macro call or `%INCLUDE` outside §8.1's allowance may bring one in;
 - the `MODEL` is not `general(...)`, or the likelihood is not recognized (§8.2);
+- the `%decompos` shape is one §4 does not fit (Case 3 with `_m` other than 1, or a sign pair the macro
+  leaves undefined), read from the fixed values or from the `PARMS` starts when estimated;
+- `PARMS` frees a shape parameter §4 keeps fixed: one whose start is 0, or `_m` in a Case 3 shape
+  (`_nu` < 0), even when its start is 1;
 - `%decompos` is called live with `_complet=` other than 0, or its arguments are expressions in data columns
   (a covariate-dependent shape);
 - the step has a `BY` or `REPLICATE` statement, or more than one `RANDOM` effect;
@@ -303,9 +321,31 @@ are this family, how many have a live late (`_complet=1`) or other phase, and wh
 
 ### 10.2 `%decompos` from its source
 
-The fit settles `_complet=0` as the density `g` (§2.2). Confirm it from `!MACROS/decomposition.sas` on
-lri: the line that sets `_hazard` when `_complet=0`. The same read answers what `_complet=1` (and any other
-value) returns, which the late phase will need.
+Answered 2026-12-19 from the library copy of `decomposition.sas` (the corpus kept outside this repo), which
+agrees with the fit in §2.2. The macro computes `capgt` (G) and `gt` (g) for the phase, then:
+
+| `_complet` | `_hazard` | `_cumhaz` | `_surviv` | `_density` |
+|---|---|---|---|---|
+| 0, incomplete | `gt`, the density g | `capgt` | `exp(-capgt)` | `gt*capgt` |
+| 1, complete | `_density/_surviv` | `-log(_surviv)` | `1-capgt`, clamped to [1E-15, 0.9999999] | `gt` |
+
+So `_complet=0` puts g into the likelihood, as the template does.
+
+**The two library copies differ, and the job's own copy decides.** `decomposition_JR.sas` has no survival
+clamps in its `_complet=1` branch: it sets `_surviv=1-capgt`, then `-log(_surviv)` and `gt/_surviv`, which
+divides by zero when G rounds to 1. It also adds `%ln` and `%ex` helpers. The `_complet=0` branch, the only
+one the template fits, is the same in both. A late phase, if the census shows live ones, takes its clamp
+policy from whichever copy the job `%INCLUDE`s, read from the job; parity for that phase is defined
+against that copy only. Neither copy was compared with `!MACROS` on lri byte for byte.
+
+**Case 3 differs from TemporalHazard.** For `m > 0`, `nu < 0` the macro sets
+`rho = -nu*thalf*((2**m-1)**nu)`; `hzr_decompos()` puts `(2^m-1)/m` inside the power, for parity with the C
+HAZARD program. They agree at `m = 1` and nowhere else: at `m = 2`, `nu = -1`, `thalf = 1`, the macro gives
+G(1) = 1 - 1/sqrt(7) = 0.622 and `hzr_decompos()` gives 0.5, and g differs with it. Under the macro's
+scaling `thalf` is not the half-time when `m != 1`. Every other case the macro defines agrees to 1e-8
+(checked on a grid of `m` in {2, 1, 0.5, 0, -0.5, -2} by `nu` in {2, 1, 0.5, 0, -0.5, -1, -2}). §4 and §8.5
+therefore refuse Case 3 with `m != 1` in the first cut. Supporting it later means evaluating the macro's
+own Case 3 formulas in the engine, with a synthetic oracle built from them (§11.7).
 
 ## 11. Verification
 
@@ -324,10 +364,15 @@ value) returns, which the late phase will need.
 5. **Quadrature:** adaptive with `N_NODES = NULL` against fixed 121 points on simulated data with a
    random-intercept SD near 2.
 6. **Shared macro helper:** `hm`'s converter tests pass unchanged after the move (§8.1).
+7. **Shape oracle:** for each sign case §4 fits, `hzr_decompos()`'s G and g match the macro's formulas,
+   transcribed into the test, to 1e-8 on a grid of times; and a Case 3 shape with `m != 1` stops the
+   template and migrates nothing. Synthetic engine and converter cases with the parameter free: `m`
+   free in Case 3 starting at 1, `nu` free starting at 0, and `m` free starting at 0 are each refused; `nu`
+   free in Case 3 with `m` fixed at 1 fits, and its `nu` stays negative. The macro formulas are the test's oracle, not the engine's code.
 
 ## 12. Build order
 
-1. Answer §10.1 and §10.2.
+1. Answer §10.1 (§10.2 answered 2026-12-19).
 2. Template with fixed shape and `RANDOM = TRUE`; parity (§11.1).
 3. Estimated shape and `RANDOM = FALSE`; §11.3.
 4. Shared macro helper (§8.1), then the converter; §11.4 and §11.6.
