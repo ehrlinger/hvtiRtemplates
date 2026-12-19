@@ -2,7 +2,7 @@
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy
 that names them. Thirty-four exports across 107 source files (counted at
-1.7.7 prep), in six groups: - the taxonomy and catalog:
+1.7.8 prep), in six groups: - the taxonomy and catalog:
 [`hvti_taxonomy()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_taxonomy.html),
 [`hvti_non_prefixes()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_non_prefixes.html),
 [`template_list()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_list.md),

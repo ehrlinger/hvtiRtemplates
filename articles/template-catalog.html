@@ -212,10 +212,10 @@
 </h3>
 <table class="table caption-top">
 <colgroup>
-<col style="width: 3%">
-<col style="width: 6%">
-<col style="width: 74%">
-<col style="width: 15%">
+<col style="width: 2%">
+<col style="width: 4%">
+<col style="width: 79%">
+<col style="width: 12%">
 </colgroup>
 <thead><tr class="header">
 <th style="text-align: left;">Delivery</th>
@@ -257,7 +257,7 @@
 <tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>cm-match</code></td>
-<td style="text-align: left;">The 1:1 propensity match and its weights, registered as the dataset match_set that the balance and outcome jobs read.</td>
+<td style="text-align: left;">The 1:1 or 1:k propensity match (RATIO) and its weights, registered as the dataset match_set that the balance and outcome jobs read.</td>
 <td style="text-align: left;"><code>add_job("cm", subject, type, qualifier = "match")</code></td>
 </tr>
 <tr class="odd">
@@ -371,7 +371,7 @@
 <tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>rhf-explain</code></td>
-<td style="text-align: left;">Explains a saved hazard forest: AUC over follow-up, predicted hazard curves and VarPro importance over time. It never grows a forest.</td>
+<td style="text-align: left;">Explains a saved hazard forest: the forest’s time grid and its hazard on each step, AUC over follow-up, predicted hazard curves and VarPro importance over time. It never grows a forest.</td>
 <td style="text-align: left;"><code>add_job("rhf", subject, type, qualifier = "explain")</code></td>
 </tr>
 <tr class="even">
@@ -407,7 +407,7 @@
 <tr class="odd">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>sid-stability</code></td>
-<td style="text-align: left;">Refits the SID forest over many seeds on sid-fit’s patients and imputed values, runs PAM as sid-clusters does, and reports agreement with the reported groups, how often each is found, where an unfound group’s patients go, co-association and PAC, an optional tracked share, and an optional refit without named variables.</td>
+<td style="text-align: left;">Refits the SID forest over many seeds on sid-fit’s patients and imputed values, runs PAM as sid-clusters does, and reports agreement with the reported groups, how often each is found, where an unfound group’s patients go, co-association and PAC, an optional tracked share, and optional refits without named variables, patient subsamples, other groupings of the clusters, size-free refits and refits on new imputations.</td>
 <td style="text-align: left;"><code>add_job("sid", subject, type, qualifier = "stability")</code></td>
 </tr>
 <tr class="even">
@@ -437,7 +437,7 @@
 <tr class="even">
 <td style="text-align: left;">🟡 In progress</td>
 <td style="text-align: left;"><code>vt-eligibility</code></td>
-<td style="text-align: left;">Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit.</td>
+<td style="text-align: left;">Which patients each arm can speak for, judged by Gower distance, SID distance, an isolation forest, impute.ood or outpro, combined by a stated rule, before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit.</td>
 <td style="text-align: left;"><code>add_job("vt", subject, type, qualifier = "eligibility")</code></td>
 </tr>
 <tr class="odd">

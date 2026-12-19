@@ -169,7 +169,14 @@ by itself: a render on another host that has stopped reporting, a submission
 there that never started, or a claim a crashed render left behind. The wait
 stops when the job it waits on turns into one of those, and the refusal
 says how to clear it. Of several jobs queued in a study, the first to
-submit when the render ends goes, and the rest wait for it in turn.</p>
+submit when the render ends goes, and the rest wait for it in turn.
+Two <code>run_job()</code> calls on reports in a study submit one at a time: while one
+holds the study's submit claim, <code>.hvtiR/run-job-submit.lock</code>, another waits
+with <code>queue = TRUE</code> and is refused without it. A runner takes no claim. A
+claim is never taken over. One whose <code>run_job()</code> on this node has ended, or
+one from another node older than ten minutes, is named in the refusal as
+left behind; another node's process cannot be checked from here, so check
+that no <code>run_job()</code> is submitting in the study before deleting it.</p>
 <p>Given a runner, <code>&lt;prefix&gt;.&lt;subject&gt;.&lt;type&gt;.runner.R</code>, only the checks
 that apply to a plain R script are run: the R version, the study's packages
 (the always-needed set, since a runner has no setup chunk to read them from)
