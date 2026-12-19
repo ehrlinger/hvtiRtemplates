@@ -1,8 +1,9 @@
 # Non-linear model template: `nm`, and its `migrate_job()` converter
 
 **Date:** 2026-12-18
-**Status:** Draft for John Ehrlinger's review. Two inputs are open (§10): the corpus census and a
-one-line confirmation of `%decompos` from its source. No implementation until the spec is approved.
+**Status:** Approved by John Ehrlinger, 2026-12-19. §10.2 is answered from the macro source; the census
+(§10.1) is still open and fixes the converter's scope only, so the template and engine (§12 steps 2 and 3) can
+start without it.
 **Parent:** `2026-08-29-template-conversion-roadmap-design.md`, the `nm` row of the models family
 (batch 6, `queued`, 121 SAS jobs by prefix). Follows the `mm` design
 (`2026-11-12-mm-template-design.md`) and the `mm` converter (`2026-12-03-mm-converter-design.md`), and
@@ -303,9 +304,20 @@ are this family, how many have a live late (`_complet=1`) or other phase, and wh
 
 ### 10.2 `%decompos` from its source
 
-The fit settles `_complet=0` as the density `g` (§2.2). Confirm it from `!MACROS/decomposition.sas` on
-lri: the line that sets `_hazard` when `_complet=0`. The same read answers what `_complet=1` (and any other
-value) returns, which the late phase will need.
+Answered 2026-12-19 from the library copy of `decomposition.sas` (the corpus kept outside this repo), which
+agrees with the fit in §2.2. The macro computes `capgt` (G) and `gt` (g) for the phase, then:
+
+| `_complet` | `_hazard` | `_cumhaz` | `_surviv` | `_density` |
+|---|---|---|---|---|
+| 0, incomplete | `gt`, the density g | `capgt` | `exp(-capgt)` | `gt*capgt` |
+| 1, complete | `_density/_surviv` | `-log(_surviv)` | `1-capgt`, clamped to [1E-15, 0.9999999] | `gt` |
+
+So `_complet=0` puts g into the likelihood, as the template does. A late phase (`_complet=1`) would use
+g/(1-G) with those survival clamps, which the template must reproduce, clamps included, if the census
+shows live late phases. Any other `_complet` value sets none of the outputs, so a job passing one is
+refused (§8.5). The `!MACROS` copy on lri was not compared byte for byte; a sibling copy in the library
+(`decomposition_JR.sas`) differs only in its header comments and an added `%ln` helper, not in these
+branches.
 
 ## 11. Verification
 
@@ -327,7 +339,7 @@ value) returns, which the late phase will need.
 
 ## 12. Build order
 
-1. Answer §10.1 and §10.2.
+1. Answer §10.1 (§10.2 answered 2026-12-19).
 2. Template with fixed shape and `RANDOM = TRUE`; parity (§11.1).
 3. Estimated shape and `RANDOM = FALSE`; §11.3.
 4. Shared macro helper (§8.1), then the converter; §11.4 and §11.6.
