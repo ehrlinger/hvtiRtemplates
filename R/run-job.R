@@ -277,6 +277,10 @@ install_hvti <- function(dir) {
 #' stops when the job it waits on turns into one of those, and the refusal
 #' says how to clear it. Of several jobs queued in a study, the first to
 #' submit when the render ends goes, and the rest wait for it in turn.
+#' Two `run_job()` calls in a study submit one at a time: while one holds the
+#' study's submit claim, `.hvtiR/run-job-submit.lock`, another waits with
+#' `queue = TRUE` and is refused without it. A claim whose `run_job()` stopped
+#' while submitting is never taken over; the refusal names it to delete.
 #'
 #' Given a runner, `<prefix>.<subject>.<type>.runner.R`, only the checks
 #' that apply to a plain R script are run: the R version, the study's packages

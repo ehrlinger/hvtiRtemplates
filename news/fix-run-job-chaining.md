@@ -5,6 +5,8 @@
   fails, then checks again and submits, so the next of several jobs can be started before the one rendering ends. Any
   other failure is still refused at once, as is a block that will not end by itself, such as a claim a crashed render
   left behind. Of several jobs queued in a study, only the first submits when the render ends, and the rest wait in
-  turn. A refusal is an error of class `hvtiRtemplates_run_refused`.
+  turn. Two `run_job()` calls whose checks pass together no longer both submit: the second waits with `queue = TRUE`
+  and is otherwise refused, and a claim left by a `run_job()` that stopped while submitting is named for deletion. A
+  refusal is an error of class `hvtiRtemplates_run_refused`.
 - `run_job()` names the job in full in the `job_status()` and `wait_job()` calls it prints, unless the session is in
   the study root, so the call can be pasted into the session that ran it.

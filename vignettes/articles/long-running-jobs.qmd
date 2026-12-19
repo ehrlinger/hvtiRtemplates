@@ -216,19 +216,21 @@ limit is killed without a message, which is the failure this guard exists to rep
 
 ## When it says something is already running
 
-Three things can say this, and they read alike.
+Four things can say this, and they read alike.
 
 **One render per study.** "Another Quarto render is in progress" is the study's lock.
 A study renders one job at a time, whichever job it is, so renaming your job or
-rendering a copy meets the same lock. Wait for the other render. A lock left by a
-crash on this node is taken over for you at once. A process on another node cannot be
-checked from here, so a running render keeps a heartbeat in the lock, and one that has
-stopped for ten minutes is taken over too. A lock from an older release has no
-heartbeat and reads as still running. Two rarer leftovers are never cleared by age,
-because a render paused there for a while would come back and act on a claim it no
-longer held: a `.takeover` directory beside the lock, left by a render that stopped
-while taking over a dead one, and a lock with no owner file, left by a render that
-stopped between creating the lock and recording itself. Each message names the
+rendering a copy meets the same lock. Wait for the other render, or start yours with
+`run_job(job, queue = TRUE)`, which waits for it to end, then checks and submits. A
+lock left by a crash on this node is taken over for you at once. A process on another
+node cannot be checked from here, so a running render keeps a heartbeat in the lock,
+and one that has stopped for ten minutes is taken over too. A lock from an older
+release has no heartbeat and reads as still running. Two rarer leftovers are never
+cleared by age, because a render paused there for a while would come back and act on a
+claim it no longer held: a `.takeover` directory beside the lock, left by a render that
+stopped while taking over a dead one or by an earlier release's render on a network
+share, and a lock with no owner file, left by a render that stopped between creating
+the lock and recording itself. Each message names the
 directory. Once you know nothing is rendering in the study, on any node, delete the
 directory the message names and render again.
 
@@ -237,6 +239,13 @@ comes from that job's record rather than the lock, so deleting the lock does not
 it. The message gives the way out: wait, or stop that job. If it is recorded on another
 node, check from a session there. Once you have confirmed it has stopped, clear its
 record with `cancel_job(other_job, other_host = "abandon")`, as the message prints it.
+
+**Another `run_job()` submitting.** "another run_job() is submitting a job in this study"
+comes from a claim `run_job()` holds while it submits a report, `.hvtiR/run-job-submit.lock`
+under the study root, so two calls whose checks pass together do not both submit. Run
+again in a moment, or with `queue = TRUE` to wait. A claim left by a `run_job()` that
+stopped while submitting is named in the refusal: once no `run_job()` is submitting in
+the study, delete it.
 
 **One submit per job.** `<job>.run.lock` is held while a submit or cancel is in
 progress. A submit that crashed can leave it behind, and then you delete it to try
