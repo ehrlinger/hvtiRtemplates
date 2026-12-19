@@ -60,8 +60,8 @@ the same rows as SAS: the row and subject counts matched the `.lst` exactly.
 - **Estimates** with `g`: every one within 0.017 (absolute) of SAS, at most 0.5% of the parameter's
   size where it is not near zero, and every SE within 0.007.
 - **Quadrature.** The refit used 61 fixed Gauss-Hermite points. At the same estimates, 121 points moved
-  -2 log L by 0.077, against the refit's own target of well under 0.01. The random-intercept SD is about 2.2,
-  wide enough that fixed points centered at zero under-sample each patient's mode. §4 takes adaptive
+  -2 log L by 0.077, against the refit's own target of well under 0.01. The random-intercept SD is large
+  enough that fixed points centered at zero under-sample each patient's mode. §4 takes adaptive
   quadrature from this.
 - **The 0.44 gap is unexplained.** SAS used adaptive quadrature with the point count its `.lst` reports;
   the refit used 61 fixed points and floors cell probabilities differently (§4). Which of these accounts for
