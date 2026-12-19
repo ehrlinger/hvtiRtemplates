@@ -76,6 +76,7 @@ Suggests:
     nnet,
     numDeriv,
     officer (>= 0.6.0),
+    ordinal,
     patchwork (>= 1.1.0),
     processx,
     ragg (>= 1.2.1),
