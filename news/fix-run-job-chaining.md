@@ -7,6 +7,8 @@
   left behind. Of several jobs queued in a study, only the first submits when the render ends, and the rest wait in
   turn. Two `run_job()` calls whose checks pass together no longer both submit: the second waits with `queue = TRUE`
   and is otherwise refused, and a claim left by a `run_job()` that stopped while submitting is named for deletion. A
-  refusal is an error of class `hvtiRtemplates_run_refused`.
-- `run_job()` names the job in full in the `job_status()` and `wait_job()` calls it prints, unless the session is in
-  the study root, so the call can be pasted into the session that ran it.
+  refusal by `run_job()`'s own checks is an error of class `hvtiRtemplates_run_refused`; two calls on the same job
+  can both pass them, and the second is then refused by `submit_job()` as already running.
+- The line `run_job()` ends on names the job in full in its `job_status()` and `wait_job()` calls, unless the session
+  is in the study root, so the call can be pasted into the session that ran it. The calls suggested beside a failed
+  check still name the job from the study root.
