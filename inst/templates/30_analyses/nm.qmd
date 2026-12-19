@@ -98,7 +98,11 @@ PREDICTORS <- c("age", "female")
 # thalf_log is the log of the half-life. estimate names the shape parameters this fit
 # frees, from "thalf_log", "nu" and "m": c() holds the shape fixed, as a final step does,
 # which makes log g1(t) a known offset; a selection step that put thalf1l and nu1 in its
-# PARMS frees them with estimate = c("thalf_log", "nu"). A freed value is its start.
+# PARMS frees them with estimate = c("thalf_log", "nu"). A freed value is its start, and a
+# freed nu or m keeps its start's sign, so the fit stays in one case of %decompos. The job
+# stops on Case 3 (m > 0, nu < 0) with m other than 1, where TemporalHazard scales the shape
+# differently from the SAS macro, and on nu = 0 with m >= 0 or m < 0 with nu < 0, which the
+# macro does not define.
 EARLY <- list(thalf_log = 0, nu = 1, m = 0, estimate = c())
 # EDIT: TRUE for the final step, with its RANDOM u ~ normal(0, exp(2*logsigu)) statement;
 # FALSE for a selection step, whose RANDOM statement is commented out.
@@ -479,8 +483,10 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
          "shape fixed.", call. = FALSE)
   }
   par <- stats::setNames(opt$par, names(par0))
-  at_bound <- names(par)[par <= bounds$lower * 1.001 | par >= bounds$upper * 1.001]
-  at_bound <- intersect(at_bound, names(par)[is.finite(bounds$lower) | is.finite(bounds$upper)])
+  # Within 0.01 of zero counts as the edge: optimHess() steps 1e-3 each way, and a step across zero lands in another
+  # case, where the objective is a wall and the curvature, and so the standard error, would be false.
+  signed <- names(par)[is.finite(bounds$lower) | is.finite(bounds$upper)]
+  at_bound <- signed[abs(par[signed]) < 0.01]
   if (length(at_bound)) {
     stop("The fit ended with ", paste(at_bound, collapse = " and "), " at zero, the edge of the %decompos case it ",
          "started in, so the estimate is not a result. Start it on the other side, or hold it fixed.", call. = FALSE)

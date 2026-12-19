@@ -283,3 +283,14 @@ test_that("a selection-step nm job, with the shape freed and no random intercept
   expect_null(b$random_effects)
   expect_true("thalf_log" %in% b$estimates$parameter)
 })
+
+test_that("a freed nu that ends at the edge of its case stops the job", {
+  h <- nm_helpers()
+  # Drawn with m < 0 and nu near zero, started at a positive nu: the fit runs to the nu = 0 edge.
+  early <- nm_early("nu")
+  early$m <- -1
+  early$nu <- 0.5
+  d <- nm_data(n = 300L, sigma = 0, shape = c(thalf_log = log(1.5), nu = 0, m = -1), seed = 5L)
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, early)
+  expect_error(h$nm_fit(p, FALSE), "nu at zero, the edge")
+})
