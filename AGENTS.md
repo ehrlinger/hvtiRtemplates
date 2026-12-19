@@ -1,7 +1,7 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy that names them.
-Thirty-four exports across 107 source files (counted at 1.7.7 prep), in six groups:
+Thirty-four exports across 107 source files (counted at 1.7.8 prep), in six groups:
 - the taxonomy and catalog: `hvti_taxonomy()`, `hvti_non_prefixes()`, `template_list()`, `template_path()`
   and `template_catalog()`;
 - scaffolding and upgrading jobs: `add_job()`, `open_job()`, `migrate_job()`, `upgrade_job()`,
