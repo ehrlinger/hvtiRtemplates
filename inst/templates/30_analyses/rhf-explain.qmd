@@ -321,17 +321,6 @@ knitr::kable(transform(grid_steps[, c("step", "start", "stop", "deaths", "patien
                            "Importance point"))
 ```
 
-```{r}
-#| label: identifiability-grid
-#| results: asis
-# Flags counts small enough to point to one patient. It changes no number.
-cat(hvtiRtemplates:::.identifiability_notice(rbind(
-  hvtiRtemplates:::.identifiability_counts(grid_steps$deaths, "Deaths"),
-  hvtiRtemplates:::.identifiability_counts(grid_steps$patients, "Patients", check = "at_risk"),
-  hvtiRtemplates:::.identifiability_counts(grid_steps$scored, "Scored", check = "at_risk")
-)))
-```
-
 ```{asis, echo = isTRUE(.job$show_guide)}
 ::: {.callout-tip collapse="true" title="How to read this"}
 **Why it's here.** It shows the time scale everything below is on: how many steps the forest has, where they fall,
@@ -344,6 +333,17 @@ who reach a step's end: the forest's hazard in the step, in the figure below, re
 **Warning signs.** Late steps with few patients: the forest's hazard there rests on the step's deaths among few
 patients, and every later figure is least certain there.
 :::
+```
+
+```{r}
+#| label: identifiability-grid
+#| results: asis
+# Flags counts small enough to point to one patient. It changes no number.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(grid_steps$deaths, "Deaths"),
+  hvtiRtemplates:::.identifiability_counts(grid_steps$patients, "Patients", check = "at_risk"),
+  hvtiRtemplates:::.identifiability_counts(grid_steps$scored, "Scored", check = "at_risk")
+)))
 ```
 
 ```{r}
