@@ -220,6 +220,16 @@ draw();
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td>Time grid</td>
+<td>Where are the forest’s grid times, and which does importance use?</td>
+<td>At least 10 deaths a step, or the deaths over 50 when that is more: randomForestRHF aims for about 50 grid times (<code>ntime</code>) with at least 10 deaths each (<code>min.events.per.gap</code>); tied death times and the last step, which takes in any deaths left over, can hold more. The importance points are evenly spaced in steps, so in deaths rather than time, which is why their times are uneven. Late steps with few patients are where every later figure is least certain.</td>
+</tr>
+<tr class="even">
+<td>Forest hazard on its grid</td>
+<td>What hazard does the forest predict for the patients in follow-up at each step, beside the observed death rate?</td>
+<td>The shape over follow-up, which can be set beside a parametric model’s phases: it is the nearest thing a forest has to a baseline hazard. The step’s mean, weighted by time at risk, and its median cover only the patients the forest scores there; a mean well above the median is a few patients with very high hazard. Both cover only those who reach the step’s end, while the observed rate counts everyone in the step, so a gap between them is not miscalibration; that check is <em>Observed against expected</em>. A step with under 10 scored patients has no lines drawn, and the grid table shows each step’s scored patients and their share of patient-time. The intervals treat the grid as fixed, though it was cut at the death times, so they are approximate.</td>
+</tr>
+<tr class="odd">
 <td>Cumulative AUC(t)</td>
 <td>Are patients who have had the event by time t ranked above those who have not?</td>
 <td>Well above 0.5 throughout. It runs high late, when the high-risk patients have long had their event.</td>
@@ -247,12 +257,12 @@ draw();
 <tr class="even">
 <td>Importance</td>
 <td>Which predictors carry the ranking, at several points of follow-up?</td>
-<td>A small top tier that holds in every window and across seeds. <code>NA</code> means no VarPro rule tested that predictor.</td>
+<td>A small top tier that holds in every window and across seeds. <code>NA</code> means no VarPro rule tested that predictor. A value is an average absolute Welch t over the rules, about how many standard errors of separation in the hazard a predictor’s condition makes: it has no direction, and it grows with the number of patients, so compare it within a forest or between forests grown on the same rows. Compare ranks within a window rather than values across windows: the patients in follow-up shrink over time, and a late value can fall with the same separation in hazard.</td>
 </tr>
 <tr class="odd">
 <td>Partial dependence</td>
 <td>The shape of a named predictor’s effect on the predicted hazard.</td>
-<td>Flat, a threshold, or a steady trend. Points with fewer than <code>PD_MIN_RISK</code> patients at risk are dropped; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient’s other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. Off by default: it is the slowest step.</td>
+<td>Flat, a threshold, or a steady trend. A point of follow-up with fewer than <code>PD_MIN_RISK</code> sampled patients at risk is dropped, and the report names it; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient’s other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. <code>PD_LOG &lt;- TRUE</code> draws it on a log scale, where equal gaps between two lines at every value say a hazard ratio that holds over follow-up. The values sit at grid points in order, evenly spaced whatever their numbers, so straightness is not read by eye; and a curve that changes from line to line may reflect the changing patients at risk as much as an effect that changes with time. If no point keeps <code>PD_MIN_RISK</code>, the report says so and draws nothing. Off by default: it is the slowest step.</td>
 </tr>
 </tbody>
 </table>
@@ -291,6 +301,7 @@ draw();
 <code>rhf-fit</code>, <em>Cohort</em>: the right patients and rows, and no repair banner.</li>
 <li>The look-ahead table: a small excess among events.</li>
 <li>The tuning figure: a real minimum.</li>
+<li>The forest hazard on its grid: the shape over follow-up, and late steps where the dashes leave the points.</li>
 <li>Incident AUC(t): above 0.5 across follow-up, not only early.</li>
 <li>Observed survival by group: curves in order, and apart.</li>
 <li>Cumulative deaths: where, if anywhere, expected leaves observed.</li>
@@ -486,7 +497,7 @@ draw();
 <tr class="odd">
 <td style="text-align: left;"><code>N_TIMES</code></td>
 <td style="text-align: left;"><code>5</code></td>
-<td style="text-align: left;">Importance at this many evenly spaced points of follow-up.</td>
+<td style="text-align: left;">Importance at this many points of follow-up. A hazard forest’s importance changes with time, so one number per predictor would hide when it matters.</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>PD_VARS</code></td>
@@ -508,16 +519,21 @@ draw();
 <td style="text-align: left;">A point of follow-up is left out of the partial dependence when fewer than this many of the PD_N patients are still at risk there.</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"><code>PD_LOG</code></td>
+<td style="text-align: left;"><code>FALSE</code></td>
+<td style="text-align: left;">TRUE draws the partial dependence on a log scale, where equal gaps between two lines say a hazard ratio that holds over follow-up.</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;"><code>SEED</code></td>
 <td style="text-align: left;"><code>2026</code></td>
 <td style="text-align: left;">Seed for the sample of curves, the VarPro cache and the partial dependence sample.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>REFIT</code></td>
 <td style="text-align: left;"><code>FALSE</code></td>
 <td style="text-align: left;">Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old result; TRUE recomputes only the caches that are out of date.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">
 <code>SAVE_FIGURES</code>, <code>FIGURES</code>
 </td>

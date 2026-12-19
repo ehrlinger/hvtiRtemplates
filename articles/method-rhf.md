@@ -54,13 +54,15 @@ every tree.
 
 | Section | Question | What good looks like |
 |----|----|----|
+| Time grid | Where are the forest’s grid times, and which does importance use? | At least 10 deaths a step, or the deaths over 50 when that is more: randomForestRHF aims for about 50 grid times (`ntime`) with at least 10 deaths each (`min.events.per.gap`); tied death times and the last step, which takes in any deaths left over, can hold more. The importance points are evenly spaced in steps, so in deaths rather than time, which is why their times are uneven. Late steps with few patients are where every later figure is least certain. |
+| Forest hazard on its grid | What hazard does the forest predict for the patients in follow-up at each step, beside the observed death rate? | The shape over follow-up, which can be set beside a parametric model’s phases: it is the nearest thing a forest has to a baseline hazard. The step’s mean, weighted by time at risk, and its median cover only the patients the forest scores there; a mean well above the median is a few patients with very high hazard. Both cover only those who reach the step’s end, while the observed rate counts everyone in the step, so a gap between them is not miscalibration; that check is *Observed against expected*. A step with under 10 scored patients has no lines drawn, and the grid table shows each step’s scored patients and their share of patient-time. The intervals treat the grid as fixed, though it was cut at the death times, so they are approximate. |
 | Cumulative AUC(t) | Are patients who have had the event by time t ranked above those who have not? | Well above 0.5 throughout. It runs high late, when the high-risk patients have long had their event. |
 | Incident AUC(t) | Among those still at risk at t, is the one who has the event then ranked higher? | Above 0.5, usually below the cumulative curve. The sharper test of usefulness. |
 | Integrated AUC | One number per curve, for comparing forests. | Read beside the curves, not in place of them. Uno’s iAUC is reported, because `iAUC.std` in randomForestRHF 2.1.0 reads low when an AUC(t) is missing. |
 | Observed against expected | Does the forest expect the deaths that happened, by risk group and band of follow-up? | Survival curves in group order; observed and expected tracking early; expected over observed near 1 where many are at risk. |
 | Hazard curves | What does the forest predict along a few patients’ paths? | Rises that follow a change in a predictor. Patients are numbered 1 to n, so no curve names anyone. |
-| Importance | Which predictors carry the ranking, at several points of follow-up? | A small top tier that holds in every window and across seeds. `NA` means no VarPro rule tested that predictor. |
-| Partial dependence | The shape of a named predictor’s effect on the predicted hazard. | Flat, a threshold, or a steady trend. Points with fewer than `PD_MIN_RISK` patients at risk are dropped; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient’s other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. Off by default: it is the slowest step. |
+| Importance | Which predictors carry the ranking, at several points of follow-up? | A small top tier that holds in every window and across seeds. `NA` means no VarPro rule tested that predictor. A value is an average absolute Welch t over the rules, about how many standard errors of separation in the hazard a predictor’s condition makes: it has no direction, and it grows with the number of patients, so compare it within a forest or between forests grown on the same rows. Compare ranks within a window rather than values across windows: the patients in follow-up shrink over time, and a late value can fall with the same separation in hazard. |
+| Partial dependence | The shape of a named predictor’s effect on the predicted hazard. | Flat, a threshold, or a steady trend. A point of follow-up with fewer than `PD_MIN_RISK` sampled patients at risk is dropped, and the report names it; a few dozen deaths in a window is a rough floor, not a rule the code applies. Each value is set on every interval of a sample of patients; the hazard at a time reads only the interval covering it, so this is the value at that time, not a history. Read the shape more than the height: the value meets each patient’s other predictors as they were, a combination that may never occur, and the patients at risk are those who survived. `PD_LOG <- TRUE` draws it on a log scale, where equal gaps between two lines at every value say a hazard ratio that holds over follow-up. The values sit at grid points in order, evenly spaced whatever their numbers, so straightness is not read by eye; and a curve that changes from line to line may reflect the changing patients at risk as much as an effect that changes with time. If no point keeps `PD_MIN_RISK`, the report says so and draws nothing. Off by default: it is the slowest step. |
 
 **There is no predicted survival curve, on purpose.** Laboratory values
 exist only while the patient is alive to be measured. For such internal
@@ -143,14 +145,16 @@ The four outputs read together:
     banner.
 2.  The look-ahead table: a small excess among events.
 3.  The tuning figure: a real minimum.
-4.  Incident AUC(t): above 0.5 across follow-up, not only early.
-5.  Observed survival by group: curves in order, and apart.
-6.  Cumulative deaths: where, if anywhere, expected leaves observed.
-7.  The table: a ratio near 1 in the well-populated bands, and the
+4.  The forest hazard on its grid: the shape over follow-up, and late
+    steps where the dashes leave the points.
+5.  Incident AUC(t): above 0.5 across follow-up, not only early.
+6.  Observed survival by group: curves in order, and apart.
+7.  Cumulative deaths: where, if anywhere, expected leaves observed.
+8.  The table: a ratio near 1 in the well-populated bands, and the
     deaths left out before the first grid time.
-8.  Importance: the top tier, and whether it shifts over follow-up.
-9.  Importance again with another `SEED`, before quoting a ranking.
-10. The “Before this goes in a manuscript” box, before anything leaves
+9.  Importance: the top tier, and whether it shifts over follow-up.
+10. Importance again with another `SEED`, before quoting a ranking.
+11. The “Before this goes in a manuscript” box, before anything leaves
     the team.
 
 ## The settings
@@ -189,10 +193,11 @@ are the ones that ship.
 | `OE_LANDMARK`, `OE_GROUPS` | `0`, `4` | Observed against expected. Patients still at risk at OE_LANDMARK, in the units of follow-up, are ranked by their out-of-bag hazard there and cut into OE_GROUPS groups of equal size, and counting starts at the landmark. |
 | `OE_EDGES`, `OE_BANDS` | `NULL`, `5` | The edges of the follow-up bands the hazard is compared in, in the units of follow-up. |
 | `MAX_RULES_TREE`, `MAX_TREE` | `150`, `150` | The VarPro cache behind importance, at randomForestRHF’s defaults. |
-| `N_TIMES` | `5` | Importance at this many evenly spaced points of follow-up. |
+| `N_TIMES` | `5` | Importance at this many points of follow-up. A hazard forest’s importance changes with time, so one number per predictor would hide when it matters. |
 | `PD_VARS` | `NULL` | Partial dependence for these predictors, at the importance points above. |
 | `PD_N`, `PD_GRID` | `300`, `9` | Patients drawn from the forest’s own training rows, and values per continuous predictor, spread from its 5th to its 95th percentile. |
 | `PD_MIN_RISK` | `20` | A point of follow-up is left out of the partial dependence when fewer than this many of the PD_N patients are still at risk there. |
+| `PD_LOG` | `FALSE` | TRUE draws the partial dependence on a log scale, where equal gaps between two lines say a hazard ratio that holds over follow-up. |
 | `SEED` | `2026` | Seed for the sample of curves, the VarPro cache and the partial dependence sample. |
 | `REFIT` | `FALSE` | Set TRUE after changing a choice above. A cache whose inputs changed stops the render instead of returning the old result; TRUE recomputes only the caches that are out of date. |
 | `SAVE_FIGURES`, `FIGURES` | `TRUE`, `NULL` | Each figure is saved to graphs/ as a PNG (for Word) and a PDF (for the publisher); options(hvtiRtemplates.figure_tiff = TRUE) adds a TIFF, written through the ragg package. |
