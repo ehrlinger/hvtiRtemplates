@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**83 templates in scope**, of which 55 exist on disk.
+**83 templates in scope**, of which 56 exist on disk.
 
 ## By family
 
@@ -153,7 +153,7 @@ row has no template on disk.
 | `lm-propensity_ordinal` | shipped | — | 819 | 0 | — |
 | `ls` | queued | 34 | 32 | 0 | — |
 | `mm` | shipped | 59 | 56 | 1 | — |
-| `nm` | queued | 122 | 121 | 1 | — |
+| `nm` | *in flight* | 122 | 121 | 1 | — |
 | `rm-balancing_continuous` | shipped | — | 9 | 0 | — |
 | `rm-linear` | shipped | — | 160 | 0 | — |
 

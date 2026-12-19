@@ -135,9 +135,12 @@ No new dependency: TemporalHazard, already in `Imports`, gives `hzr_decompos()`.
   tolerance. A ported job's parity run sets `N_NODES` to the `.lst`'s count. The report prints -2 log L at the
   count used and at twice it, at the final estimates. With no random effect (a selection step) the integral is
   skipped.
-- **The SAS floor:** SAS sets `ll = -1e100` when a cell probability is at most 1e-8. The template floors at
-  1e-300 for numerical safety and reports the number of cells under 1e-8 at the solution; any such cell
-  in a ported job is a parity warning, since SAS would have scored it as impossible.
+- **The SAS floor:** SAS sets `ll = -1e100` when a cell probability is at most 1e-8. The template applies no
+  floor: it computes each cell's log probability directly, as `log plogis(a) + log plogis(-b) +
+  log1p(-exp(b - a))` for the cell between cut points `b < a`, which stays exact in both tails, so a floor
+  is never needed. It reports the number of cells at or below 1e-8 at the solution, taken at each patient's
+  random-intercept mode rather than at every quadrature node, so the count does not grow with the number of
+  points. Any such cell in a ported job is a parity warning, since SAS would have scored it as impossible.
 
 `ordinal::clmm()` was rejected as the engine because it cannot estimate a shape (fact 2) and uses the
 opposite sign. It is kept as a **test oracle** for the fixed-shape case if it accepts the offset: to be
@@ -282,8 +285,9 @@ or a second live `%decompos` migrates nothing.
 
 ## 9. Catalog and documentation
 
-When the template lands: `nm` row `status` to `built`, `spec` to this file, and `r_exemplars` counts the
-template. A method article (`vignettes/articles/`) follows the `mm` one: the model, the reduction to an
+When the template lands, the `nm` row's `spec` points to this file and its `status` stays `in-flight`, with
+`r_exemplars` unchanged, until the `migrate_job()` NLMIXED converter (§8) lands. The row then moves to
+`built` and `r_exemplars` counts the template (John, 2026-12-19). A method article (`vignettes/articles/`) follows the `mm` one: the model, the reduction to an
 offset, the aliasing, the sign, and how to read a ported job against its `.lst`. `NEWS.md` entry and a patch
 bump with the implementation PR only, not with this spec, landing in 1.7.9 or a later 1.7.x patch.
 
