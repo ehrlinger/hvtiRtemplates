@@ -285,8 +285,9 @@ or a second live `%decompos` migrates nothing.
 
 ## 9. Catalog and documentation
 
-When the template lands: `nm` row `status` to `built`, `spec` to this file, and `r_exemplars` counts the
-template. A method article (`vignettes/articles/`) follows the `mm` one: the model, the reduction to an
+When the template lands, the `nm` row's `spec` points to this file and its `status` stays `in-flight`, with
+`r_exemplars` unchanged, until the `migrate_job()` NLMIXED converter (§8) lands. The row then moves to
+`built` and `r_exemplars` counts the template (John, 2026-12-19). A method article (`vignettes/articles/`) follows the `mm` one: the model, the reduction to an
 offset, the aliasing, the sign, and how to read a ported job against its `.lst`. `NEWS.md` entry and a patch
 bump with the implementation PR only, not with this spec, landing in 1.7.9 or a later 1.7.x patch.
 
