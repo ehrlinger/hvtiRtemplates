@@ -168,7 +168,8 @@ test_that("rhf-fit counts predictor changes on final intervals, and LOOKAHEAD = 
   expect_identical(sum(env$.lookahead$checked), 0L)
 })
 
-rhf_explain_labels <- c("setup", "edit-study-choices", "forest", "tbl-data", "fig-auc-cumulative", "fig-auc-incident",
+rhf_explain_labels <- c("setup", "edit-study-choices", "forest", "tbl-data", "tbl-grid", "identifiability-grid",
+                        "fig-forest-hazard", "fig-auc-cumulative", "fig-auc-incident",
                         "tbl-auc", "observed-expected", "fig-oe-survival", "fig-oe-cumulative", "fig-oe-hazard", "tbl-oe",
                         "identifiability-oe", "curves", "fig-hazard", "fig-chf", "fig-importance", "tbl-importance")
 rhf_explain_choices <- list(N_CURVES = 5, MAX_RULES_TREE = 10, MAX_TREE = 10, N_TIMES = 3, SEED = 1)
@@ -211,6 +212,40 @@ test_that("rhf-explain explains the saved forest without refitting", {
       expect_identical(format(file.mode(file.path(env$CACHE_DIR, paste0(nm, ".rds")))), "600", info = nm)
     }
   }
+  # The grid: one row per step, each death counted once, and the importance points marked where importance takes them.
+  g <- env$grid_steps
+  y <- env$forest$yvar
+  expect_identical(nrow(g), length(env$forest$time.interest))
+  expect_equal(g$stop, env$forest$time.interest)
+  expect_equal(g$start, c(0, utils::head(env$forest$time.interest, -1L)))
+  expect_equal(sum(g$deaths), sum(y$event == 1 & y$stop > 0 & y$stop <= max(g$stop)))
+  expect_identical(which(g$importance), env$.time_index)
+  expect_equal(sum(g$exposure), sum(pmax(0, pmin(y$stop, max(g$stop)) - y$start)))
+  # The forest's hazard on its grid: an observed rate with an exact interval, beside the forest's mean in each step.
+  expect_equal(g$observed * g$exposure, g$deaths)
+  expect_true(all(g$lo <= g$observed & g$observed <= g$hi))
+  expect_true(all(g$scored <= g$patients))
+  expect_gt(sum(g$scored), 0)
+  expect_true(all(g$scored_exposure <= g$exposure + 1e-8))
+  # The dashes are drawn only where at least 10 patients are scored.
+  expect_true(all(ggplot2::layer_data(env$.fig_grid, 1L)$xend %in% g$stop[g$scored >= 10L]))
+  # The median beside the mean, which a few patients with very high hazard can pull up; drawn under the same floor.
+  expect_true(all(is.finite(g$median[g$scored > 0]) & g$median[g$scored > 0] > 0))
+  expect_true(all(ggplot2::layer_data(env$.fig_grid, 2L)$xend %in% g$stop[g$scored >= 10L]))
+  expect_gt(NROW(ggplot2::layer_data(env$.fig_grid, 2L)), 0L)
+  expect_true(all(is.finite(g$predicted[g$scored > 0]) & g$predicted[g$scored > 0] > 0))
+  expect_s3_class(ggplot2::ggplot_build(env$.fig_grid), "ggplot_built")
+  # A step where one patient reaches the end, among many in it: the mean there is that patient's hazard, so it is
+  # flagged and not drawn.
+  k <- which.max(g$scored)
+  keep <- which(!is.na(env$forest$hazard.oob[, k]))
+  env$forest$hazard.oob[keep[-1L], k] <- NA
+  notice <- utils::capture.output(rf_run("rhf", "explain", c("tbl-grid", "identifiability-grid", "fig-forest-hazard"), env))
+  expect_identical(env$grid_steps$scored[[k]], 1L)
+  expect_gt(env$grid_steps$patients[[k]], 1L)
+  expect_true(any(grepl("`Scored`", notice, fixed = TRUE)))
+  expect_false(env$grid_steps$stop[[k]] %in% ggplot2::layer_data(env$.fig_grid, 1L)$xend)
+  expect_false(env$grid_steps$stop[[k]] %in% ggplot2::layer_data(env$.fig_grid, 2L)$xend)
   # It never regrows: the fit's forest cache is untouched by the explain run.
   expect_identical(file.mtime(forest_cache), grown_at)
 })
@@ -221,6 +256,7 @@ test_that("rhf-explain's partial dependence is off by default and its choices pa
   eval(parse(text = rf_chunk(src, "edit-study-choices")), envir = env)
   expect_null(env$PD_VARS)
   expect_identical(c(env$PD_N, env$PD_GRID, env$PD_MIN_RISK), c(300, 9, 20))
+  expect_false(env$PD_LOG)
   # With PD_VARS NULL neither chunk computes anything, so nothing else they read is needed.
   for (label in c("tbl-pd-exposure", "fig-partial")) {
     expect_null(eval(parse(text = rf_chunk(src, label)), envir = env), info = label)
@@ -230,6 +266,9 @@ test_that("rhf-explain's partial dependence is off by default and its choices pa
   text <- paste(src, collapse = " ")
   expect_match(text, "These paths are not calibrated probabilities", fixed = TRUE)
   expect_match(text, "should come from a pooled model", fixed = TRUE)
+  # What the meeting could not read off the page: where the points come from, and what importance's number is.
+  expect_match(text, "evenly spaced in the forest's grid steps", fixed = TRUE)
+  expect_match(text, "standard errors of separation", fixed = TRUE)
 })
 
 test_that("rhf-explain counts exposure in aggregate only, then draws partial dependence", {
@@ -289,6 +328,24 @@ test_that("rhf-explain counts exposure in aggregate only, then draws partial dep
   expect_identical(vapply(set_xg, function(x) as.character(x[[1L]]), ""), c("0", "1"))
   expect_identical(levels(set_xg[[1L]]), c("0", "1"))
   expect_s3_class(ggplot2::ggplot_build(env$.fig), "ggplot_built")
+  # A point with too few sampled patients at risk is left out and named; the curves can go on a log scale.
+  all_pd <- env$.pd_all
+  env$PD_MIN_RISK <- max(all_pd$n.risk)
+  env$PD_LOG <- TRUE
+  utils::capture.output(rf_run("rhf", "explain", "fig-partial", env))
+  expect_setequal(env$.pd_dropped, unique(all_pd$time[all_pd$n.risk < max(all_pd$n.risk)]))
+  expect_true(all(env$pd$n.risk >= max(all_pd$n.risk)))
+  expect_identical(env$.fig$scales$get_scales("y")$trans$name, "log-10")
+  expect_identical(env$.fig$labels$y, "Mean predicted hazard (log scale)")
+  # Above every point's count, nothing is left to draw: the render goes on, and names every point as left out.
+  env$PD_MIN_RISK <- max(all_pd$n.risk) + 1L
+  rm(".fig", envir = env)
+  utils::capture.output(rf_run("rhf", "explain", "fig-partial", env))
+  expect_identical(nrow(env$pd), 0L)
+  expect_setequal(env$.pd_dropped, unique(all_pd$time))
+  expect_false(exists(".fig", envir = env, inherits = FALSE))
+  env$PD_MIN_RISK <- 1
+  env$PD_LOG <- FALSE
   # predict() dispatches to randomForestRHF, so its version is part of the cache key.
   cache <- file.path(env$CACHE_DIR, "rhf-partial.rds")
   rec <- readRDS(cache)
