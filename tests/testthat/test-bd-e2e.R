@@ -217,8 +217,11 @@ test_that("a bd render shows the checks' counts above Register, and no patient r
   expect_lt(regexpr("What this rebuild changed", html, fixed = TRUE), regexpr(">Register<", html, fixed = TRUE))
   expect_false(grepl("ZQXNOTE", html, fixed = TRUE))
   # An MRN, one under a qualified name, and an identifier the job declares, stay in the data and out of the report.
-  expect_false(grepl("48123|48124|4[.]81[0-9]*e", html))
-  expect_false(grepl("59123|59124|5[.]91[0-9]*e", html))
+  # Hashes go first: the report names the hvtiRtemplates commit it was made with and the data's sha256, and their
+  # hex digits can hold an MRN's, as v1.7.8's commit, 5d77803a5e194abaa7165591231ce3b5bdec115f, holds 59123.
+  unhashed <- gsub("[0-9a-f]{40,}", "", html)
+  expect_false(grepl("48123|48124|4[.]81[0-9]*[eE]", unhashed))
+  expect_false(grepl("59123|59124|5[.]91[0-9]*[eE]", unhashed))
   expect_false(grepl("ZQXMED", html, fixed = TRUE))
   expect_false(grepl("ZQXREC", html, fixed = TRUE))
   built <- readRDS(file.path(hvtiRutilities::study_dir("datasets", root), "study_cohort.rds"))
