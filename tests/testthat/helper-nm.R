@@ -37,13 +37,14 @@ nm_early <- function(estimate = c()) {
 }
 
 # Scaffold an nm job in a fresh study holding `data`, work its EDIT: markers and render it.
-nm_render_fixture <- function(choices = character(), data = nm_data(n = 120L), .local_envir = parent.frame()) {
+nm_render_fixture <- function(choices = character(), data = nm_data(n = 120L), key = c("ccfid", "time"),
+                              .local_envir = parent.frame()) {
   root <- tempfile("nm-study-")
   withr::defer(unlink(root, recursive = TRUE), envir = .local_envir)
   suppressMessages(hvtiRutilities::study_setup(root, study = "Synthetic nm study", study_tracker_id = 42L, renv = FALSE))
   utils::write.csv(data, file.path(hvtiRutilities::study_dir("datasets", root), "built.csv"), row.names = FALSE)
   suppressMessages(hvtiRutilities::register_data(root = root, file = "built.csv", role = "study",
-                                                 population = "Synthetic cohort", key_cols = c("ccfid", "time")))
+                                                 population = "Synthetic cohort", key_cols = key))
   job <- add_job("nm", "outcome", "prevalence", root = root)
   lines <- gsub("EDIT:", "REVIEWED:", readLines(job, warn = FALSE), fixed = TRUE)
   defaults <- c('PREDICTORS <- c("x1", "x2")', "EARLY <- list(thalf_log = log(1.5), nu = 1, m = 0, estimate = c())")

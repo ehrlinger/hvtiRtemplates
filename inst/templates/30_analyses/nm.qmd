@@ -50,7 +50,8 @@ if (utils::packageVersion("TemporalHazard") < "1.4.1") {
   stop("This job needs TemporalHazard >= 1.4.1 for hzr_decompos(); ", utils::packageVersion("TemporalHazard"),
        " is installed.", call. = FALSE)
 }
-# The figures color the grades with the house group palette, hv_group_palette(), new in hvtiPlotR 2.8.20.
+# The figures color the grades with the house group palette and draw in its manuscript theme; 2.8.29 is the
+# package's own floor for hvtiPlotR.
 if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
   stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house group palette; ",
        utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
@@ -151,7 +152,11 @@ One row per graded visit. Check that the patients and visits are the ones meant.
 # read, so a result can name the data that produced it. It stops on a mismatch.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
-job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE,
+# Visits with no TIME or after T_MAX leave in the read itself, ahead of its check that KEY is unique, so two such
+# visits for one patient are dropped rather than stopping the job as a duplicate (ID, NA) key.
+.where <- c(if (is.null(WHERE)) list() else if (is.list(WHERE)) WHERE else list(WHERE),
+            list(if (is.null(T_MAX)) bquote(!is.na(.(as.name(TIME)))) else bquote(.(as.name(TIME)) <= .(T_MAX))))
+job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = .where,
                                           id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
                                           reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = FALSE)
 job_data$provenance$role <- "training"
@@ -173,7 +178,6 @@ hvtiRtemplates:::.check_job_columns(d, OUTCOME = OUTCOME, TIME = TIME, PREDICTOR
 # dev/specs/2026-12-18-nm-template-design.md.
 
 .nm_shape_names <- c("thalf_log", "nu", "m")
-.nm_floor <- 1e-300       # a cell probability is floored here for numerical safety
 .nm_sas_floor <- 1e-8     # SAS sets ll = -1e100 at or below this; counted, not applied
 # SAS's adaptive search when QPOINTS= is absent (METHOD=GAUSS): these counts in turn, until two
 # successive log likelihoods at the starting values differ by less than QTOL = 1e-4 relatively;
@@ -246,6 +250,11 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
   if ("m" %in% free && early$m > 0 && early$nu < 0) {
     stop("EARLY$estimate frees m in Case 3 (m > 0, nu < 0), which this job fits at m = 1 exactly. Hold m fixed at 1; ",
          "nu and thalf_log may be free.", call. = FALSE)
+  }
+  reserved <- predictors[predictors %in% c("time", "profile") | grepl("^p_ge_[0-9]+$", predictors)]
+  if (length(reserved)) {
+    stop("PREDICTORS names ", paste(reserved, collapse = ", "), ", which the predictions table uses for its own ",
+         "columns (time, profile, p_ge_1..). Rename the column in the data step.", call. = FALSE)
   }
   for (p in predictors) {
     if (!is.numeric(d[[p]])) {
@@ -358,13 +367,18 @@ nm_start <- function(prep, random, start = NULL) {
   par
 }
 
-# Cell probabilities P(Y = y) for each row (and each column of lin, a matrix of linear predictors without theta).
+# log P(Y = y) for each row (and each column of lin, a matrix of linear predictors without theta), with its first and
+# second derivatives in lin. The cell between cut points b < a is plogis(a) - plogis(b) = plogis(a) plogis(-b)
+# (1 - exp(b - a)), so its log is a sum of terms that stay accurate in both tails, where the difference itself
+# rounds to 0 (at a linear predictor of 40, say), and its derivatives do not divide by the cell. The end cells take
+# b = -Inf and a = Inf.
 nm_cells <- function(theta, lin, y, k) {
-  up <- stats::plogis(theta[pmin(y, k - 1L) + 1L] + lin)
-  lo <- stats::plogis(theta[pmax(y - 1L, 0L) + 1L] + lin)
-  up[y == k] <- 1
-  lo[y == 0L] <- 0
-  list(p = up - lo, up = up, lo = lo)
+  a <- c(theta, Inf)[y + 1L] + lin
+  b <- c(-Inf, theta)[y + 1L] + lin
+  list(logp = stats::plogis(a, log.p = TRUE) + stats::plogis(b, lower.tail = FALSE, log.p = TRUE) +
+         log1p(-exp(b - a)),
+       d1 = stats::plogis(-a) - stats::plogis(b),
+       d2 = -stats::dlogis(a) - stats::dlogis(b))
 }
 
 # Each patient's mode of log integrand f(u) = sum_j log P(Y_ij | u) - u^2 / (2 sigma^2), and the curvature there,
@@ -373,19 +387,14 @@ nm_modes <- function(theta, lin, prep, sigma, u = NULL) {
   n <- length(prep$ids)
   if (is.null(u)) u <- numeric(n)
   f <- function(u) {
-    p <- pmax(nm_cells(theta, lin + u[prep$group], prep$y, prep$K)$p, .nm_floor)
-    drop(rowsum(log(p), prep$group, reorder = TRUE)) - u^2 / (2 * sigma^2)
+    lp <- nm_cells(theta, lin + u[prep$group], prep$y, prep$K)$logp
+    drop(rowsum(lp, prep$group, reorder = TRUE)) - u^2 / (2 * sigma^2)
   }
   fu <- f(u)
   for (iter in seq_len(100L)) {
     c0 <- nm_cells(theta, lin + u[prep$group], prep$y, prep$K)
-    p <- pmax(c0$p, .nm_floor)
-    a_up <- c0$up * (1 - c0$up)
-    a_lo <- c0$lo * (1 - c0$lo)
-    d1 <- (a_up - a_lo) / p
-    d2 <- (a_up * (1 - 2 * c0$up) - a_lo * (1 - 2 * c0$lo)) / p - d1^2
-    s1 <- drop(rowsum(d1, prep$group, reorder = TRUE)) - u / sigma^2
-    s2 <- drop(rowsum(d2, prep$group, reorder = TRUE)) - 1 / sigma^2
+    s1 <- drop(rowsum(c0$d1, prep$group, reorder = TRUE)) - u / sigma^2
+    s2 <- drop(rowsum(c0$d2, prep$group, reorder = TRUE)) - 1 / sigma^2
     step <- -s1 / s2
     if (max(abs(step)) < 1e-10) break
     if (iter == 100L) {
@@ -405,12 +414,7 @@ nm_modes <- function(theta, lin, prep, sigma, u = NULL) {
     fu <- fn
   }
   c0 <- nm_cells(theta, lin + u[prep$group], prep$y, prep$K)
-  p <- pmax(c0$p, .nm_floor)
-  a_up <- c0$up * (1 - c0$up)
-  a_lo <- c0$lo * (1 - c0$lo)
-  d1 <- (a_up - a_lo) / p
-  d2 <- (a_up * (1 - 2 * c0$up) - a_lo * (1 - 2 * c0$lo)) / p - d1^2
-  s2 <- drop(rowsum(d2, prep$group, reorder = TRUE)) - 1 / sigma^2
+  s2 <- drop(rowsum(c0$d2, prep$group, reorder = TRUE)) - 1 / sigma^2
   list(u = u, scale = 1 / sqrt(-s2))
 }
 
@@ -427,9 +431,9 @@ nm_loglik <- function(par, prep, random, n_nodes = 1L, adaptive = TRUE, detail =
   if (!all(is.finite(lg))) return(-Inf)
   lin <- drop(prep$x %*% q$e) + lg
   if (!random) {
-    p <- nm_cells(q$theta, lin, prep$y, prep$K)$p
-    ll <- sum(log(pmax(p, .nm_floor)))
-    if (detail) return(list(ll = ll, n_low = sum(p <= .nm_sas_floor)))
+    lp <- nm_cells(q$theta, lin, prep$y, prep$K)$logp
+    ll <- sum(lp)
+    if (detail) return(list(ll = ll, n_low = sum(lp <= log(.nm_sas_floor))))
     return(ll)
   }
   gh <- nm_gh(as.integer(n_nodes))
@@ -444,15 +448,18 @@ nm_loglik <- function(par, prep, random, n_nodes = 1L, adaptive = TRUE, detail =
   }
   # u at each patient's nodes, one column per node.
   u <- center + sqrt(2) * outer(scale, gh$x)
-  p <- nm_cells(q$theta, lin + u[prep$group, , drop = FALSE], prep$y, prep$K)$p
-  lp <- rowsum(log(pmax(p, .nm_floor)), prep$group, reorder = TRUE)
+  lpc <- nm_cells(q$theta, lin + u[prep$group, , drop = FALSE], prep$y, prep$K)$logp
+  lp <- rowsum(lpc, prep$group, reorder = TRUE)
   lp <- lp + stats::dnorm(u, 0, q$sigma, log = TRUE) + rep(log(gh$w) + gh$x^2, each = nrow(u))
   top <- apply(lp, 1L, max)
   li <- log(sqrt(2) * scale) + top + log(rowSums(exp(lp - top)))
   ll <- sum(li)
   if (!is.finite(ll)) ll <- -Inf
   if (detail) {
-    return(list(ll = ll, n_low = sum(apply(p <= .nm_sas_floor, 1L, any)), u = center, u_se = scale))
+    # Counted at each patient's mode. A cell under 1e-8 only at the far nodes, whose weights are negligible, does
+    # not move the integral SAS computes, and counting there would grow with the number of points.
+    at_mode <- nm_cells(q$theta, lin + center[prep$group], prep$y, prep$K)$logp
+    return(list(ll = ll, n_low = sum(at_mode <= log(.nm_sas_floor)), u = center, u_se = scale))
   }
   ll
 }
@@ -463,7 +470,7 @@ nm_choose_nodes <- function(par, prep) {
   prev <- NULL
   for (q in .nm_qsearch) {
     ll <- nm_loglik(par, prep, TRUE, q)
-    if (!is.null(prev) && is.finite(ll) && abs(ll - prev$ll) / abs(prev$ll) < .nm_qtol) return(prev$q)
+    if (!is.null(prev) && is.finite(ll) && is.finite(prev$ll) && abs(ll - prev$ll) / abs(prev$ll) < .nm_qtol) return(prev$q)
     prev <- list(q = q, ll = ll)
   }
   prev$q
@@ -488,7 +495,9 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
   env <- new.env()
   obj <- function(par) {
     names(par) <- names(par0)
-    ll <- nm_loglik(par, prep, random, n_nodes, env = env)
+    # A trial point where a patient's mode cannot be found is rejected like one where the likelihood is not finite;
+    # the hard stop in nm_modes() stays for the evaluation at the solution below.
+    ll <- tryCatch(nm_loglik(par, prep, random, n_nodes, env = env), error = function(e) NA_real_)
     if (is.finite(ll)) -ll else 1e100
   }
   opt <- stats::nlminb(par0, obj, control = list(eval.max = 5000L, iter.max = 2000L))
@@ -575,8 +584,9 @@ nm_predict <- function(fit, grid, nodes = 101L) {
   gh <- if (fit$random) nm_gh(nodes) else list(x = 0, w = sqrt(pi))
   u <- sqrt(2) * q$sigma * gh$x
   out <- lapply(seq_len(fit$prep$K), function(k) {
-    le <- stats::plogis(outer(q$theta[[k]] + lin, u, `+`))  # P(Y <= k - 1 | u)
-    1 - drop(le %*% (gh$w / sqrt(pi)))
+    # P(Y >= k | u) as the logistic's upper tail, so a small prevalence is not lost to 1 - (something near 1).
+    ge <- stats::plogis(outer(q$theta[[k]] + lin, u, `+`), lower.tail = FALSE)
+    drop(ge %*% (gh$w / sqrt(pi)))
   })
   names(out) <- paste0("p_ge_", seq_len(fit$prep$K))
   cbind(grid, as.data.frame(out))
@@ -585,6 +595,9 @@ nm_predict <- function(fit, grid, nodes = 101L) {
 
 ```{r}
 #| label: fit
+# A predictor's values go into the saved predictions, so an identifier may not be one. TIME is left out of the key
+# here, since its values are the time axis.
+hvtiRtemplates:::.refuse_display(PREDICTORS, hvtiRtemplates:::.no_values(d, .id, setdiff(KEY, TIME)), "PREDICTORS")
 prep <- nm_prepare(d, .id, OUTCOME, TIME, PREDICTORS, T_MAX, EARLY)
 fit <- nm_fit(prep, RANDOM, START, N_NODES)
 estimates <- nm_estimates(fit)
@@ -612,10 +625,11 @@ The patients and visits the fit used, the rows dropped and why, and the likeliho
   " (SAS's search, at START)"
 }
 .counts <- data.frame(
-  quantity = c("rows read", "rows dropped by T_MAX", "rows dropped as incomplete", "subjects", "observations used",
+  quantity = c("rows read (after WHERE, with TIME present and at or before T_MAX)", "rows dropped as incomplete",
+               "subjects", "observations used",
                "grades", "random intercept", "quadrature points", "parameters estimated", "-2 log likelihood", "AIC",
                "-2 log likelihood at twice the quadrature points", "cells at or below 1e-8"),
-  value = c(prep$n_read, prep$n_dropped_tmax, prep$n_dropped_incomplete, length(prep$ids), length(prep$y),
+  value = c(prep$n_read, prep$n_dropped_incomplete, length(prep$ids), length(prep$y),
             paste0("0..", prep$K), if (RANDOM) "yes" else "no (a selection step)",
             if (RANDOM) paste0(fit$n_nodes, .nodes_how) else "none",
             .k_par, format(round(fit$neg2ll, 2), nsmall = 2), format(round(fit$neg2ll + 2 * .k_par, 2), nsmall = 2),
@@ -719,6 +733,16 @@ ggplot2::ggplot(.long, ggplot2::aes(.data$time, .data$p, color = .data$grade, li
   ggplot2::labs(x = TIME, y = "Probability", color = NULL, linetype = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12) +
   ggplot2::theme(legend.position = "top")
+```
+
+Each panel of @fig-prevalence is one covariate profile, at these predictor values.
+
+```{r}
+#| label: tbl-profiles
+#| tbl-cap: "The covariate profiles the predicted course is drawn for"
+.profiles <- unique(predictions[c("profile", prep$predictors)])
+rownames(.profiles) <- NULL
+knitr::kable(.profiles, digits = 3)
 ```
 
 ```{r}

@@ -154,6 +154,58 @@ test_that("nm_prepare drops incomplete rows and visits after T_MAX, and counts t
   expect_true(all(p$t <= 4))
 })
 
+test_that("nm_prepare refuses a predictor named as a predictions column", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  for (bad in c("time", "profile", "p_ge_1")) {
+    e <- d
+    e[[bad]] <- e$x1
+    expect_error(h$nm_prepare(e, "ccfid", "grade", if (bad == "time") "x2" else "time", c(bad, "x2"), NULL,
+                              nm_early()), "predictions table")
+  }
+})
+
+test_that("cell probabilities keep their size in both tails, and the mode search still moves there", {
+  h <- nm_helpers()
+  theta <- c(-1, 0.5, 2)
+  # At theta + lin = 40 the top cell is plogis(-40), which 1 - plogis(40) rounds to 0.
+  top <- h$nm_cells(theta, 40 - 2, 3L, 3L)
+  expect_equal(top$logp, stats::plogis(-40, log.p = TRUE), tolerance = 1e-12)
+  bottom <- h$nm_cells(theta, -40 + 1, 0L, 3L)
+  expect_equal(bottom$logp, stats::plogis(-40, log.p = TRUE), tolerance = 1e-12)
+  # An interior cell in the far upper tail: plogis(a) - plogis(b), both near 1.
+  mid <- h$nm_cells(theta, 40, 2L, 3L)
+  expect_equal(exp(mid$logp), stats::plogis(-40.5) - stats::plogis(-42), tolerance = 1e-10)
+  # The derivatives against central differences of logp, in the body and the tails.
+  for (lin in c(-30, 0, 30)) for (y in 0:3) {
+    c0 <- h$nm_cells(theta, lin, y, 3L)
+    num <- (h$nm_cells(theta, lin + 1e-5, y, 3L)$logp - h$nm_cells(theta, lin - 1e-5, y, 3L)$logp) / 2e-5
+    expect_equal(c0$d1, num, tolerance = 1e-5)
+  }
+})
+
+test_that("the low-cell count is taken at the modes and does not grow with the quadrature points", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 150L, sigma = 4), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  par <- h$nm_start(p, TRUE, NULL)
+  par[["logsigu"]] <- log(4)
+  n_low <- vapply(c(11L, 31L), function(q) h$nm_loglik(par, p, TRUE, q, detail = TRUE)$n_low, integer(1L))
+  expect_identical(n_low[[1L]], n_low[[2L]])
+})
+
+test_that("the predicted prevalence keeps a small upper-tail probability", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 150L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  fit <- h$nm_fit(p, FALSE)
+  q <- h$nm_unpack(fit$par, p, FALSE)
+  grid <- h$nm_grid(p, list(list(x1 = 0, x2 = 0)), 1)
+  # Shift the profile so theta_K + lin is 40 at t = 1: P(Y >= K) is plogis(-40), not 0.
+  lin0 <- drop(as.matrix(grid[nm_x]) %*% q$e) + h$nm_log_shape(1, q$shape)
+  grid$x1 <- (40 - q$theta[[p$K]] - lin0) / q$e[[1L]]
+  pr <- h$nm_predict(fit, grid)
+  expect_equal(pr[[paste0("p_ge_", p$K)]], stats::plogis(-40), tolerance = 1e-6)
+})
+
 test_that("nm_prepare checks EARLY and stops on a shape that cannot be computed", {
   h <- nm_helpers()
   d <- nm_data(n = 60L)
@@ -277,7 +329,14 @@ test_that("an nm job renders on a synthetic cohort and saves nm.rds with digeste
   skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if(is.null(quarto::quarto_path()), "Quarto is not installed")
-  out <- nm_render_fixture(c("N_NODES <- 11", "PREDICT_TIMES <- c(0.5, 1, 2, 4)"))
+  # Registered on a visit number, so two visits of one patient can share a time. Two such visits after T_MAX
+  # leave in the read, before its check that the job's KEY (ccfid, time) is unique.
+  d <- nm_data(n = 120L)
+  d <- rbind(d, d[d$ccfid == 1L, ][c(1L, 1L), ])
+  d$time[nrow(d) - 0:1] <- 50
+  d$visit <- stats::ave(d$time, d$ccfid, FUN = seq_along)
+  out <- nm_render_fixture(c("N_NODES <- 11", "PREDICT_TIMES <- c(0.5, 1, 2, 4)", "T_MAX <- 10"), data = d,
+                           key = c("ccfid", "visit"))
   expect_true(file.exists(out$output))
   html <- paste(readLines(out$output, warn = FALSE), collapse = "\n")
   expect_match(html, "a positive coefficient means less of the outcome", fixed = TRUE)
@@ -290,6 +349,8 @@ test_that("an nm job renders on a synthetic cohort and saves nm.rds with digeste
   expect_true(all(c("a0 + e0", "a1", "a2", "e1", "e2", "logsigu") %in% b$estimates$parameter))
   expect_false(any(as.character(b$random_effects$ccfid) %in% as.character(1:120)))
   expect_setequal(unique(b$predictions$time), c(0.5, 1, 2, 4))
+  expect_identical(nrow(b$predictions), 4L)
+  expect_match(html, "The covariate profiles the predicted course is drawn for", fixed = TRUE)
 })
 
 test_that("a selection-step nm job, with the shape freed and no random intercept, renders", {
