@@ -50,6 +50,11 @@ if (utils::packageVersion("TemporalHazard") < "1.4.1") {
   stop("This job needs TemporalHazard >= 1.4.1 for hzr_decompos(); ", utils::packageVersion("TemporalHazard"),
        " is installed.", call. = FALSE)
 }
+# The figures color the grades with the house group palette, hv_group_palette(), new in hvtiPlotR 2.8.20.
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor) for the house group palette; ",
+       utils::packageVersion("hvtiPlotR"), " is installed.", call. = FALSE)
+}
 # To render a job you have not finished, leave a chunk out with the chunk
 # option skip, giving the reason in quotes, or call hvtiRtemplates::stop_here()
 # in a chunk to leave out everything below it. A draft lists each one in a
@@ -65,6 +70,14 @@ set_path <- .job$set_path
 
 ```{r}
 #| label: edit-study-choices
+# Optional: NULL reads the cohort alone. To model grades held in a registered
+# ancillary dataset (echoes, say), name it in JOIN; each joined record is a row.
+# REDUCE stays NULL here: collapsing to one record per patient would remove the
+# repeated grades this job exists to model.
+JOIN <- NULL
+JOIN_VARS <- NULL
+REDUCE <- NULL
+JOIN_KEY <- NULL
 # EDIT: the dataset this job reads, by the name _study.yml registers it under.
 # "built" is the study's built dataset, whatever its file is called. A file name
 # with its extension, such as "grades.rds", reads an unregistered file from
@@ -139,10 +152,13 @@ One row per graded visit. Check that the patients and visits are the ones meant.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = WHERE,
-                                          id_col = ID, key_cols = KEY, one_row_per_patient = FALSE)
+                                          id_col = ID, key_cols = KEY, join = JOIN, join_cols = JOIN_VARS,
+                                          reduce = REDUCE, join_key_cols = JOIN_KEY, one_row_per_patient = FALSE)
 job_data$provenance$role <- "training"
+if (!is.null(job_data$provenance_join)) job_data$provenance_join$role <- "training"
 d <- job_data$data
-.provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance))
+.provenance_data <- c(if (exists(".provenance_data")) .provenance_data else list(), list(job_data$provenance),
+                      if (!is.null(job_data$provenance_join)) list(job_data$provenance_join))
 # The identifier column read_job_data() used: MRN or eMRN when there is no ccfid.
 .id <- attr(job_data$record, "selection")$id
 knitr::kable(job_data$record, col.names = c("Data", ""))
