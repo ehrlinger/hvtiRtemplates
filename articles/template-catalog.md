@@ -90,6 +90,7 @@ places each one; you do not choose the folder.
 | 🟢 Shipped | `mm` | Linear mixed model of a repeated continuous response, with the population-average course over time. | `add_job("mm", subject, type)` |
 | 🟢 Shipped | `nb-boostmtree_explain` | Explains a saved boostmtree fit: importance pooled over repeated runs against shadow covariates, partial effects over time and patient trajectories. It never fits. | `add_job("nb", subject, type, qualifier = "boostmtree_explain")` |
 | 🟢 Shipped | `nb-boostmtree_fit` | Fits boosted multivariate trees, with shadow covariates and optional refits, to a response measured repeatedly over follow-up, and reports its error path and plateau, fit over time and package versions. | `add_job("nb", subject, type, qualifier = "boostmtree_fit")` |
+| 🟡 In progress | `nm` | Cumulative-logit model of a repeated ordinal grade with a patient random intercept and a %decompos early-phase shape, as PROC NLMIXED general(ll) fits it. | `add_job("nm", subject, type)` |
 | 🟢 Shipped | `rfc-explain` | Explains a saved classification forest: variable importance and dependence plots. | `add_job("rfc", subject, type, qualifier = "explain")` |
 | 🟢 Shipped | `rfc-fit` | Grows a classification forest and checks it: out-of-bag error and the ROC curve with its AUC. | `add_job("rfc", subject, type, qualifier = "fit")` |
 | 🟢 Shipped | `rfr-explain` | Explains a saved regression forest: variable importance and dependence plots. | `add_job("rfr", subject, type, qualifier = "explain")` |
@@ -142,7 +143,6 @@ as zero.
 | 🟡 In progress | `dc-variable` | Distribution of a variable | 237 |  |
 | 🟡 In progress | `cd` | Cumulative distribution | 190 |  |
 | 🟡 In progress | `dc-dead` | Descriptive: mortality | 171 |  |
-| 🟡 In progress | `nm` | Non-linear model | 121 |  |
 | 🟡 In progress | `gm` | Generalized model | 73 |  |
 | 🟡 In progress | `rp` | Regression plot | 68 |  |
 | 🟡 In progress | `rg` | Regression trends | 45 |  |
