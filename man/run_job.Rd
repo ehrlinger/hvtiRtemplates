@@ -92,10 +92,13 @@ there that never started, or a claim a crashed render left behind. The wait
 stops when the job it waits on turns into one of those, and the refusal
 says how to clear it. Of several jobs queued in a study, the first to
 submit when the render ends goes, and the rest wait for it in turn.
-Two \code{run_job()} calls in a study submit one at a time: while one holds the
-study's submit claim, \code{.hvtiR/run-job-submit.lock}, another waits with
-\code{queue = TRUE} and is refused without it. A claim whose \code{run_job()} stopped
-while submitting is never taken over; the refusal names it to delete.
+Two \code{run_job()} calls on reports in a study submit one at a time: while one
+holds the study's submit claim, \code{.hvtiR/run-job-submit.lock}, another waits
+with \code{queue = TRUE} and is refused without it. A runner takes no claim. A
+claim is never taken over. One whose \code{run_job()} on this node has ended, or
+one from another node older than ten minutes, is named in the refusal as
+left behind; another node's process cannot be checked from here, so check
+that no \code{run_job()} is submitting in the study before deleting it.
 
 Given a runner, \verb{<prefix>.<subject>.<type>.runner.R}, only the checks
 that apply to a plain R script are run: the R version, the study's packages

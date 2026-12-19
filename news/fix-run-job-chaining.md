@@ -5,8 +5,9 @@
   fails, then checks again and submits, so the next of several jobs can be started before the one rendering ends. Any
   other failure is still refused at once, as is a block that will not end by itself, such as a claim a crashed render
   left behind. Of several jobs queued in a study, only the first submits when the render ends, and the rest wait in
-  turn. Two `run_job()` calls whose checks pass together no longer both submit: the second waits with `queue = TRUE`
-  and is otherwise refused, and a claim left by a `run_job()` that stopped while submitting is named for deletion. A
+  turn. Two `run_job()` calls on reports whose checks pass together no longer both submit: the second waits with
+  `queue = TRUE` and is otherwise refused. A claim whose `run_job()` stopped while submitting is named for deletion;
+  one from another node is only judged left behind by its age, so check that node first. A runner takes no claim. A
   refusal by `run_job()`'s own checks is an error of class `hvtiRtemplates_run_refused`; two calls on the same job
   can both pass them, and the second is then refused by `submit_job()` as already running.
 - The line `run_job()` ends on names the job in full in its `job_status()` and `wait_job()` calls, unless the session

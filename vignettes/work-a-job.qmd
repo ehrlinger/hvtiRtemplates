@@ -280,10 +280,13 @@ what to do about a lock.
 When a new release changes a template, your job does not change by itself.
 `upgrade_job()` rewrites it from the current template and carries your study choices
 across, the assignments in its *Study choices* chunks, with any comment you wrote at
-the end of a choice's line, such as why you chose the value. It does not carry other code
-you added to the job, such as a chunk of your own, even when the template has not
-changed. That code stays in the archived copy, and the report lists it to put back,
-so read the report before you render:
+the end of a choice's line, such as why you chose the value. Code you changed in the
+template's `edit-*` and `optional-*` chunks is merged: a line only you changed is
+kept, and where the template changed the same lines, your code is kept and the
+template's is written below it, commented out under an `EDIT:` marker. Code outside
+those chunks, such as a chunk of your own, is not carried, even when the template has
+not changed. That code stays in the archived copy, and the report lists it to put
+back, so read the report before you render:
 
 ```{r}
 upgrade_job(job)
