@@ -95,6 +95,16 @@ chunk; the template's earlier wording is left behind. The report names
 the old lines carried, so they can be checked against the new comment
 above them.
 
+A comment at the end of a choice's line, such as
+`TREESIZE <- 25 # chosen by the search`, is the study's too, unless it
+is the template's wording: a version of the template wrote it there, or
+it still carries an `EDIT:` marker. The study's comment takes the place
+of the current template's comment at the end of that line, and the
+report names the template's wording it replaced. Where the current
+template's line goes on with code after the choice, the study's comment
+goes on a line of its own above the choice. A `;` before a comment is
+read as a separator, not code.
+
 The one exception is the job's description. Where the template opens
 with an `EDIT:` comment asking for it, the text the old job has in that
 place is carried instead, once the study has deleted the comment's
