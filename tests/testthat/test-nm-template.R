@@ -193,6 +193,28 @@ test_that("the low-cell count is taken at the modes and does not grow with the q
   expect_identical(n_low[[1L]], n_low[[2L]])
 })
 
+test_that("a failed evaluation in the Hessian stops the fit rather than entering it as 1e100", {
+  h <- nm_helpers()
+  p <- h$nm_prepare(nm_data(n = 150L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  sigma_hat <- exp(h$nm_fit(p, TRUE, n_nodes = 11L)$par[["logsigu"]])
+  # The mode search fails only at optimHess's first step in logsigu above the solution (ndeps 1e-3).
+  modes <- h$nm_modes
+  h$nm_modes <- function(theta, lin, prep, sigma, u = NULL) {
+    if (abs(log(sigma) - log(sigma_hat) - 1e-3) < 1e-7) stop("mode did not converge")
+    modes(theta, lin, prep, sigma, u)
+  }
+  expect_error(h$nm_fit(p, TRUE, n_nodes = 11L), "standard errors")
+})
+
+test_that("T_MAX and the PREDICT_AT values must be numbers", {
+  h <- nm_helpers()
+  d <- nm_data(n = 60L)
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, "10", nm_early()), "T_MAX must be one number")
+  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early())
+  expect_error(h$nm_grid(p, list(list(x1 = "0", x2 = 0)), 1), "PREDICT_AT profile 1 .*x1.* not a number")
+  expect_error(h$nm_grid(p, NULL, c(1, NA)), "PREDICT_TIMES")
+})
+
 test_that("the predicted prevalence keeps a small upper-tail probability", {
   h <- nm_helpers()
   p <- h$nm_prepare(nm_data(n = 150L), "ccfid", "grade", "time", nm_x, NULL, nm_early())
@@ -252,6 +274,13 @@ test_that("with a fixed shape, the fit matches ordinal::clmm() given log g1(t) a
   expect_equal(theta, as.numeric(m$Theta), tolerance = 1e-3)
   expect_equal(exp(est$estimate[est$parameter == "logsigu"]), unname(attr(ordinal::VarCorr(m)$id, "stddev")),
                tolerance = 1e-3)
+  # The standard errors, through the delta method for the steps a_k, against clmm's: its thresholds are
+  # theta_0..theta_2, so a_k = theta_k - theta_(k-1), and its ST1 is the log SD.
+  v <- stats::vcov(m)
+  step_se <- function(k) sqrt(v[k + 1L, k + 1L] + v[k, k] - 2 * v[k, k + 1L])
+  oracle <- c(sqrt(v[1L, 1L]), step_se(1L), step_se(2L), sqrt(diag(v))[c("x1", "x2", "ST1")])
+  expect_equal(est$std_error[match(c("a0 + e0", "a1", "a2", "e1", "e2", "logsigu"), est$parameter)],
+               unname(oracle), tolerance = 1e-3)
 })
 
 test_that("a fixed shape with a random intercept recovers the parameters it was drawn with", {
@@ -278,9 +307,9 @@ test_that("adaptive quadrature agrees with 121 fixed points at an intercept SD o
   expect_equal(h$nm_loglik(par, p, TRUE, 21L), fixed, tolerance = 1e-6)
   # One point is the Laplace approximation, which is well off at this SD.
   expect_gt(abs(h$nm_loglik(par, p, TRUE, 1L) - fixed), 1)
-  q <- h$nm_choose_nodes(par, p)
-  expect_true(q %in% c(1L, 3L, 5L, 7L, 9L, 11L, 21L, 31L))
-  expect_gt(q, 1L)
+  # The relative change first falls under 1e-4 between 7 and 9 points (1.6e-5; 5 to 7 is 2.4e-4), and SAS
+  # keeps the lesser count of that pair.
+  expect_identical(h$nm_choose_nodes(par, p), 7L)
 })
 
 test_that("a selection step frees the shape without a random intercept, and recovers it", {

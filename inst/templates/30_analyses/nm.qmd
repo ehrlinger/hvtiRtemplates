@@ -154,6 +154,9 @@ hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 .cfg <- study_config(start = .root, require_data = hvtiRtemplates:::.needs_study_dataset(DATASET, ANALYSIS_SET))
 # Visits with no TIME or after T_MAX leave in the read itself, ahead of its check that KEY is unique, so two such
 # visits for one patient are dropped rather than stopping the job as a duplicate (ID, NA) key.
+if (!is.null(T_MAX) && (!is.numeric(T_MAX) || length(T_MAX) != 1L || !is.finite(T_MAX))) {
+  stop("T_MAX must be one number, in TIME's units, or NULL.", call. = FALSE)
+}
 .where <- c(if (is.null(WHERE)) list() else if (is.list(WHERE)) WHERE else list(WHERE),
             list(if (is.null(T_MAX)) bquote(!is.na(.(as.name(TIME)))) else bquote(.(as.name(TIME)) <= .(T_MAX))))
 job_data <- hvtiRtemplates::read_job_data(.cfg, dataset = DATASET, analysis_set = ANALYSIS_SET, where = .where,
@@ -261,6 +264,9 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
       stop("PREDICTORS column ", p, " is not numeric. The SAS model multiplies it by a coefficient, so code it ",
            "as a number (a 0/1 indicator for a category).", call. = FALSE)
     }
+  }
+  if (!is.null(t_max) && (!is.numeric(t_max) || length(t_max) != 1L || !is.finite(t_max))) {
+    stop("T_MAX must be one number, in TIME's units, or NULL.", call. = FALSE)
   }
   n_read <- nrow(d)
   if (!is.null(t_max)) d <- d[is.na(d[[time]]) | d[[time]] <= t_max, , drop = FALSE]
@@ -506,7 +512,17 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
          "shape fixed.", call. = FALSE)
   }
   par <- stats::setNames(opt$par, names(par0))
-  h <- stats::optimHess(par, obj)
+  # The Hessian's objective lets a failure through: a 1e100 at one of its neighbors would enter the Hessian as a
+  # huge curvature that the positive-definite check cannot see, and the standard errors would come out too small.
+  h <- tryCatch(stats::optimHess(par, function(par) {
+    names(par) <- names(par0)
+    ll <- nm_loglik(par, prep, random, n_nodes, env = env)
+    if (!is.finite(ll)) stop("the log likelihood is not finite", call. = FALSE)
+    -ll
+  }), error = function(e) {
+    stop("The Hessian cannot be computed near the solution (", conditionMessage(e), "), so the standard errors ",
+         "are not results. Give START from the SAS job's PARMS, or hold more of the shape fixed.", call. = FALSE)
+  })
   ev <- eigen(h, symmetric = TRUE, only.values = TRUE)$values
   if (!all(is.finite(ev)) || min(ev) <= max(abs(ev)) * 1e-10) {
     stop("The Hessian at the solution is not positive definite, so the standard errors are not results. SAS warns ",
@@ -557,7 +573,9 @@ nm_estimates <- function(fit) {
 # The covariate profiles crossed with the prediction times.
 nm_grid <- function(prep, predict_at, predict_times) {
   times <- if (is.null(predict_times)) seq(min(prep$t), max(prep$t), length.out = 50L) else predict_times
-  if (any(times <= 0)) stop("PREDICT_TIMES must all be above zero, where g1(t) is defined.", call. = FALSE)
+  if (!is.numeric(times) || !length(times) || anyNA(times) || any(times <= 0)) {
+    stop("PREDICT_TIMES must be numbers, all above zero, where g1(t) is defined.", call. = FALSE)
+  }
   if (is.null(predict_at)) {
     predict_at <- list(as.list(apply(prep$x, 2L, stats::median)))
   }
@@ -566,6 +584,11 @@ nm_grid <- function(prep, predict_at, predict_times) {
     absent <- setdiff(prep$predictors, names(row))
     if (length(absent)) {
       stop("PREDICT_AT profile ", i, " gives no value for ", paste(absent, collapse = ", "), ".", call. = FALSE)
+    }
+    bad <- prep$predictors[!vapply(row[prep$predictors], function(v) is.numeric(v) && !anyNA(v), logical(1L))]
+    if (length(bad)) {
+      stop("PREDICT_AT profile ", i, " gives ", paste(bad, collapse = ", "), " a value that is not a number.",
+           call. = FALSE)
     }
     out <- row[rep(1L, length(times)), prep$predictors, drop = FALSE]
     out$time <- times

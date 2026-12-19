@@ -135,9 +135,12 @@ No new dependency: TemporalHazard, already in `Imports`, gives `hzr_decompos()`.
   tolerance. A ported job's parity run sets `N_NODES` to the `.lst`'s count. The report prints -2 log L at the
   count used and at twice it, at the final estimates. With no random effect (a selection step) the integral is
   skipped.
-- **The SAS floor:** SAS sets `ll = -1e100` when a cell probability is at most 1e-8. The template floors at
-  1e-300 for numerical safety and reports the number of cells under 1e-8 at the solution; any such cell
-  in a ported job is a parity warning, since SAS would have scored it as impossible.
+- **The SAS floor:** SAS sets `ll = -1e100` when a cell probability is at most 1e-8. The template applies no
+  floor: it computes each cell's log probability directly, as `log plogis(a) + log plogis(-b) +
+  log1p(-exp(b - a))` for the cell between cut points `b < a`, which stays exact in both tails, so a floor
+  is never needed. It reports the number of cells at or below 1e-8 at the solution, taken at each patient's
+  random-intercept mode rather than at every quadrature node, so the count does not grow with the number of
+  points. Any such cell in a ported job is a parity warning, since SAS would have scored it as impossible.
 
 `ordinal::clmm()` was rejected as the engine because it cannot estimate a shape (fact 2) and uses the
 opposite sign. It is kept as a **test oracle** for the fixed-shape case if it accepts the offset: to be
