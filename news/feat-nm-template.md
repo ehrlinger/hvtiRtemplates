@@ -2,8 +2,9 @@
   a cumulative logit for a grade `0..K` at each visit, with a patient random intercept and time entering through the
   early-phase density of `%decompos`, `TemporalHazard::hzr_decompos()`'s `g`. It fits its own likelihood with
   `nlminb()`, integrates the random intercept by adaptive Gauss-Hermite quadrature, and chooses the number of points as
-  SAS does when `N_NODES` is `NULL`. A selection step (`RANDOM <- FALSE`) may free the shape's half-life, `nu` or `m`; a freed `nu` or `m` keeps the
-  sign it starts with, so the fit stays in one case of `%decompos`. The job stops on a Case 3 shape (`m > 0`, `nu < 0`)
+  SAS does when `N_NODES` is `NULL`. A selection step (`RANDOM <- FALSE`) may free the shape's half-life, `nu` or `m`; a freed `nu` or `m` is
+  estimated on the log of its absolute value, so it keeps its sign and the fit stays in one case of `%decompos`; a
+  parameter that starts at 0, and `m` in Case 3, stay fixed. The job stops on a Case 3 shape (`m > 0`, `nu < 0`)
   with `m` other than 1, where TemporalHazard and the SAS macro scale the shape differently, and on a sign pair the
   macro does not define.
   The report gives the estimates on SAS's scale, with `a0 + e0` as one row since only their sum is identified, and

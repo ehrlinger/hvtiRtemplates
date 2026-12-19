@@ -218,8 +218,9 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
          "\"nu\" and \"m\", once each.", call. = FALSE)
   }
   nm_check_shape(early$nu, early$m)
-  # A freed nu or m keeps the sign of its start (nm_bounds()), so a start at 0, a limiting case, cannot move, and
-  # Case 3 holds only at m = 1, so its m cannot move either.
+  # A freed nu or m is estimated on the log of its absolute value, so it keeps the sign of its start and the fit
+  # stays in one case. A start at 0 selects a limiting case and stays fixed. Case 3 holds only at m = 1, and any trial
+  # step off 1 leaves the shapes where TemporalHazard and the macro agree, so its m stays fixed even at a start of 1.
   for (s in intersect(free, c("nu", "m"))) {
     if (early[[s]] == 0) {
       stop("EARLY$estimate frees ", s, ", whose start is 0: a limiting case of %decompos that the fit cannot ",
@@ -227,8 +228,8 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
     }
   }
   if ("m" %in% free && early$m > 0 && early$nu < 0) {
-    stop("EARLY$estimate frees m in Case 3 (m > 0, nu < 0), which this job fits at m = 1 only. Hold m fixed.",
-         call. = FALSE)
+    stop("EARLY$estimate frees m in Case 3 (m > 0, nu < 0), which this job fits at m = 1 exactly. Hold m fixed at 1; ",
+         "nu and thalf_log may be free.", call. = FALSE)
   }
   for (p in predictors) {
     if (!is.numeric(d[[p]])) {
@@ -274,21 +275,15 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
        n_read = n_read, n_dropped_tmax = n_read - n_after_tmax, n_dropped_incomplete = sum(!keep))
 }
 
-# Bounds that keep a freed nu and m on the side of zero they start on, so the fit stays in one case of %decompos.
-nm_bounds <- function(par, prep) {
-  lower <- stats::setNames(rep(-Inf, length(par)), names(par))
-  upper <- stats::setNames(rep(Inf, length(par)), names(par))
-  eps <- sqrt(.Machine$double.eps)
-  for (s in intersect(prep$free, c("nu", "m"))) {
-    if (prep$early[[s]] > 0) lower[[s]] <- eps else upper[[s]] <- -eps
-  }
-  list(lower = lower, upper = upper)
+# A freed shape parameter's name on the fitting scale: thalf_log as it is, nu and m as the log of their absolute value.
+nm_free_names <- function(free) {
+  c(thalf_log = "thalf_log", nu = "log_abs_nu", m = "log_abs_m")[free]
 }
 
 # The fitting-scale parameter vector's names: theta_0, log a1..log a(K-1), e1.., logsigu, then the freed shape.
 nm_par_names <- function(prep, random) {
   c("theta_0", if (prep$K > 1L) paste0("log_a", seq_len(prep$K - 1L)),
-    if (length(prep$predictors)) paste0("e", seq_along(prep$predictors)), if (random) "logsigu", prep$free)
+    if (length(prep$predictors)) paste0("e", seq_along(prep$predictors)), if (random) "logsigu", unname(nm_free_names(prep$free)))
 }
 
 nm_unpack <- function(par, prep, random) {
@@ -296,7 +291,10 @@ nm_unpack <- function(par, prep, random) {
   p <- length(prep$predictors)
   a <- if (k > 1L) exp(par[1L + seq_len(k - 1L)]) else numeric()
   shape <- unlist(prep$early[.nm_shape_names])
-  if (length(prep$free)) shape[prep$free] <- par[prep$free]
+  for (s in prep$free) {
+    v <- par[[nm_free_names(s)]]
+    shape[[s]] <- if (s == "thalf_log") v else sign(prep$early[[s]]) * exp(v)
+  }
   list(theta = par[[1L]] + c(0, cumsum(a)), e = par[k + seq_len(p)],
        sigma = if (random) exp(par[["logsigu"]]) else 0, shape = shape)
 }
@@ -338,7 +336,9 @@ nm_start <- function(prep, random, start = NULL) {
     if (p) par[paste0("e", seq_len(p))] <- start[paste0("e", seq_len(p))]
     if (random) par[["logsigu"]] <- start[["logsigu"]]
   }
-  for (s in prep$free) par[[s]] <- prep$early[[s]]
+  for (s in prep$free) {
+    par[[nm_free_names(s)]] <- if (s == "thalf_log") prep$early[[s]] else log(abs(prep$early[[s]]))
+  }
   par
 }
 
@@ -475,22 +475,12 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
     ll <- nm_loglik(par, prep, random, n_nodes, env = env)
     if (is.finite(ll)) -ll else 1e100
   }
-  bounds <- nm_bounds(par0, prep)
-  opt <- stats::nlminb(par0, obj, lower = bounds$lower, upper = bounds$upper,
-                       control = list(eval.max = 5000L, iter.max = 2000L))
+  opt <- stats::nlminb(par0, obj, control = list(eval.max = 5000L, iter.max = 2000L))
   if (opt$convergence != 0L) {
     stop("The fit did not converge: ", opt$message, ". Give START from the SAS job's PARMS, or hold more of the ",
          "shape fixed.", call. = FALSE)
   }
   par <- stats::setNames(opt$par, names(par0))
-  # Within 0.01 of zero counts as the edge: optimHess() steps 1e-3 each way, and a step across zero lands in another
-  # case, where the objective is a wall and the curvature, and so the standard error, would be false.
-  signed <- names(par)[is.finite(bounds$lower) | is.finite(bounds$upper)]
-  at_bound <- signed[abs(par[signed]) < 0.01]
-  if (length(at_bound)) {
-    stop("The fit ended with ", paste(at_bound, collapse = " and "), " at zero, the edge of the %decompos case it ",
-         "started in, so the estimate is not a result. Start it on the other side, or hold it fixed.", call. = FALSE)
-  }
   h <- stats::optimHess(par, obj)
   ev <- eigen(h, symmetric = TRUE, only.values = TRUE)$values
   if (!all(is.finite(ev)) || min(ev) <= max(abs(ev)) * 1e-10) {
@@ -507,13 +497,17 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
        iterations = opt$iterations, evaluations = opt$evaluations[["function"]])
 }
 
-# The estimates on SAS's scale with delta-method standard errors: theta_0 as a0 + e0, a_k = exp(log a_k).
+# The estimates on SAS's scale with delta-method standard errors: theta_0 as a0 + e0, a_k = exp(log a_k), and a freed
+# nu or m as its start's sign times exp(log |nu|).
 nm_estimates <- function(fit) {
   par <- fit$par
   nm <- names(par)
-  is_log_a <- startsWith(nm, "log_a")
-  est <- ifelse(is_log_a, exp(par), par)
-  jac <- diag(ifelse(is_log_a, exp(par), 1), length(par))
+  is_log_a <- startsWith(nm, "log_a") & !startsWith(nm, "log_abs_")
+  is_abs <- startsWith(nm, "log_abs_")
+  nm[is_abs] <- sub("^log_abs_", "", nm[is_abs])
+  sgn <- ifelse(is_abs, vapply(nm, function(s) if (s %in% c("nu", "m")) sign(fit$prep$early[[s]]) else 1, numeric(1L)), 1)
+  est <- ifelse(is_log_a | is_abs, sgn * exp(par), par)
+  jac <- diag(ifelse(is_log_a | is_abs, sgn * exp(par), 1), length(par))
   v <- jac %*% fit$vcov %*% t(jac)
   label <- nm
   label[nm == "theta_0"] <- "a0 + e0"

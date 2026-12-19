@@ -77,18 +77,40 @@ test_that("a Case 3 shape with m other than 1, or a pair the macro leaves undefi
   ok3$nu <- -1
   ok3$m <- 1
   expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, ok3), "frees m in Case 3")
-  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early("m")), "start is 0")
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early("m")), "frees m, whose start is 0")
+  from0 <- nm_early("nu")
+  from0$nu <- 0
+  from0$m <- -1
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, from0), "frees nu, whose start is 0")
 })
 
-test_that("a freed nu or m keeps the sign of its start", {
+test_that("a freed nu or m is estimated on the log of its absolute value, so it keeps its start's sign", {
   h <- nm_helpers()
   early <- nm_early(c("nu", "m"))
   early$m <- -0.5
   p <- h$nm_prepare(nm_data(n = 60L), "ccfid", "grade", "time", nm_x, NULL, early)
-  b <- h$nm_bounds(h$nm_start(p, FALSE), p)
-  expect_gt(b$lower[["nu"]], 0)
-  expect_lt(b$upper[["m"]], 0)
-  expect_identical(b$lower[["theta_0"]], -Inf)
+  par <- h$nm_start(p, FALSE)
+  expect_true(all(c("log_abs_nu", "log_abs_m") %in% names(par)))
+  expect_equal(par[["log_abs_m"]], log(0.5))
+  par[["log_abs_m"]] <- 3
+  par[["log_abs_nu"]] <- -3
+  shape <- h$nm_unpack(par, p, FALSE)$shape
+  expect_equal(shape[["m"]], -exp(3))
+  expect_equal(shape[["nu"]], exp(-3))
+})
+
+test_that("nu free in Case 3 with m fixed at 1 fits, and nu stays negative", {
+  h <- nm_helpers()
+  truth <- c(thalf_log = log(1.5), nu = -1, m = 1)
+  early <- c(as.list(truth), list(estimate = c("thalf_log", "nu")))
+  early$nu <- -0.6
+  early$thalf_log <- 0
+  p <- h$nm_prepare(nm_data(n = 500L, sigma = 0, shape = truth, seed = 9L), "ccfid", "grade", "time", nm_x, NULL, early)
+  fit <- h$nm_fit(p, FALSE)
+  est <- h$nm_estimates(fit)
+  nu <- est[est$parameter == "nu", ]
+  expect_lt(nu$estimate, 0)
+  expect_lt(abs(nu$estimate - truth[["nu"]]), 3 * nu$std_error)
 })
 
 test_that("nm_prepare stops on an outcome that is not whole grades 0..K with every grade seen", {
@@ -282,15 +304,4 @@ test_that("a selection-step nm job, with the shape freed and no random intercept
   expect_false(b$meta$random)
   expect_null(b$random_effects)
   expect_true("thalf_log" %in% b$estimates$parameter)
-})
-
-test_that("a freed nu that ends at the edge of its case stops the job", {
-  h <- nm_helpers()
-  # Drawn with m < 0 and nu near zero, started at a positive nu: the fit runs to the nu = 0 edge.
-  early <- nm_early("nu")
-  early$m <- -1
-  early$nu <- 0.5
-  d <- nm_data(n = 300L, sigma = 0, shape = c(thalf_log = log(1.5), nu = 0, m = -1), seed = 5L)
-  p <- h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, early)
-  expect_error(h$nm_fit(p, FALSE), "nu at zero, the edge")
 })
