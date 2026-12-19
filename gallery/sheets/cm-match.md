@@ -9,8 +9,9 @@ Run sheet
 
 ## What it does
 
-The 1:1 propensity match and its weights, registered as the dataset
-match_set that the balance and outcome jobs read. [See the report it
+The 1:1 or 1:k propensity match (RATIO) and its weights, registered as
+the dataset match_set that the balance and outcome jobs read. [See the
+report it
 produces](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/cm-match.md)
 on the gallery's synthetic study.
 
@@ -37,8 +38,12 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 5 choices marked `EDIT:`; reads a saved result
-    from the job its choices name.
+2.  **Study choices**: 5 choices marked `EDIT:`.
+3.  **The data**: reads a saved result from the job its choices name.
+4.  **The match**
+5.  **Balance**
+6.  **The written set**
+7.  **Registration**
 
 ## Run it
 
@@ -54,5 +59,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

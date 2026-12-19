@@ -43,14 +43,17 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Above the first section**: 13 choices marked `EDIT:`; reads the
-    study data.
-2.  **Parsimonious and saturated models**
-3.  **`bl`'s list beside PREDICTORS**: reads a saved result from the job
+1.  **Above the first section**: 13 choices marked `EDIT:`.
+2.  **The data**: reads the study data.
+3.  **Missing values**
+4.  **Parsimonious and saturated models**
+5.  **The score model**
+6.  **The fitted model**
+7.  **`bl`'s list beside PREDICTORS**: reads a saved result from the job
     its choices name, when they name one.
-4.  **How well the model fits**: saves `lm-propensity_binary.rds`, which
-    **cm-cox**, **cm-match**, **lm-checkpred** and **lp-mirror** can
-    read.
+8.  **How well the model fits**
+9.  **Handoff**: saves `lm-propensity_binary.rds`, which **cm-cox**,
+    **cm-match**, **lm-checkpred** and **lp-mirror** can read.
 
 ## Run it
 
@@ -81,5 +84,5 @@ and it records the job's provenance beside the report.
   name the file and its set. Add it with
   `add_job("lp.mirror", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

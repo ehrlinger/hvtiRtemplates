@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:58
+2026-12-19 11:02
 
 Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV
 ejection fraction.
@@ -80,7 +80,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -144,6 +144,12 @@ FIGURES <- NULL
 ```
 
 ## The fit
+
+Which saved fit this report explains, and the rows it was grown on. A
+warning here means this session’s boostmtree or randomForestSRC differs
+from the fit’s, so importance and effects are computed under other
+versions than the fit was; a `WHERE`, `ID` or `KEY` that differs from
+the fit’s stops the job.
 
 Code
 
@@ -235,6 +241,16 @@ Table 1: The data the fit job read
 
 ## Importance
 
+Each predictor’s importance, as its main effect and as its interaction
+with time, against the noise band its shadow covariates set in that run.
+One run’s verdict on a predictor near the band can fall on either side,
+so the runs are pooled. Read the share of runs in which a predictor
+cleared its band: predictors that clear it in most runs, in either
+panel, are the ones the fit relies on. A share says how stable a single
+run’s verdict is, not whether an effect is real. A fit grown without
+shadows (`K_SHADOW` 0) has no band: importance runs once, and a
+predictor’s place in that one run is not a verdict.
+
 Code
 
 ``` r
@@ -307,7 +323,7 @@ save_figure(p_vimp, "nb-boostmtree_explain-importance", width = 6.5, height = 7)
 p_vimp
 ```
 
-![](assets/1ef51911c298517ec28ebe00f035a9c7.png)
+![](assets/68853c472d4b71f432044743f17daf8b.png)
 
 Figure 1: Importance of each predictor’s main effect and of its
 interaction with time, one panel for each. With shadow covariates, each
@@ -364,22 +380,31 @@ knitr::kable(importance_table, digits = 3, col.names = c('Predictor', 'Effect', 
 
 | Predictor | Effect | Response | Runs cleared | Runs | Share | Median importance | Margin, 25th percentile | Margin, 75th percentile |
 |:---|:---|:---|---:|---:|---:|---:|---:|---:|
-| age | main | response | 5 | 10 | 0.5 | 0.005 | -0.009 | 0.004 |
-| female | main | response | 0 | 10 | 0.0 | -0.004 | -0.015 | -0.009 |
-| bmi | main | response | 0 | 10 | 0.0 | -0.004 | -0.015 | -0.009 |
-| hx_chf | main | response | 10 | 10 | 1.0 | 0.043 | 0.034 | 0.039 |
-| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.014 | -0.008 |
-| nyha_pr | main | response | 7 | 10 | 0.7 | 0.012 | -0.001 | 0.008 |
-| age | interaction | response | 1 | 10 | 0.1 | 0.005 | -0.011 | 0.000 |
-| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.010 |
-| bmi | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.009 |
-| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.031 | 0.014 | 0.026 |
-| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.019 | -0.009 |
-| nyha_pr | interaction | response | 2 | 10 | 0.2 | 0.004 | -0.012 | -0.003 |
+| age | main | response | 2 | 10 | 0.2 | 0.004 | -0.002 | 0.000 |
+| female | main | response | 0 | 10 | 0.0 | -0.004 | -0.009 | -0.007 |
+| bmi | main | response | 0 | 10 | 0.0 | -0.004 | -0.011 | -0.007 |
+| hx_chf | main | response | 10 | 10 | 1.0 | 0.044 | 0.038 | 0.039 |
+| hx_dm | main | response | 0 | 10 | 0.0 | -0.004 | -0.009 | -0.007 |
+| nyha_pr | main | response | 6 | 10 | 0.6 | 0.005 | -0.003 | 0.004 |
+| age | interaction | response | 1 | 10 | 0.1 | 0.004 | -0.004 | -0.002 |
+| female | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.013 | -0.010 |
+| bmi | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.014 | -0.010 |
+| hx_chf | interaction | response | 10 | 10 | 1.0 | 0.034 | 0.022 | 0.027 |
+| hx_dm | interaction | response | 0 | 10 | 0.0 | -0.004 | -0.013 | -0.010 |
+| nyha_pr | interaction | response | 10 | 10 | 1.0 | 0.024 | 0.013 | 0.021 |
 
 Table 2: How often each predictor cleared its run’s noise band, by panel
 
 ## Partial effects
+
+The fit’s prediction as one predictor moves, averaged over the other
+predictors and drawn for each follow-up time, continuous and categorical
+predictors in figures of their own. Read the shape, and whether it
+changes over follow-up. These are total predicted effects: curves at
+different heights over time can come from time’s own effect, and on a
+probability scale a slope can change with the baseline alone. A change
+in shape across times suggests an interaction with time; the Importance
+section’s second panel is what measures it.
 
 Code
 
@@ -506,12 +531,12 @@ Code
 .p
 ```
 
-![](assets/5b74460ca942c48ba4bfb48c3f7b06e1.png)
+![](assets/c804e11e94ba11c59fbb466d8d8c63e4.png)
 
 Figure 2: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-1 of 2: hx_chf, nyha_pr, age, bmi.
+1 of 2: hx_chf, nyha_pr, age, female.
 
 Code
 
@@ -519,14 +544,29 @@ Code
 .p
 ```
 
-![](assets/a59d657dd5e740fe23ade74c27477c08.png)
+![](assets/900c9469c1e318f2e33e121ba48c3052.png)
 
 Figure 3: Partial effects over follow-up, continuous predictors, one
 panel per predictor. Each solid line is the effect at one follow-up
 time, colored from dark to light blue by time as in the color bar. Page
-2 of 2: female, hx_dm.
+2 of 2: hx_dm, bmi.
 
 ## Trajectories
+
+Fitted trajectories at Best M for a sample of patients, out of bag, with
+their observed values and the cohort’s mean fitted value over time. This
+is a descriptive check of fit: for a continuous response, fitted lines
+near each patient’s points say the fit follows individual patients, not
+only the cohort’s mean. For a binary or ordinal response the lines are
+probabilities and will not pass through observed 0s and 1s; the fit
+report’s observed against fitted figure, by time bin, is the check of
+their level. Out of bag here is per boosting iteration, and a patient
+can have shaped earlier iterations, so these are not predictions for new
+patients. A patient never out of bag by Best M keeps the starting value,
+a flat line at the other patients’ mean that is no fit at all; the
+extractor warns when the fit’s out-of-bag record shows one. A flat line
+alone is not that sign: a fit with an intercept-only time design
+(`d = 0`) is flat by construction, so read the warning, not the shape.
 
 Code
 
@@ -571,7 +611,7 @@ save_figure(p_traces, "nb-boostmtree_explain-traces")
 p_traces
 ```
 
-![](assets/51933b0d69481bc1250d35050505caa7.png)
+![](assets/eaded7cc0596222fe81137dc924219ee.png)
 
 Figure 4: Fitted trajectories for a sample of patients, with the
 cohort’s mean fitted value over time. Thin translucent black lines trace
@@ -583,9 +623,9 @@ within ten time bins.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:57:54 EST |
-|  | Ended | 2026-12-18 14:58:48 EST |
-|  | Duration | 54 s |
+| Run | Started | 2026-12-19 11:01:49 EST |
+|  | Ended | 2026-12-19 11:02:41 EST |
+|  | Duration | 52 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -593,13 +633,13 @@ within ten time bins.
 |  | Template | nb.boostmtree_explain |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `echo` | Version file | echo_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `echo` | Version file | echo_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | echo.rds |
 |  | sha256 | 96a19e865571 |
 |  | Manifest | current |
-| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-18 14:56:50 -0500, data echo_20261218.parquet |
+| Upstream | Handoff | `lvef-boost/nb-boostmtree_fit.rds` (fit), rendered 2026-12-19 11:00:49 -0500, data echo_20261219.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | boostmtree 2.0.15, ggBoostedTrees 0.10.6, hvtiRutilities 1.5.33 |

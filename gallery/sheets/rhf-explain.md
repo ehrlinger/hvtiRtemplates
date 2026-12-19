@@ -9,9 +9,9 @@ Run sheet
 
 ## What it does
 
-Explains a saved hazard forest: AUC over follow-up, predicted hazard
-curves and VarPro importance over time. It never grows a forest. [See
-the report it
+Explains a saved hazard forest: the forest's time grid and its hazard on
+each step, AUC over follow-up, predicted hazard curves and VarPro
+importance over time. It never grows a forest. [See the report it
 produces](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/rhf-explain.md)
 on the gallery's synthetic study.
 
@@ -44,16 +44,17 @@ shows three ways to find them.
 1.  **Above the first section**: 1 choice marked `EDIT:`.
 2.  **Study choices**: 9 choices marked `EDIT:`.
 3.  **The forest**: reads what **rhf-fit** saved (`rhf.rds`).
-4.  **Discrimination over follow-up**: fits and caches its results, so a
+4.  **The forest's time grid**
+5.  **Discrimination over follow-up**: fits and caches its results, so a
     later render reloads them (`REFIT <- TRUE` recomputes them).
-5.  **Observed against expected**
-6.  **Hazard curves**
-7.  **Importance**: a long fit (the VarPro cache walks every rule of
+6.  **Observed against expected**
+7.  **Hazard curves**
+8.  **Importance**: a long fit (the VarPro cache walks every rule of
     every tree at study size) that will not start in an interactive
     session, from the Render button or from a terminal, so the job runs
     in the background; fits and caches its results, so a later render
     reloads them (`REFIT <- TRUE` recomputes them).
-8.  **Partial dependence**: a long fit (each grid value predicts the
+9.  **Partial dependence**: a long fit (each grid value predicts the
     hazard over every interval of the sample) that will not start in an
     interactive session, from the Render button or from a terminal, so
     the job runs in the background; fits and caches its results, so a
@@ -84,5 +85,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

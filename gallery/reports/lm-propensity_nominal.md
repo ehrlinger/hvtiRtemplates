@@ -4,10 +4,15 @@
 
 Published
 
-2026-12-18 14:56
+2026-12-19 11:00
 
 Fits a generalized-logit propensity model for a nominal treatment with
 an explicit reference level.
+
+**More.** The package site’s article on the propensity templates says
+what the score for a treatment with more than two levels estimates and
+what each section of this report shows:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
 
 Code
 
@@ -33,8 +38,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 Code
 
@@ -103,6 +108,11 @@ IMPUTATION <- NULL
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check
+that these are the patients you meant before reading any model below.
+
 Code
 
 ``` r
@@ -131,7 +141,7 @@ hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDI
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -152,6 +162,12 @@ if (!is.null(job_data$attrition)) {
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
 ```
+
+## Missing values
+
+Missing values in the treatment and the model’s covariates. The fit
+leaves out a patient missing any of them, so a covariate with many
+missing values shrinks the cohort the score is estimated on.
 
 Code
 
@@ -179,6 +195,11 @@ fit <- hvtiRpropensity::ps_nominal(
   covariate_cols = PREDICTORS, treatment_levels = TREATMENT_LEVELS
 )
 ```
+
+## The fitted model
+
+Fit status, the coefficients and their covariance. Check that the fit
+converged before reading a coefficient.
 
 Code
 
@@ -242,6 +263,11 @@ knitr::kable(fit$tables$covariance)
 
 Table 5: Covariance matrix of the coefficient estimates
 
+## Standardized differences
+
+One row per covariate and level, each level against the reference level.
+These are the imbalance between the levels before any adjustment.
+
 Code
 
 ``` r
@@ -266,6 +292,11 @@ knitr::kable(fit$tables$smd)
 
 Table 6: Standardized mean differences, each treatment level against the
 reference level
+
+## Group counts
+
+Patients in each level. A small level gives the model little to estimate
+from.
 
 Code
 
@@ -339,6 +370,11 @@ knitr::kable(fit$tables$type3)
 
 Table 10: Type 3 tests, one per effect
 
+## Handoff
+
+Code only: the saved model, which the jobs downstream read. Nothing to
+read here.
+
 Code
 
 ``` r
@@ -358,8 +394,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:56:35 EST |
-|  | Ended | 2026-12-18 14:56:35 EST |
+| Run | Started | 2026-12-19 11:00:33 EST |
+|  | Ended | 2026-12-19 11:00:34 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -368,9 +404,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.propensity_nominal |
 |  | Subject | valvetype |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

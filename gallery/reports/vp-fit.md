@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:01
+2026-12-19 11:05
 
 Gallery job on the synthetic cohort: a VarPro screen of survival after
 operation (iv_dead, dead) on the nine preoperative predictors rfs-fit
@@ -104,8 +104,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -398,7 +398,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -994,9 +994,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:00:38 EST |
-|  | Ended | 2026-12-18 15:01:44 EST |
-|  | Duration | 1 min 6 s |
+| Run | Started | 2026-12-19 11:04:32 EST |
+|  | Ended | 2026-12-19 11:05:35 EST |
+|  | Duration | 1 min 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1004,9 +1004,9 @@ saveRDS(vp_handoff, set_path("estimates", "vp.rds"))
 |  | Template | vp.fit |
 |  | Subject | dead |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

@@ -4,15 +4,16 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:24
 
 This job builds the dissimilarity that `sid-clusters` turns into
 clusters. SID clustering (Mantero and Ishwaran, 2021) is unsupervised:
-there is no outcome. It stretches the clustering variables into
-staggered copies and their pairwise interactions, grows a multivariate
-random forest predicting the one from the other, and measures how often
-two patients fall in the same terminal nodes. Two patients the forest
-cannot tell apart are close.
+there is no outcome. It grows a random forest from the clustering
+variables and measures how close two patients’ terminal nodes sit across
+the trees. Two patients the forest cannot tell apart are close. By
+default `sidClustering()` sharpens this distance (`dist.sharpen`), so
+the values `sid.rds` holds are not bounded by 0 and 1: read them as
+relative.
 
 The forest needs complete data, so the job first drops variables that
 are mostly missing and fills the rest with one imputation, unless the
@@ -74,8 +75,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -252,7 +253,7 @@ cat("Patients with every clustering variable missing, dropped:", sum(.empty), "\
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -309,12 +310,9 @@ Table 2: Share of patients missing each clustering variable
 
 ## Imputation
 
-The forest needs complete data. Each imputation fills the missing values
-once, by predictive mean matching (`"mice"`) or by randomForestSRC’s
-forest imputation (`"forest"`). With one imputation the filled values
+The forest needs complete data. With one imputation the filled values
 are treated as known, so the cluster boundaries are conditional on one
-draw; with several, the forests’ distances are averaged below. Either
-way, nothing later describes the clusters with imputed values. With
+draw; with several, the forests’ distances are averaged below. With
 `IMPUTE = "none"` this job imputes nothing: the data must be complete as
 supplied, for example imputed upstream, and the job stops if they are
 not.
@@ -519,9 +517,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:44 EST |
-|  | Ended | 2026-12-18 15:22:49 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-19 11:23:55 EST |
+|  | Ended | 2026-12-19 11:24:00 EST |
+|  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -529,9 +527,9 @@ saveRDS(sid_handoff, set_path("estimates", "sid.rds"))
 |  | Template | sid.fit |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

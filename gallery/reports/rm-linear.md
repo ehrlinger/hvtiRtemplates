@@ -4,12 +4,17 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:23
 
 Fits an ordinary least-squares model of a continuous outcome,
 untransformed or on the log scale, on one dataset or on stacked multiple
 imputations pooled with Rubin’s rules. The report states the formula it
 fitted and how to read its coefficients on that scale.
+
+**More.** The package site’s article on the regression templates says
+what each section of this report shows, including how to read a
+coefficient on the log scale and the residual figures:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html>
 
 Code
 
@@ -42,8 +47,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 Code
 
@@ -155,7 +160,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -251,7 +256,8 @@ Code
 
 ``` r
 # A single dataset is inferred on the t with the residual degrees of freedom, as
-# PROC REG reports it; imputed data on Rubin's degrees of freedom.
+# PROC REG reports it; imputed data on Barnard and Rubin's degrees of freedom, as
+# mice::pool() computes them, which PROC MIANALYZE gives only with EDF= set.
 knitr::kable(fit$tables$estimates)
 ```
 
@@ -343,8 +349,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:31 EST |
-|  | Ended | 2026-12-18 15:22:32 EST |
+| Run | Started | 2026-12-19 11:23:43 EST |
+|  | Ended | 2026-12-19 11:23:45 EST |
 |  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -353,9 +359,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | rm.linear |
 |  | Subject | los |
 |  | Type | model |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

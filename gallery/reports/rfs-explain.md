@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:59
+2026-12-19 11:03
 
 Explains the forest the `rfs-fit` job in this set saved: which
 predictors drive it, and how.
@@ -85,7 +85,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -361,7 +361,7 @@ Code
 
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/eea1f083e9810d8b3b0b8fc10a3b83a0.png)
+![](assets/229a03f54b95344a03436b1e96fc85f1.png)
 
 Figure 2: Predicted survival against each selected predictor, as
 observed, one panel per predictor and follow-up time. Points are
@@ -440,8 +440,8 @@ each level of a categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:59:28 EST |
-|  | Ended | 2026-12-18 14:59:35 EST |
+| Run | Started | 2026-12-19 11:03:27 EST |
+|  | Ended | 2026-12-19 11:03:35 EST |
 |  | Duration | 8 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -450,13 +450,13 @@ each level of a categorical one.
 |  | Template | rfs.explain |
 |  | Subject | dead |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-12-18 14:58:54 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `dead-rf/rfs.rds` (forest), rendered 2026-12-19 11:02:47 -0500, data built_20261219.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

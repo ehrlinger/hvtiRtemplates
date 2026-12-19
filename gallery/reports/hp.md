@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:52
+2026-12-19 10:56
 
 An `hp` job **reads** its inputs and does not recompute them: the
 actuarial life table from the `ac` job and the parametric fit from the
@@ -68,7 +68,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -290,7 +290,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261218.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261219.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -673,8 +673,8 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:52:31 EST |
-|  | Ended | 2026-12-18 14:52:32 EST |
+| Run | Started | 2026-12-19 10:56:41 EST |
+|  | Ended | 2026-12-19 10:56:42 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -683,22 +683,22 @@ write.csv(nomogram, set_path("estimates", "hp-nomogram.csv"), row.names = FALSE)
 |  | Template | hp |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
-|  | Version date | 2026-12-18 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | 9e9d7197162e |
 |  | Manifest | current |
-| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-18 14:43:48 -0500, data built_20261218.parquet |
-|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-18 14:44:08 -0500, data imputed_mean_20261218.parquet |
+| Upstream | Handoff | `dead-hz/ac.rds` (actuarial-estimate), rendered 2026-12-19 10:48:16 -0500, data built_20261219.parquet |
+|  | Handoff | `dead-hz/hz.rds` (hazard-model), rendered 2026-12-19 10:48:35 -0500, data imputed_mean_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

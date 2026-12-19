@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:23
 
 Explains the forest the `rhf-fit` job in this set saved: how well it
 ranks patients over follow-up, their hazard curves, and which markers
@@ -63,7 +63,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -114,9 +114,10 @@ OE_BANDS <- 5
 MAX_RULES_TREE <- 150
 MAX_TREE <- 150
 
-# Demo: importance at this many evenly spaced points of follow-up. A hazard
-# forest's importance changes with time, so one number per predictor would hide
-# when it matters.
+# Demo: importance at this many points of follow-up. A hazard forest's
+# importance changes with time, so one number per predictor would hide when it
+# matters. The points are evenly spaced in the forest's grid steps, so in deaths
+# rather than in time.
 N_TIMES <- 5
 
 # Demo: partial dependence for these predictors, at the importance points above.
@@ -133,6 +134,10 @@ PD_GRID <- 9
 # A point of follow-up is left out of the partial dependence when fewer than
 # this many of the PD_N patients are still at risk there.
 PD_MIN_RISK <- 20
+# TRUE draws the partial dependence on a log scale, where equal gaps between two
+# lines say a hazard ratio that holds over follow-up. The values a predictor is
+# held at sit in order, not to scale, so do not read straightness off it.
+PD_LOG <- FALSE
 
 # Demo: seed for the sample of curves, the VarPro cache and the partial
 # dependence sample. It is part of every cache key.
@@ -202,6 +207,134 @@ knitr::kable(data.frame(step = c("ID", "KEY", "WHERE", "Rows"),
 
 Table 1: The data the fit job read
 
+## The forest’s time grid
+
+The forest works on a grid of times taken from the death times.
+randomForestRHF aims for about 50 grid times (`ntime`), with at least 10
+deaths a step (`min.events.per.gap`), so a step holds 10 deaths or the
+deaths over 50, whichever is more: 10 for 291 deaths, about 50 for
+2,500. Tied death times, and the last step, which takes in any deaths
+left over, can hold more. Its hazard is constant within a step on the
+forest’s internal time scale, and nearly so in follow-up time, and every
+point of follow-up in this report, for importance and for partial
+dependence, is one of these grid times. The steps are cut by deaths, not
+by time, so they are short where deaths come often and long where they
+are rare.
+
+Code
+
+``` r
+# Counted on every row the forest was grown on. A step runs from the grid time before it (0 for the first) to its own
+# grid time; a death counts in the step it falls in. The forest's hazard in a step is the mean of its out-of-bag hazard
+# over the patients it scores there, weighted by their time at risk in the step. It scores a patient in a step only if
+# the patient reaches the step's end, so one who dies or leaves partway through is counted in the observed rate but not
+# in that mean: the method article's right-end rule.
+.grid <- forest$time.interest
+.y <- data.frame(id = forest$id, forest$yvar)
+# hazard.oob's rows follow ensemble.id, which holds as.integer() of the forest's id; a row that pairs with no patient
+# would drop that patient's hazard from the mean without a word, so it stops instead.
+.y$row <- match(as.integer(as.character(.y$id)), forest$ensemble.id)
+if (anyNA(.y$row)) {
+  stop("The forest's ids do not match its ensemble.id as integers, so its hazard cannot be paired with its patients.",
+       call. = FALSE)
+}
+grid_steps <- do.call(rbind, lapply(seq_along(.grid), function(k) {
+  a <- if (k == 1L) 0 else .grid[k - 1L]
+  b <- .grid[k]
+  overlap <- pmax(0, pmin(.y$stop, b) - pmax(.y$start, a))
+  at <- overlap > 0
+  e <- tapply(overlap[at], .y$row[at], sum)
+  h <- forest$hazard.oob[as.integer(names(e)), k]
+  ok <- !is.na(h)
+  data.frame(step = k, start = a, stop = b, deaths = sum(.y$event[at] == 1 & .y$stop[at] <= b),
+             patients = length(e), exposure = sum(e), scored = sum(ok), scored_exposure = sum(e[ok]),
+             predicted = if (any(ok)) sum(h[ok] * e[ok]) / sum(e[ok]) else NA_real_,
+             median = if (any(ok)) stats::median(h[ok]) else NA_real_)
+}))
+grid_steps$observed <- grid_steps$deaths / grid_steps$exposure
+grid_steps$lo <- stats::qchisq(0.025, 2 * grid_steps$deaths) / 2 / grid_steps$exposure
+grid_steps$hi <- stats::qchisq(0.975, 2 * (grid_steps$deaths + 1)) / 2 / grid_steps$exposure
+# The same points the importance section takes, evenly spaced in steps.
+grid_steps$importance <- grid_steps$step %in% unique(as.integer(round(seq.int(1L, length(.grid), length.out = N_TIMES))))
+knitr::kable(transform(grid_steps[, c("step", "start", "stop", "deaths", "patients", "exposure", "scored")],
+                       scored_share = 100 * grid_steps$scored_exposure / grid_steps$exposure,
+                       importance = ifelse(grid_steps$importance, "yes", "")),
+             digits = c(0, 3, 3, 0, 0, 2, 0, 0, 0),
+             col.names = c("Step", "From", "To", "Deaths", "Patients", "Patient-time", "Scored", "Scored time (%)",
+                           "Importance point"))
+```
+
+| Step | From | To | Deaths | Patients | Patient-time | Scored | Scored time (%) | Importance point |
+|---:|---:|---:|---:|---:|---:|---:|---:|:---|
+| 1 | 0.000 | 0.020 | 10 | 150 | 2.86 | 137 | 95 | yes |
+| 2 | 0.020 | 0.029 | 10 | 136 | 1.20 | 126 | 96 |  |
+| 3 | 0.029 | 0.059 | 10 | 125 | 3.58 | 116 | 98 |  |
+| 4 | 0.059 | 0.079 | 10 | 115 | 2.23 | 104 | 94 | yes |
+| 5 | 0.079 | 0.118 | 10 | 103 | 3.87 | 93 | 94 |  |
+| 6 | 0.118 | 0.152 | 10 | 92 | 2.94 | 80 | 92 | yes |
+| 7 | 0.152 | 0.189 | 10 | 79 | 2.65 | 67 | 94 |  |
+| 8 | 0.189 | 0.239 | 10 | 66 | 2.97 | 55 | 92 |  |
+| 9 | 0.239 | 0.269 | 10 | 54 | 1.54 | 44 | 87 | yes |
+| 10 | 0.269 | 0.312 | 10 | 43 | 1.59 | 33 | 88 |  |
+| 11 | 0.312 | 0.405 | 10 | 32 | 2.52 | 23 | 85 |  |
+| 12 | 0.405 | 1.582 | 17 | 22 | 5.28 | 1 | 22 | yes |
+
+Table 2: The forest’s time grid: each step’s deaths, patients and
+patient-time (in the units of the fit’s interval columns), the patients
+the forest scores there and their share of the patient-time, and the
+steps importance is computed at
+
+Code
+
+``` r
+# Flags counts small enough to point to one patient. It changes no number.
+cat(hvtiRtemplates:::.identifiability_notice(rbind(
+  hvtiRtemplates:::.identifiability_counts(grid_steps$deaths, "Deaths"),
+  hvtiRtemplates:::.identifiability_counts(grid_steps$patients, "Patients", check = "at_risk"),
+  hvtiRtemplates:::.identifiability_counts(grid_steps$scored, "Scored", check = "at_risk")
+)))
+```
+
+WarningBefore this goes in a manuscript
+
+A number published from this report can point to one patient: a count of
+3, an age of 94, the one longest follow-up. The checks below found such
+numbers here. Nothing has been changed. For each, decide whether to
+publish it as it is, round or group it, or leave it out.
+
+- 1 of the numbers at risk shown for `Scored` is under 5 patients. The
+  last few patients followed can be recognized by anyone who knows how
+  long they have been followed. End the table or figure where 5 or more
+  remain, or decide that the count can be shown.
+
+Code
+
+``` r
+# The dashes rest on the scored patients only, those who reach the step's end. Under 10 scored, the mean is close to
+# one patient's hazard, so it is not drawn; 10 is the floor the observed-against-expected groups keep too.
+.fig_grid <- ggplot2::ggplot(grid_steps) +
+  ggplot2::geom_segment(data = grid_steps[!is.na(grid_steps$predicted) & grid_steps$scored >= 10L, ],
+                        ggplot2::aes(x = start, xend = stop, y = predicted, yend = predicted),
+                        linetype = 2, linewidth = 0.8) +
+  ggplot2::geom_segment(data = grid_steps[!is.na(grid_steps$median) & grid_steps$scored >= 10L, ],
+                        ggplot2::aes(x = start, xend = stop, y = median, yend = median), linetype = 3, linewidth = 0.8) +
+  ggplot2::geom_pointrange(data = grid_steps[grid_steps$deaths > 0, ],
+                           ggplot2::aes(x = (start + stop) / 2, y = observed, ymin = lo, ymax = hi), size = 0.3) +
+  ggplot2::scale_y_log10() +
+  ggplot2::labs(x = "Follow-up", y = "Deaths per unit of follow-up") +
+  hvtiPlotR::theme_hv_manuscript(base_size = 12)
+save_figure(.fig_grid, "rhf-explain-grid-hazard", width = 6.5, height = 4.5)
+.fig_grid
+```
+
+![](assets/feccc00d26717026ba545e82bfe5aa6c.png)
+
+Figure 1: The forest’s out-of-bag hazard in each step of its grid among
+the patients it scores there, the mean weighted by time at risk (dashed)
+and the median (dotted), beside the death rate among all patients in the
+step (points, with approximate 95% intervals). The two rest on different
+patients. Log scale.
+
 ## Discrimination over follow-up
 
 Code
@@ -222,7 +355,7 @@ save_figure(.fig, "rhf-explain-auc-cumulative")
 
 ![](assets/041a466106f1cd0e8178842c53091617.png)
 
-Figure 1: Cumulative AUC(t): how well the predicted cumulative hazard
+Figure 2: Cumulative AUC(t): how well the predicted cumulative hazard
 separates patients who have had the event by time t from those still at
 risk. 0.5 is chance.
 
@@ -242,7 +375,7 @@ save_figure(.fig, "rhf-explain-auc-incident")
 
 ![](assets/291ddf7ec9007b6b45bb3969f408fb60.png)
 
-Figure 2: Incident AUC(t): how well the predicted hazard separates
+Figure 3: Incident AUC(t): how well the predicted hazard separates
 patients who have the event at time t from those still at risk then. 0.5
 is chance.
 
@@ -260,7 +393,7 @@ data.frame(measure = c("Cumulative", "Incident"),
     1 Cumulative 0.751
     2   Incident 0.551
 
-Table 2: Integrated AUC over follow-up
+Table 3: Integrated AUC over follow-up
 
 ## Observed against expected
 
@@ -340,7 +473,7 @@ save_figure(.fig, "rhf-explain-oe-survival")
 
 ![](assets/4ea4516d25f021a7ad0738ab26aad51f.png)
 
-Figure 3: Observed survival (Kaplan-Meier) from the landmark for the
+Figure 4: Observed survival (Kaplan-Meier) from the landmark for the
 risk groups the forest ranked there. Data only: no curve here comes from
 the forest.
 
@@ -365,7 +498,7 @@ save_figure(.fig, "rhf-explain-oe-cumulative", width = 6.5, height = 5.5)
 
 ![](assets/b559ff4cc75ffdf99abca62905764332.png)
 
-Figure 4: Deaths observed (solid) and expected by the forest (dashed),
+Figure 5: Deaths observed (solid) and expected by the forest (dashed),
 added up from the landmark through follow-up, one panel per risk group.
 Each panel has its own scale.
 
@@ -395,7 +528,7 @@ save_figure(.fig, "rhf-explain-oe-hazard", width = 6.5, height = 4.5)
 
 ![](assets/50fe33f9c51d72e907afad22269f1684.png)
 
-Figure 5: The forest’s mean predicted hazard in each follow-up band
+Figure 6: The forest’s mean predicted hazard in each follow-up band
 (dashed) against the observed death rate there (points, with exact 95%
 intervals), by risk group. Log scale.
 
@@ -425,7 +558,7 @@ knitr::kable(data.frame(group = as.character(.oe_group(.b$group)),
 | Group 4 (highest) | 0 to 0.0794 | 34 | 21 | 10.8 | 0.51 | 20.40 | 10.50 | 13% | 0% |
 | Group 4 (highest) | 0.0794 and after | 11 | 10 | 9.3 | 0.93 | 4.69 | 4.37 | 37% | 0% |
 
-Table 3: Observed and expected deaths by risk group and follow-up band
+Table 4: Observed and expected deaths by risk group and follow-up band
 
 Code
 
@@ -481,7 +614,7 @@ save_figure(.fig, "rhf-explain-hazard")
 
 ![](assets/d84cabbcf6be2393622333db987140fc.png)
 
-Figure 6: Out-of-bag predicted hazard over follow-up for a random sample
+Figure 7: Out-of-bag predicted hazard over follow-up for a random sample
 of patients, one line per patient.
 
 Code
@@ -495,7 +628,7 @@ save_figure(.fig, "rhf-explain-chf")
 
 ![](assets/d38cd6ce48d3018b4b1da6a8295a3141.png)
 
-Figure 7: Out-of-bag predicted cumulative hazard over follow-up for the
+Figure 8: Out-of-bag predicted cumulative hazard over follow-up for the
 same patients, one line per patient.
 
 **These paths are not calibrated probabilities.** On a real waitlist
@@ -544,8 +677,8 @@ save_figure(.fig, "rhf-explain-importance", height = 7)
 
 ![](assets/c22154588980f70805c74130fb086a16.png)
 
-Figure 8: VarPro importance of each predictor at points across
-follow-up.
+Figure 9: VarPro importance of each predictor at points of follow-up
+evenly spaced in the forest’s grid steps.
 
 Code
 
@@ -596,7 +729,7 @@ as.data.frame(imp)
     19 1.58222842 0.993510214     34     383 0.00000000
     17 1.58222842 0.993510214     34     383 0.00000000
 
-Table 4: VarPro importance of each predictor at each point of follow-up
+Table 5: VarPro importance of each predictor at each point of follow-up
 
 **NA means untested, not unimportant.** A predictor gets NA when no rule
 in the cache split on it, and a larger cache (`MAX_RULES_TREE`,
@@ -665,7 +798,7 @@ if (length(PD_VARS)) {
 }
 ```
 
-Table 5: Exposure at each importance point: patients at risk,
+Table 6: Exposure at each importance point: patients at risk,
 patient-time (in the units of the fit’s interval columns) and deaths, by
 value for a 0/1 or factor predictor
 
@@ -708,7 +841,23 @@ if (length(PD_VARS)) {
   pd <- hvtiRtemplates:::.owner_only(.cache_file("rhf-partial"),
                                      cache_fit("rhf-partial", .pd_code, seed = SEED, dir = CACHE_DIR, refit = REFIT,
                                                packages = "randomForestRHF"))
+  # n.risk depends on the point of follow-up only, so a point is kept or left out whole, and the report names it.
+  .pd_all <- pd
+  # The sample is PD_N patients, or every patient when the forest has fewer.
+  .pd_n <- min(PD_N, length(unique(forest$id)))
+  .pd_dropped <- sort(unique(pd$time[pd$n.risk < PD_MIN_RISK]))
+  if (length(.pd_dropped)) {
+    message("Partial dependence leaves out ", length(.pd_dropped), " point", if (length(.pd_dropped) > 1L) "s",
+            " of follow-up, at ", paste(sprintf("%.2f", .pd_dropped), collapse = ", "), ": fewer than PD_MIN_RISK = ",
+            PD_MIN_RISK, " of the ", .pd_n, " sampled patients were still at risk there.")
+  }
   pd <- pd[pd$n.risk >= PD_MIN_RISK, ]
+}
+# With every point left out there is nothing to draw, and the report says so instead of stopping.
+if (length(PD_VARS) && !nrow(pd)) {
+  message("No point of follow-up had PD_MIN_RISK = ", PD_MIN_RISK, " or more of the ", .pd_n, " sampled patients at ",
+          "risk, so there is no partial dependence figure. Lower PD_MIN_RISK or raise PD_N.")
+} else if (length(PD_VARS)) {
   pd$point <- factor(sprintf("%.2f", pd$time), levels = sprintf("%.2f", sort(unique(pd$time))))
   # Each predictor's values in grid order on a discrete axis, keyed by predictor so two predictors sharing a
   # label do not share a place.
@@ -719,8 +868,10 @@ if (length(PD_VARS)) {
     ggplot2::geom_point(size = 1) +
     ggplot2::scale_x_discrete(labels = function(b) sub("^.*\r", "", b)) +
     ggplot2::facet_wrap(~variable, scales = "free_x") +
-    ggplot2::labs(x = "Value set on every interval", y = "Mean predicted hazard", color = "Time") +
+    ggplot2::labs(x = "Value held fixed across follow-up",
+                  y = if (isTRUE(PD_LOG)) "Mean predicted hazard (log scale)" else "Mean predicted hazard", color = "Time") +
     hvtiPlotR::theme_hv_manuscript(base_size = 12, legend.position = "top", legend.title = ggplot2::element_text())
+  if (isTRUE(PD_LOG)) .fig <- .fig + ggplot2::scale_y_log10()
   save_figure(.fig, "rhf-explain-partial")
   .fig
 }
@@ -730,24 +881,25 @@ if (length(PD_VARS)) {
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:21 EST |
-|  | Ended | 2026-12-18 15:22:25 EST |
+| Run | Started | 2026-12-19 11:23:34 EST |
+|  | Ended | 2026-12-19 11:23:38 EST |
 |  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
-| Identifiability | small: `Observed` | 1 |
+| Identifiability | at_risk: `Scored` | 1 |
+|  | small: `Observed` | 1 |
 | Job | File | rhf.explain.event.rhf.qmd |
 |  | Template | rhf.explain |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `intervals` | Version file | intervals_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `intervals` | Version file | intervals_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | intervals.rds |
 |  | sha256 | beb287931ea4 |
 |  | Manifest | current |
-| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-18 15:22:12 -0500, data intervals_20261218.parquet |
+| Upstream | Handoff | `event-rhf/rhf.rds` (forest), rendered 2026-12-19 11:23:26 -0500, data intervals_20261219.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | randomForestRHF 2.1.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33, hvtiPlotR 2.8.29 |

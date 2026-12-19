@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:42
+2026-12-19 10:46
 
 This job reports a bootstrap variable selection screen over a **linear**
 model: how often each candidate survived stepwise selection across
@@ -24,6 +24,11 @@ A selection frequency is an estimate, not a count of something fixed.
 Every table below is built to keep that visible, because the decision
 this job exists to support is which side of a retention threshold a
 variable falls on, and that is the part resampling noise moves.
+
+**More.** The package site’s article on the bootstrap screens says what
+each section of this report shows, including how to read a selection
+frequency, its Monte-Carlo error and a concept split between forms:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html>
 
 Code
 
@@ -101,7 +106,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -392,7 +397,7 @@ provenance
     8                                                                      100
     9                                                                        0
     10                                                                     0.0
-    11                                                           version:0.9.8
+    11                            sha:8425c826be4265adb83d403327bcff5316e2dc66
     12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
     13                                               1 distinct (listed below)
 
@@ -647,16 +652,12 @@ retained[, c("variable", "n", "pct", "mc_error", "near_threshold")]
 screening.** Screen every form; group only when reading, which is what
 this section does.
 
-Measured, on the study this template came from: of the 57 forms pruning
-removed, **16 correlated at \|r\| \< 0.9** with the form kept and five
-below 0.5. `in_zexp` **is** `1/zexp` — r = 0.9997 against the reciprocal
-— yet correlates with `zexp` at only **-0.195**, because `zexp` spans
-0.038 to 151.9. Over a 4000-fold range a value and its reciprocal are
-different information. That study’s published model uses `zexp` and
-`in_zexp` **together and both significant**, a two-parameter flexible
-form pruning forbids. The measurement is from a hazard study, and it is
-quoted here because the argument is about variable NAMES and
-correlation, which a linear screen shares.
+Two forms of one variable are not interchangeable in a model: they give
+it different functional shapes, and the forms pruning would remove often
+correlate well below 0.9 with the form kept. A value and its reciprocal
+can correlate weakly, depending on how the value is distributed, and a
+published model has needed both. The package site’s article gives the
+measurement behind this caution.
 
 The naming convention tells you two variables are RELATED. Only the data
 tells you whether they are REDUNDANT.
@@ -755,10 +756,9 @@ concept_union[, c("concept", "n_forms", "pct_any", "best_form_pct",
     8     lvef       1       4             4      0    FALSE
 
 ⚠️ **A selection frequency is conditional on the candidate pool**, and
-no column here removes that. On the study this template came from,
-re-running with 226 candidates instead of 189 moved one variable from
-26.6% to 95.2% and another from 93.8% to 20.2% — same data, same seeds.
-Quote a reliability figure with the pool it came from.
+no column here removes that: adding or removing candidates can move any
+frequency, by tens of points on the same data and seeds. Quote a
+reliability figure with the pool it came from.
 
 Code
 
@@ -882,8 +882,7 @@ if (!nrow(collinear)) {
 ⚠️ **A collinear pair is not a license to prune.** It says two
 candidates are indistinguishable *in this cohort at this threshold* — a
 statement about the pool, not about the concepts. The no-pruning
-argument above stands: the same measurement that found 57 prunable forms
-found 16 of them correlating below 0.9.
+argument above stands.
 
 `pool_collinear_pairs()` sees only NUMERIC, non-constant columns, so
 factor-coded binaries are invisible to it. This report has no coercion
@@ -961,8 +960,8 @@ saveRDS(report, report_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:42:25 EST |
-|  | Ended | 2026-12-18 14:42:26 EST |
+| Run | Started | 2026-12-19 10:46:54 EST |
+|  | Ended | 2026-12-19 10:46:55 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -971,14 +970,14 @@ saveRDS(report, report_file)
 |  | Template | br |
 |  | Subject | icu |
 |  | Type | boot |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `icu-boot/br.rds` (bootstrap-bag), rendered not recorded, data built_20261218.parquet |
+| Upstream | Handoff | `icu-boot/br.rds` (bootstrap-bag), rendered not recorded, data built_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.33, ggplot2 4.0.3 |

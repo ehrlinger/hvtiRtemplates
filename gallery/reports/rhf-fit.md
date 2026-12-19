@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:23
 
 Gallery job on the synthetic intervals: the hazard of the simulated
 event, from one time-varying marker (xtd) and three baseline markers.
@@ -77,8 +77,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `intervals` `intervals_20261218.parquet`, dated
-2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `intervals` `intervals_20261219.parquet`, dated
+2026-12-19 · rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -157,6 +157,17 @@ SEED  <- 2026
 # is why this template tunes it by default, where `rfs-fit` tunes its leaf size
 # only on request; a number skips the search, which is slow on a large study.
 TREESIZE <- NULL
+
+# Demo: the largest tree size the search tries, or NULL for the search's own
+# upper end. Set it when the tuning figure's minimum sits at its right edge. The
+# own end asks for about one terminal node per 10 events in the cohort, so a
+# larger one asks for nodes with fewer: compare its discrimination and
+# calibration in `rhf-explain` before keeping it. Changing it reruns the search
+# and then the forest, hours at study size, so render that once with
+# REFIT <- TRUE. Ignored when TREESIZE is a number. Setting it also lifts the
+# search's refusal to run under 60 events, so a small study can search sizes
+# with few events a node.
+TREESIZE_UPPER <- NULL
 
 # Needs no edit unless the dataset has a defect. Repairs this job makes to the
 # counting-process rows while the dataset fix is in flight; each one marks the
@@ -264,7 +275,7 @@ if (length(.chr)) {
 
 | Data                |                                                  |
 |:--------------------|:-------------------------------------------------|
-| Source              | dataset `intervals` (intervals_20261218.parquet) |
+| Source              | dataset `intervals` (intervals_20261219.parquet) |
 | Rows read           | 471                                              |
 | ID                  | `patient_id`                                     |
 | Identifiers dropped | none                                             |
@@ -422,6 +433,17 @@ environment(model) <- globalenv()
 if (is.null(TREESIZE)) {
   .tune_code <- quote(tune.treesize.rhf(model, .fit_data, ntree = NTREE, perf = "risk", seed = abs(SEED),
                                         verbose = FALSE, forest = FALSE))
+  # Added only when set, so a search cached before TREESIZE_UPPER existed keeps its key and loads.
+  # Checked first: the search turns a bound at or below its lower end of 5 into 6, truncates a
+  # fraction and takes a vector's largest element, all without a word.
+  if (!is.null(TREESIZE_UPPER)) {
+    if (!is.numeric(TREESIZE_UPPER) || length(TREESIZE_UPPER) != 1L || !is.finite(TREESIZE_UPPER) ||
+          TREESIZE_UPPER != round(TREESIZE_UPPER) || TREESIZE_UPPER <= 5 || TREESIZE_UPPER > .Machine$integer.max) {
+      stop("`TREESIZE_UPPER` must be NULL or one whole number above 5, the search's lower end; it is ",
+           paste(deparse(TREESIZE_UPPER), collapse = ""), ".", call. = FALSE)
+    }
+    .tune_code$upper <- quote(TREESIZE_UPPER)
+  }
   if (hvtiRutilities::cache_would_fit("rhf-treesize", .tune_code, seed = SEED, dir = CACHE_DIR, refit = REFIT)) {
     hvtiRtemplates::guard_long_fit("rhf-treesize", dir = CACHE_DIR,
                                    why = "the tree-size search grows a forest at each size it tries",
@@ -535,9 +557,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:12 EST |
-|  | Ended | 2026-12-18 15:22:15 EST |
-|  | Duration | 3 s |
+| Run | Started | 2026-12-19 11:23:26 EST |
+|  | Ended | 2026-12-19 11:23:29 EST |
+|  | Duration | 2 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -545,9 +567,9 @@ hvtiRtemplates:::.owner_only(set_path("estimates", "rhf.rds"), saveRDS(forest, s
 |  | Template | rhf.fit |
 |  | Subject | event |
 |  | Type | rhf |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `intervals` | Version file | intervals_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `intervals` | Version file | intervals_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | intervals.rds |
 |  | Rows kept | 471 rows on 150 patients |
 |  | WHERE | none |

@@ -4,12 +4,18 @@
 
 Published
 
-2026-12-18 14:56
+2026-12-19 11:00
 
 Fits a linear mixed model to a continuous response measured repeatedly
 on each patient, as PROC MIXED did with a REPEATED or RANDOM statement,
 and saves the population-average course over time, with its confidence
 limits, for a plot.
+
+**More.** The package site’s article on the mixed-model template steps
+through why a patient’s repeated measurements change the standard
+errors, then says what each section of this report shows and how to
+choose a covariance structure:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html>
 
 Code
 
@@ -34,8 +40,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `echo` `echo_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 Code
 
@@ -127,6 +133,11 @@ IMPUTATION <- NULL                          # Demo: must stay NULL; this job doe
 # MIGRATE-END: mm-model
 ```
 
+## The data
+
+One row per measurement. Check that the patients and measurements are
+the ones meant; with `JOIN`, each joined record is a row.
+
 Code
 
 ``` r
@@ -155,7 +166,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261218.parquet) |
+| Source              | dataset `echo` (echo_20261219.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -393,6 +404,14 @@ fit <- fits[[1L]]
 comparison <- NULL  # replaced by the tbl-compare chunk when STRUCTURE lists several
 ```
 
+## The model fitted
+
+The formula, how to read a coefficient on the response’s scale, and the
+patients and measurements the fit used. A median of one or two
+measurements per patient leaves little to model within patients: the
+correlation and the time terms then rest on the few patients measured
+more often.
+
 Code
 
 ``` r
@@ -437,6 +456,15 @@ knitr::kable(.counts)
 
 Table 2: Patients and measurements in the fit
 
+## Fixed-effect estimates
+
+Each estimate is read with the other terms held fixed. With several time
+terms, or time in an interaction, one coefficient says little alone:
+read the course below. The p-values rest on `nlme`’s degrees of freedom,
+which differ from `PROC MIXED`’s `DDFM=` choice (`KR` also adjusts the
+standard errors); with few patients that alone can move a p-value across
+0.05, so compare a port’s inference with the conventions matched.
+
 Code
 
 ``` r
@@ -458,6 +486,17 @@ knitr::kable(estimates, digits = 4)
 | iv_echo:hx_chf |  -1.1557 |    0.0723 |  0.0000 |
 
 Table 3: Fixed-effect estimates of the reported model
+
+## Covariance parameters
+
+How a patient’s measurements are related, in the reported structure. A
+within-patient correlation near 1 says the patients differ far more than
+one patient’s measurements do. A slope variance at or near zero, or a
+fit that failed to converge, is not evidence that the slopes do not
+vary: check the structure comparison and the diagnostics before
+reporting `"random"` or `"cs"`. When `STRUCTURE` lists several, that
+comparison follows: lower AIC or BIC is better, and a difference of a
+point or two is no evidence, so report the simpler structure.
 
 Code
 
@@ -490,6 +529,15 @@ knitr::kable(comparison, digits = 1)
 | slope     | 7017.8 | 7073.5 |
 
 Table 5: Comparison of covariance structures, same fixed effects
+
+## Population-average course
+
+The response’s course for each covariate profile, from the fixed effects
+alone, at its first and last times; `mm-predictions.csv` holds the whole
+course for a figure. The limits are for the average patient with that
+profile, not a range for patients. Patients who stop being measured
+because they died or were transplanted pull the late course toward those
+who stayed: read it beside a follow-up report such as `dc-gfup`.
 
 Code
 
@@ -553,8 +601,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 
 | Group           | Item           | Value                               |
 |:----------------|:---------------|:------------------------------------|
-| Run             | Started        | 2026-12-18 14:56:45 EST             |
-|                 | Ended          | 2026-12-18 14:56:45 EST             |
+| Run             | Started        | 2026-12-19 11:00:44 EST             |
+|                 | Ended          | 2026-12-19 11:00:44 EST             |
 |                 | Duration       | 1 s                                 |
 |                 | Status         | final                               |
 |                 | Rendered by    | gallery                             |
@@ -563,9 +611,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(bundle, .root), MODEL_PATH)
 |                 | Template       | mm                                  |
 |                 | Subject        | lvef                                |
 |                 | Type           | mixed                               |
-|                 | hvtiRtemplates | 1.7.7                               |
-| Dataset `echo`  | Version file   | echo_20261218.parquet               |
-|                 | Version date   | 2026-12-18                          |
+|                 | hvtiRtemplates | 1.7.8                               |
+| Dataset `echo`  | Version file   | echo_20261219.parquet               |
+|                 | Version date   | 2026-12-19                          |
 |                 | Source file    | echo.rds                            |
 |                 | Rows kept      | 1,180 rows on 300 patients          |
 |                 | WHERE          | none                                |

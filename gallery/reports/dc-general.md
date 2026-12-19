@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:43
+2026-12-19 10:47
 
 Replaces `descriptive/dc.general`.
 
@@ -42,8 +42,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -175,7 +175,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -1027,8 +1027,8 @@ if (length(.vars)) {
 
 | Group           | Item           | Value                     |
 |:----------------|:---------------|:--------------------------|
-| Run             | Started        | 2026-12-18 14:43:15 EST   |
-|                 | Ended          | 2026-12-18 14:43:16 EST   |
+| Run             | Started        | 2026-12-19 10:47:47 EST   |
+|                 | Ended          | 2026-12-19 10:47:47 EST   |
 |                 | Duration       | 0 s                       |
 |                 | Status         | final                     |
 |                 | Rendered by    | gallery                   |
@@ -1037,9 +1037,9 @@ if (length(.vars)) {
 |                 | Template       | dc.general                |
 |                 | Subject        | cohort                    |
 |                 | Type           | eda                       |
-|                 | hvtiRtemplates | 1.7.7                     |
-| Dataset `built` | Version file   | built_20261218.parquet    |
-|                 | Version date   | 2026-12-18                |
+|                 | hvtiRtemplates | 1.7.8                     |
+| Dataset `built` | Version file   | built_20261219.parquet    |
+|                 | Version date   | 2026-12-19                |
 |                 | Source file    | built.rds                 |
 |                 | Rows kept      | 800 rows on 800 patients  |
 |                 | WHERE          | none                      |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:23
 
 Fits an ordinary least-squares balancing score for a continuous
 exposure, such as a nadir hematocrit or a dose: the exposure each
@@ -13,6 +13,11 @@ Patients are then stratified on that expected value, so a within-stratum
 comparison sets patients with a similar expected exposure side by side.
 This is a score for the exposure, not an analysis of an outcome;
 `rm-linear` fits an outcome.
+
+**More.** The package site’s article on the propensity templates says
+what a balancing score for a continuous exposure estimates and what each
+section of this report shows:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
 
 Code
 
@@ -38,8 +43,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 Code
 
@@ -112,6 +117,11 @@ IMPUTATION <- NULL                          # Demo: imputation column, or NULL.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
 
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check
+that these are the patients you meant before reading any model below.
+
 Code
 
 ``` r
@@ -145,7 +155,7 @@ RESPONSE_SCALE <- hvtiRtemplates:::.response_scale(RESPONSE_SCALE)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -166,6 +176,13 @@ if (!is.null(job_data$attrition)) {
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
 ```
+
+## Missing values
+
+Missing values in the exposure, on its modeled scale, and in
+`PREDICTORS`. The fit leaves out a patient missing any of them, so a
+covariate with many missing values shrinks the cohort the score is
+estimated on.
 
 Code
 
@@ -193,6 +210,12 @@ fit <- hvtiRpropensity::bs_continuous(
 )
 ```
 
+## The model’s scale
+
+The scale the exposure is modeled on, from `RESPONSE_SCALE`. When it is
+the log, the score is an expected log exposure, and every coefficient
+below is on that scale.
+
 Code
 
 ``` r
@@ -204,6 +227,11 @@ The model fitted is
 modeled as measured: a coefficient is the expected change in the
 exposure, in its own units, for a unit change in a numeric predictor, or
 against the reference level of a categorical one, the others held fixed.
+
+## The fitted model
+
+Fit status, the coefficients and their covariance. Check that the fit
+converged before reading a coefficient.
 
 Code
 
@@ -254,6 +282,15 @@ knitr::kable(fit$tables$covariance)
 
 Table 5: Covariance matrix of the coefficient estimates
 
+## Strata
+
+Patients in each of the `N_STRATA` strata of the score. The strata are
+cut at ranks of the score, so their sizes are near-equal by
+construction, and a stratum with no patients is left out of the table
+(with fewer patients than strata, say). Read the table as a check of how
+many patients were scored and how they fell into strata, not of exposure
+support or balance within a stratum.
+
 Code
 
 ``` r
@@ -269,6 +306,11 @@ knitr::kable(fit$tables$strata_counts)
 | 5       | 160 |
 
 Table 6: Patients in each stratum
+
+## Handoff
+
+Code only: the saved model, which the jobs downstream read. Nothing to
+read here.
 
 Code
 
@@ -289,8 +331,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:38 EST |
-|  | Ended | 2026-12-18 15:22:38 EST |
+| Run | Started | 2026-12-19 11:23:50 EST |
+|  | Ended | 2026-12-19 11:23:50 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -299,9 +341,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | rm.balancing_continuous |
 |  | Subject | cpbtime |
 |  | Type | balancing |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

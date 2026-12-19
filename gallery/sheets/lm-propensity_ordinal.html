@@ -45,8 +45,14 @@
 <h2>Outline</h2>
 <p>These are the job's own sections, in order. The detail lives in the template: the comments at each <code>EDIT:</code> marker say what to set and why, and <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change">Work a job</a> shows three ways to find them.</p>
 <ol>
-<li><strong>Above the first section</strong>: 9 choices marked <code>EDIT:</code>; reads the study data.</li>
-<li><strong>How well the model fits</strong>: saves <code>lm-propensity_ordinal.rds</code>, which <strong>lm-checkpred</strong> can read.</li>
+<li><strong>Above the first section</strong>: 9 choices marked <code>EDIT:</code>.</li>
+<li><strong>The data</strong>: reads the study data.</li>
+<li><strong>Missing values</strong></li>
+<li><strong>The fitted model</strong></li>
+<li><strong>Standardized differences</strong></li>
+<li><strong>Group counts</strong></li>
+<li><strong>How well the model fits</strong></li>
+<li><strong>Handoff</strong>: saves <code>lm-propensity_ordinal.rds</code>, which <strong>lm-checkpred</strong> can read.</li>
 </ol>
 <h2>Run it</h2>
 <p><strong>Render a draft as you go.</strong> <code>render_job(job)</code> runs the whole job in a clean R session and writes the report beside it. Render early and often: while any <code>EDIT:</code> marker is left, the report opens with a DRAFT banner listing them, and its numbers are not a result. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#render-as-you-go">Work a job</a> explains why to render rather than run chunks by hand.</p>
@@ -55,7 +61,7 @@
 <ul>
 <li><strong>lm-checkpred</strong> can read what this job saves; its choices marked <code>EDIT:</code> name the file and its set. Add it with <code>add_job(&quot;lm.checkpred&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 </ul>
-<footer>Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18. The template holds the details; this sheet is its outline.</footer>
+<footer>Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19. The template holds the details; this sheet is its outline.</footer>
 </main>
 </body>
 </html>

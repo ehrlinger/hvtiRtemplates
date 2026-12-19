@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:24
+2026-12-19 11:25
 
 Explains the `vt-survival_fit` job in this set: which patients the twins
 say repair suits, stratified by the echo-phenotype clusters.
@@ -21,6 +21,12 @@ A `vt-survival_explain` job never grows a forest. It reads `vt.rds`, so
 every figure describes exactly the forests the fit job judged. The
 difference is a model estimate for each patient, not an observed
 outcome.
+
+**More.** The package site’s article on virtual twins steps through
+twins, the RMST difference and eligibility on a worked example, and says
+what each section of this report shows, including how to read the betas
+and the strata:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
 
 This template is **in flight**, with `vt-survival_fit`.
 
@@ -74,7 +80,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -319,7 +325,7 @@ if (!nrow(.cp)) {
 }
 ```
 
-![](assets/8bb356410a1367cd27f07fd574b7a469.png)
+![](assets/62e939504eca64f1963b41a84129d901.png)
 
 Figure 5: Each treated patient in distribution: predicted RMST under the
 arm received (own) against under the other arm (twin). On the dashed
@@ -415,7 +421,7 @@ if (!nrow(.dd)) {
 }
 ```
 
-![](assets/b9ee2efe7001f637a09fa26dcca3f6cf.png)
+![](assets/2db3425f743e077a557f54f797afa54b.png)
 
 Figure 6: Each treated patient’s RMST difference against their distance
 to the nearest patient of the other arm (for the isolation forest, their
@@ -584,7 +590,7 @@ if (!is.null(.sa) && nrow(.sa)) {
 }
 ```
 
-![](assets/2ba7311162c8221760d83d863966179a.png)
+![](assets/8d746d3152764a00f589dcf99a10b634.png)
 
 Figure 7: The RMST difference by stratum, one panel per arm received.
 Box: 15th to 85th percentile of the patients in distribution, whiskers
@@ -709,19 +715,19 @@ print(knitr::kable(.betas, digits = 2, row.names = FALSE))
 
 | variable |  beta | lower | upper | unestimable |
 |:---------|------:|------:|------:|------------:|
-| age      |  0.27 |  0.20 |  0.35 |           0 |
+| age      |  0.27 |  0.20 |  0.36 |           0 |
 | female   |  0.06 | -0.01 |  0.13 |           0 |
-| bmi      |  0.00 | -0.07 |  0.08 |           0 |
-| hx_chf   | -0.05 | -0.12 |  0.02 |           0 |
-| hx_dm    |  0.00 | -0.07 |  0.08 |           0 |
+| bmi      |  0.00 | -0.08 |  0.07 |           0 |
+| hx_chf   | -0.05 | -0.13 |  0.02 |           0 |
+| hx_dm    |  0.00 | -0.05 |  0.08 |           0 |
 | nyha_pr  |  0.04 | -0.03 |  0.11 |           0 |
-| lvef     | -0.05 | -0.11 |  0.01 |           0 |
-| creat_pr |  0.00 | -0.07 |  0.07 |           0 |
+| lvef     | -0.05 | -0.12 |  0.01 |           0 |
+| creat_pr |  0.00 | -0.07 |  0.08 |           0 |
 | lvedd    |  0.84 |  0.81 |  0.88 |           0 |
-| lvesd    |  0.86 |  0.83 |  0.89 |           0 |
-| la_diam  |  0.18 |  0.11 |  0.26 |           0 |
-| rvsp     |  0.16 |  0.09 |  0.24 |           0 |
-| e_e      |  0.09 |  0.02 |  0.17 |           0 |
+| lvesd    |  0.86 |  0.82 |  0.89 |           0 |
+| la_diam  |  0.18 |  0.11 |  0.24 |           0 |
+| rvsp     |  0.16 |  0.10 |  0.23 |           0 |
+| e_e      |  0.09 |  0.03 |  0.16 |           0 |
 
 Table 4: Standardized beta for each characteristic. A positive beta: the
 characteristic goes with a higher relative risk of the event by 8 under
@@ -746,7 +752,7 @@ if (!nrow(.bp)) {
 }
 ```
 
-![](assets/68c8c60f5ef2840a21a668ffc7ed05f1.png)
+![](assets/99fd54326cb56ab5fa2a2d9161ae778b.png)
 
 Figure 9: Standardized association of each characteristic with the
 estimated effect, by overlap-weighted regression. A positive beta: the
@@ -944,8 +950,8 @@ publish it as it is, round or group it, or leave it out.
   patients, the one-sample log-rank, and tests each forest against its
   own arm out of bag, as a calibration. It draws the average expected
   curve with the spread of the patients’ predictions and each patient’s
-  curve. The test is in `vt.rds` as `oe`. The design is
-  `dev/specs/2026-11-10-hs-oe-test-and-bands-design.md`.
+  curve. The test is in `vt.rds` as `oe`. The method article’s
+  `vt-survival_fit` section says what it can and cannot show.
 - **The standardized betas** are one-at-a-time, overlap-weighted
   associations with the estimated effect. They say which characteristics
   the twins’ effect tracks, not which cause it. A positive beta: the
@@ -958,9 +964,9 @@ publish it as it is, round or group it, or leave it out.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:24:24 EST |
-|  | Ended | 2026-12-18 15:24:30 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-19 11:25:26 EST |
+|  | Ended | 2026-12-19 11:25:31 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -969,9 +975,9 @@ publish it as it is, round or group it, or leave it out.
 |  | Template | vt.survival_explain |
 |  | Subject | reint |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -979,7 +985,7 @@ publish it as it is, round or group it, or leave it out.
 |  | Manifest | current |
 | Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered not recorded |
 |  | Handoff | `eligible-vt/elig.rds` (eligibility), rendered not recorded |
-|  | Handoff | `reint-vt/vt.rds` (twins), rendered 2026-12-18 15:24:07 -0500, data built_20261218.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-18 15:22:55 -0500, data built_20261218.parquet |
+|  | Handoff | `reint-vt/vt.rds` (twins), rendered 2026-12-19 11:25:11 -0500, data built_20261219.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-19 11:24:05 -0500, data built_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiPlotR 2.8.29, hvtiRpropensity 1.0.0, hvtiRutilities 1.5.33, ggplot2 4.0.3 |

@@ -2210,7 +2210,13 @@ vertical-align: -.125em;
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#how-well-the-model-fits" id="toc-how-well-the-model-fits" class="nav-link active" data-scroll-target="#how-well-the-model-fits">How well the model fits</a></li>
+  <li><a href="#the-data" id="toc-the-data" class="nav-link active" data-scroll-target="#the-data">The data</a></li>
+  <li><a href="#missing-values" id="toc-missing-values" class="nav-link" data-scroll-target="#missing-values">Missing values</a></li>
+  <li><a href="#the-fitted-model" id="toc-the-fitted-model" class="nav-link" data-scroll-target="#the-fitted-model">The fitted model</a></li>
+  <li><a href="#standardized-differences" id="toc-standardized-differences" class="nav-link" data-scroll-target="#standardized-differences">Standardized differences</a></li>
+  <li><a href="#group-counts" id="toc-group-counts" class="nav-link" data-scroll-target="#group-counts">Group counts</a></li>
+  <li><a href="#how-well-the-model-fits" id="toc-how-well-the-model-fits" class="nav-link" data-scroll-target="#how-well-the-model-fits">How well the model fits</a></li>
+  <li><a href="#handoff" id="toc-handoff" class="nav-link" data-scroll-target="#handoff">Handoff</a></li>
   <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link" data-scroll-target="#about-this-run">About this run</a></li>
   </ul>
 </nav>
@@ -2232,7 +2238,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-18 14:56</p>
+      <p class="date">2026-12-19 11:00</p>
     </div>
   </div>
   
@@ -2244,9 +2250,10 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: lm.propensity_nominal 1.7.7 sha256:6331799d5f13e155eccf0a5f89a48d351059c952a75732c5a432b3ba60bdbb66 -->
+<!-- hvtiRtemplates: lm.propensity_nominal 1.7.8 sha256:72b50985bd35a10a0b8e23b45aadd47ac82bd9f1ca5a77c772f76b1db604ec3f -->
 <!-- hvtiRtemplates-install: unknown -->
 <p>Fits a generalized-logit propensity model for a nominal treatment with an explicit reference level.</p>
+<p><strong>More.</strong> The package site’s article on the propensity templates says what the score for a treatment with more than two levels estimates and what each section of this report shows: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html</a></p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>SUBJECT <span class="ot">&lt;-</span> <span class="st">&quot;valvetype&quot;</span></span>
@@ -2275,7 +2282,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>built</code> <code>built_20261218.parquet</code>, dated 2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
+<p><strong>final</strong> · data <code>built</code> <code>built_20261219.parquet</code>, dated 2026-12-19 · rendered by gallery on gallery · hvtiRtemplates 1.7.8</p>
 </div>
 </div>
 </div>
@@ -2346,6 +2353,9 @@ vertical-align: -.125em;
 <span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(IMPUTATION)) KEY <span class="ot">&lt;-</span> <span class="fu">unique</span>(<span class="fu">c</span>(KEY, IMPUTATION))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+<section id="the-data" class="level2">
+<h2 class="anchored" data-anchor-id="the-data">The data</h2>
+<p>The data read, and with <code>ANALYSIS_SET</code> its exclusions in order. Check that these are the patients you meant before reading any model below.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2388,7 +2398,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>built</code> (built_20261218.parquet)</td>
+<td style="text-align: left;">dataset <code>built</code> (built_20261219.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2425,6 +2435,10 @@ Table 1: The data this job read
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  ), <span class="at">envir =</span> <span class="fu">environment</span>(), <span class="at">quiet =</span> <span class="cn">TRUE</span>), <span class="at">sep =</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
+</section>
+<section id="missing-values" class="level2">
+<h2 class="anchored" data-anchor-id="missing-values">Missing values</h2>
+<p>Missing values in the treatment and the model’s covariates. The fit leaves out a patient missing any of them, so a covariate with many missing values shrinks the cohort the score is estimated on.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2473,6 +2487,10 @@ Table 2: Missing values in the model’s variables
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+</section>
+<section id="the-fitted-model" class="level2">
+<h2 class="anchored" data-anchor-id="the-fitted-model">The fitted model</h2>
+<p>Fit status, the coefficients and their covariance. Check that the fit converged before reading a coefficient.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3052,6 +3070,10 @@ Table 5: Covariance matrix of the coefficient estimates
 </figure>
 </div>
 </div>
+</section>
+<section id="standardized-differences" class="level2">
+<h2 class="anchored" data-anchor-id="standardized-differences">Standardized differences</h2>
+<p>One row per covariate and level, each level against the reference level. These are the imbalance between the levels before any adjustment.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3154,6 +3176,10 @@ Table 6: Standardized mean differences, each treatment level against the refere
 </figure>
 </div>
 </div>
+</section>
+<section id="group-counts" class="level2">
+<h2 class="anchored" data-anchor-id="group-counts">Group counts</h2>
+<p>Patients in each level. A small level gives the model little to estimate from.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3193,6 +3219,7 @@ Table 7: Patients in each group
 </figure>
 </div>
 </div>
+</section>
 <section id="how-well-the-model-fits" class="level2">
 <h2 class="anchored" data-anchor-id="how-well-the-model-fits">How well the model fits</h2>
 <p>These are the tables SAS <code>PROC LOGISTIC</code> printed for a fit, the ones an analyst reads before trusting the coefficients above. With imputed data each appears once per imputation, and the global and Type 3 Wald tests add a <code>pooled</code> row: an F test that combines the imputations (<code>df_den</code> is its denominator degrees of freedom), which is the test to quote.</p>
@@ -3381,6 +3408,10 @@ Table 10: Type 3 tests, one per effect
 </figure>
 </div>
 </div>
+</section>
+<section id="handoff" class="level2">
+<h2 class="anchored" data-anchor-id="handoff">Handoff</h2>
+<p>Code only: the saved model, which the jobs downstream read. Nothing to read here.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3411,12 +3442,12 @@ Table 10: Type 3 tests, one per effect
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-18 14:56:35 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:33 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-18 14:56:35 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:34 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3461,17 +3492,17 @@ Table 10: Type 3 tests, one per effect
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.7</td>
+<td style="text-align: left;">1.7.8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261218.parquet</td>
+<td style="text-align: left;">built_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-18</td>
+<td style="text-align: left;">2026-12-19</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3511,7 +3542,7 @@ Table 10: Type 3 tests, one per effect
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"lm.propensity_nominal.valvetype.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:35","job":"lm.propensity_nominal.valvetype.propensity","rendered":"2026-12-18T19:56:35Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"1.0.0","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nnet","version":"7.3.21","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"training","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"valvetype","type":"propensity","analysis":{"treatment":{"variable":"valve_type","accepted_levels":["mechanical","bioprosthetic","homograft"],"observed_levels":["mechanical","bioprosthetic","homograft"],"reference_level":"mechanical"},"model":{"formula":"valve_type ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"nominal","method":"nominal-logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"source_sha256":"a098af9efdf88f167646d42fcaa7b580dd8b9197ca8908171d6c155206b63b30","run":{"start":"2026-12-18T14:56:35-0500","end":"2026-12-18T14:56:35-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"lm.propensity_nominal.valvetype.propensity.qmd","template":"lm.propensity_nominal","prefix":"lm","qualifier":"propensity_nominal","subject":"valvetype","type":"propensity","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRpropensity":"1.0.0","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"lm.propensity_nominal","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:35"}},"source":"30_analyses/lm.propensity_nominal.valvetype.propensity.qmd",".hvti_render_id":"2bfe7b2a7105f2a3cce07af6b1bc5eab57d9b835b022a664fcc008e87aa8dd5c",".hvti_source_sha256":"a098af9efdf88f167646d42fcaa7b580dd8b9197ca8908171d6c155206b63b30"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af","method":"lm.propensity_nominal.valvetype.propensity","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:34","job":"lm.propensity_nominal.valvetype.propensity","rendered":"2026-12-19T16:00:34Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRpropensity","version":"1.0.0","source":"github","sha":"3f0be03517dfe1a56d7f939c1a7bb5cd2991a8cc"},{"package":"hvtiRtemplates","version":"1.7.8","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":"github","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nnet","version":"7.3.21","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261219.parquet","role":"training","bytes":75792,"mtime":"2026-12-19T15:45:11Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[],"subject":"valvetype","type":"propensity","analysis":{"treatment":{"variable":"valve_type","accepted_levels":["mechanical","bioprosthetic","homograft"],"observed_levels":["mechanical","bioprosthetic","homograft"],"reference_level":"mechanical"},"model":{"formula":"valve_type ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"nominal","method":"nominal-logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"source_sha256":"cf4a700be8b6c0898fd1ebb7a4c0934f9839894efed8aed5d4a98de0c699fea6","run":{"start":"2026-12-19T11:00:33-0500","end":"2026-12-19T11:00:34-0500","time_zone":"EST","duration_seconds":0.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"lm.propensity_nominal.valvetype.propensity.qmd","template":"lm.propensity_nominal","prefix":"lm","qualifier":"propensity_nominal","subject":"valvetype","type":"propensity","hvtiRtemplates":"1.7.8"},"datasets":[{"name":"built","version_file":"built_20261219.parquet","registered":"2026-12-19","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRpropensity":"1.0.0","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.8","sha":null,"method":"lm.propensity_nominal","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:33"}},"source":"30_analyses/lm.propensity_nominal.valvetype.propensity.qmd",".hvti_render_id":"babea18a2052250eac96f8f98535c5d137e5b22aebfdfb3ae8457441f2c3536a",".hvti_source_sha256":"cf4a700be8b6c0898fd1ebb7a4c0934f9839894efed8aed5d4a98de0c699fea6"}</script>
 </section>
 
 </main>

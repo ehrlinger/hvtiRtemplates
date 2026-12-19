@@ -4,15 +4,15 @@
 
 Published
 
-2026-12-18 15:23
+2026-12-19 11:24
 
 This job asks which of the reported clusters the data fix and which they
 leave open. The forest behind SID clustering makes random choices, so
 the clusters a `sid-clusters` job reports are one draw from the method.
 This job grows the SID forest again `REPEATS` times on the same patients
 and the same imputed values, changing only the random seed, clusters
-exactly as `sid-clusters` does (PAM, or the hierarchical cut when it ran
-that), and compares every refit with the reported solution.
+exactly as `sid-clusters` does, and compares every refit with the
+reported solution.
 
 It reports agreement (adjusted Rand index), how often each reported
 group is found again and how much it overlaps (Jaccard index), where a
@@ -24,14 +24,20 @@ group across the refits. When `sid-clusters` matched its clusters to a
 measured against the reference’s groups, beside this rerun’s own. With
 `DROP_VARS` set it repeats the refits without the named clustering
 variables, the check a reviewer asks for when a variable might build the
-groups it is then used to describe.
+groups it is then used to describe. Four more checks are optional and
+off by default: another grouping of the clusters at K (`ALT_COLLAPSE`)
+or at another K (`ALT_K`), measured on the same refits; refits with
+inputs indexed to body size adjusted for it (`SIZE_FREE_N`); and refits
+on new imputations (`IMPUTE_N`).
 
-**What this does not cover.** The patients are not resampled and the
+**What this does not cover.** By default the patients are not resampled,
+though each tree still samples them anew with each seed, and the
 imputation is not repeated: this is the method’s own randomness only. A
 group that comes back across many seeds is fixed by the data, not the
-draw; one that comes and goes depends on the forest’s randomness. A
-bootstrap of patients is the next layer, and analyst choices (K, the
-variables, the imputation) are covered by sensitivity analyses.
+draw; one that comes and goes depends on the forest’s randomness.
+`BOOT_REPEATS` adds subsamples of patients, drawn without replacement,
+and `IMPUTE_N` adds refits on new imputations. Other analyst choices (K
+and the variables) are covered by sensitivity analyses.
 
 **More.** The package site’s article on SID clustering says how to read
 the adjusted Rand index, each group’s Jaccard index, the co-association
@@ -81,7 +87,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -127,6 +133,64 @@ BOOT_REPEATS <- 0
 # replacement: a patient drawn twice would share every leaf with its copy, and
 # the clusters would look more stable than they are.
 BOOT_FRACTION <- 0.8
+
+# Demo: optionally, an alternative grouping of the clusters at K, measured
+# beside the reported groups on the same refits and subsamples: a named list
+# with one entry per group, naming the letters it joins, such as
+#   ALT_COLLAPSE <- list(`C+E` = c("C", "E"), `D+F+G` = c("D", "F", "G"))
+# Letters not named stay as they are. No refit is grown again. NULL measures none.
+ALT_COLLAPSE <- NULL
+
+# Demo: optionally, groupings of the clusters at another K, ALT_K_K, each
+# measured on the same refits and subsamples as ALT_COLLAPSE is at K: a named
+# list of groupings, each written as ALT_COLLAPSE is, such as
+#   ALT_K <- list(proposed = list(`E+I` = c("E", "I"), `D+F+G` = c("D", "F", "G")))
+# No refit is grown again. NULL measures none.
+ALT_K <- NULL
+
+# Demo: the K at which ALT_K's groupings are measured, one of the K
+# sid-clusters drew. Used only when ALT_K is set.
+ALT_K_K <- NULL
+
+# Demo: optionally, the number of size-adjusted refits. The first SIZE_FREE_N
+# refit seeds are grown again with each SIZE_FREE_VARS input replaced by its
+# residual from a linear fit of log(x) on log(SIZE_VAR), so each has a twin
+# among the refits that differs only in that adjustment. It removes a straight-
+# line association on the log scale from those inputs, not every trace of size:
+# read the result as sensitivity to the adjustment. Use it when inputs indexed
+# to body size might build a group of small or large patients. Each costs
+# about as much as a refit, and
+# SIZE_FREE_N cannot exceed REPEATS. 0 runs none. After changing SIZE_VAR or
+# SIZE_FREE_VARS, set REFIT <- TRUE, as for DROP_VARS.
+SIZE_FREE_N <- 0
+
+# Demo: the body-size column the size-adjusted refits regress on, such as body
+# surface area at the measurement. It must be finite, positive for every
+# patient and not constant, and need not be a clustering variable.
+SIZE_VAR <- NULL
+
+# Demo: the clustering variables to adjust for size, such as the measurements the
+# build indexed to body size. Each must be numeric and never negative; a zero
+# (a defect that is absent) stays below every positive value, keeping its order.
+SIZE_FREE_VARS <- NULL
+
+# Demo: the K at which the size-adjusted refits are measured, one of the K
+# sid-clusters drew, such as the K where a group of small patients splits off.
+# NULL measures them at K.
+SIZE_FREE_K <- NULL
+
+# Demo: optionally, the number of refits grown on new imputations. Draw j fills
+# the missing values again with sid-fit's own imputation call, M times as
+# sid-fit does, changing only the seed, and is grown with the j-th refit seed.
+# Each is compared with its twin, the refit from the same seed on sid-fit's
+# imputations, so the pair differs only in the imputed values. A draw costs M
+# imputations and one refit. At most REPEATS / 2; 0 runs none.
+IMPUTE_N <- 0
+
+# Demo: where the new imputations' seeds start. Draw j's imputation m is seeded
+# IMPUTE_SEED_OFFSET + (j - 1) * M + m. The render stops if any of them is one
+# of sid-fit's own imputation seeds.
+IMPUTE_SEED_OFFSET <- 5000
 
 # Demo: the co-association band counted as ambiguous: a pair of patients
 # clustered together in more than the first share of refits and fewer than the
@@ -309,13 +373,13 @@ cat("Patients:", length(.ids), " K:", K, " Reported groups:", toString(sort(uniq
 
 ## The data the refits use
 
-The refits must see exactly the values the reported forest saw. The rows
-are rebuilt from sid-fit’s recorded selection and matched to its
-patients by ID digest, and the missing values are filled from sid-fit’s
-imputations, read from its caches, never imputed again. With `M > 1`,
-sid-fit’s distance is the average of M forests, one per imputation, and
-every refit rebuilds it the same way on the same M completed datasets,
-so the refits vary the forests’ seeds alone.
+The refits must see exactly the values the reported forest saw:
+sid-fit’s patients, matched by ID digest, with the missing values filled
+from sid-fit’s own imputations, never imputed again. With `M > 1` every
+refit grows one forest on each of the M completed datasets, takes each
+forest’s distance matrix and averages the M matrices before clustering;
+no forest is averaged. The refits vary the forests’ seeds alone. The job
+stops if the data changed.
 
 Code
 
@@ -437,16 +501,101 @@ if (!is.null(DROP_VARS)) {
   if (length(.bad)) stop("DROP_VARS names variable(s) sid-fit did not cluster on: ", toString(.bad), call. = FALSE)
   if (length(setdiff(sid$vars, DROP_VARS)) < 2L) stop("DROP_VARS leaves fewer than two variables.", call. = FALSE)
 }
+# The optional checks below are read only after the refits, so their choices are checked here, before any forest
+# grows: a mistyped letter would otherwise stop the render hours in.
+.whole <- function(v, lo = 0) is.numeric(v) && length(v) == 1L && !is.na(v) && v >= lo && v == trunc(v)
+if (!.whole(REPEATS, 2)) stop("REPEATS must be a whole number, 2 or more.", call. = FALSE)
+# A grouping of the letters at one K, written as ALT_COLLAPSE is: named groups, each letter in at most one.
+.check_grouping <- function(gp, at, what) {
+  if (!is.list(gp) || !length(gp) || is.null(names(gp)) || any(!nzchar(names(gp))) || anyDuplicated(names(gp))) {
+    stop(what, " must be a list of groups, each with its own name.", call. = FALSE)
+  }
+  .bad <- setdiff(unlist(gp), at)
+  if (length(.bad)) stop(what, " names letters that are not clusters at that K: ", toString(.bad), call. = FALSE)
+  if (anyDuplicated(unlist(gp))) stop(what, " puts a letter in two groups.", call. = FALSE)
+  # A group named as a letter left on its own would merge with that letter's patients.
+  .clash <- intersect(names(gp), setdiff(at, unlist(gp)))
+  if (length(.clash)) stop(what, " names a group after a letter it leaves alone: ", toString(.clash), call. = FALSE)
+}
+.letters_k <- function(k) unique(unname(sid_cl$letters[[paste0("pm", k)]]))
+if (!is.null(ALT_COLLAPSE)) .check_grouping(ALT_COLLAPSE, unique(as.character(ref_letter)), "ALT_COLLAPSE")
+if (!is.null(ALT_K)) {
+  if (!.whole(ALT_K_K) || !ALT_K_K %in% .k_range) {
+    stop("ALT_K_K must be one of the K sid-clusters drew: ", toString(.k_range), ".", call. = FALSE)
+  }
+  if (!is.list(ALT_K) || is.null(names(ALT_K)) || any(!nzchar(names(ALT_K))) || anyDuplicated(names(ALT_K))) {
+    stop("ALT_K must be a list of groupings, each with its own name.", call. = FALSE)
+  }
+  for (.nm in names(ALT_K)) .check_grouping(ALT_K[[.nm]], .letters_k(ALT_K_K), paste0("ALT_K grouping '", .nm, "'"))
+}
+if (!.whole(SIZE_FREE_N)) stop("SIZE_FREE_N must be 0 or a whole number.", call. = FALSE)
+size_free_k <- if (is.null(SIZE_FREE_K)) K else SIZE_FREE_K
+if (SIZE_FREE_N > 0) {
+  if (SIZE_FREE_N > REPEATS) stop("SIZE_FREE_N cannot exceed REPEATS: each size-adjusted refit needs its twin.", call. = FALSE)
+  if (!.whole(size_free_k) || !size_free_k %in% .k_range) {
+    stop("SIZE_FREE_K must be NULL or one of the K sid-clusters drew: ", toString(.k_range), ".", call. = FALSE)
+  }
+  if (!is.character(SIZE_VAR) || length(SIZE_VAR) != 1L) stop("SIZE_FREE_N > 0 needs SIZE_VAR, one column name.", call. = FALSE)
+  SIZE_VAR <- tolower(SIZE_VAR)
+  .size <- cohort[[SIZE_VAR]]
+  if (!is.numeric(.size) || !all(is.finite(.size)) || any(.size <= 0)) {
+    stop("SIZE_VAR must name a numeric cohort column, finite and positive for every patient: ", SIZE_VAR, call. = FALSE)
+  }
+  # A constant size leaves nothing to regress on, and its eta-squared would be 0/0.
+  if (!(stats::var(log(.size)) > 0)) stop("SIZE_VAR does not vary across the patients: ", SIZE_VAR, call. = FALSE)
+  if (!is.character(SIZE_FREE_VARS) || !length(SIZE_FREE_VARS)) {
+    stop("SIZE_FREE_N > 0 needs SIZE_FREE_VARS, the clustering variables to adjust for size.", call. = FALSE)
+  }
+  SIZE_FREE_VARS <- tolower(SIZE_FREE_VARS)
+  .bad <- setdiff(SIZE_FREE_VARS, sid$vars)
+  if (length(.bad)) stop("SIZE_FREE_VARS names variable(s) sid-fit did not cluster on: ", toString(.bad), call. = FALSE)
+  .bad <- SIZE_FREE_VARS[!vapply(SIZE_FREE_VARS, function(v) {
+    is.numeric(x[[v]]) && all(x[[v]] >= 0, na.rm = TRUE) && sum(x[[v]] > 0, na.rm = TRUE) >= 3L
+  }, logical(1))]
+  if (length(.bad)) {
+    stop("SIZE_FREE_VARS must be numeric, never negative, with at least three positive values: ", toString(.bad),
+         call. = FALSE)
+  }
+}
+if (!.whole(IMPUTE_N)) stop("IMPUTE_N must be 0 or a whole number.", call. = FALSE)
+if (IMPUTE_N > 0) {
+  if (2L * IMPUTE_N > REPEATS) {
+    stop("IMPUTE_N can be at most REPEATS / 2: each draw needs its twin and a second refit for the seed-only ",
+         "comparison.", call. = FALSE)
+  }
+  if (!anyNA(x)) stop("sid-fit imputed nothing, so there is nothing to redraw. Set IMPUTE_N <- 0.", call. = FALSE)
+  if (!identical(.s$impute, "mice") && !identical(.s$impute, "forest")) {
+    stop("IMPUTE_N redraws sid-fit's imputation, which must be \"mice\" or \"forest\"; sid.rds records ",
+         if (is.null(.s$impute)) "none" else .s$impute, ".", call. = FALSE)
+  }
+  if (identical(.s$impute, "mice") && is.null(.s$mice_maxit)) {
+    stop("sid.rds records no MICE_MAXIT, so its mice call cannot be repeated. Render sid-fit again.", call. = FALSE)
+  }
+  # .whole() alone accepts Inf, and an offset near the top of R's integers overflows to NA on the first seed.
+  if (!.whole(IMPUTE_SEED_OFFSET) || !is.finite(IMPUTE_SEED_OFFSET)) {
+    stop("IMPUTE_SEED_OFFSET must be a whole number, 0 or more.", call. = FALSE)
+  }
+  if (IMPUTE_SEED_OFFSET + IMPUTE_N * M > .Machine$integer.max) {
+    stop("IMPUTE_SEED_OFFSET puts the new imputations' seeds past R's largest integer, ", .Machine$integer.max,
+         ". Lower it.", call. = FALSE)
+  }
+  # Draw j's imputation m, as sid-fit seeds its imputation m SEED + m - 1.
+  imp_seeds <- matrix(as.integer(IMPUTE_SEED_OFFSET) + seq_len(IMPUTE_N * M), IMPUTE_N, M, byrow = TRUE)
+  .clash <- intersect(imp_seeds, .s$seed + seq_len(M) - 1L)
+  if (length(.clash)) {
+    stop("The new imputations' seeds include sid-fit's own imputation seed(s) ", toString(.clash),
+         ". Move IMPUTE_SEED_OFFSET.", call. = FALSE)
+  }
+}
 ```
 
 ## The refits
 
-Each refit grows sid-fit’s M forests again, one per completed dataset,
-with sid-fit’s settings and new seeds, averages their distances as
-sid-fit does, then clusters at every K that sid-clusters drew, by the
-method it used. Only the cluster labels are cached, one file per refit,
-so an interrupted run resumes where it stopped and raising `REPEATS`
-later reuses the refits already made.
+Each refit grows sid-fit’s forests again with sid-fit’s settings and new
+seeds, then clusters at every K that sid-clusters drew, by the method it
+used. Only the cluster labels are cached, one file per refit, so an
+interrupted run resumes where it stopped and raising `REPEATS` later
+reuses the refits already made.
 
 Code
 
@@ -684,13 +833,25 @@ hvtiRtemplates:::.save_exhibit(list(refits = REPEATS, ari_median = stats::median
 } else {
   ""
 }
+# The size-adjusted refits and new imputations are named too, when they ran, for the same reason.
+.extra_methods <- paste0(
+  if (SIZE_FREE_N > 0) {
+    sprintf(paste(" Sensitivity to adjustment for body size was assessed by growing %d refits again with %d inputs",
+                  "replaced by their residuals from a linear regression of their logarithm on the logarithm of %s, each",
+                  "compared with the refit from the same seed."), SIZE_FREE_N, length(SIZE_FREE_VARS), SIZE_VAR)
+  },
+  if (IMPUTE_N > 0) {
+    sprintf(paste(" Stability to the imputation was assessed by growing %d refits on new imputations, made as the",
+                  "original ones were but from new seeds, each compared with the refit from the same seed."), IMPUTE_N)
+  }
+)
 hvtiRtemplates:::.methods_text(paste0(sprintf(
   paste("Stability was assessed by growing the clustering forests again %d times with new seeds, holding the data,",
         "imputations and settings fixed, and clustering each refit the same way. Each refit's clusters took the",
         "letter of the reported cluster they overlapped most; its groups were compared with the reported groups",
         "by the adjusted Rand index and, group by group, by the Jaccard index."),
   REPEATS
-), .boot_methods))
+), .boot_methods, .extra_methods))
 cat("Adjusted Rand index between each refit's groups and the reported groups, median (range) over ",
     REPEATS, " refits: **", stab_q(.a), "**.\n\n", sep = "")
 ```
@@ -851,7 +1012,11 @@ Table 3: Where a group’s patients go in the refits that do not find it
 The share of refits in which each pair of patients is in one cluster at
 K. It needs no labels, so it shows the structure without any matching
 rule. A dark block on the diagonal is a group the refits keep together;
-shading off the diagonal shows which groups exchange patients.
+shading off the diagonal shows which groups exchange patients. PAC, the
+proportion of ambiguous clustering, printed below, is the share of pairs
+whose co-association falls strictly between the two `PAC_BAND` cutoffs;
+with the default band, 10% and 90%, it is low when most pairs are almost
+always together or almost always apart.
 
 Code
 
@@ -1001,7 +1166,60 @@ patients the draw holds (the subset logic of Hennig’s clusterboot), so a
 cluster that holds here comes back from other patients, not only from
 other seeds. Shown when `BOOT_REPEATS` is above 0.
 
+## An alternative grouping
+
+When the co-association suggests the clusters at K could be grouped
+another way than the reported groups, `ALT_COLLAPSE` names that grouping
+and the same refits and patient subsamples are measured against it,
+beside the reported groups. A refit’s clusters are matched to the
+letters first and then grouped, as for the reported groups, so the two
+are measured the same way. No refit is grown again. Shown when
+`ALT_COLLAPSE` is set.
+
 ## Without the dropped variables
+
+## Groupings at another K
+
+Groupings of the clusters at `ALT_K_K`, set by `ALT_K`, measured on the
+same refits and patient subsamples as the alternative grouping at K. A
+refit’s clusters at `ALT_K_K` are matched to the letters first and then
+grouped, so a grouping holds when its clusters trade patients with each
+other and not with the rest. No refit is grown again. Shown when `ALT_K`
+is set.
+
+## Size-adjusted refits
+
+When some inputs are indexed to body size, a group of small or large
+patients may come from the indexing rather than the anatomy. Here the
+first `SIZE_FREE_N` refit seeds are grown again with every input in
+`SIZE_FREE_VARS` replaced by its residual from a linear fit of log(x) on
+log(`SIZE_VAR`), pooled over all patients with no group information.
+Each such refit is compared with its twin, the refit from the same seed
+on the inputs as they are. Clusters at `SIZE_FREE_K` are matched to
+their letters as before.
+
+The adjustment removes only a straight-line association on the log scale
+from the inputs named. Zeros keep their place below the positive values,
+a curved association stays, and the other clustering variables are
+untouched, so body size can still reach the forest. Read the result as
+sensitivity to this adjustment: a cluster that comes back about as well
+adjusted as in its twins does not depend on it, and one that is lost
+depends on it, through body size or through whatever else the adjustment
+changed. The eta-squared is the share of the variance in `SIZE_VAR` that
+the clusters explain. Shown when `SIZE_FREE_N` is above 0.
+
+## Repeated imputation
+
+Every refit above uses sid-fit’s imputations, so none of them measures
+what the imputed values decide. Here `IMPUTE_N` new sets of imputations
+are drawn with sid-fit’s own imputation call, M per draw as sid-fit
+makes them, changing only the seed, and draw j is grown with the j-th
+refit seed. Each is compared with its twin, the refit from the same seed
+on sid-fit’s imputations: the pair differs only in the imputed values.
+The adjusted Rand index between twins measures the imputation alone;
+between two refits on sid-fit’s imputations, the seed alone. If the
+clusters come back about as well on new imputations as in their twins,
+the imputation did not make them. Shown when `IMPUTE_N` is above 0.
 
 ## Save
 
@@ -1022,8 +1240,17 @@ sid_stability_handoff <- hvtiRtemplates:::.attach_handoff_lineage(
        by_k = .by_k,
        reference = if (!is.null(stab_ref)) list(dataset = sid_cl$reference$dataset, assigned = ref_assigned,
                                                 by_refit = stab_ref$by_refit, by_group = stab_ref$by_group),
+       alt_groups = if (!is.null(ALT_COLLAPSE)) list(groups = ALT_COLLAPSE, by_refit = stab_alt$by_refit,
+                                                     by_group = stab_alt$by_group, subsamples = stab_alt_boot$by_group),
+       alt_groups_k = if (!is.null(ALT_K)) list(k = ALT_K_K, groupings = ALT_K, table = .alt_k),
+       size_free = if (SIZE_FREE_N > 0) list(size_var = SIZE_VAR, vars = SIZE_FREE_VARS, k = size_free_k, seeds = sf_seeds,
+                                             table = .sf_out, eta2 = list(reported = .e_ref, twins = .e_tw, size_free = .e_sf)),
+       impute = if (IMPUTE_N > 0) list(method = .s$impute, seeds = imp_seeds, refit_seeds = tw_seeds, moved = .moved,
+                                       logged = .logged, ari_imputation = .ari_imp, ari_seed = .ari_seed, table = .imp_out),
        settings = list(repeats = REPEATS, seed_offset = SEED_OFFSET, boot_repeats = BOOT_REPEATS, track = TRACK, pac_band = PAC_BAND,
-                       pam_on = pam_on, cluster_method = cluster_method)),
+                       pam_on = pam_on, cluster_method = cluster_method, alt_collapse = ALT_COLLAPSE, alt_k = ALT_K,
+                       alt_k_k = ALT_K_K, size_free_n = SIZE_FREE_N, size_var = SIZE_VAR, size_free_vars = SIZE_FREE_VARS,
+                       size_free_k = SIZE_FREE_K, impute_n = IMPUTE_N, impute_seed_offset = IMPUTE_SEED_OFFSET)),
   data = .provenance_data,
   artifacts = .provenance_artifacts,
   cohort = .cohort
@@ -1035,9 +1262,9 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:23:07 EST |
-|  | Ended | 2026-12-18 15:23:46 EST |
-|  | Duration | 40 s |
+| Run | Started | 2026-12-19 11:24:15 EST |
+|  | Ended | 2026-12-19 11:24:53 EST |
+|  | Duration | 38 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1045,15 +1272,15 @@ saveRDS(sid_stability_handoff, set_path("estimates", "sid-stability.rds"))
 |  | Template | sid.stability |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-18 15:22:44 -0500, data built_20261218.parquet |
-|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-18 15:22:55 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-19 11:23:55 -0500, data built_20261219.parquet |
+|  | Handoff | `echo-sid/sid-clusters.rds` (SID clusters), rendered 2026-12-19 11:24:05 -0500, data built_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | cluster 2.1.8.3, randomForestSRC 3.10.0, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

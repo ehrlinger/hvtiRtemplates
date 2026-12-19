@@ -38,7 +38,13 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **The whole job**: 10 choices marked `EDIT:`; reads the study data.
+1.  **Above the first section**: 10 choices marked `EDIT:`.
+2.  **The data**: reads the study data.
+3.  **Missing values**
+4.  **The model's scale**
+5.  **The fitted model**
+6.  **Strata**
+7.  **Handoff**
 
 ## Run it
 
@@ -54,5 +60,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

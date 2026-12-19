@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:00
+2026-12-19 11:04
 
 Explains the forest the `rfc-fit` job in this set saved: which
 predictors drive it, and how.
@@ -79,7 +79,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -375,7 +375,7 @@ Code
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
     `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
 
-![](assets/5367c47f60feef29da2a91198ba2fc0f.png)
+![](assets/a46475e13d80c87aed618c7ddb31566b.png)
 
 Figure 2: Predicted class probability against each selected predictor,
 as observed, one panel per predictor. With two outcome levels it is the
@@ -429,8 +429,8 @@ categorical one.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:59:57 EST |
-|  | Ended | 2026-12-18 15:00:03 EST |
+| Run | Started | 2026-12-19 11:03:56 EST |
+|  | Ended | 2026-12-19 11:04:02 EST |
 |  | Duration | 6 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -439,13 +439,13 @@ categorical one.
 |  | Template | rfc.explain |
 |  | Subject | complication |
 |  | Type | rf |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-18 14:59:41 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `complication-rf/rfc.rds` (forest), rendered 2026-12-19 11:03:41 -0500, data built_20261219.parquet |
 | Reproducibility | Seed | 2026 |
 |  | renv | not active |
 |  | Packages | randomForestSRC 3.10.0, ggRandomForests 4.1.0, hvtiRutilities 1.5.33 |

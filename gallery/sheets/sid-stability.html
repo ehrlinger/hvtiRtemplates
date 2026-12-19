@@ -35,7 +35,7 @@
 <h1>sid-stability: SID clustering: stability</h1>
 <p class="kind">Run sheet</p>
 <h2>What it does</h2>
-<p>Refits the SID forest over many seeds on sid-fit's patients and imputed values, runs PAM as sid-clusters does, and reports agreement with the reported groups, how often each is found, where an unfound group's patients go, co-association and PAC, an optional tracked share, and an optional refit without named variables. <a href="../reports/sid-stability.html">See the report it produces</a> on the gallery's synthetic study.</p>
+<p>Refits the SID forest over many seeds on sid-fit's patients and imputed values, runs PAM as sid-clusters does, and reports agreement with the reported groups, how often each is found, where an unfound group's patients go, co-association and PAC, an optional tracked share, and optional refits without named variables, patient subsamples, other groupings of the clusters, size-free refits and refits on new imputations. <a href="../reports/sid-stability.html">See the report it produces</a> on the gallery's synthetic study.</p>
 <h2>Prerequisites</h2>
 <ul>
 <li><strong>A study.</strong> The job runs inside a study folder set up with <code>_study.yml</code>. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/new-study.html">Start a new study</a> shows how.</li>
@@ -46,7 +46,7 @@
 <h2>Outline</h2>
 <p>These are the job's own sections, in order. The detail lives in the template: the comments at each <code>EDIT:</code> marker say what to set and why, and <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change">Work a job</a> shows three ways to find them.</p>
 <ol>
-<li><strong>Study choices</strong>: 7 choices marked <code>EDIT:</code>.</li>
+<li><strong>Study choices</strong>: 16 choices marked <code>EDIT:</code>.</li>
 <li><strong>The reported solution</strong>: reads what <strong>sid-fit</strong> and <strong>sid-clusters</strong> saved (<code>sid.rds</code>, <code>sid-clusters.rds</code>).</li>
 <li><strong>The data the refits use</strong></li>
 <li><strong>The refits</strong>: a long fit that will not start in an interactive session, from the Render button or from a terminal, so the job runs in the background; fits and caches its results, so a later render reloads them (<code>REFIT &lt;- TRUE</code> recomputes them).</li>
@@ -58,14 +58,18 @@
 <li><strong>The clusters before COLLAPSE</strong></li>
 <li><strong>Across K</strong></li>
 <li><strong>Patient subsamples</strong></li>
+<li><strong>An alternative grouping</strong></li>
 <li><strong>Without the dropped variables</strong></li>
+<li><strong>Groupings at another K</strong></li>
+<li><strong>Size-adjusted refits</strong></li>
+<li><strong>Repeated imputation</strong>: a long fit that will not start in an interactive session, from the Render button or from a terminal, so the job runs in the background; fits and caches its results, so a later render reloads them (<code>REFIT &lt;- TRUE</code> recomputes them).</li>
 <li><strong>Save</strong></li>
 </ol>
 <h2>Run it</h2>
 <p><strong>Run it in the background.</strong> The fit is long, and a fit run chunk by chunk dies with the session. From the study's R console, <code>hvtiRtemplates::run_job(&quot;30_analyses/sid.stability.&lt;subject&gt;.&lt;type&gt;.qmd&quot;)</code> (<code>analyses/</code> in an older study whose folders carry no number) checks the job, then renders it in a background process that outlives the session; add <code>final = TRUE</code> for the final render. <code>hvtiRtemplates::job_status()</code> and <code>hvtiRtemplates::cancel_job()</code>, given the same path, follow it and stop it. Once the fit is cached, its chunks run interactively and load it.</p>
 <p><strong>Render a draft as you go.</strong> <code>render_job(job)</code> runs the whole job in a clean R session and writes the report beside it. Render early and often: while any <code>EDIT:</code> marker is left, the report opens with a DRAFT banner listing them, and its numbers are not a result. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#render-as-you-go">Work a job</a> explains why to render rather than run chunks by hand.</p>
 <p><strong>Then the final.</strong> Once no marker is left, <code>render_job(job, final = TRUE)</code> renders the accepted result. It refuses an open marker, a skipped chunk, <code>stop_here()</code> and unregistered data, and it records the job's provenance beside the report.</p>
-<footer>Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18. The template holds the details; this sheet is its outline.</footer>
+<footer>Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19. The template holds the details; this sheet is its outline.</footer>
 </main>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:57
+2026-12-19 11:01
 
 Gallery job on the synthetic echo series: LV ejection fraction over
 follow-up (iv_echo), six baseline predictors, with five shadow copies of
@@ -82,8 +82,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `echo` `echo_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `echo` `echo_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -299,6 +299,12 @@ FIGURES <- NULL
 
 ## Cohort
 
+The data read, any analysis set’s exclusions, and, with `IMPUTATION`
+left `NULL`, the predictors’ missing values this job filled before the
+fit. Check that the visits and patients are the ones you meant, and how
+many values were filled: boosting fits every row it is given, so a
+filled value is fitted as though it had been measured.
+
 Code
 
 ``` r
@@ -455,7 +461,7 @@ if (length(.fill)) {
 
 | Data                |                                        |
 |:--------------------|:---------------------------------------|
-| Source              | dataset `echo` (echo_20261218.parquet) |
+| Source              | dataset `echo` (echo_20261219.parquet) |
 | Rows read           | 1,180                                  |
 | ID                  | `patient_id`                           |
 | Identifiers dropped | none                                   |
@@ -478,6 +484,11 @@ if (!is.null(job_data$attrition)) {
 ```
 
 ## Fit
+
+Code only: the call to `boostmtree()` and the guards that stop a fit
+that cannot finish, on spline knots, memory and run time. Before the
+real fit, render once as a smoke test, with `M` at 100 or fewer and no
+refits, to check the data and predictors in minutes rather than hours.
 
 Code
 
@@ -582,6 +593,13 @@ number of iterations.
 
 ## Does the fit work?
 
+The fit’s settings and size, then Best M and its error for each response
+component, the error path, the fitted rho, phi and lambda, and observed
+against fitted values over follow-up. Look for an error curve that has
+flattened into a plateau by its right edge, and fitted means that follow
+the observed ones. A Best M near `M` is a concern only when the error is
+still falling there, which the warning below checks.
+
 Code
 
 ``` r
@@ -666,7 +684,7 @@ knitr::kable(fit_summary, col.names = .cols)
 
 |  | Response component | Best M (cross-validated) | Cross-validated error there (standardized) | Plateau (first to last iteration within 1% of the lowest error) | Error where the plateau starts |
 |:---|:---|---:|---:|:---|---:|
-| l2 | lvef | 106 | 0.9086539 | 36 to 200 | 0.9177042 |
+| l2 | lvef | 108 | 0.9069561 | 51 to 189 | 0.9155749 |
 
 Table 3: Cross-validated fit, by response component
 
@@ -730,7 +748,7 @@ save_figure(p_error, "nb-boostmtree_fit-error")
 p_error
 ```
 
-![](assets/e7d15c85c4145edee85a729c3069bffa.png)
+![](assets/118649d6c581154e48daf58c85b86103.png)
 
 Figure 1: Cross-validated error by boosting iteration. The black solid
 line is the error after each iteration, and the black dashed vertical
@@ -747,7 +765,7 @@ save_figure(p_path, "nb-boostmtree_fit-path", height = 8)
 p_path
 ```
 
-![](assets/8075c187f703af55cf8b3ce7213db5db.png)
+![](assets/c204d824b80d458b0b881858d12b99f9.png)
 
 Figure 2: Fitted rho, phi and lambda by boosting iteration, one panel
 per parameter. Each black solid line is the parameter’s fitted value
@@ -764,7 +782,7 @@ save_figure(p_calibration, "nb-boostmtree_fit-calibration")
 p_calibration
 ```
 
-![](assets/4f44fef70b9191de68a2d6541ebc168d.png)
+![](assets/b6297731193cd54d2c8e6a461bad97cb.png)
 
 Figure 3: Observed against fitted values over follow-up, in time bins.
 Each gray horizontal segment spans a time bin at its observed mean, with
@@ -895,9 +913,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:56:50 EST |
-|  | Ended | 2026-12-18 14:57:48 EST |
-|  | Duration | 58 s |
+| Run | Started | 2026-12-19 11:00:49 EST |
+|  | Ended | 2026-12-19 11:01:43 EST |
+|  | Duration | 54 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -905,9 +923,9 @@ saveRDS(nb_fit, set_path("estimates", "nb-boostmtree_fit.rds"))
 |  | Template | nb.boostmtree_fit |
 |  | Subject | lvef |
 |  | Type | boost |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `echo` | Version file | echo_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `echo` | Version file | echo_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | echo.rds |
 |  | Rows kept | 1,180 rows on 300 patients |
 |  | WHERE | none |

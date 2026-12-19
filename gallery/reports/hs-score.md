@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:55
+2026-12-19 10:59
 
 An `hs-score` job scores each **segment** of a start/stop cohort with
 the time-varying model an `hm` job fitted on it. A segment is a stretch
@@ -76,7 +76,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -151,7 +151,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                                |
 |:--------------------|:-----------------------------------------------|
-| Source              | dataset `segments` (segments_20261218.parquet) |
+| Source              | dataset `segments` (segments_20261219.parquet) |
 | Rows read           | 2,014                                          |
 | ID                  | `patient_id`                                   |
 | Identifiers dropped | none                                           |
@@ -293,8 +293,8 @@ saveRDS(hs_art, set_path("estimates", "hs-score.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:55:33 EST |
-|  | Ended | 2026-12-18 14:55:33 EST |
+| Run | Started | 2026-12-19 10:59:33 EST |
+|  | Ended | 2026-12-19 10:59:34 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -303,15 +303,15 @@ saveRDS(hs_art, set_path("estimates", "hs-score.rds"))
 |  | Template | hs.score |
 |  | Subject | dead_segments |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `segments` | Version file | segments_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `segments` | Version file | segments_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | segments.rds |
 |  | Rows kept | 1,823 rows on 725 patients |
 |  | WHERE | `!is.na(creat_pr)` |
 |  | sha256 | bdbfaba0795e |
 |  | Manifest | current |
 | Upstream | Handoff | `dead_segments-hz/hz.rds` (hazard-shape-model), rendered not recorded |
-|  | Handoff | `dead_segments-hz/hm.rds` (hazard-regression-model), rendered 2026-12-18 14:54:38 -0500, data segments_20261218.parquet |
+|  | Handoff | `dead_segments-hz/hm.rds` (hazard-regression-model), rendered 2026-12-19 10:58:42 -0500, data segments_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRutilities 1.5.33 |

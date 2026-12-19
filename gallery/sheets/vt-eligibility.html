@@ -35,7 +35,7 @@
 <h1>vt-eligibility: Virtual twins: eligibility</h1>
 <p class="kind">Run sheet</p>
 <h2>What it does</h2>
-<p>Which patients each arm can speak for, judged by Gower distance, isolation forest or SID distance before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit. <a href="../reports/vt-eligibility.html">See the report it produces</a> on the gallery's synthetic study.</p>
+<p>Which patients each arm can speak for, judged by Gower distance, SID distance, an isolation forest, impute.ood or outpro, combined by a stated rule, before any outcome is read, with figures of the judgment and an eligibility set for vt-survival_fit. <a href="../reports/vt-eligibility.html">See the report it produces</a> on the gallery's synthetic study.</p>
 <h2>Prerequisites</h2>
 <ul>
 <li><strong>A study.</strong> The job runs inside a study folder set up with <code>_study.yml</code>. <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/new-study.html">Start a new study</a> shows how.</li>
@@ -60,7 +60,7 @@
 <ul>
 <li><strong>vt-survival_fit</strong> can read what this job saves; its choices marked <code>EDIT:</code> name the file and its set. Add it with <code>add_job(&quot;vt.survival_fit&quot;, subject = &quot;&lt;subject&gt;&quot;, type = &quot;&lt;type&gt;&quot;)</code>.</li>
 </ul>
-<footer>Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18. The template holds the details; this sheet is its outline.</footer>
+<footer>Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19. The template holds the details; this sheet is its outline.</footer>
 </main>
 </body>
 </html>

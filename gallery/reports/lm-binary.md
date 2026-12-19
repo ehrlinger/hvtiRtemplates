@@ -4,12 +4,18 @@
 
 Published
 
-2026-12-18 14:55
+2026-12-19 10:59
 
 Fits a binary outcome model and preserves the fitted model, predictions,
 and pooled inference. For stacked imputations, coefficients and
 covariance use Rubin pooling while patient predictions are averaged
 across imputations.
+
+**More.** The package site’s article on the regression templates steps
+through a logistic model, its c-statistic and its calibration on a
+worked example, and says what each section of this report shows,
+including how to read the pooled rows and the decile table:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-regression.html>
 
 Code
 
@@ -37,8 +43,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -137,7 +143,7 @@ hvtiRtemplates:::.check_job_columns(d, OUTCOME = OUTCOME, PREDICTORS = PREDICTOR
 
 | Data |  |
 |:---|:---|
-| Source | dataset `built` (built_20261218.parquet) |
+| Source | dataset `built` (built_20261219.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -388,9 +394,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:55:37 EST |
-|  | Ended | 2026-12-18 14:55:38 EST |
-|  | Duration | 1 s |
+| Run | Started | 2026-12-19 10:59:38 EST |
+|  | Ended | 2026-12-19 10:59:38 EST |
+|  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -398,9 +404,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.binary |
 |  | Subject | stroke |
 |  | Type | model |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 572 rows on 572 patients |
 |  | WHERE | `as.integer(format(dt_surg, "%Y")) < 2015` |

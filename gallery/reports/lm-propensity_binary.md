@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:55
+2026-12-19 10:59
 
 Fits a binary-treatment propensity model, including pooled inference for
 stacked imputations and the scored columns used by matching and
@@ -36,6 +36,12 @@ The match is a job of its own so it can be read before anything depends
 on it: `cm-match` registers `match_set` only after a draft report has
 been checked.
 
+**More.** The package site’s article on the propensity templates steps
+through the score, its overlap, the caliper match and the standardized
+difference on a worked example, and says what each section of this
+report shows, including how to read the two models’ C-statistics:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
+
 Code
 
 ``` r
@@ -62,8 +68,8 @@ set_path <- .job$set_path
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 Code
 
@@ -137,8 +143,8 @@ IMPUTATION <- NULL
 BL_SET <- NULL
 # Demo: the saturated model's covariates beyond PREDICTORS. PREDICTORS is the
 # parsimonious model: the variables that predict treatment, usually bl's list.
-# The saturated model adds every other pre-treatment variable that could
-# confound, whether or not it predicts treatment, because a propensity model is
+# The saturated model adds every other pre-treatment variable related to the
+# outcome, whether or not it predicts treatment, because a propensity model is
 # judged by the balance its score buys and not by its coefficients.
 # character() fits the parsimonious model alone.
 SATURATED <- character()
@@ -152,6 +158,11 @@ SCORE_MODEL <- "parsimonious"
 # Stacked imputations repeat each patient once per imputation.
 if (!is.null(IMPUTATION)) KEY <- unique(c(KEY, IMPUTATION))
 ```
+
+## The data
+
+The data read, and with `ANALYSIS_SET` its exclusions in order. Check
+that these are the patients you meant before reading any model below.
 
 Code
 
@@ -182,7 +193,7 @@ hvtiRtemplates:::.check_job_columns(d, TREATMENT = TREATMENT, PREDICTORS = PREDI
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -203,6 +214,12 @@ if (!is.null(job_data$attrition)) {
   ), envir = environment(), quiet = TRUE), sep = "\n")
 }
 ```
+
+## Missing values
+
+Missing values in the treatment and the model’s covariates. The fit
+leaves out a patient missing any of them, so a covariate with many
+missing values shrinks the cohort the score is estimated on.
 
 Code
 
@@ -251,19 +268,20 @@ model_formula <- stats::reformulate(.model_covariates[[.fit_model]], response = 
 
 The parsimonious model holds `PREDICTORS`, the variables that predict
 treatment. The saturated model adds `SATURATED`, every other
-pre-treatment variable that could confound. Both are fitted on each
+pre-treatment variable related to the outcome. Both are fitted on each
 imputation, and the table below gives each one’s C-statistic, the share
 of treated and untreated pairs it orders correctly, with the mean over
 imputations, and the patients each fit analyzed. A fit leaves out a
 patient missing any of its covariates, so a `SATURATED` variable with
 missing values leaves the saturated model fewer patients, and the two
-C-statistics then compare cohorts as well as covariates. A C-statistic
-near 0.5 says the groups were comparable before any adjustment; one near
-1 says some patients had no counterpart in the other group, which
-matching will show as patients left unmatched. The saturated model’s
-C-statistic is almost always the higher on the data it was fitted to, so
-the comparison measures how much the added variables tell the groups
-apart, not which model is better.
+C-statistics then compare cohorts as well as covariates. The C-statistic
+measures how well the model tells treated from untreated: near 0.5
+barely, near 1 well. It is not a measure of balance or overlap. Read
+overlap in the score distributions (`lp-mirror`) and balance in the
+standardized differences (`cm-match`, `dc-stddiff`). The saturated
+model’s C-statistic is almost always the higher on the data it was
+fitted to, so the comparison measures how much the added variables tell
+the groups apart, not which model is better.
 
 Code
 
@@ -290,12 +308,24 @@ if (hvtiRtemplates:::.ps_models_differ_in_n(model_c)) {
 }
 ```
 
+## The score model
+
+Which model’s score is saved. With `SCORE_MODEL <- NULL` the draft stops
+here, so the choice is made with both models in hand. Do not choose on
+the C-statistic: a higher one can come from variables that predict
+treatment but not the outcome, which worsen overlap. Choose on the
+pre-treatment confounders each model includes, the patients it scores,
+and the overlap and balance its score gives, and report the C-statistic
+as description only.
+
 Code
 
 ``` r
 if (is.null(.score_model)) {
-  cat("`SCORE_MODEL` is not set, so this draft stops here. Read the C-statistics above, set `SCORE_MODEL` to ",
-      "\"saturated\" or \"parsimonious\", and render again.\n", sep = "")
+  cat("`SCORE_MODEL` is not set, so this draft stops here. Choose between the two models above on the pre-treatment ",
+      "confounders each includes, the patients it scores, and the overlap and balance its score gives; their ",
+      "C-statistics are description, not a criterion. Set `SCORE_MODEL` to \"saturated\" or \"parsimonious\", and ",
+      "render again.\n", sep = "")
   # The argument keeps the source scan from counting this as a stop the job always makes: it stops only while
   # SCORE_MODEL is NULL, and a final render refuses it then.
   hvtiRtemplates::stop_here(envir = environment())
@@ -308,6 +338,13 @@ if (is.null(.score_model)) {
 The score saved for `cm-match`, `lp-mirror` and `cm-cox` is the
 parsimonious model’s, and the tables from here to the end of the report
 describe that model.
+
+## The fitted model
+
+Fit status, coefficients, their covariance, the standardized differences
+between the groups and the patients in each. The standardized
+differences are the imbalance before any adjustment: the ones the match
+or the weights have to remove.
 
 Code
 
@@ -571,6 +608,11 @@ knitr::kable(fit$tables$deciles)
 Table 15: Observed and expected events by decile of predicted
 probability
 
+## Handoff
+
+Code only: the saved model and its scored patients, which the next job
+in the set reads. Nothing to read here.
+
 Code
 
 ``` r
@@ -590,8 +632,8 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:55:58 EST |
-|  | Ended | 2026-12-18 14:55:59 EST |
+| Run | Started | 2026-12-19 10:59:58 EST |
+|  | Ended | 2026-12-19 10:59:59 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -600,9 +642,9 @@ saveRDS(hvtiRtemplates:::.digest_bundle_ids(fit, .root), MODEL_PATH)
 |  | Template | lm.propensity_binary |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:56
+2026-12-19 11:00
 
 Matches each treated patient to one control, or up to `RATIO` controls,
 on the propensity score an `lm-propensity_binary` job saved, adds
@@ -32,6 +32,13 @@ with `DATASET <- "match_set"` and `MATCH <- "match"`, set
 `MATCH_WEIGHT <- "match_wt"` when `RATIO` is above 1. The set also
 carries `pair_id`, the match set each patient belongs to, because the
 outcome model, `cm-cox`, must account for the matching.
+
+**More.** The package site’s article on the propensity templates steps
+through the score, its overlap, the caliper match and the standardized
+difference on a worked example, and says what each section of this
+report shows, including how an unmatched treated patient changes what
+the match estimates:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
 
 Code
 
@@ -66,7 +73,7 @@ set_path <- .job$set_path
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -108,15 +115,20 @@ RATIO <- 1L
 # the seed makes this job's match the same every render.
 SEED <- 20261130
 
-# Demo: the question the weights answer. A 1:1 match estimates the effect on
-# the treated, so "ATT" keeps the weighted and the matched analyses answering
-# the same question. "ATM" gives the matching weights (Li and Greene 2013),
+# Demo: the question the weights answer. "ATT" weights for the effect on the
+# treated, as a 1:1 match does, but ATT weights describe
+# every scored treated patient and the match only the treated patients the caliper kept, so
+# the populations differ when treated patients go unmatched. If every scored treated
+# patient is matched, both target the same treated patients, though the control
+# sets and the estimates can still differ.
+# "ATM" gives the matching weights (Li and Greene 2013),
 # the SAS mt_wt: the weighting analogue of a 1:1 match, which keeps every
 # scored patient where a caliper drops some. Choose it for the weighted
 # analysis the matched one is set beside. "ATO" gives overlap weights, which
-# describe the patients either treatment could have gone to. "ATE" asks what
-# the effect would be had every patient been treated (its weights are
-# stabilized); choose it only when that is the question the study asks.
+# describe the patients either treatment could have gone to. "ATC" asks for
+# the effect on the controls. "ATE" asks for the effect in every scored
+# patient, treated and control (its weights are stabilized); choose it only
+# when that is the question the study asks.
 ESTIMAND <- "ATT"
 
 # Demo: NULL, or a number below 0.5, such as 0.01. Trimming caps the most
@@ -163,6 +175,12 @@ if (!is.null(TRIM) && !(is.numeric(TRIM) && length(TRIM) == 1L && TRIM > 0 && TR
 if (!is.logical(REGISTER) || length(REGISTER) != 1L || is.na(REGISTER)) stop("REGISTER must be TRUE or FALSE.", call. = FALSE)
 ```
 
+## The data
+
+The data the propensity job read, read again and checked against the
+saved model’s rows, patients and IDs, so the match is made on the cohort
+the score came from.
+
 Code
 
 ``` r
@@ -204,7 +222,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `study` (built_20261218.parquet) |
+| Source              | dataset `study` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -262,6 +280,14 @@ if (.n_extreme > 0) {
 # is checked for balance on.
 .predictors <- all.vars(stats::delete.response(stats::terms(.meta$formula)))
 ```
+
+## The match
+
+Treated patients matched and unmatched, patients left out for having no
+score, the caliper and its scale, the seed, and the weights’ estimand
+and how many were trimmed; with `RATIO` above 1, the sets left short of
+it. Read the unmatched treated patients first: each one left out changes
+whom the match describes. Then read the caliper in score units.
 
 Code
 
@@ -360,6 +386,13 @@ knitr::kable(match_counts, col.names = c("", ""))
 Table 2: The match: treated patients matched and unmatched, the caliper
 and the seed
 
+## Balance
+
+Standardized differences of the propensity model’s terms before matching
+and in the matched set, weighted by `match_wt` when `RATIO` is above 1.
+Look for differences that fall in the matched set; one that stays large
+is a covariate the match did not balance.
+
 Code
 
 ``` r
@@ -381,6 +414,12 @@ knitr::kable(.bal, digits = 3, col.names = c("Variable", "Before", "Matched"))
 
 Table 3: Standardized differences before and after matching, weighted by
 match_wt when RATIO \> 1. The full table is dc-stddiff’s
+
+## The written set
+
+The SHA-256 of `match_set.rds`, or why this draft cannot serve as the
+review. Registration later checks this hash, so the set registered is
+the set this report describes.
 
 Code
 
@@ -412,7 +451,13 @@ if (.unreviewable) {
 ```
 
 The matched set was written with SHA-256
-1fa4ad0cd123a98bb2c440742e9c1563abfbae6bdad6c9aea4ed36c21ac5809b.
+80b496344bd2de6888ef5b3a52ef1e00d8948fd2ec7ba1b7b1021f44822b88a6.
+
+## Registration
+
+What was registered as `match_set`, or that nothing was. Register only
+after reading this report as a draft: the jobs downstream treat a
+registered set as one someone checked.
 
 Code
 
@@ -441,8 +486,8 @@ Registration: Matched set written: nothing registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:56:17 EST |
-|  | Ended | 2026-12-18 14:56:18 EST |
+| Run | Started | 2026-12-19 11:00:16 EST |
+|  | Ended | 2026-12-19 11:00:17 EST |
 |  | Duration | 0 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -451,15 +496,15 @@ Registration: Matched set written: nothing registered.
 |  | Template | cm.match |
 |  | Subject | approach |
 |  | Type | propensity |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-18 14:55:58 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-19 10:59:58 -0500, data built_20261219.parquet |
 | Reproducibility | Seed | 20261130 |
 |  | renv | not active |
 |  | Packages | hvtiRutilities 1.5.33, hvtiRpropensity 1.0.0 |

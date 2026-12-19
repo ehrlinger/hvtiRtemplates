@@ -2210,7 +2210,12 @@ vertical-align: -.125em;
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link active" data-scroll-target="#about-this-run">About this run</a></li>
+  <li><a href="#the-data" id="toc-the-data" class="nav-link active" data-scroll-target="#the-data">The data</a></li>
+  <li><a href="#the-model-fitted" id="toc-the-model-fitted" class="nav-link" data-scroll-target="#the-model-fitted">The model fitted</a></li>
+  <li><a href="#fixed-effect-estimates" id="toc-fixed-effect-estimates" class="nav-link" data-scroll-target="#fixed-effect-estimates">Fixed-effect estimates</a></li>
+  <li><a href="#covariance-parameters" id="toc-covariance-parameters" class="nav-link" data-scroll-target="#covariance-parameters">Covariance parameters</a></li>
+  <li><a href="#population-average-course" id="toc-population-average-course" class="nav-link" data-scroll-target="#population-average-course">Population-average course</a></li>
+  <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link" data-scroll-target="#about-this-run">About this run</a></li>
   </ul>
 </nav>
 </div>
@@ -2231,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-18 14:56</p>
+      <p class="date">2026-12-19 11:00</p>
     </div>
   </div>
   
@@ -2243,9 +2248,10 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: mm 1.7.7 sha256:90643f639c511ba9dd035768752af6a63193892bb55b7f0ddfc25371e7070432 -->
+<!-- hvtiRtemplates: mm 1.7.8 sha256:d18c1787e4e7f0195a02866a484ed060ef5b5696073dd0ca4edf288627dbac74 -->
 <!-- hvtiRtemplates-install: unknown -->
 <p>Fits a linear mixed model to a continuous response measured repeatedly on each patient, as PROC MIXED did with a REPEATED or RANDOM statement, and saves the population-average course over time, with its confidence limits, for a plot.</p>
+<p><strong>More.</strong> The package site’s article on the mixed-model template steps through why a patient’s repeated measurements change the standard errors, then says what each section of this report shows and how to choose a covariance structure: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-mm.html</a></p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>SUBJECT <span class="ot">&lt;-</span> <span class="st">&quot;lvef&quot;</span></span>
@@ -2273,7 +2279,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>echo</code> <code>echo_20261218.parquet</code>, dated 2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
+<p><strong>final</strong> · data <code>echo</code> <code>echo_20261219.parquet</code>, dated 2026-12-19 · rendered by gallery on gallery · hvtiRtemplates 1.7.8</p>
 </div>
 </div>
 </div>
@@ -2367,6 +2373,9 @@ vertical-align: -.125em;
 <span id="cb2-85"><a href="#cb2-85" aria-hidden="true" tabindex="-1"></a><span class="co"># MIGRATE-</span><span class="re">END</span><span class="co">: mm-model</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+<section id="the-data" class="level2">
+<h2 class="anchored" data-anchor-id="the-data">The data</h2>
+<p>One row per measurement. Check that the patients and measurements are the ones meant; with <code>JOIN</code>, each joined record is a row.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2409,7 +2418,7 @@ Table 1: The data this job read
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">Source</td>
-<td style="text-align: left;">dataset <code>echo</code> (echo_20261218.parquet)</td>
+<td style="text-align: left;">dataset <code>echo</code> (echo_20261219.parquet)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Rows read</td>
@@ -2664,6 +2673,10 @@ Table 1: The data this job read
 <span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="cn">NULL</span>  <span class="co"># replaced by the tbl-compare chunk when STRUCTURE lists several</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+</section>
+<section id="the-model-fitted" class="level2">
+<h2 class="anchored" data-anchor-id="the-model-fitted">The model fitted</h2>
+<p>The formula, how to read a coefficient on the response’s scale, and the patients and measurements the fit used. A median of one or two measurements per patient leaves little to model within patients: the correlation and the time terms then rest on the few patients measured more often.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.response_note</span>(model_formula, RESPONSE_SCALE, <span class="st">&quot;outcome&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2725,6 +2738,10 @@ Table 2: Patients and measurements in the fit
 </figure>
 </div>
 </div>
+</section>
+<section id="fixed-effect-estimates" class="level2">
+<h2 class="anchored" data-anchor-id="fixed-effect-estimates">Fixed-effect estimates</h2>
+<p>Each estimate is read with the other terms held fixed. With several time terms, or time in an interaction, one coefficient says little alone: read the course below. The p-values rest on <code>nlme</code>’s degrees of freedom, which differ from <code>PROC MIXED</code>’s <code>DDFM=</code> choice (<code>KR</code> also adjusts the standard errors); with few patients that alone can move a p-value across 0.05, so compare a port’s inference with the conventions matched.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2805,6 +2822,10 @@ Table 3: Fixed-effect estimates of the reported model
 </figure>
 </div>
 </div>
+</section>
+<section id="covariance-parameters" class="level2">
+<h2 class="anchored" data-anchor-id="covariance-parameters">Covariance parameters</h2>
+<p>How a patient’s measurements are related, in the reported structure. A within-patient correlation near 1 says the patients differ far more than one patient’s measurements do. A slope variance at or near zero, or a fit that failed to converge, is not evidence that the slopes do not vary: check the structure comparison and the diagnostics before reporting <code>&quot;random&quot;</code> or <code>&quot;cs&quot;</code>. When <code>STRUCTURE</code> lists several, that comparison follows: lower AIC or BIC is better, and a difference of a point or two is no evidence, so report the simpler structure.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2884,6 +2905,10 @@ Table 5: Comparison of covariance structures, same fixed effects
 </figure>
 </div>
 </div>
+</section>
+<section id="population-average-course" class="level2">
+<h2 class="anchored" data-anchor-id="population-average-course">Population-average course</h2>
+<p>The response’s course for each covariate profile, from the fixed effects alone, at its first and last times; <code>mm-predictions.csv</code> holds the whole course for a figure. The limits are for the average patient with that profile, not a range for patients. Patients who stop being measured because they died or were transplanted pull the late course toward those who stayed: read it beside a follow-up report such as <code>dc-gfup</code>.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2997,6 +3022,7 @@ Table 6: Population-average course of the response, first and last times of eac
 <span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(hvtiRtemplates<span class="sc">:::</span><span class="fu">.digest_bundle_ids</span>(bundle, .root), MODEL_PATH)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+</section>
 <section id="about-this-run" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="about-this-run">About this run</h2>
 <table class="caption-top table">
@@ -3011,12 +3037,12 @@ Table 6: Population-average course of the response, first and last times of eac
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-18 14:56:45 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:44 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-18 14:56:45 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:44 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3061,17 +3087,17 @@ Table 6: Population-average course of the response, first and last times of eac
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.7</td>
+<td style="text-align: left;">1.7.8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>echo</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">echo_20261218.parquet</td>
+<td style="text-align: left;">echo_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-18</td>
+<td style="text-align: left;">2026-12-19</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3111,7 +3137,7 @@ Table 6: Population-average course of the response, first and last times of eac
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"mm.lvef.mixed","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:45","job":"mm.lvef.mixed","rendered":"2026-12-18T19:56:45Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stats4","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261218.parquet","role":"training","bytes":20990,"mtime":"2026-12-18T19:43:27Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"mixed","analysis":{"outcome":{"variable":"lvef","scale":"identity"},"model":{"engine":"nlme","structure":"cs","method":"REML","formula":"lvef ~ iv_echo + age + female + hx_chf + iv_echo:age + iv_echo:female +      iv_echo:hx_chf"}},"cohort":{"patients":300,"measurements":1180},"source_sha256":"c198a0620d191e62668cd3e14b7f64e44483478c95523ca25d11a9987dd7637a","run":{"start":"2026-12-18T14:56:45-0500","end":"2026-12-18T14:56:45-0500","time_zone":"EST","duration_seconds":0.6,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"mm.lvef.mixed.qmd","template":"mm","prefix":"mm","subject":"lvef","type":"mixed","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"echo","version_file":"echo_20261218.parquet","registered":"2026-12-18","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"nlme":"3.1-172","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"mm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:45"}},"source":"30_analyses/mm.lvef.mixed.qmd",".hvti_render_id":"90b1b50fe0fc4111762c845e992d650278d801b5d73b636e1c20ca3881ec8105",".hvti_source_sha256":"c198a0620d191e62668cd3e14b7f64e44483478c95523ca25d11a9987dd7637a"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af","method":"mm.lvef.mixed","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:44","job":"mm.lvef.mixed","rendered":"2026-12-19T16:00:44Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiRtemplates","version":"1.7.8","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":"github","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stats4","version":"4.6.1","source":"base"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261219.parquet","role":"training","bytes":20990,"mtime":"2026-12-19T15:47:56Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[],"subject":"lvef","type":"mixed","analysis":{"outcome":{"variable":"lvef","scale":"identity"},"model":{"engine":"nlme","structure":"cs","method":"REML","formula":"lvef ~ iv_echo + age + female + hx_chf + iv_echo:age + iv_echo:female +      iv_echo:hx_chf"}},"cohort":{"patients":300,"measurements":1180},"source_sha256":"e4c91046b5be86bb7151895a543cd63dbc84a57555132f477889438d97198fe1","run":{"start":"2026-12-19T11:00:44-0500","end":"2026-12-19T11:00:44-0500","time_zone":"EST","duration_seconds":0.7,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"mm.lvef.mixed.qmd","template":"mm","prefix":"mm","subject":"lvef","type":"mixed","hvtiRtemplates":"1.7.8"},"datasets":[{"name":"echo","version_file":"echo_20261219.parquet","registered":"2026-12-19","source_file":"echo.rds","rows":1180,"patients":300,"where":[],"sha256":"96a19e865571","manifest":"current"}],"upstream":[],"reproducibility":{"renv":{"active":false},"packages":{"nlme":"3.1-172","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.8","sha":null,"method":"mm","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:44"}},"source":"30_analyses/mm.lvef.mixed.qmd",".hvti_render_id":"41d0b0058036b55e0009dc39779bcce8e1e985a2d356538db3831d8d6959aa3f",".hvti_source_sha256":"e4c91046b5be86bb7151895a543cd63dbc84a57555132f477889438d97198fe1"}</script>
 </section>
 
 </main>

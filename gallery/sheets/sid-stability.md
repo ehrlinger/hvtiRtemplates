@@ -12,8 +12,10 @@ Run sheet
 Refits the SID forest over many seeds on sid-fit's patients and imputed
 values, runs PAM as sid-clusters does, and reports agreement with the
 reported groups, how often each is found, where an unfound group's
-patients go, co-association and PAC, an optional tracked share, and an
-optional refit without named variables. [See the report it
+patients go, co-association and PAC, an optional tracked share, and
+optional refits without named variables, patient subsamples, other
+groupings of the clusters, size-free refits and refits on new
+imputations. [See the report it
 produces](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/sid-stability.md)
 on the gallery's synthetic study.
 
@@ -44,7 +46,7 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Study choices**: 7 choices marked `EDIT:`.
+1.  **Study choices**: 16 choices marked `EDIT:`.
 2.  **The reported solution**: reads what **sid-fit** and
     **sid-clusters** saved (`sid.rds`, `sid-clusters.rds`).
 3.  **The data the refits use**
@@ -60,8 +62,15 @@ shows three ways to find them.
 10. **The clusters before COLLAPSE**
 11. **Across K**
 12. **Patient subsamples**
-13. **Without the dropped variables**
-14. **Save**
+13. **An alternative grouping**
+14. **Without the dropped variables**
+15. **Groupings at another K**
+16. **Size-adjusted refits**
+17. **Repeated imputation**: a long fit that will not start in an
+    interactive session, from the Render button or from a terminal, so
+    the job runs in the background; fits and caches its results, so a
+    later render reloads them (`REFIT <- TRUE` recomputes them).
+18. **Save**
 
 ## Run it
 
@@ -87,5 +96,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

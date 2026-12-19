@@ -44,7 +44,7 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 11 choices marked `EDIT:`.
+2.  **Study choices**: 12 choices marked `EDIT:`.
 3.  **Cohort**: reads the study data.
 4.  **Cleanup before the fit**
 5.  **Forest**: a long fit (the tree-size search grows a forest at each
@@ -90,5 +90,5 @@ and it records the job's provenance beside the report.
   pair is how it finds the file:
   `add_job("rhf.explain", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

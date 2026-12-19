@@ -2236,7 +2236,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-18 14:58</p>
+      <p class="date">2026-12-19 11:02</p>
     </div>
   </div>
   
@@ -2248,7 +2248,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: nb.boostmtree_explain 1.7.7 sha256:d0001e71dddafa430e9e2975156be88be62e0c71d4ed3e36b6991a6935e3c216 -->
+<!-- hvtiRtemplates: nb.boostmtree_explain 1.7.8 sha256:80bc60a240163fd6425837de9b969cb815c26d5bb4e55e424ea41ef606a52d70 -->
 <!-- hvtiRtemplates-install: unknown -->
 <p>Gallery job: explains the nb-boostmtree_fit gallery job’s fit of LV ejection fraction.</p>
 <!--
@@ -2331,7 +2331,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.8</p>
 </div>
 </div>
 </div>
@@ -2396,6 +2396,7 @@ vertical-align: -.125em;
 </section>
 <section id="the-fit" class="level2">
 <h2 class="anchored" data-anchor-id="the-fit">The fit</h2>
+<p>Which saved fit this report explains, and the rows it was grown on. A warning here means this session’s boostmtree or randomForestSRC differs from the fit’s, so importance and effects are computed under other versions than the fit was; a <code>WHERE</code>, <code>ID</code> or <code>KEY</code> that differs from the fit’s stops the job.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>.handoff <span class="ot">&lt;-</span> <span class="fu">set_path</span>(<span class="st">&quot;estimates&quot;</span>, <span class="st">&quot;nb-boostmtree_fit.rds&quot;</span>)</span>
@@ -2513,6 +2514,7 @@ Table 1: The data the fit job read
 </section>
 <section id="importance" class="level2">
 <h2 class="anchored" data-anchor-id="importance">Importance</h2>
+<p>Each predictor’s importance, as its main effect and as its interaction with time, against the noise band its shadow covariates set in that run. One run’s verdict on a predictor near the band can fall on either side, so the runs are pooled. Read the share of runs in which a predictor cleared its band: predictors that clear it in most runs, in either panel, are the ones the fit relies on. A share says how stable a single run’s verdict is, not whether an effect is real. A fit grown without shadows (<code>K_SHADOW</code> 0) has no band: importance runs once, and a predictor’s place in that one run is not a verdict.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2588,7 +2590,7 @@ Table 1: The data the fit job read
 <div id="fig-importance" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/1ef51911c298517ec28ebe00f035a9c7.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/68853c472d4b71f432044743f17daf8b.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-importance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 1: Importance of each predictor’s main effect and of its interaction with time, one panel for each. With shadow covariates, each box spans the 25th to 75th percentile of a predictor’s margin over its own run’s noise band across runs, the whiskers the 15th to 85th, each point is one run, the label k/N counts the runs in which it cleared the band, and the vertical line marks zero. Without shadows, horizontal dark gray bars give one run’s importance.
@@ -2669,12 +2671,12 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: left;">age</td>
 <td style="text-align: left;">main</td>
 <td style="text-align: left;">response</td>
-<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">0.5</td>
-<td style="text-align: right;">0.005</td>
-<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">0.2</td>
 <td style="text-align: right;">0.004</td>
+<td style="text-align: right;">-0.002</td>
+<td style="text-align: right;">0.000</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">female</td>
@@ -2684,8 +2686,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.015</td>
 <td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">-0.007</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">bmi</td>
@@ -2695,8 +2697,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.015</td>
-<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">-0.011</td>
+<td style="text-align: right;">-0.007</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
@@ -2705,8 +2707,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">1.0</td>
-<td style="text-align: right;">0.043</td>
-<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.044</td>
+<td style="text-align: right;">0.038</td>
 <td style="text-align: right;">0.039</td>
 </tr>
 <tr class="odd">
@@ -2717,19 +2719,19 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.014</td>
-<td style="text-align: right;">-0.008</td>
+<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">-0.007</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">nyha_pr</td>
 <td style="text-align: left;">main</td>
 <td style="text-align: left;">response</td>
-<td style="text-align: right;">7</td>
+<td style="text-align: right;">6</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">0.7</td>
-<td style="text-align: right;">0.012</td>
-<td style="text-align: right;">-0.001</td>
-<td style="text-align: right;">0.008</td>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">0.005</td>
+<td style="text-align: right;">-0.003</td>
+<td style="text-align: right;">0.004</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">age</td>
@@ -2738,9 +2740,9 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.1</td>
-<td style="text-align: right;">0.005</td>
-<td style="text-align: right;">-0.011</td>
-<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">0.004</td>
+<td style="text-align: right;">-0.004</td>
+<td style="text-align: right;">-0.002</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">female</td>
@@ -2750,7 +2752,7 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.019</td>
+<td style="text-align: right;">-0.013</td>
 <td style="text-align: right;">-0.010</td>
 </tr>
 <tr class="odd">
@@ -2761,8 +2763,8 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.019</td>
-<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">-0.014</td>
+<td style="text-align: right;">-0.010</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">hx_chf</td>
@@ -2771,9 +2773,9 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">1.0</td>
-<td style="text-align: right;">0.031</td>
-<td style="text-align: right;">0.014</td>
-<td style="text-align: right;">0.026</td>
+<td style="text-align: right;">0.034</td>
+<td style="text-align: right;">0.022</td>
+<td style="text-align: right;">0.027</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">hx_dm</td>
@@ -2783,19 +2785,19 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <td style="text-align: right;">10</td>
 <td style="text-align: right;">0.0</td>
 <td style="text-align: right;">-0.004</td>
-<td style="text-align: right;">-0.019</td>
-<td style="text-align: right;">-0.009</td>
+<td style="text-align: right;">-0.013</td>
+<td style="text-align: right;">-0.010</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">nyha_pr</td>
 <td style="text-align: left;">interaction</td>
 <td style="text-align: left;">response</td>
-<td style="text-align: right;">2</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">0.2</td>
-<td style="text-align: right;">0.004</td>
-<td style="text-align: right;">-0.012</td>
-<td style="text-align: right;">-0.003</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">0.024</td>
+<td style="text-align: right;">0.013</td>
+<td style="text-align: right;">0.021</td>
 </tr>
 </tbody>
 </table>
@@ -2807,6 +2809,7 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 </section>
 <section id="partial-effects" class="level2">
 <h2 class="anchored" data-anchor-id="partial-effects">Partial effects</h2>
+<p>The fit’s prediction as one predictor moves, averaged over the other predictors and drawn for each follow-up time, continuous and categorical predictors in figures of their own. Read the shape, and whether it changes over follow-up. These are total predicted effects: curves at different heights over time can come from time’s own effect, and on a probability scale a slope can change with the baseline alone. A change in shape across times suggests an interaction with time; the Importance section’s second panel is what measures it.</p>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># unnumbered: each child chunk below carries its own label and caption</span></span>
@@ -2933,10 +2936,10 @@ Table 2: How often each predictor cleared its run’s noise band, by panel
 <div id="fig-effects-continuous-1" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-effects-continuous-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/5b74460ca942c48ba4bfb48c3f7b06e1.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/c804e11e94ba11c59fbb466d8d8c63e4.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-effects-continuous-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 2: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 1 of 2: hx_chf, nyha_pr, age, bmi.
+Figure 2: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 1 of 2: hx_chf, nyha_pr, age, female.
 </figcaption>
 </figure>
 </div>
@@ -2951,10 +2954,10 @@ Figure 2: Partial effects over follow-up, continuous predictors, one panel per 
 <div id="fig-effects-continuous-2" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-effects-continuous-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/a59d657dd5e740fe23ade74c27477c08.png" class="img-fluid figure-img" width="936">
+<img role="img" src="assets/900c9469c1e318f2e33e121ba48c3052.png" class="img-fluid figure-img" width="936">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-effects-continuous-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure 3: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 2 of 2: female, hx_dm.
+Figure 3: Partial effects over follow-up, continuous predictors, one panel per predictor. Each solid line is the effect at one follow-up time, colored from dark to light blue by time as in the color bar. Page 2 of 2: hx_dm, bmi.
 </figcaption>
 </figure>
 </div>
@@ -2963,6 +2966,7 @@ Figure 3: Partial effects over follow-up, continuous predictors, one panel per 
 </section>
 <section id="trajectories" class="level2">
 <h2 class="anchored" data-anchor-id="trajectories">Trajectories</h2>
+<p>Fitted trajectories at Best M for a sample of patients, out of bag, with their observed values and the cohort’s mean fitted value over time. This is a descriptive check of fit: for a continuous response, fitted lines near each patient’s points say the fit follows individual patients, not only the cohort’s mean. For a binary or ordinal response the lines are probabilities and will not pass through observed 0s and 1s; the fit report’s observed against fitted figure, by time bin, is the check of their level. Out of bag here is per boosting iteration, and a patient can have shaped earlier iterations, so these are not predictions for new patients. A patient never out of bag by Best M keeps the starting value, a flat line at the other patients’ mean that is no fit at all; the extractor warns when the fit’s out-of-bag record shows one. A flat line alone is not that sign: a fit with an intercept-only time design (<code>d = 0</code>) is flat by construction, so read the warning, not the shape.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3008,7 +3012,7 @@ Figure 3: Partial effects over follow-up, continuous predictors, one panel per 
 <div id="fig-traces" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-traces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img role="img" src="assets/51933b0d69481bc1250d35050505caa7.png" class="img-fluid figure-img" width="864">
+<img role="img" src="assets/eaded7cc0596222fe81137dc924219ee.png" class="img-fluid figure-img" width="864">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-traces-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mean fitted value over time. Thin translucent black lines trace each sampled patient’s fitted values, translucent black circles their observed values, and the thick black line the cohort’s mean fitted value within ten time bins.
@@ -3037,17 +3041,17 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-18 14:57:54 EST</td>
+<td style="text-align: left;">2026-12-19 11:01:49 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-18 14:58:48 EST</td>
+<td style="text-align: left;">2026-12-19 11:02:41 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">54 s</td>
+<td style="text-align: left;">52 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3087,17 +3091,17 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.7</td>
+<td style="text-align: left;">1.7.8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>echo</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">echo_20261218.parquet</td>
+<td style="text-align: left;">echo_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-18</td>
+<td style="text-align: left;">2026-12-19</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3117,7 +3121,7 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>lvef-boost/nb-boostmtree_fit.rds</code> (fit), rendered 2026-12-18 14:56:50 -0500, data echo_20261218.parquet</td>
+<td style="text-align: left;"><code>lvef-boost/nb-boostmtree_fit.rds</code> (fit), rendered 2026-12-19 11:00:49 -0500, data echo_20261219.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -3137,7 +3141,7 @@ Figure 4: Fitted trajectories for a sample of patients, with the cohort’s mea
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"nb.boostmtree_explain.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:58:48","job":"nb.boostmtree_explain.lvef.boost","rendered":"2026-12-18T19:58:48Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.6","source":null},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261218.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-18T19:43:27Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[{"path":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","role":"fit","bytes":15709146,"mtime":"2026-12-18T19:57:48Z","sha256":"5e2a0d2276304059c02df6cda2c8212e1f051e5d3bee9861e016f53fed1ebbdc"}],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none","n_vimp":10,"n_runs":10},"cohort":{"n_patients":300,"n_visits":1180},"source_sha256":"08e617f0dddfe337052e73463f98cef467381fff209735af1e6a3d02a8fb7e81","run":{"start":"2026-12-18T14:57:54-0500","end":"2026-12-18T14:58:48-0500","time_zone":"EST","duration_seconds":54.1,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_explain.lvef.boost.qmd","template":"nb.boostmtree_explain","prefix":"nb","qualifier":"boostmtree_explain","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"echo","version_file":"echo_20261218.parquet","registered":"2026-12-18","source_file":"echo.rds","sha256":"96a19e865571","manifest":"current"}],"upstream":[{"file":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","set":"lvef-boost","role":"fit","rendered_at":"2026-12-18T14:56:50-0500","dataset_version":"echo_20261218.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.6","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"nb.boostmtree_explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:57:54"}},"source":"30_analyses/nb.boostmtree_explain.lvef.boost.qmd",".hvti_render_id":"efc1bed6513a764dd87bbdfca45bd8fc210bd2f3cfba5b59f7c6640c324c8b2d",".hvti_source_sha256":"08e617f0dddfe337052e73463f98cef467381fff209735af1e6a3d02a8fb7e81"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af","method":"nb.boostmtree_explain.lvef.boost","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:02:41","job":"nb.boostmtree_explain.lvef.boost","rendered":"2026-12-19T16:02:41Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"base","version":"4.6.1","source":"base"},{"package":"boostmtree","version":"2.0.15","source":"github","sha":"bd05ed8f80f4cbd45d0171cdee6f50620bd7340c"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"data.tree","version":"1.2.0","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"DiagrammeR","version":"1.0.12","source":"standard"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggBoostedTrees","version":"0.10.6","source":"github","sha":"2d0834a308af550cbe580f488644829c8f1d9e01"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":"github","sha":"a4fa86536879994eea70b13d4fef393feecb2343"},{"package":"hvtiRtemplates","version":"1.7.8","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":"github","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"nlme","version":"3.1.172","source":"CRAN"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"parallel","version":"4.6.1","source":"base"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"randomForestSRC","version":"3.10.0","source":"CRAN"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"stringi","version":"1.8.9","source":"standard"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"visNetwork","version":"2.1.4","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"echo","path":"00_datasets/echo_20261219.parquet","role":"analysis","bytes":20990,"mtime":"2026-12-19T15:47:56Z","sha256":"96a19e865571b9f7460854417d3b394c8d7d7a63ff2064d75ea6d0656c8c7080"}],"artifacts":[{"path":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","role":"fit","bytes":15764862,"mtime":"2026-12-19T16:01:43Z","sha256":"1ad6bffdad4fcd03f0f9bd62715e099424bb80cc41283f0c45022d2ebdf5f019"}],"subject":"lvef","type":"boost","analysis":{"response":"lvef","time":"iv_echo","family":"continuous","M":200,"nu":0.05,"k":5,"n_knots":10,"mtry":"all","k_shadow":5,"n_refits":0,"factors":"none","n_vimp":10,"n_runs":10},"cohort":{"n_patients":300,"n_visits":1180},"source_sha256":"16dd040aff2fafb6a31e51d3ee5d1fba00c153887e4a9c63d102a6f0ccc769a3","run":{"start":"2026-12-19T11:01:49-0500","end":"2026-12-19T11:02:41-0500","time_zone":"EST","duration_seconds":52.5,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"nb.boostmtree_explain.lvef.boost.qmd","template":"nb.boostmtree_explain","prefix":"nb","qualifier":"boostmtree_explain","subject":"lvef","type":"boost","hvtiRtemplates":"1.7.8"},"datasets":[{"name":"echo","version_file":"echo_20261219.parquet","registered":"2026-12-19","source_file":"echo.rds","sha256":"96a19e865571","manifest":"current"}],"upstream":[{"file":"90_estimates/lvef-boost/nb-boostmtree_fit.rds","set":"lvef-boost","role":"fit","rendered_at":"2026-12-19T11:00:49-0500","dataset_version":"echo_20261219.parquet"}],"reproducibility":{"seed":"2026","renv":{"active":false},"packages":{"boostmtree":"2.0.15","ggBoostedTrees":"0.10.6","hvtiRutilities":"1.5.33"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.8","sha":null,"method":"nb.boostmtree_explain","seed":2026,"rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:01:49"}},"source":"30_analyses/nb.boostmtree_explain.lvef.boost.qmd",".hvti_render_id":"1e3e1584ba5ec3083539207a089a5dd54cf7a9c74065ebbdfd92cbcf71041a21",".hvti_source_sha256":"16dd040aff2fafb6a31e51d3ee5d1fba00c153887e4a9c63d102a6f0ccc769a3"}</script>
 </section>
 
 </main>

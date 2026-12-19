@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:44
+2026-12-19 10:48
 
 An `hz` job produces a parametric fit and persists it. The life table it
 is read against is an `ac` job, the figures over it are `hp`, and the
@@ -96,8 +96,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `imputed_mean` `imputed_mean_20261218.parquet`, dated
-2026-12-18 · rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `imputed_mean` `imputed_mean_20261219.parquet`, dated
+2026-12-19 · rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -294,7 +294,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data |  |
 |:---|:---|
-| Source | dataset `imputed_mean` (imputed_mean_20261218.parquet) |
+| Source | dataset `imputed_mean` (imputed_mean_20261219.parquet) |
 | Rows read | 800 |
 | ID | `patient_id` |
 | Identifiers dropped | none |
@@ -2746,9 +2746,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:44:08 EST |
-|  | Ended | 2026-12-18 14:44:34 EST |
-|  | Duration | 26 s |
+| Run | Started | 2026-12-19 10:48:35 EST |
+|  | Ended | 2026-12-19 10:48:58 EST |
+|  | Duration | 23 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -2756,9 +2756,9 @@ hvtiRtemplates:::.methods_text(sprintf(
 |  | Template | hz |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

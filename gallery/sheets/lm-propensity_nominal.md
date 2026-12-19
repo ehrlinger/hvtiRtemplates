@@ -38,10 +38,15 @@ and [Work a
 job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-what-you-have-to-change)
 shows three ways to find them.
 
-1.  **Above the first section**: 10 choices marked `EDIT:`; reads the
-    study data.
-2.  **How well the model fits**: saves `lm-propensity_nominal.rds`,
-    which **lm-checkpred** can read.
+1.  **Above the first section**: 10 choices marked `EDIT:`.
+2.  **The data**: reads the study data.
+3.  **Missing values**
+4.  **The fitted model**
+5.  **Standardized differences**
+6.  **Group counts**
+7.  **How well the model fits**
+8.  **Handoff**: saves `lm-propensity_nominal.rds`, which
+    **lm-checkpred** can read.
 
 ## Run it
 
@@ -63,5 +68,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("lm.checkpred", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

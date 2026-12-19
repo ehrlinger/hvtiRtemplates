@@ -4,16 +4,14 @@
 
 Published
 
-2026-12-18 15:23
+2026-12-19 11:24
 
-This job turns a `sid-fit` dissimilarity into clusters. It runs PAM
-(partitioning around medoids) on the SID distance for each K in a range,
-or, by choice, cuts one complete-linkage tree of that distance at each
-K. It reports what the elbow and the silhouette say about K, and gives
-every solution letters that keep their identity as K grows, so cluster A
-at K = 4 is recognisably cluster A at K = 5. It never fits the forest:
-it reads `sid.rds`, so choosing K and pinning letters cost seconds and
-can be repeated freely.
+This job turns a `sid-fit` dissimilarity into clusters for each K in a
+range. It reports what the elbow and the silhouette say about K, and
+gives every solution letters that keep their identity as K grows, so
+cluster A at K = 4 is recognizably cluster A at K = 5. It never fits the
+forest: it reads `sid.rds`, so choosing K and pinning letters cost
+seconds and can be repeated freely.
 
 The assignments are written to the study’s datasets folder and
 registered, so a later job reads them with `JOIN`: a `dc-tables` job to
@@ -80,7 +78,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -98,7 +96,8 @@ K_RANGE <- 2:6
 # first render: the metrics and sizes below are how K is chosen, and every
 # section that needs K is skipped, saying so. A final render needs K. A draft
 # render with K = NULL saves clusters = NULL, so a job that reads this set's
-# clusters (vt) stops until K is set.
+# clusters (vt) stops until K is set, and it writes no letters to the datasets
+# folder: letters registered by an earlier render with K are left unchanged.
 K <- 3
 
 # Demo: letters pinned by hand, by solution and PAM cluster number. For example:
@@ -485,11 +484,11 @@ cat("Patients:", attr(D, "Size"), " Clustering variables:", toString(sid$vars), 
 
 ## Clustering over K
 
-PAM (partitioning around medoids), the default, chooses K patients as
-centers and assigns everyone to the nearest one, here by the SID
-distance itself. With `CLUSTER_METHOD = "hclust"` the job instead builds
-one complete-linkage tree of the distance and cuts it at each K. Either
-is deterministic given the distance, so this job needs no seed.
+PAM (partitioning around medoids), the default, picks K patients as
+centers, medoids, and puts everyone with the nearest, on the SID
+distance itself; `CLUSTER_METHOD = "hclust"` cuts one complete-linkage
+tree of the distance at each K instead. Either is deterministic given
+the distance, so this job needs no seed.
 
 Code
 
@@ -539,15 +538,16 @@ sid_metrics$objective <- sid_metrics$objective / sid_metrics$objective[1]
 
 ## Choosing K
 
-The elbow is the PAM objective, each patient’s distance to its medoid,
-relative to one cluster. With `CLUSTER_METHOD = "hclust"` it is the
-tree’s height at K clusters instead, the widest cluster’s diameter,
-relative to one cluster. It always falls as K grows; K is chosen where
-the fall levels off, which is read by eye and stated as a judgment. The
-average silhouette compares each patient’s distance to its own cluster
-with its distance to the nearest other one: near 1 is well separated,
-near 0 is on a boundary. Its maximum is one suggestion, not a rule.
-Neither says whether the clusters mean anything clinically.
+The elbow is the PAM objective, the mean distance from each patient to
+its medoid (under `"hclust"`, the tree’s height at K), relative to one
+cluster. It always falls as K grows; K is chosen where the fall levels
+off, which is read by eye and stated as a judgment. A patient’s
+silhouette width compares its distance to its own cluster with its
+distance to the nearest other: near 1 is well separated, near 0 is on a
+boundary. The plot shows the mean of those widths at each K, and a mean
+near 0 can come from positive and negative widths offsetting each other.
+Its maximum is one suggestion, not a rule. Neither says whether the
+clusters mean anything clinically.
 
 Code
 
@@ -771,16 +771,15 @@ A cluster that keeps its letter and most of its patients across several
 K is stable; one that forms and dissolves between neighboring K is not.
 
 **How to read the lineage table.** Each row follows one cluster letter
-across K. Letters are carried by lineage, so a row is the same cluster
-wherever it appears, and a blank cell is a K where it does not exist
-yet. A cell gives the cluster’s patients at that K and where they go at
-the next: `120: 95% to C` means 120 patients, 95% of whom are together
-in one cluster at the next K, named C. About 90% or more to its own
-letter is a cluster carried forward intact; about 50 to 70% is a split,
-and a row that begins in the next column shows what formed. Read down, a
-column is the solution at that K; the last K drawn has no column, as
-there is no next K. The list under the table gives, for each cluster at
-the K it first appears, the clusters its patients came from.
+across K, and a blank cell is a K where it does not exist yet. A cell
+gives the cluster’s patients at that K and where they go at the next:
+`120: 95% to C` means 120 patients, 95% of whom are together in cluster
+C at the next K. About 90% or more to its own letter is a cluster
+carried forward intact; about 50 to 70% is a split, and a row that
+begins in the next column shows what formed. Read down, a column is the
+solution at that K; the last K drawn has no column, as there is no next
+K. The list under the table gives, for each new cluster, the clusters
+its patients came from.
 
 Code
 
@@ -1004,22 +1003,27 @@ if (!is.null(.reg) && !identical(.reg$key, .id)) {
 # Write to a temporary file in the same folder first, so a failed check below
 # never touches a file an earlier render already registered. Same folder, so the
 # final move is a rename on one file system.
-.out_tmp <- tempfile("sid-clusters-", tmpdir = dirname(.out_path), fileext = paste0(".", tools::file_ext(.out_name)))
-if (.as_csv) {
-  utils::write.csv(sid_letters, .out_tmp, row.names = FALSE)
-  # A CSV is read back without column types, so an ID such as "0012345" would
-  # return as 12345 and match no patient. Read the temporary file back as later
-  # jobs do and stop, removing only it, if the ID changed.
-  .reread <- utils::read.csv(.out_tmp)
-  if (!identical(as.character(.reread[[.id]]), as.character(sid_letters[[.id]]))) {
-    file.remove(.out_tmp)
-    stop("The ID `", .id, "` would not survive as CSV: read back, its values differ (a leading zero or a long number ",
-         "is read as a number). No new file was kept and any earlier one is unchanged. This set's clusters were ",
-         "registered as ", .csv_name, " before 1.6.3; remove that entry and render again to register them as .rds, ",
-         "which keeps the ID as it is.", call. = FALSE)
+# A draft without K writes nothing here: without K, REFERENCE sets no letters and
+# COLLAPSE writes no G<K>, so replacing the registered file would change what a
+# later JOIN job reads.
+if (!is.null(K)) {
+  .out_tmp <- tempfile("sid-clusters-", tmpdir = dirname(.out_path), fileext = paste0(".", tools::file_ext(.out_name)))
+  if (.as_csv) {
+    utils::write.csv(sid_letters, .out_tmp, row.names = FALSE)
+    # A CSV is read back without column types, so an ID such as "0012345" would
+    # return as 12345 and match no patient. Read the temporary file back as later
+    # jobs do and stop, removing only it, if the ID changed.
+    .reread <- utils::read.csv(.out_tmp)
+    if (!identical(as.character(.reread[[.id]]), as.character(sid_letters[[.id]]))) {
+      file.remove(.out_tmp)
+      stop("The ID `", .id, "` would not survive as CSV: read back, its values differ (a leading zero or a long number ",
+           "is read as a number). No new file was kept and any earlier one is unchanged. This set's clusters were ",
+           "registered as ", .csv_name, " before 1.6.3; remove that entry and render again to register them as .rds, ",
+           "which keeps the ID as it is.", call. = FALSE)
+    }
+  } else {
+    saveRDS(sid_letters, .out_tmp)
   }
-} else {
-  saveRDS(sid_letters, .out_tmp)
 }
 # The solution at K for jobs that read this file rather than the dataset, such
 # as vt-survival_explain's stratifier: patients by ID digest, as in sid.rds, never by ID.
@@ -1057,30 +1061,34 @@ saveRDS(sid_clusters_handoff, set_path("estimates", "sid-clusters.rds"))
 # Only now is the registered file replaced. Order: the handoff first, so a failure there
 # leaves the registered file as it was; then the move; then the manifest, which records the
 # file that is on disk.
-if (!isTRUE(file.rename(.out_tmp, .out_path))) {
-  # rename() fails across file systems or onto a locked file; copy then remove.
-  if (!file.copy(.out_tmp, .out_path, overwrite = TRUE)) stop("Could not write ", .out_path, call. = FALSE)
-  unlink(.out_tmp)
-}
-# register_data() registers a dataset once and stops on a second call. A later
-# render records the rewritten file as a new dated version instead, so later
-# jobs read the current letters and their manifest check passes. invisible(): the
-# captured lines would otherwise print as the chunk's value, and they open with the
-# study's full path, which does not belong in a report.
-if (!is.null(.reg)) {
-  invisible(utils::capture.output(suppressMessages(
-    withr::with_dir(.root, hvtiRutilities::update_manifest(dataset = .dataset))
-  )))
+if (!is.null(K)) {
+  if (!isTRUE(file.rename(.out_tmp, .out_path))) {
+    # rename() fails across file systems or onto a locked file; copy then remove.
+    if (!file.copy(.out_tmp, .out_path, overwrite = TRUE)) stop("Could not write ", .out_path, call. = FALSE)
+    unlink(.out_tmp)
+  }
+  # register_data() registers a dataset once and stops on a second call. A later
+  # render records the rewritten file as a new dated version instead, so later
+  # jobs read the current letters and their manifest check passes. invisible(): the
+  # captured lines would otherwise print as the chunk's value, and they open with the
+  # study's full path, which does not belong in a report.
+  if (!is.null(.reg)) {
+    invisible(utils::capture.output(suppressMessages(
+      withr::with_dir(.root, hvtiRutilities::update_manifest(dataset = .dataset))
+    )))
+  } else {
+    invisible(utils::capture.output(suppressMessages(
+      hvtiRutilities::register_data(file = .out_name, dataset = .dataset, role = "named",
+                                    population = "SID cluster assignments", kind = "ancillary", key_cols = .id,
+                                    root = .root)
+    )))
+  }
+  cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job to use these clusters.\n",
+      "A job that models one row per patient also sets REDUCE <- list(rule = \"first\", by = \"", .id, "\").\n",
+      sep = "")
 } else {
-  invisible(utils::capture.output(suppressMessages(
-    hvtiRutilities::register_data(file = .out_name, dataset = .dataset, role = "named",
-                                  population = "SID cluster assignments", kind = "ancillary", key_cols = .id,
-                                  root = .root)
-  )))
+  cat("K is not set, so the registered clusters, if any, are left as they were.\n")
 }
-cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job to use these clusters.\n",
-    "A job that models one row per patient also sets REDUCE <- list(rule = \"first\", by = \"", .id, "\").\n",
-    sep = "")
 ```
 
     Registered `clusters_4_echo_sid`: set JOIN <- "clusters_4_echo_sid" in a later job to use these clusters.
@@ -1090,9 +1098,9 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:22:55 EST |
-|  | Ended | 2026-12-18 15:23:00 EST |
-|  | Duration | 5 s |
+| Run | Started | 2026-12-19 11:24:05 EST |
+|  | Ended | 2026-12-19 11:24:10 EST |
+|  | Duration | 4 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1103,14 +1111,14 @@ cat("Registered `", .dataset, "`: set JOIN <- \"", .dataset, "\" in a later job 
 |  | Template | sid.clusters |
 |  | Subject | echo |
 |  | Type | sid |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
-| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-18 15:22:44 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `echo-sid/sid.rds` (SID fit), rendered 2026-12-19 11:23:55 -0500, data built_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | cluster 2.1.8.3, hvtiPlotR 2.8.29, hvtiRutilities 1.5.33 |

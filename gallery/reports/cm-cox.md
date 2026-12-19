@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:56
+2026-12-19 11:00
 
 Fits the treatment’s hazard ratio for one outcome on the dataset
 `match_set`, which a `cm-match` job registered: the propensity match,
@@ -27,6 +27,11 @@ repeated here: run `dc-stddiff` with `DATASET <- "match_set"`,
 
 One outcome per job. `SUBJECT` names the outcome, so a second outcome is
 a second job, scaffolded with that outcome as its subject.
+
+**More.** The package site’s article on the propensity templates says
+what each section of this report shows, including what the matched
+hazard ratio estimates and why its variance is clustered on the pair:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html>
 
 Code
 
@@ -67,7 +72,7 @@ save_figure <- function(plot, name, width = 6, height = 4) {
 ```
 
 **final** · data `match_set.rds` · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -138,6 +143,12 @@ if (!is.numeric(REPORT_TIMES) || !length(REPORT_TIMES) || anyNA(REPORT_TIMES) ||
   stop("REPORT_TIMES must be one or more times of zero or more.", call. = FALSE)
 }
 ```
+
+## The data
+
+`match_set`, checked against the saved propensity model by SHA-256 and
+score by score. Nothing here should stop: the match was made on this
+model.
 
 Code
 
@@ -294,7 +305,9 @@ if (any(.sets[, 1L] > 1L) && !.set_weighted) {
 .kept <- dd$match == 1 & !.missing
 .n_broken <- sum(tapply(dd$arm[.kept] == .treated, dd$pair_id[.kept], function(x) all(x) || !any(x)))
 dd <- dd[!.missing, , drop = FALSE]
-# A patient cm-match trimmed has no weight, and is left out of the weighted fit.
+# A patient with no weight is left out of the weighted fit. cm-match writes only
+# patients with a weight (TRIM caps weights and drops no one), so this counts a
+# set written some other way.
 .n_no_weight <- sum(is.na(dd$weight))
 dm <- dd[dd$match == 1, , drop = FALSE]
 dw <- dd[!is.na(dd$weight), , drop = FALSE]
@@ -315,20 +328,36 @@ for (.lev in levels(dm$arm)) {
 
 ## Hazard ratios
 
+The crude, matched and weighted hazard ratios of treated against
+control, with patients and events by group, 95% limits, p and the
+variance used, then the unmatched treated patients and the patients left
+out. The matched row is the primary result. Read it first, then how far
+the crude and weighted rows sit from it. A difference between the crude
+and matched rows may reflect covariate balance, the patients each row
+describes (the matched row leaves out the unmatched treated patients),
+the changed mix of patients at risk, and sampling variation. A hazard
+ratio is noncollapsible, so it moves with that mix even when nothing is
+confounded, and the difference cannot say how much confounding the match
+removed.
+
 Code
 
 ``` r
-# The matched model estimates the MARGINAL hazard ratio, the quantity the crude
-# and weighted models estimate, with a variance clustered on the pair to account
+# The matched model estimates a MARGINAL hazard ratio, the same kind of quantity
+# as the crude and weighted models, each in its own population, with a variance
+# clustered on the pair to account
 # for the correlation the match induces (Austin PC, Stat Med 2013;32(16):2837-2849,
 # doi:10.1002/sim.5705). Stratifying on the pair instead, + strata(pair_id),
 # estimates a CONDITIONAL hazard ratio, a different quantity, from within-pair
 # comparisons alone: a pair whose earlier time is censored adds nothing.
 #
 # Many legacy fits ran a plain Cox model on the matched set and ignored the
-# pairing. They give the same hazard ratio as the matched row and a narrower
-# interval. Ties are Efron's, coxph()'s default; SAS PHREG's default is
-# Breslow, so a legacy fit may differ in the third digit.
+# pairing. They give the same hazard ratio as the matched row with a
+# model-based interval; when the matched variables predict the outcome, that
+# interval is usually wider than the clustered one, and its p-value too large.
+# Ties are Efron's, coxph()'s default; SAS PHREG's default is Breslow, so a
+# legacy fit may differ, by little when few events share a time and by more
+# when times are coarse (months or years).
 #
 # A 1:k match weighs each control by match_wt, 1/m in a set of m controls, so
 # every set counts one treated and one control patient, and clusters on the set.
@@ -436,6 +465,11 @@ cat("\n")
 
 ## Kaplan-Meier curves
 
+Survival by treatment on the matched patients, weighted by `match_wt`
+for a 1:k match, and on the weighted patients, each with unweighted
+numbers at risk. Curves that cross say the hazard ratio is not constant
+over follow-up, which the next section tests.
+
 Code
 
 ``` r
@@ -479,6 +513,11 @@ Figure 2: Kaplan-Meier curves by treatment, weighted (ATT weights), with
 the unweighted numbers at risk
 
 ## Proportional hazards
+
+The scaled Schoenfeld test on the matched fit, a callout when its p is
+below 0.05, and the residuals for treatment with a smooth. A flat smooth
+says the hazard ratio holds over follow-up; one that slopes says the
+matched row is an average over a ratio that changes.
 
 Code
 
@@ -533,6 +572,11 @@ save_figure(.fig, "cm-cox-schoenfeld", width = 6, height = 4)
 Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit,
 with a lowess smooth. Flat is a constant hazard ratio
 
+## Handoff
+
+Code only: `cm-cox-report.rds`, the tables and coefficients with no
+patient rows. Nothing to read here.
+
 Code
 
 ``` r
@@ -566,8 +610,8 @@ match_set.rds, which is not registered.
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:56:22 EST |
-|  | Ended | 2026-12-18 14:56:25 EST |
+| Run | Started | 2026-12-19 11:00:21 EST |
+|  | Ended | 2026-12-19 11:00:23 EST |
 |  | Duration | 2 s |
 |  | Status | draft (it read match_set.rds, which is not registered) |
 |  | Rendered by | gallery |
@@ -576,17 +620,17 @@ match_set.rds, which is not registered.
 |  | Template | cm.cox |
 |  | Subject | death |
 |  | Type | matched |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | sha256 | d99147a5c095 |
 |  | Manifest | current |
 | Dataset `match_set.rds` | Version file | match_set.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
-|  | sha256 | 1fa4ad0cd123 |
+|  | sha256 | 80b496344bd2 |
 |  | Manifest | not in the manifest |
-| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-18 14:55:58 -0500, data built_20261218.parquet |
+| Upstream | Handoff | `approach-propensity/lm-propensity_binary.rds` (propensity-model), rendered 2026-12-19 10:59:58 -0500, data built_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | hvtiRutilities 1.5.33, survival 3.8-13, hvtiPlotR 2.8.29 |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:50
+2026-12-19 10:54
 
 This job **does not fit the final model**. It screens, and its ranking
 goes back to `hm`, which fits the multivariable model. The order is
@@ -20,6 +20,11 @@ describe this job’s retained set as the model `hm` fits unless `hm`’s
 against it. An earlier study report claimed `hm` had been screened by
 `bh` when it had not, and a reader who believes such a claim assumes a
 reliability screen that never ran.
+
+**More.** The package site’s article on the bootstrap screens says what
+each section of this report shows, including how to read a selection
+frequency by phase and its Monte-Carlo error:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html>
 
 Code
 
@@ -86,7 +91,7 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 ```
 
 **final** · data: see About this run · rendered by gallery on gallery ·
-hvtiRtemplates 1.7.7
+hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -387,7 +392,7 @@ provenance
     8                                                                        8
     9                                                                        0
     10                                                                     0.3
-    11                                                           version:1.4.2
+    11                            sha:1a1e3590c34ca94911e8bf96bdc40ad49ca31701
     12 sha256:9e9d7197162e618a7fc96dceed5726268d6839ebbca7369fb48f326ee986b66e
     13                                               4 distinct (listed below)
 
@@ -655,14 +660,12 @@ retained[, c("phase", "variable", "n", "pct", "mc_error", "near_threshold")]
 screening.** Screen every form; group only when reading, which is what
 this section does.
 
-Measured, on the study this template came from: of the 57 forms pruning
-removed, **16 correlated at \|r\| \< 0.9** with the form kept and five
-below 0.5. `in_zexp` **is** `1/zexp` — r = 0.9997 against the reciprocal
-— yet correlates with `zexp` at only **-0.195**, because `zexp` spans
-0.038 to 151.9. Over a 4000-fold range a value and its reciprocal are
-different information. That study’s published model uses `zexp` and
-`in_zexp` in the same phase, **both significant**, a two-parameter
-flexible form pruning forbids.
+Two forms of one variable are not interchangeable in a model: they give
+it different functional shapes, and the forms pruning would remove often
+correlate well below 0.9 with the form kept. A value and its reciprocal
+can correlate weakly, depending on how the value is distributed, and a
+published model has needed both. The package site’s article gives the
+measurement behind this caution.
 
 The naming convention tells you two variables are RELATED. Only the data
 tells you whether they are REDUNDANT.
@@ -784,10 +787,9 @@ concept_union[, c("phase", "concept", "n_forms", "pct_any", "best_form_pct",
     16  late     female       1    12.5          12.5      0    FALSE
 
 ⚠️ **A selection frequency is conditional on the candidate pool**, and
-no column here removes that. On the study this template came from,
-re-running with 226 candidates instead of 189 moved one variable from
-26.6% to 95.2% and another from 93.8% to 20.2% — same data, same seeds.
-Quote a reliability figure with the pool it came from.
+no column here removes that: adding or removing candidates can move any
+frequency, by tens of points on the same data and seeds. Quote a
+reliability figure with the pool it came from.
 
 Code
 
@@ -920,8 +922,7 @@ if (!nrow(collinear)) {
 ⚠️ **A collinear pair is not a license to prune.** It says two
 candidates are indistinguishable *in this cohort at this threshold* — a
 statement about the pool, not about the concepts. The no-pruning
-argument above stands: the same measurement that found 57 prunable forms
-found 16 of them correlating below 0.9.
+argument above stands.
 
 `pool_collinear_pairs()` sees only NUMERIC, non-constant columns, so
 factor-coded binaries are invisible to it. This report has no coercion
@@ -1021,8 +1022,8 @@ saveRDS(ranking, ranking_file)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 14:50:27 EST |
-|  | Ended | 2026-12-18 14:50:28 EST |
+| Run | Started | 2026-12-19 10:54:41 EST |
+|  | Ended | 2026-12-19 10:54:42 EST |
 |  | Duration | 1 s |
 |  | Status | final |
 |  | Rendered by | gallery |
@@ -1031,9 +1032,9 @@ saveRDS(ranking, ranking_file)
 |  | Template | bh |
 |  | Subject | dead |
 |  | Type | hz |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `imputed_mean` | Version file | imputed_mean_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `imputed_mean` | Version file | imputed_mean_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | imputed_mean.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
@@ -1041,9 +1042,9 @@ saveRDS(ranking, ranking_file)
 |  | Manifest | current |
 | Upstream | Handoff | `dead-hz/hz.rds` (hazard-shape-model), rendered not recorded |
 |  | Handoff | `dead-hz/hm-selection.rds` (selection), rendered not recorded |
-|  | Handoff | `dead-hz/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
-|  | Handoff | `dead-hz/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
-|  | Handoff | `dead-hz/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
-|  | Handoff | `dead-hz/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261218.parquet |
+|  | Handoff | `dead-hz/bh.chunk01.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261219.parquet |
+|  | Handoff | `dead-hz/bh.chunk02.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261219.parquet |
+|  | Handoff | `dead-hz/bh.chunk03.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261219.parquet |
+|  | Handoff | `dead-hz/bh.chunk04.rds` (bootstrap-chunk), rendered not recorded, data imputed_mean_20261219.parquet |
 | Reproducibility | renv | not active |
 |  | Packages | TemporalHazard 1.4.2, hvtiRbootstrap 0.9.8, hvtiRutilities 1.5.33, ggplot2 4.0.3 |

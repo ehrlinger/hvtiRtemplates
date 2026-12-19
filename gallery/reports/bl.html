@@ -2246,7 +2246,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-18 14:42</p>
+      <p class="date">2026-12-19 10:46</p>
     </div>
   </div>
   
@@ -2258,7 +2258,7 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: bl 1.7.7 sha256:240e9fd0876e3f685941b7bb720d056dcd961bfa83ffa5ab6fea7390472a56df -->
+<!-- hvtiRtemplates: bl 1.7.8 sha256:d264fb38547b634894996ec2ed1c9ac825159a27faa43cf6295d03e2fb366baf -->
 <!-- hvtiRtemplates-install: unknown -->
 <!-- Demo: name the SAS job this replaces, and paste its `%bootreg` call
      verbatim. The call is the specification: it names the candidate pool, the
@@ -2268,6 +2268,7 @@ vertical-align: -.125em;
 <p>This job reports a bootstrap variable selection screen over a <strong>logistic</strong> model: how often each candidate survived stepwise selection across resamples, how much of that figure is Monte-Carlo noise, and which candidates the screen never saw. <strong>It does not run the screen and it does not fit the final model.</strong> A companion runner screens; the companion <code>lm</code> job fits the multivariable model.</p>
 <p>In the propensity matching path <code>bl</code> comes first. Its list of what goes forward, the reliable single variables, the members chosen from each cluster and the variables carried regardless, is saved as <code>bl-selection.rds</code>, and the <code>mi</code> and <code>lm-propensity_binary</code> jobs in the same set print it beside the columns they impute and model. The list informs those jobs and does not set them: each fits only what its own study choices name, and its report says where the two differ.</p>
 <p>A selection frequency is an estimate, not a count of something fixed. Every table below is built to keep that visible, because the decision this job exists to support is which side of a retention threshold a variable falls on, and that is the part resampling noise moves.</p>
+<p><strong>More.</strong> The package site’s article on the bootstrap screens says what each section of this report shows, including how to read a selection frequency, its Monte-Carlo error and a concept split between forms: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-bootstrap.html</a></p>
 <!-- The two values below are written by add_job() from the subject/type it
      was called with, which are also the filename's first two fields. They
      name the SET this job belongs to, and every artifact path in the
@@ -2362,7 +2363,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
+<p><strong>final</strong> · data: see About this run · rendered by gallery on gallery · hvtiRtemplates 1.7.8</p>
 </div>
 </div>
 </div>
@@ -2691,7 +2692,7 @@ Table 1: The data the bootstrap runner read
 8                                                                      100
 9                                                                        0
 10                                                                     0.0
-11                                                           version:0.9.8
+11                            sha:8425c826be4265adb83d403327bcff5316e2dc66
 12 sha256:d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace
 13                                               1 distinct (listed below)</code></pre>
 </div>
@@ -3032,7 +3033,7 @@ Table 3: Summary of results: each candidate’s selection frequency and its coe
 <section id="concepts" class="level2">
 <h2 class="anchored" data-anchor-id="concepts">Concepts</h2>
 <p>⚠️ <strong>Do not prune competing transformations from the pool before screening.</strong> Screen every form; group only when reading, which is what this section does.</p>
-<p>Measured, on the study this template came from: of the 57 forms pruning removed, <strong>16 correlated at |r| &lt; 0.9</strong> with the form kept and five below 0.5. <code>in_zexp</code> <strong>is</strong> <code>1/zexp</code> — r = 0.9997 against the reciprocal — yet correlates with <code>zexp</code> at only <strong>-0.195</strong>, because <code>zexp</code> spans 0.038 to 151.9. Over a 4000-fold range a value and its reciprocal are different information. That study’s published model uses <code>zexp</code> and <code>in_zexp</code> <strong>together and both significant</strong>, a two-parameter flexible form pruning forbids. The measurement is from a hazard study, and it is quoted here because the argument is about variable NAMES and correlation, which a logistic screen shares.</p>
+<p>Two forms of one variable are not interchangeable in a model: they give it different functional shapes, and the forms pruning would remove often correlate well below 0.9 with the form kept. A value and its reciprocal can correlate weakly, depending on how the value is distributed, and a published model has needed both. The package site’s article gives the measurement behind this caution.</p>
 <p>The naming convention tells you two variables are RELATED. Only the data tells you whether they are REDUNDANT.</p>
 <div class="cell">
 <details class="code-fold">
@@ -3124,7 +3125,7 @@ Table 3: Summary of results: each candidate’s selection frequency and its coe
 8   female       1       6             6      0    FALSE</code></pre>
 </div>
 </div>
-<p>⚠️ <strong>A selection frequency is conditional on the candidate pool</strong>, and no column here removes that. On the study this template came from, re-running with 226 candidates instead of 189 moved one variable from 26.6% to 95.2% and another from 93.8% to 20.2% — same data, same seeds. Quote a reliability figure with the pool it came from.</p>
+<p>⚠️ <strong>A selection frequency is conditional on the candidate pool</strong>, and no column here removes that: adding or removing candidates can move any frequency, by tens of points on the same data and seeds. Quote a reliability figure with the pool it came from.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -3259,7 +3260,7 @@ Table 4: Cluster summary: how many of each declared cluster’s members each re
 <pre><code>No pair of screened candidates correlates at |r| &gt;= 0.99.</code></pre>
 </div>
 </div>
-<p>⚠️ <strong>A collinear pair is not a license to prune.</strong> It says two candidates are indistinguishable <em>in this cohort at this threshold</em> — a statement about the pool, not about the concepts. The no-pruning argument above stands: the same measurement that found 57 prunable forms found 16 of them correlating below 0.9.</p>
+<p>⚠️ <strong>A collinear pair is not a license to prune.</strong> It says two candidates are indistinguishable <em>in this cohort at this threshold</em> — a statement about the pool, not about the concepts. The no-pruning argument above stands.</p>
 <p><code>pool_collinear_pairs()</code> sees only NUMERIC, non-constant columns, so factor-coded binaries are invisible to it. This report has no coercion table of its own, so check how your runner coded them before reading an empty result as an absence of collinearity.</p>
 </section>
 <section id="carried-forward" class="level2">
@@ -3419,17 +3420,17 @@ Figure 1: Bootstrap selection frequency of each candidate variable. Black fille
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-18 14:42:16 EST</td>
+<td style="text-align: left;">2026-12-19 10:46:44 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-18 14:42:18 EST</td>
+<td style="text-align: left;">2026-12-19 10:46:45 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Duration</td>
-<td style="text-align: left;">1 s</td>
+<td style="text-align: left;">2 s</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3469,17 +3470,17 @@ Figure 1: Bootstrap selection frequency of each candidate variable. Black fille
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.7</td>
+<td style="text-align: left;">1.7.8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261218.parquet</td>
+<td style="text-align: left;">built_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-18</td>
+<td style="text-align: left;">2026-12-19</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3509,7 +3510,7 @@ Figure 1: Bootstrap selection frequency of each candidate variable. Black fille
 <tr class="odd">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>vent-boot/bl.rds</code> (bootstrap-bag), rendered not recorded, data built_20261218.parquet</td>
+<td style="text-align: left;"><code>vent-boot/bl.rds</code> (bootstrap-bag), rendered not recorded, data built_20261219.parquet</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Reproducibility</td>
@@ -3524,7 +3525,7 @@ Figure 1: Bootstrap selection frequency of each candidate variable. Black fille
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"bl.vent.boot","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:42:18","job":"bl.vent.boot","rendered":"2026-12-18T19:42:18Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRbootstrap","version":"0.9.8","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/vent-boot/bl.rds","role":"bootstrap-bag","bytes":5959,"mtime":"2026-12-18T19:42:15Z","sha256":"81e60e473c3746983a7bb48bf0e25c5aacef4333ac02c825c21cab4df84e9b21"}],"subject":"vent","type":"boot","source_sha256":"85600e2ebf888e575030aa24783f2c0c91129b12baa2f0621f124c4018975f50","run":{"start":"2026-12-18T14:42:16-0500","end":"2026-12-18T14:42:18-0500","time_zone":"EST","duration_seconds":1.3,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"bl.vent.boot.qmd","template":"bl","prefix":"bl","subject":"vent","type":"boot","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/vent-boot/bl.rds","set":"vent-boot","role":"bootstrap-bag","dataset_version":"built_20261218.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRbootstrap":"0.9.8","hvtiRutilities":"1.5.33","ggplot2":"4.0.3"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"bl","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:42:16"}},"source":"30_analyses/bl.vent.boot.qmd",".hvti_render_id":"3c226b7171cbda9a8a7bd50910168e79fa70f402299bef521588e29a0c698007",".hvti_source_sha256":"85600e2ebf888e575030aa24783f2c0c91129b12baa2f0621f124c4018975f50"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af","method":"bl.vent.boot","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 10:46:45","job":"bl.vent.boot","rendered":"2026-12-19T15:46:45Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"0529150266a5559a724f7bf70fdd69eb3c6ddb00288a4102e53f041b582e8ff9"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":"github","sha":"a4fa86536879994eea70b13d4fef393feecb2343"},{"package":"hvtiRbootstrap","version":"0.9.8","source":"github","sha":"8425c826be4265adb83d403327bcff5316e2dc66"},{"package":"hvtiRtemplates","version":"1.7.8","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":"github","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261219.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-19T15:45:11Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"study","path":"00_datasets/built_20261219.parquet","role":"analysis","bytes":75792,"mtime":"2026-12-19T15:45:11Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"}],"artifacts":[{"path":"90_estimates/vent-boot/bl.rds","role":"bootstrap-bag","bytes":5992,"mtime":"2026-12-19T15:46:42Z","sha256":"1ad2e94505095b0aa70391fda6c4804126e077d9e1513b17695a1bb40018008b"}],"subject":"vent","type":"boot","source_sha256":"dac7ef28574a0363871998662ff411a2ceba86a5bd5060188c7a64d0674a8f8c","run":{"start":"2026-12-19T10:46:44-0500","end":"2026-12-19T10:46:45-0500","time_zone":"EST","duration_seconds":1.9,"status":"final","open_markers":0,"skipped_chunks":0,"stopped_early":false,"user":"gallery","host":"gallery","job":{"file":"bl.vent.boot.qmd","template":"bl","prefix":"bl","subject":"vent","type":"boot","hvtiRtemplates":"1.7.8"},"datasets":[{"name":"built","version_file":"built_20261219.parquet","registered":"2026-12-19","source_file":"built.rds","rows":800,"patients":800,"where":[],"sha256":"d99147a5c095","manifest":"current"}],"upstream":[{"file":"90_estimates/vent-boot/bl.rds","set":"vent-boot","role":"bootstrap-bag","dataset_version":"built_20261219.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRbootstrap":"0.9.8","hvtiRutilities":"1.5.33","ggplot2":"4.0.3"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.8","sha":null,"method":"bl","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 10:46:44"}},"source":"30_analyses/bl.vent.boot.qmd",".hvti_render_id":"de5d516616a5fcd888319b0c3f65b62c63b19f84a638ba9b776ddeedb7064b97",".hvti_source_sha256":"dac7ef28574a0363871998662ff411a2ceba86a5bd5060188c7a64d0674a8f8c"}</script>
 </section>
 
 </main>

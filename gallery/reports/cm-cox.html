@@ -2211,9 +2211,11 @@ vertical-align: -.125em;
    
   <ul>
   <li><a href="#study-choices" id="toc-study-choices" class="nav-link active" data-scroll-target="#study-choices">Study choices</a></li>
+  <li><a href="#the-data" id="toc-the-data" class="nav-link" data-scroll-target="#the-data">The data</a></li>
   <li><a href="#hazard-ratios" id="toc-hazard-ratios" class="nav-link" data-scroll-target="#hazard-ratios">Hazard ratios</a></li>
   <li><a href="#kaplan-meier-curves" id="toc-kaplan-meier-curves" class="nav-link" data-scroll-target="#kaplan-meier-curves">Kaplan-Meier curves</a></li>
   <li><a href="#proportional-hazards" id="toc-proportional-hazards" class="nav-link" data-scroll-target="#proportional-hazards">Proportional hazards</a></li>
+  <li><a href="#handoff" id="toc-handoff" class="nav-link" data-scroll-target="#handoff">Handoff</a></li>
   <li><a href="#about-this-run" id="toc-about-this-run" class="nav-link" data-scroll-target="#about-this-run">About this run</a></li>
   </ul>
 </nav>
@@ -2235,7 +2237,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-18 14:56</p>
+      <p class="date">2026-12-19 11:00</p>
     </div>
   </div>
   
@@ -2247,11 +2249,12 @@ vertical-align: -.125em;
 </header>
 
 
-<!-- hvtiRtemplates: cm.cox 1.7.7 sha256:d7c3079cf99cb7d46d6a40f6304f8733cffeb6182c85233e2c84a558a094887e -->
+<!-- hvtiRtemplates: cm.cox 1.7.8 sha256:a3da00d150dfaa169490ab8f7a2a7b6ff722b7ead0d4c7844abd23cdc81f931d -->
 <!-- hvtiRtemplates-install: unknown -->
 <p>Fits the treatment’s hazard ratio for one outcome on the dataset <code>match_set</code>, which a <code>cm-match</code> job registered: the propensity match, its pairs and its weights. Three fits sit side by side, always: a crude model on every scored patient, the matched model on the matched patients (the primary result), and a weighted model on every weighted patient. A match with more than one control per treated patient (<code>RATIO</code> above 1 in <code>cm-match</code>) carries <code>match_wt</code>, and the matched model and its curves are weighted by it, so each set’s controls count as one patient. Kaplan-Meier curves by treatment, on the matched and on the weighted patients, and the proportional hazards check follow.</p>
 <p>The outcome model is a job of its own, after the match, because the balance table (<code>dc-stddiff</code>) and the mirrored histogram (<code>lp-mirror</code>) need the matched set before any outcome model runs. The match is made once, in <code>cm-match</code>, and every job reads the same match. Balance is not repeated here: run <code>dc-stddiff</code> with <code>DATASET &lt;- &quot;match_set&quot;</code>, <code>MATCH &lt;- &quot;match&quot;</code> and <code>WEIGHT &lt;- &quot;weight&quot;</code>, and <code>MATCH_WEIGHT &lt;- &quot;match_wt&quot;</code> for a 1:k match.</p>
 <p>One outcome per job. <code>SUBJECT</code> names the outcome, so a second outcome is a second job, scaffolded with that outcome as its subject.</p>
+<p><strong>More.</strong> The package site’s article on the propensity templates says what each section of this report shows, including what the matched hazard ratio estimates and why its variance is clustered on the pair: <a href="https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html" class="uri">https://ehrlinger.github.io/hvtiRtemplates/articles/method-ps.html</a></p>
 <!-- Demo: scaffold this job with the outcome as its subject,
      add_job("cm.cox", "death", "matched"), and point MODEL_SET at the set of
      the lm-propensity_binary job the match was made on. -->
@@ -2297,7 +2300,7 @@ vertical-align: -.125em;
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p><strong>final</strong> · data <code>match_set.rds</code> · rendered by gallery on gallery · hvtiRtemplates 1.7.7</p>
+<p><strong>final</strong> · data <code>match_set.rds</code> · rendered by gallery on gallery · hvtiRtemplates 1.7.8</p>
 </div>
 </div>
 </div>
@@ -2371,6 +2374,10 @@ vertical-align: -.125em;
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
+</section>
+<section id="the-data" class="level2">
+<h2 class="anchored" data-anchor-id="the-data">The data</h2>
+<p><code>match_set</code>, checked against the saved propensity model by SHA-256 and score by score. Nothing here should stop: the match was made on this model.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2563,55 +2570,62 @@ Table 1: The data this job read
 <span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>.kept <span class="ot">&lt;-</span> dd<span class="sc">$</span>match <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> <span class="sc">!</span>.missing</span>
 <span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>.n_broken <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">tapply</span>(dd<span class="sc">$</span>arm[.kept] <span class="sc">==</span> .treated, dd<span class="sc">$</span>pair_id[.kept], <span class="cf">function</span>(x) <span class="fu">all</span>(x) <span class="sc">||</span> <span class="sc">!</span><span class="fu">any</span>(x)))</span>
 <span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>dd <span class="ot">&lt;-</span> dd[<span class="sc">!</span>.missing, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a><span class="co"># A patient cm-match trimmed has no weight, and is left out of the weighted fit.</span></span>
-<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>.n_no_weight <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(dd<span class="sc">$</span>weight))</span>
-<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>dm <span class="ot">&lt;-</span> dd[dd<span class="sc">$</span>match <span class="sc">==</span> <span class="dv">1</span>, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>dw <span class="ot">&lt;-</span> dd[<span class="sc">!</span><span class="fu">is.na</span>(dd<span class="sc">$</span>weight), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
-<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.lev <span class="cf">in</span> <span class="fu">levels</span>(dm<span class="sc">$</span>arm)) {</span>
-<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">any</span>(dm<span class="sc">$</span>event[dm<span class="sc">$</span>arm <span class="sc">==</span> .lev] <span class="sc">==</span> <span class="dv">1</span>)) {</span>
-<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The &quot;</span>, .lev, <span class="st">&quot; group has no events among the matched patients, so there is no hazard ratio to estimate.&quot;</span>,</span>
-<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>         <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a><span class="co"># The estimand the weights carry, as cm-match recorded it with match_set.</span></span>
-<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>.estimand <span class="ot">&lt;-</span> .made_by<span class="sc">$</span>estimand</span>
-<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a>.cap_hr <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;Hazard ratio, &quot;</span>, .treated, <span class="st">&quot; versus &quot;</span>, <span class="fu">levels</span>(dd<span class="sc">$</span>arm)[<span class="dv">1</span>L], <span class="st">&quot;: crude, matched (the primary result, &quot;</span>,</span>
-<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>                  <span class="cf">if</span> (.set_weighted) <span class="st">&quot;match_wt weights, variance clustered on the match set&quot;</span> <span class="cf">else</span> <span class="st">&quot;variance clustered on the pair&quot;</span>,</span>
-<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;) and weighted (&quot;</span>, .estimand, <span class="st">&quot; weights, robust variance). Efron ties&quot;</span>)</span>
-<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a>.cap_km_weighted <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;Kaplan-Meier curves by treatment, weighted (&quot;</span>, .estimand, <span class="st">&quot; weights), with the unweighted &quot;</span>,</span>
-<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a>                           <span class="st">&quot;numbers at risk&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a><span class="co"># A patient with no weight is left out of the weighted fit. cm-match writes only</span></span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a><span class="co"># patients with a weight (TRIM caps weights and drops no one), so this counts a</span></span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a><span class="co"># set written some other way.</span></span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>.n_no_weight <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(dd<span class="sc">$</span>weight))</span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>dm <span class="ot">&lt;-</span> dd[dd<span class="sc">$</span>match <span class="sc">==</span> <span class="dv">1</span>, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>dw <span class="ot">&lt;-</span> dd[<span class="sc">!</span><span class="fu">is.na</span>(dd<span class="sc">$</span>weight), , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (.lev <span class="cf">in</span> <span class="fu">levels</span>(dm<span class="sc">$</span>arm)) {</span>
+<span id="cb9-56"><a href="#cb9-56" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">any</span>(dm<span class="sc">$</span>event[dm<span class="sc">$</span>arm <span class="sc">==</span> .lev] <span class="sc">==</span> <span class="dv">1</span>)) {</span>
+<span id="cb9-57"><a href="#cb9-57" aria-hidden="true" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;The &quot;</span>, .lev, <span class="st">&quot; group has no events among the matched patients, so there is no hazard ratio to estimate.&quot;</span>,</span>
+<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a>         <span class="at">call. =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a><span class="co"># The estimand the weights carry, as cm-match recorded it with match_set.</span></span>
+<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a>.estimand <span class="ot">&lt;-</span> .made_by<span class="sc">$</span>estimand</span>
+<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>.cap_hr <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;Hazard ratio, &quot;</span>, .treated, <span class="st">&quot; versus &quot;</span>, <span class="fu">levels</span>(dd<span class="sc">$</span>arm)[<span class="dv">1</span>L], <span class="st">&quot;: crude, matched (the primary result, &quot;</span>,</span>
+<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a>                  <span class="cf">if</span> (.set_weighted) <span class="st">&quot;match_wt weights, variance clustered on the match set&quot;</span> <span class="cf">else</span> <span class="st">&quot;variance clustered on the pair&quot;</span>,</span>
+<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a>                  <span class="st">&quot;) and weighted (&quot;</span>, .estimand, <span class="st">&quot; weights, robust variance). Efron ties&quot;</span>)</span>
+<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a>.cap_km_weighted <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;Kaplan-Meier curves by treatment, weighted (&quot;</span>, .estimand, <span class="st">&quot; weights), with the unweighted &quot;</span>,</span>
+<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a>                           <span class="st">&quot;numbers at risk&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
 <section id="hazard-ratios" class="level2">
 <h2 class="anchored" data-anchor-id="hazard-ratios">Hazard ratios</h2>
+<p>The crude, matched and weighted hazard ratios of treated against control, with patients and events by group, 95% limits, p and the variance used, then the unmatched treated patients and the patients left out. The matched row is the primary result. Read it first, then how far the crude and weighted rows sit from it. A difference between the crude and matched rows may reflect covariate balance, the patients each row describes (the matched row leaves out the unmatched treated patients), the changed mix of patients at risk, and sampling variation. A hazard ratio is noncollapsible, so it moves with that mix even when nothing is confounded, and the difference cannot say how much confounding the match removed.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The matched model estimates the MARGINAL hazard ratio, the quantity the crude</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># and weighted models estimate, with a variance clustered on the pair to account</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># for the correlation the match induces (Austin PC, Stat Med 2013;32(16):2837-2849,</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># doi:10.1002/sim.5705). Stratifying on the pair instead, + strata(pair_id),</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># estimates a CONDITIONAL hazard ratio, a different quantity, from within-pair</span></span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># comparisons alone: a pair whose earlier time is censored adds nothing.</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Many legacy fits ran a plain Cox model on the matched set and ignored the</span></span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co"># pairing. They give the same hazard ratio as the matched row and a narrower</span></span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co"># interval. Ties are Efron&#39;s, coxph()&#39;s default; SAS PHREG&#39;s default is</span></span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Breslow, so a legacy fit may differ in the third digit.</span></span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co"># A 1:k match weighs each control by match_wt, 1/m in a set of m controls, so</span></span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># every set counts one treated and one control patient, and clusters on the set.</span></span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">Crude =</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dd),</span>
-<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">Matched =</span> <span class="cf">if</span> (.set_weighted) {</span>
-<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dm, <span class="at">weights =</span> match_wt, <span class="at">cluster =</span> pair_id)</span>
-<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
-<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dm, <span class="at">cluster =</span> pair_id)</span>
-<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>  },</span>
-<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">Weighted =</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dw, <span class="at">weights =</span> weight, <span class="at">robust =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>.data_of <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">Crude =</span> dd, <span class="at">Matched =</span> dm, <span class="at">Weighted =</span> dw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The matched model estimates a MARGINAL hazard ratio, the same kind of quantity</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># as the crude and weighted models, each in its own population, with a variance</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># clustered on the pair to account</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co"># for the correlation the match induces (Austin PC, Stat Med 2013;32(16):2837-2849,</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># doi:10.1002/sim.5705). Stratifying on the pair instead, + strata(pair_id),</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co"># estimates a CONDITIONAL hazard ratio, a different quantity, from within-pair</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># comparisons alone: a pair whose earlier time is censored adds nothing.</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Many legacy fits ran a plain Cox model on the matched set and ignored the</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co"># pairing. They give the same hazard ratio as the matched row with a</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co"># model-based interval; when the matched variables predict the outcome, that</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co"># interval is usually wider than the clustered one, and its p-value too large.</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Ties are Efron&#39;s, coxph()&#39;s default; SAS PHREG&#39;s default is Breslow, so a</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># legacy fit may differ, by little when few events share a time and by more</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co"># when times are coarse (months or years).</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co"># A 1:k match weighs each control by match_wt, 1/m in a set of m controls, so</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="co"># every set counts one treated and one control patient, and clusters on the set.</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Crude =</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dd),</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">Matched =</span> <span class="cf">if</span> (.set_weighted) {</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dm, <span class="at">weights =</span> match_wt, <span class="at">cluster =</span> pair_id)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dm, <span class="at">cluster =</span> pair_id)</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>  },</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">Weighted =</span> <span class="fu">coxph</span>(<span class="fu">Surv</span>(time, event) <span class="sc">~</span> arm, <span class="at">data =</span> dw, <span class="at">weights =</span> weight, <span class="at">robust =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>.data_of <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">Crude =</span> dd, <span class="at">Matched =</span> dm, <span class="at">Weighted =</span> dw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2758,6 +2772,7 @@ Table 2: Hazard ratio, transcatheter versus surgical: crude, matched (the prima
 </section>
 <section id="kaplan-meier-curves" class="level2">
 <h2 class="anchored" data-anchor-id="kaplan-meier-curves">Kaplan-Meier curves</h2>
+<p>Survival by treatment on the matched patients, weighted by <code>match_wt</code> for a 1:k match, and on the weighted patients, each with unweighted numbers at risk. Curves that cross say the hazard ratio is not constant over follow-up, which the next section tests.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2817,6 +2832,7 @@ Figure 2: Kaplan-Meier curves by treatment, weighted (ATT weights), with the un
 </section>
 <section id="proportional-hazards" class="level2">
 <h2 class="anchored" data-anchor-id="proportional-hazards">Proportional hazards</h2>
+<p>The scaled Schoenfeld test on the matched fit, a callout when its p is below 0.05, and the residuals for treatment with a smooth. A flat smooth says the hazard ratio holds over follow-up; one that slopes says the matched row is an average over a ratio that changes.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2902,6 +2918,10 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 </div>
 </div>
 </div>
+</section>
+<section id="handoff" class="level2">
+<h2 class="anchored" data-anchor-id="handoff">Handoff</h2>
+<p>Code only: <code>cm-cox-report.rds</code>, the tables and coefficients with no patient rows. Nothing to read here.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2958,12 +2978,12 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 <tr class="odd">
 <td style="text-align: left;">Run</td>
 <td style="text-align: left;">Started</td>
-<td style="text-align: left;">2026-12-18 14:56:22 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:21 EST</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Ended</td>
-<td style="text-align: left;">2026-12-18 14:56:25 EST</td>
+<td style="text-align: left;">2026-12-19 11:00:23 EST</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3008,17 +3028,17 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">hvtiRtemplates</td>
-<td style="text-align: left;">1.7.7</td>
+<td style="text-align: left;">1.7.8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Dataset <code>built</code></td>
 <td style="text-align: left;">Version file</td>
-<td style="text-align: left;">built_20261218.parquet</td>
+<td style="text-align: left;">built_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">Version date</td>
-<td style="text-align: left;">2026-12-18</td>
+<td style="text-align: left;">2026-12-19</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"></td>
@@ -3053,7 +3073,7 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 <tr class="even">
 <td style="text-align: left;"></td>
 <td style="text-align: left;">sha256</td>
-<td style="text-align: left;">1fa4ad0cd123</td>
+<td style="text-align: left;">80b496344bd2</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"></td>
@@ -3063,7 +3083,7 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 <tr class="even">
 <td style="text-align: left;">Upstream</td>
 <td style="text-align: left;">Handoff</td>
-<td style="text-align: left;"><code>approach-propensity/lm-propensity_binary.rds</code> (propensity-model), rendered 2026-12-18 14:55:58 -0500, data built_20261218.parquet</td>
+<td style="text-align: left;"><code>approach-propensity/lm-propensity_binary.rds</code> (propensity-model), rendered 2026-12-19 10:59:58 -0500, data built_20261219.parquet</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Reproducibility</td>
@@ -3078,7 +3098,7 @@ Figure 3: Scaled Schoenfeld residuals for treatment on the matched fit, with a 
 </tbody>
 </table>
 <!-- hvti-provenance-managed -->
-<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":null,"method":"cm.cox.death.matched","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:25","job":"cm.cox.death.matched","rendered":"2026-12-18T19:56:25Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":null},{"package":"hvtiRtemplates","version":"1.7.7","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":null},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261218.parquet","role":"training","bytes":75792,"mtime":"2026-12-18T19:41:40Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"match_set.rds","path":"00_datasets/match_set.rds","role":"analysis","bytes":59880,"mtime":"2026-12-18T19:56:18Z","sha256":"1fa4ad0cd123a98bb2c440742e9c1563abfbae6bdad6c9aea4ed36c21ac5809b","working":true}],"artifacts":[{"path":"90_estimates/approach-propensity/lm-propensity_binary.rds","role":"propensity-model","bytes":262885,"mtime":"2026-12-18T19:55:59Z","sha256":"496787c7231c0f89c19e35405fd717600b8c91a096addd96e69a20bb0fe06301"}],"subject":"death","type":"matched","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"outcome":{"dataset":"match_set.rds","model_file":"lm-propensity_binary.rds","model_set":"approach-propensity","time":"iv_dead","event":"dead"},"source_sha256":"d71abb76a16c50857617418f43df8340636c983c4cc6e62253e413645e9f9d19","run":{"start":"2026-12-18T14:56:22-0500","end":"2026-12-18T14:56:25-0500","time_zone":"EST","duration_seconds":2.2,"status":"draft","open_markers":0,"skipped_chunks":0,"stopped_early":false,"draft_reasons":["it read match_set.rds, which is not registered"],"user":"gallery","host":"gallery","job":{"file":"cm.cox.death.matched.qmd","template":"cm.cox","prefix":"cm","qualifier":"cox","subject":"death","type":"matched","hvtiRtemplates":"1.7.7"},"datasets":[{"name":"built","version_file":"built_20261218.parquet","registered":"2026-12-18","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"},{"name":"match_set.rds","version_file":"match_set.rds","rows":800,"patients":800,"where":[],"sha256":"1fa4ad0cd123","manifest":"not in the manifest"}],"upstream":[{"file":"90_estimates/approach-propensity/lm-propensity_binary.rds","set":"approach-propensity","role":"propensity-model","rendered_at":"2026-12-18T14:55:58-0500","dataset_version":"built_20261218.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRutilities":"1.5.33","survival":"3.8-13","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.7","sha":null,"method":"cm.cox","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-18 14:56:22"}},"source":"30_analyses/cm.cox.death.matched.qmd",".hvti_render_id":"1df41d243f84bce1f96f536211e707fcbf3378a17353ddc751c52c3bc818a309",".hvti_source_sha256":"d71abb76a16c50857617418f43df8340636c983c4cc6e62253e413645e9f9d19"}</script>
+<script type="application/json" id="hvti-provenance">{"package":"hvtiRutilities","version":"1.5.33","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af","method":"cm.cox.death.matched","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:23","job":"cm.cox.death.matched","rendered":"2026-12-19T16:00:23Z","study":{"name":"Template gallery (synthetic)","file":"_study.yml","sha256":"a1b5bcea73f0dfbddd3dfeccac6d41d00f875229a452ddd04ffb375088393443"},"r":{"version":"4.6.1","platform":"aarch64-apple-darwin23"},"packages":[{"package":"arrow","version":"26.0.0","source":"CRAN"},{"package":"askpass","version":"1.2.1","source":"standard"},{"package":"assertthat","version":"0.2.1","source":"CRAN"},{"package":"base","version":"4.6.1","source":"base"},{"package":"bit","version":"4.6.0","source":"standard"},{"package":"bit64","version":"4.8.6","source":"standard"},{"package":"cli","version":"3.6.6","source":"standard"},{"package":"compiler","version":"4.6.1","source":"base"},{"package":"consort","version":"1.2.4","source":"standard"},{"package":"datasets","version":"4.6.1","source":"base"},{"package":"digest","version":"0.6.39","source":"standard"},{"package":"dplyr","version":"1.2.1","source":"standard"},{"package":"evaluate","version":"1.0.5","source":"standard"},{"package":"farver","version":"2.1.2","source":"standard"},{"package":"fastmap","version":"1.2.0","source":"standard"},{"package":"fontBitstreamVera","version":"0.1.1","source":"standard"},{"package":"fontLiberation","version":"0.1.0","source":"standard"},{"package":"fontquiver","version":"0.2.1","source":"standard"},{"package":"forcats","version":"1.0.1","source":"standard"},{"package":"gdtools","version":"0.5.2","source":"CRAN"},{"package":"generics","version":"0.1.4","source":"standard"},{"package":"ggalluvial","version":"0.12.6","source":"standard"},{"package":"ggplot2","version":"4.0.3","source":"standard"},{"package":"ggupset","version":"0.4.1","source":"standard"},{"package":"glue","version":"1.8.1","source":"standard"},{"package":"graphics","version":"4.6.1","source":"base"},{"package":"grDevices","version":"4.6.1","source":"base"},{"package":"grid","version":"4.6.1","source":"base"},{"package":"gtable","version":"0.3.6","source":"standard"},{"package":"haven","version":"2.5.5","source":"standard"},{"package":"hms","version":"1.1.4","source":"standard"},{"package":"htmltools","version":"0.5.9","source":"standard"},{"package":"htmlwidgets","version":"1.6.4","source":"standard"},{"package":"hvtiPlotR","version":"2.8.29","source":"github","sha":"a4fa86536879994eea70b13d4fef393feecb2343"},{"package":"hvtiRtemplates","version":"1.7.8","source":null},{"package":"hvtiRutilities","version":"1.5.33","source":"github","sha":"89a5882109283ffa9436c6aeb8082cac7f00e6af"},{"package":"jsonlite","version":"2.0.0","source":"standard"},{"package":"knitr","version":"1.52","source":"CRAN"},{"package":"labeling","version":"0.4.3","source":"standard"},{"package":"labelled","version":"2.16.1","source":"standard"},{"package":"lattice","version":"0.23.1","source":"standard"},{"package":"lifecycle","version":"1.0.5","source":"standard"},{"package":"magrittr","version":"2.0.5","source":"standard"},{"package":"Matrix","version":"1.7.6","source":"standard"},{"package":"methods","version":"4.6.1","source":"base"},{"package":"officer","version":"0.7.7","source":"CRAN"},{"package":"openssl","version":"2.5.0","source":"CRAN"},{"package":"otel","version":"0.2.0","source":"standard"},{"package":"patchwork","version":"1.3.2","source":"standard"},{"package":"pillar","version":"1.11.1","source":"standard"},{"package":"pkgconfig","version":"2.0.3","source":"standard"},{"package":"ps","version":"1.9.3","source":"standard"},{"package":"purrr","version":"1.2.2","source":"standard"},{"package":"R6","version":"2.6.1","source":"standard"},{"package":"ragg","version":"1.5.2","source":"standard"},{"package":"RColorBrewer","version":"1.1.3","source":"standard"},{"package":"Rcpp","version":"1.1.2","source":"standard"},{"package":"rlang","version":"1.3.0","source":"standard"},{"package":"rmarkdown","version":"2.32","source":"standard"},{"package":"rvg","version":"0.4.2","source":"standard"},{"package":"S7","version":"0.2.2","source":"standard"},{"package":"scales","version":"1.4.0","source":"standard"},{"package":"splines","version":"4.6.1","source":"base"},{"package":"stats","version":"4.6.1","source":"base"},{"package":"survival","version":"3.8.13","source":"CRAN"},{"package":"systemfonts","version":"1.3.2","source":"standard"},{"package":"textshaping","version":"1.0.5","source":"standard"},{"package":"tibble","version":"3.3.1","source":"standard"},{"package":"tidyr","version":"1.3.2","source":"standard"},{"package":"tidyselect","version":"1.2.1","source":"standard"},{"package":"tools","version":"4.6.1","source":"base"},{"package":"utils","version":"4.6.1","source":"base"},{"package":"uuid","version":"1.2.2","source":"standard"},{"package":"vctrs","version":"0.7.3","source":"standard"},{"package":"withr","version":"3.0.3","source":"CRAN"},{"package":"xfun","version":"0.62","source":"CRAN"},{"package":"xml2","version":"1.6.0","source":"CRAN"},{"package":"yaml","version":"2.3.12","source":"standard"},{"package":"zip","version":"3.0.2","source":"standard"}],"renv_lock":null,"data":[{"dataset":"study","path":"00_datasets/built_20261219.parquet","role":"training","bytes":75792,"mtime":"2026-12-19T15:45:11Z","sha256":"d99147a5c095656e5a643e267ea2bf4232ef2841cd5b0035467a6071bd8c6ace"},{"dataset":"match_set.rds","path":"00_datasets/match_set.rds","role":"analysis","bytes":59879,"mtime":"2026-12-19T16:00:17Z","sha256":"80b496344bd2de6888ef5b3a52ef1e00d8948fd2ec7ba1b7b1021f44822b88a6","working":true}],"artifacts":[{"path":"90_estimates/approach-propensity/lm-propensity_binary.rds","role":"propensity-model","bytes":262952,"mtime":"2026-12-19T15:59:59Z","sha256":"f5e3a6c78578a3ae7a78d77ceb2351dfbdd636984dfdf20525f72ad4b571f228"}],"subject":"death","type":"matched","analysis":{"treatment":{"variable":"approach","accepted_levels":["surgical","transcatheter"],"observed_levels":["surgical","transcatheter"],"treated_level":"transcatheter"},"model":{"formula":"approach ~ age + female + hx_chf + hx_dm + lvef + bmi","family":"binary","method":"logistic","predictors":["age","female","hx_chf","hx_dm","lvef","bmi"],"imputation":{"variable":null,"n":1,"stacked":false}}},"cohort":{"count_unit":"rows","n_input":800,"n_analyzed":800,"n_excluded":0,"by_imputation":[{"imputation":1,"n_input":800,"n_analyzed":800,"n_excluded":0}]},"outcome":{"dataset":"match_set.rds","model_file":"lm-propensity_binary.rds","model_set":"approach-propensity","time":"iv_dead","event":"dead"},"source_sha256":"9d78f4ffbab51d89e6d906ded29b70875329f2b2e187f340f296792226004bf9","run":{"start":"2026-12-19T11:00:21-0500","end":"2026-12-19T11:00:23-0500","time_zone":"EST","duration_seconds":2.2,"status":"draft","open_markers":0,"skipped_chunks":0,"stopped_early":false,"draft_reasons":["it read match_set.rds, which is not registered"],"user":"gallery","host":"gallery","job":{"file":"cm.cox.death.matched.qmd","template":"cm.cox","prefix":"cm","qualifier":"cox","subject":"death","type":"matched","hvtiRtemplates":"1.7.8"},"datasets":[{"name":"built","version_file":"built_20261219.parquet","registered":"2026-12-19","source_file":"built.rds","sha256":"d99147a5c095","manifest":"current"},{"name":"match_set.rds","version_file":"match_set.rds","rows":800,"patients":800,"where":[],"sha256":"80b496344bd2","manifest":"not in the manifest"}],"upstream":[{"file":"90_estimates/approach-propensity/lm-propensity_binary.rds","set":"approach-propensity","role":"propensity-model","rendered_at":"2026-12-19T10:59:58-0500","dataset_version":"built_20261219.parquet"}],"reproducibility":{"renv":{"active":false},"packages":{"hvtiRutilities":"1.5.33","survival":"3.8-13","hvtiPlotR":"2.8.29"}},"provenance":{"package":"hvtiRtemplates","version":"1.7.8","sha":null,"method":"cm.cox","seed":"NA","rng_kind":["Mersenne-Twister","Inversion","Rejection"],"time":"2026-12-19 11:00:21"}},"source":"30_analyses/cm.cox.death.matched.qmd",".hvti_render_id":"f8ffd9c41660ab7b8cdb5e792c1b98cd68777ed8c2101120b9919648695d5e8d",".hvti_source_sha256":"9d78f4ffbab51d89e6d906ded29b70875329f2b2e187f340f296792226004bf9"}</script>
 </section>
 
 </main>

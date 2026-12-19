@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:24
+2026-12-19 11:25
 
 Gallery job on the synthetic cohort: which patients mitral repair and
 replacement can each speak for.
@@ -22,6 +22,12 @@ collaborator’s own model through the optional ID file. It reads no
 outcome, so it can be settled before any outcome is analyzed, and
 judging on clinically chosen `ELIGIBILITY_VARS` rather than a screen’s
 predictors keeps it apart from the outcome altogether.
+
+**More.** The package site’s article on virtual twins steps through a
+twin, its RMST and the eligibility line on a worked example, says what
+each section of this report shows, and compares the eligibility methods
+and their cutoffs:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
 
 This template is **in flight**: it was split out of `vt-survival_fit`,
 where it ran in two studies, and becomes shipped with `vt-survival_fit`.
@@ -84,8 +90,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -299,7 +305,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -372,60 +378,36 @@ cat("Eligibility variables:", paste(.elig_vars, collapse = ", "), "\n")
 
 ## Eligibility
 
-A patient’s prediction under the arm they did not receive is only as
-good as the patients it was learned from. **Out of distribution** means
-a patient has no close counterpart in an arm, so a model fitted on that
-arm would be extrapolating for them. The rule is the same for every
-distance this job can use. For each arm, each patient’s nearest neighbor
-in that arm (never themself) is compared with the largest
-nearest-neighbor distance among the arm’s own patients. That reference
-is the arm’s own largest gap: a patient farther from the arm than its
-own members are from each other is outside what the arm covers. For
-Gower, `GOWER_REFERENCE` can set the line at a quantile of those gaps
-instead, a stricter rule that one isolated patient in the arm cannot
-loosen. A treated patient is judged against the other arm; a patient
-with no arm is judged against both and must pass both.
+**Out of distribution** means a patient has no close counterpart in an
+arm, so a model fitted on that arm would be extrapolating for them. Each
+patient’s nearest neighbor in the arm, never themself, is set against
+the arm’s own largest nearest-neighbor gap. One isolated patient in the
+arm loosens that line; for Gower, `GOWER_REFERENCE` can set it at a
+quantile of the gaps instead. A treated patient is judged against the
+other arm; a patient with no arm is judged against both and must pass
+both.
 
-The isolation forest (`"isolation"` in `ELIGIBILITY`) asks the same
-question by a different route. It grows random trees on one arm’s
-patients, each split on one variable at a random cut, until a patient
-stands alone. A patient the arm rarely produces, an odd mix of values,
-stands alone after few cuts and scores high. The arm’s own patients are
-scored cross-fitted, in five folds, each by the forest grown on the
-other four, because a forest isolates a patient it was grown on more
-easily and an in-sample reference would set the line too high. A judged
-patient is dealt one of the five folds too and scored by that fold’s
-forest, so both sides are scored the same way: by one forest, grown on
-four fifths of the arm, that never saw them. The line is
-`ISOLATION_CUTOFF`, a quantile of the arm’s own scores.
-
-`"impute.ood"` asks whether the arm’s patients predict this patient’s
-values from one another. On one arm, randomForestSRC’s `impute.learn()`
-grows a forest for each eligibility variable that predicts it from the
-rest, and `impute.ood()` scores a patient by how far each forest’s
-prediction misses their value, each miss calibrated against the arm’s
-own out-of-bag misses, combined into one score between 0 and 1. A
-patient whose values the arm never sees together scores high, even when
-each value alone is common. It is cross-fitted in five folds, as the
-isolation forest is, and the line is `IMPUTE_OOD_CUTOFF`, a quantile of
-the arm’s own cross-fitted scores. A missing value is left out of the
-score. The reason for each flag names the variables the score is highest
-on.
-
-`"outpro"` measures distance, as Gower does, but averaged over a
-patient’s nearest patients in the arm rather than the one nearest, with
-every variable standardized by the arm’s own spread (varPro’s
-`outpro()`, `distancef = "knn"`). No outcome enters: the forest it is
-handed is grown without one, and every eligibility variable weighs the
-same, a factor’s columns sharing one variable’s weight among them. The
-arm’s own patients are scored among their fellow members, never against
-themselves, and the line is `OUTPRO_CUTOFF`, a quantile of those scores.
-A distance needs every value, so a patient missing one stops the job;
-read a completed imputation for it. A variable that never varies within
-an arm cannot be standardized there and drops out of that arm’s
-distance, so outpro does not see a level the arm never shows; impute.ood
-does, and the table of eligible patients outside the arm’s range lists
-them.
+The other methods catch other kinds of unusual. The isolation forest
+(`"isolation"`) flags an odd mix of values, and `"impute.ood"` values
+the arm never sees together, even when each value alone is common; both
+are cross-fitted in five folds (fewer in an arm with under 5 patients;
+each method needs 3), and their lines are `ISOLATION_CUTOFF` and
+`IMPUTE_OOD_CUTOFF`, quantiles of the arm’s own scores. `impute.ood`
+leaves a missing value out of the score, and each flag’s reason names
+the variables the score is highest on. `"outpro"` averages the distance
+over a patient’s nearest patients in the arm, every variable
+standardized by the arm’s spread, with its line at `OUTPRO_CUTOFF`. It
+needs every value, so a patient missing one stops the job; read a
+completed imputation for it. A column that never varies within an arm
+drops out of that arm’s outpro distance. A patient with a level the arm
+never shows moves the score only through that variable’s columns that
+vary in the arm. When the arm shows only one of the variable’s levels,
+every one of its columns is constant there and the variable drops out
+entirely; that always happens to a two-level variable with an unseen
+level, which has one column, and can happen with three or more levels.
+outpro has no flag for an unseen level; impute.ood scores one, and the
+table of eligible patients outside the arm’s range lists them. The
+method article compares the methods and their cutoffs.
 
 Patients are **flagged, not dropped**. The flags are saved in this job’s
 set, and the outcome jobs that read it carry them, so a report can show
@@ -666,8 +648,9 @@ vt_cutoff_rows <- function(a, ids, own, score, cutoff, probs, label, why = "", f
 # scores a patient by how badly those forests reconstruct each of their values,
 # each variable calibrated against the arm's own out-of-bag errors, and combines
 # them into one score in [0, 1]. Higher is more unusual. Cross-fitted as the
-# isolation forest is, for the same reason: in five folds, each fold's forests
-# grown on the other four, a judged patient dealt one fold. The line is the
+# isolation forest is, for the same reason: in five folds, or as many as the arm
+# has patients if fewer, each fold's forests grown on the others, a judged
+# patient dealt one fold. The line is the
 # `cutoff` quantile of the arm's own cross-fitted scores. impute.ood() also returns
 # a percentile, against a reference of its own; the line here is drawn as the
 # isolation forest's is, so the two cutoffs mean the same thing.
@@ -1811,9 +1794,9 @@ rm(.id_map)
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:23:54 EST |
-|  | Ended | 2026-12-18 15:24:00 EST |
-|  | Duration | 6 s |
+| Run | Started | 2026-12-19 11:25:00 EST |
+|  | Ended | 2026-12-19 11:25:05 EST |
+|  | Duration | 5 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1823,9 +1806,9 @@ rm(.id_map)
 |  | Template | vt.eligibility |
 |  | Subject | eligible |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

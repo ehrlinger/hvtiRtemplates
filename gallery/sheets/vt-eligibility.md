@@ -9,10 +9,10 @@ Run sheet
 
 ## What it does
 
-Which patients each arm can speak for, judged by Gower distance,
-isolation forest or SID distance before any outcome is read, with
-figures of the judgment and an eligibility set for vt-survival_fit. [See
-the report it
+Which patients each arm can speak for, judged by Gower distance, SID
+distance, an isolation forest, impute.ood or outpro, combined by a
+stated rule, before any outcome is read, with figures of the judgment
+and an eligibility set for vt-survival_fit. [See the report it
 produces](https://ehrlinger.github.io/hvtiRtemplates/gallery/reports/vt-eligibility.md)
 on the gallery's synthetic study.
 
@@ -80,5 +80,5 @@ and it records the job's provenance beside the report.
   `EDIT:` name the file and its set. Add it with
   `add_job("vt.survival_fit", subject = "<subject>", type = "<type>")`.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

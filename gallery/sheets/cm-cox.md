@@ -44,11 +44,13 @@ job](https://ehrlinger.github.io/hvtiRtemplates/articles/work-a-job.html#find-wh
 shows three ways to find them.
 
 1.  **Above the first section**: 1 choice marked `EDIT:`.
-2.  **Study choices**: 3 choices marked `EDIT:`; reads a saved result
-    from the job its choices name; reads the study data.
-3.  **Hazard ratios**
-4.  **Kaplan-Meier curves**
-5.  **Proportional hazards**
+2.  **Study choices**: 3 choices marked `EDIT:`.
+3.  **The data**: reads a saved result from the job its choices name;
+    reads the study data.
+4.  **Hazard ratios**
+5.  **Kaplan-Meier curves**
+6.  **Proportional hazards**
+7.  **Handoff**
 
 ## Run it
 
@@ -64,5 +66,5 @@ explains why to render rather than run chunks by hand.
 an open marker, a skipped chunk, `stop_here()` and unregistered data,
 and it records the job's provenance beside the report.
 
-Generated from the template by hvtiRtemplates, 1.7.7 · built 2026-12-18.
+Generated from the template by hvtiRtemplates, 1.7.8 · built 2026-12-19.
 The template holds the details; this sheet is its outline.

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 14:43
+2026-12-19 10:48
 
 An `lg` job decides which scale a covariate should enter a model on,
 before it goes into `PREDICTORS` in an `lm` job. A model of an event
@@ -60,8 +60,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -203,7 +203,7 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -563,8 +563,8 @@ PREDICTORS <- c("age", "nyha_pr")
 
 | Group           | Item           | Value                                   |
 |:----------------|:---------------|:----------------------------------------|
-| Run             | Started        | 2026-12-18 14:43:40 EST                 |
-|                 | Ended          | 2026-12-18 14:43:43 EST                 |
+| Run             | Started        | 2026-12-19 10:48:07 EST                 |
+|                 | Ended          | 2026-12-19 10:48:11 EST                 |
 |                 | Duration       | 3 s                                     |
 |                 | Status         | final                                   |
 |                 | Rendered by    | gallery                                 |
@@ -574,9 +574,9 @@ PREDICTORS <- c("age", "nyha_pr")
 |                 | Template       | lg                                      |
 |                 | Subject        | dead                                    |
 |                 | Type           | calibration                             |
-|                 | hvtiRtemplates | 1.7.7                                   |
-| Dataset `built` | Version file   | built_20261218.parquet                  |
-|                 | Version date   | 2026-12-18                              |
+|                 | hvtiRtemplates | 1.7.8                                   |
+| Dataset `built` | Version file   | built_20261219.parquet                  |
+|                 | Version date   | 2026-12-19                              |
 |                 | Source file    | built.rds                               |
 |                 | Rows kept      | 800 rows on 800 patients                |
 |                 | WHERE          | none                                    |

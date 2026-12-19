@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:24
+2026-12-19 11:25
 
 Gallery job on the synthetic cohort: mitral repair against replacement,
 and freedom from reintervention to eight years.
@@ -20,7 +20,15 @@ A patient’s twin curve for the arm they did not receive is an
 extrapolation from patients who did. Where no such patients resemble
 them, the prediction says nothing. Which patients have comparable
 patients in the other arm is judged before this job, by a
-`vt-eligibility` job, and read here from its set (`ELIG_SET`).
+`vt-eligibility` job, and read here from its set (`ELIG_SET`). The arms
+are compared through the forests’ predictors alone: a reason for
+treatment that is not among them is not accounted for.
+
+**More.** The package site’s article on virtual twins steps through the
+arm curves, a patient’s twin and the RMST difference on a worked
+example, and says what each section of this report shows, including how
+to read observed against expected:
+<https://ehrlinger.github.io/hvtiRtemplates/articles/method-vt.html>
 
 This template is **in flight**: it is built from one study, and a second
 study running it through to `vt-survival_explain` is what moves it to
@@ -84,8 +92,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -155,9 +163,10 @@ NO_ARM <- NULL
 # makes it treatment-blind, and this job checks it.
 VP_SET <- NULL
 PREDICTORS <- c("age", "female", "bmi", "hx_chf", "hx_dm", "nyha_pr", "lvef", "creat_pr", "lvedd", "lvesd", "la_diam", "rvsp", "e_e")
-# Demo: anything measured after the treatment decision. A screen does not know
-# when a variable was measured, and a later procedure flag predicts the outcome
-# because it is part of the path to it.
+# Demo: anything measured after the treatment decision. Only what is listed here
+# is dropped: neither a screen nor this job knows when a variable was measured,
+# and a later procedure flag predicts the outcome because it is part of the path
+# to it.
 EXCLUDE <- character()
 # Demo: the vt-eligibility set ("<subject>-<type>") that judged these patients.
 # Render that job first. Every patient this job models must be in it, in the same
@@ -193,7 +202,7 @@ TEST_LEVEL <- 0.95
 # survival, so the drawn lines keep the cohort's spread and need no seed.
 SPAGHETTI_N <- 200
 NTREE <- 500
-NSPLIT <- 8
+NSPLIT <- 8                                # Demo: random split points tried per variable; 0 tries every value.
 SEED <- 1024                                # Demo: part of every cache key.
 # Set TRUE after changing a choice above. A cache whose inputs changed stops the
 # render instead of returning the old result; TRUE recomputes only the caches
@@ -291,7 +300,7 @@ knitr::kable(.counts)
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -964,58 +973,44 @@ horizon is the restricted mean survival time.
 
 ## Observed against expected
 
-Two curves give no p-value. This section gives one: for each arm forest
-and each arm received, the **deaths observed** against the **deaths the
-forest expects** for those same patients, each followed for as long as
-they actually were. A patient’s expected deaths are the forest’s
-cumulative hazard at that patient’s own follow-up, read off its time
-grid as a step, and the group’s are their sum, E. The ratio O/E, its
-exact Poisson interval and the chi-squared test of O against E are the
-one-sample log-rank test (Breslow 1975; Finkelstein, Muzikansky and
-Schoenfeld 2003). It is the test `hs-concordance` runs on hazard models,
-through the same helper.
+For each arm forest and each arm received, the **deaths observed** (O)
+against the **deaths the forest expects** (E) for those same patients,
+each followed for as long as they actually were: O/E, its exact Poisson
+interval and the one-sample log-rank test (Breslow 1975; Finkelstein,
+Muzikansky and Schoenfeld 2003), the test `hs-concordance` runs on
+hazard models, through the same helper. The method article says what it
+can and cannot show. Read it by these rules:
 
-Eight things to say beside the result:
-
-- **What the test assumes is a fixed reference, not that O and E are
-  independent.** They never are: E is summed over each patient’s own
-  follow-up, which ends at their death when there is one, so a group’s
-  deaths and its expectation share the same follow-up even against a
-  hazard known exactly. The test is justified through O - E, a
-  counting-process statistic that has mean 0 when the group dies at the
-  reference’s rate. What it needs is a reference that did not learn from
-  the deaths it is tested against.
-- **The other arm’s forest is that kind of reference.** The patients of
-  arm B are not among arm A’s forest’s training rows, which this job
-  checks by ID (`in_fit`): the samples that trained the forest and that
-  test it are disjoint. Their deaths against what arm A’s forest expects
-  for them is the twins’ counterfactual comparison as a count.
-- **A forest against its own arm is tested out of bag, and its p-value
-  is approximate.** No patient is predicted by trees grown on them, so
-  the cell is an honest calibration of the forest, and O/E near 1 is
-  what a well-calibrated forest gives. But the arm’s other patients grew
-  those trees, and their deaths are in the same O, so the reference was
-  partly fitted to the deaths it is tested against. Read its interval
-  and p-value as a calibration check, not as evidence at their face
-  value. The table marks the cell `tested, out of bag`.
-- **Patients in distribution only**, as in the twin curves above: an
-  out-of-distribution patient’s other-arm prediction is an
-  extrapolation.
+- **The other arm’s forest has disjoint training rows.** That forest
+  never trained on the patients tested, which this job checks by ID
+  (`in_fit`); the check cannot show that their deaths were unused
+  upstream. A departure can come from a treatment difference or from
+  that forest being miscalibrated for patients unlike its own, so the
+  p-value alone does not establish a treatment effect. When the `VP_SET`
+  screen was trained on the outcomes being tested, the cross-arm p-value
+  is exploratory; prespecified `PREDICTORS`, or a screen that never saw
+  those outcomes, avoid that reuse.
+- **Against its own arm it is out of bag, and its p-value is
+  approximate.** The arm’s other patients grew the trees, so read the
+  cell, marked `tested, out of bag`, as a calibration check. O/E near 1
+  is agreement in aggregate: errors in subgroups can cancel, so read it
+  beside the calibration fifths above. Those count other patients over
+  another time: every training patient with an out-of-bag prediction, at
+  `HORIZON`, where this cell counts patients in distribution, followed
+  to `TAU`, so the two can differ by cohort or time window even when no
+  subgroup errors cancel.
+- **Patients in distribution only**: an out-of-distribution patient’s
+  other-arm prediction is an extrapolation.
 - **The forest’s own uncertainty is not in the test.** E is treated as
-  fixed. A forest has no delta method, so adding it would mean
-  bootstrapping the forests.
+  fixed.
 - **Follow-up stops at `TAU`.** Deaths and expectations are both counted
   to `TAU` and no further, and the figures stop there too.
 - **The band is the spread of the patients’ predictions**, their 15th to
-  85th percentiles, and not a confidence interval of anything. A forest
-  gives no per-patient limits, so there is no average of them to draw,
-  and the interval of the mean curve would need the bootstrap too.
-- **A large p-value is not evidence of agreement.** The test asks
-  whether the deaths depart from the forest’s expectation by more than
-  chance allows. It does not measure agreement. An arm with few deaths
-  rarely rejects even a poorly calibrated forest, so read O/E and its
-  interval for how close the forest is, and a nonsignificant result only
-  as no detected departure.
+  85th percentiles, not a confidence interval of anything.
+- **A large p-value is not evidence of agreement.** An arm with few
+  deaths rarely rejects even a poorly calibrated forest, so read O/E and
+  its interval for how close the forest is, and a nonsignificant result
+  only as no detected departure.
 
 Code
 
@@ -1310,9 +1305,9 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:24:07 EST |
-|  | Ended | 2026-12-18 15:24:17 EST |
-|  | Duration | 10 s |
+| Run | Started | 2026-12-19 11:25:11 EST |
+|  | Ended | 2026-12-19 11:25:20 EST |
+|  | Duration | 9 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -1321,9 +1316,9 @@ saveRDS(vt_handoff, set_path("estimates", "vt.rds"))
 |  | Template | vt.survival_fit |
 |  | Subject | reint |
 |  | Type | vt |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |

@@ -4,7 +4,7 @@
 
 Published
 
-2026-12-18 15:22
+2026-12-19 11:23
 
 Gallery job on the synthetic cohort: how the nine preoperative
 predictors the rf fits grow on depend on each other, with no outcome
@@ -95,8 +95,8 @@ save_figure <- function(plot, name, width = 6, height = 4, kind = "graphs", link
 .job$notice
 ```
 
-**final** · data `built` `built_20261218.parquet`, dated 2026-12-18 ·
-rendered by gallery on gallery · hvtiRtemplates 1.7.7
+**final** · data `built` `built_20261219.parquet`, dated 2026-12-19 ·
+rendered by gallery on gallery · hvtiRtemplates 1.7.8
 
 ## Study choices
 
@@ -307,7 +307,7 @@ if (length(.chr)) {
 
 | Data                |                                          |
 |:--------------------|:-----------------------------------------|
-| Source              | dataset `built` (built_20261218.parquet) |
+| Source              | dataset `built` (built_20261219.parquet) |
 | Rows read           | 800                                      |
 | ID                  | `patient_id`                             |
 | Identifiers dropped | none                                     |
@@ -915,9 +915,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 
 | Group | Item | Value |
 |:---|:---|:---|
-| Run | Started | 2026-12-18 15:03:22 EST |
-|  | Ended | 2026-12-18 15:22:03 EST |
-|  | Duration | 18 min 42 s |
+| Run | Started | 2026-12-19 11:06:59 EST |
+|  | Ended | 2026-12-19 11:23:19 EST |
+|  | Duration | 16 min 20 s |
 |  | Status | final |
 |  | Rendered by | gallery |
 |  | Host | gallery |
@@ -925,9 +925,9 @@ saveRDS(vpd_handoff, set_path("estimates", "dependence.rds"))
 |  | Template | vp.dependence |
 |  | Subject | preop |
 |  | Type | vp |
-|  | hvtiRtemplates | 1.7.7 |
-| Dataset `built` | Version file | built_20261218.parquet |
-|  | Version date | 2026-12-18 |
+|  | hvtiRtemplates | 1.7.8 |
+| Dataset `built` | Version file | built_20261219.parquet |
+|  | Version date | 2026-12-19 |
 |  | Source file | built.rds |
 |  | Rows kept | 800 rows on 800 patients |
 |  | WHERE | none |
