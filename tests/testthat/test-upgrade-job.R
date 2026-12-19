@@ -121,6 +121,78 @@ test_that("two statements on one line carry only the choice the template has", {
   expect_true(any(grepl(token, u$lines, fixed = TRUE)))
 })
 
+test_that("a choice keeps the study's comment at the end of its line", {
+  # Found 2026-12-18: upgrading the waitlist forest's fits dropped "# chosen by the search" and "# seed check".
+  token <- paste0("ED", "IT", ":")
+  old <- c("```{r}", "#| label: edit-study-choices", "TREESIZE <- 25  # chosen by the search, 2026-12-11",
+           "SEED  <- 20261212  # seed check", "NTREE <- 500", "MTRY <- 4  # study note",
+           "theta <- c(a = 1,", "  b = 2)  # from the SAS fit", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", "TREESIZE <- NULL", "SEED  <- 1  # template note",
+           paste("NTREE <- 1000  #", token, "trees"), "MTRY <- NULL; FRESH <- 0",
+           "theta <- c(a = 0, b = 0)", "```")
+  out <- .upgrade_lines(old, new)$lines
+  # The study's comment comes across, in place of any the template has there.
+  expect_true("TREESIZE <- 25  # chosen by the search, 2026-12-11" %in% out)
+  expect_true("SEED  <- 20261212  # seed check" %in% out)
+  expect_false(any(grepl("template note", out, fixed = TRUE)))
+  expect_identical(out[grep("^theta", out) + 0:1], c("theta <- c(a = 1,", "  b = 2)  # from the SAS fit"))
+  # No study comment: the template's line stays, its resolved marker removed.
+  expect_true("NTREE <- 500  # trees" %in% out)
+  # Code after the choice on the template's line is kept, and the study's note moves to a line of its own above.
+  i <- match("MTRY <- 4; FRESH <- 0", out)
+  expect_false(is.na(i))
+  expect_identical(out[[i - 1L]], "# study note")
+  # A `;` before the comment is a separator, not code.
+  u <- .upgrade_lines(c("```{r}", "#| label: edit-study-choices", "DEPTH <- 3; # depth note", "```"),
+                      c("```{r}", "#| label: edit-study-choices", "DEPTH <- NULL", "```"))$lines
+  expect_identical(u[[3L]], "DEPTH <- 3  # depth note")
+})
+
+test_that("an end-of-line comment upgrade_job() replaces or keeps on its own judgment is named in the report", {
+  token <- paste0("ED", "IT", ":")
+  wrap <- function(...) c("```{r}", "#| label: edit-study-choices", ..., "```")
+  # The study's note wins over the current template's; the template's wording it replaced is named for review.
+  u <- .upgrade_lines(wrap("SEED <- 7  # seed check"), wrap("SEED <- 1  # must be odd since v3"))
+  expect_true("SEED <- 7  # seed check" %in% u$lines)
+  expect_identical(u$endnotes$SEED, 3L)
+  expect_identical(u$endnote_text$SEED, "# must be odd since v3")
+  expect_true(any(grepl("must be odd since v3", .choice_notes(u), fixed = TRUE)))
+  # An old comment still carrying the marker is template wording, archived or not: the current wording stands.
+  u <- .upgrade_lines(wrap(paste("X <- 1  #", token, "choose")), wrap(paste("X <- NULL  #", token, "choose, in days")))
+  expect_true(paste("X <- 1  #", token, "choose, in days") %in% u$lines)
+  expect_false(any(grepl("choose$", u$lines)))
+  expect_length(u$endnotes, 0L)
+  # A `;` before the template's comment is a separator on the template's side too.
+  u <- .upgrade_lines(wrap("X <- 1 # mine"), wrap("X <- NULL; # tmpl"))
+  expect_true("X <- 1 # mine" %in% u$lines)
+  expect_false(any(u$lines == "# mine"))
+  expect_identical(u$endnote_text$X, "# tmpl")
+  # Code after the choice on the old line does not hide the study's comment at its end.
+  u <- .upgrade_lines(wrap("X <- 1; foo() # mine"), wrap("X <- NULL"))
+  expect_true("X <- 1  # mine" %in% u$lines)
+  expect_length(u$endnotes, 0L)
+})
+
+test_that("an end-of-line comment an older template wrote gives way to the current template's", {
+  # The old template's inline guidance, its marker resolved by the study, is the template's wording, not the study's:
+  # a correction in the current template stands. The archive is a fake one, read as upgrade_job() reads the real one.
+  token <- paste0("ED", "IT", ":")
+  base <- c("```{r}", "#| label: edit-study-choices", paste("N_STRATA <- 5  #", token, "old guidance"),
+            "LABEL <- \"a # not a comment\"", "```")
+  history <- list(index = data.frame(template = "zz.fake", sha256 = "s1"), texts = list(s1 = paste(base, collapse = "\n")))
+  prose <- .template_prose("zz.fake", history)
+  expect_true("# old guidance" %in% prose[["edit-study-choices"]])
+  expect_false(any(grepl("not a comment", prose[["edit-study-choices"]], fixed = TRUE)))
+  old <- c("```{r}", "#| label: edit-study-choices", "N_STRATA <- 10  # old guidance", "SEED <- 7  # seed check", "```")
+  new <- c("```{r}", "#| label: edit-study-choices", paste("N_STRATA <- 5  #", token, "corrected guidance"),
+           "SEED <- 1", "```")
+  out <- .upgrade_lines(old, new, prose)$lines
+  expect_true("N_STRATA <- 10  # corrected guidance" %in% out)
+  expect_false(any(grepl("old guidance", out, fixed = TRUE)))
+  # A comment no archived text wrote is still the study's.
+  expect_true("SEED <- 7  # seed check" %in% out)
+})
+
 test_that("a renamed template's prose takes in the texts archived under its old name", {
   # The archive indexes each text by the name its file had then, so a job copied before a rename
   # has its template's comments under the old name. Unread, they would be reported as the study's.
