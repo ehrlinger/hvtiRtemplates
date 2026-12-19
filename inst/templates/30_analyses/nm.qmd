@@ -111,7 +111,8 @@ RANDOM <- TRUE
 # converged; with a freed shape the likelihood can have several modes, so they matter.
 START <- NULL
 # EDIT: the quadrature points for the random intercept, or NULL to choose them as SAS does
-# when QPOINTS= is absent. A port read against its .lst sets the count the .lst prints
+# when QPOINTS= is absent. SAS searches at its PARMS values, so NULL finds SAS's count only
+# when START holds them. A port read against its .lst sets the count the .lst prints
 # as "Quadrature Points".
 N_NODES <- NULL
 # EDIT: the covariate profiles the predicted course is drawn for, as a list of named
@@ -327,6 +328,10 @@ nm_modes <- function(theta, lin, prep, sigma, u = NULL) {
     s2 <- drop(rowsum(d2, prep$group, reorder = TRUE)) - 1 / sigma^2
     step <- -s1 / s2
     if (max(abs(step)) < 1e-10) break
+    if (iter == 100L) {
+      stop("A patient's random-intercept mode did not converge in 100 Newton steps, so the quadrature cannot be ",
+           "centered on it. Give START from the SAS job's PARMS.", call. = FALSE)
+    }
     new <- u + step
     fn <- f(new)
     for (h in seq_len(30L)) {
@@ -536,13 +541,19 @@ The patients and visits the fit used, the rows dropped and why, and the likeliho
 #| label: tbl-counts
 #| tbl-cap: "Patients, visits and fit statistics"
 .k_par <- length(fit$par)
+# SAS searches at its PARMS values; with START NULL the search runs at starting values from the data instead.
+.nodes_how <- if (!is.null(N_NODES)) " (N_NODES)" else if (is.null(START)) {
+  " (SAS's search, at starting values from the data)"
+} else {
+  " (SAS's search, at START)"
+}
 .counts <- data.frame(
   quantity = c("rows read", "rows dropped by T_MAX", "rows dropped as incomplete", "subjects", "observations used",
                "grades", "random intercept", "quadrature points", "parameters estimated", "-2 log likelihood", "AIC",
                "-2 log likelihood at twice the quadrature points", "cells at or below 1e-8"),
   value = c(prep$n_read, prep$n_dropped_tmax, prep$n_dropped_incomplete, length(prep$ids), length(prep$y),
             paste0("0..", prep$K), if (RANDOM) "yes" else "no (a selection step)",
-            if (RANDOM) paste0(fit$n_nodes, if (is.null(N_NODES)) " (chosen as SAS does)" else " (N_NODES)") else "none",
+            if (RANDOM) paste0(fit$n_nodes, .nodes_how) else "none",
             .k_par, format(round(fit$neg2ll, 2), nsmall = 2), format(round(fit$neg2ll + 2 * .k_par, 2), nsmall = 2),
             if (RANDOM) format(round(fit$neg2ll_double, 2), nsmall = 2) else "no integral", fit$n_low)
 )
@@ -557,7 +568,8 @@ cat("\nThe AIC counts ", .k_par, " parameters. SAS counts `a0` and `e0` separate
 if (RANDOM && abs(fit$neg2ll_double - fit$neg2ll) > 0.01) {
   cat("\n**The quadrature has not settled:** doubling the points moves -2 log L by ",
       format(round(fit$neg2ll_double - fit$neg2ll, 3), nsmall = 3), ". Raise `N_NODES` before reading the ",
-      "estimates as final.\n", sep = "")
+      "estimates as final. A parity run keeps the `.lst`'s count, and this shift is then SAS's own quadrature error ",
+      "as much as this job's.\n", sep = "")
 }
 if (fit$n_low > 0L) {
   cat("\n**", fit$n_low, " observations have a cell probability at or below 1e-8** at the solution. SAS scores such ",
