@@ -179,6 +179,22 @@ nm_log_shape <- function(t, shape) {
   log(g)
 }
 
+# The shapes this job fits: those where hzr_decompos() agrees with the SAS macro. Case 3 (m > 0, nu < 0) agrees only
+# at m = 1: elsewhere the macro scales rho by (2^m - 1)^nu and hzr_decompos() by ((2^m - 1)/m)^nu, so the same
+# numbers give another shape. nu = 0 with m >= 0, and m < 0 with nu < 0, are shapes the macro does not define.
+nm_check_shape <- function(nu, m, what = "EARLY") {
+  if (m > 0 && nu < 0 && m != 1) {
+    stop(what, " gives m = ", m, " and nu = ", nu, ": Case 3 of %decompos (m > 0, nu < 0) with m other than 1. ",
+         "TemporalHazard scales that case differently from the SAS macro, so this job would fit another shape ",
+         "than the SAS did; it fits Case 3 at m = 1 only. See the design note's section 10.2.", call. = FALSE)
+  }
+  if ((nu == 0 && m >= 0) || (m < 0 && nu < 0)) {
+    stop(what, " gives m = ", m, " and nu = ", nu, ", a pair %decompos does not define: nu = 0 needs m < 0, ",
+         "and m < 0 needs nu >= 0.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # Each check stops on data the fit would accept and then get wrong without saying so. Rows NLMIXED would drop
 # (a missing value in any column the model reads) are dropped and counted, as SAS does.
 nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
@@ -196,6 +212,19 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
   if (length(setdiff(free, .nm_shape_names)) || anyDuplicated(free)) {
     stop("EARLY$estimate names ", paste(dQuote(free, FALSE), collapse = ", "), "; it may name only \"thalf_log\", ",
          "\"nu\" and \"m\", once each.", call. = FALSE)
+  }
+  nm_check_shape(early$nu, early$m)
+  # A freed nu or m keeps the sign of its start (nm_bounds()), so a start at 0, a limiting case, cannot move, and
+  # Case 3 holds only at m = 1, so its m cannot move either.
+  for (s in intersect(free, c("nu", "m"))) {
+    if (early[[s]] == 0) {
+      stop("EARLY$estimate frees ", s, ", whose start is 0: a limiting case of %decompos that the fit cannot ",
+           "leave. Hold it fixed, or start it away from 0 on the side the SAS job's PARMS gives.", call. = FALSE)
+    }
+  }
+  if ("m" %in% free && early$m > 0 && early$nu < 0) {
+    stop("EARLY$estimate frees m in Case 3 (m > 0, nu < 0), which this job fits at m = 1 only. Hold m fixed.",
+         call. = FALSE)
   }
   for (p in predictors) {
     if (!is.numeric(d[[p]])) {
@@ -239,6 +268,17 @@ nm_prepare <- function(d, id, outcome, time, predictors, t_max, early) {
        group = match(as.character(ids), unique(as.character(ids))), ids = unique(ids), id = id,
        predictors = predictors, early = early, free = .nm_shape_names[.nm_shape_names %in% free],
        n_read = n_read, n_dropped_tmax = n_read - n_after_tmax, n_dropped_incomplete = sum(!keep))
+}
+
+# Bounds that keep a freed nu and m on the side of zero they start on, so the fit stays in one case of %decompos.
+nm_bounds <- function(par, prep) {
+  lower <- stats::setNames(rep(-Inf, length(par)), names(par))
+  upper <- stats::setNames(rep(Inf, length(par)), names(par))
+  eps <- sqrt(.Machine$double.eps)
+  for (s in intersect(prep$free, c("nu", "m"))) {
+    if (prep$early[[s]] > 0) lower[[s]] <- eps else upper[[s]] <- -eps
+  }
+  list(lower = lower, upper = upper)
 }
 
 # The fitting-scale parameter vector's names: theta_0, log a1..log a(K-1), e1.., logsigu, then the freed shape.
@@ -431,12 +471,20 @@ nm_fit <- function(prep, random, start = NULL, n_nodes = NULL) {
     ll <- nm_loglik(par, prep, random, n_nodes, env = env)
     if (is.finite(ll)) -ll else 1e100
   }
-  opt <- stats::nlminb(par0, obj, control = list(eval.max = 5000L, iter.max = 2000L))
+  bounds <- nm_bounds(par0, prep)
+  opt <- stats::nlminb(par0, obj, lower = bounds$lower, upper = bounds$upper,
+                       control = list(eval.max = 5000L, iter.max = 2000L))
   if (opt$convergence != 0L) {
     stop("The fit did not converge: ", opt$message, ". Give START from the SAS job's PARMS, or hold more of the ",
          "shape fixed.", call. = FALSE)
   }
   par <- stats::setNames(opt$par, names(par0))
+  at_bound <- names(par)[par <= bounds$lower * 1.001 | par >= bounds$upper * 1.001]
+  at_bound <- intersect(at_bound, names(par)[is.finite(bounds$lower) | is.finite(bounds$upper)])
+  if (length(at_bound)) {
+    stop("The fit ended with ", paste(at_bound, collapse = " and "), " at zero, the edge of the %decompos case it ",
+         "started in, so the estimate is not a result. Start it on the other side, or hold it fixed.", call. = FALSE)
+  }
   h <- stats::optimHess(par, obj)
   ev <- eigen(h, symmetric = TRUE, only.values = TRUE)$values
   if (!all(is.finite(ev)) || min(ev) <= max(abs(ev)) * 1e-10) {

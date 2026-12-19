@@ -41,6 +41,56 @@ test_that("the shape is hzr_decompos()'s density g, not its hazard or CDF", {
   expect_equal(h$nm_log_shape(t, shape), log(TemporalHazard::hzr_decompos(t, 1.5, 1, 0)$g))
 })
 
+test_that("hzr_decompos() matches the SAS macro's G and g in every case the template fits", {
+  # Section 11.7 of the design note: the macro's formulas, transcribed in helper-nm.R, are the oracle.
+  h <- nm_helpers()
+  t <- c(0.01, 0.1, 0.5, 1, 2, 5, 20)
+  cases <- list(c(nu = 1, m = 1), c(nu = 2, m = 0.5), c(nu = 0.5, m = 0), c(nu = 1, m = -0.5), c(nu = 2, m = -2),
+                c(nu = 0, m = -1), c(nu = -1, m = 1), c(nu = -0.5, m = 1), c(nu = -1, m = 0), c(nu = -2, m = 0))
+  for (cs in cases) {
+    expect_no_error(h$nm_check_shape(cs[["nu"]], cs[["m"]]))
+    th <- TemporalHazard::hzr_decompos(t, 1.5, cs[["nu"]], cs[["m"]])
+    sas <- sas_decompos(t, 1.5, cs[["nu"]], cs[["m"]])
+    expect_equal(th$G, sas$G, tolerance = 1e-8, info = paste(names(cs), cs, collapse = " "))
+    expect_equal(th$g, sas$g, tolerance = 1e-8, info = paste(names(cs), cs, collapse = " "))
+  }
+})
+
+test_that("a Case 3 shape with m other than 1, or a pair the macro leaves undefined, stops the job", {
+  h <- nm_helpers()
+  # Why: at m = 2, nu = -1 the macro's G(1) is 1 - 1/sqrt(7), and hzr_decompos()'s is 1/2.
+  expect_equal(sas_decompos(1, 1, -1, 2)$G, 1 - 1 / sqrt(7))
+  expect_equal(TemporalHazard::hzr_decompos(1, 1, -1, 2)$G, 0.5)
+  d <- nm_data(n = 60L)
+  case3 <- nm_early()
+  case3$nu <- -1
+  case3$m <- 2
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, case3), "Case 3")
+  for (pair in list(c(nu = 0, m = 0), c(nu = 0, m = 1), c(nu = -1, m = -1))) {
+    bad <- nm_early()
+    bad$nu <- pair[["nu"]]
+    bad$m <- pair[["m"]]
+    expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, bad), "does not define")
+  }
+  # Case 3 at m = 1 is fitted, but its m cannot be freed; nor can a parameter that starts at 0.
+  ok3 <- nm_early("m")
+  ok3$nu <- -1
+  ok3$m <- 1
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, ok3), "frees m in Case 3")
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early("m")), "start is 0")
+})
+
+test_that("a freed nu or m keeps the sign of its start", {
+  h <- nm_helpers()
+  early <- nm_early(c("nu", "m"))
+  early$m <- -0.5
+  p <- h$nm_prepare(nm_data(n = 60L), "ccfid", "grade", "time", nm_x, NULL, early)
+  b <- h$nm_bounds(h$nm_start(p, FALSE), p)
+  expect_gt(b$lower[["nu"]], 0)
+  expect_lt(b$upper[["m"]], 0)
+  expect_identical(b$lower[["theta_0"]], -Inf)
+})
+
 test_that("nm_prepare stops on an outcome that is not whole grades 0..K with every grade seen", {
   h <- nm_helpers()
   d <- nm_data(n = 60L)
@@ -87,11 +137,10 @@ test_that("nm_prepare checks EARLY and stops on a shape that cannot be computed"
   d <- nm_data(n = 60L)
   expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, list(thalf_log = 0, nu = 1)), "EARLY must be")
   expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, nm_early("rho")), "may name only")
-  # m < 0 with nu < 0 is undefined in hzr_decompos().
+  # A half-life past double precision passes the case check and still cannot give a finite shape.
   bad <- nm_early()
-  bad$nu <- -1
-  bad$m <- -1
-  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, bad), "cannot be computed")
+  bad$thalf_log <- 800
+  expect_error(h$nm_prepare(d, "ccfid", "grade", "time", nm_x, NULL, bad), "cannot be computed|not finite")
 })
 
 test_that("START must name every SAS parameter, and a0 + e0 becomes theta_0", {

@@ -57,3 +57,45 @@ nm_render_fixture <- function(choices = character(), data = nm_data(n = 120L), .
   quarto::quarto_render(job, execute_dir = dirname(job), quiet = TRUE)
   list(root = root, job = job, output = sub("[.]qmd$", ".html", job))
 }
+
+# The SAS macro %decompos's G (capgt) and g (gt), transcribed case by case from its source in the macro library,
+# as the test oracle of the design note's section 11.7. It is not the engine's code: the template calls
+# TemporalHazard::hzr_decompos().
+sas_decompos <- function(time, thalf, nu, m) {
+  mm1 <- if (m != 0) -(1 / m) - 1
+  num1 <- if (nu != 0) -(1 / nu) - 1
+  if (m > 0 && nu > 0) {
+    rho <- nu * thalf * (((2^m - 1) / m)^nu)
+    bt <- nu * time / rho
+    btnu <- 1 + m * bt^(-1 / nu)
+    list(G = btnu^(-1 / m), g = btnu^mm1 * bt^num1 / rho)
+  } else if (m == 0 && nu > 0) {
+    rho <- nu * thalf * log(2)^nu
+    bt <- nu * time / rho
+    btnu <- bt^(-1 / nu)
+    capgt <- exp(-btnu)
+    list(G = capgt, g = capgt * bt^num1 / rho)
+  } else if (m < 0 && nu > 0) {
+    rho <- nu * thalf / ((1 - 2^m)^(-nu) - 1)
+    bt <- 1 + nu * time / rho
+    btnu <- 1 - bt^(-1 / nu)
+    list(G = btnu^(-1 / m), g = -(btnu^mm1) * bt^num1 / (m * rho))
+  } else if (m < 0 && nu == 0) {
+    rho <- -thalf / log(1 - 2^m)
+    bt <- exp(-time / rho)
+    btm <- 1 - bt
+    list(G = btm^(-1 / m), g = -(btm^mm1) * bt / (m * rho))
+  } else if (m > 0 && nu < 0) {
+    rho <- -nu * thalf * ((2^m - 1)^nu)
+    bt <- -nu * time / rho
+    btnu <- 1 + m * bt^(-1 / nu)
+    list(G = 1 - btnu^(-1 / m), g = btnu^mm1 * bt^num1 / rho)
+  } else if (m == 0 && nu < 0) {
+    rho <- -nu * thalf * log(2)^nu
+    bt <- -nu * time / rho
+    btnu <- bt^(-1 / nu)
+    list(G = 1 - exp(-btnu), g = exp(-btnu) * bt^num1 / rho)
+  } else {
+    stop("undefined in the macro")
+  }
+}
