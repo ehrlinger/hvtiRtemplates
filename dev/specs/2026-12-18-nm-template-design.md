@@ -111,6 +111,13 @@ not the level. That is outside the first cut (§7) until the census shows a live
 The template's own likelihood, minimized with `stats::nlminb()`, with the Hessian from `stats::optimHess()`.
 No new dependency: TemporalHazard, already in `Imports`, gives `hzr_decompos()`.
 
+- **Which shapes:** `hzr_decompos()` agrees with the SAS macro's `capgt` and `gt` to 1e-8 in every case the
+  macro defines except Case 3 (`m > 0`, `nu < 0`) with `m != 1`, where the two use different scalings (§10.2).
+  The first cut fits only the shapes where they agree: the template stops on a Case 3 shape with `m != 1`,
+  and on a shape the macro leaves undefined (`nu = 0` with `m >= 0`, or `m < 0` with `nu < 0`). With the
+  shape estimated, `nu` and `m` keep the sign of their start, so the fit never crosses into another case;
+  a fit that ends on a boundary of that constraint is reported, not trusted.
+
 - **Parameters on the fitting scale:** `theta_0`, then `log a_k` for k = 1..K-1 (so `a_k > 0` needs no
   bounds), `e`, `logsigu`, and, when estimated, `thalf1l`, `nu1`, `m1`. Reported on SAS's scale with
   delta-method SEs. The table matches the `.lst` row for row except at `a0` and `e0`: the template reports
@@ -162,6 +169,7 @@ The template stops, and says why, when:
 - `OUTCOME` is not integer `0..K` with every level seen, or `K < 1`;
 - a `PREDICTORS` column is not numeric, or a row is incomplete (NLMIXED drops it; the template reports how
   many and drops them, as SAS does);
+- the shape is one §4 does not fit: Case 3 with `m != 1`, or a sign pair the macro leaves undefined;
 - a time at or below zero remains after `WHERE`, or `log g1(t)` is not finite. Times at zero must be
   filtered by `WHERE`, as the SAS jobs do; the template does not drop them on its own;
 - the fit did not converge, or the Hessian is not positive definite. SAS prints a warning and carries on;
@@ -256,6 +264,8 @@ or a second live `%decompos` migrates nothing.
 
 - there is no live `PROC NLMIXED`, or a macro call or `%INCLUDE` outside §8.1's allowance may bring one in;
 - the `MODEL` is not `general(...)`, or the likelihood is not recognized (§8.2);
+- the `%decompos` shape is one §4 does not fit (Case 3 with `_m` other than 1, or a sign pair the macro
+  leaves undefined), read from the fixed values or from the `PARMS` starts when estimated;
 - `%decompos` is called live with `_complet=` other than 0, or its arguments are expressions in data columns
   (a covariate-dependent shape);
 - the step has a `BY` or `REPLICATE` statement, or more than one `RANDOM` effect;
@@ -312,12 +322,23 @@ agrees with the fit in §2.2. The macro computes `capgt` (G) and `gt` (g) for th
 | 0, incomplete | `gt`, the density g | `capgt` | `exp(-capgt)` | `gt*capgt` |
 | 1, complete | `_density/_surviv` | `-log(_surviv)` | `1-capgt`, clamped to [1E-15, 0.9999999] | `gt` |
 
-So `_complet=0` puts g into the likelihood, as the template does. A late phase (`_complet=1`) would use
-g/(1-G) with those survival clamps, which the template must reproduce, clamps included, if the census
-shows live late phases. Any other `_complet` value sets none of the outputs, so a job passing one is
-refused (§8.5). The `!MACROS` copy on lri was not compared byte for byte; a sibling copy in the library
-(`decomposition_JR.sas`) differs only in its header comments and an added `%ln` helper, not in these
-branches.
+So `_complet=0` puts g into the likelihood, as the template does.
+
+**The two library copies differ, and the job's own copy decides.** `decomposition_JR.sas` has no survival
+clamps in its `_complet=1` branch: it sets `_surviv=1-capgt`, then `-log(_surviv)` and `gt/_surviv`, which
+divides by zero when G rounds to 1. It also adds `%ln` and `%ex` helpers. The `_complet=0` branch, the only
+one the template fits, is the same in both. A late phase, if the census shows live ones, takes its clamp
+policy from whichever copy the job `%INCLUDE`s, read from the job; parity for that phase is defined
+against that copy only. Neither copy was compared with `!MACROS` on lri byte for byte.
+
+**Case 3 differs from TemporalHazard.** For `m > 0`, `nu < 0` the macro sets
+`rho = -nu*thalf*((2**m-1)**nu)`; `hzr_decompos()` puts `(2^m-1)/m` inside the power, for parity with the C
+HAZARD program. They agree at `m = 1` and nowhere else: at `m = 2`, `nu = -1`, `thalf = 1`, the macro gives
+G(1) = 1 - 1/sqrt(7) = 0.622 and `hzr_decompos()` gives 0.5, and g differs with it. Under the macro's
+scaling `thalf` is not the half-time when `m != 1`. Every other case the macro defines agrees to 1e-8
+(checked on a grid of `m` in {2, 1, 0.5, 0, -0.5, -2} by `nu` in {2, 1, 0.5, 0, -0.5, -1, -2}). §4 and §8.5
+therefore refuse Case 3 with `m != 1` in the first cut. Supporting it later means evaluating the macro's
+own Case 3 formulas in the engine, with a synthetic oracle built from them (§11.7).
 
 ## 11. Verification
 
@@ -336,6 +357,9 @@ branches.
 5. **Quadrature:** adaptive with `N_NODES = NULL` against fixed 121 points on simulated data with a
    random-intercept SD near 2.
 6. **Shared macro helper:** `hm`'s converter tests pass unchanged after the move (§8.1).
+7. **Shape oracle:** for each sign case §4 fits, `hzr_decompos()`'s G and g match the macro's formulas,
+   transcribed into the test, to 1e-8 on a grid of times; and a Case 3 shape with `m != 1` stops the
+   template and migrates nothing. The macro formulas are the test's oracle, not the engine's code.
 
 ## 12. Build order
 
