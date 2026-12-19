@@ -174,7 +174,7 @@ The template stops, and says why, when:
 - a `PREDICTORS` column is not numeric, or a row is incomplete (NLMIXED drops it; the template reports how
   many and drops them, as SAS does);
 - the shape is one §4 does not fit: Case 3 with `m != 1`, or a sign pair the macro leaves undefined;
-- `ESTIMATE` frees a parameter §4 keeps fixed: one whose start is 0, or `m` in Case 3;
+- `EARLY$estimate` frees a parameter §4 keeps fixed: one whose start is 0, or `m` in Case 3;
 - a time at or below zero remains after `WHERE`, or `log g1(t)` is not finite. Times at zero must be
   filtered by `WHERE`, as the SAS jobs do; the template does not drop them on its own;
 - the fit did not converge, or the Hessian is not positive definite. SAS prints a warning and carries on;
