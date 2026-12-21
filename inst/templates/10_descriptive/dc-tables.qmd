@@ -225,13 +225,21 @@ BY <- NULL
 CONTINUOUS <- NULL
 BINARY <- NULL
 CATEGORICAL <- NULL
-COMPARE <- "none"             # EDIT: choose whether to compare groups
-CONTINUOUS_STAT <- "median"   # EDIT: choose the continuous summary
+# EDIT: how to compare BY's groups. "none" shows them side by side, untested; "pvalue" adds a p-value;
+# "smd" adds gtsummary's standardized difference; "both" adds the two. "smd" and "both" need exactly two groups.
+COMPARE <- "none"
+# EDIT: how continuous variables are summarized: "median" (with PERCENTILES), "mean" (mean ± SD), or "both".
+CONTINUOUS_STAT <- "median"
 PERCENTILES <- c(15, 85)       # EDIT: choose the reported percentiles
 ABBREVIATIONS <- character(0) # EDIT: c(ABBR = "expansion") to add to or override the table's Key
 WORD_FILE <- "dc-tables.docx"  # EDIT: choose the Word filename within this set
-MANUSCRIPT_LAYOUT <- "compare" # EDIT: choose the Word table's layout
+# EDIT: where the Word table's counts go. "compare" puts one n column beside all the groups; "describe" puts an n
+# beside each group. Neither one adds or drops a test (COMPARE does) or the Overall column (OVERALL does).
+MANUSCRIPT_LAYOUT <- "compare"
 # MIGRATE-END: dc-tables-config
+# EDIT: with BY, TRUE puts an Overall column, every patient with a BY value, before the groups. FALSE shows the
+# groups alone. Without BY the table is the overall one, and this changes nothing.
+OVERALL <- TRUE
 # EDIT: "wilson" or "exact" puts a confidence interval for the percentage
 # beside every binary and categorical cell, in a column of its own; "none"
 # leaves it out. A reviewer reads 1/27 = 3.7% very differently once it carries
@@ -247,11 +255,9 @@ PROP_CI_LEVEL <- 0.95
 # PROP_CI's intervals yet, because where they go in a journal table is not
 # settled, so a table with intervals must be saved in the report style.
 WORD_STYLE <- "manuscript"
-# With WORD_STYLE "manuscript", MANUSCRIPT_LAYOUT, above,
-# says what the table does: "compare" puts one n column beside the groups it
-# compares; "describe" puts a count beside each group, for cohorts or repeated
-# measures shown side by side. "describe" is also the layout that draws
-# CONTINUOUS_STAT "both": "compare" has one statistic column per group.
+# MANUSCRIPT_LAYOUT, above, applies only to WORD_STYLE "manuscript". "describe"
+# suits cohorts or repeated measures shown side by side, and is the layout that
+# draws CONTINUOUS_STAT "both": "compare" has one statistic column per group.
 # EDIT: the Word table's caption, written in bold above it. A manuscript
 # table must carry one, so the title is never typed into Word by hand.
 MANUSCRIPT_CAPTION <- "Table 1. Patient characteristics"
@@ -674,6 +680,9 @@ if (DROP_CONSTANT) {
   MEAN_SD <- setdiff(MEAN_SD, constant_rows)
   ORDINAL <- setdiff(ORDINAL, constant_rows)
 }
+if (!is.logical(OVERALL) || length(OVERALL) != 1L || is.na(OVERALL)) {
+  stop("OVERALL must be TRUE or FALSE.", call. = FALSE)
+}
 # Checked before the table is built, so a choice the Word table cannot honor
 # stops here rather than after the summary has been computed.
 if (!is.character(WORD_STYLE) || length(WORD_STYLE) != 1L || !WORD_STYLE %in% c("manuscript", "report")) {
@@ -691,7 +700,7 @@ if (!identical(PROP_CI, "none") && identical(WORD_STYLE, "manuscript")) {
 tbl <- hvtiRtables::hv_tbl_summary(
   d_table, by = BY, groups = GROUPS, continuous = CONTINUOUS,
   binary = BINARY, categorical = CATEGORICAL, compare = COMPARE,
-  percentiles = PERCENTILES, continuous_stat = CONTINUOUS_STAT,
+  percentiles = PERCENTILES, overall = OVERALL, continuous_stat = CONTINUOUS_STAT,
   mean_sd = MEAN_SD, show_variable = SHOW_VARIABLE,
   prop_ci = PROP_CI, prop_ci_level = PROP_CI_LEVEL
 )
@@ -895,7 +904,7 @@ cat(explore_check(.x, .rows, .buckets, .by))
 .tbl <- hvtiRtables::hv_tbl_summary(
   .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
   binary = .buckets$binary, categorical = .buckets$categorical,
-  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES, overall = OVERALL,
   continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
 )
 hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
@@ -924,7 +933,7 @@ cat(explore_check(.x, .rows, .buckets, .by))
 .tbl <- hvtiRtables::hv_tbl_summary(
   .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
   binary = .buckets$binary, categorical = .buckets$categorical,
-  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES, overall = OVERALL,
   continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
 )
 hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))
@@ -953,7 +962,7 @@ cat(explore_check(.x, .rows, .buckets, .by))
 .tbl <- hvtiRtables::hv_tbl_summary(
   .x, by = .by, groups = list(Explore = .rows), continuous = .buckets$continuous,
   binary = .buckets$binary, categorical = .buckets$categorical,
-  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES,
+  compare = if (is.null(.by)) "none" else COMPARE, percentiles = PERCENTILES, overall = OVERALL,
   continuous_stat = CONTINUOUS_STAT, mean_sd = intersect(MEAN_SD, .rows), show_variable = SHOW_VARIABLE
 )
 hvtiRtables::hv_man_table_display(hvtiRtables::hv_man_table(.tbl))

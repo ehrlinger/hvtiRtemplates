@@ -342,10 +342,11 @@
     "GROUPS <- list(", group_lines, ")",
     paste0("CONTINUOUS <- ", bucket_r(buckets$continuous)),
     paste0("BINARY <- ", bucket_r(binary)), paste0("CATEGORICAL <- ", bucket_r(categorical)),
-    paste0("COMPARE <- ", quote_r(compare)), paste0("CONTINUOUS_STAT <- ", quote_r(continuous_stat)),
+    paste0("COMPARE <- ", quote_r(compare), ' # "none", "pvalue", "smd" or "both"'),
+    paste0("CONTINUOUS_STAT <- ", quote_r(continuous_stat), ' # "median", "mean" or "both"'),
     paste0("PERCENTILES <- c(", paste(percentiles, collapse = ", "), ")"),
     "ABBREVIATIONS <- character(0)", 'WORD_FILE <- "dc-tables.docx"',
-    paste0("MANUSCRIPT_LAYOUT <- ", quote_r(layout)),
+    paste0("MANUSCRIPT_LAYOUT <- ", quote_r(layout), ' # "compare" (one n column) or "describe" (an n per group)'),
     "# EDIT: review SAS presentation choices in the migration report.",
     "# EDIT: confirm comparison, summaries, percentiles, abbreviations, Word filename and Word table layout."
   )

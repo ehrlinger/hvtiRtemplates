@@ -1496,6 +1496,10 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   })
 }
 
+# What the ID counts, for a report's "rows on N ...": a ccfidu is one operation, as each template's ID
+# comment says, and any other ID is taken as the patient's.
+.unit_noun <- function(id) if (identical(tolower(id), "ccfidu")) "operations" else "patients"
+
 .job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL,
                         labels = NULL, vars = NULL) {
   rows <- list(
@@ -1531,7 +1535,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   }
   rows <- c(rows, .where_rows(steps))
   rows[[length(rows) + 1L]] <- c("Rows kept", paste0(format(counts$rows, big.mark = ","), " rows on ",
-                                                     format(counts$patients, big.mark = ","), " patients",
+                                                     format(counts$patients, big.mark = ","), " ", .unit_noun(who$id),
                                                      if (!is.null(counts$imputations)) {
                                                        paste0(", in ", counts$imputations, " imputation",
                                                               if (counts$imputations != 1L) "s")

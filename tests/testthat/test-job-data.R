@@ -187,6 +187,18 @@ job_study <- function(data, .local_envir = parent.frame()) {
   hvtiRutilities::study_config(start = root)
 }
 
+test_that("the rows kept are counted on the unit ID names: operations for ccfidu, else patients", {
+  d <- data.frame(ccfid = c(1L, 1L, 2L), ccfidu = c("a", "b", "c"), age = c(60, 62, 70))
+  kept <- function(id, key = id) {
+    record <- read_job_data(job_study(d), id_col = id, key_cols = key)$record
+    record$value[record$step == "Rows kept"]
+  }
+  expect_identical(kept("ccfidu"), "3 rows on 3 operations")
+  expect_identical(kept("ccfid", c("ccfid", "ccfidu")), "3 rows on 2 patients")
+  expect_identical(hvtiRtemplates:::.unit_noun("CCFIDU"), "operations")
+  expect_identical(hvtiRtemplates:::.unit_noun(NULL), "patients")
+})
+
 test_that("read_job_data() reads, selects and records what it did", {
   cfg <- job_study(d0)
   out <- read_job_data(cfg, id_col = "ccfid", where = rlang::exprs(age >= 18, hx_chf == 1))
