@@ -1,6 +1,7 @@
 ---
 title: "Kaplan-Meier survival"
 date: now
+date-format: "YYYY-MM-DD HH:mm"
 format:
   html:
     fig-width: 9
@@ -36,16 +37,22 @@ SUBJECT <- "dead"
 TYPE    <- "hz"    # the same pair as the hz and hp jobs, so hp finds this job's life table
 library(survival)
 library(ggplot2)
-if (utils::packageVersion("hvtiPlotR") < "2.8.29") stop("This job needs hvtiPlotR >= 2.8.29.", call. = FALSE)
+if (utils::packageVersion("hvtiPlotR") < "2.8.29") {
+  stop("This job needs hvtiPlotR >= 2.8.29 (the package floor).", call. = FALSE)
+}
 if (!requireNamespace("patchwork", quietly = TRUE)) stop("This job needs the patchwork package.", call. = FALSE)
+.in <- knitr::current_input(dir = TRUE)
 .job <- hvtiRtemplates:::.job_setup(SUBJECT, TYPE, envir = environment())
+.root <- .job$root
+set_path <- .job$set_path          # where this job's figures and tables go
+.provenance_data <- list()
 .job$notice
 ```
 
 ## 1. Read and check the data
 
 ```{r}
-#| label: edit-read-data
+#| label: edit-study-choices
 # Stops if any dataset has changed since it was registered.
 hvtiRutilities::verify_manifest(file.path(.root, "manifest.yaml"))
 
@@ -132,7 +139,7 @@ summary(km, times = times)
 # Saves this life table for hp, the figure that lays the parametric fit over it.
 # In a set that also has a full ac job, that job saves it.
 if (SAVE_FOR_HP) {
-  hvtiRtemplates:::.save_for_hp(d, job_data, TIME, EVENT, CLEVEL, .job$set_path("estimates", "ac.rds"), SUBJECT, TYPE, .root)
+  hvtiRtemplates:::.save_for_hp(d, job_data, TIME, EVENT, CLEVEL, set_path("estimates", "ac.rds"), SUBJECT, TYPE, .root)
 }
 ```
 
@@ -240,8 +247,8 @@ p_risk <- ggplot(risk, aes(time, group, label = n, color = group)) +
 p <- patchwork::wrap_plots(p_curve, p_risk, ncol = 1, heights = c(5, 1))
 p
 name <- hvtiRtemplates:::.file_name(name)   # a slash or a space cannot go in a file name
-ggsave(.job$set_path("graphs", paste0(name, ".png")), p, width = 6, height = 5, dpi = 300)
-ggsave(.job$set_path("graphs", paste0(name, ".pdf")), p, width = 6, height = 5)
+ggsave(set_path("graphs", paste0(name, ".png")), p, width = 6, height = 5, dpi = 300)
+ggsave(set_path("graphs", paste0(name, ".pdf")), p, width = 6, height = 5)
 ```
 
 ```{r}

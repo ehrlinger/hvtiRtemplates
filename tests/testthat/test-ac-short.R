@@ -22,7 +22,7 @@ ac_short_chunk <- function(env, labels) {
 
 ac_short_run <- function(root) {
   env <- hazard_env(root)
-  ac_short_chunk(env, c("setup", "edit-read-data", "tbl-data", "edit-outcome", "edit-groups", "edit-times", "km-overall",
+  ac_short_chunk(env, c("setup", "edit-study-choices", "tbl-data", "edit-outcome", "edit-groups", "edit-times", "km-overall",
                         "fig-hazard-views", "km-group", "edit-figure", "privacy", "fig-km"))
   env
 }
