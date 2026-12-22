@@ -256,6 +256,7 @@ test_that("no date or record number is listed as a group's source, whatever its 
   day <- as.Date("2015-01-05") + rep(c(0, 11, 40), 5L)
   text <- list(iso = format(day), sas = toupper(format(day, "%d%b%Y")), us = format(day, "%m/%d/%Y"),
                dash = format(day, "%m-%d-%y"), dot = format(day, "%d.%m.%y"),
+               first = format(day, "%y-%m-%d"), late = format(day - 6200, "%y.%m.%d"),
                long = format(day, "%B %d, %Y"), stamp = paste(format(day), "08:30"),
                zone = paste0(format(day), "T08:30:00Z"), offset = paste0(format(day), "T08:30:00-05:00"), run = format(day, "%Y%m%d"),
                number = paste0("A", 73500001:73500015))
