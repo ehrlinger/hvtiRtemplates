@@ -87,6 +87,7 @@
 #' given. Its attribute `"counts"` has a row per stratum with `n`,
 #' `n_events`, `n_censored` and `max_fup`, the last observed
 #' time; `"dropped"` is described under Details, or `NULL`.
+#' `cumhaz` is -log(survival), so it is `Inf` where survival is 0.
 #'
 #' `life_table_at()`: a data frame with a row per stratum and horizon:
 #' `stratum` when `strata_col` is given, then `horizon`,
@@ -330,8 +331,11 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
 # carrying the weights. A test holds the weighted path to hzr_kaplan() at unit weights.
 .lt_kaplan <- function(p, conf_level, event_only, weighted) {
   if (!weighted) {
-    return(as.data.frame(TemporalHazard::hzr_kaplan(time = p$time, status = p$status, conf_level = conf_level,
-                                                    event_only = event_only)))
+    out <- as.data.frame(TemporalHazard::hzr_kaplan(time = p$time, status = p$status, conf_level = conf_level,
+                                                    event_only = event_only))
+    # TemporalHazard through 1.4.2 gives a survival of 0 a cumulative hazard of 708.4, which reads as an estimate.
+    out$cumhaz[out$survival == 0] <- Inf
+    return(out)
   }
   if (conf_level <= 0 || conf_level >= 1) stop("'conf_level' must be between 0 and 1.", call. = FALSE)
   z <- stats::qnorm(0.5 + 0.5 * conf_level)
@@ -356,7 +360,7 @@ life_table_keep <- function(data, time_col, event_col, strata_col = NULL, time, 
   density[at] <- (lag_surv[at] - s[at]) / dt[at]
   out <- data.frame(time = km$time, n_risk = n, n_event = d, n_censor = km$n.censor, survival = s,
                     std_err = sqrt(s^2 * pmax(var_prod - 1, 0)), cl_lower = cl_lower, cl_upper = cl_upper,
-                    cumhaz = -log(pmax(s, .Machine$double.xmin)), hazard = hazard, density = density,
+                    cumhaz = -log(s), hazard = hazard, density = density,
                     life = cumsum(dt * lag_surv))
   if (event_only) out <- out[out$n_event > 0, , drop = FALSE]
   rownames(out) <- NULL
