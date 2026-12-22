@@ -171,7 +171,8 @@ its value.</p></dd>
 <code>density</code>, <code>life</code>), led by <code>stratum</code> when <code>strata_col</code> is
 given. Its attribute <code>"counts"</code> has a row per stratum with <code>n</code>,
 <code>n_events</code>, <code>n_censored</code> and <code>max_fup</code>, the last observed
-time; <code>"dropped"</code> is described under Details, or <code>NULL</code>.</p>
+time; <code>"dropped"</code> is described under Details, or <code>NULL</code>.
+<code>cumhaz</code> is -log(survival), so it is <code>Inf</code> where survival is 0.</p>
 <p><code>life_table_at()</code>: a data frame with a row per stratum and horizon:
 <code>stratum</code> when <code>strata_col</code> is given, then <code>horizon</code>,
 <code>time</code>, <code>n_risk</code>, <code>survival</code>, <code>cl_lower</code> and

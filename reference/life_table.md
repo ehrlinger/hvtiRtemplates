@@ -114,6 +114,7 @@ life_table_keep(
 `stratum` when `strata_col` is given. Its attribute `"counts"` has a row
 per stratum with `n`, `n_events`, `n_censored` and `max_fup`, the last
 observed time; `"dropped"` is described under Details, or `NULL`.
+`cumhaz` is -log(survival), so it is `Inf` where survival is 0.
 
 `life_table_at()`: a data frame with a row per stratum and horizon:
 `stratum` when `strata_col` is given, then `horizon`, `time`, `n_risk`,
