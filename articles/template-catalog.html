@@ -86,7 +86,7 @@
 <p>Each template carries a light.</p>
 <ul>
 <li>🟢 <strong>Shipped</strong> (37): on disk and supported. Scaffold it and use it.</li>
-<li>🟡 <strong>In progress</strong> (32): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
+<li>🟡 <strong>In progress</strong> (33): on disk but being reworked, or scheduled into a delivery batch with nothing blocking it.</li>
 <li>🔴 <strong>Not yet on the way</strong> (14): waiting on a function in another package, or not yet scheduled. The job type is known and counted; for now, write it by hand.</li>
 </ul></section><section class="level2"><h2 id="available-now">Available now<a class="anchor" aria-label="anchor" href="#available-now"></a>
 </h2>
@@ -184,9 +184,9 @@
 <table class="table caption-top">
 <colgroup>
 <col style="width: 6%">
-<col style="width: 5%">
-<col style="width: 68%">
-<col style="width: 18%">
+<col style="width: 4%">
+<col style="width: 67%">
+<col style="width: 21%">
 </colgroup>
 <thead><tr class="header">
 <th style="text-align: left;">Delivery</th>
@@ -196,12 +196,18 @@
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td style="text-align: left;">🟡 In progress</td>
+<td style="text-align: left;"><code>ac-short</code></td>
+<td style="text-align: left;">Kaplan-Meier survival written out in survfit(): overall, by group with a log-rank test, the cumulative-hazard views, and a figure. Saves the life table hp reads.</td>
+<td style="text-align: left;"><code>add_job("ac", subject, type, qualifier = "short")</code></td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>ac</code></td>
 <td style="text-align: left;">Nonparametric life tables by stratum, with estimates at the reporting horizons. Figures over them are an hp job.</td>
 <td style="text-align: left;"><code>add_job("ac", subject, type)</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">🟢 Shipped</td>
 <td style="text-align: left;"><code>hz</code></td>
 <td style="text-align: left;">Fits and saves the multiphase parametric hazard model whose shape the later hm, hp and hs jobs read.</td>

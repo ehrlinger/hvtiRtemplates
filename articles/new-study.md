@@ -127,10 +127,10 @@ package environment:
 # A vignette builds a throwaway study; in a real study, run hvtiR::setup().
 study_setup(new_root, study = "Synthetic new study", study_tracker_id = 42L,
             renv = FALSE)
-#> Study: /tmp/RtmpK1fKeo/vignette-233c7fd46562/new-study
+#> Study: /tmp/RtmpqToHX3/vignette-24a85374278c/new-study
 #> 
 #> [x] _study.yml — study: Synthetic new study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpK1fKeo/vignette-233c7fd46562/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpqToHX3/vignette-24a85374278c/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -173,10 +173,10 @@ register_data(
   population = "Synthetic full cohort",
   root = new_root
 )
-#> Study: /tmp/RtmpK1fKeo/vignette-233c7fd46562/new-study
+#> Study: /tmp/RtmpqToHX3/vignette-24a85374278c/new-study
 #> 
 #> [x] _study.yml — study: Synthetic new study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpK1fKeo/vignette-233c7fd46562/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic new study", study_tracker_id = 42L, root = "/tmp/RtmpqToHX3/vignette-24a85374278c/new-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
 #> [x] dataset — built.csv, registered as built_20261222.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -358,7 +358,7 @@ head(template_list()[, c("name", "prefix", "qualifier", "folder")], 10)
 #> 7   dc.tables     dc    tables   descriptive
 #> 8   dc.trends     dc    trends   descriptive
 #> 9          lg     lg      <NA>   descriptive
-#> 10         ac     ac      <NA> distributions
+#> 10   ac.short     ac     short distributions
 ```
 
 The other chains follow the same pattern: a fitting job saves a handoff

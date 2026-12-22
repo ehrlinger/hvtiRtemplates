@@ -29,7 +29,7 @@ existing file, because a job accumulates a study’s edits.
 Each template carries a light.
 
 - 🟢 **Shipped** (37): on disk and supported. Scaffold it and use it.
-- 🟡 **In progress** (32): on disk but being reworked, or scheduled into
+- 🟡 **In progress** (33): on disk but being reworked, or scheduled into
   a delivery batch with nothing blocking it.
 - 🔴 **Not yet on the way** (14): waiting on a function in another
   package, or not yet scheduled. The job type is known and counted; for
@@ -65,6 +65,7 @@ places each one; you do not choose the folder.
 
 | Delivery | Template | Description | Scaffold |
 |:---|:---|:---|:---|
+| 🟡 In progress | `ac-short` | Kaplan-Meier survival written out in survfit(): overall, by group with a log-rank test, the cumulative-hazard views, and a figure. Saves the life table hp reads. | `add_job("ac", subject, type, qualifier = "short")` |
 | 🟢 Shipped | `ac` | Nonparametric life tables by stratum, with estimates at the reporting horizons. Figures over them are an hp job. | `add_job("ac", subject, type)` |
 | 🟢 Shipped | `hz` | Fits and saves the multiphase parametric hazard model whose shape the later hm, hp and hs jobs read. | `add_job("hz", subject, type)` |
 

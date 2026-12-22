@@ -150,6 +150,7 @@ draw();
 </section><section class="level2"><h2 id="ac-the-data-before-any-model">ac: the data before any model<a class="anchor" aria-label="anchor" href="#ac-the-data-before-any-model"></a>
 </h2>
 <p><code>ac</code> is the counterpart of the SAS <code>%KAPLAN</code> macro: the product-limit life table, survival and patients at risk at the reporting horizons, the strata compared, and the figures. It saves <code>ac.rds</code>, the life table <code>hp</code> draws over the fit. With <code>CASE_WEIGHT</code>, every patient counts as its weight in the life tables, the horizons’ estimates and the figures, while the numbers at risk still count patients, and the strata are not tested, since those tests count patients.</p>
+<p><code>ac.short</code> is the same life table with the code in view: <code>survfit()</code> written out, the cumulative-hazard views, a log-rank test and one figure. It saves the same <code>ac.rds</code>, so <code>hz</code>, <code>hm</code> and <code>hp</code> follow either job, and a set needs only one. The full <code>ac</code> adds case weights, joined data, several strata at once and a Methods paragraph.</p>
 <table class="table caption-top">
 <colgroup>
 <col style="width: 33%">

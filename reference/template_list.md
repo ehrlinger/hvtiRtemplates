@@ -77,54 +77,55 @@ tl
 #> 7  dc.tables               descriptive   Descriptive: formatted tables         
 #> 8  dc.trends               descriptive   Descriptive plot: trends              
 #> 9  lg                      descriptive   Logit calibration                     
-#> 10 ac                      distributions Actuarial                             
-#> 11 hz                      distributions Hazard fit                            
-#> 12 bc                      analyses      Bootstrap Cox                         
-#> 13 bh                      analyses      Bootstrap hazard                      
-#> 14 bl                      analyses      Bootstrap logistic                    
-#> 15 br                      analyses      Bootstrap regression                  
-#> 16 cm.cox                  analyses      Cox matching: the outcome model       
-#> 17 cm.match                analyses      Cox matching: the propensity match    
-#> 18 hm                      analyses      Hazard model                          
-#> 19 lm.balancing_count      analyses      Logistic model: count balancing score 
-#> 20 lm.binary               analyses      Logistic model: binary outcome        
-#> 21 lm.checkpred            analyses      Logistic model: validate saved pred...
-#> 22 lm.nominal              analyses      Logistic model: nominal outcome       
-#> 23 lm.ordinal              analyses      Logistic model: ordinal outcome       
-#> 24 lm.propensity_binary    analyses      Logistic model: binary propensity s...
-#> 25 lm.propensity_nominal   analyses      Logistic model: nominal propensity ...
-#> 26 lm.propensity_ordinal   analyses      Logistic model: ordinal propensity ...
-#> 27 mm                      analyses      Mixed model                           
-#> 28 nb.boostmtree_explain   analyses      Boosting: boostmtree explain          
-#> 29 nb.boostmtree_fit       analyses      Boosting: boostmtree fit              
-#> 30 nm                      analyses      Non-linear model                      
-#> 31 rfc.explain             analyses      Random forest classifier: explain     
-#> 32 rfc.fit                 analyses      Random forest classifier: fit         
-#> 33 rfr.explain             analyses      Random forest regression: explain     
-#> 34 rfr.fit                 analyses      Random forest regression: fit         
-#> 35 rfs.explain             analyses      Random forest survival: explain       
-#> 36 rfs.fit                 analyses      Random forest survival: fit           
-#> 37 rhf.explain             analyses      Random hazard forest: explain         
-#> 38 rhf.fit                 analyses      Random hazard forest: fit             
-#> 39 rm.balancing_continuous analyses      Regression model: continuous balanc...
-#> 40 rm.linear               analyses      Regression model: continuous outcome  
-#> 41 sid.clusters            analyses      SID clustering: clusters              
-#> 42 sid.fit                 analyses      SID clustering: fit                   
-#> 43 sid.stability           analyses      SID clustering: stability             
-#> 44 vp.dependence           analyses      VarPro: dependence                    
-#> 45 vp.explain              analyses      VarPro: explain                       
-#> 46 vp.fit                  analyses      VarPro: fit                           
-#> 47 vp.individual           analyses      VarPro: individual                    
-#> 48 vt.eligibility          analyses      Virtual twins: eligibility            
-#> 49 vt.survival_explain     analyses      Virtual twins: survival explain       
-#> 50 vt.survival_fit         analyses      Virtual twins: survival fit           
-#> 51 hp                      graphs        Hazard plot                           
-#> 52 hs.concordance          graphs        Hazard concordance                    
-#> 53 hs.score                graphs        Hazard segment score                  
-#> 54 hs.setup                graphs        Hazard setup                          
-#> 55 lp.mirror               graphs        Logistic plot: mirrored propensity ...
-#> 56 ar                      documents     Analysis report                       
-#> # 56 templates. Read any column with $, such as $description or $call.
+#> 10 ac.short                distributions Actuarial, short                      
+#> 11 ac                      distributions Actuarial                             
+#> 12 hz                      distributions Hazard fit                            
+#> 13 bc                      analyses      Bootstrap Cox                         
+#> 14 bh                      analyses      Bootstrap hazard                      
+#> 15 bl                      analyses      Bootstrap logistic                    
+#> 16 br                      analyses      Bootstrap regression                  
+#> 17 cm.cox                  analyses      Cox matching: the outcome model       
+#> 18 cm.match                analyses      Cox matching: the propensity match    
+#> 19 hm                      analyses      Hazard model                          
+#> 20 lm.balancing_count      analyses      Logistic model: count balancing score 
+#> 21 lm.binary               analyses      Logistic model: binary outcome        
+#> 22 lm.checkpred            analyses      Logistic model: validate saved pred...
+#> 23 lm.nominal              analyses      Logistic model: nominal outcome       
+#> 24 lm.ordinal              analyses      Logistic model: ordinal outcome       
+#> 25 lm.propensity_binary    analyses      Logistic model: binary propensity s...
+#> 26 lm.propensity_nominal   analyses      Logistic model: nominal propensity ...
+#> 27 lm.propensity_ordinal   analyses      Logistic model: ordinal propensity ...
+#> 28 mm                      analyses      Mixed model                           
+#> 29 nb.boostmtree_explain   analyses      Boosting: boostmtree explain          
+#> 30 nb.boostmtree_fit       analyses      Boosting: boostmtree fit              
+#> 31 nm                      analyses      Non-linear model                      
+#> 32 rfc.explain             analyses      Random forest classifier: explain     
+#> 33 rfc.fit                 analyses      Random forest classifier: fit         
+#> 34 rfr.explain             analyses      Random forest regression: explain     
+#> 35 rfr.fit                 analyses      Random forest regression: fit         
+#> 36 rfs.explain             analyses      Random forest survival: explain       
+#> 37 rfs.fit                 analyses      Random forest survival: fit           
+#> 38 rhf.explain             analyses      Random hazard forest: explain         
+#> 39 rhf.fit                 analyses      Random hazard forest: fit             
+#> 40 rm.balancing_continuous analyses      Regression model: continuous balanc...
+#> 41 rm.linear               analyses      Regression model: continuous outcome  
+#> 42 sid.clusters            analyses      SID clustering: clusters              
+#> 43 sid.fit                 analyses      SID clustering: fit                   
+#> 44 sid.stability           analyses      SID clustering: stability             
+#> 45 vp.dependence           analyses      VarPro: dependence                    
+#> 46 vp.explain              analyses      VarPro: explain                       
+#> 47 vp.fit                  analyses      VarPro: fit                           
+#> 48 vp.individual           analyses      VarPro: individual                    
+#> 49 vt.eligibility          analyses      Virtual twins: eligibility            
+#> 50 vt.survival_explain     analyses      Virtual twins: survival explain       
+#> 51 vt.survival_fit         analyses      Virtual twins: survival fit           
+#> 52 hp                      graphs        Hazard plot                           
+#> 53 hs.concordance          graphs        Hazard concordance                    
+#> 54 hs.score                graphs        Hazard segment score                  
+#> 55 hs.setup                graphs        Hazard setup                          
+#> 56 lp.mirror               graphs        Logistic plot: mirrored propensity ...
+#> 57 ar                      documents     Analysis report                       
+#> # 57 templates. Read any column with $, such as $description or $call.
 
 # Every template, where its job is written, and the call that scaffolds it.
 tl[, c("name", "folder", "call")]
@@ -138,53 +139,54 @@ tl[, c("name", "folder", "call")]
 #> 7                dc.tables   descriptive
 #> 8                dc.trends   descriptive
 #> 9                       lg   descriptive
-#> 10                      ac distributions
-#> 11                      hz distributions
-#> 12                      bc      analyses
-#> 13                      bh      analyses
-#> 14                      bl      analyses
-#> 15                      br      analyses
-#> 16                  cm.cox      analyses
-#> 17                cm.match      analyses
-#> 18                      hm      analyses
-#> 19      lm.balancing_count      analyses
-#> 20               lm.binary      analyses
-#> 21            lm.checkpred      analyses
-#> 22              lm.nominal      analyses
-#> 23              lm.ordinal      analyses
-#> 24    lm.propensity_binary      analyses
-#> 25   lm.propensity_nominal      analyses
-#> 26   lm.propensity_ordinal      analyses
-#> 27                      mm      analyses
-#> 28   nb.boostmtree_explain      analyses
-#> 29       nb.boostmtree_fit      analyses
-#> 30                      nm      analyses
-#> 31             rfc.explain      analyses
-#> 32                 rfc.fit      analyses
-#> 33             rfr.explain      analyses
-#> 34                 rfr.fit      analyses
-#> 35             rfs.explain      analyses
-#> 36                 rfs.fit      analyses
-#> 37             rhf.explain      analyses
-#> 38                 rhf.fit      analyses
-#> 39 rm.balancing_continuous      analyses
-#> 40               rm.linear      analyses
-#> 41            sid.clusters      analyses
-#> 42                 sid.fit      analyses
-#> 43           sid.stability      analyses
-#> 44           vp.dependence      analyses
-#> 45              vp.explain      analyses
-#> 46                  vp.fit      analyses
-#> 47           vp.individual      analyses
-#> 48          vt.eligibility      analyses
-#> 49     vt.survival_explain      analyses
-#> 50         vt.survival_fit      analyses
-#> 51                      hp        graphs
-#> 52          hs.concordance        graphs
-#> 53                hs.score        graphs
-#> 54                hs.setup        graphs
-#> 55               lp.mirror        graphs
-#> 56                      ar     documents
+#> 10                ac.short distributions
+#> 11                      ac distributions
+#> 12                      hz distributions
+#> 13                      bc      analyses
+#> 14                      bh      analyses
+#> 15                      bl      analyses
+#> 16                      br      analyses
+#> 17                  cm.cox      analyses
+#> 18                cm.match      analyses
+#> 19                      hm      analyses
+#> 20      lm.balancing_count      analyses
+#> 21               lm.binary      analyses
+#> 22            lm.checkpred      analyses
+#> 23              lm.nominal      analyses
+#> 24              lm.ordinal      analyses
+#> 25    lm.propensity_binary      analyses
+#> 26   lm.propensity_nominal      analyses
+#> 27   lm.propensity_ordinal      analyses
+#> 28                      mm      analyses
+#> 29   nb.boostmtree_explain      analyses
+#> 30       nb.boostmtree_fit      analyses
+#> 31                      nm      analyses
+#> 32             rfc.explain      analyses
+#> 33                 rfc.fit      analyses
+#> 34             rfr.explain      analyses
+#> 35                 rfr.fit      analyses
+#> 36             rfs.explain      analyses
+#> 37                 rfs.fit      analyses
+#> 38             rhf.explain      analyses
+#> 39                 rhf.fit      analyses
+#> 40 rm.balancing_continuous      analyses
+#> 41               rm.linear      analyses
+#> 42            sid.clusters      analyses
+#> 43                 sid.fit      analyses
+#> 44           sid.stability      analyses
+#> 45           vp.dependence      analyses
+#> 46              vp.explain      analyses
+#> 47                  vp.fit      analyses
+#> 48           vp.individual      analyses
+#> 49          vt.eligibility      analyses
+#> 50     vt.survival_explain      analyses
+#> 51         vt.survival_fit      analyses
+#> 52                      hp        graphs
+#> 53          hs.concordance        graphs
+#> 54                hs.score        graphs
+#> 55                hs.setup        graphs
+#> 56               lp.mirror        graphs
+#> 57                      ar     documents
 #>                                                                            call
 #> 1                              add_job("bd", subject = "study", type = "build")
 #> 2                         add_job("mi", subject = "study", type = "imputation")
@@ -195,53 +197,54 @@ tl[, c("name", "folder", "call")]
 #> 7                        add_job("dc.tables", subject = "cohort", type = "eda")
 #> 8                        add_job("dc.trends", subject = "cohort", type = "eda")
 #> 9                         add_job("lg", subject = "dead", type = "calibration")
-#> 10                                 add_job("ac", subject = "dead", type = "hz")
-#> 11                                 add_job("hz", subject = "dead", type = "hz")
-#> 12                                 add_job("bc", subject = "dead", type = "hz")
-#> 13                                 add_job("bh", subject = "dead", type = "hz")
-#> 14                                 add_job("bl", subject = "dead", type = "hz")
-#> 15                                 add_job("br", subject = "dead", type = "hz")
-#> 16                       add_job("cm.cox", subject = "death", type = "matched")
-#> 17              add_job("cm.match", subject = "treatment", type = "propensity")
-#> 18                                 add_job("hm", subject = "dead", type = "hz")
-#> 19      add_job("lm.balancing_count", subject = "exposure", type = "balancing")
-#> 20                 add_job("lm.binary", subject = "outcome", type = "analysis")
-#> 21              add_job("lm.checkpred", subject = "outcome", type = "analysis")
-#> 22                add_job("lm.nominal", subject = "outcome", type = "analysis")
-#> 23                add_job("lm.ordinal", subject = "outcome", type = "analysis")
-#> 24  add_job("lm.propensity_binary", subject = "treatment", type = "propensity")
-#> 25 add_job("lm.propensity_nominal", subject = "treatment", type = "propensity")
-#> 26 add_job("lm.propensity_ordinal", subject = "treatment", type = "propensity")
-#> 27                           add_job("mm", subject = "outcome", type = "mixed")
-#> 28           add_job("nb.boostmtree_explain", subject = "lvef", type = "boost")
-#> 29               add_job("nb.boostmtree_fit", subject = "lvef", type = "boost")
-#> 30                      add_job("nm", subject = "outcome", type = "prevalence")
-#> 31                       add_job("rfc.explain", subject = "dead", type = "rfc")
-#> 32                           add_job("rfc.fit", subject = "dead", type = "rfc")
-#> 33                        add_job("rfr.explain", subject = "los", type = "rfr")
-#> 34                            add_job("rfr.fit", subject = "los", type = "rfr")
-#> 35                       add_job("rfs.explain", subject = "dead", type = "rfs")
-#> 36                           add_job("rfs.fit", subject = "dead", type = "rfs")
-#> 37                       add_job("rhf.explain", subject = "dead", type = "rhf")
-#> 38                           add_job("rhf.fit", subject = "dead", type = "rhf")
-#> 39 add_job("rm.balancing_continuous", subject = "exposure", type = "balancing")
-#> 40                   add_job("rm.linear", subject = "outcome", type = "linear")
-#> 41                add_job("sid.clusters", subject = "morphology", type = "sid")
-#> 42                     add_job("sid.fit", subject = "morphology", type = "sid")
-#> 43               add_job("sid.stability", subject = "morphology", type = "sid")
-#> 44              add_job("vp.dependence", subject = "dead", type = "dependence")
-#> 45                         add_job("vp.explain", subject = "dead", type = "vp")
-#> 46                             add_job("vp.fit", subject = "dead", type = "vp")
-#> 47                      add_job("vp.individual", subject = "dead", type = "vp")
-#> 48                 add_job("vt.eligibility", subject = "eligible", type = "vt")
-#> 49                add_job("vt.survival_explain", subject = "dead", type = "vt")
-#> 50                    add_job("vt.survival_fit", subject = "dead", type = "vt")
-#> 51                                 add_job("hp", subject = "dead", type = "hz")
-#> 52                     add_job("hs.concordance", subject = "dead", type = "hz")
-#> 53                           add_job("hs.score", subject = "dead", type = "hz")
-#> 54                           add_job("hs.setup", subject = "dead", type = "hz")
-#> 55             add_job("lp.mirror", subject = "treatment", type = "propensity")
-#> 56                           add_job("ar", subject = "dead", type = "question")
+#> 10                           add_job("ac.short", subject = "dead", type = "hz")
+#> 11                                 add_job("ac", subject = "dead", type = "hz")
+#> 12                                 add_job("hz", subject = "dead", type = "hz")
+#> 13                                 add_job("bc", subject = "dead", type = "hz")
+#> 14                                 add_job("bh", subject = "dead", type = "hz")
+#> 15                                 add_job("bl", subject = "dead", type = "hz")
+#> 16                                 add_job("br", subject = "dead", type = "hz")
+#> 17                       add_job("cm.cox", subject = "death", type = "matched")
+#> 18              add_job("cm.match", subject = "treatment", type = "propensity")
+#> 19                                 add_job("hm", subject = "dead", type = "hz")
+#> 20      add_job("lm.balancing_count", subject = "exposure", type = "balancing")
+#> 21                 add_job("lm.binary", subject = "outcome", type = "analysis")
+#> 22              add_job("lm.checkpred", subject = "outcome", type = "analysis")
+#> 23                add_job("lm.nominal", subject = "outcome", type = "analysis")
+#> 24                add_job("lm.ordinal", subject = "outcome", type = "analysis")
+#> 25  add_job("lm.propensity_binary", subject = "treatment", type = "propensity")
+#> 26 add_job("lm.propensity_nominal", subject = "treatment", type = "propensity")
+#> 27 add_job("lm.propensity_ordinal", subject = "treatment", type = "propensity")
+#> 28                           add_job("mm", subject = "outcome", type = "mixed")
+#> 29           add_job("nb.boostmtree_explain", subject = "lvef", type = "boost")
+#> 30               add_job("nb.boostmtree_fit", subject = "lvef", type = "boost")
+#> 31                      add_job("nm", subject = "outcome", type = "prevalence")
+#> 32                       add_job("rfc.explain", subject = "dead", type = "rfc")
+#> 33                           add_job("rfc.fit", subject = "dead", type = "rfc")
+#> 34                        add_job("rfr.explain", subject = "los", type = "rfr")
+#> 35                            add_job("rfr.fit", subject = "los", type = "rfr")
+#> 36                       add_job("rfs.explain", subject = "dead", type = "rfs")
+#> 37                           add_job("rfs.fit", subject = "dead", type = "rfs")
+#> 38                       add_job("rhf.explain", subject = "dead", type = "rhf")
+#> 39                           add_job("rhf.fit", subject = "dead", type = "rhf")
+#> 40 add_job("rm.balancing_continuous", subject = "exposure", type = "balancing")
+#> 41                   add_job("rm.linear", subject = "outcome", type = "linear")
+#> 42                add_job("sid.clusters", subject = "morphology", type = "sid")
+#> 43                     add_job("sid.fit", subject = "morphology", type = "sid")
+#> 44               add_job("sid.stability", subject = "morphology", type = "sid")
+#> 45              add_job("vp.dependence", subject = "dead", type = "dependence")
+#> 46                         add_job("vp.explain", subject = "dead", type = "vp")
+#> 47                             add_job("vp.fit", subject = "dead", type = "vp")
+#> 48                      add_job("vp.individual", subject = "dead", type = "vp")
+#> 49                 add_job("vt.eligibility", subject = "eligible", type = "vt")
+#> 50                add_job("vt.survival_explain", subject = "dead", type = "vt")
+#> 51                    add_job("vt.survival_fit", subject = "dead", type = "vt")
+#> 52                                 add_job("hp", subject = "dead", type = "hz")
+#> 53                     add_job("hs.concordance", subject = "dead", type = "hz")
+#> 54                           add_job("hs.score", subject = "dead", type = "hz")
+#> 55                           add_job("hs.setup", subject = "dead", type = "hz")
+#> 56             add_job("lp.mirror", subject = "treatment", type = "propensity")
+#> 57                           add_job("ar", subject = "dead", type = "question")
 
 # Find a template by its qualifier, then copy its call: the follow-up jobs.
 subset(tl, qualifier == "gfup", c(name, folder, call))
