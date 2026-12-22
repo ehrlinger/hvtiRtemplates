@@ -23,7 +23,7 @@ ac_short_chunk <- function(env, labels) {
 ac_short_run <- function(root) {
   env <- hazard_env(root)
   ac_short_chunk(env, c("setup", "edit-read-data", "tbl-data", "edit-outcome", "edit-groups", "edit-times", "km-overall",
-                        "fig-hazard-views", "km-group", "privacy", "fig-km"))
+                        "fig-hazard-views", "km-group", "privacy", "edit-figure", "fig-km"))
   env
 }
 
@@ -97,8 +97,14 @@ test_that("ac-short's groups, log-rank test, figure and files are the full ac's"
   expect_setequal(list.files(graphs), c("km-sex.png", "km-sex.pdf"))
   src <- readLines(hazard_template("ac-short"))
   caption <- sub("^#[|] fig-cap: !expr ", "", grep("fig-cap: !expr", src, value = TRUE))
-  env$CLEVEL <- 0.95
+  expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 68% confidence limits.")
+  # The level is the drawn fit's own, whatever CLEVEL says.
+  env$fit <- survfit(Surv(time, event) ~ group, data = env$d)
   expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 95% confidence limits.")
+  # The figure's name can hold what a file name cannot.
+  env$name <- "km-CABG/valve plus"
+  ac_short_chunk(env, "fig-km")
+  expect_true(file.exists(file.path(graphs, "km-CABG-valve-plus.png")))
 })
 
 test_that("ac-short's figure draws any fit, naming each curve", {
@@ -106,10 +112,10 @@ test_that("ac-short's figure draws any fit, naming each curve", {
   env <- suppressWarnings(ac_short_run(hazard_study(ac_short_data())))
   src <- readLines(hazard_template("ac-short"))
   draw <- function(fit) {
-    src <- sub("^fit <- km_group .*", paste("fit <-", fit), src)
+    src <- sub("^fit   <- km_group .*", paste("fit <-", fit), src)
     grDevices::pdf(NULL)
     on.exit(grDevices::dev.off())
-    utils::capture.output(hazard_run("ac-short", "fig-km", env, src = src))
+    utils::capture.output(hazard_run("ac-short", c("edit-figure", "fig-km"), env, src = src))
     list(curves = levels(env$curve$group), risk = as.vector(tapply(env$risk$n, env$risk$group, max)),
          rises = any(unlist(tapply(env$curve$survival, env$curve$group, diff)) > 0))
   }
@@ -132,10 +138,23 @@ test_that("ac-short's privacy notice and playground run on the job's own groups"
   d$dead <- 0L
   d$dead[which(d$female == 1L & !is.na(d$iv_dead))[1:2]] <- 1L
   env <- suppressWarnings(ac_short_run(hazard_study(d)))
-  expect_match(ac_short_chunk(env, "privacy"), "the event by group", fixed = TRUE)
+  notice <- ac_short_chunk(env, "privacy")
+  expect_match(notice, "the event by group", fixed = TRUE)
+  # The at-risk and event counts at the job's own times, and the group's source, reach the notice.
+  expect_match(notice, "events between the times shown, group", fixed = TRUE)
+  env$ticks <- max(env$d$time)
+  expect_match(ac_short_chunk(env, "privacy"), "numbers at risk shown for `all patients`", fixed = TRUE)
+  env$SOURCE <- "one_of_a_kind"
+  env$d$one_of_a_kind <- replace(rep(0, nrow(env$d)), 1L, 1)
+  expect_match(ac_short_chunk(env, "privacy"), "group by one_of_a_kind", fixed = TRUE)
+  env$SOURCE <- "female"
+  # The job prints the check and never the raw cross-tab, which could list every date or age.
+  src <- readLines(hazard_template("ac-short"))
+  expect_true("hvtiRtemplates:::.group_check(d, SOURCE, job_data)" %in% src)
+  expect_false(any(grepl("table(d$group", src, fixed = TRUE)))
   expect_no_error(ac_short_chunk(env, "playground"))
   env$job_data$data$dead <- ifelse(env$job_data$data$dead == 1L, "Yes", "No")
-  expect_error(ac_short_chunk(env, "edit-outcome"), "EVENT must hold the numbers 0 and 1")
+  expect_error(ac_short_chunk(env, "edit-outcome"), "EVENT names dead, which must hold the numbers 0")
 })
 
 test_that("ac-short runs without a warning, and leaves ac.rds to a full ac job in the same set", {
@@ -167,6 +186,73 @@ test_that("the table is not saved for hp once the patients, times or events have
   expect_message(save(d), "hp reads the ac.rds already there")
 })
 
+test_that("TIME and EVENT that survfit() would misread stop with the setting's name", {
+  check <- hvtiRtemplates:::.check_time_event
+  d <- data.frame(t = c(1, 2, NA), e = c(0, 1, NA), l = c(TRUE, FALSE, NA), text = c("0", "1", NA), neg = c(-1, 1, 1),
+                  two = 0:2, none = 0, day = as.Date("2020-01-01") + 0:2)
+  d$f <- factor(d$t)
+  expect_true(check(d, "t", "e"))
+  expect_true(check(d, "t", "l"))
+  expect_error(check(d, "tt", "e"), "no column tt: check TIME and EVENT")
+  for (v in c("f", "day", "text")) expect_error(check(d, v, "e"), paste("TIME names", v), info = v)
+  expect_error(check(d, "neg", "e"), "negative times")
+  for (v in c("f", "text", "two")) expect_error(check(d, "t", v), paste("EVENT names", v), info = v)
+  expect_message(check(d, "t", "none"), "No patient has the event")
+})
+
+test_that("the group check shows a source without its identifiers, dates or long lists of values", {
+  skip_on_cran()
+  job_data <- km_test_data()
+  d <- job_data$data
+  n <- nrow(d)
+  d$group <- factor(rep(c("a", "b"), length.out = n), levels = c("a", "b", "unused"))
+  d$surgery <- as.Date("2009-03-14") + seq_len(n) * 7
+  d$dt_text <- as.character(d$surgery)
+  d$dt_num <- as.numeric(d$surgery)
+  d$years <- seq(40, 95, length.out = n)
+  d$nyha <- c(4, 4, rep(1:3, length.out = n - 2L))
+  check <- function(...) hvtiRtemplates:::.group_check(d, ..., job_data = job_data)
+  out <- check(c("male", "years", "surgery", "dt_text"))
+  expect_identical(out$group, c("a", "b"))
+  expect_identical(out$patients, as.vector(table(droplevels(d$group))))
+  expect_match(out$male, "^0 \\([0-9]+\\), 1 \\([0-9]+\\)$")
+  expect_match(out$years, " to ")
+  expect_match(out$surgery, "^2009 to 20[0-9]{2}$")
+  expect_identical(unique(out$dt_text), "values not shown")
+  expect_error(check("dt_num"), "values look like record numbers")
+  expect_error(check("ccfid"), "SOURCE names ccfid, which identifies patients")
+  expect_error(check("no_such"), "check SOURCE")
+  d$group[1:2] <- NA
+  expect_identical(check("male")$group, c("a", "b", "(none)"))
+  d$group <- NA
+  expect_error(check("male"), "No patient is in a group")
+  d$group <- "a"
+  expect_error(check("male"), "Every patient is in one group")
+  # The notice reads the same source: a small level, an age over 89.
+  d <- transform(d, time = iv_dead, event = dead, group = factor(male), age_years = years)
+  notice <- function(source) {
+    paste(hvtiRtemplates:::.km_privacy_notice(d, "group", source = source, job_data = job_data, time = "iv_dead", event = "dead"),
+          collapse = "")
+  }
+  expect_match(notice("nyha"), "group by nyha", fixed = TRUE)
+  expect_match(notice("age_years"), "older than 89", fixed = TRUE)
+  expect_false(grepl("exact date", notice("surgery"), fixed = TRUE))
+})
+
+test_that("upgrade_job() keeps ac-short's settings", {
+  skip_on_cran()
+  root <- hazard_study()
+  job <- suppressMessages(add_job("ac.short", "dead", "hz", root = root, open = FALSE))
+  src <- readLines(job)
+  set <- c("^CLEVEL <- .*" = "CLEVEL <- 0.95", "^SAVE_FOR_HP <- .*" = "SAVE_FOR_HP <- FALSE",
+           "^fit   <- .*" = "fit   <- km", "^WHERE <- .*" = "WHERE <- quote(male == 1)", "^UNIT  <- .*" = 'UNIT  <- "Months"')
+  for (i in seq_along(set)) src <- sub(names(set)[[i]], set[[i]], src)
+  writeLines(src, job)
+  suppressWarnings(suppressMessages(upgrade_job(job, open = FALSE)))
+  kept <- readLines(job)
+  for (line in set) expect_true(any(startsWith(kept, line)), info = line)
+})
+
 test_that("the privacy notice speaks for each small number the job prints, and refuses an identifier", {
   skip_on_cran()
   job_data <- km_test_data()
@@ -186,6 +272,9 @@ test_that("the privacy notice speaks for each small number the job prints, and r
   gone <- job_data
   gone$data$iv_dead[1:2] <- NA
   expect_match(notice(d, data = gone), "rows with no time or no event", fixed = TRUE)
+  # One death between two of the times shown.
+  one <- transform(d, event = c(1, rep(0:1, length.out = n - 1L)), time = c(1.5, rep(c(5, 6), length.out = n - 1L)))
+  expect_match(notice(one, times = 1:3), "events between the times shown, all patients", fixed = TRUE)
   # One late death is ordinary among all patients, and far from the other deaths.
   late <- transform(d, event = as.integer(seq_len(n) <= 20L), time = seq(0.5, 10, length.out = n))
   late$time[1:20] <- c(9.8, seq(0.05, 0.15, length.out = 19L))
