@@ -607,6 +607,8 @@ as_percent <- function(x) {
 # table, which leaves out patients censored after the last event. Cells become
 # text so the total row can say "Total"; kable() takes the "align" attribute.
 with_event_totals <- function(x) {
+  # Once survival is 0 the cumulative hazard is infinite; life_table() caps it at 708.4, as hzr_kaplan() does.
+  if ("cumhaz" %in% names(x)) x$cumhaz[x$survival == 0] <- Inf
   num <- vapply(x, is.numeric, logical(1))
   shown <- x
   shown[] <- lapply(x, function(col) {
@@ -935,8 +937,9 @@ km_views <- function(fit) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
                                        shape = .data$stratum)) +
       # The line is faded so the points along it, where the estimate moves, read apart.
-      (if (isTRUE(STEPS)) ggplot2::geom_step(alpha = 0.5) else ggplot2::geom_line(alpha = 0.5)) +
-      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
+      (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(alpha = 0.5, show.legend = TRUE) +
+      # show.legend draws every stratum's key in every view, one with nothing on a view too, so the page has one legend.
+      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2, show.legend = TRUE) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
       ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +

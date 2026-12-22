@@ -557,9 +557,8 @@ test_that("the cumulative-hazard views leave off the point where survival is zer
   # life_table() caps -log(0) at 708.4, a finite number, so a test for infinity let it onto the page.
   skip_ac()
   local_child_chunks()
-  d <- ac_cohort()
-  d$dead[which.max(d$iv_dead)] <- 1L
-  env <- ac_run(d)
+  # The fixture's last patient in follow-up died.
+  env <- ac_run(ac_cohort())
   end <- env$km[nrow(env$km), ]
   expect_identical(end$survival, 0)
   page <- env$km_views(env$km)
@@ -567,6 +566,42 @@ test_that("the cumulative-hazard views leave off the point where survival is zer
   drawn <- env$km$survival > 0
   expect_equal(page[[2]]$data$cumhaz, env$km$cumhaz[drawn])
   for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
+})
+
+test_that("the life tables print an infinite cumulative hazard as Inf, and ac.rds keeps life_table()'s value", {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "male"))
+  # The last row is the total.
+  printed <- env$.km_print$cumhaz[seq_len(nrow(env$km))]
+  zero <- env$km$survival == 0
+  expect_identical(sum(zero), 1L)
+  expect_identical(trimws(printed[zero]), "Inf")
+  expect_false(any(grepl("Inf", printed[!zero], fixed = TRUE)))
+  expect_false(any(grepl("708", env$.km_print$cumhaz, fixed = TRUE)))
+  by_group <- env$with_event_totals(env$as_percent(env$strata_fits$male))
+  expect_identical(sum(trimws(by_group$cumhaz) == "Inf"), sum(env$strata_fits$male$survival == 0))
+  saved <- readRDS(file.path(hvtiRutilities::study_dir("estimates", env$.root), "dead-hz", "ac.rds"))
+  expect_equal(max(saved$overall$cumhaz), -log(.Machine$double.xmin))
+})
+
+test_that("the reading page has one legend when a stratum has nothing on the hazard views", {
+  skip_ac()
+  local_child_chunks()
+  d <- ac_cohort()
+  # "one": its only event is its last patient's, so survival goes straight to 0. "none": no event at all.
+  few <- order(d$iv_dead)[1:5]
+  legends <- function(events) {
+    d$g <- "many"
+    d$g[few] <- "few"
+    d$dead[few] <- events
+    page <- patchwork::patchworkGrob(ac_run(d, list(STRATA = "g"))$km_views(life_table(d, "iv_dead", "dead", "g")))
+    guides <- page$grobs[[grep("guide-box", page$layout$name)[1L]]]
+    sum(grepl("guides", guides$layout$name))
+  }
+  withr::local_pdf(NULL)
+  expect_identical(legends(c(0L, 0L, 0L, 0L, 1L)), 1L)
+  expect_identical(legends(integer(5L)), 1L)
 })
 
 test_that("the reading page runs to the end of follow-up, on natural-log scales", {

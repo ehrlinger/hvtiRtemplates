@@ -92,6 +92,9 @@ its value.}
 given. Its attribute \code{"counts"} has a row per stratum with \code{n},
 \code{n_events}, \code{n_censored} and \code{max_fup}, the last observed
 time; \code{"dropped"} is described under Details, or \code{NULL}.
+\code{cumhaz} is -log(survival). Where survival is 0 it is infinite,
+and is given as \code{-log(.Machine$double.xmin)}, about 708.4, as
+\code{hzr_kaplan()} gives it.
 
 \code{life_table_at()}: a data frame with a row per stratum and horizon:
 \code{stratum} when \code{strata_col} is given, then \code{horizon},

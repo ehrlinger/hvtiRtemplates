@@ -87,6 +87,9 @@
 #' given. Its attribute `"counts"` has a row per stratum with `n`,
 #' `n_events`, `n_censored` and `max_fup`, the last observed
 #' time; `"dropped"` is described under Details, or `NULL`.
+#' `cumhaz` is -log(survival). Where survival is 0 it is infinite,
+#' and is given as `-log(.Machine$double.xmin)`, about 708.4, as
+#' `hzr_kaplan()` gives it.
 #'
 #' `life_table_at()`: a data frame with a row per stratum and horizon:
 #' `stratum` when `strata_col` is given, then `horizon`,
