@@ -123,7 +123,7 @@
   # record would be repeated once per cohort row.
   repeats <- length(unique(cohort_ids[duplicated(cohort_ids)]))
   if (repeats) {
-    stop(repeats, if (repeats == 1L) " patient has" else " patients have", " more than one row in the cohort. ",
+    stop(.n_units(repeats, id), if (repeats == 1L) " has" else " have", " more than one row in the cohort. ",
          "JOIN needs a cohort of one row per patient: read a dataset or analysis set that has one, and ",
          "join the repeated records as the joined dataset.", call. = FALSE)
   }
@@ -146,7 +146,7 @@
     n <- sum(near)
     who <- length(unique(loose[near]))
     stop(n, if (n == 1L) " record" else " records", " of the joined dataset, on ", who,
-         if (who == 1L) " cohort patient," else " cohort patients,", " carry an identifier that matches the cohort's ",
+         " cohort ", sub("^[^ ]+ ", "", .n_units(who, id)), ", carry an identifier that matches the cohort's ",
          "only once surrounding spaces, leading zeros or letter case are set aside. Store the identifier the same way ",
          "in both datasets, in the dataset build, and register them again.", call. = FALSE)
   }
@@ -226,7 +226,7 @@
     } else {
       paste0(" with the same ", paste(by, collapse = " and "))
     }
-    stop(ties, if (ties == 1L) " patient has" else " patients have", " more than one record", what,
+    stop(.n_units(ties, id), if (ties == 1L) " has" else " have", " more than one record", what,
          ", so REDUCE cannot choose between them. Break the tie with another by column, such as by = c(\"",
          by[[1L]], "\", \"<sequence>\")", if (identical(rule, "nearest")) ", or use rule = \"first\" or \"last\"",
          ", or reduce the joined dataset when it is built.", call. = FALSE)
@@ -248,13 +248,15 @@
 # The sentence read_job_data() raises, as a warning so a rendered report
 # shows it whatever template read the data, old study copies included, when a
 # long join left cohort patients out for having no joined record (#613).
-.unjoined_note <- function(n, join) {
-  paste0(format(n, big.mark = ","), if (n == 1L) " cohort patient has" else " cohort patients have", " no record in `",
-         join, "`, and ", if (n == 1L) "is" else "are", " left out: a long join reads the joined records, one row each.")
+.unjoined_note <- function(n, join, id = NULL) {
+  units <- .unit_noun(id)
+  paste0(format(n, big.mark = ","), " cohort ", if (n == 1L) paste(sub("s$", "", units), "has") else paste(units, "have"),
+         " no record in `", join, "`, and ", if (n == 1L) "is" else "are",
+         " left out: a long join reads the joined records, one row each.")
 }
 
-.warn_unjoined <- function(n, join) {
-  msg <- .unjoined_note(n, join)
+.warn_unjoined <- function(n, join, id = NULL) {
+  msg <- .unjoined_note(n, join, id)
   warning(structure(class = c("hvtiRtemplates_unjoined", "warning", "condition"),
                     list(message = msg, call = NULL, n = n, join = join)))
 }

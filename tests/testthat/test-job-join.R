@@ -57,6 +57,10 @@ test_that("the unjoined note counts the patients left out and names the joined d
   expect_identical(hvtiRtemplates:::.unjoined_note(1L, "echo"),
                    "1 cohort patient has no record in `echo`, and is left out: a long join reads the joined records, one row each.")
   expect_match(hvtiRtemplates:::.unjoined_note(1234L, "echo"), "^1,234 cohort patients have no record in `echo`, and are left out")
+  expect_match(hvtiRtemplates:::.unjoined_note(1L, "echo", "ccfidu"), "^1 cohort operation has no record in `echo`, and is left out")
+  expect_match(hvtiRtemplates:::.unjoined_note(2L, "echo", "ccfidu"), "^2 cohort operations have no record in `echo`")
+  w <- tryCatch(hvtiRtemplates:::.warn_unjoined(2L, "echo", "ccfidu"), warning = function(w) w)
+  expect_match(conditionMessage(w), "2 cohort operations", fixed = TRUE)
   w <- tryCatch(hvtiRtemplates:::.warn_unjoined(2L, "echo"), warning = function(w) w)
   expect_s3_class(w, "hvtiRtemplates_unjoined")
   expect_identical(w$n, 2L)
