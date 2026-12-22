@@ -44,7 +44,8 @@ if (!requireNamespace("patchwork", quietly = TRUE)) stop("This job needs the pat
 .in <- knitr::current_input(dir = TRUE)
 .job <- hvtiRtemplates:::.job_setup(SUBJECT, TYPE, envir = environment())
 .root <- .job$root
-set_path <- .job$set_path          # where this job's figures and tables go
+# Where this job's figures and tables go.
+set_path <- .job$set_path
 .provenance_data <- list()
 .job$notice
 ```
