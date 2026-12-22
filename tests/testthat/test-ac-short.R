@@ -255,6 +255,7 @@ test_that("no date or record number is listed as a group's source, whatever its 
   shown <- hvtiRtemplates:::.source_shown
   day <- as.Date("2015-01-05") + rep(c(0, 11, 40), 5L)
   text <- list(iso = format(day), sas = toupper(format(day, "%d%b%Y")), us = format(day, "%m/%d/%Y"),
+               dash = format(day, "%m-%d-%y"), dot = format(day, "%d.%m.%y"),
                long = format(day, "%B %d, %Y"), stamp = paste(format(day), "08:30"),
                zone = paste0(format(day), "T08:30:00Z"), offset = paste0(format(day), "T08:30:00-05:00"), run = format(day, "%Y%m%d"),
                number = paste0("A", 73500001:73500015))
@@ -264,7 +265,9 @@ test_that("no date or record number is listed as a group's source, whatever its 
   }
   numbers <- list(r = as.numeric(day), sas = as.numeric(day) + 3653, run = as.numeric(format(day, "%Y%m%d")))
   for (v in names(numbers)) expect_identical(shown(numbers[[v]], "x"), "hidden", info = v)
-  for (v in c("surgdate", "opdt", "dob", "dt_surg", "surg_dt")) expect_identical(shown(1:20, v), "hidden", info = v)
+  for (v in c("surgdate", "opdt", "dob", "dt_surg", "surg_dt", "dt2_echo", "echo_dt2")) {
+    expect_identical(shown(1:20, v), "hidden", info = v)
+  }
   expect_identical(shown(structure(1:20, label = "Date of surgery"), "x"), "hidden")
   # What a newcomer groups by is still shown.
   expect_identical(shown(rep(1:4, 5L), "nyha"), "values")
@@ -326,12 +329,22 @@ test_that("a date or identifier inside a group's name stops, and an ordinary nam
   allowed <- list(c("Male", "Female"), c("< 40", "40-54", ">= 55"), c("2005-2010", "2011-2015"), c("Jan 2015", "Feb 2015"),
                   c("2015.Male", "2015.Female"), c("< 10000", ">= 10000"), c("19 mm", "21 mm"), c("1.0", "2.1"), 1:4, 2015:2017,
                   c("Class I-II", "Class III-IV"), c("CABG + valve", "CABG"), c("Site 1, 2015", "Site 2, 2015"),
-                  c("1/2/3", "4"), c("0-1-2", "3-4"), c("19 and 21", "23 through 25"), c("10 octogenarians", "80 others"),
+                  c("1/2/3", "4"), c("0-1-2", "3-4"), c("18-40-60", "61+"),
+                  c("19 and 21", "23 through 25"), c("10 octogenarians", "80 others"),
                   c(1001, 1002))
   for (i in seq_along(allowed)) expect_no_error(check(rep(allowed[[i]], length.out = n)))
   # Numbered groups are not the patients whose short IDs they happen to equal.
   d$ccfid <- sprintf("P%02d", seq_len(n))
   expect_error(check(ifelse(seq_len(n) <= 2L, d$ccfid, "rest")), "identify patients")
+  expect_error(check(ifelse(seq_len(n) <= 20L, "P01 and others", "rest")), "identify patients")
+  # A group with one missing ID is still its patient's.
+  d$ccfid <- replace(seq_len(n), 2L, NA)
+  expect_error(check(ifelse(seq_len(n) <= 2L, "1", "rest")), "identify patients")
+  # A variable made outside `d` has no rows to compare with, so its curves' numbers are looked for among the IDs.
+  d$ccfid <- 1000L + seq_len(n)
+  outside <- factor(d$ccfid)
+  fit <- survival::survfit(survival::Surv(iv_dead, dead) ~ outside, data = d)
+  expect_error(hvtiRtemplates:::.check_fit(fit, d, job_data), "identify patients")
   d$ccfid <- 1000L + seq_len(n)
   expect_no_error(check(rep(c(1001, 1002), length.out = n)))
   d$ccfid <- job_data$data$ccfid
@@ -346,7 +359,9 @@ test_that("a date or identifier inside a group's name stops, and an ordinary nam
     expect_identical(shown(rep(0:3, 5L), v), "values", info = v)
   }
   expect_identical(shown(structure(rep(0:3, 5L), label = "NYHA class at date of surgery"), "nyha"), "values")
-  expect_identical(shown(rep(1001:1003, 5L), "center"), "values")
+  expect_identical(shown(rep(1001:1003, 5L), "center"), "hidden")
+  withr::with_options(list(hvtiRtemplates.not_identifiers = "center"),
+                      expect_identical(shown(rep(1001:1003, 5L), "center"), "values"))
   weight <- transform(d, weight = 2000 + 10 * rep_len(1:40, n), group = factor(male))
   expect_message(hvtiRtemplates:::.group_check(weight, "weight", job_data), "not_identifiers = \"weight\"")
   expect_identical(shown(round(seq(-900, 8000, length.out = 60L)), "x"), "hidden")

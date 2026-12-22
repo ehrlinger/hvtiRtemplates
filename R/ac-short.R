@@ -69,7 +69,11 @@
   month <- paste0("(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|",
                   "nov(ember)?|dec(ember)?)")
   form <- c("(19|20)[0-9]{2}[-/._ ][0-9]{1,2}[-/._ ][0-9]{1,2}", "[0-9]{1,2}[-/._ ][0-9]{1,2}[-/._ ](19|20)[0-9]{2}",
-            "[0-9]{1,2}/[0-9]{1,2}/[0-9]{2}", "(19|20)[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])",
+            "[0-9]{1,2}/[0-9]{1,2}/[0-9]{2}",
+            # A two-digit year with another separator: two digits each, a month and a day.
+            "(0[1-9]|1[0-2])([-._ ])(0[1-9]|[12][0-9]|3[01])\\g{-2}[0-9]{2}",
+            "(0[1-9]|[12][0-9]|3[01])([-._ ])(0[1-9]|1[0-2])\\g{-2}[0-9]{2}",
+            "(19|20)[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])",
             paste0("[0-9]{1,2}[-/._ ]*", month, "[-/._, ]*([0-9]{4}|[0-9]{2})"),
             paste0("(?<![a-z])", month, "[-/._ ]*[0-9]{1,2}(st|nd|rd|th)?[, ]+[0-9]{4}"))
   grepl(paste0("(?<![0-9])(", paste(form, collapse = "|"), ")(?![0-9])"), as.character(x), ignore.case = TRUE, perl = TRUE)
@@ -79,14 +83,14 @@
 .is_named_date <- function(x, name) {
   if (.is_indicator(x)) return(FALSE)
   name <- tolower(name)
-  pattern <- "(?<!candi|man)date|birthday|bday|(^|_)(birth|dod)$|(^|_)(dt|dttm|dob|dos)_|(dt|dttm|dob|dos)$|opdt"
+  pattern <- "(?<!candi|man)date|birthday|bday|(^|_)(birth|dod)$|(^|_)(dt|dttm|dob|dos)[0-9]*_|(dt|dttm|dob|dos)[0-9]*$|opdt"
   label <- tolower(paste(attr(x, "label"), collapse = " "))
   (grepl(pattern, name, perl = TRUE) && !startsWith(name, "iv_")) || grepl("^date\\b|\\bdate$|\\bdob\\b", label)
 }
 
 # Whether a column could hold dates or record numbers, by its name, its label or its values. It would rather hide a
-# harmless column, such as a cost, than list a date: numbers that are mostly 1000 or more are hidden, or 5000 or more
-# when there are ten or fewer of them, since SAS and R both keep a date as one. Calendar years are not. As in
+# harmless column, such as a cost, than list a date: numbers that are mostly 1000 or more are hidden, since SAS and R both keep a
+# date as one. Calendar years are not. As in
 # .no_values(), options(hvtiRtemplates.not_identifiers =) clears a measurement judged by its values.
 .may_identify <- function(x, name) {
   if (.is_named_date(x, name)) return(TRUE)
@@ -95,8 +99,7 @@
   if (!is.numeric(x)) return(any(.is_date_text(x) | grepl("[0-9]{5}", x)))
   if (name %in% getOption("hvtiRtemplates.not_identifiers")) return(FALSE)
   x <- as.numeric(x)
-  least <- if (length(unique(x)) <= 10L) 5000 else 1000
-  mean(abs(x) >= least & !(x >= 1900 & x < 2101)) > 0.5 || any(x <= -1000)
+  mean(abs(x) >= 1000 & !(x >= 1900 & x < 2101)) > 0.5 || any(x <= -1000)
 }
 
 # How a group's source is shown: "years" for a date; "hidden" for what may be a date or a record number, and for text
@@ -120,8 +123,9 @@
 
 # Stops when the names of groups, printed in every table and figure, hold a date or a patient's identifier. `rows` says
 # that `labels` are one per row of `d`. Each group is then also compared with its own patients: a name holding the very
-# date or number they all have was made from it, while a cut point such as "< 10000" was not.
-.refuse_labels <- function(labels, d, job_data, what, rows = FALSE) {
+# date or number they all have was made from it, while a cut point such as "< 10000" was not. Numbers in a name are looked
+# for among all the IDs from `digits` digits up: a shorter one, such as a year, can equal the ID of someone else.
+.refuse_labels <- function(labels, d, job_data, what, rows = FALSE, digits = 6L) {
   labels <- as.character(labels)
   each <- unique(labels[!is.na(labels)])
   if (any(.is_date_text(each))) {
@@ -142,14 +146,15 @@
   hidden <- .no_values(d, selection$id, selection$key)
   listed <- names(d)[tolower(names(d)) %in% tolower(setdiff(hidden, attr(hidden, "by_values")))]
   long <- unlist(words, use.names = FALSE)
-  found <- any(long[nchar(long) >= 6L] %in% unlist(lapply(d[listed], text)))
+  long <- long[nchar(long) >= ifelse(grepl("^[0-9.]+$", long), digits, 3L)]
+  found <- any(long %in% unlist(lapply(d[listed], text)))
   if (!found && rows) {
     made <- function(v) {
       x <- text(d[[v]])
       least <- if (v %in% listed) 1L else if (.is_named_date(d[[v]], v)) 4L else 5L
       any(vapply(each, function(l) {
-        own <- unique(x[!is.na(labels) & labels == l])
-        all(own %in% words[[l]] & nchar(own) >= least)
+        own <- unique(x[!is.na(labels) & labels == l & !is.na(d[[v]])])
+        length(own) > 0L && all(own %in% words[[l]] & nchar(own) >= least)
       }, logical(1L)))
     }
     maybe <- names(d)[vapply(names(d), function(v) .may_identify(d[[v]], v), logical(1L))]
@@ -182,7 +187,9 @@
   selection <- attr(job_data$record, "selection")
   .refuse_display(unique(vars), .no_values(d, selection$id, selection$key), "fit")
   what <- "The names of the curves in `fit`"
-  if (length(curves)) .refuse_labels(gsub(" +(,|$)", "\\1", curves), d, job_data, what)
+  # A variable that is not in `d` cannot be compared with its own patients, so shorter numbers count too.
+  digits <- if (all(vars %in% names(d))) 6L else 4L
+  if (length(curves)) .refuse_labels(gsub(" +(,|$)", "\\1", curves), d, job_data, what, digits = digits)
   # A variable of `d` is also compared with its own patients. A number with many values cannot make sensible curves.
   for (v in intersect(vars, names(d))) .refuse_labels(d[[v]], d, job_data, what, rows = TRUE)
   invisible(TRUE)
