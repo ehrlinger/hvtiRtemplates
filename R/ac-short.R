@@ -49,7 +49,13 @@
   if (!is.numeric(t) || inherits(t, c("Date", "POSIXt", "difftime"))) {
     stop("TIME names ", time, ", which is not a number: it must hold the length of follow-up.", call. = FALSE)
   }
-  if (any(t < 0, na.rm = TRUE)) stop("TIME names ", time, ", which has negative times.", call. = FALSE)
+  # The name alone does not say so: iv_dod may hold the years to a death.
+  if (.may_identify(structure(1, label = attr(t, "label")), time) && .may_identify(as.numeric(t), "")) {
+    stop("TIME names ", time, ", which looks like a date: it must hold the length of follow-up.", call. = FALSE)
+  }
+  if (any(t < 0 | is.infinite(t), na.rm = TRUE)) {
+    stop("TIME names ", time, ", which has negative or infinite times.", call. = FALSE)
+  }
   if (!(is.numeric(e) || is.logical(e)) || !all(e %in% c(0, 1, NA))) {
     stop("EVENT names ", event, ", which must hold the numbers 0 (censored) and 1 (event).", call. = FALSE)
   }
@@ -57,13 +63,90 @@
   invisible(TRUE)
 }
 
-# How a group's source is shown: "values", each with its count, when it has ten or fewer; a "range" for a number
-# with more; "years" for a date; and "hidden" for a date held as a number or text, or text with more values.
+# Text that is a whole date, in any usual order, or 2015-01-05 run together.
+.is_date_text <- function(x) {
+  grepl(paste0("^[0-9]{1,4}[-/. ][0-9]{1,2}[-/. ][0-9]{1,4}([ T][0-9:.]+)?$|^[0-9]{1,2}[-/. ]?[A-Za-z]{3,9}[-/., ]*[0-9]{2,4}(:.*)?$|",
+               "^[A-Za-z]{3,9}[. ]+[0-9]{1,2},? +[0-9]{4}$|^(19|20)[0-9]{6}$"), trimws(as.character(x)))
+}
+
+# Whether a column's values could be dates or record numbers, by its name, its label or the values. It would rather
+# hide a harmless column, such as a cost, than list a date: whole numbers that are all 1000 or more are hidden, since
+# SAS and R both keep a date as one. Calendar years are not.
+.may_identify <- function(x, name) {
+  named <- grepl("date|(^|_)(dt|dttm|dob|dos|dod)|(dt|dttm|dob|dos|dod)($|_)|opdt", name, ignore.case = TRUE) ||
+    grepl("\\b(date|dob)\\b", paste(attr(x, "label"), collapse = " "), ignore.case = TRUE)
+  if (named) return(TRUE)
+  x <- x[!is.na(x)]
+  if (!length(x)) return(FALSE)
+  if (is.numeric(x)) {
+    x <- as.numeric(x)
+    return(all(x == floor(x)) && min(abs(x)) >= 1000 && !all(x >= 1900 & x <= 2100))
+  }
+  any(.is_date_text(x) | grepl("[0-9]{5}", x))
+}
+
+# How a group's source is shown: "years" for a date; "hidden" for what may be a date or a record number, and for text
+# with more than ten values; "values", each with its count, for ten or fewer; and a "range" for a number with more.
 .source_shown <- function(x, name) {
   if (inherits(x, c("Date", "POSIXt"))) return("years")
-  if (grepl(.identifiability_date_pattern, name, ignore.case = TRUE)) return("hidden")
+  if (.may_identify(x, name)) return("hidden")
   if (length(unique(x[!is.na(x)])) <= 10L) return("values")
   if (is.numeric(x)) "range" else "hidden"
+}
+
+# The source columns. `d$group` replaces a column of that name in the data, so that one is taken from the rows as read.
+.source_columns <- function(d, source, job_data) {
+  id <- attr(job_data$record, "selection")$id
+  out <- lapply(source, function(v) {
+    if (v != "group" || !v %in% names(job_data$data)) return(d[[v]])
+    job_data$data[[v]][match(as.character(d[[id]]), as.character(job_data$data[[id]]))]
+  })
+  stats::setNames(out, ifelse(source == "group", "group (as read)", source))
+}
+
+# Stops when the names of groups, printed in every table and figure, are dates or patients' identifiers. A column whose
+# values only look like record numbers counts once there are more than ten groups: a cut point can equal one of its values.
+.refuse_labels <- function(labels, d, job_data, what) {
+  labels <- unique(as.character(labels[!is.na(labels)]))
+  parts <- unique(c(labels, trimws(unlist(strsplit(labels, ",|=")))))
+  if (any(.is_date_text(parts))) {
+    stop(what, " are dates, and a date finer than the year identifies patients. Group by year or by period, ",
+         "and name each group for its years.", call. = FALSE)
+  }
+  selection <- attr(job_data$record, "selection")
+  hidden <- .no_values(d, selection$id, selection$key)
+  if (length(labels) <= 10L) hidden <- setdiff(hidden, attr(hidden, "by_values"))
+  hidden <- names(d)[tolower(names(d)) %in% tolower(hidden)]
+  if (length(labels) <= 10L) parts <- parts[nchar(parts) >= 4L]
+  if (any(parts %in% unlist(lapply(d[hidden], as.character)))) {
+    stop(what, " are values that identify patients, and every table and figure prints them. Group by something else.",
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# Stops when the fit to draw is not one .km_groups() and the figure can show, or its curves would name patients.
+.check_fit <- function(fit, d, job_data) {
+  if (!inherits(fit, "survfit") || inherits(fit, "survfitms")) stop("`fit` must be a survfit() fit of one event.", call. = FALSE)
+  if (is.null(fit$lower)) stop("`fit` has no confidence limits to draw: take out conf.type = \"none\".", call. = FALSE)
+  curves <- names(fit$strata)
+  vars <- tryCatch(all.vars(stats::delete.response(stats::terms(stats::formula(fit)))), error = function(e) character())
+  # The formula may be out of reach. The curves are named variable=level, so they give the variables too.
+  if (length(curves)) {
+    vars <- c(vars, unlist(regmatches(curves, gregexpr("[A-Za-z.][A-Za-z0-9._]*(?=[^,=]*=)", curves, perl = TRUE))))
+  }
+  selection <- attr(job_data$record, "selection")
+  .refuse_display(unique(vars), .no_values(d, selection$id, selection$key), "fit")
+  if (length(curves)) .refuse_labels(gsub(" +(,|$)", "\\1", curves), d, job_data, "The names of the curves in `fit`")
+  invisible(TRUE)
+}
+
+# A name a file can have. Comparison signs become words, so "< 40" and ">= 40" stay two files.
+.file_name <- function(name) {
+  for (s in list(c("<=", " le "), c(">=", " ge "), c("<", " lt "), c(">", " gt "), c("=", " eq "))) {
+    name <- gsub(s[[1L]], s[[2L]], name, fixed = TRUE)
+  }
+  gsub("^-+|-+$", "", gsub("[^A-Za-z0-9_-]+", "-", name))
 }
 
 # Each group's patients and the source values in it, to check how d$group was made. It refuses an identifier, and
@@ -78,6 +161,7 @@
     stop("No patient is in a group: the values given for d$group do not match those of ", toString(source), ".", call. = FALSE)
   }
   if (n == 1L) stop("Every patient is in one group, so there is nothing to compare: check how d$group is made.", call. = FALSE)
+  .refuse_labels(d$group, d, job_data, "The names of the groups in d$group")
   group <- addNA(droplevels(factor(d$group)), ifany = TRUE)
   show <- function(x, how) {
     missing <- sum(is.na(x))
@@ -98,9 +182,10 @@
     paste(c(text, if (missing) paste0("missing (", missing, ")")), collapse = ", ")
   }
   out <- data.frame(group = ifelse(is.na(levels(group)), "(none)", levels(group)), patients = as.vector(table(group)))
-  for (v in source) {
-    how <- .source_shown(d[[v]], v)
-    out[[v]] <- vapply(split(d[[v]], as.integer(group)), show, "", how = how)
+  columns <- .source_columns(d, source, job_data)
+  for (v in names(columns)) {
+    how <- .source_shown(columns[[v]], v)
+    out[[v]] <- vapply(split(columns[[v]], as.integer(group)), show, "", how = how)
   }
   out
 }
@@ -123,13 +208,18 @@
 }
 
 # The warning box for numbers that could point to one patient: small groups, few events or censored patients,
-# few rows left out for a missing value, few patients at risk at `times` or `ticks`, few events between two of the
+# few rows left out for a missing value, few patients at risk at `times`, few events between two of the
 # `times`, small or telling values of the group's `source`, and a follow-up time far from the
-# others, in all patients, in a group, or among those with or without the event. It changes no number, and is
+# others, in all patients, in a group, or among those with or without the event. For the figure, it counts the patients
+# in each curve of `fit` and those at risk at `ticks`. It changes no number, and is
 # silent when it finds nothing. `by` is the group shown, or several shown together; NULL is everyone.
-.km_privacy_notice <- function(d, by = NULL, times = NULL, ticks = NULL, source = NULL, job_data, time, event) {
+.km_privacy_notice <- function(d, by = NULL, times = NULL, source = NULL, fit = NULL, ticks = NULL, job_data, time, event) {
   selection <- attr(job_data$record, "selection")
-  for (v in by) .refuse_display(v, .no_values(d, selection$id, selection$key), "by")
+  for (v in by) {
+    .refuse_display(v, .no_values(d, selection$id, selection$key), "by")
+    .refuse_labels(d[[v]], d, job_data, paste("The values of", v))
+  }
+  if (!is.null(fit)) .check_fit(fit, d, job_data)
   d <- d[!is.na(d$time) & !is.na(d$event), , drop = FALSE]
   names(d)[names(d) == "time"] <- "follow-up time"
   group <- NULL
@@ -144,15 +234,17 @@
     if (!is.null(group)) .identifiability_counts(as.vector(table(d[[group]], d$event)), paste("the event by", group)),
     if (!is.null(group)) .identifiability_counts(sum(is.na(d[[group]])), paste("patients with no", group))
   )
-  shown <- vapply(source, function(v) .source_shown(d[[v]], v), "")
-  few <- source[shown == "values"]
-  ranges <- source[shown == "range"]
+  columns <- .source_columns(d, source, job_data)
+  d[names(columns)] <- columns
+  shown <- vapply(names(columns), function(v) .source_shown(columns[[v]], v), "")
+  few <- names(columns)[shown == "values"]
+  ranges <- names(columns)[shown == "range"]
   at_risk <- function(g, column) {
     sets <- if (is.null(g)) list(d) else split(d, d[[g]], drop = TRUE)
     n <- unlist(lapply(sets, function(x) {
-      vapply(c(times, ticks), function(t) sum(x[["follow-up time"]] >= t), numeric(1L))
+      vapply(times, function(t) sum(x[["follow-up time"]] >= t), numeric(1L))
     }))
-    # summary() prints the events since the time before, for the times each curve reaches.
+    # The tables give the events since the time before, for the times each curve reaches.
     events <- unlist(lapply(sets, function(x) {
       at <- unique(sort(times[times <= max(x[["follow-up time"]])]))
       if (length(at)) table(cut(x[["follow-up time"]][x$event == 1], c(-Inf, at)))
@@ -163,9 +255,14 @@
   .identifiability_notice(rbind(
     .identifiability_check(d, group, cells = group, extremes = "follow-up time", within = c(group, "event")),
     if (length(source)) .identifiability_check(d, c(few, ranges), tables = lapply(few, function(v) c(group, v)),
-                                               extremes = ranges, within = group),
+                                               extremes = ranges, within = group,
+                                               age = grep("^age", c(few, ranges), ignore.case = TRUE, value = TRUE)),
     do.call(rbind, counts),
     at_risk(NULL, "all patients"),
-    if (!is.null(group)) at_risk(group, group)
+    if (!is.null(group)) at_risk(group, group),
+    if (!is.null(fit)) .identifiability_counts(fit$n, "patients in each curve of the figure"),
+    if (length(ticks)) {
+      .identifiability_counts(summary(fit, times = ticks, extend = TRUE)$n.risk, "the figure", check = "at_risk")
+    }
   ))
 }

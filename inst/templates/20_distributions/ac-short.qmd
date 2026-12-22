@@ -110,7 +110,7 @@ hvtiRtemplates:::.group_check(d, SOURCE, job_data)
 `Surv(time, event)` pairs each follow-up time with its event. `survfit()` fits the curve:
 `~ 1` is everyone together, `~ group` is one curve per group. The number at risk at a time counts the
 patients followed to it or beyond; the full `ac` counts those followed beyond it, so the two differ when
-someone's follow-up ends exactly then. A time past the end of follow-up has no row.
+someone's follow-up ends exactly then. A time past the end of a group's follow-up has no row.
 
 ```{r}
 #| label: edit-times
@@ -125,6 +125,7 @@ SAVE_FOR_HP <- TRUE                # EDIT: FALSE if no hazard chain (hz, hm, hp)
 ```{r}
 #| label: km-overall
 km <- survfit(Surv(time, event) ~ 1, data = d, conf.type = "logit", conf.int = CLEVEL)
+times <- sort(unique(times))
 km                                 # patients, events and median survival
 summary(km, times = times)
 
@@ -162,16 +163,11 @@ views
 ```{r}
 #| label: km-group
 km_group <- survfit(Surv(time, event) ~ group, data = d, conf.type = "logit", conf.int = CLEVEL)
-summary(km_group, times = times)
+s <- summary(km_group, times = times, extend = TRUE)
+data.frame(group = sub("^group=", "", s$strata), time = s$time, at_risk = s$n.risk, events = s$n.event,
+           survival = s$surv, lower = s$lower, upper = s$upper)[s$n.risk > 0, ]   # no row past a group's follow-up
 log_rank <- survdiff(Surv(time, event) ~ group, data = d)
 log_rank
-```
-
-```{r}
-#| label: privacy
-#| results: asis
-# Warns about numbers above, or in the figure, that could point to one patient. Name each group you show.
-cat(privacy_notice(d, "group", times = times, ticks = ticks, source = SOURCE))
 ```
 
 ## 4. Playground
@@ -208,8 +204,16 @@ name  <- paste0("km-", GROUP)             # EDIT: its file name
 ```
 
 ```{r}
+#| label: privacy
+#| results: asis
+# Warns about numbers in the tables above, or in the figure below, that could point to one patient.
+# It stops if a group or a curve is named for a date or an identifier.
+cat(privacy_notice(d, "group", times = times, source = SOURCE, fit = fit, ticks = ticks))
+```
+
+```{r}
 #| label: fig-km
-#| fig-cap: !expr paste0(title, ". Dashed lines are ", round(100 * fit$conf.int), "% confidence limits.")
+#| fig-cap: !expr paste0(title, ". Dashed lines are ", format(100 * fit$conf.int, digits = 3), "% confidence limits.")
 #| fig-width: 6
 #| fig-height: 5
 groups <- hvtiRtemplates:::.km_groups(fit)   # the curves' names, in order
@@ -235,7 +239,7 @@ p_risk <- ggplot(risk, aes(time, group, label = n, color = group)) +
   theme_void() + theme(axis.text.y = element_text())
 p <- patchwork::wrap_plots(p_curve, p_risk, ncol = 1, heights = c(5, 1))
 p
-name <- gsub("[^A-Za-z0-9_-]+", "-", name)   # a slash or a space cannot go in a file name
+name <- hvtiRtemplates:::.file_name(name)   # a slash or a space cannot go in a file name
 ggsave(.job$set_path("graphs", paste0(name, ".png")), p, width = 6, height = 5, dpi = 300)
 ggsave(.job$set_path("graphs", paste0(name, ".pdf")), p, width = 6, height = 5)
 ```

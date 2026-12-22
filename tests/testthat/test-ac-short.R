@@ -23,7 +23,7 @@ ac_short_chunk <- function(env, labels) {
 ac_short_run <- function(root) {
   env <- hazard_env(root)
   ac_short_chunk(env, c("setup", "edit-read-data", "tbl-data", "edit-outcome", "edit-groups", "edit-times", "km-overall",
-                        "fig-hazard-views", "km-group", "privacy", "edit-figure", "fig-km"))
+                        "fig-hazard-views", "km-group", "edit-figure", "privacy", "fig-km"))
   env
 }
 
@@ -97,11 +97,13 @@ test_that("ac-short's groups, log-rank test, figure and files are the full ac's"
   expect_setequal(list.files(graphs), c("km-sex.png", "km-sex.pdf"))
   src <- readLines(hazard_template("ac-short"))
   caption <- sub("^#[|] fig-cap: !expr ", "", grep("fig-cap: !expr", src, value = TRUE))
-  expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 68% confidence limits.")
+  expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 68.3% confidence limits.")
   # The level is the drawn fit's own, whatever CLEVEL says.
   env$fit <- survfit(Surv(time, event) ~ group, data = env$d)
   expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 95% confidence limits.")
   # The figure's name can hold what a file name cannot.
+  file_name <- hvtiRtemplates:::.file_name
+  expect_identical(file_name(c("km-age < 40", "km-age >= 40", "km-sex")), c("km-age-lt-40", "km-age-ge-40", "km-sex"))
   env$name <- "km-CABG/valve plus"
   ac_short_chunk(env, "fig-km")
   expect_true(file.exists(file.path(graphs, "km-CABG-valve-plus.png")))
@@ -143,7 +145,7 @@ test_that("ac-short's privacy notice and playground run on the job's own groups"
   # The at-risk and event counts at the job's own times, and the group's source, reach the notice.
   expect_match(notice, "events between the times shown, group", fixed = TRUE)
   env$ticks <- max(env$d$time)
-  expect_match(ac_short_chunk(env, "privacy"), "numbers at risk shown for `all patients`", fixed = TRUE)
+  expect_match(ac_short_chunk(env, "privacy"), "numbers at risk shown for `the figure`", fixed = TRUE)
   env$SOURCE <- "one_of_a_kind"
   env$d$one_of_a_kind <- replace(rep(0, nrow(env$d)), 1L, 1)
   expect_match(ac_short_chunk(env, "privacy"), "group by one_of_a_kind", fixed = TRUE)
@@ -195,7 +197,10 @@ test_that("TIME and EVENT that survfit() would misread stop with the setting's n
   expect_true(check(d, "t", "l"))
   expect_error(check(d, "tt", "e"), "no column tt: check TIME and EVENT")
   for (v in c("f", "day", "text")) expect_error(check(d, v, "e"), paste("TIME names", v), info = v)
-  expect_error(check(d, "neg", "e"), "negative times")
+  expect_error(check(d, "neg", "e"), "negative or infinite times")
+  expect_error(check(transform(d, t = c(1, Inf, 2)), "t", "e"), "negative or infinite times")
+  expect_error(check(transform(d, surg_dt = 20000:20002), "surg_dt", "e"), "looks like a date")
+  expect_true(check(transform(d, iv_dod = c(1.5, 2, 3)), "iv_dod", "e"))
   for (v in c("f", "text", "two")) expect_error(check(d, "t", v), paste("EVENT names", v), info = v)
   expect_message(check(d, "t", "none"), "No patient has the event")
 })
@@ -237,6 +242,79 @@ test_that("the group check shows a source without its identifiers, dates or long
   expect_match(notice("nyha"), "group by nyha", fixed = TRUE)
   expect_match(notice("age_years"), "older than 89", fixed = TRUE)
   expect_false(grepl("exact date", notice("surgery"), fixed = TRUE))
+})
+
+test_that("no date or record number is listed as a group's source, whatever its column is called", {
+  shown <- hvtiRtemplates:::.source_shown
+  day <- as.Date("2015-01-05") + rep(c(0, 11, 40), 5L)
+  text <- list(iso = format(day), sas = toupper(format(day, "%d%b%Y")), us = format(day, "%m/%d/%Y"),
+               long = format(day, "%B %d, %Y"), stamp = paste(format(day), "08:30"), run = format(day, "%Y%m%d"),
+               number = paste0("A", 73500001:73500015))
+  for (v in names(text)) {
+    expect_identical(shown(text[[v]], "x"), "hidden", info = v)
+    expect_identical(shown(factor(text[[v]]), "x"), "hidden", info = v)
+  }
+  numbers <- list(r = as.numeric(day), sas = as.numeric(day) + 3653, run = as.numeric(format(day, "%Y%m%d")))
+  for (v in names(numbers)) expect_identical(shown(numbers[[v]], "x"), "hidden", info = v)
+  for (v in c("surgdate", "opdt", "dob", "dt_surg", "surg_dt")) expect_identical(shown(1:20, v), "hidden", info = v)
+  expect_identical(shown(structure(1:20, label = "Date of surgery"), "x"), "hidden")
+  # What a newcomer groups by is still shown.
+  expect_identical(shown(rep(1:4, 5L), "nyha"), "values")
+  expect_identical(shown(rep(c("CABG", "Valve 2-3", "< 40"), 5L), "procedure"), "values")
+  expect_identical(shown(rep(2015:2017, 5L), "year"), "values")
+  expect_identical(shown(seq(20, 90, 5), "age"), "range")
+})
+
+test_that("a group or a curve named for a date or an identifier stops, and a drawn fit's few patients are noticed", {
+  skip_ac_short()
+  job_data <- km_test_data()
+  d <- job_data$data
+  n <- nrow(d)
+  d <- transform(d, time = iv_dead, event = dead, sex = factor(male), day = as.Date("2015-01-05") + rep(0:1, length.out = n))
+  d$rare <- factor(rep(c("a", "b"), c(2L, n - 2L)))
+  check <- function(group) hvtiRtemplates:::.group_check(transform(d, group = group), "male", job_data)
+  expect_error(check(factor(d$day)), "are dates")
+  expect_error(check(interaction(d$day, d$sex, sep = ", ")), "are dates")
+  expect_error(check(factor(d$ccfid)), "identify patients")
+  expect_error(check(ifelse(seq_len(n) == 1L, d$ccfid[1L], "rest")), "identify patients")
+  expect_no_error(check(ifelse(d$day > as.Date("2015-01-05"), "2015-2016", "2017-2018")))
+  notice <- function(fit, ticks = 0) {
+    paste(hvtiRtemplates:::.km_privacy_notice(d, "sex", fit = fit, ticks = ticks, job_data = job_data, time = "iv_dead",
+                                              event = "dead"), collapse = "")
+  }
+  expect_identical(notice(survfit(Surv(time, event) ~ sex, data = d)), "")
+  expect_match(notice(survfit(Surv(time, event) ~ rare, data = d)), "patients in each curve of the figure", fixed = TRUE)
+  expect_error(notice(survfit(Surv(time, event) ~ ccfid, data = d, subset = seq_len(n) <= 5L)), "ccfid, which identifies patients")
+  expect_error(notice(survfit(Surv(time, event) ~ factor(ccfid), data = d)), "ccfid, which identifies patients")
+  by_id <- Surv(time, event) ~ ccfid
+  expect_error(notice(survfit(by_id, data = d)), "ccfid, which identifies patients")
+  expect_error(notice(survfit(Surv(time, event) ~ day, data = d)), "are dates")
+  expect_error(notice(survfit(Surv(time, event) ~ sex, data = d, conf.type = "none")), "no confidence limits")
+  expect_error(hvtiRtemplates:::.km_privacy_notice(d, "day", job_data = job_data, time = "iv_dead", event = "dead"), "are dates")
+  # A column of the data called group is checked as it was read, not against the group made from it.
+  job_data$data$group <- rep(1:4, length.out = n)
+  d$group <- factor(ifelse(job_data$data$group <= 2, "low", "high"), c("low", "high"))
+  out <- hvtiRtemplates:::.group_check(d[rev(seq_len(n)), ], "group", job_data)
+  expect_match(out[["group (as read)"]][[1L]], "^1 \\([0-9]+\\), 2 \\([0-9]+\\)$")
+})
+
+test_that("ac-short's group table prints when the first group's follow-up ends before the first time", {
+  skip_ac_short()
+  d <- transform(hazard_data(), female = 1L - male)
+  d$iv_dead[d$female == 0L] <- 0.3
+  env <- suppressWarnings(ac_short_run(hazard_study(d)))
+  src <- readLines(hazard_template("ac-short"))
+  start <- grep("label: km-group", src)
+  chunk <- src[(start + 1L):(start + which(src[-seq_len(start)] == "```")[1L] - 1L)]
+  table <- withVisible(eval(parse(text = grep("log_rank|survdiff", chunk, value = TRUE, invert = TRUE)), env))
+  expect_true(table$visible)
+  expect_no_error(utils::capture.output(print(table$value)))
+  expect_identical(unique(table$value$group), "Female")
+  expect_true(all(table$value$at_risk > 0))
+  # The times are put in order, or survfit() would count the events between them wrongly.
+  env$times <- c(3, 1, 3)
+  ac_short_chunk(env, "km-overall")
+  expect_identical(env$times, c(1, 3))
 })
 
 test_that("upgrade_job() keeps ac-short's settings", {
