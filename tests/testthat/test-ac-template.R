@@ -553,6 +553,61 @@ test_that("STRATA_LABELS names the strata on the curves and titles the figure", 
   expect_no_warning(print(env$km_figure("htn")))
 })
 
+test_that("the cumulative-hazard views leave off the point where survival is zero", {
+  # life_table() gives Inf there. Through 1.7.8 it gave 708.4, so a job run on an older package needs the point left off too.
+  skip_ac()
+  local_child_chunks()
+  # The fixture's last patient in follow-up died.
+  env <- ac_run(ac_cohort())
+  end <- env$km[nrow(env$km), ]
+  expect_identical(end$survival, 0)
+  drawn <- env$km$survival > 0
+  for (cap in c(Inf, 708.4)) {
+    km <- env$km
+    km$cumhaz[!drawn] <- cap
+    page <- env$km_views(km)
+    expect_identical(min(page[[1]]$data$survival), 0)
+    expect_equal(page[[2]]$data$cumhaz, km$cumhaz[drawn])
+    for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
+  }
+})
+
+test_that("the life tables and ac.rds give an infinite cumulative hazard as Inf", {
+  skip_ac()
+  local_child_chunks()
+  env <- ac_run(ac_cohort(), list(STRATA = "male"))
+  # The last row is the total.
+  printed <- env$.km_print$cumhaz[seq_len(nrow(env$km))]
+  zero <- env$km$survival == 0
+  expect_identical(sum(zero), 1L)
+  expect_identical(trimws(printed[zero]), "Inf")
+  expect_false(any(grepl("Inf", printed[!zero], fixed = TRUE)))
+  expect_false(any(grepl("708", env$.km_print$cumhaz, fixed = TRUE)))
+  by_group <- env$with_event_totals(env$as_percent(env$strata_fits$male))
+  expect_identical(sum(trimws(by_group$cumhaz) == "Inf"), sum(env$strata_fits$male$survival == 0))
+  saved <- readRDS(file.path(hvtiRutilities::study_dir("estimates", env$.root), "dead-hz", "ac.rds"))
+  expect_identical(saved$overall$cumhaz[zero], Inf)
+})
+
+test_that("the reading page has one legend when a stratum has nothing on the hazard views", {
+  skip_ac()
+  local_child_chunks()
+  d <- ac_cohort()
+  # "one": its only event is its last patient's, so survival goes straight to 0. "none": no event at all.
+  few <- order(d$iv_dead)[1:5]
+  legends <- function(events) {
+    d$g <- "many"
+    d$g[few] <- "few"
+    d$dead[few] <- events
+    page <- patchwork::patchworkGrob(ac_run(d, list(STRATA = "g"))$km_views(life_table(d, "iv_dead", "dead", "g")))
+    guides <- page$grobs[[grep("guide-box", page$layout$name)[1L]]]
+    sum(grepl("guides", guides$layout$name))
+  }
+  withr::local_pdf(NULL)
+  expect_identical(legends(c(0L, 0L, 0L, 0L, 1L)), 1L)
+  expect_identical(legends(integer(5L)), 1L)
+})
+
 test_that("the reading page runs to the end of follow-up, on natural-log scales", {
   # Decided 2026-12-07: PLOT_MAX sets the manuscript figure alone, and the logs are SAS's natural logs.
   skip_ac()

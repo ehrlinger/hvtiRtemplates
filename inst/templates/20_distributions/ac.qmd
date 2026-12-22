@@ -917,8 +917,8 @@ km_views <- function(fit) {
                 data.frame(stratum = counts$stratum, time = counts$max_fup, survival = last, event = FALSE))
   surv$stratum <- factor(surv$stratum, levels = counts$stratum)
   surv$point <- .point_rows(surv$time, surv$stratum, surv$event, to = max(counts$max_fup))
-  # The cumulative hazard is infinite once survival reaches zero; it is left off a figure.
-  haz <- fit[is.finite(fit$cumhaz) & fit$cumhaz > 0, , drop = FALSE]
+  # The cumulative hazard is infinite once survival reaches zero, so that point is left off a figure.
+  haz <- fit[fit$survival > 0 & fit$cumhaz > 0, , drop = FALSE]
   haz$event <- rep(TRUE, nrow(haz))
   haz$point <- haz$event
   haz$stratum <- factor(haz$stratum, levels = counts$stratum)
@@ -934,8 +934,9 @@ km_views <- function(fit) {
     ggplot2::ggplot(data, ggplot2::aes(x = .data$time, y = .data[[y]], color = .data$stratum,
                                        shape = .data$stratum)) +
       # The line is faded so the points along it, where the estimate moves, read apart.
-      (if (isTRUE(STEPS)) ggplot2::geom_step(alpha = 0.5) else ggplot2::geom_line(alpha = 0.5)) +
-      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2) +
+      (if (isTRUE(STEPS)) ggplot2::geom_step else ggplot2::geom_line)(alpha = 0.5, show.legend = TRUE) +
+      # show.legend draws every stratum's key in every view, one with nothing on a view too, so the page has one legend.
+      ggplot2::geom_point(data = data[data$point, , drop = FALSE], size = 1.2, show.legend = TRUE) +
       # The limits keep an empty panel (no events, so no cumulative hazard) from warning.
       ggplot2::scale_color_manual(values = cols, limits = names(cols)) +
       ggplot2::scale_shape_manual(values = shps, limits = names(shps)) +

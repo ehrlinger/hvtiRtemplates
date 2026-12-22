@@ -612,6 +612,11 @@ test_that("dc-tables migrates desc_tab groups and types", {
   expect_identical(env$COMPARE, "pvalue")
   expect_identical(env$CONTINUOUS_STAT, "both")
   expect_identical(env$PERCENTILES, c(15, 85))
+  # Each setting lists its values beside it.
+  config <- tables_region(out, "dc-tables-config")
+  expect_true('COMPARE <- "pvalue" # "none", "pvalue", "smd" or "both"' %in% config)
+  expect_true('CONTINUOUS_STAT <- "both" # "median", "mean" or "both" ("both" needs MANUSCRIPT_LAYOUT "describe")' %in% config)
+  expect_true(any(grepl('^MANUSCRIPT_LAYOUT <- .* # "compare" .* or "describe" ', config)))
   report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
   for (value in c("byvalue", "countpersig", "outrtf", 'title3 "[string]";', "[heading]: iv_dead")) {
     expect_match(report, value, fixed = TRUE)
