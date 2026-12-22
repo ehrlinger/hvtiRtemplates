@@ -12,6 +12,7 @@ refuses to overwrite an existing job.
 | `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) (in flight) | `00_datasets/` or `datasets/` |
 | `00_datasets/mi.qmd` | imputation after the study's vars pieces: mean fill (`imputed_mean`) or `M` chained-equations or random-forest draws (`imputed_mi`, stacked in `.imp`), outcome-informed and never imputing the outcome, registered after a draft is read (in flight) | `00_datasets/` or `datasets/` |
 | `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on; `CASE_WEIGHT` weights every patient, as a matching weight does, and leaves the strata untested | `20_distributions/` or `distributions/` |
+| `20_distributions/ac-short.qmd` | The same life table with the code in view: `survfit()` overall and by one group, the cumulative-hazard views, the log-rank test and one figure; it saves the `ac.rds` `hp` reads unless the set has a full `ac` job | `20_distributions/` or `distributions/` |
 | `20_distributions/hz.qmd` | multiphase parametric hazard fit | `20_distributions/` or `distributions/` |
 | `40_graphs/hp.qmd` | nomogram and hazard figures | `40_graphs/` or `graphs/` |
 | `40_graphs/hs-setup.qmd` | patient-level predictions and expected survival | `40_graphs/` or `graphs/` |
@@ -127,7 +128,8 @@ it scores each segment at its own start, as the SAS jobs for a time-varying mode
 `nb-boostmlr`, which is still to come. The stage goes after the package, `nb-boostmtree_fit` and `nb-boostmtree_explain`, because the qualifier already names the package; `-` cannot appear in a qualifier, so the stage is joined by `_`.
 `lp` is qualified from its first template, `lp-mirror`, so a later `lp` shape, such as calibration, arrives as a
 qualifier of its own. The other prefixes here remain unqualified. A
-prefix is wholly qualified or wholly unqualified, never half-decomposed.
+prefix may also hold one unqualified template, its standard job: `ac` is the full
+actuarial job, and `ac.short` the short one.
 
 ### Logistic-model jobs
 

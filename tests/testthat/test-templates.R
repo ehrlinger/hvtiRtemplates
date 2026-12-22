@@ -11,7 +11,7 @@ test_that("template_list() finds templates in taxonomy subfolders", {
   # and every downstream test would pass vacuously.
   tl <- template_list()
   expect_true("ac" %in% tl$prefix)
-  i <- match("ac", tl$prefix)
+  i <- match("ac", tl$name)
   # `folder` is the taxonomy name, with the directory's ordering digits
   # stripped: the template sits in `20_distributions/`.
   expect_equal(tl$folder[[i]], "distributions")
@@ -101,18 +101,12 @@ test_that("no two templates share a (prefix, qualifier) pair", {
   expect_false(any(duplicated(named)))
 })
 
-test_that("a prefix is either wholly qualified or wholly unqualified", {
-  # A mixed prefix would offer `<none>` in the ambiguity menu while
-  # `.select_template()` has no way to ask for it, so the error would name a
-  # choice the API cannot honor. Decomposing a prefix means naming every job
-  # under it, not just the new ones.
-  tl <- template_list()
-  mixed <- vapply(
-    split(tl$qualifier, tl$prefix),
-    function(q) any(is.na(q)) && any(!is.na(q)),
-    logical(1)
-  )
-  expect_false(any(mixed))
+test_that("ac is the full actuarial job, and ac.short is asked for by name", {
+  expect_identical(basename(template_path("ac")), "ac.qmd")
+  expect_identical(basename(template_path("ac.short")), "ac-short.qmd")
+  expect_identical(basename(template_path("ac", "short")), "ac-short.qmd")
+  # A prefix whose every template is qualified still refuses to guess.
+  expect_error(template_path("dc"), "name one with `qualifier`")
 })
 
 test_that("every installed template's name parses", {
@@ -413,12 +407,14 @@ test_that("two unqualified templates are a duplicate pair, not a mixed prefix", 
   expect_error(hvtiRtemplates:::.select_template(tl, "dp"), "must be")
 })
 
-test_that("a genuinely mixed prefix still reports as mixed", {
+test_that("beside qualified templates, the unqualified one is what naming no qualifier means", {
   tl <- data.frame(
     prefix = c("dp", "dp"), qualifier = c(NA_character_, "trends"), folder = c("graphs", "graphs"),
     file = c("a.qmd", "b.qmd"), stringsAsFactors = FALSE
   )
-  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "trends"), "mixes")
+  expect_identical(hvtiRtemplates:::.select_template(tl, "dp")$file, "a.qmd")
+  expect_identical(hvtiRtemplates:::.select_template(tl, "dp", "trends")$file, "b.qmd")
+  expect_error(hvtiRtemplates:::.select_template(tl, "dp", "nope"), "no template qualified")
 })
 
 test_that("the root resolves to the study from any depth, and from the working directory outside a render", {

@@ -204,8 +204,10 @@ print.hvti_template_list <- function(x, ...) {
 #'   qualifier and leaves `qualifier` `NULL`. See
 #'   [template_list()].
 #' @param qualifier Job type within the prefix, e.g. `"trends"` for
-#'   `dc`. Required only where a prefix carries more than one template;
-#'   omitting it there is an error naming the choices, never a silent pick.
+#'   `dc`. Without it, a prefix's unqualified template is its standard job:
+#'   `"ac"` is the full `ac`, and `"ac.short"` the short one. A prefix with
+#'   only qualified templates needs it, and omitting it there is an error
+#'   naming the choices.
 #' @return The full path, as `character(1)`. A template the catalog
 #'   marks deprecated still resolves, with a warning naming its replacement.
 #'   A template's name before a rename, such as `dp.trends`, now
@@ -381,8 +383,9 @@ template_path <- function(prefix, qualifier = NULL) {
 # nothing about the rest. See
 # dev/specs/2026-09-02-dp-dc-decomposition-design.md section 8.
 #
-# `qualifier = NULL` is still accepted where the prefix has exactly one
-# template, so existing unqualified calls keep their meaning.
+# `qualifier = NULL` is accepted where the prefix has exactly one template, or
+# one unqualified template beside qualified ones: that one is the prefix's
+# standard job, so existing unqualified calls keep their meaning.
 #
 # A template's name before a rename is refused, naming the new one. The old
 # name selected the new template, with a warning, for the releases after the
@@ -445,21 +448,12 @@ template_path <- function(prefix, qualifier = NULL) {
          },
          call. = FALSE)
   }
-  # A prefix half-decomposed is a broken estate, not a choice. The ambiguity
-  # error below lists `<none>` for an unqualified row, and a caller cannot ask
-  # for it: naming a qualifier filters to qualified rows, and naming none is
-  # the ambiguity. Rather than invent an NA sentinel to select a row that
-  # should not exist, say so. Raised by Copilot on #76.
-  # `any(is.na())` alone called two UNQUALIFIED rows "mixed", which they are
-  # not: that is a duplicate pair, a different fault with a different fix.
-  # Mixed means BOTH kinds present. Raised by Copilot on #76.
+  # An unqualified template beside qualified ones is the prefix's standard job:
+  # naming no qualifier means it, as it did before the others were added, so
+  # add_job("ac") is the full ac and "ac.short" is asked for by name. A prefix
+  # with no unqualified template still refuses to guess, below.
+  # Two unqualified rows are a duplicate pair, a different fault.
   n_unqualified <- sum(is.na(hit$qualifier))
-  if (n_unqualified > 0L && n_unqualified < nrow(hit)) {
-    stop("prefix '", prefix, "' mixes qualified and unqualified templates: ",
-         paste(basename(hit$file), collapse = ", "),
-         ". Decomposing a prefix means naming every job under it.",
-         call. = FALSE)
-  }
   if (n_unqualified > 1L) {
     stop("prefix '", prefix, "' has ", n_unqualified,
          " unqualified templates; the (prefix, qualifier) pair must be ",
@@ -483,6 +477,7 @@ template_path <- function(prefix, qualifier = NULL) {
     }
     return(q)
   }
+  if (n_unqualified == 1L) return(hit[is.na(hit$qualifier), , drop = FALSE])
   if (nrow(hit) > 1L) {
     stop("prefix '", prefix, "' carries ", nrow(hit),
          " templates; name one with `qualifier`, or by its full name. Available: ",

@@ -1,6 +1,9 @@
 test_that(".infer_template reads prefix and qualifier from a corpus job name", {
   expect_identical(.infer_template("x/dc.tables.ods.sas", NULL, NULL), list(prefix = "dc", qualifier = "tables"))
   expect_identical(.infer_template("x/ac.dead.sas", NULL, NULL), list(prefix = "ac", qualifier = NULL))
+  # ac also has a qualified template, ac.short, which no SAS job was written from.
+  expect_identical(.infer_template("x/ac.short.sas", NULL, NULL), list(prefix = "ac", qualifier = NULL))
+  expect_identical(.infer_template("x/ac.short.sas", "ac", NULL), list(prefix = "ac", qualifier = NULL))
   expect_identical(.infer_template("x/odd_name.sas", "dc", "trends"), list(prefix = "dc", qualifier = "trends"))
 })
 
