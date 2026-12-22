@@ -188,10 +188,10 @@ survfit(Surv(time, event) ~ group, data = d, subset = age >= 70)
 # Two variables at once:
 survfit(Surv(time, event) ~ group + hx_chf, data = d)
 
-# One line for each look above. Do this before showing a new group to anyone.
+# One line for each look above. Do this before showing a new group to anyone. `source` is what a group was made from.
 cat(privacy_notice(d, "hx_chf"))
-cat(privacy_notice(d[which(d$age >= 70), ], "group"))
-cat(privacy_notice(d, c("group", "hx_chf")))
+cat(privacy_notice(d[which(d$age >= 70), ], "group", source = SOURCE))
+cat(privacy_notice(d, c("group", "hx_chf"), source = SOURCE))
 ```
 
 ## 5. Figure

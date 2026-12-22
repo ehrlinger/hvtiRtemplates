@@ -49,8 +49,8 @@
   if (!is.numeric(t) || inherits(t, c("Date", "POSIXt", "difftime"))) {
     stop("TIME names ", time, ", which is not a number: it must hold the length of follow-up.", call. = FALSE)
   }
-  # The name alone does not say so: iv_dod may hold the years to a death.
-  if (.may_identify(structure(1, label = attr(t, "label")), time) && .may_identify(as.numeric(t), "")) {
+  # The name alone does not say so: iv_dod may hold the days to a death, but not over 13 years for every patient.
+  if (.is_named_date(t, time) && isTRUE(min(as.numeric(t), na.rm = TRUE) >= 5000)) {
     stop("TIME names ", time, ", which looks like a date: it must hold the length of follow-up.", call. = FALSE)
   }
   if (any(t < 0 | is.infinite(t), na.rm = TRUE)) {
@@ -63,26 +63,40 @@
   invisible(TRUE)
 }
 
-# Text that is a whole date, in any usual order, or 2015-01-05 run together.
+# Text that holds a date to the day, alone or inside a longer name such as "2015-01-05.Male". A year, a span of years
+# or a month and year is not one.
 .is_date_text <- function(x) {
-  grepl(paste0("^[0-9]{1,4}[-/. ][0-9]{1,2}[-/. ][0-9]{1,4}([ T][0-9:.]+)?$|^[0-9]{1,2}[-/. ]?[A-Za-z]{3,9}[-/., ]*[0-9]{2,4}(:.*)?$|",
-               "^[A-Za-z]{3,9}[. ]+[0-9]{1,2},? +[0-9]{4}$|^(19|20)[0-9]{6}$"), trimws(as.character(x)))
+  month <- paste0("(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|",
+                  "nov(ember)?|dec(ember)?)")
+  form <- c("(19|20)[0-9]{2}[-/._ ][0-9]{1,2}[-/._ ][0-9]{1,2}", "[0-9]{1,2}[-/._ ][0-9]{1,2}[-/._ ](19|20)[0-9]{2}",
+            "[0-9]{1,2}/[0-9]{1,2}/[0-9]{2}", "(19|20)[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])",
+            paste0("[0-9]{1,2}[-/._ ]*", month, "[-/._, ]*([0-9]{4}|[0-9]{2})"),
+            paste0("(?<![a-z])", month, "[-/._ ]*[0-9]{1,2}(st|nd|rd|th)?[, ]+[0-9]{4}"))
+  grepl(paste0("(?<![0-9])(", paste(form, collapse = "|"), ")(?![0-9])"), as.character(x), ignore.case = TRUE, perl = TRUE)
 }
 
-# Whether a column's values could be dates or record numbers, by its name, its label or the values. It would rather
-# hide a harmless column, such as a cost, than list a date: whole numbers that are all 1000 or more are hidden, since
-# SAS and R both keep a date as one. Calendar years are not.
+# Whether a column's name or label says it holds dates. A 0/1 column does not, nor does an interval such as iv_dod.
+.is_named_date <- function(x, name) {
+  if (.is_indicator(x)) return(FALSE)
+  name <- tolower(name)
+  pattern <- "(?<!candi|man)date|birthday|bday|(^|_)(birth|dod)$|(^|_)(dt|dttm|dob|dos)_|(dt|dttm|dob|dos)$|opdt"
+  label <- tolower(paste(attr(x, "label"), collapse = " "))
+  (grepl(pattern, name, perl = TRUE) && !startsWith(name, "iv_")) || grepl("^date\\b|\\bdate$|\\bdob\\b", label)
+}
+
+# Whether a column could hold dates or record numbers, by its name, its label or its values. It would rather hide a
+# harmless column, such as a cost, than list a date: numbers that are mostly 1000 or more are hidden, or 5000 or more
+# when there are ten or fewer of them, since SAS and R both keep a date as one. Calendar years are not. As in
+# .no_values(), options(hvtiRtemplates.not_identifiers =) clears a measurement judged by its values.
 .may_identify <- function(x, name) {
-  named <- grepl("date|(^|_)(dt|dttm|dob|dos|dod)|(dt|dttm|dob|dos|dod)($|_)|opdt", name, ignore.case = TRUE) ||
-    grepl("\\b(date|dob)\\b", paste(attr(x, "label"), collapse = " "), ignore.case = TRUE)
-  if (named) return(TRUE)
+  if (.is_named_date(x, name)) return(TRUE)
   x <- x[!is.na(x)]
   if (!length(x)) return(FALSE)
-  if (is.numeric(x)) {
-    x <- as.numeric(x)
-    return(all(x == floor(x)) && min(abs(x)) >= 1000 && !all(x >= 1900 & x <= 2100))
-  }
-  any(.is_date_text(x) | grepl("[0-9]{5}", x))
+  if (!is.numeric(x)) return(any(.is_date_text(x) | grepl("[0-9]{5}", x)))
+  if (name %in% getOption("hvtiRtemplates.not_identifiers")) return(FALSE)
+  x <- as.numeric(x)
+  least <- if (length(unique(x)) <= 10L) 5000 else 1000
+  mean(abs(x) >= least & !(x >= 1900 & x < 2101)) > 0.5 || any(x <= -1000)
 }
 
 # How a group's source is shown: "years" for a date; "hidden" for what may be a date or a record number, and for text
@@ -104,22 +118,52 @@
   stats::setNames(out, ifelse(source == "group", "group (as read)", source))
 }
 
-# Stops when the names of groups, printed in every table and figure, are dates or patients' identifiers. A column whose
-# values only look like record numbers counts once there are more than ten groups: a cut point can equal one of its values.
-.refuse_labels <- function(labels, d, job_data, what) {
-  labels <- unique(as.character(labels[!is.na(labels)]))
-  parts <- unique(c(labels, trimws(unlist(strsplit(labels, ",|=")))))
-  if (any(.is_date_text(parts))) {
-    stop(what, " are dates, and a date finer than the year identifies patients. Group by year or by period, ",
-         "and name each group for its years.", call. = FALSE)
+# Stops when the names of groups, printed in every table and figure, hold a date or a patient's identifier. `rows` says
+# that `labels` are one per row of `d`. Each group is then also compared with its own patients: a name holding the very
+# date or number they all have was made from it, while a cut point such as "< 10000" was not.
+.refuse_labels <- function(labels, d, job_data, what, rows = FALSE) {
+  labels <- as.character(labels)
+  each <- unique(labels[!is.na(labels)])
+  if (any(.is_date_text(each))) {
+    stop(what, " hold a date to the day, which identifies patients. Group by year or by period, and name each group ",
+         "for its years.", call. = FALSE)
+  }
+  words <- lapply(stats::setNames(each, each), function(l) {
+    unique(c(l, trimws(strsplit(l, ",|=")[[1L]]), strsplit(l, "[^A-Za-z0-9]+")[[1L]]))
+  })
+  text <- function(x) {
+    if (is.numeric(x) || inherits(x, "Date")) {
+      x <- as.numeric(x)
+      return(format(x, scientific = FALSE, trim = TRUE, digits = 15L))
+    }
+    as.character(x)
   }
   selection <- attr(job_data$record, "selection")
   hidden <- .no_values(d, selection$id, selection$key)
-  if (length(labels) <= 10L) hidden <- setdiff(hidden, attr(hidden, "by_values"))
-  hidden <- names(d)[tolower(names(d)) %in% tolower(hidden)]
-  if (length(labels) <= 10L) parts <- parts[nchar(parts) >= 4L]
-  if (any(parts %in% unlist(lapply(d[hidden], as.character)))) {
-    stop(what, " are values that identify patients, and every table and figure prints them. Group by something else.",
+  listed <- names(d)[tolower(names(d)) %in% tolower(setdiff(hidden, attr(hidden, "by_values")))]
+  long <- unlist(words, use.names = FALSE)
+  found <- any(long[nchar(long) >= 6L] %in% unlist(lapply(d[listed], text)))
+  if (!found && rows) {
+    made <- function(v) {
+      x <- text(d[[v]])
+      least <- if (v %in% listed) 1L else if (.is_named_date(d[[v]], v)) 4L else 5L
+      any(vapply(each, function(l) {
+        own <- unique(x[!is.na(labels) & labels == l])
+        all(own %in% words[[l]] & nchar(own) >= least)
+      }, logical(1L)))
+    }
+    maybe <- names(d)[vapply(names(d), function(v) .may_identify(d[[v]], v), logical(1L))]
+    from <- Filter(made, setdiff(union(listed, maybe), c("time", "event")))
+    found <- length(from) > 0L
+    clear <- setdiff(from, listed)
+    clear <- clear[vapply(clear, function(v) is.numeric(d[[v]]) && !.is_named_date(d[[v]], v), logical(1L))]
+    if (found && identical(clear, from)) {
+      stop(what, " are the numbers in ", toString(from), ", which could be dates or record numbers. If they are not, say so ",
+           "above this chunk: options(hvtiRtemplates.not_identifiers = \"", from[[1L]], "\").", call. = FALSE)
+    }
+  }
+  if (found) {
+    stop(what, " hold values that identify patients, and every table and figure prints them. Group by something else.",
          call. = FALSE)
   }
   invisible(TRUE)
@@ -137,16 +181,20 @@
   }
   selection <- attr(job_data$record, "selection")
   .refuse_display(unique(vars), .no_values(d, selection$id, selection$key), "fit")
-  if (length(curves)) .refuse_labels(gsub(" +(,|$)", "\\1", curves), d, job_data, "The names of the curves in `fit`")
+  what <- "The names of the curves in `fit`"
+  if (length(curves)) .refuse_labels(gsub(" +(,|$)", "\\1", curves), d, job_data, what)
+  # A variable of `d` is also compared with its own patients. A number with many values cannot make sensible curves.
+  for (v in intersect(vars, names(d))) .refuse_labels(d[[v]], d, job_data, what, rows = TRUE)
   invisible(TRUE)
 }
 
 # A name a file can have. Comparison signs become words, so "< 40" and ">= 40" stay two files.
 .file_name <- function(name) {
-  for (s in list(c("<=", " le "), c(">=", " ge "), c("<", " lt "), c(">", " gt "), c("=", " eq "))) {
+  for (s in list(c("<=", " le "), c(">=", " ge "), c("\u2264", " le "), c("\u2265", " ge "),
+                 c("<", " lt "), c(">", " gt "), c("=", " eq "))) {
     name <- gsub(s[[1L]], s[[2L]], name, fixed = TRUE)
   }
-  gsub("^-+|-+$", "", gsub("[^A-Za-z0-9_-]+", "-", name))
+  gsub("^-|-$", "", gsub("-+", "-", gsub("[^A-Za-z0-9_-]+", "-", name)))
 }
 
 # Each group's patients and the source values in it, to check how d$group was made. It refuses an identifier, and
@@ -161,7 +209,7 @@
     stop("No patient is in a group: the values given for d$group do not match those of ", toString(source), ".", call. = FALSE)
   }
   if (n == 1L) stop("Every patient is in one group, so there is nothing to compare: check how d$group is made.", call. = FALSE)
-  .refuse_labels(d$group, d, job_data, "The names of the groups in d$group")
+  .refuse_labels(d$group, d, job_data, "The names of the groups in d$group", rows = TRUE)
   group <- addNA(droplevels(factor(d$group)), ifany = TRUE)
   show <- function(x, how) {
     missing <- sum(is.na(x))
@@ -185,6 +233,10 @@
   columns <- .source_columns(d, source, job_data)
   for (v in names(columns)) {
     how <- .source_shown(columns[[v]], v)
+    if (how == "hidden" && is.numeric(columns[[v]]) && !.is_named_date(columns[[v]], v)) {
+      message(v, " could hold dates or record numbers, so its values are not shown. If it is a measurement, say so above ",
+              "this chunk: options(hvtiRtemplates.not_identifiers = \"", v, "\").")
+    }
     out[[v]] <- vapply(split(columns[[v]], as.integer(group)), show, "", how = how)
   }
   out
@@ -217,7 +269,7 @@
   selection <- attr(job_data$record, "selection")
   for (v in by) {
     .refuse_display(v, .no_values(d, selection$id, selection$key), "by")
-    .refuse_labels(d[[v]], d, job_data, paste("The values of", v))
+    .refuse_labels(d[[v]], d, job_data, paste("The values of", v), rows = TRUE)
   }
   if (!is.null(fit)) .check_fit(fit, d, job_data)
   d <- d[!is.na(d$time) & !is.na(d$event), , drop = FALSE]

@@ -103,7 +103,8 @@ test_that("ac-short's groups, log-rank test, figure and files are the full ac's"
   expect_identical(eval(parse(text = caption), env), "Survival by sex. Dashed lines are 95% confidence limits.")
   # The figure's name can hold what a file name cannot.
   file_name <- hvtiRtemplates:::.file_name
-  expect_identical(file_name(c("km-age < 40", "km-age >= 40", "km-sex")), c("km-age-lt-40", "km-age-ge-40", "km-sex"))
+  expect_identical(file_name(c("km-age < 40", "km-\u2265 40", "km-\u2264 40", "km-sex")),
+                   c("km-age-lt-40", "km-ge-40", "km-le-40", "km-sex"))
   env$name <- "km-CABG/valve plus"
   ac_short_chunk(env, "fig-km")
   expect_true(file.exists(file.path(graphs, "km-CABG-valve-plus.png")))
@@ -155,6 +156,10 @@ test_that("ac-short's privacy notice and playground run on the job's own groups"
   expect_true("hvtiRtemplates:::.group_check(d, SOURCE, job_data)" %in% src)
   expect_false(any(grepl("table(d$group", src, fixed = TRUE)))
   expect_no_error(ac_short_chunk(env, "playground"))
+  # The playground's notices on d$group say what it was made from, as the report's own does.
+  on_group <- grep("^cat[(]privacy_notice[(].*\"group\"", src, value = TRUE)
+  expect_length(on_group, 3L)
+  expect_true(all(grepl("source = SOURCE", on_group, fixed = TRUE)))
   env$job_data$data$dead <- ifelse(env$job_data$data$dead == 1L, "Yes", "No")
   expect_error(ac_short_chunk(env, "edit-outcome"), "EVENT names dead, which must hold the numbers 0")
 })
@@ -180,6 +185,8 @@ test_that("the table is not saved for hp once the patients, times or events have
   expect_error(save(d[-1L, ]), "were changed after the data were read")
   expect_error(save(transform(d, time = replace(time, 3L, 99))), "were changed after the data were read")
   expect_error(save(transform(d, event = 1 - event)), "were changed after the data were read")
+  # One patient twice in place of another: the same number of rows.
+  expect_error(save(d[c(1L, 1L, 3:nrow(d)), ]), "were changed after the data were read")
   expect_false(file.exists(path))
   save(d[rev(seq_len(nrow(d))), ])
   expect_true(file.exists(path))
@@ -248,7 +255,8 @@ test_that("no date or record number is listed as a group's source, whatever its 
   shown <- hvtiRtemplates:::.source_shown
   day <- as.Date("2015-01-05") + rep(c(0, 11, 40), 5L)
   text <- list(iso = format(day), sas = toupper(format(day, "%d%b%Y")), us = format(day, "%m/%d/%Y"),
-               long = format(day, "%B %d, %Y"), stamp = paste(format(day), "08:30"), run = format(day, "%Y%m%d"),
+               long = format(day, "%B %d, %Y"), stamp = paste(format(day), "08:30"),
+               zone = paste0(format(day), "T08:30:00Z"), offset = paste0(format(day), "T08:30:00-05:00"), run = format(day, "%Y%m%d"),
                number = paste0("A", 73500001:73500015))
   for (v in names(text)) {
     expect_identical(shown(text[[v]], "x"), "hidden", info = v)
@@ -273,8 +281,8 @@ test_that("a group or a curve named for a date or an identifier stops, and a dra
   d <- transform(d, time = iv_dead, event = dead, sex = factor(male), day = as.Date("2015-01-05") + rep(0:1, length.out = n))
   d$rare <- factor(rep(c("a", "b"), c(2L, n - 2L)))
   check <- function(group) hvtiRtemplates:::.group_check(transform(d, group = group), "male", job_data)
-  expect_error(check(factor(d$day)), "are dates")
-  expect_error(check(interaction(d$day, d$sex, sep = ", ")), "are dates")
+  expect_error(check(factor(d$day)), "hold a date")
+  expect_error(check(interaction(d$day, d$sex, sep = ", ")), "hold a date")
   expect_error(check(factor(d$ccfid)), "identify patients")
   expect_error(check(ifelse(seq_len(n) == 1L, d$ccfid[1L], "rest")), "identify patients")
   expect_no_error(check(ifelse(d$day > as.Date("2015-01-05"), "2015-2016", "2017-2018")))
@@ -288,14 +296,63 @@ test_that("a group or a curve named for a date or an identifier stops, and a dra
   expect_error(notice(survfit(Surv(time, event) ~ factor(ccfid), data = d)), "ccfid, which identifies patients")
   by_id <- Surv(time, event) ~ ccfid
   expect_error(notice(survfit(by_id, data = d)), "ccfid, which identifies patients")
-  expect_error(notice(survfit(Surv(time, event) ~ day, data = d)), "are dates")
+  expect_error(notice(survfit(Surv(time, event) ~ day, data = d)), "hold a date")
   expect_error(notice(survfit(Surv(time, event) ~ sex, data = d, conf.type = "none")), "no confidence limits")
-  expect_error(hvtiRtemplates:::.km_privacy_notice(d, "day", job_data = job_data, time = "iv_dead", event = "dead"), "are dates")
+  expect_error(hvtiRtemplates:::.km_privacy_notice(d, "day", job_data = job_data, time = "iv_dead", event = "dead"), "hold a date")
   # A column of the data called group is checked as it was read, not against the group made from it.
   job_data$data$group <- rep(1:4, length.out = n)
   d$group <- factor(ifelse(job_data$data$group <= 2, "low", "high"), c("low", "high"))
   out <- hvtiRtemplates:::.group_check(d[rev(seq_len(n)), ], "group", job_data)
   expect_match(out[["group (as read)"]][[1L]], "^1 \\([0-9]+\\), 2 \\([0-9]+\\)$")
+})
+
+test_that("a date or identifier inside a group's name stops, and an ordinary name does not", {
+  skip_on_cran()
+  job_data <- km_test_data()
+  d <- job_data$data
+  n <- nrow(d)
+  d$day <- as.Date("2015-01-05") + rep(0:3, length.out = n)
+  d$sas <- as.numeric(d$day) + 3653
+  d$acct <- 5000000 + 37 * seq_len(n)
+  d$cost <- rep(c(4000, 10000, 25000), length.out = n)
+  check <- function(x) hvtiRtemplates:::.refuse_labels(x, d, job_data, "Names", rows = TRUE)
+  first <- seq_len(n) == 1L
+  refused <- list(interaction(d$day, d$male), paste(d$day, d$male), paste0("[", d$day, "]"),
+                  ifelse(first, paste("pt", d$ccfid), "rest"), interaction(d$ccfid, d$male, drop = TRUE), factor(d$sas),
+                  ifelse(seq_len(n) <= 5L, d$acct, "rest"))
+  for (i in seq_along(refused)) expect_error(check(refused[[i]]), "Names (hold|are the numbers in)", info = i)
+  d$ccfid <- seq_len(n)
+  expect_error(check(ifelse(seq_len(n) <= 3L, d$ccfid, "rest")), "identify patients")
+  allowed <- list(c("Male", "Female"), c("< 40", "40-54", ">= 55"), c("2005-2010", "2011-2015"), c("Jan 2015", "Feb 2015"),
+                  c("2015.Male", "2015.Female"), c("< 10000", ">= 10000"), c("19 mm", "21 mm"), c("1.0", "2.1"), 1:4, 2015:2017,
+                  c("Class I-II", "Class III-IV"), c("CABG + valve", "CABG"), c("Site 1, 2015", "Site 2, 2015"),
+                  c("1/2/3", "4"), c("0-1-2", "3-4"), c("19 and 21", "23 through 25"), c("10 octogenarians", "80 others"),
+                  c(1001, 1002))
+  for (i in seq_along(allowed)) expect_no_error(check(rep(allowed[[i]], length.out = n)))
+  # Numbered groups are not the patients whose short IDs they happen to equal.
+  d$ccfid <- sprintf("P%02d", seq_len(n))
+  expect_error(check(ifelse(seq_len(n) <= 2L, d$ccfid, "rest")), "identify patients")
+  d$ccfid <- 1000L + seq_len(n)
+  expect_no_error(check(rep(c(1001, 1002), length.out = n)))
+  d$ccfid <- job_data$data$ccfid
+  # A code of five digits could be a SAS date; the stop says how to clear it.
+  d$site <- rep(c(20011, 20012), length.out = n)
+  expect_error(check(d$site), "not_identifiers = \"site\"")
+  withr::local_options(hvtiRtemplates.not_identifiers = "site")
+  expect_no_error(check(d$site))
+  shown <- hvtiRtemplates:::.source_shown
+  expect_identical(shown(d$site, "site"), "values")
+  for (v in c("dobutamine", "statin_dose", "dosage", "candidate", "iv_dod")) {
+    expect_identical(shown(rep(0:3, 5L), v), "values", info = v)
+  }
+  expect_identical(shown(structure(rep(0:3, 5L), label = "NYHA class at date of surgery"), "nyha"), "values")
+  expect_identical(shown(rep(1001:1003, 5L), "center"), "values")
+  weight <- transform(d, weight = 2000 + 10 * rep_len(1:40, n), group = factor(male))
+  expect_message(hvtiRtemplates:::.group_check(weight, "weight", job_data), "not_identifiers = \"weight\"")
+  expect_identical(shown(round(seq(-900, 8000, length.out = 60L)), "x"), "hidden")
+  expect_identical(shown(c(rep(20000:20003, 5L), 12), "x"), "hidden")
+  expect_identical(shown(as.numeric(as.POSIXct("2015-01-05", tz = "UTC")) + 0.5 + 1:20, "x"), "hidden")
+  expect_identical(shown(1:20, "birthday"), "hidden")
 })
 
 test_that("ac-short's group table prints when the first group's follow-up ends before the first time", {
