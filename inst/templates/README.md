@@ -127,7 +127,8 @@ it scores each segment at its own start, as the SAS jobs for a time-varying mode
 `nb-boostmlr`, which is still to come. The stage goes after the package, `nb-boostmtree_fit` and `nb-boostmtree_explain`, because the qualifier already names the package; `-` cannot appear in a qualifier, so the stage is joined by `_`.
 `lp` is qualified from its first template, `lp-mirror`, so a later `lp` shape, such as calibration, arrives as a
 qualifier of its own. The other prefixes here remain unqualified. A
-prefix is wholly qualified or wholly unqualified, never half-decomposed.
+prefix may also hold one unqualified template, its standard job: `ac` is the full
+actuarial job, and `ac.short` the short one.
 
 ### Logistic-model jobs
 

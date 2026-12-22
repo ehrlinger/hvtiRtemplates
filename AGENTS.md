@@ -229,10 +229,11 @@ from a removed template as it stands, with a warning; `import_job()`, `upgrade_j
 rewrites a removed template's job from a replacement holding only part of it.
 
 ⚠️ **A prefix may hold SEVERAL ledger rows, keyed on `(prefix, qualifier)`.**
-`check-roadmap-counts.py` enforces the pair, and also enforces that a prefix is **wholly
-qualified or wholly unqualified**. A half-decomposed prefix is a state the ledger could
-describe and the package would refuse to use, because the ambiguity error would offer an
-unqualified row that no caller can ask for.
+`check-roadmap-counts.py` enforces the pair. Beside qualified rows a prefix may hold ONE
+unqualified row, its standard job, which naming no qualifier selects: `add_job("ac")` is the full
+`ac`, and `ac.short` is asked for by name. Until `ac-short` (2026-12-21) a prefix had to be wholly
+qualified or wholly unqualified, which would have meant renaming `ac` in every study to add a
+second one. A prefix with only qualified rows still refuses to guess, below.
 
 ⚠️ **`qualifier` is `[A-Za-z0-9_]+`, and a prefix may never contain `-`.** `-` is the
 filename's field separator, so a prefix carrying one would make the name ambiguous.

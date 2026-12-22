@@ -445,21 +445,12 @@ template_path <- function(prefix, qualifier = NULL) {
          },
          call. = FALSE)
   }
-  # A prefix half-decomposed is a broken estate, not a choice. The ambiguity
-  # error below lists `<none>` for an unqualified row, and a caller cannot ask
-  # for it: naming a qualifier filters to qualified rows, and naming none is
-  # the ambiguity. Rather than invent an NA sentinel to select a row that
-  # should not exist, say so. Raised by Copilot on #76.
-  # `any(is.na())` alone called two UNQUALIFIED rows "mixed", which they are
-  # not: that is a duplicate pair, a different fault with a different fix.
-  # Mixed means BOTH kinds present. Raised by Copilot on #76.
+  # An unqualified template beside qualified ones is the prefix's standard job:
+  # naming no qualifier means it, as it did before the others were added, so
+  # add_job("ac") is the full ac and "ac.short" is asked for by name. A prefix
+  # with no unqualified template still refuses to guess, below.
+  # Two unqualified rows are a duplicate pair, a different fault.
   n_unqualified <- sum(is.na(hit$qualifier))
-  if (n_unqualified > 0L && n_unqualified < nrow(hit)) {
-    stop("prefix '", prefix, "' mixes qualified and unqualified templates: ",
-         paste(basename(hit$file), collapse = ", "),
-         ". Decomposing a prefix means naming every job under it.",
-         call. = FALSE)
-  }
   if (n_unqualified > 1L) {
     stop("prefix '", prefix, "' has ", n_unqualified,
          " unqualified templates; the (prefix, qualifier) pair must be ",
@@ -483,6 +474,7 @@ template_path <- function(prefix, qualifier = NULL) {
     }
     return(q)
   }
+  if (n_unqualified == 1L) return(hit[is.na(hit$qualifier), , drop = FALSE])
   if (nrow(hit) > 1L) {
     stop("prefix '", prefix, "' carries ", nrow(hit),
          " templates; name one with `qualifier`, or by its full name. Available: ",

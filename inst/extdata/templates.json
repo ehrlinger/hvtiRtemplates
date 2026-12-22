@@ -28,6 +28,33 @@
       ]
     },
     {
+      "prefix": "ac",
+      "qualifier": "short",
+      "name": "Actuarial, short",
+      "description": "Kaplan-Meier survival written out in survfit(): overall, by group with a log-rank test, the cumulative-hazard views, and a figure. Saves the life table hp reads.",
+      "folder": "distributions",
+      "family": "distributions",
+      "kind": "job",
+      "status": "in-flight",
+      "batch": 7,
+      "sas_breadth": null,
+      "r_exemplars": null,
+      "r_jobs": null,
+      "upstream": [],
+      "downstream": [],
+      "workflows": [
+        "hazard-chain"
+      ],
+      "blocked_on": null,
+      "spec": null,
+      "note": "Released for review. Becomes shipped once two studies have used it.",
+      "sas_breadth_jobs": null,
+      "disposition": "scaffold",
+      "uses": [
+        "survival::survfit"
+      ]
+    },
+    {
       "prefix": "ar",
       "qualifier": null,
       "name": "Analysis report",

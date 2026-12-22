@@ -44,7 +44,7 @@ row has no template on disk.
 > `artifacts/roadmap_render.py`. Do not hand-edit these tables —
 > edit the catalog and re-render. CI checks the agreement.
 
-**83 templates in scope**, of which 56 exist on disk.
+**84 templates in scope**, of which 57 exist on disk.
 
 ## By family
 
@@ -162,6 +162,7 @@ row has no template on disk.
 | template | status | breadth | jobs | R exemplars | blocked on |
 |---|---|---|---|---|---|
 | `ac` | shipped | 756 | 745 | 16 | — |
+| `ac-short` | *in flight* | — | — | — | — |
 | `cd` | queued | 202 | 190 | 6 | — |
 | `hz` | shipped | 581 | 574 | 5 | — |
 | `nd` | queued | 244 | 244 | 3 | — |
@@ -185,9 +186,9 @@ row has no template on disk.
 
 A workflow spans all template rows in this package. A member is complete when its template is shipped, being revisited, or in flight.
 
-### hazard-chain — 7/7
+### hazard-chain — 8/8
 
-Members: `ac`, `hm`, `hp`, `hs-concordance`, `hs-score`, `hs-setup`, `hz`
+Members: `ac`, `ac-short`, `hm`, `hp`, `hs-concordance`, `hs-score`, `hs-setup`, `hz`
 
 **Complete.**
 

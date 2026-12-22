@@ -285,6 +285,8 @@ gallery_family(
       "^#   ac_data\\$lvef_grp\\[is.na\\(ac_data\\$lvef\\)\\] <- NA$" = "ac_data$lvef_grp[is.na(ac_data$lvef)] <- NA",
       "^DERIVED <- NULL$" = "DERIVED <- c(lvef_grp = \"lvef\")"
     ))),
+    # In a set of its own, so it saves its own ac.rds rather than leaving that to the full ac.
+    "ac-short" = list(subject = "dead", type = "km", choices = list("^ID <- \"ccfid\"" = "ID <- \"patient_id\"")),
     hz = list(subject = "dead", type = "hz", prepare = hazard_chain_counts,
               choices = c(hazard_chain_rows, hazard_chain_mean, hazard_hz_choices)),
     # hm, bh, hp and hs-setup take the data, rows, ID, time and event from
