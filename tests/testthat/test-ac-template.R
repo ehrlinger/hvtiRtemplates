@@ -554,18 +554,22 @@ test_that("STRATA_LABELS names the strata on the curves and titles the figure", 
 })
 
 test_that("the cumulative-hazard views leave off the point where survival is zero", {
-  # life_table() caps -log(0) at 708.4, a finite number, so a test for infinity let it onto the page.
+  # life_table() gives Inf there. Through 1.7.8 it gave 708.4, so a job run on an older package needs the point left off too.
   skip_ac()
   local_child_chunks()
   # The fixture's last patient in follow-up died.
   env <- ac_run(ac_cohort())
   end <- env$km[nrow(env$km), ]
   expect_identical(end$survival, 0)
-  page <- env$km_views(env$km)
-  expect_identical(min(page[[1]]$data$survival), 0)
   drawn <- env$km$survival > 0
-  expect_equal(page[[2]]$data$cumhaz, env$km$cumhaz[drawn])
-  for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
+  for (cap in c(Inf, 708.4)) {
+    km <- env$km
+    km$cumhaz[!drawn] <- cap
+    page <- env$km_views(km)
+    expect_identical(min(page[[1]]$data$survival), 0)
+    expect_equal(page[[2]]$data$cumhaz, km$cumhaz[drawn])
+    for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
+  }
 })
 
 test_that("the life tables and ac.rds give an infinite cumulative hazard as Inf", {
