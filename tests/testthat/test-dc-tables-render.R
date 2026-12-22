@@ -90,6 +90,8 @@ test_that("dc-tables renders %stddiff's difference and saves the table it shows"
   expect_identical(doc$text[doc$content_type == "paragraph"][[1L]], "Table 1. Patient characteristics")
   cells <- doc$text[doc$content_type == "table cell"]
   expect_true(all(c("Creatinine (mg/dL)", "I", "II", "III", "IV") %in% cells))
+  # OVERALL is TRUE as shipped, so the whole cohort has a column beside the groups.
+  expect_true(any(grepl("^Overall", cells)))
   # The report says what it relabeled, and the file what built it.
   expect_match(html, "The labels and levels this table prints in place of the dataset", fixed = TRUE)
   expect_match(html, "table_labels.yml", fixed = TRUE)
@@ -171,4 +173,38 @@ test_that("dc-tables left at GROUPS NULL reports the ODS list's columns the data
   cells <- doc$text[doc$content_type == "table cell"]
   expect_true(any(grepl("Demography", cells, fixed = TRUE)))
   expect_false(any(grepl("Creatinine|creat", cells)))
+})
+
+test_that("dc-tables with OVERALL FALSE shows the groups alone, and counts operations when ID is ccfidu", {
+  skip_on_cran()
+  skip_if_not_installed("quarto")
+  withr::local_envvar(HVTI_TEMPLATE_STRICT = NA)
+  root <- dc_tables_study(extra = data.frame(ccfidu = paste0("op", seq_len(60L))))
+  job <- add_job("dc", "cohort", "tables", qualifier = "tables", root = root)
+  lines <- readLines(job, warn = FALSE)
+  lines <- set_choice(lines, "ID", '"ccfidu"')
+  lines <- set_choice(lines, "BY", '"grp"')
+  lines <- set_choice(lines, "OVERALL", "FALSE")
+  lines <- set_choice(lines, "GROUPS", 'list(Demography = c("age", "female"))')
+  writeLines(gsub("EDIT:", "REVIEWED:", lines, fixed = TRUE), job)
+
+  rendered <- tryCatch(quarto::quarto_render(job, execute_dir = dirname(job), quiet = TRUE),
+                       error = function(e) e)
+  if (inherits(rendered, "error")) quarto::quarto_render(job, execute_dir = dirname(job), quiet = FALSE)
+
+  html <- paste(readLines(sub("[.]qmd$", ".html", job), warn = FALSE), collapse = "\n")
+  html <- gsub("(?s)<pre[^>]*>.*?</pre>", "", html, perl = TRUE)
+  expect_false(grepl(">Overall", html, fixed = TRUE))
+  # The data table and the run table both count the unit ID names.
+  expect_length(gregexpr("60 rows on 60 operations", html, fixed = TRUE)[[1L]], 2L)
+  expect_false(grepl("60 patients", html, fixed = TRUE))
+  docx <- list.files(hvtiRutilities::study_dir("documents", root), pattern = "[.]docx$",
+                     recursive = TRUE, full.names = TRUE)
+  expect_length(docx, 1L)
+  expect_identical(nrow(hvtiRtables::hv_check_docx(docx, style = "manuscript")), 0L)
+  doc <- officer::docx_summary(officer::read_docx(docx))
+  cells <- doc$text[doc$content_type == "table cell"]
+  expect_false(any(grepl("Overall", cells, fixed = TRUE)))
+  # Both groups of 30 are still there.
+  expect_identical(sum(grepl("30", cells, fixed = TRUE) & grepl("^[01]", cells)), 2L)
 })

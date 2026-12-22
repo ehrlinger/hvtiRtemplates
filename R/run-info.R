@@ -286,7 +286,7 @@
   newer <- function(x) any(grepl("update_manifest", x, fixed = TRUE))
   id <- digest::digest(selection)
   add(list(dataset = provenance$dataset, sha256 = provenance$sha256, selection_id = id,
-           rows = as.integer(selection$rows), patients = as.integer(selection$patients),
+           rows = as.integer(selection$rows), patients = as.integer(selection$patients), unit = .unit_noun(selection$id),
            where = as.character(selection$where_shown), newer = newer(notes)))
   if (!is.null(join$provenance)) {
     add(list(dataset = join$provenance$dataset, sha256 = join$provenance$sha256, selection_id = paste0(id, "-join"),
@@ -354,7 +354,7 @@
       out[[length(out) + 1L]] <- Filter(Negate(is.null), list(
         name = if (identical(record$dataset, "study")) "built" else record$dataset,
         version_file = version, registered = found$registered, source_file = found$source_file,
-        rows = read$rows, patients = read$patients, where = read$where,
+        rows = read$rows, patients = read$patients, unit = read$unit, where = read$where,
         sha256 = if (is.character(record$sha256)) substr(record$sha256, 1L, 12L),
         manifest = if (is.null(found)) "not in the manifest" else if (isTRUE(read$newer)) "newer file waiting" else "current"
       ))
@@ -479,7 +479,9 @@
         c("Rows kept", if (!is.null(d$rows)) {
           # A joined source has rows and no patient count of its own.
           paste0(format(d$rows, big.mark = ","), " rows",
-                 if (!is.null(d$patients)) paste0(" on ", format(d$patients, big.mark = ","), " patients"))
+                 if (!is.null(d$patients)) {
+                   paste0(" on ", format(d$patients, big.mark = ","), " ", d$unit %||% "patients")
+                 })
         }),
         # The cohort's conditions; a joined source has none of its own to show.
         c("WHERE", if (!is.null(d$rows) && !is.null(d$where)) {

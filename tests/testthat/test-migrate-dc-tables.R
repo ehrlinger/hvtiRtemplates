@@ -116,6 +116,7 @@ test_that("migrated dc-tables writes an editable structurally clean document in 
   env$MANUSCRIPT_FILL <- "#CAEDFB"
   env$TABLE_ORIENTATION <- "auto"
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   env$study_dir <- hvtiRutilities::study_dir
   env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   eval(parse(text = tables_region(out, "dc-tables-config")), env)
@@ -188,6 +189,7 @@ test_that("a migrated job with a view row draws the column twice in one table", 
   env$MANUSCRIPT_FILL <- "#CAEDFB"
   env$TABLE_ORIENTATION <- "auto"
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   env$study_dir <- hvtiRutilities::study_dir
   env$dc_data <- hvtiRutilities::read_built(hvtiRutilities::study_config(root))
   eval(parse(text = tables_region(out, "dc-tables-config")), env)
@@ -258,6 +260,7 @@ test_that("the Word table is drawn in the manuscript style, under the study's ca
   env$MANUSCRIPT_FILL <- "#A5C9EB"
   env$TABLE_ORIENTATION <- "landscape"
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   eval(tables_chunk(template, "helpers"), env)
   invisible(eval_table(template, env))
   invisible(eval_word(template, env))
@@ -322,6 +325,7 @@ test_that("a row with one value for every patient is left out of the table and n
   env$PROP_CI_LEVEL <- 0.95
   env$WORD_STYLE <- "manuscript"
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   eval(tables_chunk(template, "helpers"), env)
   invisible(eval_table(template, env))
   expect_identical(env$constant_rows, "mr_preop")
@@ -347,6 +351,7 @@ test_that("a row with one value for every patient is left out of the table and n
   # With the buckets left to the data, a section that holds only constant rows
   # goes with them.
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   env$GROUPS <- list(Demography = c("age", "female"), Inclusion = "mr_preop")
   env$CONTINUOUS <- env$BINARY <- env$CATEGORICAL <- NULL
   invisible(eval_table(template, env))
@@ -397,6 +402,7 @@ test_that("the Word table prints the study's table labels and levels, says what 
   env$MANUSCRIPT_FILL <- "#CAEDFB"
   env$TABLE_ORIENTATION <- "auto"
   env$DROP_CONSTANT <- TRUE
+  env$OVERALL <- TRUE
   env$.job <- list(run = list(started = Sys.time(), file = "cohort.eda.dc.tables.qmd", state = "final",
                               markers = 0L, skipped = 0L, stopped = FALSE))
   # A final record stays final only if nothing earlier in the session left a draft reason or a stop.
