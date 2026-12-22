@@ -615,7 +615,7 @@ test_that("dc-tables migrates desc_tab groups and types", {
   # Each setting lists its values beside it.
   config <- tables_region(out, "dc-tables-config")
   expect_true('COMPARE <- "pvalue" # "none", "pvalue", "smd" or "both"' %in% config)
-  expect_true('CONTINUOUS_STAT <- "both" # "median", "mean" or "both"' %in% config)
+  expect_true('CONTINUOUS_STAT <- "both" # "median", "mean" or "both" ("both" needs MANUSCRIPT_LAYOUT "describe")' %in% config)
   expect_true(any(grepl('^MANUSCRIPT_LAYOUT <- .* # "compare" .* or "describe" ', config)))
   report <- paste(readLines(sub("[.]qmd$", "-migration.md", out)), collapse = "\n")
   for (value in c("byvalue", "countpersig", "outrtf", 'title3 "[string]";', "[heading]: iv_dead")) {

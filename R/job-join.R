@@ -123,7 +123,7 @@
   # record would be repeated once per cohort row.
   repeats <- length(unique(cohort_ids[duplicated(cohort_ids)]))
   if (repeats) {
-    stop(repeats, if (repeats == 1L) " patient has" else " patients have", " more than one row in the cohort. ",
+    stop(.n_units(repeats, id), if (repeats == 1L) " has" else " have", " more than one row in the cohort. ",
          "JOIN needs a cohort of one row per patient: read a dataset or analysis set that has one, and ",
          "join the repeated records as the joined dataset.", call. = FALSE)
   }
@@ -146,7 +146,7 @@
     n <- sum(near)
     who <- length(unique(loose[near]))
     stop(n, if (n == 1L) " record" else " records", " of the joined dataset, on ", who,
-         if (who == 1L) " cohort patient," else " cohort patients,", " carry an identifier that matches the cohort's ",
+         " cohort ", sub("^[^ ]+ ", "", .n_units(who, id)), ", carry an identifier that matches the cohort's ",
          "only once surrounding spaces, leading zeros or letter case are set aside. Store the identifier the same way ",
          "in both datasets, in the dataset build, and register them again.", call. = FALSE)
   }
@@ -226,7 +226,7 @@
     } else {
       paste0(" with the same ", paste(by, collapse = " and "))
     }
-    stop(ties, if (ties == 1L) " patient has" else " patients have", " more than one record", what,
+    stop(.n_units(ties, id), if (ties == 1L) " has" else " have", " more than one record", what,
          ", so REDUCE cannot choose between them. Break the tie with another by column, such as by = c(\"",
          by[[1L]], "\", \"<sequence>\")", if (identical(rule, "nearest")) ", or use rule = \"first\" or \"last\"",
          ", or reduce the joined dataset when it is built.", call. = FALSE)

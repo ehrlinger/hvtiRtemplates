@@ -1095,9 +1095,9 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
 .stop_repeated_patients <- function(d, id, counts, imputation = NULL) {
   # Compared on the columns themselves, not on their text, so an integer64 ID keeps its own values.
   repeats <- length(unique(d[[id]][duplicated(d[c(id, imputation)])]))
-  stop("This job models one row per patient, but ", repeats, if (repeats == 1L) " patient has" else " patients have",
+  stop("This job models one row per patient, but ", .n_units(repeats, id), if (repeats == 1L) " has" else " have",
        " more than one row ", if (is.null(imputation)) "in the data read" else "within an imputation of the data read",
-       " (", counts$rows, " rows on ", counts$patients, " patients). Read a ",
+       " (", counts$rows, " rows on ", .n_units(counts$patients, id), "). Read a ",
        "dataset of one row per patient, and JOIN the repeated records with REDUCE to keep one per patient, or use a ",
        "template that takes repeated records", .such_as(.long_join_templates()), ".", call. = FALSE)
 }
@@ -1114,7 +1114,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   kept <- n_after > 0L
   partial <- sum(n_after[kept] < n_before[kept])
   if (partial) {
-    stop(partial, if (partial == 1L) " patient" else " patients", " kept by WHERE lost some of their rows but not ",
+    stop(.n_units(partial, id), " kept by WHERE lost some of their rows but not ",
          "all. This job models intervals of follow-up, so WHERE must keep or drop a patient whole: select on a ",
          "column whose value is the same on every row of a patient, such as a baseline one.", call. = FALSE)
   }
@@ -1500,6 +1500,12 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
 # comment says, and any other ID is taken as the patient's.
 .unit_noun <- function(id) if (identical(tolower(id), "ccfidu")) "operations" else "patients"
 
+# "1 operation", "1,234 patients": a count of what the ID counts.
+.n_units <- function(n, id) {
+  units <- .unit_noun(id)
+  paste(format(n, big.mark = ","), if (n == 1L) sub("s$", "", units) else units)
+}
+
 .job_record <- function(source, rows_read, who, dropped, steps, counts, notes = character(), join = NULL,
                         labels = NULL, vars = NULL) {
   rows <- list(
@@ -1529,7 +1535,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
       left <- if (is.null(join$unvalued)) 0L else join$unvalued
       rows[[length(rows) + 1L]] <- c("Joined records with no reduction value", paste0(
         format(join$ignored, big.mark = ","),
-        if (left) paste0(", leaving ", format(left, big.mark = ","), " ", if (left == 1L) sub("s$", "", units) else units,
+        if (left) paste0(", leaving ", .n_units(left, who$id),
                          " with no record chosen")
       ))
     }
@@ -1668,8 +1674,8 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   now <- attr(job_data$record, "selection")
   if (!identical(as.integer(now$rows), as.integer(upstream$rows)) ||
         !identical(as.integer(now$patients), as.integer(upstream$patients))) {
-    stop("The upstream job used ", upstream$rows, " rows on ", upstream$patients, " patients; this job read ",
-         now$rows, " rows on ", now$patients, " patients. This job did not rebuild the upstream cohort: ",
+    stop("The upstream job used ", upstream$rows, " rows on ", .n_units(upstream$patients, now$id), "; this job read ",
+         now$rows, " rows on ", .n_units(now$patients, now$id), ". This job did not rebuild the upstream cohort: ",
          "WHERE may refer to a variable rather than a value, or the data changed since the upstream job ran. ",
          "Rerun the upstream job.", call. = FALSE)
   }

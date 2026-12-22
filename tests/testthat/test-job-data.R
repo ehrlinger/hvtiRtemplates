@@ -1233,6 +1233,28 @@ test_that("a job joins an ancillary dataset in long form and records the counts"
   expect_false(any(grepl("91000", out$record$value)))
 })
 
+test_that("a read on ccfidu counts operations in its warning and its errors", {
+  skip_if_not_installed("arrow")
+  root <- file.path(withr::local_tempdir(), "study")
+  suppressMessages(hvtiRutilities::study_setup(root, "Join", 42L, renv = FALSE))
+  dd <- hvtiRutilities::study_dir("datasets", root)
+  utils::write.csv(data.frame(ccfidu = 1:4, age = 50:53), file.path(dd, "built.csv"), row.names = FALSE)
+  utils::write.csv(data.frame(ccfidu = c(1L, 1L, 2L), rec = 1:3, day = c(5, 5, 6), ef = 50:52), file.path(dd, "echo.csv"),
+                   row.names = FALSE)
+  suppressMessages(hvtiRutilities::register_data(root = root, file = "built.csv", key_cols = "ccfidu"))
+  suppressMessages(hvtiRutilities::register_data(root = root, file = "echo.csv", dataset = "echo", role = "named",
+                                                 kind = "ancillary", key_cols = c("ccfidu", "rec")))
+  cfg <- hvtiRutilities::study_config(root)
+  read <- function(...) read_job_data(cfg, id_col = "ccfidu", ...)
+  expect_warning(read(join = "echo"), "2 cohort operations have no record in `echo`", fixed = TRUE)
+  expect_error(read(join = "echo", reduce = list(rule = "first", by = "day")), "1 operation has more than one record")
+  expect_error(read(dataset = "echo", one_row_per_patient = TRUE),
+               "1 operation has more than one row in the data read (3 rows on 2 operations)", fixed = TRUE)
+  before <- data.frame(ccfidu = c(1, 1, 2, 2))
+  expect_error(hvtiRtemplates:::.check_whole_patients(before, before[c(1, 3), , drop = FALSE], "ccfidu"),
+               "2 operations kept by WHERE")
+})
+
 test_that("a job reduces to one row per patient", {
   cfg <- join_study()
   out <- read_job_data(cfg, id_col = "ccfid", join = "echo", join_cols = "age",
