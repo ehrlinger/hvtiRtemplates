@@ -354,17 +354,20 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
 
 # A corpus job is <prefix>.<variable>[.<more>].sas. For a prefix with
 # qualified templates the second field must name one of them; otherwise the
-# choice is the author's, and guessing is the defect add_job() refuses.
+# choice is the author's, and guessing is the defect add_job() refuses. A prefix
+# with a standard, unqualified template reads no qualifier from the name: the
+# second field of ac.death.sas, or ac.short.sas, is the job's variable.
 .infer_template <- function(source, prefix, qualifier) {
   fields <- strsplit(basename(source), ".", fixed = TRUE)[[1L]]
   tl <- template_list()
+  standard <- function(prefix) any(is.na(tl$qualifier[tl$prefix == prefix]))
   if (!is.null(prefix)) {
     # The caller's prefix wins, but a qualified prefix still takes its
     # qualifier from the second field when that field names one. Anything
     # else is left for .select_template() to refuse as ambiguous.
     # A qualifier the prefix carried before a rename counts too, so the
     # caller's old name is refused naming the new one, not as ambiguous.
-    if (is.null(qualifier) && length(fields) >= 3L &&
+    if (is.null(qualifier) && length(fields) >= 3L && !standard(prefix) &&
           (fields[[2L]] %in% stats::na.omit(tl$qualifier[tl$prefix == prefix]) ||
              !is.null(.template_rename(tl, prefix, fields[[2L]])))) {
       qualifier <- fields[[2L]]
@@ -388,7 +391,7 @@ migrate_job <- function(path, subject, type, prefix = NULL, qualifier = NULL,
   # validates it against the prefix read here.
   if (!is.null(qualifier)) return(list(prefix = prefix, qualifier = qualifier))
   quals <- tl$qualifier[tl$prefix == prefix]
-  if (all(is.na(quals))) return(list(prefix = prefix, qualifier = NULL))
+  if (standard(prefix)) return(list(prefix = prefix, qualifier = NULL))
   if (fields[[2L]] %in% quals) return(list(prefix = prefix, qualifier = fields[[2L]]))
   stop("migrate_job(): '", basename(source), "' does not name a ", prefix, " template; pass `qualifier` as one of: ",
        paste(sort(quals), collapse = ", "), ".", call. = FALSE)

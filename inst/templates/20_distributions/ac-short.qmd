@@ -52,7 +52,7 @@ job_data <- hvtiRtemplates::read_job_data(
   id_col  = ID, key_cols = ID, one_row_per_patient = TRUE
 )
 .provenance_data <- list(job_data$provenance)
-privacy_notice <- function(...) hvtiRtemplates:::.km_privacy_notice(..., job_data = job_data)
+privacy_notice <- function(...) hvtiRtemplates:::.km_privacy_notice(..., job_data = job_data, time = TIME, event = EVENT)
 ```
 
 ```{r}
@@ -66,13 +66,14 @@ knitr::kable(job_data$record, col.names = c("Data", ""))
 d <- job_data$data
 TIME  <- "iv_dead"                 # EDIT: follow-up time, in years
 EVENT <- "dead"                    # EDIT: 1 = event, 0 = censored
+stopifnot("EVENT must hold the numbers 0 and 1" = all(d[[EVENT]] %in% c(0, 1, NA)) && !is.factor(d[[EVENT]]))
 d$time  <- as.numeric(d[[TIME]])
 d$event <- as.numeric(d[[EVENT]])
 
 # Rows with no time or no event cannot be analyzed; negative times are data errors.
 table(event = d$event, useNA = "ifany")
 sum(is.na(d$time))
-stopifnot(all(d$event %in% c(0, 1, NA)), all(d$time >= 0, na.rm = TRUE))
+stopifnot("TIME must not be negative" = all(d$time >= 0, na.rm = TRUE))
 d <- d[!is.na(d$time) & !is.na(d$event), ]
 
 # Follow-up: all patients, then censored and event.
@@ -84,20 +85,24 @@ tapply(d$time, d$event, summary)
 
 ```{r}
 #| label: edit-groups
-# EDIT: make the groups this job compares. Always check a new group against its source.
-d$sex <- factor(d$female, levels = c(0, 1), labels = c("Male", "Female"))
-table(d$sex, d$female, useNA = "ifany")
+# The curves, test and figure below all compare d$group, so a new comparison is made here and nowhere else.
+GROUP  <- "sex"                    # EDIT: its name, for the caption and the figure's file name
+SOURCE <- "female"                 # EDIT: the variable it is made from
+d$group <- factor(d[[SOURCE]], levels = c(0, 1), labels = c("Male", "Female"))   # EDIT: how it is made
+table(d$group, d[[SOURCE]], useNA = "ifany")   # always check a new group against its source
 
 # Two variables combined into four groups:
-# d$sex_race <- interaction(d$sex, d$race, sep = ", ", drop = TRUE)
+# d$group <- interaction(d$female, d$race, sep = ", ", drop = TRUE)
 # A continuous variable cut into groups, [0, 40), [40, 55), [55, Inf):
-# d$ef_grp <- cut(d$lvef, c(0, 40, 55, Inf), right = FALSE, labels = c("< 40", "40-54", ">= 55"))
+# d$group <- cut(d[[SOURCE]], c(0, 40, 55, Inf), right = FALSE, labels = c("< 40", "40-54", ">= 55"))
 ```
 
 ## 3. Kaplan-Meier estimate
 
 `Surv(time, event)` pairs each follow-up time with its event. `survfit()` fits the curve:
-`~ 1` is everyone together, `~ sex` is one curve per group.
+`~ 1` is everyone together, `~ group` is one curve per group. The number at risk at a time counts the
+patients followed to it or beyond; the full `ac` counts those followed beyond it, so the two differ when
+someone's follow-up ends exactly then. A time past the end of follow-up has no row.
 
 ```{r}
 #| label: edit-times
@@ -113,13 +118,11 @@ CLEVEL <- 0.68268948
 
 km <- survfit(Surv(time, event) ~ 1, data = d, conf.type = "logit", conf.int = CLEVEL)
 km                                 # patients, events and median survival
-summary(km, times = times, extend = TRUE)
+summary(km, times = times)
 
 # Saves this life table for hp, the figure that lays the parametric fit over it.
-# In a set that also has a full ac job, that job saves it.
-hvtiRtemplates:::.save_for_hp(d, job_data, TIME, EVENT, CLEVEL, .job$set_path("estimates", "ac.rds"),
-                              full_job = file.path(hvtiRutilities::study_dir("distributions", .root),
-                                                   paste0("ac.", SUBJECT, ".", TYPE, ".qmd")))
+# In a set that also has a full ac job, that job saves it. With no hazard chain to follow, delete this line.
+hvtiRtemplates:::.save_for_hp(d, job_data, TIME, EVENT, CLEVEL, .job$set_path("estimates", "ac.rds"), SUBJECT, TYPE, .root)
 ```
 
 For a hazard chain, read these four views to choose the phases `hz` fits. A stretch that is straight on the last one
@@ -137,86 +140,88 @@ view <- function(x, y, xlab, ylab) {
   ggplot(haz, aes({{ x }}, {{ y }})) + geom_line(alpha = 0.5) + geom_point(size = 1) +
     labs(x = xlab, y = ylab) + hvtiPlotR::theme_hv_manuscript(base_size = 12)
 }
-patchwork::wrap_plots(
+views <- patchwork::wrap_plots(
   view(t, H, "Years", "Cumulative hazard"),
   view(log(t), H, "ln(Years)", "Cumulative hazard"),
   view(t, log(H), "Years", "ln(Cumulative hazard)"),
   view(log(t), log(H), "ln(Years)", "ln(Cumulative hazard)") + coord_fixed()   # equal units: slope = shape
 )
+views
 ```
 
 ```{r}
 #| label: km-group
-km_sex <- survfit(Surv(time, event) ~ sex, data = d, conf.type = "logit", conf.int = CLEVEL)
-summary(km_sex, times = times, extend = TRUE)
-survdiff(Surv(time, event) ~ sex, data = d)   # log-rank test
+km_group <- survfit(Surv(time, event) ~ group, data = d, conf.type = "logit", conf.int = CLEVEL)
+summary(km_group, times = times)
+log_rank <- survdiff(Surv(time, event) ~ group, data = d)
+log_rank
 ```
 
 ```{r}
 #| label: privacy
 #| results: asis
 # Warns about numbers above, or in the figure, that could point to one patient. Name each group you show.
-cat(privacy_notice(d, "sex", times = c(times, ticks)))
+cat(privacy_notice(d, "group", times = c(times, ticks)))
 ```
 
 ## 4. Playground
 
 Run these a line at a time in the console, change them, copy them. Delete what you do not keep.
-These quick looks use R's default 95% limits, not the 68% limits above.
+These quick looks use R's default 95% limits, not the limits above. The report leaves them out until you
+change `eval: false` to `true`.
 
 ```{r}
-#| label: fig-playground
-#| fig-cap: "A quick look at another group, with R's default settings."
+#| label: playground
+#| eval: false
 # Another group: change one word.
 plot(survfit(Surv(time, event) ~ hx_chf, data = d), col = 1:2, xlab = "Years", ylab = "Survival")
 
 # One subgroup only:
-survfit(Surv(time, event) ~ sex, data = d, subset = age >= 70)
+survfit(Surv(time, event) ~ group, data = d, subset = age >= 70)
 
 # Two variables at once:
-survfit(Surv(time, event) ~ sex + hx_chf, data = d)
-```
+survfit(Surv(time, event) ~ group + hx_chf, data = d)
 
-```{r}
-#| label: playground-privacy
-#| results: asis
 # One line for each look above. Do this before showing a new group to anyone.
 cat(privacy_notice(d, "hx_chf"))
-cat(privacy_notice(d[which(d$age >= 70), ], "sex"))
-cat(privacy_notice(d, c("sex", "hx_chf")))
+cat(privacy_notice(d[which(d$age >= 70), ], "group"))
+cat(privacy_notice(d, c("group", "hx_chf")))
 ```
 
 ## 5. Figure
 
 ```{r}
 #| label: fig-km
-#| fig-cap: "Survival by sex. Dashed lines are 68% confidence limits."
+#| fig-cap: !expr paste0("Survival by ", GROUP, ". Dashed lines are ", round(100 * CLEVEL), "% confidence limits.")
 #| fig-width: 6
 #| fig-height: 5
-fit <- km_sex                      # Change this to draw another fit, and the caption and file names with it.
+fit <- km_group                    # any fit above, such as km. Change the caption and file names with it.
 
-curve <- broom::tidy(survfit0(fit))
-curve$group <- sub(".*=", "", curve$strata)
+groups <- hvtiRtemplates:::.km_groups(fit)   # the curves' names, in order
+s <- survfit0(fit)                 # the fit with its start, time 0 and survival 1
+curve <- data.frame(time = s$time, survival = s$surv, lower = s$lower, upper = s$upper,
+                    group = rep(groups, if (is.null(s$strata)) length(s$time) else s$strata))
 risk <- summary(fit, times = ticks, extend = TRUE)
-risk <- data.frame(time = risk$time, n = risk$n.risk, group = sub(".*=", "", risk$strata))
+risk <- data.frame(time = risk$time, n = risk$n.risk, group = rep(groups, each = length(ticks)))
 
-p_curve <- ggplot(curve, aes(time, 100 * estimate, color = group)) +
+p_curve <- ggplot(curve, aes(time, 100 * survival, color = group)) +
   geom_step() +
-  geom_step(aes(y = 100 * conf.low), linetype = "dashed", alpha = 0.5, na.rm = TRUE) +
-  geom_step(aes(y = 100 * conf.high), linetype = "dashed", alpha = 0.5, na.rm = TRUE) +
+  geom_step(aes(y = 100 * lower), linetype = "dashed", alpha = 0.5, na.rm = TRUE) +
+  geom_step(aes(y = 100 * upper), linetype = "dashed", alpha = 0.5, na.rm = TRUE) +
   scale_x_continuous(breaks = ticks) +
   coord_cartesian(xlim = range(ticks), ylim = c(0, 100)) +
   labs(x = "Years", y = "Survival (%)", color = NULL) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 p_risk <- ggplot(risk, aes(time, group, label = n, color = group)) +
   geom_text(size = 3, show.legend = FALSE) +
+  scale_y_discrete(limits = rev) +
   coord_cartesian(xlim = range(ticks)) +
   labs(title = "At risk", x = NULL, y = NULL) +
   theme_void() + theme(axis.text.y = element_text())
 p <- patchwork::wrap_plots(p_curve, p_risk, ncol = 1, heights = c(5, 1))
 p
-ggsave(.job$set_path("graphs", "km-sex.png"), p, width = 6, height = 5, dpi = 300)
-ggsave(.job$set_path("graphs", "km-sex.pdf"), p, width = 6, height = 5)
+ggsave(.job$set_path("graphs", paste0("km-", GROUP, ".png")), p, width = 6, height = 5, dpi = 300)
+ggsave(.job$set_path("graphs", paste0("km-", GROUP, ".pdf")), p, width = 6, height = 5)
 ```
 
 ```{r}
