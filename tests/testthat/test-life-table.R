@@ -25,6 +25,16 @@ test_that("the log-rank test agrees with survival::survdiff over three strata", 
   expect_identical(ours$df[[1]], 2L)
 })
 
+test_that("the cumulative hazard is Inf where survival is 0, weighted or not, and -log(survival) elsewhere", {
+  d <- data.frame(time = c(1, 2, 3, 1, 2, 3), dead = c(1, 0, 1, 1, 0, 0), g = rep(c("a", "b"), each = 3L), w = 2)
+  for (w in list(NULL, "w")) {
+    lt <- life_table(d, "time", "dead", strata_col = "g", weight_col = w)
+    expect_identical(lt$cumhaz[lt$survival == 0], Inf)
+    expect_equal(lt$cumhaz, -log(lt$survival))
+    expect_true(all(is.finite(lt$cumhaz[lt$stratum == "b"])))
+  }
+})
+
 test_that("life_table() is hzr_kaplan() per stratum, with the counts", {
   skip_if_not_installed("MASS")
   g <- MASS::gehan

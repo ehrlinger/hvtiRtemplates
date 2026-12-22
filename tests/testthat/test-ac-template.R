@@ -568,7 +568,7 @@ test_that("the cumulative-hazard views leave off the point where survival is zer
   for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
 })
 
-test_that("the life tables print an infinite cumulative hazard as Inf, and ac.rds keeps life_table()'s value", {
+test_that("the life tables and ac.rds give an infinite cumulative hazard as Inf", {
   skip_ac()
   local_child_chunks()
   env <- ac_run(ac_cohort(), list(STRATA = "male"))
@@ -582,7 +582,7 @@ test_that("the life tables print an infinite cumulative hazard as Inf, and ac.rd
   by_group <- env$with_event_totals(env$as_percent(env$strata_fits$male))
   expect_identical(sum(trimws(by_group$cumhaz) == "Inf"), sum(env$strata_fits$male$survival == 0))
   saved <- readRDS(file.path(hvtiRutilities::study_dir("estimates", env$.root), "dead-hz", "ac.rds"))
-  expect_equal(max(saved$overall$cumhaz), -log(.Machine$double.xmin))
+  expect_identical(saved$overall$cumhaz[zero], Inf)
 })
 
 test_that("the reading page has one legend when a stratum has nothing on the hazard views", {
