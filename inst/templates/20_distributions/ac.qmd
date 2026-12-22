@@ -917,8 +917,9 @@ km_views <- function(fit) {
                 data.frame(stratum = counts$stratum, time = counts$max_fup, survival = last, event = FALSE))
   surv$stratum <- factor(surv$stratum, levels = counts$stratum)
   surv$point <- .point_rows(surv$time, surv$stratum, surv$event, to = max(counts$max_fup))
-  # The cumulative hazard is infinite once survival reaches zero; it is left off a figure.
-  haz <- fit[is.finite(fit$cumhaz) & fit$cumhaz > 0, , drop = FALSE]
+  # The cumulative hazard is infinite once survival reaches zero, so that point is left off a figure.
+  # life_table() caps it at 708.4, as TemporalHazard::hzr_kaplan() does, so the test is on survival.
+  haz <- fit[fit$survival > 0 & fit$cumhaz > 0, , drop = FALSE]
   haz$event <- rep(TRUE, nrow(haz))
   haz$point <- haz$event
   haz$stratum <- factor(haz$stratum, levels = counts$stratum)

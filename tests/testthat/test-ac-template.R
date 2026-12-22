@@ -553,6 +553,22 @@ test_that("STRATA_LABELS names the strata on the curves and titles the figure", 
   expect_no_warning(print(env$km_figure("htn")))
 })
 
+test_that("the cumulative-hazard views leave off the point where survival is zero", {
+  # life_table() caps -log(0) at 708.4, a finite number, so a test for infinity let it onto the page.
+  skip_ac()
+  local_child_chunks()
+  d <- ac_cohort()
+  d$dead[which.max(d$iv_dead)] <- 1L
+  env <- ac_run(d)
+  end <- env$km[nrow(env$km), ]
+  expect_identical(end$survival, 0)
+  page <- env$km_views(env$km)
+  expect_identical(min(page[[1]]$data$survival), 0)
+  drawn <- env$km$survival > 0
+  expect_equal(page[[2]]$data$cumhaz, env$km$cumhaz[drawn])
+  for (i in 2:5) expect_lt(max(page[[i]]$data$cumhaz), 10)
+})
+
 test_that("the reading page runs to the end of follow-up, on natural-log scales", {
   # Decided 2026-12-07: PLOT_MAX sets the manuscript figure alone, and the logs are SAS's natural logs.
   skip_ac()
