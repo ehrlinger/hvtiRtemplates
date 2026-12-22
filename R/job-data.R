@@ -1063,7 +1063,7 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   }
   .note_job_read(read$record, attr(record, "selection"), read$notes, joined)
   # Said by the read itself, so every report shows it, whatever its template.
-  if (isTRUE(joined$summary$left_out > 0L)) .warn_unjoined(joined$summary$left_out, join)
+  if (isTRUE(joined$summary$left_out > 0L)) .warn_unjoined(joined$summary$left_out, join, who$id)
   if (!is.null(ps_bundle)) attr(kept$data, "ps_bundle") <- ps_bundle
   list(data = kept$data, record = record, provenance = read$record,
        provenance_join = joined$provenance, attrition = attrition,
@@ -1511,31 +1511,32 @@ read_job_data <- function(cfg, dataset = "study", analysis_set = NULL, where = N
   # VARS runs on the whole study dataset, before the join and WHERE.
   if (!is.null(vars)) rows <- c(rows, .vars_rows(vars))
   # The join comes before WHERE, which runs on the joined rows.
+  units <- .unit_noun(who$id)
   if (!is.null(join)) {
     rows[[length(rows) + 1L]] <- c("Joined", paste0(join$source, ", ", format(join$rows, big.mark = ","), " rows read"))
     rows[[length(rows) + 1L]] <- c("Joined records outside the cohort", format(join$outside, big.mark = ","))
     # With REDUCE, WHERE on joined columns filters the records first, so the
     # patients left with no record are counted after it.
     rows <- c(rows, .where_rows(join$steps))
-    rows[[length(rows) + 1L]] <- c("Cohort patients with no joined record", paste0(
+    rows[[length(rows) + 1L]] <- c(paste("Cohort", units, "with no joined record"), paste0(
       format(join$without, big.mark = ","),
-      if (isTRUE(join$left_out > 0L)) ", left out: a long join keeps the patients with records" else ""
+      if (isTRUE(join$left_out > 0L)) paste(", left out: a long join keeps the", units, "with records") else ""
     ))
-    if (!is.null(join$rule)) rows[[length(rows) + 1L]] <- c("Reduced to one row per patient", join$rule)
+    if (!is.null(join$rule)) rows[[length(rows) + 1L]] <- c(paste("Reduced to one row per", sub("s$", "", units)), join$rule)
     if (isTRUE(join$ignored > 0L)) {
       # A patient whose records all lack the value has none chosen, and is not
       # among the patients with no joined record above, so is counted here.
       left <- if (is.null(join$unvalued)) 0L else join$unvalued
       rows[[length(rows) + 1L]] <- c("Joined records with no reduction value", paste0(
         format(join$ignored, big.mark = ","),
-        if (left) paste0(", leaving ", format(left, big.mark = ","), if (left == 1L) " patient" else " patients",
+        if (left) paste0(", leaving ", format(left, big.mark = ","), " ", if (left == 1L) sub("s$", "", units) else units,
                          " with no record chosen")
       ))
     }
   }
   rows <- c(rows, .where_rows(steps))
   rows[[length(rows) + 1L]] <- c("Rows kept", paste0(format(counts$rows, big.mark = ","), " rows on ",
-                                                     format(counts$patients, big.mark = ","), " ", .unit_noun(who$id),
+                                                     format(counts$patients, big.mark = ","), " ", units,
                                                      if (!is.null(counts$imputations)) {
                                                        paste0(", in ", counts$imputations, " imputation",
                                                               if (counts$imputations != 1L) "s")

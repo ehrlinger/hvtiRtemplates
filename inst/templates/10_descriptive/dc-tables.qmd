@@ -229,6 +229,7 @@ CATEGORICAL <- NULL
 # "smd" adds gtsummary's standardized difference; "both" adds the two. "smd" and "both" need exactly two groups.
 COMPARE <- "none"
 # EDIT: how continuous variables are summarized: "median" (with PERCENTILES), "mean" (mean ± SD), or "both".
+# "both" needs MANUSCRIPT_LAYOUT "describe" or WORD_STYLE "report", below; with the settings as shipped the job stops.
 CONTINUOUS_STAT <- "median"
 PERCENTILES <- c(15, 85)       # EDIT: choose the reported percentiles
 ABBREVIATIONS <- character(0) # EDIT: c(ABBR = "expansion") to add to or override the table's Key
@@ -238,7 +239,7 @@ WORD_FILE <- "dc-tables.docx"  # EDIT: choose the Word filename within this set
 MANUSCRIPT_LAYOUT <- "compare"
 # MIGRATE-END: dc-tables-config
 # EDIT: with BY, TRUE puts an Overall column, every patient with a BY value, before the groups. FALSE shows the
-# groups alone. Without BY the table is the overall one, and this changes nothing.
+# groups alone. Without BY the table is the overall one, and this changes nothing. The correlation table is not affected.
 OVERALL <- TRUE
 # EDIT: "wilson" or "exact" puts a confidence interval for the percentage
 # beside every binary and categorical cell, in a column of its own; "none"

@@ -43,6 +43,23 @@ test_that("a dc-tables Exploration pair switched on tabulates a subset by a new 
   expect_identical(list.files(env$.root, recursive = TRUE), before)
 })
 
+test_that("dc-tables' Exploration tables follow OVERALL", {
+  env <- dc_tables_explore_env()
+  env$COMPARE <- "none"
+  for (i in 1:3) {
+    chunks <- paste0("explore-", i, c("", "-table"))
+    for (overall in c(TRUE, FALSE)) {
+      env$OVERALL <- overall
+      utils::capture.output(hazard_run("dc-tables", chunks[1L], env))
+      env$.by <- "male"
+      env$.rows <- "age"
+      env$.buckets <- list(continuous = "age", binary = character(), categorical = character())
+      utils::capture.output(hazard_run("dc-tables", chunks[2L], env))
+      expect_identical(any(grepl("Overall", unlist(env$.tbl$table_styling$header$label), fixed = TRUE)), overall, info = chunks[2L])
+    }
+  }
+})
+
 test_that("a dc-tables Exploration pair refuses an identifier and flags a small group", {
   env <- dc_tables_explore_env()
   b <- list(continuous = character(), binary = "male", categorical = character())

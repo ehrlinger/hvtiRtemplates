@@ -187,6 +187,28 @@ job_study <- function(data, .local_envir = parent.frame()) {
   hvtiRutilities::study_config(start = root)
 }
 
+test_that("a joined read counts operations throughout when ID is ccfidu", {
+  steps <- function(id, without = 9L, unvalued = 1L) {
+    rec <- hvtiRtemplates:::.job_record(
+      "dataset `study`", 60L, list(id = id, fallback = FALSE), character(), NULL, list(rows = 60L, patients = 60L),
+      join = list(source = "dataset `labs`", rows = 80L, outside = 0L, steps = NULL, without = without, left_out = without,
+                  rule = "last by lab_date", ignored = 2L, unvalued = unvalued)
+    )
+    stats::setNames(rec$value, rec$step)
+  }
+  rec <- steps("ccfidu")
+  expect_identical(rec[["Cohort operations with no joined record"]],
+                   "9, left out: a long join keeps the operations with records")
+  expect_identical(rec[["Reduced to one row per operation"]], "last by lab_date")
+  expect_identical(rec[["Joined records with no reduction value"]], "2, leaving 1 operation with no record chosen")
+  expect_identical(steps("ccfidu", unvalued = 2L)[["Joined records with no reduction value"]],
+                   "2, leaving 2 operations with no record chosen")
+  expect_false(any(grepl("patient", c(rec, names(rec)))))
+  rec <- steps("ccfid")
+  expect_false(any(grepl("operation", c(rec, names(rec)))))
+  expect_identical(rec[["Reduced to one row per patient"]], "last by lab_date")
+})
+
 test_that("the rows kept are counted on the unit ID names: operations for ccfidu, else patients", {
   d <- data.frame(ccfid = c(1L, 1L, 2L), ccfidu = c("a", "b", "c"), age = c(60, 62, 70))
   kept <- function(id, key = id) {
