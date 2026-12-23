@@ -212,7 +212,7 @@ base_params <- paste0(names(phases), ".log_mu")
 # formula is the base fit's with each phase's scope and then the phases, each
 # one's shapes and which are held, then the screen's direction and criterion and
 # the fit controls, as text: a formula object carries its environment, and with
-# it the data. Chunks whose screen or controls differ selected differently. Chunks whose phases differ fit different
+# it the data. Chunks whose screen, controls or use of WEIGHT differ selected differently. Chunks whose phases differ fit different
 # models and are refused rather than pooled. A commit, when the installer
 # recorded one, says which codebase ran; a version alone cannot.
 th_sha <- utils::packageDescription("TemporalHazard")$RemoteSha
@@ -221,7 +221,8 @@ model_text <- paste0(deparse1(resp$form), "; ",
                      paste0(names(bs$scope), ": ", vapply(bs$scope, deparse1, character(1)), collapse = "; "),
                      "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases),
                      "; selection: direction = ", hm_sel$direction, ", criterion = ", hm_sel$criterion,
-                     "; control: ", deparse1(hm_sel$control))
+                     "; control: ", deparse1(hm_sel$control),
+                     if (!is.null(weight_col)) "; WEIGHT: multiplies the event")
 bag <- list(
   n_boot = bs$n_success, seed = SEED, slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,
   base_params = base_params, requested = offered, usable = offered, n_rows = nrow(d),
@@ -230,7 +231,9 @@ bag <- list(
   th_sha = th_sha, method = "stepwise", fraction = 1, fitter = "TemporalHazard::hzr_bootstrap",
   formula = model_text, rng_kind = rng_kind,
   boot = bs[c("replicates", "summary", "n_success", "n_failed")],
-  resampled = if (segmented) "patients" else "rows"
+  resampled = if (segmented) "patients" else "rows",
+  # How the screen applied WEIGHT, which the report and hm check; NULL without one.
+  weights_as = if (!is.null(weight_col)) "event"
 )
 # The hvtiR family's shared provenance record: seven fields, each present and
 # typed, NA where a value is unknown.

@@ -215,6 +215,8 @@ selection_rds <- list(
   candidates = CANDIDATES, force_in = FORCE_IN, control = CONTROL, seed = SEED,
   steps = sw$steps, step_tables = sw$step_tables, criteria = sw$criteria,
   hit_cap = nrow(sw$steps) >= MAX_STEPS, selected = selected, concept_aliases = CONCEPT_ALIASES,
+  # How the screen applied WEIGHT, which the report checks against its own fit; NULL without one.
+  weights_as = if (!is.null(weight_col)) "event",
   converged = isTRUE(sw$fit$converged), th_version = format(utils::packageVersion("TemporalHazard")),
   elapsed_mins = as.numeric(difftime(Sys.time(), t0, units = "mins"))
 )

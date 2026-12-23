@@ -498,11 +498,10 @@ hp_mean_chain <- function(alter = identity, parents = "study", .local_envir = pa
 
 # ---- hm final pass: pooling the imputations (test-hm-pool.R) -------------------
 
-# A study whose built dataset is concordance_data(), and which also registers
+# A study whose built dataset is `data`, and which also registers
 # each of `imputed`, a stack of copies of the data, made from the study dataset
 # as an mi job records it. Returns the root.
-pool_study <- function(imputed, .local_envir = parent.frame()) {
-  data <- concordance_data()
+pool_study <- function(imputed, data = concordance_data(), .local_envir = parent.frame()) {
   root <- hazard_study(data, .local_envir = .local_envir)
   dir <- hvtiRutilities::study_dir("datasets", root)
   for (name in names(imputed)) {
@@ -530,8 +529,8 @@ pool_stack <- function(m, same = m) {
   }
 }
 
-# hz, then hm's final pass on group "a", pooling `imputed` with the model of `stage`.
-pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = parent.frame()) {
+# hz with `choices`, then hm's final pass on group "a", pooling `imputed` with the model of `stage`.
+pool_run <- function(root, data, imputed, stage = "stage1", choices = list(), .local_envir = parent.frame()) {
   env <- globalenv()
   before <- ls(env, all.names = TRUE)
   withr::defer(rm(list = setdiff(ls(env, all.names = TRUE), before), envir = env), envir = .local_envir)
@@ -540,7 +539,8 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
   expected <- list(n = cc$n, n_events = cc$n_events, n_censored = cc$n_censored)
   list2env(as.list(hazard_env(root), all.names = TRUE), envir = env)
   out <- suppressWarnings(utils::capture.output({
-    hazard_run("hz", c("set", "edit-study-choices"), env, list(EXPECTED = expected, WHERE = quote(group == "a")))
+    hazard_run("hz", c("set", "edit-study-choices"), env,
+               c(list(EXPECTED = expected, WHERE = quote(group == "a")), choices))
     hazard_run("hz", c("tbl-data", "tbl-cohort", "tbl-phases", "edit-start", "edit-response", "tbl-response-check",
                        "start-curve-read", "guard",
                        "fit-deterministic", "tbl-convergence", "edit-multistart", "tbl-multistart", "noconserve",
@@ -556,8 +556,12 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
   list(env = env, out = out)
 }
 
-# hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
-skip_no_event_weights <- function() {
+# Whether the installed hazard() is older than event_weights (TemporalHazard 1.4.3). A weighted
+# job must then stop rather than fit unweighted, so that is what a weighted test checks there:
+# family-floors runs at the declared floor and takes no skip.
+weight_engine_too_old <- function() {
   testthat::skip_if_not_installed("TemporalHazard")
-  testthat::skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
+  if ("event_weights" %in% names(formals(TemporalHazard::hazard))) return(FALSE)
+  testthat::expect_error(hvtiRtemplates:::.check_event_weights_engine("wt"), "needs TemporalHazard 1.4.3")
+  TRUE
 }

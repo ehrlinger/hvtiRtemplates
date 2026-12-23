@@ -238,10 +238,14 @@ test_that("hz's default theta0 <- \"curve\" seeds the fit from the reading and r
 
 test_that("theta0 <- \"curve\" falls back to the neutral start, with a warning, for a weighted job", {
   skip_on_cran()
-  skip_no_event_weights()
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  env <- hz_fit_run("start-curve-read", choices = list(WEIGHT = "dead"))
+  run <- function() hz_fit_run("start-curve-read", choices = list(WEIGHT = "dead"))
+  if (weight_engine_too_old()) {
+    expect_error(run(), "needs TemporalHazard 1.4.3")
+    return(invisible())
+  }
+  env <- run()
   expect_true(any(grepl("START, WEIGHT or CASE_WEIGHT set", env$.warnings)))
   expect_null(env$start_reading)
   expect_identical(env$theta0_specified, hvtiRtemplates:::.hm_model_start(env$phases)[env$theta_names])

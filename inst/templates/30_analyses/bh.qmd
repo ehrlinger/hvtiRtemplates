@@ -314,6 +314,10 @@ for (.i in seq_along(.bags)) {
 # pre-pooled bag, which cannot show that every chunk did.
 hvtiRtemplates:::.check_bag_resampling(hvtiRtemplates:::.repeats_patients(.sel), .bags,
                                        pooled = !length(.chunk_files))
+# A weighted bag from before 1.7.9 ranked another model's candidates. Pooling keeps the
+# first chunk's record, and refuses chunks that differ in it.
+hvtiRtemplates:::.check_weight_model(bag, .sel$weight, "This bootstrap bag",
+                                     "Update this job with upgrade_job(), run hm's selection runner and then every chunk again.")
 ```
 
 ```{r}
@@ -843,7 +847,8 @@ report <- hvtiRtemplates:::.attach_handoff_lineage(
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel
 )
 saveRDS(report, report_file)
-ranking <- hvtiRtemplates:::.bh_ranking(freq, RETAIN_PCT, bag$n_boot, is.null(.shortfall))
+ranking <- hvtiRtemplates:::.bh_ranking(freq, RETAIN_PCT, bag$n_boot, is.null(.shortfall),
+                                        weights_as = bag$weights_as)
 ranking <- hvtiRtemplates:::.attach_handoff_lineage(
   ranking, data = .provenance_data, artifacts = .provenance_artifacts,
   analysis = .bootstrap_lineage$analysis, cohort = .bootstrap_lineage$cohort, selection = .sel

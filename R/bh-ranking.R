@@ -4,11 +4,13 @@
 # choice of COVARIATES and never makes it.
 
 # The ranking bh saves: one row per phase and candidate, from its frequency table.
-.bh_ranking <- function(freq, retain_pct, n_boot, complete) {
+# `weights_as` is the bag's, for .check_weight_model() in hm.
+.bh_ranking <- function(freq, retain_pct, n_boot, complete, weights_as = NULL) {
   cols <- c("phase", "variable", "n", "pct", "mc_error", "near_threshold", "retained")
   missing <- setdiff(cols, names(freq))
   if (length(missing)) stop("The frequency table has no column ", paste(missing, collapse = ", "), ".", call. = FALSE)
-  list(ranking = as.data.frame(freq[cols]), retain_pct = retain_pct, n_boot = n_boot, complete = isTRUE(complete))
+  list(ranking = as.data.frame(freq[cols]), retain_pct = retain_pct, n_boot = n_boot, complete = isTRUE(complete),
+       weights_as = weights_as)
 }
 
 # The datasets a lineage read, by checksum.
@@ -82,15 +84,14 @@
 # hm-selection.rds, whose candidates the bh runner screens, must come from the
 # hz.rds the runner reads: hm's selection runner records that read among its
 # artifacts. Candidates chosen against an earlier hz fit name another fit's
-# phases, or its rows, and a screen on them ranks nothing hm fits. hm checks it
-# too, before it prints the screen beside its own fit; `then` is the job to rerun.
-.check_selection_hz <- function(sel_lineage, hz_record, then = "this runner") {
+# phases, or its rows, and a screen on them ranks nothing hm fits.
+.check_selection_hz <- function(sel_lineage, hz_record) {
   same <- vapply(sel_lineage$artifacts, function(a) {
     identical(a$path, hz_record$path) && identical(a$sha256, hz_record$sha256)
   }, logical(1L))
   if (!any(same)) {
     stop("hm-selection.rds was not screened on this hz.rds: hz ran again after hm's selection runner, or the ",
-         "selection runner read another set. Run hm's selection runner again, then ", then, ".", call. = FALSE)
+         "selection runner read another set. Run hm's selection runner again, then this runner.", call. = FALSE)
   }
   invisible(TRUE)
 }

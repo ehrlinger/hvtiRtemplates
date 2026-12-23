@@ -70,6 +70,17 @@
   invisible(TRUE)
 }
 
+# A screen or ranking of a weighted hz, `value`, records how its fits applied
+# WEIGHT in `weights_as`: "event" from 1.7.9. One without it was fitted by an
+# earlier runner on the other model, so it is not shown beside this one. An
+# unweighted job has nothing to tell apart. `what` names it, `redo` what to rerun.
+.check_weight_model <- function(value, weight, what, redo) {
+  if (is.null(weight) || identical(value$weights_as, "event")) return(invisible(TRUE))
+  stop(what, " was made by a runner from hvtiRtemplates 1.7.8 or earlier, which weighted each event row's follow-up by ",
+       "WEIGHT too. hz and hm now weight the event alone, as production PROC HAZARD does, so the two are different ",
+       "models. ", redo, call. = FALSE)
+}
+
 # The callout hz and hm print above their estimates under WEIGHT, "" without one.
 # The standard errors are the model's own, as PROC HAZARD prints them: they read
 # an event of value 3 as three events, so they depend on WEIGHT's units.
@@ -82,8 +93,8 @@
          "`, not numbers of patients.\n",
          "- **Standard errors, limits and p-values:** they depend on the units of `", weight, "`. Doubling every weight ",
          "leaves the hazard ratios alone and divides each standard error by 1.4. PROC HAZARD's behave the same way. ",
-         "They read an event of value 3 as three separate events, so with values above 1 they are too small for ",
-         "the number of patients.\n",
+         "They read an event of value 3 as three separate events, so they are too small when most values are above ",
+         "1, and too large when most are below 1.\n",
          "- **Survival:** exp(-H) of this model is not a patient's survival, wherever a table prints it.\n:::\n\n")
 }
 

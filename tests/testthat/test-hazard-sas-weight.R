@@ -61,7 +61,7 @@ test_that("a weighted job stops on a hazard() that has no event_weights, rather 
 
 test_that("hz fits WEIGHT as production PROC HAZARD does: weighted events over follow-up counted once", {
   skip_on_cran()
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   data <- weight_data()
@@ -80,7 +80,7 @@ test_that("hz fits WEIGHT as production PROC HAZARD does: weighted events over f
 
 test_that("hz's reported fit, conservation and overlay weight the events and not the follow-up", {
   skip_on_cran()
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   data <- weight_data()
@@ -175,7 +175,7 @@ test_that("hz with no WEIGHT fits unit weights, as before", {
 
 test_that("WEIGHT travels in hz's selection, and hm and its runner weight the events as hz did", {
   skip_hm_runner()
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   data <- weight_data()
   e <- hm_runner_estate(data = data, choices = list(WEIGHT = "wt", theta0 = NULL))
   saved <- readRDS(hazard_set_path(e$root, "hz.rds"))
@@ -248,14 +248,16 @@ test_that("every hazard() call in hz, hm and their runners passes the event weig
   for (nm in names(found)) {
     for (one in found[[nm]]) {
       expect_identical(one$event_weights, quote(ews), info = nm)
+      # CASE_WEIGHT is hz's alone, and nothing passes the event weights as case weights.
+      expect_identical(one$weights, if (nm == "hz") quote(wts), info = nm)
       expect_true(as.character(one$objective) %in% c("objective", ".objective"), info = nm)
     }
   }
 })
 
-test_that("hm and both runners fit a weighted event at time zero as hz did, and hm refuses a stale screen", {
+test_that("hm and both runners fit a weighted event at time zero as hz did, and record it", {
   skip_hm_runner()
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   data <- weight_data()
   data$iv_dead[which(data$dead == 1 & data$wt == 3)[1:3]] <- 0
   e <- suppressWarnings(hm_runner_estate(data = data, choices = list(WEIGHT = "wt", theta0 = NULL)))
@@ -272,20 +274,115 @@ test_that("hm and both runners fit a weighted event at time zero as hz did, and 
     expect_identical(fit$data$event_weights, sas_form(data))
     expect_identical(fit$spec$objective, "sas")
   }
-  # hz ran again after the screen: hm must not print that screen beside its fit.
-  record <- env$.hz_read$record
-  record$sha256 <- "another"
-  lineage <- attr(readRDS(hazard_set_path(e$root, "hm-selection.rds")), "hvti_provenance")
-  expect_true(hvtiRtemplates:::.check_selection_hz(lineage, env$.hz_read$record, then = "this job"))
-  expect_error(hvtiRtemplates:::.check_selection_hz(lineage, record, then = "this job"), "then this job")
-  expect_length(grep(".check_selection_hz(.selection_read$lineage, .hz_read$record", readLines(hazard_template("hm")),
-                     fixed = TRUE), 1L)
+  # Each says how it applied WEIGHT, for the reports that read it.
+  screen <- readRDS(hazard_set_path(e$root, "hm-selection.rds"))
+  expect_identical(screen$weights_as, "event")
+  chunk <- readRDS(hazard_set_path(e$root, "bh.chunk01.rds"))
+  expect_identical(chunk$weights_as, "event")
+  expect_match(chunk$formula, "WEIGHT: multiplies the event", fixed = TRUE)
+  # Chunks of the two models are not pooled together.
+  skip_if_not_installed("hvtiRbootstrap")
+  old <- chunk
+  old$weights_as <- NULL
+  old$formula <- sub("; WEIGHT: multiplies the event", "", old$formula, fixed = TRUE)
+  old$seed <- old$seed + 1L
+  expect_error(hvtiRbootstrap::boot_pool_chunks(list(chunk, old)), "formula")
+})
+
+test_that("a weighted screen or ranking from before 1.7.9 is refused, and an unweighted one is not", {
+  check <- hvtiRtemplates:::.check_weight_model
+  expect_error(check(list(), "wt", "bh-ranking.rds", "Run bh's runner again."),
+               "bh-ranking.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier.*Run bh's runner again")
+  expect_true(check(list(weights_as = "event"), "wt", "bh-ranking.rds", ""))
+  expect_true(check(list(), NULL, "bh-ranking.rds", ""))
+  freq <- data.frame(phase = "early", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
+  expect_identical(hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as = "event")$weights_as, "event")
+})
+
+test_that("hm refuses an old weighted screen and ranking where it reads them, and takes a screen after hz is re-rendered", {
+  skip_hm_runner()
+  if (weight_engine_too_old()) return(invisible())
+  local_child_chunks()  # nolint: object_usage_linter.
+  e <- hm_runner_estate(data = weight_data(), choices = list(WEIGHT = "wt", theta0 = NULL))
+  hm_run_runner(e$root)
+  screen <- hazard_set_path(e$root, "hm-selection.rds")
+  # hz.rds records when it was rendered, so a re-render changes its bytes and not its model.
+  hz <- readRDS(hazard_set_path(e$root, "hz.rds"))
+  hz$rendered_at <- "later"
+  saveRDS(hz, hazard_set_path(e$root, "hz.rds"))
+  env <- hazard_env(e$root)
+  show <- function(chunk, pass) {
+    suppressWarnings(utils::capture.output({
+      hazard_run("hm", c("set", "edit-study-choices"), env, list(PASS = pass))
+      env$COVARIATES <- list(early = character(0), late = "x1")
+      hazard_run("hm", c("read-upstream", chunk), env)
+    }))
+  }
+  expect_no_error(show("selection", "first"))
+  old <- readRDS(screen)
+  old$weights_as <- NULL
+  saveRDS(old, screen)
+  expect_error(show("selection", "first"), "hm-selection.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+
+  freq <- data.frame(phase = "late", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
+  rank <- function(weights_as) {
+    out <- hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as)
+    attr(out, "hvti_provenance") <- attr(readRDS(screen), "hvti_provenance")
+    saveRDS(out, hazard_set_path(e$root, "bh-ranking.rds"))
+  }
+  rank(NULL)
+  expect_error(show("bh-ranking", "check"), "bh-ranking.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+  rank("event")
+  expect_no_error(show("bh-ranking", "check"))
+})
+
+test_that("the bh report refuses a weighted bag from before 1.7.9, and hands its record to hm", {
+  boot_skip_unless_stack("bh")
+  withr::local_pdf(NULL)
+  data <- rf_mrn_data()
+  root <- rf_study(data)
+  job <- hvtiRtemplates::read_job_data(hvtiRutilities::study_config(root), id_col = "ccfid")
+  selection <- attr(job$record, "selection")
+  selection$weight <- "wt"
+  report <- function(extra) {
+    env <- new.env(parent = globalenv())
+    env$.root <- root
+    env$.provenance_data <- list()
+    env$.provenance_artifacts <- list()
+    dir <- boot_save_chunks(root, lapply(1:2, boot_hazard_chunk, job = job, selection = selection, extra = extra))
+    boot_report("bh", env, replace(boot_report_labels, boot_report_labels == "health", "edit-health"),
+                list(EXPECT_BOOT = 4L, EXPECT_CHUNKS = 2L, CLUSTERS = list(early.Age = "early.age")))
+    readRDS(file.path(dir, "bh-ranking.rds"))
+  }
+  expect_error(report(list()), "This bootstrap bag was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+  expect_identical(report(list(weights_as = "event"))$weights_as, "event")
+})
+
+test_that("hm's final pass refits each imputation, and shows its calibration, with the events weighted", {
+  skip_hm_runner()
+  if (weight_engine_too_old()) return(invisible())
+  local_child_chunks()  # nolint: object_usage_linter.
+  data <- concordance_data()
+  data$wt <- rep_len(c(1, 2, 3), nrow(data))
+  root <- pool_study(list(imputed_two = pool_stack(2L, same = 0L)), data = data)
+  run <- pool_run(root, data, "imputed_two", choices = list(WEIGHT = "wt", theta0 = NULL))
+  expect_length(run$env$imputation_fits, 2L)
+  for (fit in run$env$imputation_fits) {
+    expect_identical(fit$data$event_weights, sas_form(data[data$group == "a", ]))
+    expect_null(fit$data$weights)
+  }
+  # exp(-H) of the weighted events is not a survival, so neither table prints one.
+  expect_true(all(is.na(run$env$.dec_shown$mean_survival)))
+  expect_false(anyNA(run$env$dec$mean_survival))
+  suppressWarnings(utils::capture.output(hazard_run("hm", "tbl-gof", run$env)))
+  expect_identical(run$env$.gof_cols, c("time", "cum_observed", "cum_expected", "residual"))
 })
 
 test_that("the note above the estimates says what WEIGHT changes, and is empty without one", {
   expect_identical(hvtiRtemplates:::.event_weights_note(NULL), "")
   note <- hvtiRtemplates:::.event_weights_note("wt")
-  for (says in c("Standard errors, limits and p-values", "not numbers of patients", "not a patient's survival")) {
+  for (says in c("Standard errors, limits and p-values", "not numbers of patients", "not a patient's survival",
+                "too large when most are below 1")) {
     expect_match(note, says, fixed = TRUE)
   }
   for (prefix in c("hz", "hm")) {
@@ -295,7 +392,7 @@ test_that("the note above the estimates says what WEIGHT changes, and is empty w
 
 test_that(".hm_pooled_deciles() weights the observed events as hzr_deciles() does", {
   skip_on_cran()
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   withr::local_package("TemporalHazard")
   d <- weight_data()
   fit <- suppressWarnings(TemporalHazard::hazard(
@@ -339,7 +436,7 @@ test_that("hz's conservation table counts start/stop rows from their start, weig
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   data <- start_stop_data()  # nolint: object_usage_linter.
   data$wt <- rep_len(c(1, 2, 3), nrow(data))
   expect_gt(sum(data$iv_start > 0), 50L)
@@ -397,7 +494,7 @@ test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weigh
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
-  skip_no_event_weights()
+  if (weight_engine_too_old()) return(invisible())
   data <- weight_data()
   zero <- which(data$dead == 1 & data$wt == 3)[1:3]
   data$iv_dead[zero] <- 0
