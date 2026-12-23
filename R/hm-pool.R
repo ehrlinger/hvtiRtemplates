@@ -293,6 +293,11 @@
   ew <- first$data$event_weights
   if (!is.null(ew)) {
     phi <- sum(observed * ew^2) / sum(observed * ew)
+    if (!is.finite(phi)) {
+      # Every group's chi-square would be NA and the overall one an empty sum, 0, as in hzr_deciles().
+      stop("No event has a positive WEIGHT, so the variance of the weighted event count cannot be estimated and ",
+           "there is no chi-square to report.", call. = FALSE)
+    }
     observed <- observed * ew
   }
   variance_i <- phi * weights^2 * dcumhaz

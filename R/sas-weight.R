@@ -71,14 +71,20 @@
 }
 
 # A screen or ranking, `value`, records how its fits applied WEIGHT in
-# `weights_as`: "event" from 1.7.9, NULL without one. It must match the job that
-# shows it, whose weight is `weight`, or the two are different models. An
-# unweighted one records nothing, before 1.7.9 or since, and needs nothing.
-# `what` names it, `redo` what to rerun.
+# `weights_as`, "event" from 1.7.9, and the column in `weight`; both NULL without
+# one. They must match the job that shows it, whose weight is `weight`, or the
+# two are different models. An unweighted one records nothing, before 1.7.9 or
+# since, and needs nothing. `what` names it, `redo` what to rerun.
 .check_weight_model <- function(value, weight, what, redo) {
-  if (identical(value$weights_as, if (!is.null(weight)) "event")) return(invisible(TRUE))
+  if (identical(value$weights_as, if (!is.null(weight)) "event") && identical(value[["weight"]], weight)) {
+    return(invisible(TRUE))
+  }
   if (is.null(weight)) {
     stop(what, " was fitted with WEIGHT, and hz.rds has none, so the two are different models. ", redo, call. = FALSE)
+  }
+  if (identical(value$weights_as, "event")) {
+    stop(what, " weighted the events by ", if (is.null(value[["weight"]])) "a column it does not record" else value[["weight"]],
+         ", and hz.rds weights them by ", weight, ", so the two are different models. ", redo, call. = FALSE)
   }
   stop(what, " does not record that it weighted the events by WEIGHT, as hz now does. It was run without WEIGHT, or it ",
        "comes from hvtiRtemplates 1.7.8 or earlier, which weighted each event row's follow-up too. Either way it is ",
@@ -98,7 +104,8 @@
          "- **Standard errors, limits and p-values:** they depend on the units of `", weight, "`. Doubling every weight ",
          "leaves the hazard ratios alone and divides each standard error by 1.4. PROC HAZARD's behave the same way. ",
          "They read an event of value 3 as three separate events, so they are too small when most values are above ",
-         "1, and too large when most are below 1.\n",
+         "1, and also when the values vary around an average of 1. They are too large only when most values are below ",
+         "1 and vary little.\n",
          "- **Survival:** exp(-H) of this model is not a patient's survival, wherever a table prints it.\n:::\n\n")
 }
 

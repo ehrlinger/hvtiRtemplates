@@ -4,13 +4,13 @@
 # choice of COVARIATES and never makes it.
 
 # The ranking bh saves: one row per phase and candidate, from its frequency table.
-# `weights_as` is the bag's, for .check_weight_model() in hm.
-.bh_ranking <- function(freq, retain_pct, n_boot, complete, weights_as = NULL) {
+# `weights_as` and `weight` are the bag's, for .check_weight_model() in hm.
+.bh_ranking <- function(freq, retain_pct, n_boot, complete, weights_as = NULL, weight = NULL) {
   cols <- c("phase", "variable", "n", "pct", "mc_error", "near_threshold", "retained")
   missing <- setdiff(cols, names(freq))
   if (length(missing)) stop("The frequency table has no column ", paste(missing, collapse = ", "), ".", call. = FALSE)
   list(ranking = as.data.frame(freq[cols]), retain_pct = retain_pct, n_boot = n_boot, complete = isTRUE(complete),
-       weights_as = weights_as)
+       weights_as = weights_as, weight = weight)
 }
 
 # The datasets a lineage read, by checksum.

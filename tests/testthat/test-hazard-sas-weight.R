@@ -277,8 +277,10 @@ test_that("hm and both runners fit a weighted event at time zero as hz did, and 
   # Each says how it applied WEIGHT, for the reports that read it.
   screen <- readRDS(hazard_set_path(e$root, "hm-selection.rds"))
   expect_identical(screen$weights_as, "event")
+  expect_identical(screen$weight, "wt")
   chunk <- readRDS(hazard_set_path(e$root, "bh.chunk01.rds"))
   expect_identical(chunk$weights_as, "event")
+  expect_identical(chunk$weight, "wt")
   expect_match(chunk$formula, "WEIGHT: multiplies the event", fixed = TRUE)
   # Chunks of the two models are not pooled together.
   skip_if_not_installed("hvtiRbootstrap")
@@ -293,13 +295,18 @@ test_that("a weighted screen or ranking from before 1.7.9 is refused, and an unw
   check <- hvtiRtemplates:::.check_weight_model
   expect_error(check(list(), "wt", "bh-ranking.rds", "Run bh's runner again."),
                "bh-ranking.rds does not record that it weighted the events.*Run bh's runner again")
-  expect_true(check(list(weights_as = "event"), "wt", "bh-ranking.rds", ""))
+  expect_true(check(list(weights_as = "event", weight = "wt"), "wt", "bh-ranking.rds", ""))
   expect_true(check(list(), NULL, "bh-ranking.rds", ""))
+  # hz re-run with WEIGHT on another column, or a record that does not name its column.
+  expect_error(check(list(weights_as = "event", weight = "wt1"), "wt2", "bh-ranking.rds", "Run bh's runner again."),
+               "bh-ranking.rds weighted the events by wt1, and hz.rds weights them by wt2.*Run bh's runner again")
+  expect_error(check(list(weights_as = "event"), "wt", "bh-ranking.rds", ""), "a column it does not record")
   # WEIGHT taken out of hz after a weighted screen.
   expect_error(check(list(weights_as = "event"), NULL, "bh-ranking.rds", "Run bh's runner again."),
                "bh-ranking.rds was fitted with WEIGHT, and hz.rds has none.*Run bh's runner again")
   freq <- data.frame(phase = "early", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
-  expect_identical(hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as = "event")$weights_as, "event")
+  ranking <- hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as = "event", weight = "wt")
+  expect_identical(ranking[c("weights_as", "weight")], list(weights_as = "event", weight = "wt"))
 })
 
 test_that("hm refuses an old weighted screen and ranking where it reads them, and takes a screen after hz is re-rendered", {
@@ -328,14 +335,16 @@ test_that("hm refuses an old weighted screen and ranking where it reads them, an
   expect_error(show("selection", "first"), "hm-selection.rds does not record that it weighted the events")
 
   freq <- data.frame(phase = "late", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
-  rank <- function(weights_as) {
-    out <- hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as)
+  rank <- function(weights_as, weight = NULL) {
+    out <- hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as, weight)
     attr(out, "hvti_provenance") <- attr(readRDS(screen), "hvti_provenance")
     saveRDS(out, hazard_set_path(e$root, "bh-ranking.rds"))
   }
   rank(NULL)
   expect_error(show("bh-ranking", "check"), "bh-ranking.rds does not record that it weighted the events.*upgrade_job")
-  rank("event")
+  rank("event", "other_wt")
+  expect_error(show("bh-ranking", "check"), "bh-ranking.rds weighted the events by other_wt, and hz.rds weights them by wt")
+  rank("event", "wt")
   expect_no_error(show("bh-ranking", "check"))
 })
 
@@ -358,7 +367,9 @@ test_that("the bh report refuses a weighted bag from before 1.7.9, and hands its
     readRDS(file.path(dir, "bh-ranking.rds"))
   }
   expect_error(report(list()), "This bootstrap bag does not record that it weighted the events.*upgrade_job")
-  expect_identical(report(list(weights_as = "event"))$weights_as, "event")
+  expect_error(report(list(weights_as = "event", weight = "wt2")), "This bootstrap bag weighted the events by wt2")
+  expect_identical(report(list(weights_as = "event", weight = "wt"))[c("weights_as", "weight")],
+                   list(weights_as = "event", weight = "wt"))
 })
 
 test_that("hm's final pass refits each imputation, and shows its calibration, with the events weighted", {
@@ -410,6 +421,9 @@ test_that(".hm_pooled_deciles() weights the observed events as hzr_deciles() doe
     expect_equal(pooled[[col]], one[[col]], tolerance = 1e-8, info = col)
   }
   expect_equal(attr(pooled, "overall")$chi_sq, attr(one, "overall")$chi_sq, tolerance = 1e-8)
+  # No event with a positive weight leaves no variance: a stop, as in hzr_deciles(), not a chi-square of 0.
+  fit$data$event_weights[fit$data$status == 1] <- 0
+  expect_error(hvtiRtemplates:::.hm_pooled_deciles(list(fit), time = 1, groups = 10), "No event has a positive WEIGHT")
 })
 
 test_that("hp stops on a weighted hz fit by its weight, not as rows that differ from ac's", {

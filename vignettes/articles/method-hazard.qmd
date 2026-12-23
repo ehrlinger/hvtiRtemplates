@@ -106,14 +106,16 @@ draw();
 </script>
 ```
 
-In TemporalHazard an early phase is type `"cdf"`, a bounded shape whose hazard peaks early and decays; a constant
-phase adds a flat rate; a late phase is type `"g3"`, the original HAZARD late phase, whose cumulative hazard is
-unbounded. Each phase's rate carries its covariates in `hm`. `hz` asks for conservation of events (`conserve = TRUE`)
-and reports which rate it solved; `hm` fits without it. `WEIGHT` is the SAS job's event weight, as production PROC
+In TemporalHazard an early phase is type `"cdf"`, a bounded shape whose hazard peaks early and decays; a constant phase
+adds a flat rate; a late phase is type `"g3"`, the original HAZARD late phase, whose cumulative hazard is unbounded.
+Each phase's rate carries its covariates in `hm`. `hz` asks for conservation of events (`conserve = TRUE`) and
+reports which rate it solved; `hm` fits without it. `WEIGHT` is the SAS job's event weight, as production PROC
 HAZARD 4.3.0 applies it: it multiplies the event, and each patient's follow-up counts once, so it is not a case
 weight. It needs TemporalHazard 1.4.3. The standard errors, limits and p-values then depend on the units of `WEIGHT`,
-as PROC HAZARD's do, and both reports say so above their estimates. `hp` stops on a fit weighted by `WEIGHT` or
-`CASE_WEIGHT`, because the life table it draws over counts each event once.
+as PROC HAZARD's do, and both reports say so above their estimates. A weighted job with an event at time zero fits
+that event as PROC HAZARD does, as an interval, so a `WEIGHT` of 1 on every row does not fit quite as no `WEIGHT`
+does. `hp` stops on a fit weighted by `WEIGHT` or `CASE_WEIGHT`, because the life table it draws over counts each
+event once.
 
 ## ac: the data before any model
 

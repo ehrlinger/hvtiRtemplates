@@ -1525,12 +1525,14 @@ wrong, and it is invisible in a coefficient table.
 # one side at the high-risk end is a model that under-predicts the sickest
 # patients, which the overall chi-square can pass.
 .lim <- c(0, 1.05 * max(dec$events, dec$expected))
+# With WEIGHT both axes are sums of WEIGHT, not counts of patients.
+.events_label <- if (is.null(WEIGHT)) "events" else paste0("events, weighted by ", WEIGHT)
 .fig <- ggplot2::ggplot(dec, ggplot2::aes(x = .data$expected, y = .data$events)) +
   ggplot2::geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
   ggplot2::geom_point() +
   ggplot2::geom_text(ggplot2::aes(label = .data$group), nudge_x = 0.03 * .lim[[2]], hjust = 0) +
   ggplot2::coord_equal(xlim = .lim, ylim = .lim, clip = "off") +
-  ggplot2::labs(x = "Expected events", y = "Observed events") +
+  ggplot2::labs(x = paste("Expected", .events_label), y = paste("Observed", .events_label)) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hm-calibration")
 .fig

@@ -233,7 +233,7 @@ bag <- list(
   boot = bs[c("replicates", "summary", "n_success", "n_failed")],
   resampled = if (segmented) "patients" else "rows",
   # How the screen applied WEIGHT, which the report and hm check; NULL without one.
-  weights_as = if (!is.null(weight_col)) "event"
+  weights_as = if (!is.null(weight_col)) "event", weight = weight_col
 )
 # The hvtiR family's shared provenance record: seven fields, each present and
 # typed, NA where a value is unknown.

@@ -2470,9 +2470,9 @@ hvtiRtemplates:::.save_exhibit(list(n = .n, segments = .segments, events = .even
                                set_path("estimates", "hz-methods.rds"))
 hvtiRtemplates:::.methods_text(sprintf(
   paste("The hazard of the event recorded in %s was modeled as a parametric multiphase hazard with %d phase%s",
-        "(TemporalHazard %s), fitted by maximum likelihood to %d patients%s%s%s."),
+        "(TemporalHazard %s), fitted by maximum %s to %d patients%s%s%s."),
   EVENT, length(phases), if (length(phases) == 1L) "" else "s",
-  as.character(utils::packageVersion("TemporalHazard")), .n,
+  as.character(utils::packageVersion("TemporalHazard")), if (is.null(WEIGHT)) "likelihood" else "quasi-likelihood", .n,
   if (is.null(START)) "" else sprintf(" (%d follow-up segments)", .segments),
   sprintf(" with %d events", .events),
   if (!is.null(WEIGHT)) {
