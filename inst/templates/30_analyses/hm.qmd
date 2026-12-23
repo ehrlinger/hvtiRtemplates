@@ -1221,7 +1221,8 @@ if (PASS != "check") {
                                                   "the bh job")
   hvtiRtemplates:::.check_ranking_data(.ranking_read$lineage, .hz_read$lineage)
   hvtiRtemplates:::.check_weight_model(.ranking_read$value, WEIGHT, "bh-ranking.rds",
-                                       "Run bh's runner again, render bh, then render this pass again.")
+                                       paste("If the bh job is older than hvtiRtemplates 1.7.9, update it with",
+                                             "upgrade_job(). Then run its runner again, render bh, and render this pass again."))
   # The ranking's own lineage comes with it, so this report names the bootstrap bag and chunks behind it.
   .provenance_data <- c(.provenance_data, .ranking_read$lineage$data)
   .provenance_artifacts <- c(.provenance_artifacts, .ranking_read$lineage$artifacts, list(.ranking_read$record))

@@ -292,9 +292,12 @@ test_that("hm and both runners fit a weighted event at time zero as hz did, and 
 test_that("a weighted screen or ranking from before 1.7.9 is refused, and an unweighted one is not", {
   check <- hvtiRtemplates:::.check_weight_model
   expect_error(check(list(), "wt", "bh-ranking.rds", "Run bh's runner again."),
-               "bh-ranking.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier.*Run bh's runner again")
+               "bh-ranking.rds does not record that it weighted the events.*Run bh's runner again")
   expect_true(check(list(weights_as = "event"), "wt", "bh-ranking.rds", ""))
   expect_true(check(list(), NULL, "bh-ranking.rds", ""))
+  # WEIGHT taken out of hz after a weighted screen.
+  expect_error(check(list(weights_as = "event"), NULL, "bh-ranking.rds", "Run bh's runner again."),
+               "bh-ranking.rds was fitted with WEIGHT, and hz.rds has none.*Run bh's runner again")
   freq <- data.frame(phase = "early", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
   expect_identical(hvtiRtemplates:::.bh_ranking(freq, 50, 4L, TRUE, weights_as = "event")$weights_as, "event")
 })
@@ -322,7 +325,7 @@ test_that("hm refuses an old weighted screen and ranking where it reads them, an
   old <- readRDS(screen)
   old$weights_as <- NULL
   saveRDS(old, screen)
-  expect_error(show("selection", "first"), "hm-selection.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+  expect_error(show("selection", "first"), "hm-selection.rds does not record that it weighted the events")
 
   freq <- data.frame(phase = "late", variable = "x1", n = 1L, pct = 25, mc_error = 0, near_threshold = FALSE, retained = FALSE)
   rank <- function(weights_as) {
@@ -331,7 +334,7 @@ test_that("hm refuses an old weighted screen and ranking where it reads them, an
     saveRDS(out, hazard_set_path(e$root, "bh-ranking.rds"))
   }
   rank(NULL)
-  expect_error(show("bh-ranking", "check"), "bh-ranking.rds was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+  expect_error(show("bh-ranking", "check"), "bh-ranking.rds does not record that it weighted the events.*upgrade_job")
   rank("event")
   expect_no_error(show("bh-ranking", "check"))
 })
@@ -354,7 +357,7 @@ test_that("the bh report refuses a weighted bag from before 1.7.9, and hands its
                 list(EXPECT_BOOT = 4L, EXPECT_CHUNKS = 2L, CLUSTERS = list(early.Age = "early.age")))
     readRDS(file.path(dir, "bh-ranking.rds"))
   }
-  expect_error(report(list()), "This bootstrap bag was made by a runner from hvtiRtemplates 1.7.8 or earlier")
+  expect_error(report(list()), "This bootstrap bag does not record that it weighted the events.*upgrade_job")
   expect_identical(report(list(weights_as = "event"))$weights_as, "event")
 })
 

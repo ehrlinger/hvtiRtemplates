@@ -70,15 +70,19 @@
   invisible(TRUE)
 }
 
-# A screen or ranking of a weighted hz, `value`, records how its fits applied
-# WEIGHT in `weights_as`: "event" from 1.7.9. One without it was fitted by an
-# earlier runner on the other model, so it is not shown beside this one. An
-# unweighted job has nothing to tell apart. `what` names it, `redo` what to rerun.
+# A screen or ranking, `value`, records how its fits applied WEIGHT in
+# `weights_as`: "event" from 1.7.9, NULL without one. It must match the job that
+# shows it, whose weight is `weight`, or the two are different models. An
+# unweighted one records nothing, before 1.7.9 or since, and needs nothing.
+# `what` names it, `redo` what to rerun.
 .check_weight_model <- function(value, weight, what, redo) {
-  if (is.null(weight) || identical(value$weights_as, "event")) return(invisible(TRUE))
-  stop(what, " was made by a runner from hvtiRtemplates 1.7.8 or earlier, which weighted each event row's follow-up by ",
-       "WEIGHT too. hz and hm now weight the event alone, as production PROC HAZARD does, so the two are different ",
-       "models. ", redo, call. = FALSE)
+  if (identical(value$weights_as, if (!is.null(weight)) "event")) return(invisible(TRUE))
+  if (is.null(weight)) {
+    stop(what, " was fitted with WEIGHT, and hz.rds has none, so the two are different models. ", redo, call. = FALSE)
+  }
+  stop(what, " does not record that it weighted the events by WEIGHT, as hz now does. It was run without WEIGHT, or it ",
+       "comes from hvtiRtemplates 1.7.8 or earlier, which weighted each event row's follow-up too. Either way it is ",
+       "another model. ", redo, call. = FALSE)
 }
 
 # The callout hz and hm print above their estimates under WEIGHT, "" without one.
