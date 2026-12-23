@@ -33,10 +33,13 @@
 # The EVENT and WEIGHT variables, from the `weights` hzr_translate_sas() writes
 # for a job with EVENT and no ICENSOR: ifelse(<event> > 0, <event>, <c2>), the
 # event branch `<event> * <weight>` under a WEIGHT statement, and <c2> the
-# literal 1 unless RCENSOR names a count. list(event, weight, rcensor), as
-# character names and a flag; event NULL for any other shape, so a translator
-# that writes something else is not read as one with no WEIGHT.
-.hz_read_weights <- function(w) {
+# literal 1 unless RCENSOR names a count. Since TemporalHazard #840 the
+# translator leaves `weights` the count and writes WEIGHT as `event_weights`,
+# `ew`, ifelse(<event> > 0, <weight>, 1); both forms are read. list(event,
+# weight, rcensor), as character names and a flag; event NULL for any other
+# shape, so a translator that writes something else is not read as one with no
+# WEIGHT.
+.hz_read_weights <- function(w, ew = NULL) {
   none <- list(event = NULL, weight = NULL, rcensor = FALSE)
   is_op <- function(x, op) is.call(x) && length(x) == 3L && identical(x[[1L]], as.name(op))
   if (!is.call(w) || length(w) != 4L || !identical(w[[1L]], as.name("ifelse"))) return(none)
@@ -44,9 +47,13 @@
   if (!is_op(cond, ">") || !is.name(cond[[2L]]) || !identical(cond[[3L]], 0)) return(none)
   event <- cond[[2L]]
   branch <- w[[3L]]
-  weight <- if (identical(branch, event)) {
+  ew_weight <- is.call(ew) && length(ew) == 4L && identical(ew[[1L]], as.name("ifelse")) && identical(ew[[2L]], cond) &&
+    is.name(ew[[3L]]) && identical(ew[[4L]], 1)
+  weight <- if (identical(branch, event) && is.null(ew)) {
     NULL
-  } else if (is_op(branch, "*") && identical(branch[[2L]], event) && is.name(branch[[3L]])) {
+  } else if (identical(branch, event) && ew_weight) {
+    as.character(ew[[3L]])
+  } else if (is.null(ew) && is_op(branch, "*") && identical(branch[[2L]], event) && is.name(branch[[3L]])) {
     as.character(branch[[3L]])
   } else {
     return(none)
@@ -273,7 +280,7 @@
   # objective = "sas" and resolves degenerate intervals as PROC HAZARD does,
   # and the template's Shape B does neither, so a filled Shape B would not
   # reproduce the SAS fit.
-  resp_vars <- .hz_read_weights(args$weights)
+  resp_vars <- .hz_read_weights(args$weights, args$event_weights)
   event <- resp_vars$event
   if ("objective" %in% names(args)) {
     unresolved <- rbind(unresolved, row(NA_integer_, "ICENSOR", paste(
