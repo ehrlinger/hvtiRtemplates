@@ -279,8 +279,9 @@
   # The response. ICENSOR is refused: the translator fits it with
   # objective = "sas" and resolves degenerate intervals as PROC HAZARD does,
   # and the template's Shape B does neither, so a filled Shape B would not
-  # reproduce the SAS fit. The objective check must stay first: .hz_read_weights()
-  # also reads an ICENSOR-only job's ifelse(C3 > 0, ...) as an event and WEIGHT.
+  # reproduce the SAS fit. Keep the objective branch first in the chain below:
+  # .hz_read_weights() also reads an ICENSOR-only job's ifelse(C3 > 0, ...) as an
+  # event and WEIGHT.
   resp_vars <- .hz_read_weights(args$weights, args$event_weights)
   event <- resp_vars$event
   if ("objective" %in% names(args)) {
