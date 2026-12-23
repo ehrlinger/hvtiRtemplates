@@ -8,8 +8,8 @@
 
 # hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
 skip_no_event_weights <- function() {
-  skip_if_not_installed("TemporalHazard")
-  skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
+  testthat::skip_if_not_installed("TemporalHazard")
+  testthat::skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
 }
 
 # hazard_data() with a weight of 1, 2 or 3 by row, on event and censored rows alike.
