@@ -55,6 +55,16 @@ test_that(".hz_read_weights() reads each shape the translator writes, and nothin
                  quote(ifelse(DEAD > 0, DEAD * WT * 2, 1)))) {
     expect_null(read(w)$event, info = paste(deparse(w), collapse = ""))
   }
+  # Since TemporalHazard #840 the translator keeps `weights` the count and writes WEIGHT as `event_weights`.
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD, 1)), quote(ifelse(DEAD > 0, WT, 1))),
+                   list(event = "DEAD", weight = "WT", rcensor = FALSE))
+  expect_identical(read(quote(ifelse(DEAD > 0, DEAD, RC)), quote(ifelse(DEAD > 0, WT, 1)))$rcensor, TRUE)
+  # An `event_weights` of another shape, or beside a WEIGHT already folded into `weights`, is not read as no WEIGHT.
+  for (ew in list(quote(WT), quote(ifelse(OTHER > 0, WT, 1)), quote(ifelse(DEAD > 0, WT, 0)),
+                  quote(ifelse(DEAD > 0, WT * 2, 1)))) {
+    expect_null(read(quote(ifelse(DEAD > 0, DEAD, 1)), ew)$event, info = paste(deparse(ew), collapse = ""))
+  }
+  expect_null(read(quote(ifelse(DEAD > 0, DEAD * WT, 1)), quote(ifelse(DEAD > 0, WT, 1)))$event)
 })
 
 # The tests above are cheap and run everywhere, CRAN included. The rest of this file is among the slowest in a
