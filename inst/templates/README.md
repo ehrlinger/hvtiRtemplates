@@ -12,7 +12,7 @@ refuses to overwrite an existing job.
 | `00_datasets/bd.qmd` | study dataset build: master snapshot to a registered dated version, with checks before registering (counts in the report, rows in the console) (in flight) | `00_datasets/` or `datasets/` |
 | `00_datasets/mi.qmd` | imputation after the study's vars pieces: mean fill (`imputed_mean`) or `M` chained-equations or random-forest draws (`imputed_mi`, stacked in `.imp`), outcome-informed and never imputing the outcome, registered after a draft is read (in flight) | `00_datasets/` or `datasets/` |
 | `20_distributions/ac.qmd` | Kaplan-Meier life tables, numbers at risk, strata tests and survival figures; the cohort is `ac_data`, and the Exploration section after the figures is for curves that are not part of the standard analysis, which ship switched off, and render and save nothing once turned on; `CASE_WEIGHT` weights every patient, as a matching weight does, and leaves the strata untested | `20_distributions/` or `distributions/` |
-| `20_distributions/ac-short.qmd` | The same life table with the code in view: `survfit()` overall and by one group, the cumulative-hazard views, the log-rank test and one figure; it saves the `ac.rds` `hp` reads unless the set has a full `ac` job | `20_distributions/` or `distributions/` |
+| `20_distributions/ac-short.qmd` | The same life table with the code in view: `survfit()` overall and by one group, the cumulative-hazard views, the log-rank test and one figure; it saves the `ac.rds` `hp` reads unless the set has a full `ac` job (in flight) | `20_distributions/` or `distributions/` |
 | `20_distributions/hz.qmd` | multiphase parametric hazard fit | `20_distributions/` or `distributions/` |
 | `40_graphs/hp.qmd` | nomogram and hazard figures | `40_graphs/` or `graphs/` |
 | `40_graphs/hs-setup.qmd` | patient-level predictions and expected survival | `40_graphs/` or `graphs/` |
@@ -34,6 +34,7 @@ refuses to overwrite an existing job.
 | `30_analyses/bc.qmd` | bootstrap variable selection, Cox | `30_analyses/` or `analyses/` |
 | `30_analyses/bh.qmd` | bootstrap variable selection | `30_analyses/` or `analyses/` |
 | `30_analyses/mm.qmd` | linear mixed model of a repeated continuous response, with its population-average course over time | `30_analyses/` or `analyses/` |
+| `30_analyses/nm.qmd` | cumulative-logit model of a repeated ordinal grade `0..K`, with a patient random intercept and the early-phase shape of `%decompos` over time, as `PROC NLMIXED` with `general(ll)` fits it, and the population-average probability of each grade or worse over time (in flight) | `30_analyses/` or `analyses/` |
 | `30_analyses/rfs-fit.qmd` | random survival forest, grown and checked | `30_analyses/` or `analyses/` |
 | `30_analyses/rfs-explain.qmd` | importance and dependence for an `rfs` forest | `30_analyses/` or `analyses/` |
 | `30_analyses/rfc-fit.qmd` | classification forest, grown and checked | `30_analyses/` or `analyses/` |
@@ -114,7 +115,7 @@ fifth in the taxonomy, because it holds saved output rather than jobs. The
 decade gaps are room to insert without renumbering.
 
 The qualifier exists because one prefix can name several jobs. The current
-qualified templates are `dc-general`, `dc-tables`, `dc-gfup`, `dc-stddiff`, `dc-trends`,
+qualified templates are `ac-short`, `dc-general`, `dc-tables`, `dc-gfup`, `dc-stddiff`, `dc-trends`,
 `dc-eda`, `hs-setup`, `hs-concordance`, `hs-score`, `lp-mirror`, `cm-match`, `cm-cox`, the paired `rfs`/`rfc`/`rfr`, `rhf` and `vp` fit and explain jobs, `vp-dependence`, `vp-individual`, `sid-fit`, `sid-clusters`, `sid-stability`, the `vt` fit
 and explain jobs, the two `rm` jobs and the eight `lm` jobs described below. `hs-setup` was `hs` until a second `hs` job, `hs-concordance`, was added;
 jobs scaffolded under the old name keep it. `open_job("hs", ..., qualifier = "setup")` looks for the new name, so
@@ -167,7 +168,8 @@ the report states the formula it fitted and how to read the coefficients on that
 scale.
 `rm-linear` withholds R-squared for imputed data, where the pooling rules define
 none. Its figures are `rm-linear-residuals` and `rm-linear-qq`. Mixed models
-are `mm`; generalized and non-linear models belong to `gm` and `nm`. Scaffold one
+are `mm`, and the model of a repeated ordinal grade is `nm`; generalized mixed models
+belong to `gm`, still to come. Scaffold one
 with its qualifier, for example
 `add_job("rm", "los", "analysis", qualifier = "linear")`.
 

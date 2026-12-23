@@ -36,7 +36,9 @@ name, such as \code{"dc-tables"}, which carries its qualifier and leaves
 \code{qualifier} \code{NULL}. Read from the SAS
 filename when \code{NULL}. When given without \code{qualifier}, the
 qualifier is still read from the filename's second field if that field
-names one of this prefix's templates.}
+names one of this prefix's templates. A prefix with an unqualified
+template, such as \code{"ac"}, means that template: the second field is then
+the job's variable.}
 
 \item{qualifier}{Template qualifier, such as \code{"tables"}. Read from the
 SAS filename when \code{NULL}. When given without \code{prefix}, the

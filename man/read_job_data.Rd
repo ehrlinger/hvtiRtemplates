@@ -205,7 +205,9 @@ since it was registered, the registered version is read and a final
 new file. A stale analysis set read in a draft gets a \code{"Note"}
 row the same way. With \code{join}, rows name the joined dataset
 and the rows read from it, count its records outside the cohort and
-the cohort patients with none, and name the reduction. When the
+the cohort patients with none, and name the reduction. The counts
+say operations rather than patients when \code{id_col} is
+\code{"ccfidu"}. When the
 study has a \code{labels_overrides.yml} beside \verb{_study.yml}, a
 \code{"Labels"} row counts the columns it labeled;
 \item \code{provenance}, the read's provenance record;

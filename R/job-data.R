@@ -823,7 +823,9 @@
 #'       new file. A stale analysis set read in a draft gets a `"Note"`
 #'       row the same way. With `join`, rows name the joined dataset
 #'       and the rows read from it, count its records outside the cohort and
-#'       the cohort patients with none, and name the reduction. When the
+#'       the cohort patients with none, and name the reduction. The counts
+#'       say operations rather than patients when `id_col` is
+#'       `"ccfidu"`. When the
 #'       study has a `labels_overrides.yml` beside `_study.yml`, a
 #'       `"Labels"` row counts the columns it labeled;
 #'     \item `provenance`, the read's provenance record;

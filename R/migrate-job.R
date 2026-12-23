@@ -207,7 +207,9 @@
 #'   `qualifier` `NULL`. Read from the SAS
 #'   filename when `NULL`. When given without `qualifier`, the
 #'   qualifier is still read from the filename's second field if that field
-#'   names one of this prefix's templates.
+#'   names one of this prefix's templates. A prefix with an unqualified
+#'   template, such as `"ac"`, means that template: the second field is then
+#'   the job's variable.
 #' @param qualifier Template qualifier, such as `"tables"`. Read from the
 #'   SAS filename when `NULL`. When given without `prefix`, the
 #'   prefix is read from the filename and this qualifier is used. Filename

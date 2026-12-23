@@ -32,7 +32,7 @@
 #'   change them to name the job. `folder` is the
 #'   taxonomy name with the directory's ordering digits stripped, so
 #'   `20_distributions` reports as `distributions`.
-#'   `qualifier` is `NA` for a prefix carrying a single template.
+#'   `qualifier` is `NA` for an unqualified template, such as `ac`.
 #'   Printed whole, it shows only `name`, `folder` and
 #'   `title`, the title cut to fit the console's width, since the other
 #'   columns would wrap every row. In a console too narrow for the three,

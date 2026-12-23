@@ -29,7 +29,7 @@ e.g. \code{add_job("dc.gfup", subject = "cohort", type = "eda")}. The
 change them to name the job. \code{folder} is the
 taxonomy name with the directory's ordering digits stripped, so
 \verb{20_distributions} reports as \code{distributions}.
-\code{qualifier} is \code{NA} for a prefix carrying a single template.
+\code{qualifier} is \code{NA} for an unqualified template, such as \code{ac}.
 Printed whole, it shows only \code{name}, \code{folder} and
 \code{title}, the title cut to fit the console's width, since the other
 columns would wrap every row. In a console too narrow for the three,
