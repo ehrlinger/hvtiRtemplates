@@ -9,7 +9,7 @@
 # hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
 skip_no_event_weights <- function() {
   skip_if_not_installed("TemporalHazard")
-  skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() takes event_weights")
+  skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
 }
 
 # hazard_data() with a weight of 1, 2 or 3 by row, on event and censored rows alike.
@@ -211,8 +211,7 @@ test_that("WEIGHT travels in hz's selection, and hm and its runner weight the ev
   old <- saved
   old$deterministic$data$event_weights <- NULL
   saveRDS(old, hazard_set_path(e$root, "hz.rds"))
-  expect_error(hazard_run("hm", c("set", "edit-study-choices", "read-upstream", "tbl-data"), new.env(parent = globalenv())),
-               "hvtiRtemplates 1.7.8 or earlier")
+  expect_error(hazard_downstream("hm", e$root), "hvtiRtemplates 1.7.8 or earlier")
   for (prefix in c("hm", "bh")) {
     expect_error(hm_run_runner(e$root, hm_runner_settings(), prefix = prefix), "hvtiRtemplates 1.7.8 or earlier")
   }
