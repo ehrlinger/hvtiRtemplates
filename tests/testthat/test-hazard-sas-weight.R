@@ -382,7 +382,7 @@ test_that("the note above the estimates says what WEIGHT changes, and is empty w
   expect_identical(hvtiRtemplates:::.event_weights_note(NULL), "")
   note <- hvtiRtemplates:::.event_weights_note("wt")
   for (says in c("Standard errors, limits and p-values", "not numbers of patients", "not a patient's survival",
-                "too large when most are below 1")) {
+                 "too large when most are below 1")) {
     expect_match(note, says, fixed = TRUE)
   }
   for (prefix in c("hz", "hm")) {
