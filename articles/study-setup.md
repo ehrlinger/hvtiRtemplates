@@ -147,10 +147,10 @@ study_setup(
   cleanup = FALSE,
   renv = FALSE
 )
-#> Study: /tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study
+#> Study: /tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study
 #> 
 #> [x] _study.yml — study: Synthetic legacy study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -201,10 +201,10 @@ register_data(
   population = "Synthetic full cohort",
   root = adopted_root
 )
-#> Study: /tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study
+#> Study: /tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study
 #> 
 #> [x] _study.yml — study: Synthetic legacy study
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Synthetic legacy study", study_tracker_id = 42L, root = "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
 #> [x] dataset — built.csv, registered as built_20261223.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -330,15 +330,15 @@ study_jobs <- c(
 )
 study_jobs
 #>                                                                                    general 
-#> "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study/descriptive/dc.general.cohort.eda.qmd" 
+#> "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study/descriptive/dc.general.cohort.eda.qmd" 
 #>                                                                                     tables 
-#>  "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study/descriptive/dc.tables.cohort.eda.qmd" 
+#>  "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study/descriptive/dc.tables.cohort.eda.qmd" 
 #>                                                                                       gfup 
-#>    "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study/descriptive/dc.gfup.cohort.eda.qmd" 
+#>    "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study/descriptive/dc.gfup.cohort.eda.qmd" 
 #>                                                                                     trends 
-#>  "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study/descriptive/dc.trends.cohort.eda.qmd" 
+#>  "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study/descriptive/dc.trends.cohort.eda.qmd" 
 #>                                                                                        eda 
-#>     "/tmp/Rtmp1uTf8F/vignette-27b857be673f/legacy-study/descriptive/dc.eda.cohort.eda.qmd"
+#>     "/tmp/RtmpHv3D3t/vignette-2397464d97f9/legacy-study/descriptive/dc.eda.cohort.eda.qmd"
 ```
 
 ## Work the jobs and generate output
