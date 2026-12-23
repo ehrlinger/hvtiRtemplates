@@ -112,6 +112,8 @@ event_col <- up$selection$event
 start_col <- up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- up$selection$weight
+hvtiRtemplates:::.check_event_weights_engine(weight_col)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, weight_col)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
 # screen, which weights only by WEIGHT, would describe a different model.
 if (!is.null(up$selection$case_weight)) {
@@ -182,7 +184,8 @@ scope <- lapply(CANDIDATES, function(v) stats::as.formula(paste("~", paste(v, co
 # The fits run in an environment holding only what they use, so nothing they
 # keep refers to `d` and its patient identifiers.
 fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, control = CONTROL,
-                         wts = resp$weights, force_in = unique(unlist(FORCE_IN)), direction = DIRECTION, criterion = CRITERION,
+                         ews = resp$event_weights, objective = resp$objective, force_in = unique(unlist(FORCE_IN)),
+                         direction = DIRECTION, criterion = CRITERION,
                          slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
@@ -192,7 +195,8 @@ t0 <- Sys.time()
 old_seed <- if (exists(".Random.seed", globalenv())) get(".Random.seed", globalenv()) else NULL
 set.seed(SEED)
 local({
-  base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE, control = control)
+  base <- hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, fit = TRUE,
+                 objective = objective, control = control)
   sw <- hzr_stepwise(base, scope = scope, data = dd, direction = direction, criterion = criterion,
                      slentry = slentry, slstay = slstay, max_steps = max_steps, force_in = force_in, trace = FALSE)
 }, envir = fit_env)

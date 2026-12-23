@@ -95,6 +95,8 @@ event_col <- selection$event
 start_col <- selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- selection$weight
+hvtiRtemplates:::.check_event_weights_engine(weight_col)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, weight_col)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
 # screen, which weights only by WEIGHT, would describe a different model.
 if (!is.null(selection$case_weight)) {
@@ -170,7 +172,8 @@ scope <- lapply(candidates, function(v) stats::as.formula(paste("~", paste(v, co
 # keep refers to `d` and its patient identifiers. id: the patient of each row,
 # given as values rather than a column of the data, so the identifier still
 # never reaches the screen's data. NULL resamples rows.
-fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, wts = resp$weights,
+fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, ews = resp$event_weights,
+                         objective = resp$objective,
                          control = hm_sel$control,
                          force_in = unique(unlist(force_in)), direction = hm_sel$direction,
                          criterion = hm_sel$criterion, n_boot = N_BOOT, seed = SEED, slentry = SLENTRY,
@@ -179,8 +182,8 @@ fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scop
 environment(fit_env$form) <- fit_env
 for (p in names(fit_env$phases)) environment(fit_env$phases[[p]]$formula) <- fit_env
 for (p in names(fit_env$scope)) environment(fit_env$scope[[p]]) <- fit_env
-local(base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE,
-                     control = control),
+local(base <- hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, fit = TRUE,
+                     objective = objective, control = control),
       envir = fit_env)
 # Segmented rows fitted without their start stop here, before the screen.
 hvtiRtemplates:::.check_segmented_fit(segmented, fit_env$base)

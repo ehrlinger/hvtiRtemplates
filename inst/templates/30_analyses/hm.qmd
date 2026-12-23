@@ -294,6 +294,8 @@ START <- .up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT, as PROC HAZARD does;
 # this job weights them the same way, so the screen and the fit stay on hz's model.
 WEIGHT <- .up$selection$weight
+hvtiRtemplates:::.check_event_weights_engine(WEIGHT)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, WEIGHT)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, not the
 # cohort a risk model is fitted to, so hm does not build on it.
 if (!is.null(.up$selection$case_weight)) {
@@ -637,10 +639,13 @@ ph2 <- with_covariates(make_phases(FALSE))
 # the environment of its formula and of its call, and hm.rds would then carry
 # every object there, `d` and its patient IDs included, whenever these chunks
 # run anywhere but the global environment.
-# WEIGHT as hz applied it: an event row weighs its WEIGHT, a censored row 1. NULL
-# without one. d and dd hold the same rows in the same order.
-wts <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
-fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, wts = wts),
+# WEIGHT as hz applied it, on the events alone. NULL without one. d and dd hold
+# the same rows in the same order. With WEIGHT the objective is hz's too: "sas",
+# which differs from "likelihood" only on an event at a time of zero.
+ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+.objective <- if (is.null(ews)) "likelihood" else "sas"
+fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, ews = ews,
+                         objective = .objective),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
 # The phase formulas too: each would otherwise keep this chunk's environment.
@@ -651,8 +656,9 @@ local({
   stage1 <- suppressWarnings(
     hazard(form,
            data = dd,
-           weights = wts,
+           event_weights = ews,
            dist = "multiphase",
+           objective = objective,
            phases = ph1,
            fit = TRUE,
            control = ctl1)
@@ -661,8 +667,9 @@ local({
   stage2 <- suppressWarnings(
     hazard(form,
            data = dd,
-           weights = wts,
+           event_weights = ews,
            dist = "multiphase",
+           objective = objective,
            phases = ph2,
            theta = stage1$fit$theta,
            fit = TRUE,
@@ -811,14 +818,15 @@ if (PASS != "final") {
     env$form <- fit_env$form
     env$phases <- if (.stage == "stage1") fit_env$ph1 else fit_env$ph2
     env$ctl <- if (.stage == "stage1") fit_env$ctl1 else fit_env$ctl2
-    env$wts <- fit_env$wts
+    env$ews <- fit_env$ews
+    env$objective <- fit_env$objective
     env$theta0 <- .start$fit$theta
     environment(env$form) <- env
     for (p in names(env$phases)) environment(env$phases[[p]]$formula) <- env
     local({
       fit <- suppressWarnings(
-        hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
-               control = ctl)
+        hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
+               objective = objective, control = ctl)
       )
     }, envir = env)
     env$fit
@@ -1524,8 +1532,10 @@ save_figure(.fig, "hm-calibration")
 # yet, so this checks the FIT rather than the omitted variables. Stated, rather
 # than presented as the same thing.
 # In the final pass `reported` is the pooled model, and this reads it on the first imputation's rows.
+# With WEIGHT the two survival columns are left out: the Kaplan-Meier estimate counts
+# each event once and the model counts its WEIGHT, so they are not the same quantity.
 gof <- hzr_gof(hvtiRtemplates:::.right_censored_fit(reported))
-knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
+knitr::kable(utils::tail(gof[, intersect(c("time", if (is.null(WEIGHT)) c("km_surv", "par_surv"),
                                            "cum_observed", "cum_expected",
                                            "residual"), names(gof))], 10),
              row.names = FALSE, digits = 5)

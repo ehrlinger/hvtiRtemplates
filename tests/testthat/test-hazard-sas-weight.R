@@ -1,10 +1,16 @@
 # PROC HAZARD's WEIGHT statement in the hz and hm templates. WEIGHT is the value
-# of an event: setlik.c multiplies it into event and interval rows only, so a
-# right-censored row counts 1 whatever its WEIGHT (TemporalHazard#755). The
-# templates apply it that way, as weights = ifelse(status == 0, 1, WT). The data
-# here carry a weight that is NOT 1 on many censored rows, so that form and a
-# bare WT, the case weight hazard()'s `weights` would otherwise be, give
-# different weights and different fits, and each test can tell them apart.
+# of an event: production HAZARD 4.3.0 multiplies it into the event term and
+# counts every row's exposure once (TemporalHazard#840). The templates pass it as
+# hazard()'s event_weights. The data here carry a weight that is not 1 on events
+# and censored rows alike, so that model, the case weight, and the form fitted
+# through 1.7.8, weights = ifelse(status == 0, 1, WT), are three different fits,
+# and each test can tell them apart.
+
+# hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
+skip_no_event_weights <- function() {
+  skip_if_not_installed("TemporalHazard")
+  skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() takes event_weights")
+}
 
 # hazard_data() with a weight of 1, 2 or 3 by row, on event and censored rows alike.
 weight_data <- function() {
@@ -13,6 +19,7 @@ weight_data <- function() {
   d
 }
 
+# The event weights the templates pass: a censored row has no event term and carries 1.
 sas_form <- function(d) ifelse(d$dead == 0, 1, d$wt)
 
 # Run hz on from tbl-convergence through fig-fit, whose `.km` the log-scale figures reuse.
@@ -40,65 +47,117 @@ test_that(".sas_event_weights() weights an event by WEIGHT and a censored row by
   expect_null(hvtiRtemplates:::.sas_event_weights(d, "dead", NULL))
   # A WEIGHT that names no column stops, rather than read as NULL and fit unweighted.
   expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "severity"), "WEIGHT names severity")
-  # A censored row never reads its weight, so a missing one there is no error;
-  # an event row does, so one there stops.
-  d$wt[[2L]] <- NA
-  expect_identical(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt")[[2L]], 1)
-  d$wt[[1L]] <- NA
-  expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), "1 event row\\(s\\) have a missing")
-  d$wt[[1L]] <- -1
-  expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), "negative")
+  # PROC HAZARD deletes a row with a missing or negative WEIGHT whatever its
+  # status, so one on a censored row stops as one on an event row does.
+  for (row in 1:2) {
+    for (value in c(NA, -1, Inf)) {
+      bad <- d
+      bad$wt[[row]] <- value
+      expect_error(hvtiRtemplates:::.sas_event_weights(bad, "dead", "wt"), "^1 row\\(s\\) have a missing, negative")
+    }
+  }
 })
 
-test_that("hz fits WEIGHT as PROC HAZARD does, not as a case weight, and conserves the weighted events", {
+test_that("a weighted job stops on a hazard() that has no event_weights, rather than fit unweighted", {
+  old <- c("formula", "data", "weights", "...")
+  expect_error(hvtiRtemplates:::.check_event_weights_engine("wt", old), "needs TemporalHazard 1.4.3 or later")
+  expect_true(hvtiRtemplates:::.check_event_weights_engine(NULL, old))
+  expect_true(hvtiRtemplates:::.check_event_weights_engine("wt", c(old, "event_weights")))
+})
+
+test_that("hz fits WEIGHT as production PROC HAZARD does: weighted events over follow-up counted once", {
   skip_on_cran()
-  skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
+  skip_no_event_weights()
+  withr::local_package("TemporalHazard")
+  withr::local_package("hvtiRutilities")
+  data <- weight_data()
+  # A constant hazard has a closed form under each model, so this does not rest
+  # on hazard()'s own weighting: 4.3.0's is sum(w d) / sum(t).
+  one <- hz_fit_run("fit-deterministic", data = data,
+                    choices = list(WEIGHT = "wt", theta0 = NULL,
+                                   phases = list(constant = TemporalHazard::hzr_phase("constant"))))
+  rate <- exp(unname(coef(one$fit_det)[["constant.log_mu"]]))
+  w <- sas_form(data)
+  expect_equal(rate, sum(w * data$dead) / sum(data$iv_dead), tolerance = 1e-5)
+  # The form fitted through 1.7.8 weighted an event row's follow-up too, and a case weight every row's.
+  expect_gt(abs(rate / (sum(w * data$dead) / sum(w * data$iv_dead)) - 1), 0.02)
+  expect_gt(abs(rate / (sum(data$wt * data$dead) / sum(data$wt * data$iv_dead)) - 1), 0.02)
+})
+
+test_that("hz's reported fit, conservation and overlay weight the events and not the follow-up", {
+  skip_on_cran()
+  skip_no_event_weights()
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   data <- weight_data()
   # theta0 <- NULL: the default "curve" reads an unweighted Nelson-Aalen curve and refuses a weighted job (#832).
   env <- hz_fit_run("tbl-convergence", data = data, choices = list(WEIGHT = "wt", theta0 = NULL))
-  expect_identical(env$fit_det$data$weights, sas_form(data))
+  expect_identical(env$fit_det$data$event_weights, sas_form(data))
+  expect_null(env$wts)
   ctl <- list(conserve = TRUE, n_starts = 1, maxit = 2000)
-  fit_with <- function(w) {
+  fit_with <- function(w = NULL, ew = NULL) {
     suppressWarnings(TemporalHazard::hazard(survival::Surv(iv_dead, dead) ~ 1, data = data, weights = w,
-                                            dist = "multiphase", phases = env$phases, theta = env$theta0,
-                                            fit = TRUE, control = ctl))
+                                            event_weights = ew, dist = "multiphase", phases = env$phases,
+                                            theta = env$theta0, fit = TRUE, control = ctl))
   }
-  sas <- fit_with(sas_form(data))
+  sas <- fit_with(ew = sas_form(data))
   expect_equal(env$fit_det$fit$objective, sas$fit$objective, tolerance = 1e-8)
   expect_equal(unname(env$fit_det$fit$theta), unname(sas$fit$theta), tolerance = 1e-6)
-  # The weight reaches the likelihood, and the case weight is another model.
-  expect_gt(abs(env$fit_det$fit$objective - fit_with(NULL)$fit$objective), 1)
-  expect_gt(abs(env$fit_det$fit$objective - fit_with(data$wt)$fit$objective), 1)
+  # Not the unweighted fit, the case weight, or the form fitted through 1.7.8.
+  for (other in list(NULL, data$wt, sas_form(data))) {
+    expect_gt(abs(env$fit_det$fit$objective - fit_with(other)$fit$objective), 1)
+  }
 
-  # Both sides of Conservation of Events carry the weights: the observed count
-  # is the weighted events, and a conserved fit expects that many.
+  # Conservation of Events: the observed count is the weighted events, and the
+  # expected one is the cumulative hazard of every patient, each counted once.
   utils::capture.output(hazard_run("hz", "tbl-expected-events", env))
   observed <- env$expected_events$count[env$expected_events$quantity == "observed"]
   expected <- env$expected_events$count[env$expected_events$quantity == "expected, all phases"]
   expect_identical(observed, sum(data$wt[data$dead == 1]))
   expect_gt(observed, sum(data$dead) + 10)
+  expect_equal(expected, sum(predict(env$fit_det, type = "cumulative_hazard")), tolerance = 1e-8)
   expect_equal(expected / observed, 1, tolerance = 1e-3)
 
-  # The nonparametric overlays carry the same weights: the cumulative hazard the
-  # log-scale figures draw is the weighted Nelson-Aalen, sum(w dN) / sum(w Y).
   hz_overlay(env)
-  # The conservation table, too: the conserved fit's weighted expected events
-  # equal its weighted observed ones, so its excess is near zero.
   expect_true(env$conservation$applied[[1L]])
   expect_identical(env$conservation$events[[1L]], sum(data$wt[data$dead == 1]))
   expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3)
-  # From the rows the job read, which it reads back from the registered dataset.
+  # The overlay the figures draw is sum(w dN) / Y, with Y the patients at risk,
+  # from the rows the job read back from the registered dataset.
   rows <- env$d
   w <- sas_form(rows)
   tt <- sort(unique(rows$iv_dead[rows$dead == 1]))
-  na <- cumsum(vapply(tt, function(x) sum(w[rows$iv_dead == x & rows$dead == 1]) / sum(w[rows$iv_dead >= x]), 0))
+  na <- cumsum(vapply(tt, function(x) sum(w[rows$iv_dead == x & rows$dead == 1]) / sum(rows$iv_dead >= x), 0))
   at <- match(tt, env$.km$time)
   expect_false(anyNA(at))
   expect_equal(env$.km$cumhaz[at], na, tolerance = 1e-10)
-  plain <- survival::survfit(survival::Surv(iv_dead, dead) ~ 1, data = rows)
-  expect_gt(max(abs(env$.km$survival[-1L] / 100 - plain$surv)), 0.05)
+  expect_equal(env$.km$survival[at], 100 * exp(-na), tolerance = 1e-10)
+  # The running figures end where the table does.
+  utils::capture.output(suppressWarnings(hazard_run("hz", "fig-conservation", env)))
+  expect_equal(utils::tail(env$.running$observed, 1L), observed)
+  # The nomogram says its survival columns are not patient survival.
+  note <- utils::capture.output(hazard_run("hz", c("tbl-nomogram", "nomogram-note"), env))
+  expect_match(paste(note, collapse = "\n"), "not patient survival", fixed = TRUE)
+})
+
+test_that(".event_weighted_curve() is the Nelson-Aalen estimate with weighted events and patients at risk counted once", {
+  time <- c(2, 3, 3, 5, 7)
+  status <- c(1, 1, 0, 0, 1)
+  km <- survival::survfit(survival::Surv(time, status) ~ 1)
+  one <- hvtiRtemplates:::.event_weighted_curve(time, status, rep(1, 5))
+  # With every weight 1 it is the ordinary estimate and its variance.
+  expect_equal(one$time, c(0, km$time))
+  expect_equal(one$cumhaz, c(0, km$cumhaz))
+  expect_equal(one$lower, 100 * exp(-(one$cumhaz + c(0, km$std.chaz))))
+  # By hand: 4 at risk of 5 entered; an event of value 2 at t = 2, of 3 at t = 3, of 1 at t = 7.
+  two <- hvtiRtemplates:::.event_weighted_curve(time, status, c(2, 3, 1, 1, 1))
+  expect_equal(two$cumhaz, c(0, cumsum(c(2 / 5, 3 / 4, 0, 1 / 1))))
+  expect_equal(two$lower[[3L]], 100 * exp(-(2 / 5 + 3 / 4 + sqrt(4 / 25 + 9 / 16))))
+  # Start/stop rows are at risk only after they start.
+  start <- c(0, 0, 2, 0, 3)
+  seg <- survival::survfit(survival::Surv(start, time, status) ~ 1)
+  got <- hvtiRtemplates:::.event_weighted_curve(time, status, rep(1, 5), start = start)
+  expect_equal(got$cumhaz, c(0, seg$cumhaz))
 })
 
 test_that("hz with no WEIGHT fits unit weights, as before", {
@@ -110,6 +169,8 @@ test_that("hz with no WEIGHT fits unit weights, as before", {
   env <- hz_fit_run("tbl-convergence", data = data)
   expect_null(env$WEIGHT)
   expect_null(env$wts)
+  expect_null(env$ews)
+  expect_identical(env$fit_det$spec$objective, "likelihood")
   expect_true(is.null(env$fit_det$data$weights) || all(env$fit_det$data$weights == 1))
   # The overlay is the unweighted Kaplan-Meier estimate and its band, as before.
   hz_overlay(env)
@@ -120,6 +181,7 @@ test_that("hz with no WEIGHT fits unit weights, as before", {
 
 test_that("WEIGHT travels in hz's selection, and hm and its runner weight the events as hz did", {
   skip_hm_runner()
+  skip_no_event_weights()
   data <- weight_data()
   e <- hm_runner_estate(data = data, choices = list(WEIGHT = "wt", theta0 = NULL))
   saved <- readRDS(hazard_set_path(e$root, "hz.rds"))
@@ -133,16 +195,57 @@ test_that("WEIGHT travels in hz's selection, and hm and its runner weight the ev
     hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit"), env)
   }))
   expect_identical(env$WEIGHT, "wt")
-  expect_identical(env$stage1$data$weights, sas_form(data))
-  expect_identical(env$stage2$data$weights, sas_form(data))
+  expect_identical(env$stage1$data$event_weights, sas_form(data))
+  expect_identical(env$stage2$data$event_weights, sas_form(data))
 
   # The runner screens the same weighted model, its base and the model it ends on.
   run <- hm_run_runner(e$root)
   expect_identical(run$weight_col, "wt")
-  expect_identical(run$fit_env$base$data$weights, sas_form(data))
+  expect_identical(run$fit_env$base$data$event_weights, sas_form(data))
   # hzr_stepwise() returns the final fit itself. It stepped, so this is a refit's.
   expect_gt(nrow(run$fit_env$sw$steps), 0L)
-  expect_identical(run$fit_env$sw$data$weights, sas_form(data))
+  expect_identical(run$fit_env$sw$data$event_weights, sas_form(data))
+
+  # An hz.rds from 1.7.8 or earlier carries no event weights: its shapes are
+  # another model's, so hm and the runners stop rather than build on it.
+  old <- saved
+  old$deterministic$data$event_weights <- NULL
+  saveRDS(old, hazard_set_path(e$root, "hz.rds"))
+  expect_error(hazard_run("hm", c("set", "edit-study-choices", "read-upstream", "tbl-data"), new.env(parent = globalenv())),
+               "hvtiRtemplates 1.7.8 or earlier")
+  for (prefix in c("hm", "bh")) {
+    expect_error(hm_run_runner(e$root, hm_runner_settings(), prefix = prefix), "hvtiRtemplates 1.7.8 or earlier")
+  }
+})
+
+test_that(".hz_response() still hands a runner copied before 1.7.9 its weights by the old name", {
+  d <- weight_data()
+  resp <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425, "wt")
+  expect_identical(resp$event_weights, sas_form(d))
+  expect_identical(resp[["weights"]], resp$event_weights)
+  expect_identical(resp$objective, "sas")
+  plain <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425)
+  expect_null(plain$event_weights)
+  expect_identical(plain$objective, "likelihood")
+})
+
+test_that(".hm_pooled_deciles() weights the observed events as hzr_deciles() does", {
+  skip_on_cran()
+  skip_no_event_weights()
+  withr::local_package("TemporalHazard")
+  d <- weight_data()
+  fit <- suppressWarnings(TemporalHazard::hazard(
+    survival::Surv(iv_dead, dead) ~ 1, data = d, event_weights = sas_form(d), dist = "multiphase",
+    phases = list(constant = TemporalHazard::hzr_phase("constant", formula = ~ age)), fit = TRUE,
+    control = list(n_starts = 1)
+  ))
+  one <- TemporalHazard::hzr_deciles(fit, time = 1, groups = 10)
+  # A pool of one fit is that fit.
+  pooled <- hvtiRtemplates:::.hm_pooled_deciles(list(fit), time = 1, groups = 10)
+  for (col in c("n", "events", "expected", "chi_sq", "p_value")) {
+    expect_equal(pooled[[col]], one[[col]], tolerance = 1e-8, info = col)
+  }
+  expect_equal(attr(pooled, "overall")$chi_sq, attr(one, "overall")$chi_sq, tolerance = 1e-8)
 })
 
 test_that("hp stops on a weighted hz fit by its weight, not as rows that differ from ac's", {
@@ -172,6 +275,7 @@ test_that("hz's conservation table counts start/stop rows from their start, weig
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
+  skip_no_event_weights()
   data <- start_stop_data()  # nolint: object_usage_linter.
   data$wt <- rep_len(c(1, 2, 3), nrow(data))
   expect_gt(sum(data$iv_start > 0), 50L)
@@ -183,12 +287,12 @@ test_that("hz's conservation table counts start/stop rows from their start, weig
     w <- if (weighted) sas_form(rows) else rep(1, nrow(rows))
     expect_true(env$conservation$applied[[1L]], info = weighted)
     expect_equal(env$conservation$events[[1L]], sum(w * rows$dead), info = weighted)
-    # Conserved over the time at risk: each row adds w * (H(stop) - H(start)), so
+    # Conserved over the time at risk: each row adds H(stop) - H(start), once whatever its WEIGHT, so
     # the excess is near zero. Counting H(stop) alone would add every row's
     # hazard before its start.
     expect_lt(abs(env$conservation$excess[[1L]]) / env$conservation$events[[1L]], 1e-3, label = weighted)
     h <- function(t) unname(predict(env$fit_det, newdata = data.frame(time = t), type = "cumulative_hazard"))
-    expect_gt(sum(w * h(rows$iv_dead)) - env$conservation$events[[1L]], 1)
+    expect_gt(sum(h(rows$iv_dead)) - env$conservation$events[[1L]], 1)
   }
 })
 
@@ -229,6 +333,7 @@ test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weigh
   skip_if_not_installed("TemporalHazard", minimum_version = "1.3.2")
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
+  skip_no_event_weights()
   data <- weight_data()
   zero <- which(data$dead == 1 & data$wt == 3)[1:3]
   data$iv_dead[zero] <- 0
@@ -239,8 +344,10 @@ test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weigh
   expect_length(at, 3L)
   # The three are interval rows, each weighted 3, not 1.
   expect_identical(env$fit_det$data$status[at], rep(2, 3L))
-  expect_identical(env$fit_det$data$weights[at], rep(3, 3L))
-  expect_identical(env$fit_det$data$weights, sas_form(rows))
+  expect_identical(env$fit_det$data$event_weights[at], rep(3, 3L))
+  expect_identical(env$fit_det$data$event_weights, sas_form(rows))
+  # hazard() takes an event weight on an interval row only under PROC HAZARD's own objective.
+  expect_identical(env$fit_det$spec$objective, "sas")
   # Conservation counts them at their upper bound, with their weight, on both sides.
   expect_true(env$conservation$applied[[1L]])
   expect_identical(env$conservation$events[[1L]], sum(sas_form(rows) * rows$dead))
@@ -272,7 +379,8 @@ test_that("hz fits CASE_WEIGHT on every row, as the SAS EVENT=dead_wt RCENSOR=ce
                                             fit = TRUE, control = ctl))
   }
   expect_equal(env$fit_det$fit$objective, fit_with(data$wt)$fit$objective, tolerance = 1e-8)
-  # Not the SAS WEIGHT form, which leaves a censored row at 1.
+  expect_null(env$ews)
+  # Not the form that leaves a censored row at 1.
   expect_gt(abs(env$fit_det$fit$objective - fit_with(sas_form(data))$fit$objective), 1)
   # The overlay is the case-weighted Kaplan-Meier estimate.
   hz_overlay(env)

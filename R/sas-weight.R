@@ -1,18 +1,17 @@
-# PROC HAZARD's WEIGHT statement, as hazard()'s `weights`. The two are not the
-# same thing. hazard()'s `weights` is a case weight: it multiplies every row's
-# log-likelihood contribution, censored rows included. PROC HAZARD's WEIGHT is
-# the value of an event, such as its severity: setlik.c multiplies it into the
-# event and interval rows only (c1c2c3 = c1w + c2 + c3w), so a right-censored
-# row counts 1 whatever its WEIGHT. Passing the WEIGHT variable straight to
-# `weights` fits a different model whenever it is not 1 on a censored row, and
-# drops a censored row whose WEIGHT is 0.
+# PROC HAZARD's WEIGHT statement, as hazard()'s `event_weights`. WEIGHT is the
+# value of an event, such as its severity: production HAZARD (C-Version 4.3.0)
+# multiplies it into a row's event term and leaves the row's exposure counted
+# once, c1 * w * log h - (c1 + c2 + c3) * H. It is not a case weight, hazard()'s
+# `weights`, which multiplies the exposure too. Passing the vector below as
+# `weights`, as these templates did through 1.7.8, fits the HAZARD 4.4.x source
+# builds' likelihood instead (TemporalHazard#840).
 #
 # `data` holds the columns named by `event`, the EVENT variable, and `weight`,
-# the WEIGHT variable. An event row's weight is its WEIGHT times its EVENT
-# count, as TemporalHazard::hzr_translate_sas() writes it; a row with no event,
-# or no recorded event, weighs 1. A NULL `weight` is no WEIGHT statement: NULL
-# back, so hazard() fits unit weights exactly as it did without one. A named
-# column that is absent stops, rather than read as NULL and fit unweighted.
+# the WEIGHT variable. An event row carries its WEIGHT, times its EVENT count,
+# which is 1 in these templates; a row with no event has no event term and
+# carries 1. A NULL `weight` is no WEIGHT statement: NULL back, so hazard() fits
+# unweighted events. A named column that is absent stops, rather than read as
+# NULL and fit unweighted.
 .sas_event_weights <- function(data, event, weight) {
   if (is.null(weight)) return(NULL)
   if (!is.character(weight) || length(weight) != 1L || is.na(weight) || !weight %in% names(data)) {
@@ -23,14 +22,61 @@
   num <- function(x) suppressWarnings(as.numeric(if (is.factor(x)) as.character(x) else x))
   ev <- num(data[[event]])
   wt <- num(data[[weight]])
-  scored <- !is.na(ev) & ev != 0
-  # Only an event row reads its weight, so only there must it be a weight.
-  bad <- scored & !(is.finite(wt) & wt >= 0)
+  # Every row, censored ones too: readwt.c deletes a row whose WEIGHT is missing
+  # or negative whatever its status, so keeping one here would fit other rows.
+  bad <- !(is.finite(wt) & wt >= 0)
   if (any(bad)) {
-    stop(sum(bad), " event row(s) have a missing, negative or infinite ", weight, ", which PROC HAZARD would ",
-         "multiply into the likelihood. Correct them in the data, or exclude the rows.", call. = FALSE)
+    stop(sum(bad), " row(s) have a missing, negative or infinite ", weight, ". PROC HAZARD deletes a row whose WEIGHT ",
+         "is missing or negative, censored rows too. Correct them in the data, or exclude the rows with WHERE.",
+         call. = FALSE)
   }
-  ifelse(scored, ev * wt, 1)
+  ifelse(!is.na(ev) & ev != 0, ev * wt, 1)
+}
+
+# hazard() takes `event_weights` from TemporalHazard 1.4.3 on. An earlier one
+# swallows the argument in its `...` and fits the job unweighted, with no error,
+# so a weighted job stops here instead. The argument is looked for, not the
+# version, since a development build carries it under an earlier number.
+.check_event_weights_engine <- function(weight, args = names(formals(TemporalHazard::hazard))) {
+  if (!is.null(weight) && !"event_weights" %in% args) {
+    stop("WEIGHT (\"", weight, "\") needs TemporalHazard 1.4.3 or later, whose hazard() takes event_weights; ",
+         utils::packageVersion("TemporalHazard"), " is installed and would fit the job unweighted. ",
+         "Update TemporalHazard, then rerun.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# A job that builds on a weighted hz fit stops when that fit carries no event
+# weights: hz.rds was then written by an hz job from hvtiRtemplates 1.7.8 or
+# earlier, which weighted each event row's exposure too, and the shapes this job
+# would hold are another model's.
+.check_weighted_hz <- function(fit, weight) {
+  if (!is.null(weight) && is.null(fit$data$event_weights)) {
+    stop("hz.rds was fitted with WEIGHT (\"", weight, "\") as a case weight on its event rows, which is not how ",
+         "production PROC HAZARD applies it. An hz job from hvtiRtemplates 1.7.8 or earlier did that. Update the hz ",
+         "job to the current template, rerun it, then rerun this one.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# The nonparametric curve a WEIGHT fit is drawn over: the Nelson-Aalen estimate
+# of event value per patient at risk, sum(w dN) / Y, with each patient at risk
+# counted once, as the fit counts them. survival::survfit()'s `weights` would
+# weight the patients at risk too. Its variance is sum(w^2 dN) / Y^2, and the
+# limits are one standard error either side, 68%. `survival` is 100 * exp(-H),
+# the scale the fit is drawn on; with WEIGHT it is not a patient's survival.
+# One row per distinct time, after a row for time zero. `start` is each row's
+# entry, NULL for zero.
+.event_weighted_curve <- function(time, status, event_weights, start = NULL) {
+  at <- sort(unique(time))
+  before <- function(x) findInterval(at, sort(x), left.open = TRUE)
+  # At risk at t: entered before t, and not yet ended before it.
+  y <- (if (is.null(start)) length(time) else before(start)) - before(time)
+  by_time <- function(x) as.vector(rowsum(x, match(time, at)))
+  h <- cumsum(by_time(event_weights * status) / y)
+  se <- sqrt(cumsum(by_time(event_weights^2 * status) / y^2))
+  data.frame(time = c(0, at), survival = 100 * c(1, exp(-h)), lower = 100 * c(1, exp(-(h + se))),
+             upper = 100 * c(1, exp(-pmax(h - se, 0))), cumhaz = c(0, h))
 }
 
 # A job that predicts from hm's model stops when that model is weighted. Under
