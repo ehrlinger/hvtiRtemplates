@@ -61,7 +61,7 @@ test_that(".hz_read_weights() reads each shape the translator writes, and nothin
   expect_identical(read(quote(ifelse(DEAD > 0, DEAD, RC)), quote(ifelse(DEAD > 0, WT, 1)))$rcensor, TRUE)
   # An `event_weights` of another shape, or beside a WEIGHT already folded into `weights`, is not read as no WEIGHT.
   for (ew in list(quote(WT), quote(ifelse(OTHER > 0, WT, 1)), quote(ifelse(DEAD > 0, WT, 0)),
-                  quote(ifelse(DEAD > 0, WT * 2, 1)))) {
+                  quote(ifelse(DEAD > 0, WT * 2, 1)), quote(ifelse(DEAD > 0, WT, 1, 2)))) {
     expect_null(read(quote(ifelse(DEAD > 0, DEAD, 1)), ew)$event, info = paste(deparse(ew), collapse = ""))
   }
   expect_null(read(quote(ifelse(DEAD > 0, DEAD * WT, 1)), quote(ifelse(DEAD > 0, WT, 1)))$event)
@@ -305,8 +305,9 @@ test_that("hz refuses a %repeat job and keeps the translator's quoted step out o
 test_that("hz carries WEIGHT into the template's WEIGHT, and writes NULL for a job without one", {
   skip_if_not_installed("TemporalHazard", "1.3.1")
   sas <- function(stmt) c("proc hazard data=built;", paste(" time iv_dead; event dead;", stmt), " parms muc=0.002;", "run;")
-  # The translator writes weights = ifelse(DEAD > 0, DEAD * WT, 1): two variables,
-  # which an earlier converter reported as "time or event could not be read".
+  # The translator writes WEIGHT folded into weights, ifelse(DEAD > 0, DEAD * WT, 1), or since TemporalHazard#840 as
+  # event_weights = ifelse(DEAD > 0, WT, 1), and this test runs whichever form the installed translator writes. The
+  # folded form's two variables were once reported by an earlier converter as "time or event could not be read".
   out <- hz_migrate(sas("weight wt;"), name = "hz.weight.sas", edit_built = function(d) {
     d$wt <- 2
     d
