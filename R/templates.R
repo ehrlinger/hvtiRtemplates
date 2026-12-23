@@ -206,8 +206,8 @@ print.hvti_template_list <- function(x, ...) {
 #' @param qualifier Job type within the prefix, e.g. `"trends"` for
 #'   `dc`. Without it, a prefix's unqualified template is its standard job:
 #'   `"ac"` is the full `ac`, and `"ac.short"` the short one. A prefix with
-#'   only qualified templates needs it, and omitting it there is an error
-#'   naming the choices.
+#'   several templates, all qualified, needs it, and omitting it there is an
+#'   error naming the choices.
 #' @return The full path, as `character(1)`. A template the catalog
 #'   marks deprecated still resolves, with a warning naming its replacement.
 #'   A template's name before a rename, such as `dp.trends`, now

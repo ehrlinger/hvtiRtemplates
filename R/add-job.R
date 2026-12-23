@@ -93,8 +93,8 @@
 #' @param qualifier Job type within the prefix, e.g. `"trends"` for
 #'   `dc`. Without it, a prefix's unqualified template is its standard job:
 #'   `"ac"` is the full `ac`, and `"ac.short"` the short one. A prefix with
-#'   only qualified templates needs it, and omitting it there is an error
-#'   naming the choices.
+#'   several templates, all qualified, needs it, and omitting it there is an
+#'   error naming the choices.
 #'   Restricted to `[A-Za-z0-9_]+`, because `.` separates the
 #'   filename's fields.
 #' @param prefix Job type: one of the prefixes reported by

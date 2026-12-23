@@ -41,7 +41,9 @@ template, such as \code{"ac"}, means that template: the second field is then
 the job's variable.}
 
 \item{qualifier}{Template qualifier, such as \code{"tables"}. Read from the
-SAS filename when \code{NULL}. When given without \code{prefix}, the
+SAS filename when \code{NULL}, except under a prefix with an unqualified
+template, as \code{prefix} says: \code{"ac.short.dead.sas"} is read as a full
+\code{ac} job. When given without \code{prefix}, the
 prefix is read from the filename and this qualifier is used. Filename
 fields must match \verb{[A-Za-z0-9_]+}.}
 

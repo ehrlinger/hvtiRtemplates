@@ -123,7 +123,7 @@ while the numbers at risk still count patients, and the strata are not tested, s
 
 `ac.short` is the same life table with the code in view: `survfit()` written out, the cumulative-hazard views, a log-rank
 test and one figure. It saves the same `ac.rds`, so `hz`, `hm` and `hp` follow either job, and a set needs only one. The
-full `ac` adds case weights, joined data, several strata at once and a Methods paragraph.
+full `ac` adds case weights, analysis sets, joined data, several strata at once and a Methods paragraph.
 
 | Section | What it shows | What to look for |
 |---|---|---|

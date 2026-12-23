@@ -106,7 +106,8 @@ add_job("hs", subject = "death", type = "hz", qualifier = "setup")
 ```
 
 `add_job("ac.short", subject = "death", type = "hz")` starts the chain from the short life table job instead; a set
-needs only one of the two. When it has both, the full `ac` saves `ac.rds`.
+needs only one of the two. When it has both, the full `ac` saves `ac.rds`. Use the full `ac` when `hz` reads an
+`ANALYSIS_SET` or joined data: `ac.short` has neither setting, and `hp` stops when the two jobs read different data.
 
 A second endpoint is a second chain: `add_job("hz", subject = "reop", type = "hz")` and the rest.
 A second method on the same endpoint, a random survival forest say, takes a different type, so

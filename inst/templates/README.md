@@ -516,6 +516,7 @@ as on a Mac without XQuartz.
 | template | figure names |
 |---|---|
 | ac | `ac-survival`, and `ac-survival-<stratum variable>` for each variable in `STRATA` |
+| ac-short | `km-<GROUP>`, a PNG and a PDF saved by the job's own `ggsave()`, so `SAVE_FIGURES`, `FIGURES` and the TIFF option do not apply |
 | dc-gfup | `dc-gfup-<panel>`, and `dc-gfup-<panel>-by-group` when `GROUP` is set |
 | dc-stddiff | `dc-stddiff-balance-page-<NN>` |
 | dc-tables | `dc-tables-correlation-matrix` (in `descriptive/`) |

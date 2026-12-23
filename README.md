@@ -194,9 +194,9 @@ are `ac`, `cm`, `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`, `rfs`, `rhf`, `rm`, 
 column is `NA` for an unqualified template. A prefix may hold one unqualified
 template beside its qualified ones, its standard job, which naming no qualifier
 selects: `add_job("ac", ...)` is the full `ac` and `add_job("ac.short", ...)` the
-short one. Where every template of a prefix is qualified, naming no qualifier is
-an error listing the choices, never a silent pick of the first. A prefix can be
-qualified with one template shipped, as `lp.mirror` is.
+short one. Where a prefix carries several templates, all of them qualified,
+naming no qualifier is an error listing the choices, never a silent pick of the
+first. A prefix with one qualified template needs none: `lp` is `lp.mirror`.
 
 ## Migrate a legacy job
 
