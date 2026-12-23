@@ -238,6 +238,7 @@ test_that("hz's default theta0 <- \"curve\" seeds the fit from the reading and r
 
 test_that("theta0 <- \"curve\" falls back to the neutral start, with a warning, for a weighted job", {
   skip_on_cran()
+  skip_no_event_weights()
   withr::local_package("TemporalHazard")
   withr::local_package("hvtiRutilities")
   env <- hz_fit_run("start-curve-read", choices = list(WEIGHT = "dead"))

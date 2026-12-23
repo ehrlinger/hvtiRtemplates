@@ -152,7 +152,8 @@ invisible(hvtiRtemplates:::.missing_cases(d, START = start_col, TIME = time_col,
 # Only the model's columns are resampled, so the patient identifier never
 # reaches the screen.
 dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)
-resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col)
+resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col,
+                                      fitted_as = "event")
 # Several rows per patient is start/stop data, one row per patient segment. The
 # screen then resamples patients, keeping each one's segments together, as SAS
 # %HAZBOOT _TVC=1 _IDVAR= does; with one row per patient it resamples rows.

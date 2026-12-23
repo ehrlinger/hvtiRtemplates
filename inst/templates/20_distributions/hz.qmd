@@ -764,7 +764,7 @@ if (!is.null(WEIGHT) && !is.null(CASE_WEIGHT)) {
        call. = FALSE)
 }
 hvtiRtemplates:::.check_event_weights_engine(WEIGHT)
-ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT, fitted_as = "event")
 wts <- if (!is.null(CASE_WEIGHT)) hvtiRtemplates:::.case_weights(d, CASE_WEIGHT)
 .objective <- if (is.null(ews)) "likelihood" else "sas"
 ```
@@ -920,11 +920,10 @@ if (!is.null(start_reading)) {
 
 ```{r}
 #| label: guard
-# The objective is a log-likelihood. A positive one is impossible: it signals a
-# response that was mis-specified rather than a fit. Assert it, instead of
-# reporting a plateau as a result. With WEIGHT the objective is not a
-# log-likelihood: heavy early events can carry it above zero, so there it need
-# only be finite.
+# The objective is a log-likelihood, and on follow-up in years a positive one
+# signals a response that was mis-specified rather than a fit. Assert it, instead
+# of reporting a plateau as a result. With WEIGHT heavy early events can carry it
+# above zero in a sound fit, so there it need only be finite.
 check_fit <- function(f, label) {
   o <- f$fit$objective
   if (!is.finite(o) || (is.null(ews) && o > 0)) {
@@ -1725,6 +1724,13 @@ Two tables, in the order and layout of PROC HAZARD's listing. The Parameter
 Estimate Summary tests each estimated parameter on the scale it is fitted on;
 Estimates for Model Parameters then gives every parameter on its natural scale,
 the value the model uses.
+
+```{r}
+#| label: event-weights-note
+#| results: asis
+# unnumbered: a callout, shown only with WEIGHT
+cat(hvtiRtemplates:::.event_weights_note(WEIGHT))
+```
 
 ```{r}
 #| label: estimates

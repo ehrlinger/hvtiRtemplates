@@ -6,12 +6,6 @@
 # through 1.7.8, weights = ifelse(status == 0, 1, WT), are three different fits,
 # and each test can tell them apart.
 
-# hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
-skip_no_event_weights <- function() {
-  testthat::skip_if_not_installed("TemporalHazard")
-  testthat::skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
-}
-
 # hazard_data() with a weight of 1, 2 or 3 by row, on event and censored rows alike.
 weight_data <- function() {
   d <- hazard_data()  # nolint: object_usage_linter.
@@ -38,7 +32,7 @@ test_that("the data can tell the SAS form from a case weight", {
 
 test_that(".sas_event_weights() weights an event by WEIGHT and a censored row by 1", {
   d <- data.frame(dead = c(1, 0, 0, 1, 2, NA), wt = c(2, 3, 0, 0.5, 4, 7))
-  w <- hvtiRtemplates:::.sas_event_weights(d, "dead", "wt")
+  w <- hvtiRtemplates:::.sas_event_weights(d, "dead", "wt", "event")
   # An event weighs WEIGHT times its count; a censored or unrecorded row weighs 1.
   expect_identical(w, c(2, 1, 1, 0.5, 8, 1))
   # Not the case weight: the censored rows' WEIGHT (3 and 0) is not used.
@@ -46,14 +40,14 @@ test_that(".sas_event_weights() weights an event by WEIGHT and a censored row by
   # No WEIGHT statement: NULL, which hazard() reads as unit weights.
   expect_null(hvtiRtemplates:::.sas_event_weights(d, "dead", NULL))
   # A WEIGHT that names no column stops, rather than read as NULL and fit unweighted.
-  expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "severity"), "WEIGHT names severity")
+  expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "severity", "event"), "WEIGHT names severity")
   # PROC HAZARD deletes a row with a missing or negative WEIGHT whatever its
   # status, so one on a censored row stops as one on an event row does.
   for (row in 1:2) {
     for (value in c(NA, -1, Inf)) {
       bad <- d
       bad$wt[[row]] <- value
-      expect_error(hvtiRtemplates:::.sas_event_weights(bad, "dead", "wt"), "^1 row\\(s\\) have a missing, negative")
+      expect_error(hvtiRtemplates:::.sas_event_weights(bad, "dead", "wt", "event"), "^1 row\\(s\\) have a missing, negative")
     }
   }
 })
@@ -217,15 +211,86 @@ test_that("WEIGHT travels in hz's selection, and hm and its runner weight the ev
   }
 })
 
-test_that(".hz_response() still hands a runner copied before 1.7.9 its weights by the old name", {
+test_that("a weighted job or runner copied before 1.7.9 stops, rather than pass event weights as case weights", {
   d <- weight_data()
-  resp <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425, "wt")
-  expect_identical(resp$event_weights, sas_form(d))
-  expect_identical(resp[["weights"]], resp$event_weights)
-  expect_identical(resp$objective, "sas")
-  plain <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425)
+  # Their calls, as 1.7.8's templates and runners write them.
+  expect_error(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), "upgrade_job", fixed = TRUE)
+  expect_error(hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425, "wt"), "upgrade_job", fixed = TRUE)
+  # An unweighted one runs as before.
+  expect_null(hvtiRtemplates:::.sas_event_weights(d, "dead", NULL))
+  plain <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425, NULL)
   expect_null(plain$event_weights)
   expect_identical(plain$objective, "likelihood")
+  resp <- hvtiRtemplates:::.hz_response(d, NULL, "iv_dead", "dead", 1 / 365.2425, "wt", fitted_as = "event")
+  expect_identical(resp$event_weights, sas_form(d))
+  expect_identical(resp$objective, "sas")
+})
+
+test_that("every hazard() call in hz, hm and their runners passes the event weights and the objective", {
+  # A fit that lost either would be another model, and most of these calls are
+  # sensitivity fits whose numbers nothing else here reads.
+  calls <- function(x) {
+    if (!is.call(x) && !is.expression(x)) return(list())
+    own <- if (is.call(x) && identical(x[[1L]], quote(hazard))) list(x)
+    c(own, unlist(lapply(as.list(x), function(e) if (missing(e)) list() else calls(e)), recursive = FALSE))
+  }
+  code <- function(file) {
+    if (!grepl("[.]qmd$", file)) return(parse(file, keep.source = FALSE))
+    out <- withr::local_tempfile(fileext = ".R")
+    knitr::purl(file, out, documentation = 0L, quiet = TRUE)
+    parse(out, keep.source = FALSE)
+  }
+  runner <- function(name) system.file("runners", name, package = "hvtiRtemplates", mustWork = TRUE)
+  files <- c(hz = hazard_template("hz"), hm = hazard_template("hm"),
+             hm_runner = runner("hm-runner.R"), bh_runner = runner("bh-runner.R"))
+  found <- lapply(files, function(f) calls(code(f)))
+  expect_identical(lengths(found), c(hz = 6L, hm = 3L, hm_runner = 1L, bh_runner = 1L))
+  for (nm in names(found)) {
+    for (one in found[[nm]]) {
+      expect_identical(one$event_weights, quote(ews), info = nm)
+      expect_true(as.character(one$objective) %in% c("objective", ".objective"), info = nm)
+    }
+  }
+})
+
+test_that("hm and both runners fit a weighted event at time zero as hz did, and hm refuses a stale screen", {
+  skip_hm_runner()
+  skip_no_event_weights()
+  data <- weight_data()
+  data$iv_dead[which(data$dead == 1 & data$wt == 3)[1:3]] <- 0
+  e <- suppressWarnings(hm_runner_estate(data = data, choices = list(WEIGHT = "wt", theta0 = NULL)))
+  env <- globalenv()
+  suppressWarnings(utils::capture.output({
+    hazard_run("hm", c("set", "edit-study-choices"), env)
+    env$COVARIATES <- list(early = "x1", late = "x1")
+    hazard_run("hm", c("read-upstream", "tbl-data", "tbl-cohort", "tbl-audit", "tbl-phases", "edit-fit"), env)
+  }))
+  expect_identical(sum(env$stage1$data$status == 2), 3L)
+  run <- suppressWarnings(hm_run_runner(e$root, hm_runner_settings()))
+  boot <- suppressWarnings(hm_run_runner(e$root, list(FINISHED = TRUE, N_BOOT = 2L), prefix = "bh"))
+  for (fit in list(env$stage1, env$stage2, run$fit_env$base, boot$fit_env$base)) {
+    expect_identical(fit$data$event_weights, sas_form(data))
+    expect_identical(fit$spec$objective, "sas")
+  }
+  # hz ran again after the screen: hm must not print that screen beside its fit.
+  record <- env$.hz_read$record
+  record$sha256 <- "another"
+  lineage <- attr(readRDS(hazard_set_path(e$root, "hm-selection.rds")), "hvti_provenance")
+  expect_true(hvtiRtemplates:::.check_selection_hz(lineage, env$.hz_read$record, then = "this job"))
+  expect_error(hvtiRtemplates:::.check_selection_hz(lineage, record, then = "this job"), "then this job")
+  expect_length(grep(".check_selection_hz(.selection_read$lineage, .hz_read$record", readLines(hazard_template("hm")),
+                     fixed = TRUE), 1L)
+})
+
+test_that("the note above the estimates says what WEIGHT changes, and is empty without one", {
+  expect_identical(hvtiRtemplates:::.event_weights_note(NULL), "")
+  note <- hvtiRtemplates:::.event_weights_note("wt")
+  for (says in c("Standard errors, limits and p-values", "not numbers of patients", "not a patient's survival")) {
+    expect_match(note, says, fixed = TRUE)
+  }
+  for (prefix in c("hz", "hm")) {
+    expect_length(grep("cat(hvtiRtemplates:::.event_weights_note(WEIGHT))", readLines(hazard_template(prefix)), fixed = TRUE), 1L)
+  }
 })
 
 test_that(".hm_pooled_deciles() weights the observed events as hzr_deciles() does", {
@@ -324,7 +389,7 @@ test_that("hs stops on a weighted hm model by its weight", {
 test_that(".sas_event_weights() reads a factor WEIGHT by its labels, not its level codes", {
   d <- data.frame(dead = c(1, 1, 0), wt = factor(c("10", "2", "5")))
   # Level codes would be 1 and 2 ("10" sorts before "2"); the labels are 10 and 2.
-  expect_identical(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt"), c(10, 2, 1))
+  expect_identical(hvtiRtemplates:::.sas_event_weights(d, "dead", "wt", "event"), c(10, 2, 1))
 })
 
 test_that("an event at time zero keeps its WEIGHT on (0, one day], and the weighted fit conserves it", {

@@ -555,3 +555,9 @@ pool_run <- function(root, data, imputed, stage = "stage1", .local_envir = paren
   }))
   list(env = env, out = out)
 }
+
+# hazard() has no event_weights before TemporalHazard 1.4.3, and the templates stop there.
+skip_no_event_weights <- function() {
+  testthat::skip_if_not_installed("TemporalHazard")
+  testthat::skip_if_not("event_weights" %in% names(formals(TemporalHazard::hazard)), "hazard() has no event_weights")
+}

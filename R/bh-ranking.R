@@ -82,14 +82,15 @@
 # hm-selection.rds, whose candidates the bh runner screens, must come from the
 # hz.rds the runner reads: hm's selection runner records that read among its
 # artifacts. Candidates chosen against an earlier hz fit name another fit's
-# phases, or its rows, and a screen on them ranks nothing hm fits.
-.check_selection_hz <- function(sel_lineage, hz_record) {
+# phases, or its rows, and a screen on them ranks nothing hm fits. hm checks it
+# too, before it prints the screen beside its own fit; `then` is the job to rerun.
+.check_selection_hz <- function(sel_lineage, hz_record, then = "this runner") {
   same <- vapply(sel_lineage$artifacts, function(a) {
     identical(a$path, hz_record$path) && identical(a$sha256, hz_record$sha256)
   }, logical(1L))
   if (!any(same)) {
     stop("hm-selection.rds was not screened on this hz.rds: hz ran again after hm's selection runner, or the ",
-         "selection runner read another set. Run hm's selection runner again, then this runner.", call. = FALSE)
+         "selection runner read another set. Run hm's selection runner again, then ", then, ".", call. = FALSE)
   }
   invisible(TRUE)
 }

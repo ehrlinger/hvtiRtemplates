@@ -336,7 +336,7 @@
                                     c("# The SAS job has no WEIGHT statement.", "WEIGHT <- NULL")
                                   } else {
                                     c("# Migrated from the SAS job's WEIGHT statement, applied as PROC HAZARD applies it:",
-                                      "# an event row weighs its WEIGHT, and a censored row weighs 1.",
+                                      "# it multiplies the event, and each patient's follow-up counts once.",
                                       paste0("WEIGHT <- ", quote_r(resp_vars$weight)))
                                   })
     if (is.name(args$time_lower)) {

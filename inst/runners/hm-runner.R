@@ -170,7 +170,8 @@ invisible(hvtiRtemplates:::.missing_cases(d, START = start_col, TIME = time_col,
                                           action = "stop"))
 # Only the model's columns, so the patient identifier never reaches the screen.
 dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)
-resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col)
+resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col,
+                                      fitted_as = "event")
 
 # ---- the screen ------------------------------------------------------------------
 # The base model is hz's, shapes held at hz's estimates, with FORCE_IN in each

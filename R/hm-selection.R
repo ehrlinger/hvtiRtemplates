@@ -39,10 +39,9 @@
 # `event_weights` is WEIGHT as hz applied it (.sas_event_weights()), NULL without
 # one. hazard() takes event weights on an interval row only under `objective`
 # "sas", PROC HAZARD's own term for one; without an interval row the two
-# objectives are the same. `weights` is the same vector under the name a runner
-# copied into a study before 1.7.9 reads: without it that runner would screen
-# unweighted and say nothing.
-.hz_response <- function(dd, start, time, event, one_day, weight = NULL) {
+# objectives are the same. `fitted_as` is .sas_event_weights()'s: a runner copied
+# into a study before 1.7.9 does not pass it, and stops there when weighted.
+.hz_response <- function(dd, start, time, event, one_day, weight = NULL, fitted_as = NULL) {
   form <- stats::as.formula(paste0("Surv(", paste(c(start, time, event), collapse = ", "), ") ~ 1"))
   .check_surv_start(form, start, time, event)
   zero <- .zero_time_events(dd, time, event)
@@ -52,6 +51,6 @@
     dd$.ic_hi <- ifelse(zero, one_day, ifelse(as.numeric(dd[[event]]) == 1, t, NA))
     form <- stats::as.formula("Surv(.ic_lo, .ic_hi, type = \"interval2\") ~ 1")
   }
-  ew <- .sas_event_weights(dd, event, weight)
-  list(form = form, data = dd, event_weights = ew, objective = if (is.null(ew)) "likelihood" else "sas", weights = ew)
+  ew <- .sas_event_weights(dd, event, weight, fitted_as)
+  list(form = form, data = dd, event_weights = ew, objective = if (is.null(ew)) "likelihood" else "sas")
 }

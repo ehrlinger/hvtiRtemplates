@@ -12,8 +12,19 @@
 # carries 1. A NULL `weight` is no WEIGHT statement: NULL back, so hazard() fits
 # unweighted events. A named column that is absent stops, rather than read as
 # NULL and fit unweighted.
-.sas_event_weights <- function(data, event, weight) {
+#
+# `fitted_as` must be "event", which says the caller hands the result to hazard()
+# as `event_weights`. A job or runner copied into a study before 1.7.9 calls
+# this without it and passes the result as `weights`, the other model: a weighted
+# one stops here, rather than mix the two models in one set and say nothing.
+.sas_event_weights <- function(data, event, weight, fitted_as = NULL) {
   if (is.null(weight)) return(NULL)
+  if (!identical(fitted_as, "event")) {
+    stop("This job sets WEIGHT and was made from an hvtiRtemplates template older than 1.7.9, which weighted each event ",
+         "row's follow-up too. Production PROC HAZARD weights the event alone. Update the job with ",
+         "upgrade_job(\"<this job>.qmd\"), which updates its runner as well, then rerun hz and every job after it.",
+         call. = FALSE)
+  }
   if (!is.character(weight) || length(weight) != 1L || is.na(weight) || !weight %in% names(data)) {
     stop("WEIGHT names ", paste(format(weight), collapse = ", "), ", which is not one column of the data.",
          call. = FALSE)
@@ -54,9 +65,26 @@
   if (!is.null(weight) && is.null(fit$data$event_weights)) {
     stop("hz.rds was fitted with WEIGHT (\"", weight, "\") as a case weight on its event rows, which is not how ",
          "production PROC HAZARD applies it. An hz job from hvtiRtemplates 1.7.8 or earlier did that. Update the hz ",
-         "job to the current template, rerun it, then rerun this one.", call. = FALSE)
+         "job with upgrade_job(), rerun it, then rerun this one.", call. = FALSE)
   }
   invisible(TRUE)
+}
+
+# The callout hz and hm print above their estimates under WEIGHT, "" without one.
+# The standard errors are the model's own, as PROC HAZARD prints them: they read
+# an event of value 3 as three events, so they depend on WEIGHT's units.
+.event_weights_note <- function(weight) {
+  if (is.null(weight)) return("")
+  paste0("\n::: {.callout-warning title=\"Each event counts as its value of `", weight, "`\"}\n",
+         "The model is a hazard of weighted events, as PROC HAZARD's `WEIGHT` fits it, and each patient's follow-up ",
+         "counts once. Three things read differently from an unweighted fit:\n\n",
+         "- **Event counts:** the observed and expected events the fit is compared on are sums of `", weight,
+         "`, not numbers of patients.\n",
+         "- **Standard errors, limits and p-values:** they depend on the units of `", weight, "`. Doubling every weight ",
+         "leaves the hazard ratios alone and divides each standard error by 1.4. PROC HAZARD's behave the same way. ",
+         "They read an event of value 3 as three separate events, so with values above 1 they are too small for ",
+         "the number of patients.\n",
+         "- **Survival:** exp(-H) of this model is not a patient's survival, wherever a table prints it.\n:::\n\n")
 }
 
 # The nonparametric curve a WEIGHT fit is drawn over: the Nelson-Aalen estimate
@@ -66,7 +94,8 @@
 # limits are one standard error either side, 68%. `survival` is 100 * exp(-H),
 # the scale the fit is drawn on; with WEIGHT it is not a patient's survival.
 # One row per distinct time, after a row for time zero. `start` is each row's
-# entry, NULL for zero.
+# entry, NULL for zero. The variance reads the events as independent, as the fit
+# does: it is too small when one patient has several events that go together.
 .event_weighted_curve <- function(time, status, event_weights, start = NULL) {
   at <- sort(unique(time))
   before <- function(x) findInterval(at, sort(x), left.open = TRUE)

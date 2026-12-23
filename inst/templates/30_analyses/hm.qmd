@@ -642,7 +642,7 @@ ph2 <- with_covariates(make_phases(FALSE))
 # WEIGHT as hz applied it, on the events alone. NULL without one. d and dd hold
 # the same rows in the same order. With WEIGHT the objective is hz's too: "sas",
 # which differs from "likelihood" only on an event at a time of zero.
-ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
+ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT, fitted_as = "event")
 .objective <- if (is.null(ews)) "likelihood" else "sas"
 fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, ews = ews,
                          objective = .objective),
@@ -897,6 +897,13 @@ if (length(.no_se)) {
 ```
 
 ## Estimates
+
+```{r}
+#| label: event-weights-note
+#| results: asis
+# unnumbered: a callout, shown only when hz set WEIGHT
+cat(hvtiRtemplates:::.event_weights_note(WEIGHT))
+```
 
 ### Model Specifications
 
@@ -1290,6 +1297,8 @@ if (PASS != "first") {
   .selection_read <- hvtiRtemplates:::.read_handoff(
     sel_rds, "selection", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the companion hm selection runner"
   )
+  # A screen run before hz last ran chose its covariates against another fit.
+  hvtiRtemplates:::.check_selection_hz(.selection_read$lineage, .hz_read$record, then = "this job")
   sel <- .selection_read$value
   .provenance_data <- c(.selection_read$lineage$data, .provenance_data)
   .provenance_artifacts <- c(.provenance_artifacts, .selection_read$lineage$artifacts,
@@ -1495,8 +1504,10 @@ dec <- if (is.null(pool)) {
 # print(), NOT knitr::kable(). The print method carries the OVERALL chi-square,
 # its degrees of freedom and its p value -- the one number that answers "does
 # this model calibrate" -- and kable() renders only the per-group data frame,
-# dropping it silently.
-print(dec)
+# dropping it silently. With WEIGHT its mean survival is not a survival, so it is left empty.
+.dec_shown <- dec
+if (!is.null(WEIGHT)) .dec_shown$mean_survival <- NA_real_
+print(.dec_shown)
 ```
 
 A group where observed and expected diverge is a region of risk the model gets
