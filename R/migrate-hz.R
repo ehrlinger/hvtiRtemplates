@@ -279,8 +279,9 @@
   # The response. ICENSOR is refused: the translator fits it with
   # objective = "sas" and resolves degenerate intervals as PROC HAZARD does,
   # and the template's Shape B does neither, so a filled Shape B would not
-  # reproduce the SAS fit. The objective check must stay first: .hz_read_weights()
-  # also reads an ICENSOR-only job's ifelse(C3 > 0, ...) as an event and WEIGHT.
+  # reproduce the SAS fit. Keep the objective branch first in the chain below:
+  # .hz_read_weights() also reads an ICENSOR-only job's ifelse(C3 > 0, ...) as an
+  # event and WEIGHT.
   resp_vars <- .hz_read_weights(args$weights, args$event_weights)
   event <- resp_vars$event
   if ("objective" %in% names(args)) {
@@ -335,7 +336,7 @@
                                     c("# The SAS job has no WEIGHT statement.", "WEIGHT <- NULL")
                                   } else {
                                     c("# Migrated from the SAS job's WEIGHT statement, applied as PROC HAZARD applies it:",
-                                      "# an event row weighs its WEIGHT, and a censored row weighs 1.",
+                                      "# it multiplies the event, and each patient's follow-up counts once.",
                                       paste0("WEIGHT <- ", quote_r(resp_vars$weight)))
                                   })
     if (is.name(args$time_lower)) {

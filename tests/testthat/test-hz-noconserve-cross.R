@@ -29,6 +29,8 @@ noconserve_cross_run <- function(resp, phases, theta0) {
   env$resp <- resp
   env$surv_formula <- survival::Surv(lo, hi, type = "interval2") ~ 1
   env$wts <- NULL
+  env$ews <- NULL
+  env$.objective <- "likelihood"
   env$phases <- phases
   env$theta0 <- theta0
   # The free positions, as `edit-multistart` finds them: every one a phase does not hold.
