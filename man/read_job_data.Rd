@@ -164,7 +164,8 @@ patient, such as an age file), keeps the patient as one row with the joined
 columns missing, so it adds columns and loses no one. A long join, of
 repeated records such as echoes, leaves the patient out, since its rows
 are the records. \code{TRUE} or \code{FALSE} overrides either. Patients left out are
-counted in the data table and returned as \code{unjoined}. With \code{reduce}, every
+counted in the data table and returned as \code{unjoined}. When \code{id_col} is
+\code{"ccfidu"}, all of this is per operation, not per patient. With \code{reduce}, every
 cohort patient keeps one row either way. When patients are left out the
 read also warns, with class \code{hvtiRtemplates_unjoined}, so a rendered
 report says how many.}
@@ -215,8 +216,9 @@ study has a \code{labels_overrides.yml} beside \verb{_study.yml}, a
 naming the version read, or \code{NULL} without \code{join};
 \item \code{attrition}, an analysis set's per-rule attrition table, or
 \code{NULL} for a dataset read whole;
-\item \code{unjoined}, the number of cohort patients left out for having
-no joined record, 0 when none were, or \code{NULL} without \code{join}.
+\item \code{unjoined}, the number of cohort patients (operations when
+\code{id_col} is \code{"ccfidu"}) left out for having no joined record, 0 when
+none were, or \code{NULL} without \code{join}.
 }
 The \code{"selection"} attribute is a list that a job saves in its
 hand-off, so a downstream job can rebuild the same rows:

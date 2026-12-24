@@ -721,7 +721,8 @@
 #'   columns missing, so it adds columns and loses no one. A long join, of
 #'   repeated records such as echoes, leaves the patient out, since its rows
 #'   are the records. `TRUE` or `FALSE` overrides either. Patients left out are
-#'   counted in the data table and returned as `unjoined`. With `reduce`, every
+#'   counted in the data table and returned as `unjoined`. When `id_col` is
+#'   `"ccfidu"`, all of this is per operation, not per patient. With `reduce`, every
 #'   cohort patient keeps one row either way. When patients are left out the
 #'   read also warns, with class `hvtiRtemplates_unjoined`, so a rendered
 #'   report says how many.
@@ -833,8 +834,9 @@
 #'       naming the version read, or `NULL` without `join`;
 #'     \item `attrition`, an analysis set's per-rule attrition table, or
 #'       `NULL` for a dataset read whole;
-#'     \item `unjoined`, the number of cohort patients left out for having
-#'       no joined record, 0 when none were, or `NULL` without `join`.
+#'     \item `unjoined`, the number of cohort patients (operations when
+#'       `id_col` is `"ccfidu"`) left out for having no joined record, 0 when
+#'       none were, or `NULL` without `join`.
 #'   }
 #'   The `"selection"` attribute is a list that a job saves in its
 #'   hand-off, so a downstream job can rebuild the same rows:
