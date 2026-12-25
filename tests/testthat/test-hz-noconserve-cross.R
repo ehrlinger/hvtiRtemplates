@@ -57,9 +57,9 @@ test_that("hz reads a gap on wide intervals as the constraint, past an unconserv
   # The conserved fit sent to the unconserved estimates falls back to the conserved optimum ...
   expect_lt(abs(tab$logLik[[2L]] - tab$logLik[[1L]]), 0.01)
   # ... while the unconserved fits, each with the rise found from it, put the unconserved maximum more than one unit
-  # above it. TemporalHazard from 35caf00 on reaches that maximum from both starts. Earlier builds, the 1.4.1 floor and
-  # the 1.4.2 builds before #787's fix, stop short of it and report converged, and the rise makes up the difference.
-  # Either way the gap is the constraint.
+  # above it. At 35caf00 TemporalHazard reaches that maximum from both starts. Builds before #787's fix, the 1.4.1
+  # floor and the earlier 1.4.2 builds, stop short of it and report converged, and so can a later build where a restart
+  # is refused; the rise makes up the difference. Either way the gap is the constraint.
   expect_true(all(tab$converged[3:4]))
   expect_gt(max(tab$logLik[3:4] + tab$rises[3:4]) - tab$logLik[[1L]], 1)
   out <- noconserve_verdict(env)
