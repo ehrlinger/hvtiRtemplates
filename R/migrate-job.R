@@ -207,9 +207,13 @@
 #'   `qualifier` `NULL`. Read from the SAS
 #'   filename when `NULL`. When given without `qualifier`, the
 #'   qualifier is still read from the filename's second field if that field
-#'   names one of this prefix's templates.
+#'   names one of this prefix's templates. A prefix with an unqualified
+#'   template, such as `"ac"`, means that template: the second field is then
+#'   the job's variable.
 #' @param qualifier Template qualifier, such as `"tables"`. Read from the
-#'   SAS filename when `NULL`. When given without `prefix`, the
+#'   SAS filename when `NULL`, except under a prefix with an unqualified
+#'   template, as `prefix` says: `"ac.short.dead.sas"` is read as a full
+#'   `ac` job. When given without `prefix`, the
 #'   prefix is read from the filename and this qualifier is used. Filename
 #'   fields must match `[A-Za-z0-9_]+`.
 #' @param lst_path Optional path to a SAS listing, relative to the working

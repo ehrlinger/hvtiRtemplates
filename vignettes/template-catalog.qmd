@@ -28,7 +28,7 @@ or shipped shows up here without anyone remembering to update the page.
 
 A template becomes a job in your study with `add_job()`. The first argument is
 the template's prefix, then the subject and type that name the job's set, and
-the qualifier when the prefix has one:
+the qualifier when the template has one:
 
 ```r
 add_job("dc", "cohort", "eda", qualifier = "trends")

@@ -32,8 +32,8 @@ study.}
 \item{qualifier}{Job type within the prefix, e.g. \code{"trends"} for
 \code{dc}. Without it, a prefix's unqualified template is its standard job:
 \code{"ac"} is the full \code{ac}, and \code{"ac.short"} the short one. A prefix with
-only qualified templates needs it, and omitting it there is an error
-naming the choices.
+several templates, all qualified, needs it, and omitting it there is an
+error naming the choices.
 Restricted to \verb{[A-Za-z0-9_]+}, because \code{.} separates the
 filename's fields.}
 
