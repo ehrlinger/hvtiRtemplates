@@ -54,18 +54,23 @@ test_that("hz reads a gap on wide intervals as the constraint, past an unconserv
                  const = TemporalHazard::hzr_phase("constant"))
   env <- noconserve_cross_run(noconserve_778(), phases, c(log(1), log(0.3), 1, -0.5, log(0.1)))
   tab <- env$cross_table
-  # From this theta0 the unconserved fit stops BELOW the conserved one and reports converged, so the gap
-  # from theta0 reads with the wrong sign; the unconstrained likelihood still rises from it ...
-  expect_lt(tab$logLik[[3L]], tab$logLik[[1L]])
-  expect_true(tab$converged[[3L]])
-  expect_gt(tab$rises[[3L]], 0.01)
-  # ... the conserved fit sent to the unconserved estimates falls back to the conserved optimum ...
+  # The conserved fit sent to the unconserved estimates falls back to the conserved optimum ...
   expect_lt(abs(tab$logLik[[2L]] - tab$logLik[[1L]]), 0.01)
-  # ... and the unconserved fit sent to the conserved estimates stays there and reports converged, as #787
-  # reports, where the unconstrained likelihood still rises by more than one unit.
-  expect_lt(abs(tab$logLik[[4L]] - tab$logLik[[1L]]), 0.01)
-  expect_true(tab$converged[[4L]])
-  expect_gt(tab$rises[[4L]], 1)
+  # ... while the unconserved fits, each with the rise found from it, put the unconserved maximum more than one unit
+  # above it. At 35caf00 TemporalHazard reaches that maximum from both starts. Builds before #787's fix, the 1.4.1
+  # floor and the earlier 1.4.2 builds, stop short of it and report converged, and so can a later build where a restart
+  # is refused; the rise makes up the difference. Either way the gap is the constraint.
+  expect_true(all(tab$converged[3:4]))
+  expect_gt(max(tab$logLik[3:4] + tab$rises[3:4]) - tab$logLik[[1L]], 1)
+  out <- noconserve_verdict(env)
+  expect_match(out, "The difference is the constraint", fixed = TRUE)
+  expect_false(grepl("second optimum, not the constraint", out, fixed = TRUE))
+  # The stall, as builds before #787's fix return it from this theta0: the unconserved fit from theta0 stops below the
+  # conserved one, and the one from the conserved estimates stays there, both converged where the likelihood rises.
+  x <- tab$logLik[[1L]]
+  env$cross_table$logLik <- c(x, x, x - 0.5, x)
+  env$cross_table$converged <- rep(TRUE, 4L)
+  env$cross_table$rises[3:4] <- c(0.3, 1.2)
   out <- noconserve_verdict(env)
   expect_match(out, "The difference is the constraint", fixed = TRUE)
   expect_match(out, "reaches at least", fixed = TRUE)
