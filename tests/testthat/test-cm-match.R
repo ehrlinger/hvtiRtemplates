@@ -179,6 +179,20 @@ test_that("only a full render whose checks ran prints the review hash", {
   expect_match(missing, "check-match")
 })
 
+test_that("the report describes the unmatched treated patients beside the matched, naming no patient", {
+  skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
+  env <- lm_eval_job(cm_fixture()$job)
+  tab <- env$unmatched_treated
+  meta <- env$m$meta
+  expect_gte(meta$n_unmatched, 5L)     # or the table below would hold no description to check
+  expect_named(tab, c("Variable", paste0("Matched (n = ", meta$n_matched, ")"),
+                      paste0("Unmatched (n = ", meta$n_unmatched, ")"), "Std. difference"))
+  expect_setequal(sub(":.*", "", tab$Variable), c("Propensity score", env$.predictors))
+  out <- env$matched_set
+  left <- out[out$treatment == "treated" & out$match == 0L, ]
+  expect_match(tab[tab$Variable == "age", 3L], paste0("^", formatC(mean(left$age), format = "f", digits = 1L), " "))
+})
+
 test_that("a dataset that is not the scored cohort stops naming DATASET and ID", {
   skip_if_not_installed("hvtiRpropensity", minimum_version = "0.2.3")
   s <- cm_fixture()
