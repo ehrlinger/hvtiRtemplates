@@ -228,10 +228,10 @@ The toy is an illustration, not the templates' computation. Three things differ,
 ## Before the score: who could have received either treatment
 
 A comparison of two treatments asks what would have happened had a patient received the other one. The question has an
-answer only for a patient who could have: one whose anatomy, urgency and history left both treatments open. That is
-the exchangeability the methods here assume, also called equipoise, and no score supplies it. Settle it first, as
-written inclusion and exclusion criteria, and build the cohort from them. The score then balances the patients who are
-left.
+answer only for a patient who could have: one whose anatomy, urgency and history left both treatments open. The
+methods here assume the two groups are exchangeable once the measured covariates are balanced, and a patient with only
+one real option breaks that assumption whatever their score. So settle who had both options first, as written inclusion
+and exclusion criteria, and build the cohort from them. The score then balances the patients who are left.
 
 **Write each criterion before looking at the score.** For each one, ask whether a patient who meets it could still have
 been offered both treatments. List them in the proposal and in the data management and analysis plans, with the reason
@@ -371,10 +371,10 @@ the matched set "no longer describes the treated population"; no treated patient
 treated patient is not always outside the overlap: under a greedy match the only close control may have gone to
 another patient first, as T4 shows in the steps.
 
-**Look at who went unmatched.** They passed the cohort's criteria, so ask why no control resembled them. If they were
-never candidates for the other treatment, a criterion is missing: add it to the cohort and score again, rather than
-let the caliper stand in for it. If they were, the study has too few controls like them, and the report should say that
-its result does not reach them.
+**Look at who went unmatched.** They passed the cohort's criteria, so ask why no close control was left for them. If they were
+never candidates for the other treatment, a criterion is missing: add it to the cohort, score again, and report that it
+was added after a match was seen. If they were candidates, the study has too few controls like them, and the report
+should say that its result does not reach them.
 
 **The overlap shows up as unmatched patients.** None of these templates draws a common-support boundary
 (`vt-eligibility` computes one, for comparison). A treated patient whose score no control approaches cannot be
