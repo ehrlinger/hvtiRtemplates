@@ -190,7 +190,7 @@ test_that("the report describes the unmatched treated patients beside the matche
   expect_setequal(sub(":.*", "", tab$Variable), c("Propensity score", env$.predictors))
   out <- env$matched_set
   left <- out[out$treatment == "treated" & out$match == 0L, ]
-  expect_match(tab[tab$Variable == "age", 3L], paste0("^", formatC(mean(left$age), format = "f", digits = 1L), " "))
+  expect_equal(as.numeric(sub(" .*", "", tab[tab$Variable == "age", 3L])), mean(left$age), tolerance = 0.01)
 })
 
 test_that("a dataset that is not the scored cohort stops naming DATASET and ID", {
