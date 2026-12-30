@@ -205,7 +205,11 @@ test_that("hm leaves the selection settings for review when one is not a number"
   skip_if_not_installed("TemporalHazard", "1.3.1")
   out <- hm_migrate(screen(selection = "selection sle=&sle sls=0.07 maxsteps=40;"))
   expect_identical(hm_region(out$job, "hm-selection"), hm_template_region("hm-selection"))
-  expect_true(any(grepl("text=SELECTION; reason=", hm_section(out$report, "Unresolved"), fixed = TRUE)))
+  # Before TemporalHazard#404 the translator read the screen and left sle= unread; from it, a step with a
+  # macro reference is not translated, and the refusal says the step uses SAS macros.
+  unresolved <- hm_section(out$report, "Unresolved")
+  expect_true(any(grepl("text=SELECTION; reason=", unresolved, fixed = TRUE)) ||
+                any(grepl("uses SAS macros, which hzr_translate_sas() does not expand", unresolved, fixed = TRUE)))
 })
 
 test_that("hm migrates only the selection settings the SAS states, for a screen that runs both ways", {

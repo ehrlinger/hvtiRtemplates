@@ -112,6 +112,8 @@ event_col <- up$selection$event
 start_col <- up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- up$selection$weight
+hvtiRtemplates:::.check_event_weights_engine(weight_col)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, weight_col)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
 # screen, which weights only by WEIGHT, would describe a different model.
 if (!is.null(up$selection$case_weight)) {
@@ -168,7 +170,8 @@ invisible(hvtiRtemplates:::.missing_cases(d, START = start_col, TIME = time_col,
                                           action = "stop"))
 # Only the model's columns, so the patient identifier never reaches the screen.
 dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)
-resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col)
+resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col,
+                                      fitted_as = "event")
 
 # ---- the screen ------------------------------------------------------------------
 # The base model is hz's, shapes held at hz's estimates, with FORCE_IN in each
@@ -182,7 +185,8 @@ scope <- lapply(CANDIDATES, function(v) stats::as.formula(paste("~", paste(v, co
 # The fits run in an environment holding only what they use, so nothing they
 # keep refers to `d` and its patient identifiers.
 fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, control = CONTROL,
-                         wts = resp$weights, force_in = unique(unlist(FORCE_IN)), direction = DIRECTION, criterion = CRITERION,
+                         ews = resp$event_weights, objective = resp$objective, force_in = unique(unlist(FORCE_IN)),
+                         direction = DIRECTION, criterion = CRITERION,
                          slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
@@ -192,7 +196,8 @@ t0 <- Sys.time()
 old_seed <- if (exists(".Random.seed", globalenv())) get(".Random.seed", globalenv()) else NULL
 set.seed(SEED)
 local({
-  base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE, control = control)
+  base <- hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, fit = TRUE,
+                 objective = objective, control = control)
   sw <- hzr_stepwise(base, scope = scope, data = dd, direction = direction, criterion = criterion,
                      slentry = slentry, slstay = slstay, max_steps = max_steps, force_in = force_in, trace = FALSE)
 }, envir = fit_env)
@@ -210,6 +215,8 @@ selection_rds <- list(
   candidates = CANDIDATES, force_in = FORCE_IN, control = CONTROL, seed = SEED,
   steps = sw$steps, step_tables = sw$step_tables, criteria = sw$criteria,
   hit_cap = nrow(sw$steps) >= MAX_STEPS, selected = selected, concept_aliases = CONCEPT_ALIASES,
+  # How the screen applied WEIGHT, which the report checks against its own fit; NULL without one.
+  weights_as = if (!is.null(weight_col)) "event", weight = weight_col,
   converged = isTRUE(sw$fit$converged), th_version = format(utils::packageVersion("TemporalHazard")),
   elapsed_mins = as.numeric(difftime(Sys.time(), t0, units = "mins"))
 )

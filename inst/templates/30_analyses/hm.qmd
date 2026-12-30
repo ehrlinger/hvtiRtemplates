@@ -294,6 +294,8 @@ START <- .up$selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT, as PROC HAZARD does;
 # this job weights them the same way, so the screen and the fit stay on hz's model.
 WEIGHT <- .up$selection$weight
+hvtiRtemplates:::.check_event_weights_engine(WEIGHT)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, WEIGHT)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, not the
 # cohort a risk model is fitted to, so hm does not build on it.
 if (!is.null(.up$selection$case_weight)) {
@@ -637,10 +639,13 @@ ph2 <- with_covariates(make_phases(FALSE))
 # the environment of its formula and of its call, and hm.rds would then carry
 # every object there, `d` and its patient IDs included, whenever these chunks
 # run anywhere but the global environment.
-# WEIGHT as hz applied it: an event row weighs its WEIGHT, a censored row 1. NULL
-# without one. d and dd hold the same rows in the same order.
-wts <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT)
-fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, wts = wts),
+# WEIGHT as hz applied it, on the events alone. NULL without one. d and dd hold
+# the same rows in the same order. With WEIGHT the objective is hz's too: "sas",
+# which differs from "likelihood" only on an event at a time of zero.
+ews <- hvtiRtemplates:::.sas_event_weights(d, EVENT, WEIGHT, fitted_as = "event")
+.objective <- if (is.null(ews)) "likelihood" else "sas"
+fit_env <- list2env(list(dd = dd, form = form, ph1 = ph1, ph2 = ph2, ctl1 = ctl1, ctl2 = ctl2, ews = ews,
+                         objective = .objective),
                     parent = globalenv())
 environment(fit_env$form) <- fit_env
 # The phase formulas too: each would otherwise keep this chunk's environment.
@@ -651,8 +656,9 @@ local({
   stage1 <- suppressWarnings(
     hazard(form,
            data = dd,
-           weights = wts,
+           event_weights = ews,
            dist = "multiphase",
+           objective = objective,
            phases = ph1,
            fit = TRUE,
            control = ctl1)
@@ -661,8 +667,9 @@ local({
   stage2 <- suppressWarnings(
     hazard(form,
            data = dd,
-           weights = wts,
+           event_weights = ews,
            dist = "multiphase",
+           objective = objective,
            phases = ph2,
            theta = stage1$fit$theta,
            fit = TRUE,
@@ -811,14 +818,15 @@ if (PASS != "final") {
     env$form <- fit_env$form
     env$phases <- if (.stage == "stage1") fit_env$ph1 else fit_env$ph2
     env$ctl <- if (.stage == "stage1") fit_env$ctl1 else fit_env$ctl2
-    env$wts <- fit_env$wts
+    env$ews <- fit_env$ews
+    env$objective <- fit_env$objective
     env$theta0 <- .start$fit$theta
     environment(env$form) <- env
     for (p in names(env$phases)) environment(env$phases[[p]]$formula) <- env
     local({
       fit <- suppressWarnings(
-        hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
-               control = ctl)
+        hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, theta = theta0, fit = TRUE,
+               objective = objective, control = ctl)
       )
     }, envir = env)
     env$fit
@@ -889,6 +897,13 @@ if (length(.no_se)) {
 ```
 
 ## Estimates
+
+```{r}
+#| label: event-weights-note
+#| results: asis
+# unnumbered: a callout, shown only when hz set WEIGHT
+cat(hvtiRtemplates:::.event_weights_note(WEIGHT))
+```
 
 ### Model Specifications
 
@@ -1205,6 +1220,9 @@ if (PASS != "check") {
   .ranking_read <- hvtiRtemplates:::.read_handoff(set_path("estimates", "bh-ranking.rds"), "bootstrap-ranking", .cfg,
                                                   "the bh job")
   hvtiRtemplates:::.check_ranking_data(.ranking_read$lineage, .hz_read$lineage)
+  hvtiRtemplates:::.check_weight_model(.ranking_read$value, WEIGHT, "bh-ranking.rds",
+                                       paste("If the bh job is older than hvtiRtemplates 1.7.9, update it with",
+                                             "upgrade_job(). Then run its runner again, render bh, and render this pass again."))
   # The ranking's own lineage comes with it, so this report names the bootstrap bag and chunks behind it.
   .provenance_data <- c(.provenance_data, .ranking_read$lineage$data)
   .provenance_artifacts <- c(.provenance_artifacts, .ranking_read$lineage$artifacts, list(.ranking_read$record))
@@ -1283,6 +1301,8 @@ if (PASS != "first") {
     sel_rds, "selection", hvtiRutilities::study_config(start = .root, require_data = FALSE), "the companion hm selection runner"
   )
   sel <- .selection_read$value
+  hvtiRtemplates:::.check_weight_model(sel, WEIGHT, "hm-selection.rds",
+                                       "Run hm's selection runner again, then render this pass again.")
   .provenance_data <- c(.selection_read$lineage$data, .provenance_data)
   .provenance_artifacts <- c(.provenance_artifacts, .selection_read$lineage$artifacts,
                              list(.selection_read$record))
@@ -1487,8 +1507,10 @@ dec <- if (is.null(pool)) {
 # print(), NOT knitr::kable(). The print method carries the OVERALL chi-square,
 # its degrees of freedom and its p value -- the one number that answers "does
 # this model calibrate" -- and kable() renders only the per-group data frame,
-# dropping it silently.
-print(dec)
+# dropping it silently. With WEIGHT its mean survival is not a survival, so it is left empty.
+.dec_shown <- dec
+if (!is.null(WEIGHT)) .dec_shown$mean_survival <- NA_real_
+print(.dec_shown)
 ```
 
 A group where observed and expected diverge is a region of risk the model gets
@@ -1503,12 +1525,14 @@ wrong, and it is invisible in a coefficient table.
 # one side at the high-risk end is a model that under-predicts the sickest
 # patients, which the overall chi-square can pass.
 .lim <- c(0, 1.05 * max(dec$events, dec$expected))
+# With WEIGHT both axes are sums of WEIGHT, not counts of patients.
+.events_label <- if (is.null(WEIGHT)) "events" else paste0("events, weighted by ", WEIGHT)
 .fig <- ggplot2::ggplot(dec, ggplot2::aes(x = .data$expected, y = .data$events)) +
   ggplot2::geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
   ggplot2::geom_point() +
   ggplot2::geom_text(ggplot2::aes(label = .data$group), nudge_x = 0.03 * .lim[[2]], hjust = 0) +
   ggplot2::coord_equal(xlim = .lim, ylim = .lim, clip = "off") +
-  ggplot2::labs(x = "Expected events", y = "Observed events") +
+  ggplot2::labs(x = paste("Expected", .events_label), y = paste("Observed", .events_label)) +
   hvtiPlotR::theme_hv_manuscript(base_size = 12)
 save_figure(.fig, "hm-calibration")
 .fig
@@ -1524,11 +1548,12 @@ save_figure(.fig, "hm-calibration")
 # yet, so this checks the FIT rather than the omitted variables. Stated, rather
 # than presented as the same thing.
 # In the final pass `reported` is the pooled model, and this reads it on the first imputation's rows.
+# With WEIGHT the two survival columns are left out: the Kaplan-Meier estimate counts
+# each event once and the model counts its WEIGHT, so they are not the same quantity.
 gof <- hzr_gof(hvtiRtemplates:::.right_censored_fit(reported))
-knitr::kable(utils::tail(gof[, intersect(c("time", "km_surv", "par_surv",
-                                           "cum_observed", "cum_expected",
-                                           "residual"), names(gof))], 10),
-             row.names = FALSE, digits = 5)
+.gof_cols <- intersect(c("time", if (is.null(WEIGHT)) c("km_surv", "par_surv"), "cum_observed", "cum_expected",
+                         "residual"), names(gof))
+knitr::kable(utils::tail(gof[, .gof_cols], 10), row.names = FALSE, digits = 5)
 ```
 
 ## Save

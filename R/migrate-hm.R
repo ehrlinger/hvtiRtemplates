@@ -115,12 +115,24 @@
     notes <- c(notes, paste0("#   ", unlist(strsplit(paste0(construct, ": ", job$untranslated$reason[[i]]), "\n"))))
   }
 
+  # TemporalHazard from #404 translates no PROC HAZARD step that holds a SAS
+  # macro reference (sle=&sle), so its screen has no fit to read. Say so when
+  # the screen cannot be found, rather than that the job has none.
+  macro_step <- any(grepl("^SAS macros in a PROC HAZARD step", job$untranslated$reason))
+  macro_why <- if (macro_step) {
+    paste("", "A PROC HAZARD block uses SAS macros, which hzr_translate_sas() does not expand; run the job once in",
+          "SAS with `options mprint;` and migrate the expanded step.")
+  } else {
+    ""
+  }
+
   # The translator's fits, fit, fit_2, ..., one per block, paired in order.
   fit_names <- grep("^fit(_[0-9]+)?$", names(job$calls), value = TRUE)
   fit_names <- fit_names[order(as.integer(sub("^fit_?", "", sub("^fit$", "fit_1", fit_names))))]
   if (length(fit_names) != length(starts)) {
-    return(refuse(paste("The translator's fits do not pair one each with the file's PROC HAZARD blocks (a %repeat",
-                        "expansion, or a block it will not translate), so the screen could not be located.")))
+    return(refuse(paste0(paste("The translator's fits do not pair one each with the file's PROC HAZARD blocks (a",
+                               "%repeat expansion, or a block it will not translate), so the screen could not be",
+                               "located."), macro_why)))
   }
   rhs <- lapply(fit_names, function(n) {
     call <- job$calls[[n]]
@@ -135,8 +147,8 @@
   live <- vapply(starts, line_runs, logical(1L)) & !(fit_names %in% names(job$not_run))
   screens <- which(stepwise & !check & live)
   if (!length(screens)) {
-    return(refuse(paste("No PROC HAZARD block that runs carries a SELECTION screen, so there is nothing to migrate;",
-                        "a job with no screen is an hz job.")))
+    return(refuse(paste0(paste("No PROC HAZARD block that runs carries a SELECTION screen, so there is nothing to",
+                               "migrate; a job with no screen is an hz job."), macro_why)))
   }
   if (length(screens) > 1L) {
     return(refuse(paste("More than one PROC HAZARD block that runs carries a SELECTION screen, and which one this",

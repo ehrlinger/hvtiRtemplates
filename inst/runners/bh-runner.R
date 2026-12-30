@@ -95,6 +95,8 @@ event_col <- selection$event
 start_col <- selection$start
 # NULL unless hz weighted its events by the SAS job's WEIGHT; the screen weights them as hz did.
 weight_col <- selection$weight
+hvtiRtemplates:::.check_event_weights_engine(weight_col)
+hvtiRtemplates:::.check_weighted_hz(hz_art$deterministic, weight_col)
 # A case-weighted hz (CASE_WEIGHT) describes a weighted comparison, so this
 # screen, which weights only by WEIGHT, would describe a different model.
 if (!is.null(selection$case_weight)) {
@@ -150,7 +152,8 @@ invisible(hvtiRtemplates:::.missing_cases(d, START = start_col, TIME = time_col,
 # Only the model's columns are resampled, so the patient identifier never
 # reaches the screen.
 dd <- hvtiRutilities::covariates_to_numeric(d[unique(c(start_col, time_col, event_col, weight_col, pool))], pool)
-resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col)
+resp <- hvtiRtemplates:::.hz_response(dd, start_col, time_col, event_col, hz_art$censoring$one_day, weight_col,
+                                      fitted_as = "event")
 # Several rows per patient is start/stop data, one row per patient segment. The
 # screen then resamples patients, keeping each one's segments together, as SAS
 # %HAZBOOT _TVC=1 _IDVAR= does; with one row per patient it resamples rows.
@@ -170,7 +173,8 @@ scope <- lapply(candidates, function(v) stats::as.formula(paste("~", paste(v, co
 # keep refers to `d` and its patient identifiers. id: the patient of each row,
 # given as values rather than a column of the data, so the identifier still
 # never reaches the screen's data. NULL resamples rows.
-fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, wts = resp$weights,
+fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scope = scope, ews = resp$event_weights,
+                         objective = resp$objective,
                          control = hm_sel$control,
                          force_in = unique(unlist(force_in)), direction = hm_sel$direction,
                          criterion = hm_sel$criterion, n_boot = N_BOOT, seed = SEED, slentry = SLENTRY,
@@ -179,8 +183,8 @@ fit_env <- list2env(list(dd = resp$data, form = resp$form, phases = phases, scop
 environment(fit_env$form) <- fit_env
 for (p in names(fit_env$phases)) environment(fit_env$phases[[p]]$formula) <- fit_env
 for (p in names(fit_env$scope)) environment(fit_env$scope[[p]]) <- fit_env
-local(base <- hazard(form, data = dd, weights = wts, dist = "multiphase", phases = phases, fit = TRUE,
-                     control = control),
+local(base <- hazard(form, data = dd, event_weights = ews, dist = "multiphase", phases = phases, fit = TRUE,
+                     objective = objective, control = control),
       envir = fit_env)
 # Segmented rows fitted without their start stop here, before the screen.
 hvtiRtemplates:::.check_segmented_fit(segmented, fit_env$base)
@@ -208,7 +212,7 @@ base_params <- paste0(names(phases), ".log_mu")
 # formula is the base fit's with each phase's scope and then the phases, each
 # one's shapes and which are held, then the screen's direction and criterion and
 # the fit controls, as text: a formula object carries its environment, and with
-# it the data. Chunks whose screen or controls differ selected differently. Chunks whose phases differ fit different
+# it the data. Chunks whose screen, controls or use of WEIGHT differ selected differently. Chunks whose phases differ fit different
 # models and are refused rather than pooled. A commit, when the installer
 # recorded one, says which codebase ran; a version alone cannot.
 th_sha <- utils::packageDescription("TemporalHazard")$RemoteSha
@@ -217,7 +221,8 @@ model_text <- paste0(deparse1(resp$form), "; ",
                      paste0(names(bs$scope), ": ", vapply(bs$scope, deparse1, character(1)), collapse = "; "),
                      "; phases: ", hvtiRtemplates:::.hazard_phase_text(phases),
                      "; selection: direction = ", hm_sel$direction, ", criterion = ", hm_sel$criterion,
-                     "; control: ", deparse1(hm_sel$control))
+                     "; control: ", deparse1(hm_sel$control),
+                     if (!is.null(weight_col)) "; WEIGHT: multiplies the event")
 bag <- list(
   n_boot = bs$n_success, seed = SEED, slentry = SLENTRY, slstay = SLSTAY, max_steps = MAX_STEPS,
   base_params = base_params, requested = offered, usable = offered, n_rows = nrow(d),
@@ -226,7 +231,9 @@ bag <- list(
   th_sha = th_sha, method = "stepwise", fraction = 1, fitter = "TemporalHazard::hzr_bootstrap",
   formula = model_text, rng_kind = rng_kind,
   boot = bs[c("replicates", "summary", "n_success", "n_failed")],
-  resampled = if (segmented) "patients" else "rows"
+  resampled = if (segmented) "patients" else "rows",
+  # How the screen applied WEIGHT, which the report and hm check; NULL without one.
+  weights_as = if (!is.null(weight_col)) "event", weight = weight_col
 )
 # The hvtiR family's shared provenance record: seven fields, each present and
 # typed, NA where a value is unknown.

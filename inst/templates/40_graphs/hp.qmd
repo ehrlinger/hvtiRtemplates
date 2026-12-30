@@ -233,8 +233,8 @@ hvtiRtemplates:::.stop_start_stop_prediction(.hz_read$lineage$selection$start, "
 if (!is.null(.hz_read$lineage$selection$weight)) {
   stop("The fit in hz.rds weights each event by WEIGHT (\"", .hz_read$lineage$selection$weight, "\"), as PROC ",
        "HAZARD's WEIGHT does. The ac life table counts each event once, so it is not an estimate of that model, ",
-       "and drawing one over the other would not check the fit. hz's own figures overlay the Kaplan-Meier and ",
-       "Nelson-Aalen estimates weighted as the fit is.", call. = FALSE)
+       "and drawing one over the other would not check the fit. hz's own figures overlay the Nelson-Aalen ",
+       "estimate with its events weighted as the fit's are.", call. = FALSE)
 }
 if (!is.null(.hz_read$lineage$selection$case_weight)) {
   stop("The fit in hz.rds weights every patient by CASE_WEIGHT (\"", .hz_read$lineage$selection$case_weight,

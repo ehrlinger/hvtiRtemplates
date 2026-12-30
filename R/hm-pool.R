@@ -263,8 +263,11 @@
 # has one pooled prediction. `fits` are the imputations' fits with the pooled
 # estimates in place, each made right-censored. Patients are grouped by the
 # pooled cumulative hazard at the horizon, PROC RANK's floor rule, ties by
-# order; expected is w * (H(exit) - H(entry)), its variance w^2 * dH. Returns a
-# data frame of class hzr_deciles, which TemporalHazard prints.
+# order; expected is w * (H(exit) - H(entry)), its variance w^2 * dH. Event
+# weights, `ew`, multiply the observed events alone, as the fit's own events do,
+# and the variance by phi = sum(w ew^2 d) / sum(w ew d), one value for every
+# group (TemporalHazard#840). Returns a data frame of class hzr_deciles, which
+# TemporalHazard prints.
 .hm_pooled_deciles <- function(fits, time, groups = 10L) {
   first <- fits[[1L]]
   n <- length(first$data$time)
@@ -286,7 +289,18 @@
   dcumhaz <- cumhaz_fu - cumhaz_entry
   expected_i <- weights * dcumhaz
   observed <- weights * as.numeric(status == 1)
-  variance_i <- weights^2 * dcumhaz
+  phi <- 1
+  ew <- first$data$event_weights
+  if (!is.null(ew)) {
+    phi <- sum(observed * ew^2) / sum(observed * ew)
+    if (!is.finite(phi)) {
+      # Every group's chi-square would be NA and the overall one an empty sum, 0, as in hzr_deciles().
+      stop("No event has a positive WEIGHT, so the variance of the weighted event count cannot be estimated and ",
+           "there is no chi-square to report.", call. = FALSE)
+    }
+    observed <- observed * ew
+  }
+  variance_i <- phi * weights^2 * dcumhaz
   group <- as.integer(floor(groups * (rank(cumhaz_hor, ties.method = "first") - 1) / n)) + 1L
   group[group > groups] <- groups
   out <- do.call(rbind, lapply(seq_len(groups), function(g) {
