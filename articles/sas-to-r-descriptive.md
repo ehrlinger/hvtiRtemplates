@@ -214,8 +214,10 @@ shows the table in the report style, with each variable’s column name;
 the Word file holds it in the manuscript style, under
 `MANUSCRIPT_CAPTION` and shaded in `MANUSCRIPT_FILL`. A migrated job
 that shows both statistics gets `MANUSCRIPT_LAYOUT <- "describe"`, the
-manuscript layout that draws them. The `dc.tables.ods_<topic>.sas`
-correlation variant becomes `CORR` in the same job.
+manuscript layout that draws them. With `BY`, the table opens with an
+Overall column; `OVERALL <- FALSE` leaves it out. The
+`dc.tables.ods_<topic>.sas` correlation variant becomes `CORR` in the
+same job.
 
 ``` sas
 %desc_tab(vartype=category,   varlist=female diabetes nyha_pr);

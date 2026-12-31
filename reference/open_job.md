@@ -45,8 +45,8 @@ open_job(prefix, subject, type, root = NULL, qualifier = NULL, dir)
 
   Job type within the prefix, e.g. `"trends"` for `dc`. Without it, a
   prefix's unqualified template is its standard job: `"ac"` is the full
-  `ac`, and `"ac.short"` the short one. A prefix with only qualified
-  templates needs it, and omitting it there is an error naming the
+  `ac`, and `"ac.short"` the short one. A prefix with several templates,
+  all qualified, needs it, and omitting it there is an error naming the
   choices. Restricted to `[A-Za-z0-9_]+`, because `.` separates the
   filename's fields.
 
@@ -86,10 +86,10 @@ root <- file.path(tempdir(), "open-job-example")
 suppressMessages(hvtiRutilities::study_setup(
   root, study = "Example", study_tracker_id = 1L, renv = FALSE
 ))
-#> Study: /tmp/RtmpcsJ3Sh/open-job-example
+#> Study: /tmp/Rtmp7cJ9kG/open-job-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpcsJ3Sh/open-job-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp7cJ9kG/open-job-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars

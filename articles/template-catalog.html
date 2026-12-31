@@ -77,7 +77,7 @@
     <section class="level2"><h2 id="what-is-here">What is here<a class="anchor" aria-label="anchor" href="#what-is-here"></a>
 </h2>
 <p>Every analysis job an HVTI study runs starts from a template: a Quarto file with the study-specific lines marked <code>EDIT:</code>. This page lists them all, what each one does, and how close each is to being delivered. It is built from the package’s own catalog when the page is rendered, so a template added, renamed or shipped shows up here without anyone remembering to update the page.</p>
-<p>A template becomes a job in your study with <code><a href="../reference/add_job.html">add_job()</a></code>. The first argument is the template’s prefix, then the subject and type that name the job’s set, and the qualifier when the prefix has one:</p>
+<p>A template becomes a job in your study with <code><a href="../reference/add_job.html">add_job()</a></code>. The first argument is the template’s prefix, then the subject and type that name the job’s set, and the qualifier when the template has one:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/add_job.html">add_job</a></span><span class="op">(</span><span class="st">"dc"</span>, <span class="st">"cohort"</span>, <span class="st">"eda"</span>, qualifier <span class="op">=</span> <span class="st">"trends"</span><span class="op">)</span></span></code></pre></div>
 <p>In a new study that writes <code>10_descriptive/dc.trends.cohort.eda.qmd</code>; a legacy study that already uses bare folder names gets <code>descriptive/dc.trends.cohort.eda.qmd</code>. The job refuses to overwrite an existing file, because a job accumulates a study’s edits.</p>

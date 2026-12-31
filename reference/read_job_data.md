@@ -144,16 +144,16 @@ read_job_data(
 
   `NULL` keeps one row per joined record, keyed on the joined dataset's
   key. `list(rule = "first", by = "echo_date")` keeps one row per cohort
-  patient, keyed on `id_col`: the record with the smallest `by`
-  (`"first"`), the largest (`"last"`), or the one nearest a cohort
-  column (`rule = "nearest"` with `to = "dt_surg"`). A patient with no
-  record keeps the row with the joined columns missing. `by` may name
-  several columns, such as `c("echo_date", "echo_seq")`: each later one
-  breaks a tie on those before it, in the same direction, and a missing
-  tie-break value loses the tie. Records with no value in the first `by`
-  column are left out and counted, and a patient whose chosen record
-  still ties with another stops the read, since picking one would be a
-  hidden choice.
+  patient (per operation when `id_col` is `"ccfidu"`), keyed on
+  `id_col`: the record with the smallest `by` (`"first"`), the largest
+  (`"last"`), or the one nearest a cohort column (`rule = "nearest"`
+  with `to = "dt_surg"`). A patient with no record keeps the row with
+  the joined columns missing. `by` may name several columns, such as
+  `c("echo_date", "echo_seq")`: each later one breaks a tie on those
+  before it, in the same direction, and a missing tie-break value loses
+  the tie. Records with no value in the first `by` column are left out
+  and counted, and a patient whose chosen record still ties with another
+  stops the read, since picking one would be a hidden choice.
 
 - join_key_cols:
 
@@ -204,10 +204,11 @@ read_job_data(
   missing, so it adds columns and loses no one. A long join, of repeated
   records such as echoes, leaves the patient out, since its rows are the
   records. `TRUE` or `FALSE` overrides either. Patients left out are
-  counted in the data table and returned as `unjoined`. With `reduce`,
-  every cohort patient keeps one row either way. When patients are left
-  out the read also warns, with class `hvtiRtemplates_unjoined`, so a
-  rendered report says how many.
+  counted in the data table and returned as `unjoined`. When `id_col` is
+  `"ccfidu"`, all of this is per operation, not per patient. With
+  `reduce`, every cohort patient, or operation, keeps one row either
+  way. When patients are left out the read also warns, with class
+  `hvtiRtemplates_unjoined`, so a rendered report says how many.
 
 - vars:
 
@@ -252,8 +253,9 @@ A list:
   draft gets a `"Note"` row the same way. With `join`, rows name the
   joined dataset and the rows read from it, count its records outside
   the cohort and the cohort patients with none, and name the reduction.
-  When the study has a `labels_overrides.yml` beside `_study.yml`, a
-  `"Labels"` row counts the columns it labeled;
+  The counts say operations rather than patients when `id_col` is
+  `"ccfidu"`. When the study has a `labels_overrides.yml` beside
+  `_study.yml`, a `"Labels"` row counts the columns it labeled;
 
 - `provenance`, the read's provenance record;
 
@@ -263,8 +265,9 @@ A list:
 - `attrition`, an analysis set's per-rule attrition table, or `NULL` for
   a dataset read whole;
 
-- `unjoined`, the number of cohort patients left out for having no
-  joined record, 0 when none were, or `NULL` without `join`.
+- `unjoined`, the number of cohort patients (operations when `id_col` is
+  `"ccfidu"`) left out for having no joined record, 0 when none were, or
+  `NULL` without `join`.
 
 The `"selection"` attribute is a list that a job saves in its hand-off,
 so a downstream job can rebuild the same rows:
@@ -347,10 +350,10 @@ written.
 root <- file.path(tempdir(), "job-data-example")
 dir.create(root)
 hvtiRutilities::study_setup(root, "Example", 1L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
-#> Study: /tmp/RtmpcsJ3Sh/job-data-example
+#> Study: /tmp/Rtmp7cJ9kG/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpcsJ3Sh/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp7cJ9kG/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
@@ -360,10 +363,10 @@ d <- data.frame(ccfid = 1:4, age = c(15, 40, 55, 70))
 utils::write.csv(d, file.path(hvtiRutilities::study_dir("datasets", root), "built.csv"),
                  row.names = FALSE)
 hvtiRutilities::register_data(root = root, file = "built.csv")
-#> Study: /tmp/RtmpcsJ3Sh/job-data-example
+#> Study: /tmp/Rtmp7cJ9kG/job-data-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpcsJ3Sh/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmp7cJ9kG/job-data-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [x] manifest.yaml — 1 dataset entry verified by checksum
 #> [x] dataset — built.csv, registered as built_20261231.parquet
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars

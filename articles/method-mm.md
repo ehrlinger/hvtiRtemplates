@@ -8,8 +8,8 @@ parameters, and saves the population-average course of the response over
 time, with its confidence limits, for a plot. Every model is one the
 study declared: the job selects no variables. Its bundle is saved under
 the job’s estimates as `mm.rds`, beside the course as
-`mm-predictions.csv`. It is the only longitudinal template so far; a
-second (`mp` or `gm`) will show what belongs in a package function.
+`mm-predictions.csv`. For an ordinal grade measured repeatedly, the `nm`
+template fits a cumulative logit with a patient random intercept.
 
 ## The mechanism in five steps
 

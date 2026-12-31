@@ -37,7 +37,7 @@ and runnable as printed, e.g.
 and `type` shown are the template's own defaults; change them to name
 the job. `folder` is the taxonomy name with the directory's ordering
 digits stripped, so `20_distributions` reports as `distributions`.
-`qualifier` is `NA` for a prefix carrying a single template. Printed
+`qualifier` is `NA` for an unqualified template, such as `ac`. Printed
 whole, it shows only `name`, `folder` and `title`, the title cut to fit
 the console's width, since the other columns would wrap every row. In a
 console too narrow for the three, `folder` is left out, then `title`.

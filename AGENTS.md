@@ -1,8 +1,8 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy
-that names them. Thirty-four exports across 107 source files (counted at
-1.7.8 prep), in six groups: - the taxonomy and catalog:
+that names them. Thirty-four exports across 108 source files (counted at
+1.7.9 prep), in six groups: - the taxonomy and catalog:
 [`hvti_taxonomy()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_taxonomy.html),
 [`hvti_non_prefixes()`](https://ehrlinger.github.io/hvtiRutilities/reference/hvti_non_prefixes.html),
 [`template_list()`](https://ehrlinger.github.io/hvtiRtemplates/reference/template_list.md),
@@ -345,8 +345,8 @@ would make the name ambiguous.
 and
 [`add_job()`](https://ehrlinger.github.io/hvtiRtemplates/reference/add_job.md)
 REFUSE to guess when a prefix is ambiguous.** Naming no qualifier where
-a prefix carries several is an error listing the choices, never a silent
-pick of the first. Selecting with
+a prefix carries several, all of them qualified, is an error listing the
+choices, never a silent pick of the first. Selecting with
 [`match()`](https://rdrr.io/r/base/match.html) returned the first row
 and said nothing about the rest, which is the same shape as the bug that
 made `dp` look like one job type.

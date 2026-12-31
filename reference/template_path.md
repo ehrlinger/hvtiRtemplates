@@ -21,8 +21,8 @@ template_path(prefix, qualifier = NULL)
 
   Job type within the prefix, e.g. `"trends"` for `dc`. Without it, a
   prefix's unqualified template is its standard job: `"ac"` is the full
-  `ac`, and `"ac.short"` the short one. A prefix with only qualified
-  templates needs it, and omitting it there is an error naming the
+  `ac`, and `"ac.short"` the short one. A prefix with several templates,
+  all qualified, needs it, and omitting it there is an error naming the
   choices.
 
 ## Value

@@ -195,15 +195,18 @@ variables, coding, filters, and any cohort definition. Dataset
 registration records the data, not a study-wide endpoint or cohort.
 
 `qualifier` names a job type within a prefix. The current qualified
-families are `cm`, `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`, `rfs`,
-`rhf`, `rm`, `sid`, `vp`, and `vt`. The `lm` choices are `binary`,
-`ordinal`, `nominal`, `propensity_binary`, `propensity_ordinal`,
-`propensity_nominal`, `checkpred`, and `balancing_count`. It is `NULL`
-and the column is `NA` for an unqualified prefix. A prefix is qualified
-or not as a whole, so a qualified prefix keeps its qualifier even with
-one template shipped, as `lp.mirror` does. Naming no qualifier where a
-prefix carries several is an error listing the choices, never a silent
-pick of the first.
+families are `ac`, `cm`, `dc`, `hs`, `lm`, `lp`, `nb`, `rfc`, `rfr`,
+`rfs`, `rhf`, `rm`, `sid`, `vp`, and `vt`. The `lm` choices are
+`binary`, `ordinal`, `nominal`, `propensity_binary`,
+`propensity_ordinal`, `propensity_nominal`, `checkpred`, and
+`balancing_count`. It is `NULL` and the column is `NA` for an
+unqualified template. A prefix may hold one unqualified template beside
+its qualified ones, its standard job, which naming no qualifier selects:
+`add_job("ac", ...)` is the full `ac` and `add_job("ac.short", ...)` the
+short one. Where a prefix carries several templates, all of them
+qualified, naming no qualifier is an error listing the choices, never a
+silent pick of the first. A prefix with one qualified template needs
+none: `lp` is `lp.mirror`.
 
 ## Migrate a legacy job
 
@@ -235,16 +238,17 @@ and `reference_path` are optional; supplied files must exist beneath
 folders. It preserves the evidence files and refuses to overwrite either
 output.
 
-Migration supports the four descriptive jobs `dc-tables`, `dc-gfup`,
-`dc-trends` and `dc-eda`, and `ac`, `bc`, `bd`, `bh`, `bl`, `br`, `hm`,
-`hp`, `hs-setup`, `hz`, `lg` and the six `lm` outcome and propensity
-jobs. Any other template still migrates as its scaffold, every `EDIT:`
-marker kept, with the evidence beside it for the port by hand. Each
-adapter reads a defined source shape. Only deterministic extraction can
-remove an `EDIT:` marker; uncertain choices remain in the job and report
-for you to resolve before rendering. Logs, listings, and RTF/DOCX
-references help you check the translation but do not supply missing
-analysis choices.
+Migration supports the six descriptive jobs `dc-tables`, `dc-gfup`,
+`dc-trends`, `dc-eda`, `dc-general` and `dc-stddiff`, and `ac`, `bc`,
+`bd`, `bh`, `bl`, `br`, `hm`, `hp`, `hs-setup`, `hz`, `lg`, `mi`, `mm`,
+the two `rm` jobs and the six `lm` outcome and propensity jobs. Any
+other template still migrates as its scaffold, every `EDIT:` marker
+kept, with the evidence beside it for the port by hand. Each adapter
+reads a defined source shape. Only deterministic extraction can remove
+an `EDIT:` marker; uncertain choices remain in the job and report for
+you to resolve before rendering. Logs, listings, and RTF/DOCX references
+help you check the translation but do not supply missing analysis
+choices.
 
 The table job replaces the SAS RTF output with an editable CORR DOCX
 through `hv_tbl_summary()`, `hv_man_table()`, `hv_man_table_save()`, and

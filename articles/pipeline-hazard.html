@@ -95,7 +95,9 @@ to its check pass.</figcaption></figure><table class="table caption-top">
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>ac</code></td>
+<td>
+<code>ac</code> or <code>ac.short</code>
+</td>
 <td>the built dataset</td>
 <td>
 <code>ac.rds</code>, the actuarial life table</td>
@@ -154,6 +156,7 @@ to its check pass.</figcaption></figure><table class="table caption-top">
 <span><span class="fu"><a href="../reference/add_job.html">add_job</a></span><span class="op">(</span><span class="st">"hm"</span>, subject <span class="op">=</span> <span class="st">"death"</span>, type <span class="op">=</span> <span class="st">"hz"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/add_job.html">add_job</a></span><span class="op">(</span><span class="st">"hs"</span>, subject <span class="op">=</span> <span class="st">"death"</span>, type <span class="op">=</span> <span class="st">"hz"</span>, qualifier <span class="op">=</span> <span class="st">"setup"</span><span class="op">)</span></span></code></pre></div>
 </div>
+<p><code>add_job("ac.short", subject = "death", type = "hz")</code> starts the chain from the short life table job instead; a set needs only one of the two. When it has both, the full <code>ac</code> saves <code>ac.rds</code>. Use the full <code>ac</code> when <code>hz</code> reads an <code>ANALYSIS_SET</code> or joined data: <code>ac.short</code> has neither setting, and <code>hp</code> stops when the two jobs read different data.</p>
 <p>A second endpoint is a second chain: <code>add_job("hz", subject = "reop", type = "hz")</code> and the rest. A second method on the same endpoint, a random survival forest say, takes a different type, so the two never write over each other’s life table.</p>
 </section><section class="level2"><h2 id="run-them-in-order">Run them in order<a class="anchor" aria-label="anchor" href="#run-them-in-order"></a>
 </h2>

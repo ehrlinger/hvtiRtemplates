@@ -1,12 +1,13 @@
 # Hazard: what the ac, hz, hm, hp and hs templates do
 
-Seven templates make up a parametric hazard analysis. `ac` is the
-Kaplan-Meier life table, the data before any model. `hz` fits the shape
-of the hazard as a sum of phases, `hm` adds risk factors on that shape,
-and `hp` draws the fit over the life table. The three `hs` jobs turn an
-`hm` model into numbers for patients: `hs-setup` at fixed horizons
-against the general population, `hs-concordance` through each treatment
-group’s model, and `hs-score` segment by segment. The fits use the
+Eight templates make up a parametric hazard analysis. `ac` is the
+Kaplan-Meier life table, the data before any model, and `ac.short` a
+short form of it with the code in view. `hz` fits the shape of the
+hazard as a sum of phases, `hm` adds risk factors on that shape, and
+`hp` draws the fit over the life table. The three `hs` jobs turn an `hm`
+model into numbers for patients: `hs-setup` at fixed horizons against
+the general population, `hs-concordance` through each treatment group’s
+model, and `hs-score` segment by segment. The fits use the
 TemporalHazard package, and the reports lay out its results as PROC
 HAZARD’s listing does.
 
@@ -23,10 +24,10 @@ a rate times a shape over time, and the phases add (TemporalHazard’s
 `hzr_phase()` help page). Step through it on 12 made-up patients with 7
 deaths. The two shapes are illustrative, chosen to be easy to read. They
 are not TemporalHazard’s parameterization. A real report warns before a
-number that could point to one patient goes in a manuscript: `ac`, `hz`
-and `hp` flag counts of 1 to 4, fewer than 5 at risk and extreme
-follow-up times; `hm` and the `hs` jobs do not, so check their counts
-yourself.
+number that could point to one patient goes in a manuscript: `ac`,
+`ac.short`, `hz` and `hp` flag counts of 1 to 4, fewer than 5 at risk
+and extreme follow-up times; `hm` and the `hs` jobs do not, so check
+their counts yourself.
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0iaHp4LXBsb3QiIHZpZXdib3g9IjAgMCA3MjAgNDYwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlRoZSBjdW11bGF0aXZlIGhhemFyZCBvZiAxMiBtYWRlLXVwIHBhdGllbnRzIGFzIE5lbHNvbi1BYWxlbiBzdGVwcywgd2l0aCBhbiBlYXJseSBhbmQgYSBsYXRlIHBoYXNlIGRyYXduIG92ZXIgdGhlbS4iPjwvc3ZnPg==)
 
@@ -66,8 +67,8 @@ tested, since those tests count patients.
 `ac.short` is the same life table with the code in view: `survfit()`
 written out, the cumulative-hazard views, a log-rank test and one
 figure. It saves the same `ac.rds`, so `hz`, `hm` and `hp` follow either
-job, and a set needs only one. The full `ac` adds case weights, joined
-data, several strata at once and a Methods paragraph.
+job, and a set needs only one. The full `ac` adds case weights, analysis
+sets, joined data, several strata at once and a Methods paragraph.
 
 | Section | What it shows | What to look for |
 |----|----|----|
@@ -258,7 +259,8 @@ Read from the templates when this site was built, so the defaults here
 are the ones that ship. The tables list the upper-case settings. Each
 job’s lower-case choices are described in the job itself: `ac`’s `grid`
 and `labs`, `hz`’s `phases` and `theta0`, and `hp`’s `years` and
-`t_max`.
+`t_max`. `ac.short` has no table: its choices sit beside the code that
+uses them.
 
 ### ac
 

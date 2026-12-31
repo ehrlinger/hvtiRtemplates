@@ -48,8 +48,8 @@ add_job(prefix, subject, type, root = NULL, qualifier = NULL, dir, open = TRUE)
 
   Job type within the prefix, e.g. `"trends"` for `dc`. Without it, a
   prefix's unqualified template is its standard job: `"ac"` is the full
-  `ac`, and `"ac.short"` the short one. A prefix with only qualified
-  templates needs it, and omitting it there is an error naming the
+  `ac`, and `"ac.short"` the short one. A prefix with several templates,
+  all qualified, needs it, and omitting it there is an error naming the
   choices. Restricted to `[A-Za-z0-9_]+`, because `.` separates the
   filename's fields.
 
@@ -190,7 +190,7 @@ try(add_job("dp.trends", subject = "cohort", type = "eda", root = d))
 
 # A job accumulates a study's edits, so an existing one is never overwritten.
 try(add_job(prefix = "ac", subject = "death", type = "hz", root = d))
-#> Error : add_job(): '/tmp/RtmpcsJ3Sh/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
+#> Error : add_job(): '/tmp/Rtmp7cJ9kG/add-job-example/20_distributions/ac.death.hz.qmd' already exists; refusing to overwrite.
 
 list.files(d, pattern = "[.]qmd$", recursive = TRUE)
 #> [1] "10_descriptive/dc.gfup.reop.hz.qmd" "20_distributions/ac.death.hz.qmd"  

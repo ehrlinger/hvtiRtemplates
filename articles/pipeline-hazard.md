@@ -24,7 +24,7 @@ carries its ranking from `hm`'s first pass to its check pass.
 
 | job | reads | writes |
 |----|----|----|
-| `ac` | the built dataset | `ac.rds`, the actuarial life table |
+| `ac` or `ac.short` | the built dataset | `ac.rds`, the actuarial life table |
 | `hz` | the built dataset | `hz.rds`: the fit, its shape estimates, and the data choice every later job reuses |
 | `hp` | `ac.rds` and `hz.rds` | the survival and hazard figures |
 | `hm` | `hz.rds`, the data `hz` read, and `hm-selection.rds` from its runner | `hm.rds`, the risk-factor model |
@@ -48,6 +48,12 @@ add_job("hp", subject = "death", type = "hz")
 add_job("hm", subject = "death", type = "hz")
 add_job("hs", subject = "death", type = "hz", qualifier = "setup")
 ```
+
+`add_job("ac.short", subject = "death", type = "hz")` starts the chain
+from the short life table job instead; a set needs only one of the two.
+When it has both, the full `ac` saves `ac.rds`. Use the full `ac` when
+`hz` reads an `ANALYSIS_SET` or joined data: `ac.short` has neither
+setting, and `hp` stops when the two jobs read different data.
 
 A second endpoint is a second chain:
 `add_job("hz", subject = "reop", type = "hz")` and the rest. A second

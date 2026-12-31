@@ -96,12 +96,16 @@ name, such as <code>"dc-tables"</code>, which carries its qualifier and leaves
 <code>qualifier</code> <code>NULL</code>. Read from the SAS
 filename when <code>NULL</code>. When given without <code>qualifier</code>, the
 qualifier is still read from the filename's second field if that field
-names one of this prefix's templates.</p></dd>
+names one of this prefix's templates. A prefix with an unqualified
+template, such as <code>"ac"</code>, means that template: the second field is then
+the job's variable.</p></dd>
 
 
 <dt id="arg-qualifier">qualifier<a class="anchor" aria-label="anchor" href="#arg-qualifier"></a></dt>
 <dd><p>Template qualifier, such as <code>"tables"</code>. Read from the
-SAS filename when <code>NULL</code>. When given without <code>prefix</code>, the
+SAS filename when <code>NULL</code>, except under a prefix with an unqualified
+template, as <code>prefix</code> says: <code>"ac.short.dead.sas"</code> is read as a full
+<code>ac</code> job. When given without <code>prefix</code>, the
 prefix is read from the filename and this qualifier is used. Filename
 fields must match <code>[A-Za-z0-9_]+</code>.</p></dd>
 

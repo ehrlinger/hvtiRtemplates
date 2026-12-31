@@ -49,14 +49,17 @@ migrate_job(
   `"dc-tables"`, which carries its qualifier and leaves `qualifier`
   `NULL`. Read from the SAS filename when `NULL`. When given without
   `qualifier`, the qualifier is still read from the filename's second
-  field if that field names one of this prefix's templates.
+  field if that field names one of this prefix's templates. A prefix
+  with an unqualified template, such as `"ac"`, means that template: the
+  second field is then the job's variable.
 
 - qualifier:
 
   Template qualifier, such as `"tables"`. Read from the SAS filename
-  when `NULL`. When given without `prefix`, the prefix is read from the
-  filename and this qualifier is used. Filename fields must match
-  `[A-Za-z0-9_]+`.
+  when `NULL`, except under a prefix with an unqualified template, as
+  `prefix` says: `"ac.short.dead.sas"` is read as a full `ac` job. When
+  given without `prefix`, the prefix is read from the filename and this
+  qualifier is used. Filename fields must match `[A-Za-z0-9_]+`.
 
 - lst_path:
 
