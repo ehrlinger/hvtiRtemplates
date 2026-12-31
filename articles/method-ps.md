@@ -85,6 +85,50 @@ differ, and two carry over:
   `RATIO <- 1L` gives. Above 1, controls are taken in rounds and
   `match_wt` weighs each set’s controls as one patient.
 
+## Before the score: who could have received either treatment
+
+A comparison of two treatments asks what would have happened had a
+patient received the other one. The question has an answer only for a
+patient who could have: one whose anatomy, urgency and history left both
+treatments open. The methods here assume that every patient had some
+chance of either treatment (positivity) and that, once the measured
+covariates are balanced, the two groups are exchangeable. A patient with
+only one real option breaks the first, whatever their estimated score.
+So settle who had both options first, as written inclusion and exclusion
+criteria, and build the cohort from them. The score then balances the
+patients who are left.
+
+**Write each criterion before looking at the score.** For each one, ask
+whether a patient who meets it could still have been offered both
+treatments. List them in the proposal and in the data management and
+analysis plans, with the reason for each. The caliper is no substitute:
+it drops patients whose scores have no neighbor, which can miss a
+patient who was never a candidate and can drop one who was.
+
+**Use what was known before the treatment, in both groups.** A criterion
+read from what was done at the operation can exclude patients from one
+group only, because the other group never had that operation. The
+comparison is then between one group with those patients removed and
+another that still holds patients like them. Use the preoperative
+finding that led to the procedure instead.
+
+**Decide what a missing criterion means.** Making the list often shows
+that something needed was never collected. Find it, exclude the patients
+without it, or assume a value and say so, in the methods and as a
+limitation. An assumption is worth checking by repeating the analysis
+without those patients, and by counting them in each group. In `bd`, a
+row whose `EXCLUDE` condition is missing is kept, and the report counts
+it under “Condition missing”; to exclude it, write that into the
+condition. A cohort criterion in `hvtiRdatabuild` that tests the data
+has you choose what an undetermined patient does: exclude, keep or go to
+chart review.
+
+**Report who was removed, and when.** Two different groups leave a
+study. Patients who could not have received both treatments leave the
+cohort, in order and with reasons, in `bd`’s exclusions table: the
+numbers for a flow diagram. Treated patients the match could not pair
+leave later, and `cm-match` describes them under “Who was left out”.
+
 ## lm-propensity_binary: the score for a binary treatment
 
 | Section | What it shows | What to look for |
@@ -217,6 +261,7 @@ analysis is written by hand.
 |----|----|----|
 | The data | The data the propensity job read, read again, checked against the bundle’s rows, patients and IDs | The same cohort the score came from |
 | The match | Treated patients matched and unmatched, patients left out for having no score, the caliper applied and its scale, the seed, the weights’ estimand and how many were trimmed; for `RATIO` above 1, the ratio and the sets left short of it | Unmatched treated patients, and the caliper in score units |
+| Who was left out | Treated patients matched and unmatched on the score and each of the propensity formula’s terms, with standardized differences: unmatched minus matched for a numeric or 0/1 term, a size only for one with named levels; a group with fewer than 5 values is not described | Whether the unmatched differ from the patients the estimate describes, and whether they were ever candidates for the other treatment |
 | Balance | Standardized differences of the propensity formula’s terms before matching and in the matched set, weighted by `match_wt` when `RATIO` is above 1 | Differences that fall in the matched set |
 | The written set | The SHA-256 of `match_set.rds`, or why this draft cannot serve as the review | The hash to register |
 | Registration | What was registered, or that nothing was | `match_set` registered only after this report was read |
@@ -238,6 +283,17 @@ the matched set “no longer describes the treated population”; no treated
 patient matched stops the job. An unmatched treated patient is not
 always outside the overlap: under a greedy match the only close control
 may have gone to another patient first, as T4 shows in the steps.
+
+**Look at who went unmatched.** If they resemble the matched, the
+controls probably ran out, as they do when treated patients outnumber
+them: weighting, another `RATIO` or another caliper may use more of the
+cohort. If they differ, the result should not be extended to them, and
+the report should say who they were. If they look like patients who were
+never candidates for the other treatment, a criterion may be missing.
+Add one only for a clinical reason known before treatment, never “had no
+match” or a cutoff on the score. Apply it to both groups, before any
+outcome is seen, then score again and report that it was added after a
+match.
 
 **The overlap shows up as unmatched patients.** None of these templates
 draws a common-support boundary (`vt-eligibility` computes one, for
@@ -332,22 +388,24 @@ curves.
 
 ## Reading a new fit
 
-1.  In `lm-propensity_binary`, the missing values and the patients each
+1.  In `bd`, the exclusions and the “Condition missing” column: check
+    that they remove everyone who had only one option.
+2.  In `lm-propensity_binary`, the missing values and the patients each
     model analyzed.
-2.  The two C-statistics, then `SCORE_MODEL`; overlap is read in the
+3.  The two C-statistics, then `SCORE_MODEL`; overlap is read in the
     score distributions, not the C-statistic.
-3.  The fit tables: Hosmer-Lemeshow and the deciles, then the
+4.  The fit tables: Hosmer-Lemeshow and the deciles, then the
     standardized differences before adjustment.
-4.  `lp-mirror`: where the two groups’ scores overlap.
-5.  In `cm-match`, treated patients matched and unmatched, and the
-    caliper applied.
-6.  The balance table before and matched, then `dc-stddiff`’s full table
+5.  `lp-mirror`: where the two groups’ scores overlap.
+6.  In `cm-match`, treated patients matched and unmatched, the caliper
+    applied, and who was left out.
+7.  The balance table before and matched, then `dc-stddiff`’s full table
     against its threshold.
-7.  Register `match_set` only after reading that draft.
-8.  In `cm-cox`, the counts beside the hazard ratios: unmatched treated
+8.  Register `match_set` only after reading that draft.
+9.  In `cm-cox`, the counts beside the hazard ratios: unmatched treated
     patients and patients with no outcome.
-9.  The matched hazard ratio beside the crude and weighted rows.
-10. The proportional hazards test, the residual smooth and the
+10. The matched hazard ratio beside the crude and weighted rows.
+11. The proportional hazards test, the residual smooth and the
     Kaplan-Meier curves.
 
 ## The settings

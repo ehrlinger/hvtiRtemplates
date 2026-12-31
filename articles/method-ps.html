@@ -251,7 +251,14 @@ draw();
 <strong>The caliper and the standardized difference carry over.</strong> <code>CALIPER_SD &lt;- 0.2</code> applies 0.2 times <code>sqrt((var_t + var_c) / 2)</code> of the logit, the variances taken within each group, and a pair is kept when its distance is at most that. The standardized difference of a numeric variable is the toy’s; a 0/1 variable takes the binary form and a factor the categorical one of <code>ps_stddiff()</code>.</li>
 <li>
 <strong>One control per treated patient, without replacement,</strong> as <code>RATIO &lt;- 1L</code> gives. Above 1, controls are taken in rounds and <code>match_wt</code> weighs each set’s controls as one patient.</li>
-</ul></section><section class="level2"><h2 id="lm-propensity_binary-the-score-for-a-binary-treatment">lm-propensity_binary: the score for a binary treatment<a class="anchor" aria-label="anchor" href="#lm-propensity_binary-the-score-for-a-binary-treatment"></a>
+</ul></section><section class="level2"><h2 id="before-the-score-who-could-have-received-either-treatment">Before the score: who could have received either treatment<a class="anchor" aria-label="anchor" href="#before-the-score-who-could-have-received-either-treatment"></a>
+</h2>
+<p>A comparison of two treatments asks what would have happened had a patient received the other one. The question has an answer only for a patient who could have: one whose anatomy, urgency and history left both treatments open. The methods here assume that every patient had some chance of either treatment (positivity) and that, once the measured covariates are balanced, the two groups are exchangeable. A patient with only one real option breaks the first, whatever their estimated score. So settle who had both options first, as written inclusion and exclusion criteria, and build the cohort from them. The score then balances the patients who are left.</p>
+<p><strong>Write each criterion before looking at the score.</strong> For each one, ask whether a patient who meets it could still have been offered both treatments. List them in the proposal and in the data management and analysis plans, with the reason for each. The caliper is no substitute: it drops patients whose scores have no neighbor, which can miss a patient who was never a candidate and can drop one who was.</p>
+<p><strong>Use what was known before the treatment, in both groups.</strong> A criterion read from what was done at the operation can exclude patients from one group only, because the other group never had that operation. The comparison is then between one group with those patients removed and another that still holds patients like them. Use the preoperative finding that led to the procedure instead.</p>
+<p><strong>Decide what a missing criterion means.</strong> Making the list often shows that something needed was never collected. Find it, exclude the patients without it, or assume a value and say so, in the methods and as a limitation. An assumption is worth checking by repeating the analysis without those patients, and by counting them in each group. In <code>bd</code>, a row whose <code>EXCLUDE</code> condition is missing is kept, and the report counts it under “Condition missing”; to exclude it, write that into the condition. A cohort criterion in <code>hvtiRdatabuild</code> that tests the data has you choose what an undetermined patient does: exclude, keep or go to chart review.</p>
+<p><strong>Report who was removed, and when.</strong> Two different groups leave a study. Patients who could not have received both treatments leave the cohort, in order and with reasons, in <code>bd</code>’s exclusions table: the numbers for a flow diagram. Treated patients the match could not pair leave later, and <code>cm-match</code> describes them under “Who was left out”.</p>
+</section><section class="level2"><h2 id="lm-propensity_binary-the-score-for-a-binary-treatment">lm-propensity_binary: the score for a binary treatment<a class="anchor" aria-label="anchor" href="#lm-propensity_binary-the-score-for-a-binary-treatment"></a>
 </h2>
 <table class="table caption-top">
 <colgroup>
@@ -446,16 +453,21 @@ draw();
 <td>Unmatched treated patients, and the caliper in score units</td>
 </tr>
 <tr class="odd">
+<td>Who was left out</td>
+<td>Treated patients matched and unmatched on the score and each of the propensity formula’s terms, with standardized differences: unmatched minus matched for a numeric or 0/1 term, a size only for one with named levels; a group with fewer than 5 values is not described</td>
+<td>Whether the unmatched differ from the patients the estimate describes, and whether they were ever candidates for the other treatment</td>
+</tr>
+<tr class="even">
 <td>Balance</td>
 <td>Standardized differences of the propensity formula’s terms before matching and in the matched set, weighted by <code>match_wt</code> when <code>RATIO</code> is above 1</td>
 <td>Differences that fall in the matched set</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>The written set</td>
 <td>The SHA-256 of <code>match_set.rds</code>, or why this draft cannot serve as the review</td>
 <td>The hash to register</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Registration</td>
 <td>What was registered, or that nothing was</td>
 <td>
@@ -465,6 +477,7 @@ draw();
 </table>
 <p><strong>The caliper is on the logit, in standard deviations.</strong> <code>CALIPER_SD &lt;- 0.2</code> is the group’s usual caliper (Austin 2011): 0.2 times the pooled standard deviation of the logit of the score, the pooled value being <code>sqrt((var_t + var_c) / 2)</code>. <code>CALIPER</code> sets an absolute caliper on the probability scale instead, to reproduce an older job; set one, never both. A wider caliper matches more patients and leaves more imbalance.</p>
 <p><strong>An unmatched treated patient changes the question.</strong> Every treated patient looks for a control, so a 1:1 match estimates the effect on the treated. A treated patient with no control within the caliper is dropped, and the estimate then describes the treated patients who could be matched. More than half the treated unmatched draws a warning that the matched set “no longer describes the treated population”; no treated patient matched stops the job. An unmatched treated patient is not always outside the overlap: under a greedy match the only close control may have gone to another patient first, as T4 shows in the steps.</p>
+<p><strong>Look at who went unmatched.</strong> If they resemble the matched, the controls probably ran out, as they do when treated patients outnumber them: weighting, another <code>RATIO</code> or another caliper may use more of the cohort. If they differ, the result should not be extended to them, and the report should say who they were. If they look like patients who were never candidates for the other treatment, a criterion may be missing. Add one only for a clinical reason known before treatment, never “had no match” or a cutoff on the score. Apply it to both groups, before any outcome is seen, then score again and report that it was added after a match.</p>
 <p><strong>The overlap shows up as unmatched patients.</strong> None of these templates draws a common-support boundary (<code>vt-eligibility</code> computes one, for comparison). A treated patient whose score no control approaches cannot be matched, and <code>lp-mirror</code> draws the two groups’ scores against each other. A score of exactly 0 or 1 stops the job: its logit is infinite, and the model separates those patients completely.</p>
 <p><strong>Balance covers what the model saw.</strong> The table holds the terms of the propensity formula, and <code>dc-stddiff</code> the variables it is given. A confounder that was never measured, or never put in the model, is in neither, and balance on the rest says nothing about it.</p>
 <p><strong>The weights answer their own question.</strong> <code>ESTIMAND &lt;- "ATT"</code> weights for the effect on the treated, as the match does. ATT weights describe every scored treated patient, the match only the treated patients the caliper kept, so the populations differ when treated patients go unmatched. If every scored treated patient is matched, both target the same treated patients, though the control sets and the estimates can still differ. <code>"ATM"</code> gives the matching weights, the weighting analogue of a 1:1 match; <code>"ATO"</code> overlap weights; <code>"ATC"</code> the effect on the controls; <code>"ATE"</code> stabilized weights for the effect in every scored patient, treated and control, chosen “only when that is the question the study asks”. <code>TRIM</code> caps the most extreme weights at quantiles and drops no patient, but it changes what the weighted estimate describes, so the report counts the weights capped. Patients the model could not score can be neither matched nor weighted and are left out of the written set, counted.</p>
@@ -519,12 +532,13 @@ draw();
 </section><section class="level2"><h2 id="reading-a-new-fit">Reading a new fit<a class="anchor" aria-label="anchor" href="#reading-a-new-fit"></a>
 </h2>
 <ol type="1">
+<li>In <code>bd</code>, the exclusions and the “Condition missing” column: check that they remove everyone who had only one option.</li>
 <li>In <code>lm-propensity_binary</code>, the missing values and the patients each model analyzed.</li>
 <li>The two C-statistics, then <code>SCORE_MODEL</code>; overlap is read in the score distributions, not the C-statistic.</li>
 <li>The fit tables: Hosmer-Lemeshow and the deciles, then the standardized differences before adjustment.</li>
 <li>
 <code>lp-mirror</code>: where the two groups’ scores overlap.</li>
-<li>In <code>cm-match</code>, treated patients matched and unmatched, and the caliper applied.</li>
+<li>In <code>cm-match</code>, treated patients matched and unmatched, the caliper applied, and who was left out.</li>
 <li>The balance table before and matched, then <code>dc-stddiff</code>’s full table against its threshold.</li>
 <li>Register <code>match_set</code> only after reading that draft.</li>
 <li>In <code>cm-cox</code>, the counts beside the hazard ratios: unmatched treated patients and patients with no outcome.</li>
