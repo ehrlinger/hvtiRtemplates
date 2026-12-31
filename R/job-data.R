@@ -704,7 +704,7 @@
 #'   datasets have stops, so list only the cohort columns the job needs.
 #' @param reduce `NULL` keeps one row per joined record, keyed on the
 #'   joined dataset's key. `list(rule = "first", by = "echo_date")`
-#'   keeps one row per cohort patient, keyed on `id_col`: the record with
+#'   keeps one row per cohort patient (per operation when `id_col` is `"ccfidu"`), keyed on `id_col`: the record with
 #'   the smallest `by` (`"first"`), the largest (`"last"`),
 #'   or the one nearest a cohort column (`rule = "nearest"` with
 #'   `to = "dt_surg"`). A patient with no record keeps the row with the
@@ -723,7 +723,7 @@
 #'   are the records. `TRUE` or `FALSE` overrides either. Patients left out are
 #'   counted in the data table and returned as `unjoined`. When `id_col` is
 #'   `"ccfidu"`, all of this is per operation, not per patient. With `reduce`, every
-#'   cohort patient keeps one row either way. When patients are left out the
+#'   cohort patient, or operation, keeps one row either way. When patients are left out the
 #'   read also warns, with class `hvtiRtemplates_unjoined`, so a rendered
 #'   report says how many.
 #' @param vars `NULL`, the default, or the names of functions in the study's
