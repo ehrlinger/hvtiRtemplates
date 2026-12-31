@@ -361,6 +361,34 @@ if (RATIO > 1) {
 knitr::kable(match_counts, col.names = c("", ""))
 ```
 
+## Who was left out
+
+The treated patients the match kept beside the ones it left out, on the propensity score and the model's terms. The
+matched result describes the patients the match kept. Where the two groups differ, do not extend it to the others, and
+say in the report who they were. Where they are alike, the controls probably ran out: consider weighting (`ESTIMAND`),
+another `RATIO` or another caliper.
+
+For a numeric or 0/1 variable the standardized difference is unmatched minus matched, so a positive one means higher,
+or more common, in the unmatched. For a variable with named levels it is a size only: read the direction from the
+percentages. "Not estimable" can mean the groups share no values at all, so read those rows too.
+
+If the unmatched look like patients who would never have received the other treatment, the cohort may be missing a
+criterion. Add one only for a clinical reason known before treatment, never because a patient had no match or an
+extreme score. Apply it to both groups, before any outcome is seen, then score again and report that it was added after
+a match.
+
+```{r}
+#| label: tbl-unmatched
+#| tbl-cap: "Treated patients matched and unmatched: mean (SD) or n (%), and the standardized difference"
+# Patients with no score are in neither column: the counts above give them. A group with fewer than 5 values is not
+# described, because its mean would be close to one patient's own value. A small count within a larger group is shown,
+# so read the table as patient data before it leaves the study.
+unmatched_treated <- hvtiRtemplates:::.unmatched_treated(
+  matched_set, matched_set[[.meta$treatment_col]] %in% .meta$treated_level, .predictors
+)
+knitr::kable(unmatched_treated, align = "lrrr")
+```
+
 ## Balance
 
 Standardized differences of the propensity model's terms before matching and in the matched set, weighted by

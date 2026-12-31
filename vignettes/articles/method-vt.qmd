@@ -197,6 +197,13 @@ The toy is an illustration, not the templates' computation. Two things differ, a
 | The judgment, drawn | Gower and isolation densities and scatter, the distance strip, a map of the cohort, the propensity comparison, `KEY_VARS` by arm, each with its counts, and the identifiability notice | Where the flagged patients sit, and where the arms differ |
 | Handoff | Code only: `elig.rds`, and with `EXPORT_IDS` the ID file | Nothing to read |
 
+**It does not decide who belongs in the study.** Whether a patient could have received either treatment is a clinical
+judgment, made from written criteria before this job runs, and [the propensity article](method-ps.html) says how to
+settle it. This job starts from that cohort and asks a narrower question: does the other arm hold patients like this
+one? A patient can pass it and never have been a candidate for the other treatment, when the reason is not among
+`ELIGIBILITY_VARS`. The patients it flags are worth describing: they passed the study's criteria, yet by the
+rule in use the other arm holds no one close enough to them.
+
 **It reads no outcome, so it can be settled first.** The judgment is made before any outcome is analyzed, and any
 outcome model can read it: `vt-survival_fit` by `ELIG_SET`, or a collaborator's model through the ID file. The template
 calls a clinically chosen `ELIGIBILITY_VARS` "the better practice", because it keeps the judgment apart from the outcome.
@@ -339,18 +346,19 @@ the forests predict, not what would have happened.
 
 ## Reading a new fit
 
-1. In `vt-eligibility`, the variables judged on: chosen for what the treatment acts on, none measured after it.
-2. The patients out of distribution by method and arm, and how the counts move between the quantiles beside each cutoff.
-3. The overlap table: whether the rules flag the same patients, and the eligible patients with a value the arm lacks.
-4. In `vt-survival_fit`, the Kaplan-Meier at `HORIZON`: patients at risk in both arms.
-5. Events per feature in each arm, then each forest's C-index interval and its calibration fifths.
-6. Observed against expected: O/E near 1 for each forest on its own arm, read beside its calibration fifths, since
+1. The cohort's exclusions, in `bd`: check that they remove everyone who had only one option.
+2. In `vt-eligibility`, the variables judged on: chosen for what the treatment acts on, none measured after it.
+3. The patients out of distribution by method and arm, and how the counts move between the quantiles beside each cutoff.
+4. The overlap table: whether the rules flag the same patients, and the eligible patients with a value the arm lacks.
+5. In `vt-survival_fit`, the Kaplan-Meier at `HORIZON`: patients at risk in both arms.
+6. Events per feature in each arm, then each forest's C-index interval and its calibration fifths.
+7. Observed against expected: O/E near 1 for each forest on its own arm, read beside its calibration fifths, since
    O/E is agreement in aggregate and subgroup errors can cancel, and since the two count different patients over
    different times (the fifths every training patient with an out-of-bag prediction, at `HORIZON`; O/E patients in
    distribution, to `TAU`); then the cross-arm cells.
-7. In `vt-survival_explain`, the components figure, then the contrast and the ranking.
-8. The eligibility rules table and the distance figure: a contrast that holds across rules and away from the line.
-9. The overall difference beside a `ps_rmst()` you run yourself, before any stratum, beta or "might benefit" count.
+8. In `vt-survival_explain`, the components figure, then the contrast and the ranking.
+9. The eligibility rules table and the distance figure: a contrast that holds across rules and away from the line.
+10. The overall difference beside a `ps_rmst()` you run yourself, before any stratum, beta or "might benefit" count.
 
 ## The settings
 
