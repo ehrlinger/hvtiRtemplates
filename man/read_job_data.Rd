@@ -112,7 +112,7 @@ datasets have stops, so list only the cohort columns the job needs.}
 
 \item{reduce}{\code{NULL} keeps one row per joined record, keyed on the
 joined dataset's key. \code{list(rule = "first", by = "echo_date")}
-keeps one row per cohort patient, keyed on \code{id_col}: the record with
+keeps one row per cohort patient (per operation when \code{id_col} is \code{"ccfidu"}), keyed on \code{id_col}: the record with
 the smallest \code{by} (\code{"first"}), the largest (\code{"last"}),
 or the one nearest a cohort column (\code{rule = "nearest"} with
 \code{to = "dt_surg"}). A patient with no record keeps the row with the
@@ -164,8 +164,9 @@ patient, such as an age file), keeps the patient as one row with the joined
 columns missing, so it adds columns and loses no one. A long join, of
 repeated records such as echoes, leaves the patient out, since its rows
 are the records. \code{TRUE} or \code{FALSE} overrides either. Patients left out are
-counted in the data table and returned as \code{unjoined}. With \code{reduce}, every
-cohort patient keeps one row either way. When patients are left out the
+counted in the data table and returned as \code{unjoined}. When \code{id_col} is
+\code{"ccfidu"}, all of this is per operation, not per patient. With \code{reduce}, every
+cohort patient, or operation, keeps one row either way. When patients are left out the
 read also warns, with class \code{hvtiRtemplates_unjoined}, so a rendered
 report says how many.}
 
@@ -205,7 +206,9 @@ since it was registered, the registered version is read and a final
 new file. A stale analysis set read in a draft gets a \code{"Note"}
 row the same way. With \code{join}, rows name the joined dataset
 and the rows read from it, count its records outside the cohort and
-the cohort patients with none, and name the reduction. When the
+the cohort patients with none, and name the reduction. The counts
+say operations rather than patients when \code{id_col} is
+\code{"ccfidu"}. When the
 study has a \code{labels_overrides.yml} beside \verb{_study.yml}, a
 \code{"Labels"} row counts the columns it labeled;
 \item \code{provenance}, the read's provenance record;
@@ -213,8 +216,9 @@ study has a \code{labels_overrides.yml} beside \verb{_study.yml}, a
 naming the version read, or \code{NULL} without \code{join};
 \item \code{attrition}, an analysis set's per-rule attrition table, or
 \code{NULL} for a dataset read whole;
-\item \code{unjoined}, the number of cohort patients left out for having
-no joined record, 0 when none were, or \code{NULL} without \code{join}.
+\item \code{unjoined}, the number of cohort patients (operations when
+\code{id_col} is \code{"ccfidu"}) left out for having no joined record, 0 when
+none were, or \code{NULL} without \code{join}.
 }
 The \code{"selection"} attribute is a list that a job saves in its
 hand-off, so a downstream job can rebuild the same rows:

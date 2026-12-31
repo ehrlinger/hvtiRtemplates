@@ -15,8 +15,8 @@ qualifier and leaves \code{qualifier} \code{NULL}. See
 \item{qualifier}{Job type within the prefix, e.g. \code{"trends"} for
 \code{dc}. Without it, a prefix's unqualified template is its standard job:
 \code{"ac"} is the full \code{ac}, and \code{"ac.short"} the short one. A prefix with
-only qualified templates needs it, and omitting it there is an error
-naming the choices.}
+several templates, all qualified, needs it, and omitting it there is an
+error naming the choices.}
 }
 \value{
 The full path, as \code{character(1)}. A template the catalog

@@ -32,7 +32,7 @@
 #'   change them to name the job. `folder` is the
 #'   taxonomy name with the directory's ordering digits stripped, so
 #'   `20_distributions` reports as `distributions`.
-#'   `qualifier` is `NA` for a prefix carrying a single template.
+#'   `qualifier` is `NA` for an unqualified template, such as `ac`.
 #'   Printed whole, it shows only `name`, `folder` and
 #'   `title`, the title cut to fit the console's width, since the other
 #'   columns would wrap every row. In a console too narrow for the three,
@@ -206,8 +206,8 @@ print.hvti_template_list <- function(x, ...) {
 #' @param qualifier Job type within the prefix, e.g. `"trends"` for
 #'   `dc`. Without it, a prefix's unqualified template is its standard job:
 #'   `"ac"` is the full `ac`, and `"ac.short"` the short one. A prefix with
-#'   only qualified templates needs it, and omitting it there is an error
-#'   naming the choices.
+#'   several templates, all qualified, needs it, and omitting it there is an
+#'   error naming the choices.
 #' @return The full path, as `character(1)`. A template the catalog
 #'   marks deprecated still resolves, with a warning naming its replacement.
 #'   A template's name before a rename, such as `dp.trends`, now

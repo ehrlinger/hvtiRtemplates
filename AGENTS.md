@@ -1,7 +1,7 @@
 # hvtiRtemplates
 
 Analysis job templates for the HVTI CORR group, plus the prefix taxonomy that names them.
-Thirty-four exports across 107 source files (counted at 1.7.8 prep), in six groups:
+Thirty-four exports across 108 source files (counted at 1.7.9 prep), in six groups:
 - the taxonomy and catalog: `hvti_taxonomy()`, `hvti_non_prefixes()`, `template_list()`, `template_path()`
   and `template_catalog()`;
 - scaffolding and upgrading jobs: `add_job()`, `open_job()`, `migrate_job()`, `upgrade_job()`,
@@ -239,7 +239,7 @@ second one. A prefix with only qualified rows still refuses to guess, below.
 filename's field separator, so a prefix carrying one would make the name ambiguous.
 
 ⚠️ **`template_path()` and `add_job()` REFUSE to guess when a prefix is ambiguous.** Naming
-no qualifier where a prefix carries several is an error listing the choices, never a silent
+no qualifier where a prefix carries several, all of them qualified, is an error listing the choices, never a silent
 pick of the first. Selecting with `match()` returned the first row and said nothing about
 the rest, which is the same shape as the bug that made `dp` look like one job type.
 
